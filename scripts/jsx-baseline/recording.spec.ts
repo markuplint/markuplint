@@ -60,8 +60,21 @@ describe('recordDocument', () => {
 
 describe('recordError', () => {
 	test('has the fields of the error but for its stack', () => {
-		const error = Object.assign(new TypeError('m'), { line: 2, col: 3, raw: '<', cause: new Error('n') });
-		expect(recordError(error)).toStrictEqual({ line: 2, col: 3, raw: '<', name: 'TypeError', message: 'm' });
+		// Its fields are defined, as those of `ParserError` are: an error of Bun has a `line` of its own that is not
+		// enumerable, and stays so when it is assigned
+		class Fault extends TypeError {
+			line = 2;
+			col = 3;
+			raw = '<';
+			override cause = new Error('n');
+		}
+		expect(recordError(new Fault('m'))).toStrictEqual({
+			line: 2,
+			col: 3,
+			raw: '<',
+			name: 'TypeError',
+			message: 'm',
+		});
 	});
 
 	test('records what is thrown and is not an error', () => {
