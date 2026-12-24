@@ -2,7 +2,7 @@ import type { HoleDelimiters } from './compiled-html.js';
 import type { MappedNode } from './html-mapper.js';
 import type { ParsedPug } from './pug-parser/index.js';
 import type { SplitHtml } from './split-html.js';
-import type { ASTNode } from './types.js';
+import type { ASTInterpolatedTag, ASTMixin, ASTNode, ASTTag } from './types.js';
 import type {
 	MLASTAttr,
 	MLASTBlockBehavior,
@@ -59,7 +59,7 @@ class HtmlInPugParser extends HtmlParser {
 
 /**
  * Which of the nodes in a block of Pug a render has. A `case` renders one of the `when` blocks in it. What a mixin
- * renders stands where the mixin is called.
+ * renders stands where the mixin is called, and the call is an element (see `nodeize`).
  *
  * @see https://pugjs.org/language/mixins.html
  */
@@ -71,18 +71,15 @@ function rendersChildNodes(
 		case 'Each':
 		case 'EachOf':
 		case 'Include':
-		case 'InterpolatedTag':
 		case 'NamedBlock':
 		case 'While': {
 			return 'always';
-		}
-		case 'Mixin': {
-			return block.call ? 'always' : 'together';
 		}
 		// `- while (a)` and `- if (a)` take a block, as `if` does
 		case 'Code':
 		case 'Conditional':
 		case 'EachElse':
+		case 'Mixin':
 		case 'When': {
 			return 'together';
 		}
@@ -180,6 +177,13 @@ class PugParser extends Parser<ASTNode, State> {
 	) {
 		const token = this.sliceFragment(originNode.offset, originNode.endOffset);
 
+		if (originNode.type === 'Mixin' && originNode.call) {
+			// What the mixin renders around the block that it is given is not told here, as with a component
+			const nodeName = `+${originNode.name}`;
+			const props = { elementType: 'authored' } as const;
+			return this.#visitTag(originNode, { ...token, depth, parentNode, nodeName }, props);
+		}
+
 		switch (originNode.type) {
 			case 'Doctype': {
 				// Whether it is the one of the document is known when the nodes before it are (see `afterTraverse`)
@@ -220,72 +224,13 @@ class PugParser extends Parser<ASTNode, State> {
 				);
 			}
 			case 'Tag': {
-				const attrs = originNode.attrs.map(attr => {
-					// eslint-disable-next-line prefer-const
-					let { offset, endOffset } = this.getOffsetsFromCode(
-						attr.line,
-						attr.column,
-						attr.endLine,
-						attr.endColumn,
-					);
-
-					if (
-						(attr.name === 'id' || attr.name === 'class') &&
-						attr.offset === attr.endOffset &&
-						typeof attr.val === 'string'
-					) {
-						/**
-						 * pug-parser reports shorthand `#id`/`.class` attributes with a
-						 * zero-width location span (offset === endOffset), so the end
-						 * offset must be recalculated from the value length.
-						 *
-						 * #value =>
-						 * {
-						 *   name: 'id',
-						 *   val: "'value'",
-						 * }
-						 * Remove single quotes and add (#|.) prefix
-						 */
-						endOffset = attr.offset + attr.val.length - 1;
-					}
-
-					const token = this.sliceFragment(offset, endOffset);
-					return this.visitAttr(token);
-				});
-
-				// &attributes(syntax)
-				const andAttr = originNode.attributeBlocks.map(block => {
-					const blockLength = '&attributes('.length;
-					const { offset, endOffset } = this.getOffsetsFromCode(
-						block.line,
-						block.column + blockLength,
-						block.line,
-						block.column + blockLength + block.val.length,
-					);
-					const token = this.sliceFragment(offset, endOffset);
-					const node = this.createToken(token.raw, token.offset, token.line, token.col);
-					return {
-						...node,
-						type: 'spread',
-						nodeName: '#spread',
-					} as const;
-				});
-
-				return this.visitElement(
-					{
-						...token,
-						depth,
-						parentNode,
-						nodeName: originNode.name,
-						isFragment: false,
-					},
-					originNode.block?.nodes ?? [],
-					{
-						overwriteProps: {
-							attributes: [...attrs, ...andAttr],
-						},
-					},
-				);
+				return this.#visitTag(originNode, { ...token, depth, parentNode, nodeName: originNode.name });
+			}
+			case 'InterpolatedTag': {
+				const nodeName = `#{${originNode.expr}}`;
+				// It may be a heading (`#{'h' + level}`)
+				const props = { elementType: 'authored', partialName: '' } as const;
+				return this.#visitTag(originNode, { ...token, depth, parentNode, nodeName }, props);
 			}
 			default: {
 				let tokenIncludesFile = token;
@@ -315,6 +260,72 @@ class PugParser extends Parser<ASTNode, State> {
 				);
 			}
 		}
+	}
+
+	/**
+	 * @param originNode - A tag, or what is written as one: a tag whose name is code (`#{tag}`), and a call of a mixin
+	 * @param token - The source of its start, and its place
+	 * @param props - What its name does not tell
+	 * @returns The element
+	 */
+	#visitTag(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		originNode: ASTTag | ASTInterpolatedTag | ASTMixin,
+		token: ChildToken & { readonly nodeName: string },
+		props?: Pick<MLASTElement, 'elementType' | 'partialName'>,
+	) {
+		const attrs = originNode.attrs.map(attr => {
+			// eslint-disable-next-line prefer-const
+			let { offset, endOffset } = this.getOffsetsFromCode(attr.line, attr.column, attr.endLine, attr.endColumn);
+
+			if (
+				(attr.name === 'id' || attr.name === 'class') &&
+				attr.offset === attr.endOffset &&
+				typeof attr.val === 'string'
+			) {
+				/**
+				 * pug-parser reports shorthand `#id`/`.class` attributes with a
+				 * zero-width location span (offset === endOffset), so the end
+				 * offset must be recalculated from the value length.
+				 *
+				 * #value =>
+				 * {
+				 *   name: 'id',
+				 *   val: "'value'",
+				 * }
+				 * Remove single quotes and add (#|.) prefix
+				 */
+				endOffset = attr.offset + attr.val.length - 1;
+			}
+
+			const token = this.sliceFragment(offset, endOffset);
+			return this.visitAttr(token);
+		});
+
+		// &attributes(syntax)
+		const andAttr = originNode.attributeBlocks.map(block => {
+			const blockLength = '&attributes('.length;
+			const { offset, endOffset } = this.getOffsetsFromCode(
+				block.line,
+				block.column + blockLength,
+				block.line,
+				block.column + blockLength + block.val.length,
+			);
+			const token = this.sliceFragment(offset, endOffset);
+			const node = this.createToken(token.raw, token.offset, token.line, token.col);
+			return {
+				...node,
+				type: 'spread',
+				nodeName: '#spread',
+			} as const;
+		});
+
+		return this.visitElement({ ...token, isFragment: false }, originNode.block?.nodes ?? [], {
+			overwriteProps: {
+				...props,
+				attributes: [...attrs, ...andAttr],
+			},
+		});
 	}
 
 	/**
@@ -516,12 +527,11 @@ class PugParser extends Parser<ASTNode, State> {
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		childNodes: readonly ASTNode[],
 		options: {
-			readonly overwriteProps: {
-				readonly attributes: readonly MLASTAttr[];
-			};
+			readonly overwriteProps: Pick<MLASTElement, 'attributes'> &
+				Partial<Pick<MLASTElement, 'elementType' | 'partialName'>>;
 		},
 	) {
-		const elementType = this.detectElementType(token.nodeName);
+		const elementType = options.overwriteProps.elementType ?? this.detectElementType(token.nodeName);
 		const startTag: MLASTElement = {
 			...token,
 			...this.createToken(token),

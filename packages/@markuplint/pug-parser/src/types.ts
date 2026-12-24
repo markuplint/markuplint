@@ -56,7 +56,8 @@ export type ASTTag = Omit<PugAST.Tag, 'attrs' | 'block'> & {
 	block: ASTBlock | null;
 } & AdditionalASTData;
 
-export type ASTInterpolatedTag = Omit<PugAST.InterpolatedTag, 'block'> & {
+export type ASTInterpolatedTag = Omit<PugAST.InterpolatedTag, 'attrs' | 'block'> & {
+	attrs: readonly ASTAttr[];
 	block: ASTBlock | null;
 } & AdditionalASTData;
 
@@ -97,7 +98,8 @@ export type ASTEachElse = {
 	filename: string | null;
 } & AdditionalASTData;
 
-export type ASTMixin = Omit<PugAST.Mixin, 'block'> & {
+export type ASTMixin = Omit<PugAST.Mixin, 'attrs' | 'block'> & {
+	attrs: readonly ASTAttr[];
 	block: ASTBlock | null;
 } & AdditionalASTData;
 

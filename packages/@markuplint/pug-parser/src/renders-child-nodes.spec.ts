@@ -5,9 +5,6 @@ import { parser } from './index.js';
 test.each([
 	['block a\n  b', 'always'],
 	['append a\n  b', 'always'],
-	['#{a}\n  b', 'always'],
-	['+a\n  b', 'always'],
-	['+a(b)\n  b', 'always'],
 	['include a.pug\n  b', 'always'],
 	['each a in c\n  b', 'always'],
 	['mixin a\n  b', 'together'],

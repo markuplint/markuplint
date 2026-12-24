@@ -118,7 +118,6 @@ describe('A block in the first column', () => {
 			'4:1 #ps:Code - c | -',
 			'5:1 #ps:NamedBlock block d | -',
 			'6:1 #ps:RawInclude include e | -',
-			'7:1 #ps:Mixin +f | -',
 		]);
 	});
 });

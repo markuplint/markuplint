@@ -351,15 +351,13 @@ function optimizeAST(
 				continue;
 			}
 			case 'Mixin': {
-				// TODO: Mixin call arguments are dynamic expressions, not static HTML attributes.
-				// Parsing them as attributes would require evaluating Pug/JS expressions at build time.
-				// const attrs = getAttrs(node.attrs, source);
-				const attrs: ASTAttr[] = [];
+				// The arguments (`args`) are JavaScript. The attributes of a call are written after them, as those of a tag are.
+				// A definition has none.
+				const attrs = node.call ? getAttrs(node.attrs, source) : [];
 
-				const { endLine, endColumn, endOffset } = getLocationFromToken(offset, line, column, source, [
-					'mixin',
-					'call',
-				]);
+				const { endLine, endColumn, endOffset } = node.call
+					? getEndAttributeLocation(`+${node.name}`, offset, line, column, source)
+					: getLocationFromToken(offset, line, column, source, ['mixin']);
 				const raw = source.code.slice(offset, endOffset);
 
 				const block = node.block && optimizeAST(node.block, source);
@@ -607,6 +605,15 @@ function optimizeAST(
 				continue;
 			}
 			case 'InterpolatedTag': {
+				const attrs = getAttrs(node.attrs, source);
+				const { endOffset, endLine, endColumn } = getEndAttributeLocation(
+					`#{${node.expr}}`,
+					offset,
+					line,
+					column,
+					source,
+				);
+				const raw = source.code.slice(offset, endOffset);
 				const block = optimizeAST(node.block, source);
 
 				const optimizedNode: ASTInterpolatedTag = {
@@ -618,6 +625,8 @@ function optimizeAST(
 					endLine,
 					column,
 					endColumn,
+					attrs,
+					attributeBlocks: node.attributeBlocks ?? [],
 					block,
 				};
 
