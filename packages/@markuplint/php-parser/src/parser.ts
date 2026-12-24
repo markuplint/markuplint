@@ -35,6 +35,7 @@ class PHPParser extends HtmlParser {
 					// expected to be closed within the template.
 					start: '<?=',
 					end: '?>',
+					renderedText: [null],
 				},
 				{
 					type: 'php-short-tag',

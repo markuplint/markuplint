@@ -216,3 +216,12 @@ describe('blocks in a start tag', () => {
 		expect(performance.now() - start).toBeLessThan(5000);
 	});
 });
+
+test.each([
+	['<?= $a ?>', [null]],
+	['<?php if ($a): ?>', undefined],
+	['<? if ($a): ?>', undefined],
+])('what a block renders, as far as its tag tells: %s', (code, renderedText) => {
+	const blocks = parse(code).nodeList.map(node => (node.type === 'psblock' ? node.renderedText : node.raw));
+	expect(blocks).toStrictEqual([renderedText]);
+});
