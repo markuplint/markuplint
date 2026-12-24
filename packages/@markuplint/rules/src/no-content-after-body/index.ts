@@ -1,6 +1,6 @@
 import type { ChildNode, Element } from '@markuplint/ml-core';
 
-import { createRule } from '@markuplint/ml-core';
+import { createRule, mayBeRenderedTogether } from '@markuplint/ml-core';
 import { hasText } from '@markuplint/shared';
 
 import { getReportScope } from '../helpers.js';
@@ -59,14 +59,15 @@ export default createRule<boolean>({
 		const closedBy = closingElement(body);
 		if (!closedBy?.closeTag) return;
 
-		const bodyCloseEnd = closedBy.closeTag.startOffset + closedBy.closeTag.raw.length;
+		// Each branch may have one
+		const closeTags = [...closedBy.otherCloseTags, closedBy.closeTag];
 		const message = t('Content after the end tag of the "{0*}" element is not allowed', closedBy.localName);
 
 		// The outermost nodes that start after the boundary: a child of `body`, or of an element that was still open at
 		// the end tag (the reprocessed content is inserted into the current node, which that element is)
 		const visit = (parent: { readonly childNodes: Iterable<ChildNode<boolean, undefined>> }) => {
 			for (const child of parent.childNodes) {
-				if (child.startOffset < bodyCloseEnd) {
+				if (!closeTags.some(tag => tag.endOffset <= child.startOffset && mayBeRenderedTogether(tag, child))) {
 					if (child.is(child.ELEMENT_NODE)) {
 						visit(child);
 					}

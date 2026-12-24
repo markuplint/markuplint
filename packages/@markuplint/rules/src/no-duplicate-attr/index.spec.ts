@@ -628,3 +628,64 @@ describe('directives are compared by the name that the framework keeps', () => {
 		).toStrictEqual([]);
 	});
 });
+
+test.each([
+	['<p <% if (a) { %> class="b" <% } else { %> class="c" <% } %>>d</p>', []],
+	['<p <% if (a) { %> class="b" <% } else if (b) { %> class="c" <% } else { %> class="d" <% } %>>e</p>', []],
+	['<p <% if (a) { %> class="b" <% } %> class="c">d</p>', [37]],
+	['<p class="b" <% if (a) { %> class="c" <% } else { %> class="d" <% } %>>e</p>', [29, 54]],
+	['<p <% if (a) { %> class="b" <% } %> <% if (a) { %> class="c" <% } %>>d</p>', [52]],
+])('[no-duplicate-attr-049] attributes in the branches of a template language: %j', async (code, cols) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual(
+		cols.map(col => ({
+			severity: 'error',
+			line: 1,
+			col,
+			message: 'The attribute name is duplicated',
+			raw: 'class',
+		})),
+	);
+});
+
+describe('the attribute that a fix removes', () => {
+	const fix = async (code: string, parser = 'html') =>
+		(await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } }, true)).fixedCode;
+
+	test.each([
+		['jsx', '<a id="a" id="b" />', '<a id="b" />'],
+		['jsx', '<a id="a" {...p} id="b" title="c" id="d" />', '<a {...p} title="c" id="d" />'],
+		['mdx', '<a id="a" id="b">c</a>', '<a id="b">c</a>'],
+		['astro', '<Foo id="a" id="b" />', '<Foo id="b" />'],
+		['astro', '<a id="a" id="b">c</a>', '<a id="a">c</a>'],
+	])('[no-duplicate-attr-050] is the one that the element does not get: %s %s', async (parser, code, fixed) => {
+		expect(await fix(code, parser)).toBe(fixed);
+	});
+
+	test.each([
+		['<a className="a" class="b" />', '<a className="a" class="b" />'],
+		['<a tabindex="0" tabIndex="-1" />', '<a tabindex="0" tabIndex="-1" />'],
+		['<a className="a" class="b" className="c" />', '<a class="b" className="c" />'],
+	])('[no-duplicate-attr-053] is none of two names of one attribute in JSX: %s', async (code, fixed) => {
+		expect(await fix(code, 'jsx')).toBe(fixed);
+	});
+
+	test.each([
+		['<p <% if (a) { %> class="b" <% } %> class="c">d</p>', '<p <% if (a) { %> class="b" <% } %> class="c">d</p>'],
+		['<p class="b" <% if (a) { %> class="c" <% } %>>d</p>', '<p class="b" <% if (a) { %> <% } %>>d</p>'],
+		['<p <% if (a) { %> class="b" class="c" <% } %>>d</p>', '<p <% if (a) { %> class="b" <% } %>>d</p>'],
+		['<p id=a id=b<% if (c) { %> d <% } %>>e</p>', '<p id=a id=b<% if (c) { %> d <% } %>>e</p>'],
+	])('[no-duplicate-attr-051] is always with the one that the element gets: %s', async (code, fixed) => {
+		expect(await fix(code, 'ejs')).toBe(fixed);
+	});
+
+	test.each([
+		['<img src=a src="b"/>', '<img src=a />'],
+		['<img src="a" src="b"/>', '<img src="a"/>'],
+		['<img alt src=a alt/>', '<img alt src=a />'],
+		['<p class=a class="b"title="c">d</p>', '<p class=a title="c">d</p>'],
+		['<p class="a"class="b"title="c">d</p>', '<p class="a"title="c">d</p>'],
+	])('[no-duplicate-attr-052] does not join the ones around it: %s', async (code, fixed) => {
+		expect(await fix(code)).toBe(fixed);
+	});
+});

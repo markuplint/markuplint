@@ -278,3 +278,35 @@ test.each([
 	});
 	expect(violations).toStrictEqual(expected);
 });
+
+describe('the branches of a template language have cells of their own', () => {
+	const above = '<tr><td>1</td><td rowspan="2">2</td></tr>';
+	const lint = async (row: string) =>
+		(
+			await mlRuleTest(rule, `<table><tbody>${above}${row}</tbody></table>`, {
+				parser: { '.*': '@markuplint/ejs-parser' },
+			})
+		).violations;
+
+	test.each([
+		'<tr><% if (a) { %><td>3</td><% } else { %><td>4</td><% } %></tr>',
+		// Too many ways for the cells to be told apart
+		'<tr><% if (a) { %><td>3</td><% } else { %><td>4</td><% } %><td colspan="2">5</td></tr>'.repeat(7),
+	])('[no-table-cell-overlap-014] none overlaps: %s', async row => {
+		expect(await lint(row)).toStrictEqual([]);
+	});
+
+	test('[no-table-cell-overlap-015] one overlaps whichever branch is rendered', async () => {
+		expect(
+			await lint('<tr><% if (a) { %><td colspan="2">3</td><% } else { %><td colspan="3">4</td><% } %></tr>'),
+		).toStrictEqual([
+			{
+				severity: 'error',
+				message: '"rowspan" and "colspan" are causing cell overlap',
+				line: 1,
+				col: 1,
+				raw: '<table>',
+			},
+		]);
+	});
+});

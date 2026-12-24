@@ -481,3 +481,68 @@ test('[no-duplicate-id-035] the elements in a `block` of Pug are rendered togeth
 		},
 	]);
 });
+
+describe('the branches of a template language', () => {
+	/** The tags of a statement, and the column of the attribute that follows it in `-037` */
+	const statements = [
+		['ejs', '<% if (a) { %>', '<% } else { %>', '<% } %>', 62],
+		['erb', '<% if a %>', '<% else %>', '<% end %>', 56],
+		['php', '<?php if ($a): ?>', '<?php else: ?>', '<?php endif; ?>', 73],
+		['php', '<?php if ($a) { ?>', '<?php } else { ?>', '<?php } ?>', 72],
+		['mustache', '{{#if a}}', '{{else}}', '{{/if}}', 51],
+		['mustache', '{{#a}}', '{{/a}}{{^a}}', '{{/a}}', 51],
+		['mustache', '{{#ifEquals a b}}', '{{else}}', '{{/ifEquals}}', 65],
+		['nunjucks', '{% if a %}', '{% else %}', '{% endif %}', 58],
+		['liquid', '{% unless a %}', '{% else %}', '{% endunless %}', 66],
+		['smarty', '{if $a}', '{else}', '{/if}', 45],
+	] as const;
+	const lint = async (code: string, language: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } })).violations;
+
+	test.each(statements)(
+		'[no-duplicate-id-036] an element of each branch: %s %s %s %s',
+		async (language, open, next, end) => {
+			expect(await lint(`<div>${open}<p id="x">a</p>${next}<p id="x">b</p>${end}</div>`, language)).toStrictEqual(
+				[],
+			);
+			expect(await lint(`${open}<div id="x" class="a">${next}<div id="x">${end}b</div>`, language)).toStrictEqual(
+				[],
+			);
+		},
+	);
+
+	test.each(statements)(
+		'[no-duplicate-id-037] an element of a branch and one that is rendered with it: %s %s %s %s',
+		async (language, open, next, end, col) => {
+			expect(await lint(`${open}<p id="x">a</p>${next}<p>b</p>${end}<p id="x">c</p>`, language)).toStrictEqual([
+				{
+					severity: 'error',
+					line: 1,
+					col,
+					message: 'The value of the "id" attribute is duplicated',
+					raw: 'id="x"',
+				},
+			]);
+		},
+	);
+
+	test('[no-duplicate-id-038] two statements of one condition are not read together', async () => {
+		const code = '<% if (a) { %><p id="x">a</p><% } %><% if (!a) { %><p id="x">b</p><% } %>';
+		expect(await lint(code, 'ejs')).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 55,
+				message: 'The value of the "id" attribute is duplicated',
+				raw: 'id="x"',
+			},
+		]);
+	});
+
+	test.each([
+		['<p <% if (a) { %> id="x" <% } else { %> id="y" <% } %>>a</p><p id="z">b</p>', 'ejs'],
+		['<p <% if (a) { %> id="x" <% } %>>a</p><p id="x">b</p>', 'ejs'],
+	])('[no-duplicate-id-039] an id that is written in a branch is not judged: %s', async (code, language) => {
+		expect(await lint(code, language)).toStrictEqual([]);
+	});
+});

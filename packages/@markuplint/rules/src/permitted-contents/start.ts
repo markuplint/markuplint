@@ -5,13 +5,20 @@ import type { ReadonlyDeep } from 'type-fest';
 import { isInterElementWhitespace } from '@markuplint/selector';
 
 import { mayRenderUnknownChildren } from '../helpers.js';
-import { getNodesOfLoops, getPureNodesOfBranches, getRenderPatterns, standsForBranch } from '../render-patterns.js';
+import {
+	getNodesOfLoops,
+	getPureNodesOfBranches,
+	getRenderPatterns,
+	hasFlatConditional,
+	mayBeApart,
+	standsForBranch,
+} from '../render-patterns.js';
 
 import { matchesSelector } from './matches-selector.js';
 import { order } from './order.js';
 import { representTransparentNodes, withoutTransparentMode } from './represent-transparent-nodes.js';
 import { expandChildren } from './slot-content.js';
-import { isComment, isTextOnly } from './utils.js';
+import { isNotRendered, isTextOnly } from './utils.js';
 
 /**
  * Entry point for validating an element's child nodes against a content model definition.
@@ -25,7 +32,8 @@ import { isComment, isTextOnly } from './utils.js';
  * elements of the chain are not siblings that are rendered together; the blocks stay opaque. An opaque block is
  * taken for one node that any entry of the model accepts, so a missing child may be in it: a missing child is kept only
  * when it is missing whichever branch is rendered. A loop may render another branch each time it repeats, so what one of
- * its branches has is not missing.
+ * its branches has is not missing. Nor is a child missing in an element that a branch cuts (`MLElement#isCutByBranch`), as
+ * what else it has is in the element of the other branch.
  *
  * A component that no pretender resolved (`MLElement#isUnresolvedComponent`) renders something that is
  * not known: it may be the element that the content model asks for, or stand for several. With
@@ -54,7 +62,8 @@ export function start(
 		options.evaluateConditionalChildNodes ? el.conditionalChildNodes() : el.alternativeChildNodes()
 	).map(childNodes => [...childNodes]);
 	const hasOpaqueBranches =
-		!options.evaluateConditionalChildNodes && [...el.childNodes].some(child => standsForBranch(child));
+		!options.evaluateConditionalChildNodes &&
+		([...el.childNodes].some(child => standsForBranch(child)) || hasFlatConditional(el));
 	// A model that is `false` does not allow a component either: what it renders may be anything
 	const ignoresComponents = ignoreUnresolvedComponents && contents !== false && contents !== true;
 	const isIgnoredComponent = (child: ChildNode) =>
@@ -63,7 +72,9 @@ export function start(
 	const hasTextOnly = isTextOnly(contents);
 	let nodesOfLoops: readonly ChildNode[] | null = null;
 
-	const found = evaluatePatterns(givenPatterns, options);
+	const found = evaluatePatterns(givenPatterns, options).filter(
+		result => !(el.isCutByBranch && isMissing(result)) && !mayBeApart(result.scope, el),
+	);
 	if (!hasOpaqueBranches || !found.some(result => isMissing(result))) {
 		return found;
 	}
@@ -123,7 +134,7 @@ export function start(
 			expanded.some(child => isIgnoredComponent(child)),
 		);
 		const childNodesPatterns = expandedPatterns.map(expanded => {
-			const written = expanded.filter(child => !isComment(child) && !isIgnoredComponent(child));
+			const written = expanded.filter(child => !isNotRendered(child) && !isIgnoredComponent(child));
 			const children = hasTextOnly ? joinTexts(written) : written;
 			return options.evaluateConditionalChildNodes
 				? [...children]

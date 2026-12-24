@@ -1232,3 +1232,42 @@ test.each([
 		);
 	},
 );
+
+const listWithoutItem = {
+	severity: 'error',
+	line: 1,
+	col: 1,
+	message: 'The "list" role expects the "listitem" role',
+	raw: '<div role="list">',
+};
+
+test.each([
+	['<div role="list"><% if (a) { %><div role="listitem">b</div><% } %></div>', []],
+	['<div role="list"><% if (a) { %><p>b</p><% } else { %><div role="listitem">c</div><% } %></div>', []],
+	['<div role="list"><% for (const a of b) { %><div role="listitem">c</div><% } %></div>', []],
+	['<div role="list"><% for (const a of b) { %><p>c</p><% } %></div>', [listWithoutItem]],
+	['<div role="list"><p>a</p><%# b %></div>', [listWithoutItem]],
+	['<div role="list"><p>a</p><%- b %></div>', []],
+])('[require-owned-elements-106] the branches of a template language: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual(expected);
+});
+
+test.each([
+	'<% for (const b of c) { %><p>d</p><% } %>',
+	'<% c.forEach(b => { %><p>d</p><% }) %>',
+	'<% c.forEach(function (b) { %><p>d</p><% }); %>',
+])('[require-owned-elements-107] the tags of a loop render nothing: %s', async code => {
+	const { violations } = await mlRuleTest(rule, `<div role="list">${code}</div>`, {
+		parser: { '.*': '@markuplint/ejs-parser' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'The "list" role expects the "listitem" role',
+			raw: '<div role="list">',
+		},
+	]);
+});

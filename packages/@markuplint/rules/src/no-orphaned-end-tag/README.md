@@ -17,6 +17,8 @@ No fix is given when the start tag is in the source and is ignored as well (`<di
 
 The end tag of a start tag that [`no-stray-start-tag-or-doctype`](/docs/rules/no-stray-start-tag-or-doctype) does not report, because a template language decides what is rendered, is not reported either.
 
+In a template language, [the branches of a condition](/docs/guides/beyond-html#branches) are read one at a time, so each of them can have the end tag of one element. The conditions of two statements are not compared, so an end tag in a condition is not reported when the one before it that closes the element is in another condition (`<div><?php if ($a): ?></div><?php endif; ?><?php if (!$a): ?></div><?php endif; ?>`). An end tag after the condition is reported, but has no fix, as it closes the element when the condition is not met. So is an end tag whose start tag is in one branch only (`<?php if ($a): ?><div><?php endif; ?>text</div>`): it closes nothing when another branch is rendered.
+
 <!-- prettier-ignore-end -->
 
 ❌ Examples of **incorrect** code for this rule

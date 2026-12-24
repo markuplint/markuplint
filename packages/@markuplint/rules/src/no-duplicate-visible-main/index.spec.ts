@@ -125,3 +125,20 @@ test.each([
 		expect(violations).toStrictEqual(expected);
 	},
 );
+
+test.each([
+	['<% if (a) { %><main>b</main><% } else { %><main>c</main><% } %>', []],
+	['<% if (a) { %><main class="b"><% } else { %><main><% } %>c</main>', []],
+	['<% if (a) { %><main>b</main><% } %><main>c</main>', [36]],
+])('[no-duplicate-visible-main-011] the branches of a template language: %s', async (code, cols) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual(
+		cols.map(col => ({
+			severity: 'error',
+			message: 'There must not be more than one visible "main" element in a document',
+			line: 1,
+			col,
+			raw: '<main>',
+		})),
+	);
+});

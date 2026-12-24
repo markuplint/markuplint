@@ -38,8 +38,10 @@ export default createRule<Value>({
 					fix: fixer => fixer.replaceText({ startOffset: nameOffset, raw: el.rawName }, fixedName),
 				});
 			}
-			const closeTag = el.closeTag;
-			if (closeTag && deny.test(closeTag.rawName)) {
+			for (const closeTag of [...el.otherCloseTags, ...(el.closeTag ? [el.closeTag] : [])]) {
+				if (!deny.test(closeTag.rawName)) {
+					continue;
+				}
 				// Read from the end tag itself: the start tag of an element that the parser inserted (`<html>` omitted)
 				// has no `tagOpenChar`, though its end tag is written as `</html>`. `rawName` is the name as written, so
 				// it is in `raw`.

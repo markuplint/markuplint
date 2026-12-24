@@ -2483,3 +2483,38 @@ test.each([
 	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	'<label>a <% if (a) { %><input name="b"><% } else { %><input name="c"><% } %></label>',
+	'<label><% if (a) { %>b<% } else { %>c<% } %> <input></label>',
+	'<% if (a) { %><label class="b"><% } else { %><label><% } %>c <input></label>',
+	'<% if (a) { %><button class="b"><% } else { %><button><% } %>c</button>',
+	'<button <% if (a) { %> aria-label="b" <% } %>></button>',
+	'<button><% if (a) { %>b<% } %></button>',
+	'<button><% if (a) { b() } %></button>',
+])('[require-accessible-name-173] a name in the branches of a template language: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	['<button><% if (a) { %><% } else { %><% } %></button>', 1, '<button>'],
+	['<button><% if (a) { %><img src="b" alt=""><% } %></button>', 1, '<button>'],
+	['<% if (a) { %><button class="b"><% } else { %><button><% } %></button>', 47, '<button>'],
+])('[require-accessible-name-174] no branch has a name: %s', async (code, col, raw) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations).toStrictEqual([{ severity: 'error', line: 1, col, message: 'Require accessible name', raw }]);
+});
+
+test.each([
+	['ejs', '<label><% if (a) { %>b<% } else { %><input><% } %></label>', 37],
+	['svelte', '<label>{#if a}b{:else}<input>{/if}</label>', 23],
+])(
+	'[require-accessible-name-175] the text of the label in another branch does not name the control: %s %s',
+	async (parser, code, col) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
+		expect(violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: 'Require accessible name', raw: '<input>' },
+		]);
+	},
+);

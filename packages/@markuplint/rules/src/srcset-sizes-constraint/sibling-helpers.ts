@@ -1,10 +1,13 @@
 import type { Element } from '@markuplint/ml-core';
 
+import { mayBeRenderedTogether } from '@markuplint/ml-core';
+
 import { hasSizesAuto } from './parse-srcset.js';
 import { isAttrUnknown } from '../helpers.js';
 
 /**
- * Iterate the element's following element siblings in document order.
+ * Iterate the element's following element siblings in document order, without those that no render has with the
+ * element (`<% if (a) { %><source …><% } else { %><source …><% } %>`).
  *
  * Shared by `no-unpaired-srcset-sizes`, `sizes-auto-requires-lazy-loading`, and
  * `no-always-matching-source` — the three rules split out of the former
@@ -20,28 +23,31 @@ export function* followingElementSiblings(
 ): Generator<Element<boolean>> {
 	let sibling = el.nextElementSibling;
 	while (sibling != null) {
-		yield sibling;
+		if (mayBeRenderedTogether(el, sibling)) {
+			yield sibling;
+		}
 		sibling = sibling.nextElementSibling;
 	}
 }
 
 /**
- * Find the first following sibling `<img>` element.
- * Per the spec, the img does not have to be the immediately next sibling.
+ * Find the first following sibling `<img>` element: the one of each branch when it is written in the branches of a
+ * conditional. Per the spec, the img does not have to be the immediately next sibling.
  *
  * @param el - The starting element to search from
- * @returns The first following sibling `<img>` element, or `null` if none found
+ * @returns The `<img>` elements, no two of which are rendered together; empty if there is none
  */
-export function findFollowingImg(
+export function findFollowingImgs(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<boolean>,
-): Element<boolean> | null {
+): Element<boolean>[] {
+	const imgs: Element<boolean>[] = [];
 	for (const sibling of followingElementSiblings(el)) {
-		if (sibling.localName === 'img') {
-			return sibling;
+		if (sibling.localName === 'img' && !imgs.some(img => mayBeRenderedTogether(img, sibling))) {
+			imgs.push(sibling);
 		}
 	}
-	return null;
+	return imgs;
 }
 
 /**

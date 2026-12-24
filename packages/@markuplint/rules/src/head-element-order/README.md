@@ -13,6 +13,8 @@ You can also specify alphabetical sorting within a group by using an object entr
 
 A child of `head` whose place the markup does not tell is left out of the comparison: an attribute that a selector reads is not known (its value is known only when it is rendered, or a spread attribute may set it) or may be taken for itself by a framework component written with a bare `as` attribute, or the attribute that orders its group alphabetically is not known. The other children are still judged, but no automatic fix is given for such a `head`, as the fix would move the left-out child to a place the markup does not tell. Nor is a fix given when the rule is turned off for a child of the `head`, as the fix would move that child too.
 
+A child in a [branch of a condition](/docs/guides/beyond-html#branches) is compared only with the children that may be rendered together with it. No fix is given for a `head` with such a child, as the fix would take the child out of the branch.
+
 ❌ Examples of **incorrect** code for this rule
 
 <!-- prettier-ignore-start -->

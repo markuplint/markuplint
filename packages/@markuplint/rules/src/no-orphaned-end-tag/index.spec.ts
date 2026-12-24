@@ -434,3 +434,241 @@ test.each([
 ])('[no-orphaned-end-tag-032] a fix when no start tag lacks it: %j', async (code, fixed) => {
 	expect((await mlRuleTest(rule, code, undefined, true)).fixedCode).toBe(fixed);
 });
+
+test.each([
+	'<div>a<% if (a) { %></div><% } else { %></div><% } %>',
+	'<div>a<% if (a) { %></div><hr><% } else if (b) { %></div><% } else { %></div><% } %>',
+	'<% if (a) { %><b><% } else { %><i><% } %>c<% if (a) { %></b><% } else { %></i><% } %>',
+	'<div class="b"><% if (a) { %><div class="c"><% } %><p>d</p><% if (a) { %></div><% } %></div>',
+	'<div class="b"><p>c</p><% if (a) { %></div><div class="b"><% } %><p>d</p></div>',
+])('[no-orphaned-end-tag-033] an end tag in a branch of a template language: %s', async code => {
+	const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
+	expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, code, config, true)).fixedCode).toBe(code);
+});
+
+test.each([
+	'<div>a<% if (a) { %></div><% } %><% if (!a) { %></div><% } %>',
+	'<table><tr><td>a<% if (a) { %></td></tr></table><% } %><% if (!a) { %></td></tr></table><% } %>',
+	'<% for (const a of b) { %><% if (c) { %><p class="d"><% } %><i>e</i><% if (f) { %></p><% } %><% } %><% if (g) { %></p><% } %>',
+])('[no-orphaned-end-tag-034] an end tag in each of the conditions that may close the element: %s', async code => {
+	const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
+	expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, code, config, true)).fixedCode).toBe(code);
+});
+
+test.each([
+	[
+		'<div>a<% if (a) { %></div></div><% } else { %></div><% } %>',
+		[27],
+		'<div>a<% if (a) { %></div><% } else { %></div><% } %>',
+	],
+	[
+		'<div>a<% if (a) { %></div><% } %><% if (!a) { %></div></div><% } %>',
+		[55],
+		'<div>a<% if (a) { %></div><% } %><% if (!a) { %></div><% } %>',
+	],
+	[
+		'<div>a<% if (a) { %></div><% } else { %></div><% } %><% if (b) { %></div><% } %>',
+		[68],
+		'<div>a<% if (a) { %></div><% } else { %></div><% } %><% if (b) { %><% } %>',
+	],
+	['<div><% if (a) { %><div>b</div><% } %></div></div>', [45], '<div><% if (a) { %><div>b</div><% } %></div>'],
+	// The element has no other end tag when the condition is not met, so to remove it is no fix
+	['<div>a<% if (a) { %></div><% } %>b</div>', [35], '<div>a<% if (a) { %></div><% } %>b</div>'],
+	[
+		'<div>a<% if (a) { %>b<% } else { %></div><% } %></div></div>',
+		[49, 55],
+		'<div>a<% if (a) { %>b<% } else { %></div><% } %></div>',
+	],
+])('[no-orphaned-end-tag-035] an end tag that has no start tag in a render: %s', async (code, cols, fixed) => {
+	const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
+	expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual(cols.map(col => orphan(1, col, '</div>')));
+	expect((await mlRuleTest(rule, code, config, true)).fixedCode).toBe(fixed);
+});
+
+test.each([
+	['<% if (a) { %><div><% } %>b</div>', 28, '</div>'],
+	['<% if (a) { %><div><% } else { %>b<% } %>c</div>', 43, '</div>'],
+	['<% if (a) { %>b<% } else { %><div><% } %>c</div>', 43, '</div>'],
+	['<% for (const a of b) { %><div><% } %>c</div>', 40, '</div>'],
+	// The first one closes the element around the statement then
+	['<div><% if (a) { %><div><% } %>b</div></div>', 39, '</div>'],
+	['<% if (a) { %><div><% } else { %><section><div><% } %>b</div></section>', 62, '</section>'],
+	['<div><% if (a) { %></div><% } else { %><b>c</b><% } %></div>', 55, '</div>'],
+	['<div><div><% if (a) { %><div><% } %>b</div></div></div>', 50, '</div>'],
+	// The parser ends the first one at the `</section>`
+	['<section><div></section><% if (a) { %><div><% } %>b</div>', 52, '</div>'],
+	// Another element with that name is in a condition of its own
+	[
+		'<% if (a) { %><div><% } else { %><section><div><% } %>b</div></section><% if (c) { %><section><% } %>d</section>',
+		62,
+		'</section>',
+	],
+])('[no-orphaned-end-tag-036] an end tag whose start tag is not in every render: %s', async (code, col, raw) => {
+	const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
+	const { violations, fixedCode } = await mlRuleTest(rule, code, config, true);
+	expect(violations).toStrictEqual([orphan(1, col, raw)]);
+	// The renders that have the start tag need it
+	expect(fixedCode).toBe(code);
+});
+
+test.each([
+	// What the other branch renders is not known
+	'<% if (a) { %><div><% } else { %><%- b %><% } %>c</div>',
+	// It closes the element that the branch would have closed
+	'<div><% if (a) { %></div><div class="b"><% } %>c</div>',
+	// The conditions may be met together, or one of them always
+	'<% if (a) { %><div><% } %>c<% if (b) { %></div><% } %>',
+	'<% if (a > 1) { %><div><% } %><% if (a <= 1) { %><div><% } %>c</div>',
+	'<div><% if (a) { %></div><% } %><% if (b) { %><div><% } %>c</div>',
+	// The element around the statement has no other end tag
+	'<div><% if (a) { %><div><% } %>c</div>',
+	// The end tag can be omitted
+	'<ul><% if (a) { %><li><% } %>c</li></ul>',
+	// The start tag of the other branch is text for the parser
+	'<% if (a) { %><script type="module" src="a.js"><% } else { %><script src="b.js"><% } %></script>',
+	'<% if (a) { %><style media="print"><% } else { %><style><% } %>b {}</style>',
+	'<% if (a) { %><textarea disabled><% } else { %><TEXTAREA><% } %>b</textarea>',
+	'<% if (a) { %><iframe src="a"><% } else { %><iframe src="b"><% } %></iframe>',
+])('[no-orphaned-end-tag-037] an end tag that may have a start tag in every render: %s', async code => {
+	const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
+	expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+});
+
+test('[no-orphaned-end-tag-038] the setting of the element is the one of its end tag', async () => {
+	const code = '<% if (a) { %><div class="b"><% } %>c</div>';
+	const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
+	expect(
+		(await mlRuleTest(rule, code, { ...config, nodeRule: [{ selector: '.b', rule: false }] })).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, code, { ...config, nodeRule: [{ selector: '.b', rule: { severity: 'info' } }] }))
+			.violations,
+	).toStrictEqual([{ ...orphan(1, 38, '</div>'), severity: 'info' }]);
+});
+
+test.each([
+	// Two statements of which the first one may not have closed it
+	[
+		'<div>a<% if (b > 1) { %></div><% } %><% if (c > 1) { %></div><% } else { %>d<% if (e > 1) { %></div><% } %><% } %>',
+		[],
+	],
+	[
+		'<div>a<% if (b > 1) { %><% if (c > 1) { %></div><% } %><% } else { %></div><% } %><% if (d > 1) { %></div><% } %>',
+		[],
+	],
+	['<div>a<% if (b > 1) { %></div><% } %><% if (c > 1) { %><div>d<% if (e > 1) { %></div><% } %></div><% } %>', []],
+	[
+		'<div>a<% if (b > 1) { %></div><% } %><section><div>c<% if (d > 1) { %></div><% } %><% if (e > 1) { %></div></section></div><% } %>',
+		[],
+	],
+	// What `b` renders may have the table that the cell between the two is in
+	[
+		'<table><tr><td>a<% if (b > 1) { %></td></tr></table><% } %><div><%- c %><td>d</td><%- e %></div><% if (b <= 1) { %></td></tr></table><% } %>',
+		[],
+	],
+	// One end tag is left for each of the elements that may be open
+	[
+		'<div>a<% if (b > 1) { %></div><% } %><% if (c > 1) { %><div>d<% if (e > 1) { %></div><% } %></div></div><% } %>',
+		[99],
+	],
+	['<div>a<% if (b > 1) { %></div><% } %><% if (b <= 1) { %></div><% } %></div>', [70]],
+	[
+		'<div>a<% if (b > 1) { %></div><% } %><section><div>c<% if (d > 1) { %></div><% } %></div></section></div>',
+		[84, 100],
+	],
+	// A loop is no condition
+	['<div>a<% if (b) { %></div><% } %><% for (const c of d) { %></div><% } %>', [60]],
+])(
+	'[no-orphaned-end-tag-039] an end tag that may be for an element with an end tag in a condition: %s',
+	async (code, cols) => {
+		const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual(
+			cols.map(col => orphan(1, col, '</div>')),
+		);
+		expect((await mlRuleTest(rule, code, config, true)).fixedCode).toBe(code);
+	},
+);
+
+test.each([
+	[
+		'<section><div>a<% if (b > 1) { %></div><% } %></section><% if (b <= 1) { %></div><% } %>',
+		76,
+		'</div>',
+		'<section><div>a<% if (b > 1) { %></div><% } %></section><% if (b <= 1) { %><% } %>',
+	],
+	[
+		'<% if (a) { %><div>b<% if (c) { %></div><% } %><% } else { %></div><% } %>',
+		62,
+		'</div>',
+		'<% if (a) { %><div>b<% if (c) { %></div><% } %><% } else { %><% } %>',
+	],
+	[
+		'<% if (a) { %><div class="b"><% } else { %><div><% } %>c</div></div>',
+		63,
+		'</div>',
+		'<% if (a) { %><div class="b"><% } else { %><div><% } %>c</div>',
+	],
+	// The one before it closes what the first one leaves open
+	[
+		'<% if (a) { %><div>b</div><% } %><% if (c) { %></div><% } %>',
+		48,
+		'</div>',
+		'<% if (a) { %><div>b</div><% } %><% if (c) { %><% } %>',
+	],
+	// The end of a statement is in the tag
+	['a<% if (b) { %></div<% } %>>', 16, '</div<% } %>>', 'a<% if (b) { %></div<% } %>>'],
+])('[no-orphaned-end-tag-040] an end tag for which no element can be open: %s', async (code, col, raw, fixed) => {
+	const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
+	expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([orphan(1, col, raw)]);
+	expect((await mlRuleTest(rule, code, config, true)).fixedCode).toBe(fixed);
+});
+
+test('[no-orphaned-end-tag-041] an end tag that the file ends in after one in a condition', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<div>a<% if (b > 1) { %></div><% } %><% if (b <= 1) { %></div class="<% } %>',
+		{ rule: true, parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 57,
+			message: 'An unclosed "div" end tag detected',
+			raw: '</div class="<% } %>',
+		},
+	]);
+});
+
+test('[no-orphaned-end-tag-042] the end tag of a branch is sure to close what a condition in it may leave open', async () => {
+	const code = '<% if (a) { %><div>b<% if (c) { %></div><% } %></div><% } %><% if (d) { %></div><% } %>';
+	const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
+	expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([
+		orphan(1, 48, '</div>'),
+		orphan(1, 75, '</div>'),
+	]);
+	expect((await mlRuleTest(rule, code, config, true)).fixedCode).toBe(
+		'<% if (a) { %><div>b<% if (c) { %></div><% } %></div><% } %><% if (d) { %><% } %>',
+	);
+});
+
+test.each([
+	['<% if (a) { %><p class="a"><% } else { %><p><% } %>b<div>c</div></p>', 65, '</p>'],
+	['<% if (a) { %><p><% } else { %><p><% } %>b<ul></ul></p>', 52, '</p>'],
+	['<ul><% if (a) { %><li class="a"><% } else { %><li><% } %>b<li>c</li></li></ul>', 69, '</li>'],
+	[
+		'<% if (a) { %><p><% } else { %><div><% } %>b<div>c</div><% if (a) { %></p><% } else { %></div><% } %>',
+		71,
+		'</p>',
+	],
+	// The end tag of the element that the `ul` is in does not close it
+	['<ul><% if (a) { %><li class="a"><% } else { %><li><% } %><ul></li></ul></ul>', 62, '</li>'],
+])(
+	'[no-orphaned-end-tag-043] the end tag of an element that a start tag after the branches has closed: %s',
+	async (code, col, raw) => {
+		const config = { rule: true, parser: { '.*': '@markuplint/ejs-parser' } };
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([orphan(1, col, raw)]);
+	},
+);

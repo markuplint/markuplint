@@ -15,6 +15,8 @@ This rule reads the same parse5 tokenizer errors the built-in `parseError` chann
 
 A literal `<` or an ambiguous ampersand that was never written as a `&...;`-shaped sequence in the first place is [`no-unescaped-char`](/docs/rules/no-unescaped-char)'s concern, not this rule's.
 
+An unrecognized name is reported in the value of an attribute as well (`<a href="?a=1&b;c">`), where the HTML parser says nothing though the syntax does not allow it. A number that a template language gives (`&#<%= code %>;`) is not known, so it is not reported.
+
 ❌ Examples of **incorrect** code for this rule
 
 ```html
@@ -22,6 +24,7 @@ A literal `<` or an ambiguous ampersand that was never written as a `&...;`-shap
 <p>&amp text</p>
 <p>&#;</p>
 <p>&#x110000;</p>
+<a href="?a=1&b;c">text</a>
 ```
 
 ✅ Examples of **correct** code for this rule

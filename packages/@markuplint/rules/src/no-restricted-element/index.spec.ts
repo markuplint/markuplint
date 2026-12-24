@@ -647,3 +647,35 @@ test('[no-restricted-element-034] the scope of a selector is the element that ha
 		{ severity: 'error', message: 'The ":scope > p" element is disallowed', line: 1, col: 6, raw: '<p>' },
 	]);
 });
+
+test.each([
+	['ejs', '<head><% if (a) { %><meta name="b"><% } else { %><meta name="b"><% } %></head>'],
+	['vue', '<template><div><meta v-if="a" name="b"><meta v-else name="b"></div></template>'],
+	['astro', '<head>{a ? <meta name="b"> : <meta name="b">}</head>'],
+])(
+	'[no-restricted-element-035] a sibling combinator does not reach an element of another branch: %s %s',
+	async (parser, code) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${parser}-parser` },
+			rule: ['meta[name="b"] ~ meta[name="b"]', 'meta + meta'],
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[no-restricted-element-036] a sibling combinator reaches the elements of a branch from what is after it', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<head><% if (a) { %><meta name="b"><% } else { %><link rel="c"><% } %><meta name="b"></head>',
+		{ parser: { '.*': '@markuplint/ejs-parser' }, rule: ['meta[name="b"] ~ meta[name="b"]'] },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 71,
+			message: 'The "meta[name="b"] ~ meta[name="b"]" element is disallowed',
+			raw: '<meta name="b">',
+		},
+	]);
+});

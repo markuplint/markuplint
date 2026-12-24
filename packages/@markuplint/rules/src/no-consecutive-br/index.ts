@@ -1,6 +1,6 @@
 import type { ChildNode, Document, Element, RuleConfigValue } from '@markuplint/ml-core';
 
-import { createRule, mayBeRenderedTogether } from '@markuplint/ml-core';
+import { createRule, getFlatBranchesIn, mayBeRenderedTogether } from '@markuplint/ml-core';
 
 import { isBlankCode, isSlotTemplateOfOtherSlot, isTurnedOff, memoizeByObject } from '../helpers.js';
 
@@ -131,7 +131,7 @@ function getUnknownBlocks(
 
 /**
  * Whether the node is rendered whenever its container is: neither the node nor what is between the two is a block, or an
- * element with a condition (`v-if`).
+ * element with a condition (`v-if`), and the node is not in a branch that the container is not in (`<% if (a) { %>`).
  */
 function isAlwaysRendered(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -149,7 +149,7 @@ function isAlwaysRendered(
 		}
 		current = current.syntacticalParentNode;
 	}
-	return true;
+	return getFlatBranchesIn(node, container).length === 0;
 }
 
 /**

@@ -240,3 +240,43 @@ test('[no-stray-start-tag-or-doctype-016] the messages are translated into Japan
 		},
 	]);
 });
+
+test.each([
+	['<% if (a) { %><form action="b"><% } else { %><form action="c"><% } %>d</form>', []],
+	['<form action="a"><% if (b) { %><form><% } %></form>', [[32, 'form', '<form>']]],
+	['<div><% if (a) { %>b<% } %><td>c</div>', [[28, 'td', '<td>']]],
+	['<div><% if (a) { %><td>b<% } %></div>', [[20, 'td', '<td>']]],
+	['<% if (a) { %><table><% } else { %><ul><% } %><% if (a) { %><tr><% } else { %><li>b<% } %>', []],
+	['<table><tr><td>a<% if (b) { %></td></tr></table><p><% } else { %></td><td><% } %>c', []],
+	['<div><table><% if (a > 1) { %></table><% } %><% if (a <= 1) { %><tr><td>b</td></tr></table><% } %></div>', []],
+	[
+		'<div><% if (a) { %><tr><% } %><table><tr><td>b</td></tr><% if (c) { %></table><% } %></div>',
+		[[20, 'tr', '<tr>']],
+	],
+	['<div><% if (a) { %><p>b</p><% } %><tr></div>', [[35, 'tr', '<tr>']]],
+	// The `html` of the SVG is not that of the document
+	[
+		'<svg><html></html></svg><% if (a) { %><html class="b"><% } else { %><html class="c"><% } %><body></body></html>',
+		[[39, 'html', '<html class="b">']],
+	],
+] as const)('[no-stray-start-tag-or-doctype-019] the branches of a template language: %s', async (code, reports) => {
+	expect(await lint(code, { rule: true, parser: EJS })).toStrictEqual(
+		reports.map(([col, name, raw]) => ({
+			severity: 'error',
+			line: 1,
+			col,
+			message: `A stray "${name}" start tag detected`,
+			raw,
+		})),
+	);
+});
+
+test('[no-stray-start-tag-or-doctype-020] a doctype and an `html` tag in each branch of a template language', async () => {
+	const start = '<!doctype html><html lang="a">';
+	expect(
+		await lint(`<% if (a) { %>${start}<% } else { %>${start}<% } %><body></body></html>`, {
+			rule: true,
+			parser: EJS,
+		}),
+	).toStrictEqual([]);
+});

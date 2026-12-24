@@ -98,6 +98,14 @@ Attribute names are compared as the DOM compares them: `ID` and `id` on an HTML 
 - `"source-order"` — Preserve the original order within the group.
 - `string[]` — Fixed order. Unlisted attributes are appended alphabetically.
 
+### Spread attributes and template languages
+
+A spread overrides the attributes before it, and not those after it. So an attribute on the wrong side of a spread is reported, but a fix does not move it to the other side: decide by hand which of the two should win. `x-bind="{…}"` of Alpine overrides the attributes on both sides of it, so a fix moves an attribute over it. The place of the spread itself is checked only when the configuration has the `spread` group.
+
+In a template language, attributes in two [branches](/docs/guides/beyond-html#branches) of one condition have no order between them. A fix moves no attribute into a branch or out of it, and does not move an attribute that is written again in another branch.
+
+A fix moves the attributes only. What is between them (white space, line breaks, comments, the tags of a template language) stays where it is.
+
 ### Options
 
 #### `alphabetical`

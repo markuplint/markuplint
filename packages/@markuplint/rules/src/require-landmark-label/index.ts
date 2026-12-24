@@ -1,7 +1,7 @@
 import type { Element } from '@markuplint/ml-core';
 import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 
-import { createRule } from '@markuplint/ml-core';
+import { createRule, mayBeRenderedTogether } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 
 import { isHeadingForLandmarkLabel, mayBeHeadingOfUnknownName } from '../heading-level.js';
@@ -37,13 +37,14 @@ export default createRule<boolean>({
 		for (const roles of computeLandmarkRolesOfEachTree(document)) {
 			for (const role of Object.keys(roles) as Roles[]) {
 				const roleEls = roles[role];
-				const duplicated = 1 < roleEls.length;
-				if (!duplicated) {
-					continue;
-				}
 
 				for (const el of roleEls) {
 					if (el.rule.disabled) {
+						continue;
+					}
+					// Those of two branches of a conditional are never in one page
+					const duplicated = roleEls.some(other => other !== el && mayBeRenderedTogether(el, other));
+					if (!duplicated) {
 						continue;
 					}
 

@@ -14,7 +14,7 @@ description: select要素にプレースホルダーラベルオプションが�
 
 [HTML Living Standard 4.10.7 select要素](https://momdo.github.io/html/form-elements.html#the-select-element:~:text=select%E8%A6%81%E7%B4%A0%E3%81%8Crequired,%E3%82%8C%E3%81%B0%E3%81%AA%E3%82%89%E3%81%AA%E3%81%84%E3%80%82)より引用
 
-最初の`option`がどれになるかマークアップから分からないときは報告しません。その前に式（`{options}`）・コンポーネント・`slot`がある場合や、条件ブロックの中にある場合です。
+最初の`option`がどれになるかマークアップから分からないときは報告しません。その前に式（`{options}`）・コンポーネント・`slot`がある場合です。条件ブロックの中の`option`は描画されないことがあるため、最初の`option`になりうるものは複数あります。そのどれもがプレースホルダーでないときだけ報告します。
 
 <!-- prettier-ignore-end -->
 

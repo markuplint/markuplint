@@ -40,6 +40,10 @@ export default createRule({
 			if (isPretenderAttrsUnknown(el)) {
 				return;
 			}
+			// What else it has is in the label of another branch
+			if (el.isCutByBranch) {
+				return;
+			}
 
 			// `for` already associates the label, so the branch walk is wasted there.
 			// `children` already includes elements of an `each` block. A conditional

@@ -1,5 +1,5 @@
 import { mlRuleTest } from 'markuplint';
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 
 import rule from './index.js';
 
@@ -260,4 +260,130 @@ test('[no-unclosed-element-at-eof-014] a component that a pretender stands for i
 		pretenders: { data: [{ selector: 'SubmitButton', as: 'button' }] },
 	});
 	expect(violations).toStrictEqual([]);
+});
+
+describe('the branches of a template language', () => {
+	const lint = async (code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } })).violations;
+	const unclosed = (name: string, col: number, raw: string) => ({
+		severity: 'error',
+		message: `The "${name}" element is not closed at the end of the file`,
+		line: 1,
+		col,
+		raw,
+	});
+
+	test.each([
+		'<% if (a) { %><div class="b"><% } else { %><div><% } %>c</div>',
+		'<div>a<% if (a) { %></div><% } else { %></div><% } %>',
+		'<% if (a) { %><b><% } else { %><i><% } %>c<% if (a) { %></b><% } else { %></i><% } %>',
+		'<% if (a) { %><div><% } %>b<% if (a) { %></div><% } %>',
+		// `<h3>` ends the `h2` of the other branch, and so would it end this one
+		'<% if (a) { %><h2 class="b"><% } else { %><h2><% } %>c<h3>d</h3>',
+	])(
+		'[no-unclosed-element-at-eof-015] an element that has its end tag in another branch or after them: %s',
+		async code => {
+			expect(await lint(code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'<% if (a) { %><div class="b"><% } else { %><div><% } %>c',
+			[
+				['div', 15, '<div class="b">'],
+				['div', 44, '<div>'],
+			],
+		],
+		['<% if (a) { %><div><% } else { %>b<% } %>c', [['div', 15, '<div>']]],
+		['<div class="b"><% if (a) { %><div>c<% } else { %>d<% } %></div>', [['div', 1, '<div class="b">']]],
+	] as const)('[no-unclosed-element-at-eof-016] an element that has none: %s', async (code, reports) => {
+		expect(await lint(code)).toStrictEqual(reports.map(([name, col, raw]) => unclosed(name, col, raw)));
+	});
+
+	test.each([
+		['<div><% if (a) { %></div><% } %>', 1],
+		['<div><% if (a) { %></div><% } else { %>b<% } %>\n', 1],
+		// The other end tag closes the element in the branch then
+		['<div><div class="b"><% if (a) { %></div><% } %></div>', 1],
+		// What is after the statement is in it
+		['<div><% if (a) { %></div><% } %><p>b <%= c %></p>', 1],
+	])(
+		'[no-unclosed-element-at-eof-018] an element that has its end tag in some renders only: %j',
+		async (code, col) => {
+			expect(await lint(code)).toStrictEqual([unclosed('div', col, '<div>')]);
+		},
+	);
+
+	test.each([
+		'<div><% if (a) { %></div><% } %><% if (b) { %></div><% } %>',
+		'<div><% if (a) { %></div><% } else { %><%- b %><% } %>',
+		'<p><% if (a) { %></p><% } %>',
+		'<div><% if (a) { %></div><% } %><%- b %>',
+		// It is not the end of the file that closes it
+		'<h1><% if (a) { %></h1><% } %><h2>b</h2>',
+		'<section><div><% if (a) { %></div><% } %></section>',
+		'<svg><% if (a) { %></svg><% } %><p>b</p>',
+		'<p><b><% if (a) { %></b><% } %><%- c %>',
+	])('[no-unclosed-element-at-eof-019] an element that may be closed in every render: %s', async code => {
+		expect(await lint(code)).toStrictEqual([]);
+	});
+
+	test.each([
+		// The `h1` holds an element that would end it, but not after the end tag
+		['<h1>a<b>c</b><% if (d) { %></h1><% } %>', [['h1', 1, '<h1>']]],
+		[
+			'<div><% if (a) { %></div><% } else { %><div><% } %>',
+			[
+				['div', 1, '<div>'],
+				['div', 40, '<div>'],
+			],
+		],
+		[
+			'<div><% if (a) { %><div><% } else { %></div><% } %>',
+			[
+				['div', 1, '<div>'],
+				['div', 20, '<div>'],
+			],
+		],
+		['<% if (a) { %><b><% } else { %><i><% } %>c</b>', [['i', 32, '<i>']]],
+		['<p><b><% if (a) { %></b><% } %>c', [['b', 4, '<b>']]],
+	] as const)(
+		'[no-unclosed-element-at-eof-020] an element that is open in one of the branches: %s',
+		async (code, reports) => {
+			expect(await lint(code)).toStrictEqual(reports.map(([name, col, raw]) => unclosed(name, col, raw)));
+		},
+	);
+
+	test.each([
+		// What the other branch has is never after it
+		['<% if (a) { %><div><p>b</p><% } else { %><p>c</p><% } %>', [['div', 15, '<div>']]],
+		['<% if (a) { %><div><% } else { %><br><% } %>', [['div', 15, '<div>']]],
+		['<% if (a) { %><div><% } else { %><br><% } %>b', [['div', 15, '<div>']]],
+		['<% if (a) { %><i><% } else { %><br><% } %><p>b</p>', [['i', 15, '<i>']]],
+		// The second `button` closes the first one, and the end tags after it are for none
+		['<button><section><% if (a) { %><button>b</button><% } else { %>c<% } %></section></button>', []],
+	] as const)(
+		'[no-unclosed-element-at-eof-021] what is in the other branches is not after the element: %s',
+		async (code, reports) => {
+			expect(await lint(code)).toStrictEqual(reports.map(([name, col, raw]) => unclosed(name, col, raw)));
+		},
+	);
+});
+
+test('[no-unclosed-element-at-eof-017] white space between the solidus and the ">" of a self-closing tag', async () => {
+	const lint = async (code: string, language: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } })).violations;
+	expect(await lint('<div / >', 'jsx')).toStrictEqual([]);
+	expect(await lint('<div /\n>', 'mdx')).toStrictEqual([]);
+	expect(await lint('<div / >', 'astro')).toStrictEqual([]);
+	expect(await lint('<div / >', 'html')).toStrictEqual([
+		{
+			severity: 'error',
+			message: 'The "div" element is not closed at the end of the file',
+			line: 1,
+			col: 1,
+			raw: '<div / >',
+		},
+	]);
 });

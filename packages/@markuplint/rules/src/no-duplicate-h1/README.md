@@ -13,7 +13,7 @@ This rule is based on [Techniques H42](https://www.w3.org/WAI/WCAG22/Techniques/
 
 Level-1 headings are counted by tree: the content of a `template` element and a declarative shadow root are trees of their own, where it is not known from the markup where they are inserted, so a heading in them does not duplicate one of the document. In React and Vue, the children of a `template` element without a directive are in the tree of the document.
 
-Headings in different branches of a condition (`{#if}` and `{:else}` of Svelte, `v-if` and `v-else` of Vue, `a ? … : …` of JSX and Astro) are never rendered together, so they are not compared with each other.
+Headings in different branches of a condition (`{#if}` and `{:else}` of Svelte, `v-if` and `v-else` of Vue, `a ? … : …` of JSX and Astro, `<% if %>` and `<% else %>` of a [template language](/docs/guides/beyond-html#branches)) are never rendered together, so they are not compared with each other.
 
 Split out of the former `required-h1` rule, alongside [`require-h1`](/docs/rules/require-h1).
 

@@ -633,3 +633,24 @@ test('[no-default-value-043] an attribute whose ineffectiveness the markup does 
 	});
 	expect(violations.map(v => v.raw)).toStrictEqual(['named']);
 });
+
+test.each([
+	['<form method="get"class="a"></form>', '<form class="a"></form>'],
+	['<form class=a method="get"></form>', '<form class=a></form>'],
+	['<img src=a loading="eager"/>', '<img src=a />'],
+	['<img loading="eager"/>', '<img/>'],
+	['<form method="get",class="a"></form>', '<form ,class="a"></form>'],
+])('[no-default-value-044] a fix does not join what is around the attribute: %s', async (code, fixed) => {
+	const { fixedCode } = await mlRuleTest(rule, code, undefined, true);
+	expect(fixedCode).toBe(fixed);
+});
+
+test.each([
+	['input(type="text",name="a")', 'input(name="a")'],
+	['input(name="a", type="text", id="b")', 'input(name="a", id="b")'],
+	['input(name="a" type="text",id="b")', 'input(name="a" ,id="b")'],
+	['input(name="a", type="text")', 'input(name="a", )'],
+])('[no-default-value-045] a fix leaves no comma without an attribute in Pug: %s', async (code, fixed) => {
+	const { fixedCode } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/pug-parser' } }, true);
+	expect(fixedCode).toBe(fixed);
+});

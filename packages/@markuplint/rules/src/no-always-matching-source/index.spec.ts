@@ -348,3 +348,43 @@ test('[no-always-matching-source-026] a srcset that a spread may override is not
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[no-always-matching-source-027] a source whose attribute is in a branch of a template language is not judged', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<picture><source srcset="a" <% if (a) { %> media="print" <% } %>><source srcset="b"><img src="c" alt=""></picture>',
+		{ parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'ejs',
+		'<% if (a) { %><source srcset="b"><% } else { %><source srcset="c" type="image/webp"><% } %><img src="d" alt="">',
+	],
+	['vue', '<source v-if="a" srcset="b"><source v-else srcset="c" type="image/webp"><img src="d" alt="">'],
+])('[no-always-matching-source-028] a source of another branch does not follow it: %s %s', async (parser, code) => {
+	const { violations } = await mlRuleTest(rule, `<template><picture>${code}</picture></template>`, {
+		parser: { '.*': `@markuplint/${parser}-parser` },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-always-matching-source-029] an img after the branches follows the source of each of them', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<picture><% if (a) { %><source srcset="b"><% } else { %><source srcset="c" type="image/webp"><% } %><img src="d" srcset="e 2x" alt=""></picture>',
+		{ parser: { '.*': '@markuplint/ejs-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 24,
+			message:
+				'The "source" element must have a "media" or "type" attribute when it has a following sibling "source" or "img" element with a "srcset" attribute',
+			raw: '<source srcset="b">',
+		},
+	]);
+});
