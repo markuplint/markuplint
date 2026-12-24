@@ -7,14 +7,17 @@ import type {
 	MLASTParseError,
 } from '@markuplint/ml-ast';
 
-import { ParserError, Parser, isPotentialCustomElementName, isSVGElement } from '@markuplint/parser-utils';
+import { Parser, isPotentialCustomElementName, isSVGElement } from '@markuplint/parser-utils';
 import { decodeEntities } from '@markuplint/shared';
-import { isHTMLTag, isMathMLTag, isSVGTag } from '@vue/shared';
+import { isHTMLTag, isMathMLTag, isSVGTag, isVoidTag } from '@vue/shared';
 
 import { vueParse } from './vue-parser/index.js';
 
 type State = {
+	/** The comments of the source, in and out of the root `<template>`, in its order */
 	comments: readonly ASTComment[];
+	/** The offsets where the root `<template>` starts and ends */
+	templateRange: readonly [number, number];
 };
 
 /**
@@ -172,6 +175,17 @@ function collectIgnoredSideEffectTags(nodes: readonly ASTNode[], rawCode: string
 }
 
 /**
+ * @param node - A node of the template
+ * @returns The element that what is written directly after the node is in, or `null` at the top of the template
+ */
+function getOpenElementAfter(node: MLASTNodeTreeItem): MLASTParentNode | null {
+	if (node.type === 'starttag' && !node.tagCloseChar.startsWith('/') && !isVoidTag(node.nodeName)) {
+		return node;
+	}
+	return ('parentNode' in node && node.parentNode) || null;
+}
+
+/**
  * Directive resolution is intentionally not performed by this parser:
  * `directivePatterns` declared in `@markuplint/vue-spec` are applied later by
  * `ml-core`'s `MLAttr` constructor. Consequently, parser-level output (and
@@ -214,6 +228,7 @@ class VueParser extends Parser<ASTNode, State> {
 			},
 			{
 				comments: [],
+				templateRange: [0, 0],
 			},
 		);
 	}
@@ -224,8 +239,9 @@ class VueParser extends Parser<ASTNode, State> {
 		readonly parseErrors?: readonly MLASTParseError[];
 	} {
 		const ast = vueParse(this.rawCode);
-		if (ast.templateBody?.comments) {
+		if (ast.templateBody) {
 			this.state.comments = ast.templateBody.comments;
+			this.state.templateRange = ast.templateBody.range;
 		}
 		const children = ast.templateBody?.children ?? [];
 		const parseErrors = collectIgnoredSideEffectTags(children, this.rawCode);
@@ -234,20 +250,6 @@ class VueParser extends Parser<ASTNode, State> {
 			isFragment: true,
 			...(parseErrors.length > 0 ? { parseErrors } : {}),
 		};
-	}
-
-	parseError(error: any) {
-		// vue-eslint-parser syntax errors carry `lineNumber` and `column`, both
-		// 1-based: the ones that are thrown are those of espree. Non-SyntaxError
-		// cases fall back to the base handler.
-		if (error instanceof SyntaxError && 'lineNumber' in error && 'column' in error) {
-			throw new ParserError(error.message, {
-				line: error.lineNumber as number,
-				col: error.column as number,
-				raw: '',
-			});
-		}
-		return super.parseError(error);
 	}
 
 	nodeize(
@@ -365,52 +367,51 @@ class VueParser extends Parser<ASTNode, State> {
 	 * This second pass that interleaves comments is required because
 	 * vue-eslint-parser provides comments separately (`templateBody.comments`)
 	 * from the main node tree, so they cannot be emitted during `nodeize()`.
+	 *
+	 * The parent of a comment is the element that is open after the node before it. The ranges of vue-eslint-parser do
+	 * not tell it: that of an element without an end tag ends with its last child, so the comment in `<li>a<!--b--><li>`
+	 * is out of it.
 	 */
 	flattenNodes(nodeTree: readonly MLASTNodeTreeItem[]) {
 		const nodeList = super.flattenNodes(nodeTree);
 		const newNodeList: MLASTNodeTreeItem[] = [];
+		const [templateStart, templateEnd] = this.state.templateRange;
 
-		let prevNode: MLASTNodeTreeItem | null = null;
-		for (const node of nodeList) {
-			const lastOffset = prevNode
-				? prevNode.offset + prevNode.raw.length
-				: node.parentNode
-					? node.parentNode.offset + node.parentNode.raw.length
-					: 0;
-
-			const betweenComment = this.state.comments.find(comment => {
-				return lastOffset <= comment.range[0] && comment.range[1] <= node.offset;
-			});
-
-			if (betweenComment) {
-				const token = this.sliceFragment(betweenComment.range[0], betweenComment.range[1]);
-
-				const comment = this.visitComment(
-					{
-						...token,
-						depth: node.depth,
-						parentNode: node.parentNode ?? null,
-					},
-					{
-						isBogus: betweenComment.type === 'HTMLBogusComment',
-					},
-				)[0];
-
-				if (comment && comment.type === 'comment') {
-					newNodeList.push(comment);
-
-					if (node.parentNode) {
-						this.appendChild(node.parentNode, comment);
-					}
-				}
+		let index = 0;
+		for (const { range, type } of this.state.comments) {
+			while (index < nodeList.length && nodeList[index]!.offset < range[0]) {
+				newNodeList.push(nodeList[index]!);
+				index++;
 			}
 
-			newNodeList.push(node);
+			const prevNode = newNodeList.at(-1);
+			if (prevNode && range[1] <= prevNode.offset + prevNode.raw.length) {
+				// The content of an element that the compiler removes is no node
+				continue;
+			}
 
-			prevNode = node;
+			const isInTemplate = templateStart <= range[0] && range[1] <= templateEnd;
+			const parentNode = isInTemplate && prevNode ? getOpenElementAfter(prevNode) : null;
+
+			const comments = this.visitComment(
+				{
+					...this.sliceFragment(range[0], range[1]),
+					depth: parentNode ? parentNode.depth + 1 : 0,
+					parentNode,
+				},
+				{
+					isBogus: type === 'HTMLBogusComment',
+				},
+			);
+			for (const comment of comments) {
+				if (comment.type === 'comment') {
+					newNodeList.push(comment);
+					this.appendChild(parentNode, comment);
+				}
+			}
 		}
 
-		return newNodeList;
+		return [...newNodeList, ...nodeList.slice(index)];
 	}
 
 	afterFlattenNodes(nodeList: readonly MLASTNodeTreeItem[]) {
