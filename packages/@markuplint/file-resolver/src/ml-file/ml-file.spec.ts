@@ -70,3 +70,13 @@ test('code-base file with a subdirectory-relative name resolves against workspac
 	expect(file.nPath).toBe('/project/src/components/Button.tsx');
 	expect(file.nDirname).toBe('/project');
 });
+
+test('isReadonly tells whether setCode() throws', () => {
+	const fileBase = new MLFile('/dir/file');
+	expect(fileBase.isReadonly).toBe(true);
+	expect(() => fileBase.setCode('a')).toThrow('This file object is readonly');
+
+	const codeBase = new MLFile({ sourceCode: 'a' });
+	expect(codeBase.isReadonly).toBe(false);
+	expect(() => codeBase.setCode('b')).not.toThrow();
+});
