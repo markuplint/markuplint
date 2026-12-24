@@ -7,6 +7,8 @@ description: Disallow more than one visible main element in a document.
 
 Disallow more than one visible `<main>` element in a document. Per the [HTML Living Standard](https://html.spec.whatwg.org/multipage/grouping-content.html#the-main-element), there must not be more than one visible `main` element in a document. A `<main>` element with the `hidden` attribute is not considered visible. A `<main>` element whose `hidden` attribute the markup does not tell (a value known only when it is rendered, a spread attribute may set or override it, or a framework component written with a bare `as` attribute may set it or take it for itself) may or may not be visible, so it is neither reported nor counted.
 
+A `<main>` that a component renders by itself is counted, and is reported on the component. Two in different branches of a condition are not counted together, nor are those of two components in one file. The content of a `template` element and a shadow root are not in the document, so a `<main>` there is counted apart. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+
 ❌ Examples of **incorrect** code for this rule
 
 ```html

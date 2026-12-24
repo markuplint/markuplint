@@ -1,6 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
 import { computeLandmarkRolesOfEachTree, landmarkRoleElementUUIDList } from '../landmark-roles/roles.js';
+import { getReportScope } from '../rendered-children.js';
 import meta from './meta.js';
 
 import type { Roles, TopLevelRoles } from '../landmark-roles/roles.js';
@@ -61,7 +62,7 @@ export default createRule<boolean, Options>({
 
 					if (el.isDescendantByUUIDList(uuidList)) {
 						report({
-							scope: el,
+							scope: getReportScope(el),
 							message: t('{0} should be {1}', t('the "{0*}" {1}', role, 'role'), 'top level'),
 						});
 					}

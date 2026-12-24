@@ -479,3 +479,133 @@ test('[require-element-029] a child whose attribute is known only when it is ren
 		{ severity: 'error', line: 1, col: 7, raw: '<head>', message: 'Require the "meta[charset="UTF-8"]" element' },
 	]);
 });
+
+describe('what a component renders by itself', () => {
+	const pretenders = [
+		{
+			selector: 'Player',
+			as: { element: 'video', contents: [{ element: 'track' }, { slot: true as const }] },
+		},
+		{
+			selector: 'Plain',
+			as: { element: 'video', contents: [{ element: 'source' }, { slot: true as const }] },
+		},
+		{
+			selector: 'Unknown',
+			as: { element: 'video', contents: [{ dynamic: true as const }, { slot: true as const }] },
+		},
+		{ selector: 'Tracks', as: { element: '#fragment', contents: [{ element: 'track' }] } },
+		{ selector: 'Any', as: { element: '#fragment', contents: [{ dynamic: true as const }] } },
+	];
+	const nodeRule = [{ selector: 'video', rule: ['track'] }];
+	const message = 'Require the "track" element';
+
+	test.each([
+		'<Player />',
+		'<Unknown />',
+		'<Plain><track /></Plain>',
+		'<video><Tracks /></video>',
+		'<video><Any /></video>',
+	])('[require-element-030] is among the children of the element (%s)', async source => {
+		const { violations } = await mlRuleTest(rule, source, {
+			parser: { '.*': '@markuplint/jsx-parser' },
+			pretenders,
+			nodeRule,
+		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each(['<Plain />', '<Plain><source /></Plain>'])(
+		'[require-element-031] is reported when it has no required child, and none is given (%s)',
+		async source => {
+			const { violations } = await mlRuleTest(rule, source, {
+				parser: { '.*': '@markuplint/jsx-parser' },
+				pretenders,
+				nodeRule,
+			});
+			expect(violations).toStrictEqual([
+				{ severity: 'error', line: 1, col: 1, message, raw: source.slice(0, source.indexOf('>') + 1) },
+			]);
+		},
+	);
+
+	test('[require-element-032] is an element of the document', async () => {
+		const page = (body: string) => `<!doctype html><html lang="en"><body>${body}</body></html>`;
+		const options = {
+			rule: ['h1'],
+			pretenders: [
+				{ selector: 'x-hero', as: { element: 'header', contents: [{ element: 'h1' }] } },
+				{ selector: 'x-title', as: { element: 'header', contents: [{ element: 'h2', contents: [] }] } },
+				{ selector: 'x-any', as: { element: 'header', contents: [{ dynamic: true as const }] } },
+			],
+		};
+		expect((await mlRuleTest(rule, page('<x-hero></x-hero>'), options)).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, page('<x-any></x-any>'), options)).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, page('<x-title></x-title>'), options)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message: 'Require the "h1" element', raw: '<' },
+		]);
+	});
+});
+
+describe('a child in a branch of a condition', () => {
+	const options = {
+		parser: { '.*': '@markuplint/svelte-parser' },
+		nodeRule: [{ selector: 'video', rule: ['track'] }],
+	};
+
+	test.each([
+		'<video>{#if a}<track>{/if}</video>',
+		'<video>{#if a}<Unknown />{/if}</video>',
+		'<video>{#if a}{@render tracks()}{/if}</video>',
+	])('[require-element-033] is or may be the required one (%s)', async source => {
+		const { violations } = await mlRuleTest(rule, source, options);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[require-element-034] is not the required one', async () => {
+		const { violations } = await mlRuleTest(rule, '<video>{#if a}<source>{/if}</video>', options);
+		expect(violations).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message: 'Require the "track" element', raw: '<video>' },
+		]);
+	});
+});
+
+test('[require-element-035] an expression that is known to render no element does not stand for the required child', async () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		nodeRule: [{ selector: 'video', rule: ['track'] }],
+	};
+	expect((await mlRuleTest(rule, '<video>{tracks}</video>', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<video>{/* tracks */}</video>', options)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'Require the "track" element', raw: '<video>' },
+	]);
+});
+
+describe('an expression that holds elements', () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		nodeRule: [{ selector: 'head', rule: ['meta[charset]'] }],
+	};
+
+	test.each([
+		'<head>{a ? <meta charset="utf-8" /> : null}</head>',
+		'<head>{a ? <meta name="description" /> : tags}</head>',
+		'<head>{tags.map(tag => (tag.a ? <meta name="description" /> : tag.b))}</head>',
+		'<head>{render(<meta name="description" />)}</head>',
+		'<head>{tags.map(tag => { return <meta charset="utf-8" />; })}</head>',
+	])('[require-element-036] renders or may render the required one (%s)', async source => {
+		const { violations } = await mlRuleTest(rule, source, options);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		'<head>{a && <meta name="description" />}</head>',
+		'<head>{a ? <meta name="description" /> : <script />}</head>',
+		'<head>{tags.map(tag => <meta name="description" />)}</head>',
+	])('[require-element-037] does not render the required one (%s)', async source => {
+		const { violations } = await mlRuleTest(rule, source, options);
+		expect(violations).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message: 'Require the "meta[charset]" element', raw: '<head>' },
+		]);
+	});
+});

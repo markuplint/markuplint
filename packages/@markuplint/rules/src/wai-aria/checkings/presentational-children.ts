@@ -1,12 +1,5 @@
-import {
-	getDOMValue,
-	getElementByIdInTree,
-	isAriaAttr,
-	isRoleUnknown,
-	labelable,
-	memoizeByObject,
-	namespaceKeyOf,
-} from '../../helpers.js';
+import { getDOMValue, isAriaAttr, isRoleUnknown, labelable, memoizeByObject, namespaceKeyOf } from '../../helpers.js';
+import { selectRenderedElements } from '../../rendered-children.js';
 import type { Options } from '../types.js';
 import type { Attr, AttrChecker, Document, Element } from '@markuplint/ml-core';
 import type { AccnameVisit, ARIAVersion, ARIARole, ComputedRole } from '@markuplint/ml-spec';
@@ -190,20 +183,13 @@ function getVisits(
 	) => {
 		visits.push(...(reader.getAccessibleNameVisits(ariaVersion, asReferenced).get(el) ?? []));
 	};
-	const document = el.ownerMLDocument;
-	const referenced = getReferencedIds(document);
+	const referenced = getReferencedElements(el.ownerMLDocument);
 	let current: Element<boolean, Options> | null = el;
 	while (current) {
 		if (current !== el) {
 			add(current);
 		}
-		// An `aria-labelledby` refers to an element of its own tree
-		const idValue: string | null = getDOMValue(current.getAttributeNode('id'));
-		if (
-			idValue &&
-			referenced.get(current.getRootNode())?.has(idValue) &&
-			getElementByIdInTree(current, idValue) === current
-		) {
+		if (referenced.has(current)) {
 			add(current, true);
 		}
 		for (const control of getLabeledControls(current)) {
@@ -215,9 +201,9 @@ function getVisits(
 }
 
 /**
- * The controls that the element can name if it is a `label`, as the accessible
- * name computation finds labels: by `for` or as the closest `label` ancestor.
- * Once per label.
+ * The controls that the element may name if it is a `label`: the one that `for`
+ * refers to, and those in the label, which a component may render by itself. Whether
+ * it names them is for the computation of their names to tell. Once per label.
  *
  * @see https://html.spec.whatwg.org/multipage/forms.html#labeled-control
  */
@@ -228,37 +214,32 @@ const getLabeledControls = memoizeByObject(
 			return [];
 		}
 		const forAttr = el.getAttributeNode('for');
-		const target = forAttr == null ? null : getElementByIdInTree(el, forAttr.value);
-		return [...(target ? [target] : []), ...el.querySelectorAll(labelable.join(', '))];
+		const target = forAttr == null ? null : el.getReferencedElement(forAttr.value);
+		const controls = el.elementsInTreeOrder().filter(control => control.matches(labelable.join(', ')));
+		return [...(target ? [target] : []), ...controls];
 	},
 );
 
 /**
- * The IDs that an `aria-labelledby` or `aria-describedby` refers to, by the tree of the referrer: an
- * id is resolved in the tree of the element that refers to it.
+ * The elements that an `aria-labelledby` or `aria-describedby` refers to.
  */
-const getReferencedIds = memoizeByObject(
+const getReferencedElements = memoizeByObject(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	(document: Document<boolean, Options>): ReadonlyMap<object, ReadonlySet<string>> => {
-		const idsOfTree = new Map<object, Set<string>>();
-		for (const referrer of document.deepQuerySelectorAll('[aria-labelledby], [aria-describedby]')) {
-			const root = referrer.getRootNode();
-			let ids = idsOfTree.get(root);
-			if (!ids) {
-				ids = new Set();
-				idsOfTree.set(root, ids);
-			}
+	(document: Document<boolean, Options>): ReadonlySet<Element<boolean, Options>> => {
+		const elements = new Set<Element<boolean, Options>>();
+		for (const referrer of selectRenderedElements(document, '[aria-labelledby], [aria-describedby]')) {
 			for (const name of ['aria-labelledby', 'aria-describedby']) {
 				const attr = referrer.getAttributeNode(name);
 				for (const id of splitOnAsciiWhitespace(attr?.value ?? '')) {
 					const domId = getDOMValue(attr, id);
-					if (domId != null) {
-						ids.add(domId);
+					const element = domId == null ? null : referrer.getReferencedElement(domId);
+					if (element) {
+						elements.add(element);
 					}
 				}
 			}
 		}
-		return idsOfTree;
+		return elements;
 	},
 );
 
@@ -386,7 +367,7 @@ function labelledbyGivesText(
 ): boolean {
 	const labelledbyAttr = el.getAttributeNode('aria-labelledby');
 	return splitOnAsciiWhitespace(labelledbyAttr?.value ?? '').some(id => {
-		const referenced = getElementByIdInTree(el, id);
+		const referenced = el.getReferencedElement(id);
 		return referenced != null && referenced.getReferencedTextAlternative(ariaVersion) !== '';
 	});
 }

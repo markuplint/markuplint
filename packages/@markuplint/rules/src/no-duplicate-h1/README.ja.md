@@ -16,6 +16,8 @@ description: ドキュメント内にレベル1の見出しが複数あれば警
 
 レベル1の見出しはツリーごとに数えます。`template`要素の内容と宣言的シャドウルートは独立したツリーで、どこに挿入されるかはマークアップからはわからないため、その中の見出しはドキュメントの見出しの重複にはなりません。ReactとVueでは、ディレクティブのない`template`要素の子要素はドキュメントのツリーにあります。
 
+コンポーネント自身がレンダリングする見出しも数え、コンポーネントの位置に報告します。条件の別々の分岐にある2つの見出しは、まとめて数えません。[ルールが読むもの](/docs/guides/beyond-html#what-the-rules-read)も参照してください。
+
 旧`required-h1`ルールから、[`require-h1`](/docs/rules/require-h1)とともに分割されました。
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->

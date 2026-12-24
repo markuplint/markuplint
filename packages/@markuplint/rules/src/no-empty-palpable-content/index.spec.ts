@@ -248,3 +248,75 @@ test('[no-empty-palpable-content-018] an empty menu item or submenu warns, an em
 		{ severity: 'warning', line: 1, col: 137, message: 'The element should not empty', raw: '<submenu>' },
 	]);
 });
+
+const empty = (raw: string, col = 1) => [
+	{ severity: 'warning', line: 1, col, message: 'The element should not empty', raw },
+];
+
+test.each([
+	['jsx', '<p>{a}</p>'],
+	['jsx', '<p>{render()}</p>'],
+	['jsx', '<p>{"a"}</p>'],
+	['jsx', '<p>{a && <b>a</b>}</p>'],
+	['jsx', '<p><Unknown /></p>'],
+	['vue', '<template><p><slot></slot></p></template>'],
+	['svelte', '<p>{@render a()}</p>'],
+	['astro', '<p>{a}</p>'],
+	['astro', '<p><slot /></p>'],
+	['erb', '<p><%= a %></p>'],
+])('[no-empty-palpable-content-019] what is given by code may be there (%s: %s)', async (language, code) => {
+	const parser = { '.*': `@markuplint/${language}-parser` };
+	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+});
+
+test.each([
+	['jsx', '<p>{/* a */}</p>'],
+	['jsx', '<p>{" "}</p>'],
+	['jsx', '<p>{null}</p>'],
+	['erb', '<p><%# a %></p>'],
+])(
+	'[no-empty-palpable-content-020] code that is known to render nothing is nothing (%s: %s)',
+	async (language, code) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(empty('<p>'));
+	},
+);
+
+test.each([
+	['a text', [{ text: 'a' }], []],
+	['something that is not told', [{ dynamic: true }], []],
+	['an image', [{ element: 'img' }], []],
+	['nothing', [], empty('<Text />')],
+	['an element with nothing in it', [{ element: 'b', contents: [] }], []],
+] as const)('[no-empty-palpable-content-021] a component that renders %s', async (_, contents, expected) => {
+	const { violations } = await mlRuleTest(rule, '<Text />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'Text', as: { element: 'p', contents } }],
+	});
+	expect(violations).toStrictEqual(expected);
+});
+
+test('[no-empty-palpable-content-022] an element that a component renders on a condition is not judged when nothing is given to the component', async () => {
+	const slot = { slot: true as const };
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{
+				selector: 'Note',
+				as: {
+					element: 'div',
+					contents: [{ text: 'Note' }, { element: 'p', optional: true, contents: [slot] }],
+				},
+			},
+			{
+				selector: 'Text',
+				as: { element: 'div', contents: [{ text: 'Text' }, { element: 'p', contents: [slot] }] },
+			},
+		],
+	};
+	expect((await mlRuleTest(rule, '<Note />', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<Note>{/* a */}</Note>', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<Text />', options)).violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<Text />' },
+	]);
+});

@@ -510,3 +510,122 @@ test('[no-restricted-element-030] :model(interactive) does not select a custom e
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[no-restricted-element-031] an element of another branch of a condition is no sibling', async () => {
+	const disallowed = ['meta[charset] ~ meta[charset]'];
+	const jsx = { rule: disallowed, parser: { '.*': '@markuplint/jsx-parser' } };
+	const branches = '<head>{a ? <meta charSet="utf-8" /> : <meta charSet="utf-8" />}</head>';
+	expect((await mlRuleTest(rule, branches, jsx)).violations).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(rule, '{#if a}<meta charset="utf-8" />{:else}<meta charset="utf-8" />{/if}', {
+				rule: disallowed,
+				parser: { '.*': '@markuplint/svelte-parser' },
+			})
+		).violations,
+	).toStrictEqual([]);
+	// The markup does not tell whether a render has both
+	const conditions = '<head>{a && <meta charSet="utf-8" />}{b && <meta charSet="utf-8" />}</head>';
+	expect((await mlRuleTest(rule, conditions, jsx)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['{a && <script src="a.js" />}<base href="/" />', 35],
+	['<><script src="a.js" /></><base href="/" />', 33],
+	['<Scripts /><base href="/" />', 18],
+	['<title>a</title><Base />', undefined],
+	['<script src="a.js" /><Base />', 28],
+])(
+	'[no-restricted-element-032] what a condition, a fragment or a component renders is a sibling of what is around it: %s',
+	async (code, col) => {
+		const { violations } = await mlRuleTest(rule, `<head>${code}</head>`, {
+			rule: ['script ~ base'],
+			parser: { '.*': '@markuplint/jsx-parser' },
+			pretenders: [
+				{ selector: 'Scripts', as: { element: '#fragment', contents: [{ element: 'script' }] } },
+				{ selector: 'Base', as: 'base' },
+			],
+		});
+		expect(violations).toStrictEqual(
+			col === undefined
+				? []
+				: [
+						{
+							severity: 'error',
+							line: 1,
+							col,
+							raw: code.includes('<Base') ? '<Base />' : '<base href="/" />',
+							message: 'The "script ~ base" element is disallowed',
+						},
+					],
+		);
+	},
+);
+
+test.each([
+	['Card > p', true],
+	['article > p', true],
+	['section > p', false],
+	['Card p', true],
+	['p:closest(Card)', true],
+	['Card + aside', false],
+])(
+	'[no-restricted-element-033] a component is named by a selector as it is written, and as what it renders: %s',
+	async (selector, isRestricted) => {
+		const { violations } = await mlRuleTest(rule, '<Card><p>a</p></Card>', {
+			rule: [selector],
+			parser: { '.*': '@markuplint/jsx-parser' },
+			pretenders: [
+				{
+					selector: 'Card',
+					as: { element: 'section', slots: [{ element: 'article' }] },
+				},
+			],
+		});
+		expect(violations).toStrictEqual(
+			isRestricted
+				? [
+						{
+							severity: 'error',
+							line: 1,
+							col: 7,
+							raw: '<p>',
+							message: `The "${selector}" element is disallowed`,
+						},
+					]
+				: [],
+		);
+	},
+);
+
+test.each([
+	['vue', '<template><div><slot></slot></div></template>', 'slot', 16, '<slot>'],
+	[
+		'vue',
+		'<template><div><template v-for="a in b"><i /></template></div></template>',
+		'template',
+		16,
+		'<template v-for="a in b">',
+	],
+	['jsx', '<div><Fragment><i /></Fragment></div>', 'Fragment', 6, '<Fragment>'],
+	['astro', '<div><slot /></div>', 'slot', 6, '<slot />'],
+])(
+	'[no-restricted-element-034] an element that the framework does not output is restricted where it is written: %s: %s',
+	async (language, code, selector, col, raw) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		const violation = {
+			severity: 'error',
+			line: 1,
+			col,
+			raw,
+			message: `The "${selector}" element is disallowed`,
+		};
+		expect((await mlRuleTest(rule, code, { rule: [selector], parser })).violations).toStrictEqual([violation]);
+		expect(
+			(await mlRuleTest(rule, code, { nodeRule: [{ selector: 'div', rule: [selector] }], parser })).violations,
+		).toStrictEqual([violation]);
+		expect((await mlRuleTest(rule, code, { rule: ['div > *'], parser })).violations.map(v => v.raw)).toStrictEqual(
+			code.includes('<i />') ? ['<i />'] : [],
+		);
+	},
+);

@@ -1,6 +1,8 @@
 import type { Document, Element } from '@markuplint/ml-core';
 import type { PlainData } from '@markuplint/ml-config';
 
+import { isKnownToBeRendered } from '../rendered-children.js';
+
 /**
  * Shared by the two rules split out of the former `landmark-roles` rule:
  * `no-nested-top-level-landmark` and `require-landmark-label`. Both need the
@@ -31,7 +33,8 @@ const selectors: { readonly [role in Roles]: string[] } = {
 };
 
 /**
- * Collects every landmark-role element in the document, keyed by role.
+ * Collects every landmark-role element in the document, keyed by role: one that a component renders by itself is a
+ * landmark of the document as well, unless it may not be rendered there ({@link isKnownToBeRendered}).
  *
  * @param document - The document to search.
  * @returns The mapping from role to its matched elements.
@@ -39,17 +42,19 @@ const selectors: { readonly [role in Roles]: string[] } = {
 export function computeLandmarkRoles<O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	document: {
-		querySelectorAll(selector: string): Iterable<Element<boolean, O>>;
+		elementsInTreeOrder(): readonly Element<boolean, O>[];
 	},
 ): RoleSet<O> {
+	const elements = document.elementsInTreeOrder().filter(el => isKnownToBeRendered(el));
+	const select = (...selector: readonly string[]) => elements.filter(el => el.matches(selector.join(',')));
 	const roles: RoleSet<O> = {
-		complementary: [...document.querySelectorAll(selectors.complementary.join(','))],
-		contentinfo: [...document.querySelectorAll(selectors.contentinfo.join(','))],
-		form: [...document.querySelectorAll(selectors.form.join(','))],
-		banner: [...document.querySelectorAll(selectors.banner.join(','))],
-		main: [...document.querySelectorAll(selectors.main.join(','))],
-		navigation: [...document.querySelectorAll(selectors.navigation.join(','))],
-		region: [...document.querySelectorAll(selectors.region.join(','))],
+		complementary: select(...selectors.complementary),
+		contentinfo: select(...selectors.contentinfo),
+		form: select(...selectors.form),
+		banner: select(...selectors.banner),
+		main: select(...selectors.main),
+		navigation: select(...selectors.navigation),
+		region: select(...selectors.region),
 	};
 
 	/**
@@ -64,7 +69,7 @@ export function computeLandmarkRoles<O extends PlainData>(
 	 * > - nav
 	 * > - section
 	 */
-	const headers = [...document.querySelectorAll('header')].filter(header => {
+	const headers = select('header').filter(header => {
 		return !header.closest('article, aside, main, nav, section') && !hasElement(roles.banner, header);
 	});
 	roles.banner.push(...headers);
@@ -81,7 +86,7 @@ export function computeLandmarkRoles<O extends PlainData>(
 	 * > - nav
 	 * > - section
 	 */
-	const footers = [...document.querySelectorAll('footer')].filter(footer => {
+	const footers = select('footer').filter(footer => {
 		return !footer.closest('article, aside, main, nav, section') && !hasElement(roles.contentinfo, footer);
 	});
 	roles.contentinfo.push(...footers);
@@ -104,7 +109,7 @@ export function computeLandmarkRolesOfEachTree<O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	document: Document<boolean, O>,
 ): RoleSet<O>[] {
-	const trees: { querySelectorAll(selector: string): Iterable<Element<boolean, O>> }[] = [document];
+	const trees: { elementsInTreeOrder(): readonly Element<boolean, O>[] }[] = [document];
 	for (const template of document.deepQuerySelectorAll('template')) {
 		if (template.content) {
 			trees.push(template.content);

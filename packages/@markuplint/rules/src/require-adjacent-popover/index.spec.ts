@@ -492,3 +492,30 @@ test('[require-adjacent-popover-031] a popover attribute that a spread after it 
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+test('[require-adjacent-popover-032] the target is the popover of the component of the trigger, not that of another one of the file', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const popover = '<div popover="auto" id="p">a</div>';
+	const other = `const A = () => ${popover};`;
+	expect(
+		(await mlRuleTest(rule, `${other} const B = () => <p><button popoverTarget="p">b</button>${popover}</p>;`, jsx))
+			.violations,
+	).toStrictEqual([]);
+	expect(
+		(
+			await mlRuleTest(
+				rule,
+				`${other} const B = () => <p><button popoverTarget="p">b</button><i>c</i>${popover}</p>;`,
+				jsx,
+			)
+		).violations,
+	).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 111,
+			message: 'Detected perceptible nodes between the trigger and corresponding target',
+			raw: 'c',
+		},
+	]);
+});

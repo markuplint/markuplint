@@ -13,6 +13,8 @@ This rule is based on [Techniques H42](https://www.w3.org/WAI/WCAG22/Techniques/
 
 Level-1 headings are counted by tree: the content of a `template` element and a declarative shadow root are trees of their own, where it is not known from the markup where they are inserted, so a heading in them does not duplicate one of the document. In React and Vue, the children of a `template` element without a directive are in the tree of the document.
 
+A heading that a component renders by itself is counted, and is reported on the component. Two in different branches of a condition are not counted together. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+
 Split out of the former `required-h1` rule, alongside [`require-h1`](/docs/rules/require-h1).
 
 ❌ Examples of **incorrect** code for this rule

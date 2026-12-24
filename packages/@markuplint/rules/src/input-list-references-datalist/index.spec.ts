@@ -242,3 +242,21 @@ test('[input-list-references-datalist-020] an attribute that a spread after it m
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[input-list-references-datalist-021] an id is looked for in the component of the input first, and in the others of the file when it has none', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const other = 'const A = () => <div id="d" />;';
+	expect(
+		(await mlRuleTest(rule, `${other} const B = () => <p><input list="d" /><datalist id="d" /></p>;`, jsx))
+			.violations,
+	).toStrictEqual([]);
+	expect((await mlRuleTest(rule, `${other} const B = () => <input list="d" />;`, jsx)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 62,
+			message: 'The "list" attribute of the "input" element must reference a "datalist" element',
+			raw: 'd',
+		},
+	]);
+});

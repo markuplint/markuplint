@@ -63,7 +63,7 @@ export default createRule<boolean>({
 			}
 
 			// source is only relevant inside <picture>
-			if (localName === 'source' && el.parentElement?.localName !== 'picture') {
+			if (localName === 'source' && el.treeParentElement?.localName !== 'picture') {
 				return;
 			}
 
@@ -114,13 +114,14 @@ export default createRule<boolean>({
 			if (parsed && parsed.hasWidth && !sizesAttr) {
 				// For `<source>`, `findFollowingImg` may return null (malformed
 				// <picture> with no img): an absent img cannot supply
-				// auto-sizes, so sizes is required (fail-closed). A dynamic
-				// `loading` / `sizes` on the img is not known → not reported.
+				// auto-sizes, so sizes is required (fail-closed). An img that the
+				// markup does not tell, and a dynamic `loading` / `sizes` on the
+				// img, are not known → not reported.
 				const img = localName === 'source' ? findFollowingImg(el) : null;
-				if (!img || allowsAutoSizes(img) === false) {
+				if (img === null || (img && allowsAutoSizes(img) === false)) {
 					// A lazy img that is not auto-sized is the case a reader
 					// least expects to be rejected: name what would allow it.
-					const needsImgSizes = img != null && isLazyLoading(img) === true;
+					const needsImgSizes = img !== null && isLazyLoading(img) === true;
 					report({
 						scope: el,
 						message: needsImgSizes

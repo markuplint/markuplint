@@ -5,6 +5,7 @@ import { createRule } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION, getSpecByTagName } from '@markuplint/ml-spec';
 
 import { isAttrUnknown } from '../helpers.js';
+import { getReportScope, selectRenderedElements } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -14,11 +15,11 @@ import { hasText } from '@markuplint/shared';
  * Checks the ancestors of an element against its content model, which holds them in two forms
  * that this rule reads together: `forbiddenAncestors` (a deny list, any one match is a violation)
  * and `permittedAncestors` (an allow list, an ancestor that matches none is a violation).
- * The walk goes up from the parent and reports the nearest ancestor that violates, once.
+ * The walk goes up from the parent and reports the nearest ancestor that violates, once
+ * ({@link ancestorsOf} says what an ancestor is).
  *
- * It does not enter the content of a `template` element, and it does not judge a node that is not
- * an element of the document (a fragment, a `template` that a template engine drops): see
- * {@link getAncestorKind}.
+ * An element that a component renders by itself is judged as any other, and is reported on the component. An ancestor
+ * that the same component renders is not asked about: it is judged in the file of the component.
  *
  * An entry that uses `:aria(has no name)` or `:aria(has name)` is judged by the name of the ancestor.
  * Where the name is not known until it is rendered (an `aria-label` or `title` that the markup does not
@@ -32,39 +33,36 @@ import { hasText } from '@markuplint/shared';
  */
 export default createRule({
 	meta: meta,
-	async verify({ document, report, t }) {
-		await document.walkOn('Element', el => {
+	verify({ document, report, t }) {
+		for (const el of selectRenderedElements(document, '*')) {
+			if (el.rule.disabled) {
+				continue;
+			}
 			const contentModel = getSpecByTagName(document.specs.specs, el.localName, el.namespaceURI)?.contentModel;
 			const forbiddenAncestors = contentModel?.forbiddenAncestors ?? [];
 			const permittedAncestors = contentModel?.permittedAncestors;
 			if (forbiddenAncestors.length === 0 && !permittedAncestors) {
-				return;
+				continue;
 			}
 			// The name of an ancestor is computed only for an element whose entries ask for it
 			const asksName = [...forbiddenAncestors, ...(permittedAncestors ?? [])].some(selector =>
 				/:aria\(/i.test(selector),
 			);
-			let ancestor = el.parentElement;
-			while (ancestor) {
-				const kind = getAncestorKind(ancestor);
-				if (kind === 'template-content') {
-					break;
-				}
-				if (kind === 'transparent') {
-					ancestor = ancestor.parentElement;
+			const scope = getReportScope(el);
+			for (const ancestor of ancestorsOf(el)) {
+				if (scope !== el && getReportScope(ancestor) === scope) {
 					continue;
 				}
-				const current = ancestor;
-				const reads = asksName ? readingsOfName(current) : [asIs];
+				const reads = asksName ? readingsOfName(ancestor) : [asIs];
 				if (
-					forbiddenAncestors.some(selector => reads.every(read => current.matches(read(selector)))) ||
+					forbiddenAncestors.some(selector => reads.every(read => ancestor.matches(read(selector)))) ||
 					(permittedAncestors &&
 						!permittedAncestors.some(selector =>
-							reads.some(read => matchesPermitted(current, read(selector))),
+							reads.some(read => matchesPermitted(ancestor, read(selector))),
 						))
 				) {
 					report({
-						scope: el,
+						scope,
 						message: t(
 							'{0} must not appear as a descendant of {1}',
 							t('the "{0*}" {1}', el.localName, 'element'),
@@ -73,27 +71,22 @@ export default createRule({
 					});
 					break;
 				}
-				ancestor = ancestor.parentElement;
 			}
-		});
+		}
 	},
 });
 
 /**
- * What `ancestor` is for the walk up the tree.
+ * The ancestors of `el` in its tree (`MLElement#treeParentElement`), nearest first. The element that a component
+ * renders its children in is one of them, and so are those that it renders around that one.
  *
- * - `template-content`: an HTML `template` element (`isHTMLTemplateElement`). The elements in its
- *   content belong to a separate `DocumentFragment`, so they have no ancestors in the document:
- *   `<section><template><main></main></template></section>` has a `main` element with none.
- *   markuplint holds the content as children of the `template` element, so the walk stops here.
- *   A `template` of a framework that puts the children in the element itself (React, Vue: the
- *   `templateContent` of its spec or of its parser) is an `element` below: the children are in the document.
- * - `transparent`: a node that is not an element of the document (`MLElement#isRenderedAway`), which
- *   the walk skips as if it were not there and does not judge.
- * - `element`: any other element.
+ * - The elements in the content of an HTML `template` element belong to a separate `DocumentFragment`, so they have no
+ *   ancestors in the document: `<section><template><main></main></template></section>` has a `main` element with none.
+ *   A `template` of a framework that puts the children in the element itself (React, Vue: the `templateContent` of its
+ *   spec or of its parser) is an ancestor: the children are in the document.
+ * - What is not an element of the document (`MLElement#isRenderedAway`) is not one.
  *
- * The content of a declarative shadow root (`<template shadowrootmode>`) is `template-content` too,
- * as the element is an HTML `template` element (`isHTMLTemplateElement` does not read `shadowrootmode`):
+ * The content of a declarative shadow root (`<template shadowrootmode>`) has none above it either:
  * the walk does not go on to the host or to the ancestors of the host. The content models that
  * this rule reads limit the ancestor elements (the `main` element's, for one), and the DOM's
  * ancestor does not include the host of a shadow tree: it is the shadow-including ancestor
@@ -107,14 +100,13 @@ export default createRule({
  * @see https://dom.spec.whatwg.org/#concept-shadow-including-ancestor
  * @see https://html.spec.whatwg.org/multipage/scripting.html#the-template-element
  */
-function getAncestorKind<T extends RuleConfigValue, O extends PlainData>(
+function* ancestorsOf<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	ancestor: Element<T, O>,
-): 'template-content' | 'transparent' | 'element' {
-	if (ancestor.isRenderedAway) {
-		return 'transparent';
+	el: Element<T, O>,
+): Generator<Element<T, O>> {
+	for (let ancestor = el.treeParentElement; ancestor; ancestor = ancestor.treeParentElement) {
+		yield ancestor;
 	}
-	return ancestor.isHTMLTemplateElement ? 'template-content' : 'element';
 }
 
 /**

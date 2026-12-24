@@ -1,3 +1,5 @@
+import type { Pretender } from '@markuplint/ml-config';
+
 import { mlRuleTest } from 'markuplint';
 import { test, expect } from 'vitest';
 
@@ -163,4 +165,85 @@ test('[no-extra-selected-options-013] an option that the pretender declares in t
 			raw: '<option selected>',
 		},
 	]);
+});
+
+const selectedTwice =
+	'The "select" element cannot have more than one selected "option" descendant unless the "multiple" attribute is specified';
+
+test.each([
+	['svelte', '<select>{#if a}<option selected>a</option>{:else}<option selected>b</option>{/if}</select>'],
+	['svelte', '<select>{#each as as a}<option selected>a</option>{/each}</select>'],
+	[
+		'vue',
+		'<template><select><option v-if="a" selected>a</option><option v-else selected>b</option></select></template>',
+	],
+	['jsx', '<select>{a ? <option selected>a</option> : <option selected>b</option>}</select>'],
+	['erb', '<select><% if a %><option selected>a</option><% else %><option selected>b</option><% end %></select>'],
+])(
+	'[no-extra-selected-options-014] two options of which one or the other may be rendered (%s: %s)',
+	async (language, code) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['svelte', '<select><option selected>a</option>{#if a}<option selected>b</option>{/if}</select>', 43],
+	['jsx', '<select><><option selected>a</option></><option selected>b</option></select>', 41],
+	['jsx', '<select><option selected={true}>a</option><option selected={true}>b</option></select>', 43],
+])('[no-extra-selected-options-015] two options that a render has together (%s: %s)', async (language, code, col) => {
+	const parser = { '.*': `@markuplint/${language}-parser` };
+	const { violations } = await mlRuleTest(rule, code, { parser });
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col,
+			message: selectedTwice,
+			raw: code.slice(col - 1, code.indexOf('>', col) + 1),
+		},
+	]);
+});
+
+test.each([
+	['jsx', '<select><option selected={a}>a</option><option selected={b}>b</option></select>'],
+	['jsx', '<select><option selected>a</option><option selected={b}>b</option></select>'],
+	['jsx', '<select><option selected={true}>a</option><option selected={false}>b</option></select>'],
+	['vue', '<template><select><option :selected="a">a</option><option :selected="b">b</option></select></template>'],
+])(
+	'[no-extra-selected-options-016] whether an option is selected is not known, or it is not (%s: %s)',
+	async (language, code) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+			...(language === 'vue' ? { specs: { '.*': '@markuplint/vue-spec' } } : {}),
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[no-extra-selected-options-017] the selected option of a component counts with one given to it', async () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{
+				selector: 'Sel',
+				as: {
+					element: 'select',
+					inheritAttrs: true,
+					contents: [
+						{ element: 'option', attrs: [{ name: 'selected' }] },
+						{ element: 'optgroup', contents: [{ slot: true }] },
+					],
+				},
+			},
+		] satisfies Pretender[],
+	};
+	expect((await mlRuleTest(rule, '<Sel><option>a</option></Sel>', options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<Sel><option selected>a</option></Sel>', options)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 6, message: selectedTwice, raw: '<option selected>' },
+	]);
+	const nodeRule = [{ selector: 'Sel', rule: false }];
+	expect(
+		(await mlRuleTest(rule, '<Sel><option selected>a</option></Sel>', { ...options, nodeRule })).violations,
+	).toStrictEqual([]);
 });

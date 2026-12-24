@@ -5,7 +5,9 @@ import { createRule } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 
 import { isHeadingForLandmarkLabel } from '../heading-level.js';
+import { areRenderedTogether } from '../helpers.js';
 import { computeLandmarkRolesOfEachTree } from '../landmark-roles/roles.js';
+import { getReportScope } from '../rendered-children.js';
 import meta from './meta.js';
 
 import type { Roles } from '../landmark-roles/roles.js';
@@ -19,6 +21,10 @@ import type { Roles } from '../landmark-roles/roles.js';
  *
  * A descendant counts as a heading for the `aria-labelledby` labeling path when
  * its computed role is `heading` (native `h1`–`h6` and pretenders included).
+ *
+ * Two landmarks of which a render may have only one (the branches of a condition) are not two of the document. One that
+ * a component renders by itself is one of the document, and is reported on the component, as the file of the component
+ * is a part of a page, which this rule does not judge.
  *
  * @see https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/
  */
@@ -36,19 +42,19 @@ export default createRule<boolean>({
 		for (const roles of computeLandmarkRolesOfEachTree(document)) {
 			for (const role of Object.keys(roles) as Roles[]) {
 				const roleEls = roles[role];
-				const duplicated = 1 < roleEls.length;
-				if (!duplicated) {
-					continue;
-				}
 
 				for (const el of roleEls) {
 					if (el.rule.disabled) {
 						continue;
 					}
 
+					if (!roleEls.some(other => other !== el && areRenderedTogether(el, other))) {
+						continue;
+					}
+
 					if (!hasLabel(el, document.specs, ariaVersion)) {
 						report({
-							scope: el,
+							scope: getReportScope(el),
 							message: t('Require {0}', t('unique {0}', 'accessible name')),
 						});
 					}
@@ -61,8 +67,8 @@ export default createRule<boolean>({
 /**
  * Checks whether an element has an accessible label via `aria-label` or `aria-labelledby`.
  *
- * A heading descendant plus `[aria-labelledby]` counts as labeled without resolving the id
- * reference: the reference may be satisfied outside what this tree shows.
+ * A heading descendant, one that a component renders itself included, plus `[aria-labelledby]` counts as labeled
+ * without resolving the id reference: the reference may be satisfied outside what this tree shows.
  *
  * @param el - The landmark element to check.
  * @param specs - The document specs
@@ -75,8 +81,12 @@ function hasLabel(
 	specs: MLMLSpec,
 	ariaVersion: ARIAVersion,
 ) {
-	const candidates = el.querySelectorAll('h1, h2, h3, h4, h5, h6, [role]');
-	const hasHeading = [...candidates].some(child => isHeadingForLandmarkLabel(child, specs, ariaVersion));
+	const hasHeading = el
+		.elementsInTreeOrder()
+		.some(
+			child =>
+				child.matches('h1, h2, h3, h4, h5, h6, [role]') && isHeadingForLandmarkLabel(child, specs, ariaVersion),
+		);
 	if (hasHeading && el.mayMatch('[aria-labelledby]')) {
 		return true;
 	}

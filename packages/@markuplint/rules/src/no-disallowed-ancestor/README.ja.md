@@ -17,6 +17,8 @@ description: 要素が、コンテンツモデルで禁止されている祖先�
 
 コンポーネントはカスタム要素として扱い、[`pretenders`](/docs/guides/beyond-html#pretenders)が置き換えるコンポーネントは、置き換え先の要素として判定します。`form`のアクセシブルな名前は、推奨のARIAバージョンで計算します。名前が描画されるまで分からない場合(`aria-label`や`title`の動的な値(式やテンプレートタグ)、またはマークアップからは分からない要素を参照しうる`aria-labelledby`(`aria-labelledby={id}`、`<p id={id}>`のあるツリーで、どの要素も参照しないトークン、またはテキストがマークアップからは分からない要素(プリテンダーが宣言した要素、中身が分からない要素)を参照するトークン)、`as`属性だけを書いたフレームワークのコンポーネントが自分で受け取る可能性がある、または後に書いたスプレッド属性で上書きされる可能性がある`aria-label`・`title`・`aria-labelledby`、書かれていなくてもスプレッド属性が設定する可能性がある`aria-labelledby`)、その`form`は実行時に名前をもつかもしれないしもたないかもしれないため、その中の`main`要素は報告されません。
 
+コンポーネント自身がレンダリングする要素も、コンポーネントを使う位置で検査し、コンポーネントの位置に報告します。`Layout`が`<main>`をレンダリングするなら、`<article><Layout /></article>`を報告します。[ルールが読むもの](/docs/guides/beyond-html#what-the-rules-read)も参照してください。
+
 `template`要素の内容は別のドキュメントフラグメントに属し、その中の要素は祖先を持ちません。そのため、検査は`template`要素を越えません。テンプレートエンジンやフレームワークが描画しない`template`要素(テンプレートエンジンのディレクティブを持つもの、またはVueの`<template v-if>`・`v-else-if`・`v-else`・`v-for`・`v-slot`)はHTMLの`template`要素ではないため、検査はそれを通り抜けます。ReactとVueでは、描画されない以外の`template`要素(ディレクティブのないもの、またはVueの`v-show`を持つもの)は子要素が文書の中にある通常の要素なので、検査は他の要素と同じようにそれを通ります。
 
 宣言的シャドウルート(`<template shadowrootmode>`)の内容も同様に、その中の要素だけで判定します。検査はホストやホストの祖先へ進みません。コンテンツモデルの「祖先要素」は、DOMではシャドウツリーのホストを含まない(含むのは[シャドウを含む祖先](https://dom.spec.whatwg.org/#concept-shadow-including-ancestor))ため、`<article><div><template shadowrootmode="open"><main></main></template></div></article>`は報告されません。[`require-parent-role`](/docs/rules/require-parent-role)などアクセシビリティツリーに関するルールは、そのツリーがフラットツリーから作られるため、ホストへ進みます。

@@ -1,16 +1,23 @@
 import type { Element } from '@markuplint/ml-core';
 
-import { createRule, isPretenderDeclaredElement, withPretenderDeclaredElements } from '@markuplint/ml-core';
+import {
+	createRule,
+	getMarkupPiece,
+	isPretenderDeclaredElement,
+	withPretenderDeclaredElements,
+} from '@markuplint/ml-core';
 
-import { getDOMValue, isAttrUnknown } from '../helpers.js';
+import { areRenderedTogether, getDOMValue, isAttrUnknown } from '../helpers.js';
 
 import meta from './meta.js';
 
 /**
  * An id is unique in its tree, not in the file: the content of a `template` element and a
- * declarative shadow root are trees of their own, where an id may repeat one of another tree.
- * The ids are grouped by `getRootNode()`, and compared after the character references are
- * resolved (`a&#x62;` is `ab`), as the DOM has them.
+ * declarative shadow root are trees of their own, where an id may repeat one of another tree, and
+ * so is each component of a file that has two (`getMarkupPiece` of `@markuplint/ml-core`).
+ * The ids are compared after the character references are resolved (`a&#x62;` is `ab`), as the DOM
+ * has them. Two elements of which a render may have only one (the branches of a condition) may
+ * share one.
  *
  * What a pretender declares (the slot wrappers and the static entries of `contents`) is rendered by the
  * component, so its ids count in the tree of the pretended element, in the order the component renders
@@ -28,7 +35,7 @@ export default createRule({
 			t('{0} of {1}', t('the {0}', 'value'), t('the "{0*}" {1}', 'id', 'attribute')),
 			'duplicated',
 		);
-		const idsOfTree = new Map<object, Set<string>>();
+		const elementsOfTree = new Map<object, Map<string, Element<any, any>[]>>();
 		const elements: Element<any, any>[] = [];
 		await document.walkOn('Element', node => {
 			elements.push(node);
@@ -48,13 +55,12 @@ export default createRule({
 			if (id == null) {
 				continue;
 			}
-			const root = node.getRootNode();
-			let ids = idsOfTree.get(root);
-			if (!ids) {
-				ids = new Set();
-				idsOfTree.set(root, ids);
-			}
-			if (ids.has(id)) {
+			const tree = getMarkupPiece(node);
+			const elementsOfId = elementsOfTree.get(tree) ?? new Map<string, Element<any, any>[]>();
+			elementsOfTree.set(tree, elementsOfId);
+			const others = elementsOfId.get(id) ?? [];
+			elementsOfId.set(id, others);
+			if (others.some(other => areRenderedTogether(other, node))) {
 				report(
 					origin
 						? { scope: origin, message }
@@ -67,7 +73,7 @@ export default createRule({
 							},
 				);
 			}
-			ids.add(id);
+			others.push(node);
 		}
 	},
 });

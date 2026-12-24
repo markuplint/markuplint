@@ -2,9 +2,8 @@ import type { Options } from '../types.js';
 import type { ElementChecker } from '@markuplint/ml-core';
 import type { ComputedRole } from '@markuplint/ml-spec';
 
-import { ARIA_RECOMMENDED_VERSION, ariaSpecs } from '@markuplint/ml-spec';
+import { ARIA_RECOMMENDED_VERSION, ariaSpecs, mayMatchContextRole } from '@markuplint/ml-spec';
 
-import { mayMatchContextRole } from '../../helpers.js';
 import { noTranslate } from '../../no-translate.js';
 import { asciiLowerCase } from '@markuplint/shared';
 

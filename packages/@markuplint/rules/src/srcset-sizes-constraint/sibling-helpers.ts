@@ -1,28 +1,39 @@
-import type { Element } from '@markuplint/ml-core';
+import type { ChildNode, Element } from '@markuplint/ml-core';
 
 import { hasSizesAuto } from './parse-srcset.js';
-import { isAttrUnknown } from '../helpers.js';
+import { isAttrUnknown, mayRenderUnknownElement } from '../helpers.js';
+import { getRenderedSiblings, tellsRenderedChildren } from '../rendered-children.js';
 
 /**
- * Iterate the element's following element siblings in document order.
+ * The siblings that follow the element where it is rendered, nearest first: what a component renders after the
+ * children given to it, and the branches of a conditional block, but not those that are never rendered with it.
+ */
+function getFollowingSiblings(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<boolean>,
+): readonly ChildNode<boolean>[] {
+	const siblings = getRenderedSiblings(el);
+	return siblings
+		.slice(siblings.indexOf(el) + 1)
+		.filter(sibling => !sibling.is(sibling.ELEMENT_NODE) || sibling.isRenderedWith(el) !== 'never');
+}
+
+/**
+ * The element's following element siblings in document order.
  *
  * Shared by `no-unpaired-srcset-sizes`, `sizes-auto-requires-lazy-loading`, and
  * `no-always-matching-source` — the three rules split out of the former
  * `srcset-sizes-constraint` rule that need to look at a `<source>`'s following
  * siblings.
  *
- * @param el - The element whose following siblings to iterate
- * @yields Each following element sibling, nearest first
+ * @param el - The element whose following siblings to return
+ * @returns The following element siblings, nearest first
  */
-export function* followingElementSiblings(
+export function followingElementSiblings(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<boolean>,
-): Generator<Element<boolean>> {
-	let sibling = el.nextElementSibling;
-	while (sibling != null) {
-		yield sibling;
-		sibling = sibling.nextElementSibling;
-	}
+): readonly Element<boolean>[] {
+	return getFollowingSiblings(el).filter(sibling => sibling.is(sibling.ELEMENT_NODE));
 }
 
 /**
@@ -30,18 +41,33 @@ export function* followingElementSiblings(
  * Per the spec, the img does not have to be the immediately next sibling.
  *
  * @param el - The starting element to search from
- * @returns The first following sibling `<img>` element, or `null` if none found
+ * @returns The first following sibling `<img>` element, `null` if none found, or `undefined` if something that the
+ *   markup does not tell may be it
  */
 export function findFollowingImg(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<boolean>,
-): Element<boolean> | null {
-	for (const sibling of followingElementSiblings(el)) {
-		if (sibling.localName === 'img') {
-			return sibling;
-		}
+): Element<boolean> | null | undefined {
+	const siblings = getFollowingSiblings(el);
+	const img = siblings.find(
+		(sibling): sibling is Element<boolean> => sibling.is(sibling.ELEMENT_NODE) && sibling.localName === 'img',
+	);
+	if (img) {
+		return img;
 	}
-	return null;
+	const parent = el.treeParentElement;
+	const isKnown = (!parent || tellsRenderedChildren(parent)) && !mayBeFollowedByUnknownElement(el, siblings);
+	return isKnown ? null : undefined;
+}
+
+/** The expression that holds the element may render something after it as well (`{[<source />, img]}` of JSX). */
+function mayBeFollowedByUnknownElement(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<boolean>,
+	followingSiblings: readonly ChildNode<boolean>[],
+): boolean {
+	const holders = getRenderedSiblings(el).filter(sibling => sibling.contains(el));
+	return [...holders, ...followingSiblings].some(sibling => mayRenderUnknownElement(sibling));
 }
 
 /**

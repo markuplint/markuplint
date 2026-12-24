@@ -7,6 +7,7 @@ import { getContentOwner } from '../permitted-contents/slot-content.js';
 import { checkingRequiredOwnedElements } from '../wai-aria/checkings/required-owned-elements.js';
 import { defaultOptions } from '../wai-aria/default-options.js';
 import { isRoleUnknown } from '../helpers.js';
+import { isKnownToBeRendered } from '../rendered-children.js';
 import meta from './meta.js';
 
 export default createRule<boolean, Options>({
@@ -28,12 +29,15 @@ export default createRule<boolean, Options>({
 			/**
 			 * The slot wrapper of a pretended component is a virtual element that is not in
 			 * the document, so the walk never reaches it, yet it is the element that owns
-			 * the children given to the component. Its role stands on its own: the
-			 * component is the one that places it, so no context is asked of its parent.
+			 * the children given to the component. The role of one that the pretender only names
+			 * (`slots`) stands on its own: what the component renders between it and the
+			 * outermost element is not told, so no context is asked of its parent.
 			 */
 			const wrapper = getContentOwner(el, 'pretended');
-			if (wrapper !== el) {
-				const wrapperComputed = getComputedRole(document.specs, wrapper, ariaVersion, true);
+			if (wrapper !== el && isKnownToBeRendered(wrapper)) {
+				const isPlaced =
+					wrapper.pretenderContext?.type === 'origin' && !!wrapper.pretenderContext.knownChildren;
+				const wrapperComputed = getComputedRole(document.specs, wrapper, ariaVersion, !isPlaced);
 				report(checkingRequiredOwnedElements({ el: wrapper, role: wrapperComputed.role }));
 			}
 		});

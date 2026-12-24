@@ -348,3 +348,60 @@ test('[no-always-matching-source-026] a srcset that a spread may override is not
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+describe('A source in the picture that the output has around it', () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{ selector: 'Wrap', as: { element: 'div', slots: [{ element: 'picture' }] } },
+			{
+				selector: 'WithSource',
+				as: {
+					element: 'picture',
+					contents: [
+						{ slot: true as const },
+						{
+							element: 'source',
+							attrs: [
+								{ name: 'srcset', value: 'b.png' },
+								{ name: 'media', value: 'print' },
+							],
+							contents: [],
+						},
+						{ element: 'img', attrs: [{ name: 'src', value: 'a.png' }], contents: [] },
+					],
+				},
+			},
+		],
+	};
+
+	test.each([
+		['<Wrap><source srcset="a.png" /><source srcset="b.png" media="print" /><img src="a.png" /></Wrap>', 7],
+		['<WithSource><source srcset="a.png" /></WithSource>', 13],
+		[
+			'<picture><><source srcset="a.png" /></><source srcset="b.png" media="print" /><img src="a.png" /></picture>',
+			12,
+		],
+	])('[no-always-matching-source-027] is judged with the sources after it: %s', async (source, col) => {
+		const { violations } = await mlRuleTest(rule, source, options);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message:
+					'The "source" element must have a "media" or "type" attribute when it has a following sibling "source" or "img" element with a "srcset" attribute',
+				raw: '<source srcset="a.png" />',
+			},
+		]);
+	});
+
+	test('[no-always-matching-source-028] is not judged by a source that is never rendered with it', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<picture>{#if a}<source srcset="a.png">{:else}<source srcset="b.png" media="print">{/if}<img src="a.png"></picture>',
+			{ parser: { '.*': '@markuplint/svelte-parser' } },
+		);
+		expect(violations).toStrictEqual([]);
+	});
+});

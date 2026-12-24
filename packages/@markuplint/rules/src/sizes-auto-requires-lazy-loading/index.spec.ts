@@ -548,3 +548,69 @@ test('[sizes-auto-requires-lazy-loading-049] a sizes attribute of the following 
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+describe('the picture of the output', () => {
+	const options = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [
+			{ selector: 'Wrap', as: { element: 'div', slots: [{ element: 'picture' }] } },
+			{
+				selector: 'Eager',
+				as: {
+					element: 'picture',
+					contents: [
+						{ slot: true as const },
+						{ element: 'img', attrs: [{ name: 'src', value: 'a.png' }], contents: [] },
+					],
+				},
+			},
+			{
+				selector: 'Any',
+				as: { element: 'picture', contents: [{ slot: true as const }, { dynamic: true as const }] },
+			},
+		],
+	};
+
+	test.each([
+		['<Wrap><source srcset="a.png 100w" sizes="auto" /><img src="a.png" /></Wrap>', 42],
+		['<Eager><source srcset="a.png 100w" sizes="auto" /></Eager>', 43],
+		['<picture><><source srcset="a.png 100w" sizes="auto" /></><img src="a.png" /></picture>', 47],
+	])(
+		'[sizes-auto-requires-lazy-loading-050] has the source, and an img that is not lazy: %s',
+		async (source, col) => {
+			const { violations } = await mlRuleTest(rule, source, options);
+			expect(violations).toStrictEqual([
+				{
+					severity: 'error',
+					line: 1,
+					col,
+					message:
+						'The "source" element with sizes="auto" requires the following sibling "img" element to have loading="lazy" and sizes="auto"',
+					raw: 'auto',
+				},
+			]);
+		},
+	);
+
+	test.each([
+		'<Any><source srcset="a.png 100w" sizes="auto" /></Any>',
+		'<picture><source srcset="a.png 100w" sizes="auto" /><Unknown /></picture>',
+		'<picture><source srcset="a.png 100w" sizes="auto" />{img}</picture>',
+		'<picture>{[<source key="a" srcset="a.png 100w" sizes="auto" />, img]}</picture>',
+	])('[sizes-auto-requires-lazy-loading-051] has an img that is not told: %s', async source => {
+		const { violations } = await mlRuleTest(rule, source, options);
+		expect(violations).toStrictEqual([]);
+	});
+});
+
+test.each([
+	['vue', '<template><picture><source srcset="a.png 100w" sizes="auto" /><slot></slot></picture></template>'],
+	['astro', '<picture><source srcset="a.png 100w" sizes="auto" /><slot /></picture>'],
+	['svelte', '<picture><source srcset="a.png 100w" sizes="auto" /><slot></slot></picture>'],
+])(
+	'[sizes-auto-requires-lazy-loading-052] the slot of a framework may render the img (%s: %s)',
+	async (language, code) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+	},
+);

@@ -171,3 +171,26 @@ test('[no-broken-fragment-link-009] a file that is a part of a page may be compl
 	]);
 	expect((await mlRuleTest(rule, '<a href="#main">a</a>')).violations).toStrictEqual([]);
 });
+
+test('[no-broken-fragment-link-010] the ids and names of what a component renders by itself are those of the document', async () => {
+	const pretenders = [
+		{
+			selector: 'x-section',
+			as: {
+				element: 'div',
+				contents: [
+					{ element: 'section', attrs: [{ name: 'id', value: 'a' }] },
+					{ element: 'a', attrs: [{ name: 'name', value: 'b' }] },
+				],
+			},
+		},
+	];
+	const page = (href: string) =>
+		`<!doctype html><html lang="en"><body><a href="${href}">a</a><x-section></x-section></body></html>`;
+	const options = { pretenders, rule: { options: { fragmentRefersNameAttr: true } } };
+	expect((await mlRuleTest(rule, page('#a'), options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, page('#b'), options)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, page('#c'), options)).violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 47, message: 'Missing "c" ID', raw: '#c' },
+	]);
+});

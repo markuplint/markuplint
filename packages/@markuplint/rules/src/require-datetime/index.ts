@@ -3,6 +3,9 @@ import type { Lang } from './types.js';
 import { createRule } from '@markuplint/ml-core';
 import { check } from '@markuplint/types';
 
+import { getKnownTextContent } from '../helpers.js';
+import { getReportScope, selectContentOwners } from '../rendered-children.js';
+
 import meta from './meta.js';
 import { getCandidateDatetimeString } from './utils.js';
 import { trimAsciiWhitespace } from '@markuplint/shared';
@@ -21,13 +24,14 @@ export default createRule<boolean, Options>({
 		langs: undefined,
 	},
 	verify({ document, report, t }) {
-		for (const time of document.deepQuerySelectorAll('time:not([datetime])')) {
+		for (const time of selectContentOwners(document, 'time:not([datetime])')) {
 			// The text of the element is the text of its descendants, which a component may render
-			if (time.hasMutableChildren() || [...time.querySelectorAll('*')].some(el => el.isUnresolvedComponent())) {
+			const text = getKnownTextContent(time);
+			if (text === null) {
 				continue;
 			}
 
-			const content = trimAsciiWhitespace(time.textContent);
+			const content = trimAsciiWhitespace(text);
 			const result = check(content, 'DateTime');
 
 			if (result.matched) {
@@ -38,14 +42,14 @@ export default createRule<boolean, Options>({
 
 			if (candidate) {
 				report({
-					scope: time,
+					scope: getReportScope(time),
 					message: t('need {0*}', `datetime="${candidate}"`),
 				});
 				continue;
 			}
 
 			report({
-				scope: time,
+				scope: getReportScope(time),
 				message: t('need {0}', t('the "{0*}" {1}', 'datetime', 'attribute')),
 			});
 		}

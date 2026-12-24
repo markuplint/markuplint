@@ -9,6 +9,8 @@ Disallow multiple elements with the `autofocus` attribute specified within the s
 
 The scoping root for an element is the element itself if it is a `dialog` element or has a `popover` attribute; otherwise it is the nearest such ancestor, or the document as a whole if there is none. Two `dialog` or `popover` elements can therefore each carry their own `autofocus` target without conflict. When the markup does not tell whether an element has the `popover` attribute (a value known only when it is rendered, a spread attribute may set or override it, or a framework component written with a bare `as` attribute may set it or take it for itself), the scoping root of an `autofocus` in it is not known, and that `autofocus` is not judged. An `autofocus` that the markup does not tell is neither reported nor counted.
 
+An `autofocus` that a component renders by itself is counted, and is reported on the component. Two elements in different branches of a condition do not conflict. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+
 ❌ Examples of **incorrect** code for this rule
 
 ```html

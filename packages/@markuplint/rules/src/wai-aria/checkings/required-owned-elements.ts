@@ -2,18 +2,19 @@ import type { Options } from '../types.js';
 import type { Element, ElementChecker, Block, ChildNode } from '@markuplint/ml-core';
 import type { ARIARole, ARIAVersion } from '@markuplint/ml-spec';
 
+import { rendersUnknownNode } from '@markuplint/ml-core';
 import {
 	ARIA_RECOMMENDED_VERSION,
 	getComposedParentElement,
 	getComputedRole,
-	isRequiredOwnedElement,
 	isSlotElement,
 	isTransparentForOwnership,
 	resolveAriaOwnsChildren,
 } from '@markuplint/ml-spec';
 import { hasText } from '@markuplint/shared';
 
-import { expandChildren, isContentMutable } from '../../permitted-contents/slot-content.js';
+import { isRoleUnknown } from '../../helpers.js';
+import { getRenderedChildren, hasUnknownFragment } from '../../rendered-children.js';
 import { noTranslate } from '../../no-translate.js';
 
 /**
@@ -23,7 +24,8 @@ import { noTranslate } from '../../no-translate.js';
  * - `BUSY`: the child has `aria-busy="true"`, indicating content is still loading.
  * - `OTHER`: the child is an element but does not satisfy any required owned role.
  * - `PB`: the child is a preprocessor block (template syntax), which may produce required elements.
- * - `UNKNOWN`: the element is a pretended component whose rendered children cannot be known.
+ * - `UNKNOWN`: an element whose rendered children cannot be known, such as a pretended component that renders
+ *   something its pretender does not tell.
  * - `NO_ELEMENT`: the child is not an element node (e.g., text or comment).
  */
 type OwnedElement =
@@ -81,44 +83,12 @@ export const checkingRequiredOwnedElements: ElementChecker<
 		const ariaVersion =
 			el.rule.options?.version ?? el.ownerMLDocument.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
 		const ownedChildNodes = getOwnedChildNodes(el, ariaVersion);
-		const children: OwnedElement[] = classifyChildren(el, ownedChildNodes, role, ariaVersion);
-
-		if (children.some(([, type]) => type === 'BUSY' || type === 'UNKNOWN')) {
+		if (mayOwnRequired(el, ownedChildNodes, role.allowedAccessibilityChildRoles, ariaVersion)) {
 			return;
 		}
 
-		/**
-		 * > Any element that will be owned by the element with this role.
-		 * > For example, an element with the role list
-		 * > **will own at least one element** with the role listitem.
-		 */
-		if (children.some(([, type]) => type === 'REQUIRED')) {
-			return;
-		}
-
-		if (children.some(([, type]) => type === 'PB')) {
-			// TODO: https://github.com/markuplint/markuplint/issues/490
-			return;
-		}
-
-		/**
-		 * Has mutable children
-		 *
-		 * Ex:
-		 *
-		 * ```jsx
-		 * <table>
-		 *   <tbody>
-		 *     {list.map((item) => <tr><td>{item}</td></tr>)}
-		 *   </tbody>
-		 * </table>
-		 * ```
-		 */
-		// A virtual slot wrapper stands for the component, whose nodes are the ones given to it.
+		// A slot wrapper is in no source: the component is what the author wrote.
 		const component = el.pretenderContext?.type === 'origin' ? el.pretenderContext.origin : el;
-		if (isOwnedContentMutable(component)) {
-			return;
-		}
 
 		if (mayBeBeforeCreated(ownedChildNodes ?? [])) {
 			return {
@@ -148,6 +118,58 @@ export const checkingRequiredOwnedElements: ElementChecker<
 			),
 		};
 	};
+
+/**
+ * Whether an element owns one with a role that is expected of it, or may own one that the markup does not tell.
+ *
+ * @param el - The element
+ * @param childNodes - The child nodes `el` owns, from `getOwnedChildNodes`.
+ * @param expected - The roles, as `allowedAccessibilityChildRoles` writes them (`row`, `rowgroup > row`).
+ * @param version - The WAI-ARIA version
+ * @returns `false` when it is known to own none
+ */
+function mayOwnRequired(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<boolean, Options>,
+	childNodes: readonly ChildNode<boolean, Options>[] | null,
+	expected: readonly string[],
+	version: ARIAVersion,
+): boolean {
+	const children: OwnedElement[] = classifyChildren(el, childNodes, expected, version);
+
+	if (children.some(([, type]) => type === 'BUSY' || type === 'UNKNOWN')) {
+		return true;
+	}
+
+	/**
+	 * > Any element that will be owned by the element with this role.
+	 * > For example, an element with the role list
+	 * > **will own at least one element** with the role listitem.
+	 */
+	if (children.some(([, type]) => type === 'REQUIRED')) {
+		return true;
+	}
+
+	if (children.some(([, type]) => type === 'PB')) {
+		// TODO: https://github.com/markuplint/markuplint/issues/490
+		return true;
+	}
+
+	/**
+	 * Has mutable children
+	 *
+	 * Ex:
+	 *
+	 * ```jsx
+	 * <table>
+	 *   <tbody>
+	 *     {list.map((item) => <tr><td>{item}</td></tr>)}
+	 *   </tbody>
+	 * </table>
+	 * ```
+	 */
+	return isOwnedContentMutable(el);
+}
 
 /**
  * Determines whether the owned child nodes may not yet exist (e.g., empty or
@@ -180,9 +202,12 @@ function mayBeBeforeCreated(childNodes: readonly ChildNode<boolean, Options>[]) 
  * as it reports nothing when a `{#if}` branch may hold the owned element. Reading the body as unknown would
  * not report more, and would stop reporting a body that is not the required role.
  *
+ * A role that is expected with what it owns (`rowgroup > row`) is there with a child that owns it as the parent does its
+ * own (`mayOwnRequired`): in a component, a branch or an element that is transparent for ownership too.
+ *
  * @param el - The parent element whose children to classify.
  * @param childNodes - The child nodes `el` owns, from `getOwnedChildNodes`.
- * @param role - The ARIA role of the parent, which defines allowed child roles.
+ * @param expected - The roles that are expected of the children, as `allowedAccessibilityChildRoles` writes them.
  * @param version - The WAI-ARIA version for version-gated transparency behavior.
  * @returns An array of classified child nodes.
  */
@@ -190,7 +215,7 @@ function classifyChildren(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<boolean, Options>,
 	childNodes: readonly ChildNode<boolean, Options>[] | null,
-	role: ARIARole,
+	expected: readonly string[],
 	version: ARIAVersion,
 ): OwnedElement[] {
 	if (!childNodes) {
@@ -200,7 +225,7 @@ function classifyChildren(
 	for (const child of childNodes) {
 		if (child.is(child.ELEMENT_NODE)) {
 			if (child.isRenderedAway) {
-				result.push(...classifyRenderedAway(child, role, version));
+				result.push(...classifyRenderedAway(child, el, expected, version));
 				continue;
 			}
 			if (child.mayMatch('[aria-busy="true" i]')) {
@@ -208,16 +233,19 @@ function classifyChildren(
 				continue;
 			}
 			if (isSlotElement(child)) {
-				result.push(...classifySlot(child, role, version));
+				result.push(...classifySlot(child, expected, version));
+				continue;
+			}
+			if (isRoleUnknown(child)) {
+				result.push([child, 'UNKNOWN']);
 				continue;
 			}
 			/**
 			 * The role of a child is resolved against its parent in the accessibility tree,
-			 * which is the host for a child at the top of a declarative shadow root. A child
-			 * that a pretender places somewhere other than under that parent (a node given at
-			 * the usage site that the component renders inside its slot wrapper, or an element
-			 * a fragment component renders in place) would be judged against the wrong parent
-			 * and lose its role, so it is resolved on its own.
+			 * which is the host for a child at the top of a declarative shadow root, and the
+			 * element that a pretended component renders a child in. An element that `aria-owns`
+			 * moves here has another parent, against which it may lose its role: it is resolved
+			 * on its own.
 			 */
 			const computedChild = getComputedRole(
 				child.ownerMLDocument.specs,
@@ -225,27 +253,22 @@ function classifyChildren(
 				version,
 				getComposedParentElement(child) !== el,
 			);
-			if (
-				role.allowedAccessibilityChildRoles.some(ownedRole =>
-					isRequiredOwnedElement(
-						computedChild.el,
-						computedChild.role,
-						ownedRole,
-						child.ownerMLDocument.specs,
-						version,
-					),
-				)
-			) {
-				result.push([child, 'REQUIRED']);
+			const fulfilled = expected.filter(query => query.split(' > ')[0] === computedChild.role?.name);
+			if (fulfilled.length > 0) {
+				// What it has to own in its turn, unless the role alone is expected
+				const inner = fulfilled.map(query => query.split(' > ').slice(1).join(' > '));
+				const isRequired =
+					inner.includes('') || mayOwnRequired(child, getOwnedChildNodes(child, version), inner, version);
+				result.push([child, isRequired ? 'REQUIRED' : 'OTHER']);
 				continue;
 			}
 			if (isTransparentForOwnership(computedChild.role?.name, version)) {
 				const shadowRootTemplate = getShadowRootTemplate(child);
-				if (shadowRootTemplate !== 'unknown' && isContentMutable(shadowRootTemplate ?? child, 'pretended')) {
+				if (shadowRootTemplate !== 'unknown' && mayOwnUnknownNode(shadowRootTemplate ?? child)) {
 					result.push([child, 'UNKNOWN']);
 					continue;
 				}
-				result.push(...classifyChildren(child, getOwnedChildNodes(child, version), role, version));
+				result.push(...classifyChildren(child, getOwnedChildNodes(child, version), expected, version));
 				continue;
 			}
 			result.push([child, 'OTHER']);
@@ -261,7 +284,8 @@ function classifyChildren(
 /**
  * Classifies what an element that the framework renders away (Vue's `<template v-if>` and `<template v-slot>`,
  * see `MLElement#isRenderedAway`) renders in its own place. It is no element of the accessibility tree, so what
- * is written in it is owned by what is above it, as if it were written there.
+ * is written in it is owned by what is above it, as if it were written there. A component that stands for a fragment is
+ * met only in such an element: `getRenderedChildren` gives what it renders in its place.
  *
  * Which of the branches of `v-if` and `v-else` is rendered is not known, as for a block of template syntax:
  * `UNKNOWN`. A `v-for` is not looked at here: `MLNode#childNodes` flattens its body into the parent, as it does
@@ -270,20 +294,23 @@ function classifyChildren(
  * What is passed to the default slot is what the component renders for its children.
  *
  * @param template - The element that is rendered away
- * @param role - The ARIA role of the owner, which defines allowed child roles.
+ * @param owner - The element that owns what is rendered in its place.
+ * @param expected - The roles that are expected of what the owner owns.
  * @param version - The WAI-ARIA version for version-gated transparency behavior.
  * @returns The classified nodes the element renders in its place.
  */
 function classifyRenderedAway(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	template: Element<boolean, Options>,
-	role: ARIARole,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	owner: Element<boolean, Options>,
+	expected: readonly string[],
 	version: ARIAVersion,
 ): OwnedElement[] {
 	if (template.blockBehavior || (template.slotTarget !== undefined && template.slotTarget !== 'default')) {
 		return [[template, 'UNKNOWN']];
 	}
-	return classifyChildren(template, [...template.childNodes], role, version);
+	return classifyChildren(owner, getRenderedChildren(template), expected, version);
 }
 
 /**
@@ -304,14 +331,14 @@ function classifyRenderedAway(
  *
  * @see https://dom.spec.whatwg.org/#find-flattened-slotables
  * @param slot - The `slot` element
- * @param role - The ARIA role of the owner, which defines allowed child roles.
+ * @param expected - The roles that are expected of what the owner owns.
  * @param version - The WAI-ARIA version for version-gated transparency behavior.
  * @returns The classified nodes the slot renders.
  */
 function classifySlot(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	slot: Element<boolean, Options>,
-	role: ARIARole,
+	expected: readonly string[],
 	version: ARIAVersion,
 ): OwnedElement[] {
 	const assigned = slot.getAssignedNodes();
@@ -319,7 +346,7 @@ function classifySlot(
 		return [[slot, 'UNKNOWN']];
 	}
 	if (assigned.length === 0) {
-		return classifyChildren(slot, getOwnedChildNodes(slot, version), role, version);
+		return classifyChildren(slot, getOwnedChildNodes(slot, version), expected, version);
 	}
 	const mutable = assigned.some(
 		node =>
@@ -329,21 +356,16 @@ function classifySlot(
 	if (mutable) {
 		return [[slot, 'UNKNOWN']];
 	}
-	return classifyChildren(slot, assigned, role, version);
+	return classifyChildren(slot, assigned, expected, version);
 }
 
 /**
  * The child nodes that `el` owns as the page renders them.
  *
  * For a pretended component this is what the component renders, not what is written
- * at the usage site: the nodes it renders itself (`contents`) around the nodes given
- * to it, `slotContent.fill(given)`. The nodes "given" are `as.childNodes`, which is
- * empty when the component never renders its children (`slots: null`).
- *
- * - A single slot wrapper that differs from the outermost element sits between them:
- *   the outermost element owns the wrapper, and the wrapper owns the filled nodes.
- * - Several slot wrappers leave the owner of each node unknown, so `null` is returned
- *   and nothing is claimed about the element.
+ * at the usage site (`getRenderedChildren`): the nodes it renders itself (`contents`), at any depth,
+ * with the nodes given to it in the element that wraps them. Several slot wrappers leave the owner of
+ * each given node unknown, so `null` is returned and nothing is claimed about the element.
  *
  * A shadow host owns the child nodes of its declarative shadow root, of either mode, and
  * nothing else: the shadow root is rendered in place of the light children, which include
@@ -370,7 +392,7 @@ function classifySlot(
  *
  * @see https://drafts.csswg.org/css-shadow-1/#flattening
  * @see https://w3c.github.io/aria/#aria-owns
- * @param el - The element, or the virtual slot wrapper of a pretended component.
+ * @param el - The element, or one that a pretender declares.
  * @param version - The WAI-ARIA version, which decides the roles that exclude an owner of `aria-owns`.
  * @returns The child nodes, or `null` when they cannot be known.
  */
@@ -401,7 +423,7 @@ function getOwnedChildNodes(
 /**
  * The child nodes of `el` as the page renders them, before `aria-owns` moves any (see `getOwnedChildNodes`).
  *
- * @param el - The element, or the virtual slot wrapper of a pretended component.
+ * @param el - The element, or one that a pretender declares.
  * @returns The child nodes, or `null` when they cannot be known.
  */
 function getFlatChildNodes(
@@ -414,32 +436,14 @@ function getFlatChildNodes(
 		return null;
 	}
 	if (shadowRootTemplate) {
-		return expandChildren(shadowRootTemplate, [...shadowRootTemplate.childNodes], 'pretended');
+		return getRenderedChildren(shadowRootTemplate);
 	}
 
 	const context = el.pretenderContext;
-
-	if (context?.type === 'pretender') {
-		const wrapper = context.slotContent?.wrapper;
-		if (wrapper === null) {
-			return null;
-		}
-		if (wrapper && wrapper !== context.as) {
-			return [wrapper];
-		}
-		return expandChildren(el, [...context.as.childNodes], 'pretended');
+	if (context?.type === 'pretender' && context.slotContent?.wrapper === null) {
+		return null;
 	}
-
-	// The virtual slot wrapper has no child nodes of its own.
-	if (context?.type === 'origin') {
-		const origin = context.origin;
-		const originContext = origin.pretenderContext;
-		if (originContext?.type === 'pretender' && originContext.slotContent?.wrapper === el) {
-			return expandChildren(origin, [...originContext.as.childNodes], 'pretended');
-		}
-	}
-
-	return expandChildren(el, [...el.childNodes], 'pretended');
+	return getRenderedChildren(el);
 }
 
 /**
@@ -461,7 +465,7 @@ function isFlattenedSlot(
 /**
  * Whether the nodes `el` owns may be rendered by something the markup does not show:
  * template syntax, a mutable attribute or a component that no pretender resolved among them
- * (`hasMutableChildren`), or a pretender whose `contents` are unknown (`isContentMutable`).
+ * (`hasMutableChildren`), or a pretender whose `contents` are unknown ({@link mayOwnUnknownNode}).
  * For a shadow host they are read in the shadow root, as that is what it owns: a light
  * child that no `slot` places is not rendered, mutable or not.
  *
@@ -469,7 +473,7 @@ function isFlattenedSlot(
  * `classifySlot` reads what it renders where the owned elements are looked for through it, and a slot
  * that is not reached places nothing as an owned element.
  *
- * @param el - The element, or the component a virtual slot wrapper stands for.
+ * @param el - The element, or a virtual slot wrapper, which has the nodes given to the component.
  * @returns `true` when the owned nodes may differ from the markup.
  */
 function isOwnedContentMutable(
@@ -481,7 +485,24 @@ function isOwnedContentMutable(
 		return true;
 	}
 	const scope = template ?? el;
-	return scope.hasMutableChildren(true, isFlattenedSlot) || isContentMutable(scope, 'pretended');
+	return scope.hasMutableChildren(true, isFlattenedSlot) || mayOwnUnknownNode(scope);
+}
+
+/**
+ * Whether a pretender says that `el` renders something among its children that is not known until it is rendered.
+ *
+ * An element that the pretender names without what it holds (no `contents`, or a slot wrapper of `slots` alone) is taken
+ * to hold nothing but the children given to it: the pretender of a `ul` that renders a `div` says that the component
+ * renders no `li`, which is what is reported.
+ *
+ * @param el - The element, or one that a pretender declares.
+ * @returns `true` if an owned element may be there.
+ */
+function mayOwnUnknownNode(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<boolean, Options>,
+): boolean {
+	return rendersUnknownNode(el) || hasUnknownFragment(el.childNodes);
 }
 
 /**

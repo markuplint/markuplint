@@ -627,3 +627,61 @@ test('[role-supports-aria-prop-044] a command known only at run time leaves the 
 		},
 	]);
 });
+
+test('[role-supports-aria-prop-045] a cell given to a component has the role that the table of the component gives it', async () => {
+	const violations = async (role?: string) =>
+		(
+			await mlRuleTest(rule, '<Table><tr><td aria-selected="true">a</td></tr></Table>', {
+				parser: { '.*': '@markuplint/jsx-parser' },
+				pretenders: [
+					{
+						selector: 'Table',
+						as: {
+							element: 'div',
+							contents: [
+								{
+									element: 'table',
+									attrs: role ? [{ name: 'role', value: role }] : [],
+									contents: [{ element: 'tbody', contents: [{ slot: true }] }],
+								},
+							],
+						},
+					},
+				],
+			})
+		).violations;
+	expect(await violations('grid')).toStrictEqual([]);
+	expect(await violations()).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 16,
+			message: 'The "aria-selected" ARIA state is disallowed on the "cell" role',
+			raw: 'aria-selected="true"',
+		},
+	]);
+});
+
+test('[role-supports-aria-prop-046] an element in a component that nothing resolves has the role of its own', async () => {
+	// A `button` has none as the first child of a `select`, and a `div` in a `dl` takes other roles
+	const violations = async (code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } })).violations;
+	expect(await violations('<Unknown><button aria-checked="true">a</button></Unknown>')).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 18,
+			message: 'The "aria-checked" ARIA state is disallowed on the "button" role',
+			raw: 'aria-checked="true"',
+		},
+	]);
+	expect(await violations('<Unknown><div aria-label="a">b</div></Unknown>')).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 15,
+			message: 'The "aria-label" ARIA property is disallowed on the "generic" role',
+			raw: 'aria-label="a"',
+		},
+	]);
+});

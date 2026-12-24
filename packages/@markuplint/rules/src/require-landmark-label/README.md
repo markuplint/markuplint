@@ -9,6 +9,8 @@ Warns when a landmark role (`banner`, `main`, `complementary`, `contentinfo`, `f
 
 The document is one tree, and the content of a `template` element and a declarative shadow root are trees of their own, where it is not known from the markup where they are inserted: the landmarks of each tree are counted by themselves. In React and Vue, the children of a `template` element without a directive are in the tree of the document.
 
+A landmark that a component renders by itself is counted, and is reported on the component. Two in different branches of a condition are not counted together. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+
 Split out of the former `landmark-roles` rule, alongside [`no-nested-top-level-landmark`](/docs/rules/no-nested-top-level-landmark).
 
 ❌ Examples of **incorrect** code for this rule

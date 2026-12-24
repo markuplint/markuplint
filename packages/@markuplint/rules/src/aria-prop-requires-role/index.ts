@@ -5,7 +5,7 @@ import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 
 import { checkingNoGlobalProp } from '../wai-aria/checkings/no-global-prop.js';
 import { defaultOptions } from '../wai-aria/default-options.js';
-import { getAriaAttrs } from '../helpers.js';
+import { getAriaAttrs, isRoleUnknown } from '../helpers.js';
 import meta from './meta.js';
 
 export default createRule<boolean, Options>({
@@ -21,7 +21,7 @@ export default createRule<boolean, Options>({
 			const ariaVersion =
 				el.rule.options?.version ?? document.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
 			const computed = getComputedRole(document.specs, el, ariaVersion);
-			if (computed.role) return;
+			if (computed.role || isRoleUnknown(el)) return;
 			const { props: propSpecs } = ariaSpecs(document.specs, ariaVersion);
 			for (const attr of propAttrs) {
 				report(checkingNoGlobalProp({ attr, propSpecs }));
