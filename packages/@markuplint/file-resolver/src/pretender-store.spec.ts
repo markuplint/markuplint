@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { waitForNextTimeStamp } from '@markuplint/test-tools/disk-clock';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { createPretenderStore } from './pretender-store.js';
@@ -20,8 +21,12 @@ async function write(files: Readonly<Record<string, string>>) {
 	}
 }
 
-/** Puts the clock of the process forward, so that what has been written is not recent. */
-function wait() {
+/**
+ * Puts the clock of the process forward, so that what has been written is not recent. What is written next has another
+ * time stamp, as it has after so long.
+ */
+async function wait() {
+	await waitForNextTimeStamp();
 	vi.setSystemTime(Date.now() + 10_000);
 }
 
@@ -67,7 +72,7 @@ test('a configuration without pretenders', async () => {
 describe('the components that several files have', () => {
 	test('are read once by a scan', async () => {
 		await write({ 'tsconfig.json': '{}', 'ui/A.tsx': component('A', 'p'), 'ui/deep/B.tsx': component('B', 'b') });
-		wait();
+		await wait();
 		const store = createPretenderStore();
 		const read = vi.spyOn(fs, 'readFileSync');
 		for (const name of ['1.tsx', '2.tsx', '3.tsx']) {
@@ -83,7 +88,7 @@ describe('the components that several files have', () => {
 
 	test('are parsed once for the files that import them, and the project config is read once', async () => {
 		await write({ 'tsconfig.json': '{}', 'ui/A.tsx': component('A', 'p'), 'ui/B.tsx': component('B', 'b') });
-		wait();
+		await wait();
 		const store = createPretenderStore();
 		const read = vi.spyOn(fs, 'readFileSync');
 		expect(await elementsOf(store, { auto: true }, '1.tsx', page('A'))).toContainEqual(['A', 'p']);
@@ -97,7 +102,7 @@ describe('the components that several files have', () => {
 
 	test('are read once for each configuration, whichever file has it', async () => {
 		await write({ 'a/A.tsx': component('A', 'p'), 'b/A.tsx': component('A', 'b') });
-		wait();
+		await wait();
 		const store = createPretenderStore();
 		const read = vi.spyOn(fs, 'readFileSync');
 		const configs = ['a', 'b'].map(directory => ({ scan: [{ files: at(directory, '*.tsx') }] }));
@@ -110,23 +115,28 @@ describe('the components that several files have', () => {
 
 	test('are those of the working directory, which a relative path is of', async () => {
 		await write({ 'a/A.tsx': component('A', 'p'), 'b/A.tsx': component('A', 'b') });
-		wait();
+		await wait();
 		const store = createPretenderStore();
-		const cwd = vi.spyOn(process, 'cwd');
 		const config = { scan: [{ files: './*.tsx' }] };
-		for (const [directory, element] of [
-			['a', 'p'],
-			['b', 'b'],
-			['a', 'p'],
-		] as const) {
-			cwd.mockReturnValue(at(directory));
-			expect(await elementsOf(store, config, 'page.html', '')).toStrictEqual([['A', element]]);
+		// It is not mocked: `path.resolve()` of Bun does not call `process.cwd()`
+		const initial = process.cwd();
+		try {
+			for (const [directory, element] of [
+				['a', 'p'],
+				['b', 'b'],
+				['a', 'p'],
+			] as const) {
+				process.chdir(at(directory));
+				expect(await elementsOf(store, config, 'page.html', '')).toStrictEqual([['A', element]]);
+			}
+		} finally {
+			process.chdir(initial);
 		}
 	});
 
 	test('are not held for more files than a limit', async () => {
 		await write({ 'ui/A.tsx': component('A', 'p') });
-		wait();
+		await wait();
 		const store = createPretenderStore();
 		const read = vi.spyOn(fs, 'readFileSync');
 		const config = { scan: [{ files: at('ui', '*.tsx') }] };
@@ -186,7 +196,7 @@ describe('a change between two files', () => {
 		],
 	])('%s', async (_, change, after) => {
 		await write(files);
-		wait();
+		await wait();
 		const store = createPretenderStore();
 		const config = { scan: [{ files: at('ui/**/*.tsx') }] };
 		const source = 'import { X } from "@/x"; export const Page = () => <X />;';
@@ -202,7 +212,7 @@ describe('a change between two files', () => {
 
 	test('that removes a component', async () => {
 		await write(files);
-		wait();
+		await wait();
 		const store = createPretenderStore();
 		const config = { scan: [{ files: at('ui/x/*.tsx') }] };
 		expect(await elementsOf(store, config, 'a.html', '')).toStrictEqual([
@@ -219,7 +229,7 @@ describe('a change between two files', () => {
 		['a pattern in several directories', '{none,later}/**/D.tsx'],
 	])('that makes %s which the configuration names', async (_, pattern) => {
 		await write(files);
-		wait();
+		await wait();
 		const store = createPretenderStore();
 		const config = { scan: [{ files: at(pattern) }] };
 		expect(await elementsOf(store, config, 'a.html', '')).toStrictEqual([]);
@@ -229,7 +239,7 @@ describe('a change between two files', () => {
 
 	test('of the configuration', async () => {
 		await write(files);
-		wait();
+		await wait();
 		const store = createPretenderStore();
 		const scan = [{ files: at('ui/x/X1.tsx') }];
 		expect(await elementsOf(store, { scan }, 'a.html', '')).toStrictEqual([['X', 'p']]);
@@ -246,7 +256,7 @@ test('files that are resolved at the same time are given their own', async () =>
 		'ui/B.tsx': component('T', 'b'),
 		'1.tsx': '',
 	});
-	wait();
+	await wait();
 	const store = createPretenderStore();
 	const config = { scan: [{ files: at('ui/*.tsx') }] };
 	const source = (name: string) => `import { T } from "./ui/${name}"; export const Page = () => <T />;`;

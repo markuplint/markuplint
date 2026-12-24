@@ -2190,6 +2190,7 @@ __metadata:
     "@markuplint/pretenders": "npm:5.11.0"
     "@markuplint/selector": "npm:5.11.0"
     "@markuplint/shared": "npm:5.9.0"
+    "@markuplint/test-tools": "npm:5.11.0"
     "@types/node": "npm:26.6.12"
     cosmiconfig: "npm:^10.0.1"
     debug: "npm:^4.4.3"
