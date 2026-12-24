@@ -445,3 +445,15 @@ test('[link-types-045] messages is reported in a body link beside a body-ok keyw
 		},
 	]);
 });
+
+test('[link-types-046] `raw` is the keyword as it is written', async () => {
+	expect((await mlRuleTest(rule, '<a href="#" rel="next &#109;essages">a</a>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 23,
+			message: 'The "messages" keyword is not allowed on the "a" element',
+			raw: '&#109;essages',
+		},
+	]);
+});

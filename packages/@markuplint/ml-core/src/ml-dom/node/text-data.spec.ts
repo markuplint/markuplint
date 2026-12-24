@@ -23,6 +23,7 @@ describe('MLText#data', () => {
 		['&nbsp;', ' '],
 		['&lt;b&gt;', '<b>'],
 		['a &amp; b', 'a & b'],
+		['&lang;a&rang;', '\u27E8a\u27E9'],
 		['&#x1F600;', '\u{1F600}'],
 		['no reference', 'no reference'],
 	])('of %j in a div is %j', (source, data) => {
@@ -78,6 +79,12 @@ describe('MLText#data', () => {
 
 	test('of the SVG `style` is decoded, as its content is markup there', () => {
 		expect(textIn('<svg><style>a &lt; b</style></svg>', 'style').data).toBe('a < b');
+	});
+
+	test('of JSX has the characters of XHTML', async () => {
+		const parser = await import('@markuplint/jsx-parser');
+		const div = createTestDocument('<div>&lang;a&rang;</div>', { parser }).querySelector('div');
+		expect(div?.childNodes[0]?.textContent).toBe('\u2329a\u232A');
 	});
 
 	test('of JSX is decoded by the rules of JSX: the XHTML set, with a semicolon', async () => {

@@ -1,6 +1,8 @@
 import { createRule } from '@markuplint/ml-core';
 import { isVoidElement } from '@markuplint/ml-spec';
 
+import { isSelfClosed } from '../helpers.js';
+
 import meta from './meta.js';
 import { hasText } from '@markuplint/shared';
 
@@ -105,6 +107,7 @@ export default createRule<boolean>({
 			if (el.isOmitted) return;
 			if (isVoidElement(el)) return;
 			if (el.closeTag != null) return;
+			if (isSelfClosed(el, document)) return;
 			if (EOF_EXEMPT_NAMES.has(el.localName)) return;
 
 			// Only the case where nothing but whitespace follows is the EOF

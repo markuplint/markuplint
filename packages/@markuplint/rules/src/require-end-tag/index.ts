@@ -1,6 +1,8 @@
 import { createRule } from '@markuplint/ml-core';
 import { isVoidElement } from '@markuplint/ml-spec';
 
+import { isSelfClosed } from '../helpers.js';
+
 import meta from './meta.js';
 
 export default createRule<boolean>({
@@ -20,7 +22,7 @@ export default createRule<boolean>({
 			if (el.closeTag != null) {
 				return;
 			}
-			if ((document.endTag === 'xml' || el.isForeignElement) && el.tagCloseChar.startsWith('/')) {
+			if (isSelfClosed(el, document)) {
 				return;
 			}
 
