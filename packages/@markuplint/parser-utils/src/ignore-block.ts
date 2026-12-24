@@ -47,7 +47,7 @@ export function ignoreBlock(source: string, tags: readonly IgnoreTag[], maskChar
 		const text = maskText(tag.start, tag.end, replaced, maskChar);
 		replaced = text.replaced;
 		for (const block of text.stack) {
-			found.push({ ...block, type: tag.type });
+			found.push({ ...block, type: tag.type, ...(tag.renderedText ? { renderedText: tag.renderedText } : {}) });
 		}
 	}
 	const stack: Code[] = [];
@@ -197,6 +197,7 @@ export function restoreNode(
 				parentNode: node.parentNode,
 				childNodes: [],
 				blockBehavior: null,
+				...(tag.renderedText ? { renderedText: tag.renderedText } : {}),
 				isBogus: false,
 				isFragment: false, // Whether this block is a fragment depends on the preprocessor directive type, but defaults to false as a safe assumption for ignore-block replacements.
 			};
@@ -234,6 +235,7 @@ export function restoreNode(
 				parentNode: node.parentNode,
 				childNodes: [],
 				blockBehavior: null,
+				...(tag.renderedText ? { renderedText: tag.renderedText } : {}),
 				isBogus: false,
 				isFragment: false, // Whether this block is a fragment depends on the preprocessor directive type, but defaults to false as a safe assumption for ignore-block replacements.
 			};

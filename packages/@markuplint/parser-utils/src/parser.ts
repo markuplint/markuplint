@@ -40,6 +40,7 @@ import type {
 	MLASTParseError,
 	NamespaceURI,
 	LiteralValueDeclaration,
+	TextReading,
 } from '@markuplint/ml-ast';
 
 import { randomUUID } from 'node:crypto';
@@ -61,7 +62,7 @@ import { PositionFinder } from './position-finder.js';
 import { shiftPositions } from './shift-leading-bom.js';
 import { sortNodes } from './sort-nodes.js';
 import { getChildNamespace, getEncoding, getNamespace } from './get-namespace.js';
-import { decodeEntities, isFatalError, UnexpectedCallError } from '@markuplint/shared';
+import { decodeEntities, hasText, isFatalError, UnexpectedCallError } from '@markuplint/shared';
 
 const timer = new PerformanceTimer();
 
@@ -138,7 +139,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	readonly #componentDuplicateAttrPrecedence: DuplicateAttrPrecedence | undefined;
 	readonly #attrValueDecoding: AttrValueDecoding = 'html';
 	readonly #componentAttrValueDecoding: AttrValueDecoding | undefined;
+	readonly #textReading: TextReading = 'html';
 	readonly #integrationPoints: IntegrationPoints = 'html';
+	readonly #markupInCode: boolean = false;
 	readonly #selfCloseType: SelfCloseType = 'html';
 	readonly #spaceChars: readonly string[] = defaultSpaces;
 	readonly #rawTextElements: readonly string[] = ['style', 'script'];
@@ -205,7 +208,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		this.#componentDuplicateAttrPrecedence = options?.componentDuplicateAttrPrecedence;
 		this.#attrValueDecoding = options?.attrValueDecoding ?? this.#attrValueDecoding;
 		this.#componentAttrValueDecoding = options?.componentAttrValueDecoding;
+		this.#textReading = options?.textReading ?? this.#textReading;
 		this.#integrationPoints = options?.integrationPoints ?? this.#integrationPoints;
+		this.#markupInCode = options?.markupInCode ?? this.#markupInCode;
 		this.#selfCloseType = options?.selfCloseType ?? this.#selfCloseType;
 		this.#spaceChars = options?.spaceChars ?? this.#spaceChars;
 		this.#rawTextElements = options?.rawTextElements ?? this.#rawTextElements;
@@ -357,11 +362,26 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	}
 
 	/**
+	 * How the text between the tags is read (see `TextReading`). As the HTML tokenizer reads it by default.
+	 */
+	get textReading(): TextReading {
+		return this.#textReading;
+	}
+
+	/**
 	 * Which integration points of SVG and MathML the language follows (see `IntegrationPoints`). Those of the HTML
 	 * parser by default.
 	 */
 	get integrationPoints(): IntegrationPoints {
 		return this.#integrationPoints;
+	}
+
+	/**
+	 * Whether a file of the language is code that holds its markup in pieces (see `MLParser#markupInCode`). It is not by
+	 * default.
+	 */
+	get markupInCode(): boolean {
+		return this.#markupInCode;
 	}
 
 	/**
@@ -491,28 +511,29 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 
 			if (frontMatter) {
 				timer.push('frontMatter');
-				const newNodeList = [...nodeList];
-				let firstText = '';
-				const firstTextNode = newNodeList.shift();
-				if (firstTextNode && firstTextNode.type === 'text') {
-					firstText = firstTextNode.raw;
-				} else if (firstTextNode) {
-					newNodeList.unshift(firstTextNode);
-				}
-				const raw = frontMatter + firstText.slice(frontMatter.length);
-				const token = this.sliceFragment(0, raw.length);
+				const token = this.sliceFragment(0, frontMatter.length);
+				const [firstNode] = nodeList;
+				// The front matter is masked with white space, which is read as one text with what comes after it
+				const maskedText = firstNode?.type === 'text' && firstNode.offset === token.offset ? firstNode : null;
+				const textAfter = maskedText?.raw.slice(frontMatter.length) ?? '';
+				const hasTextAfter = hasText(textAfter);
 				const fmNode = this.visitPsBlock({
 					...token,
 					depth: 0,
 					parentNode: null,
-					raw,
+					raw: hasTextAfter ? frontMatter : frontMatter + textAfter,
 					nodeName: 'front-matter',
 					isFragment: false,
+					renderedText: [],
 				})[0];
 				if (!fmNode) {
-					throw new ParserError('Unexpected front matter', firstTextNode ?? token);
+					throw new ParserError('Unexpected front matter', firstNode ?? token);
 				}
-				nodeList = [fmNode, ...newNodeList];
+				if (maskedText && hasTextAfter) {
+					this.updateLocation(maskedText, this.sliceFragment(frontMatter.length));
+					this.updateRaw(maskedText, textAfter);
+				}
+				nodeList = [fmNode, ...(maskedText && !hasTextAfter ? nodeList.slice(1) : nodeList)];
 			}
 
 			timer.push('removeCircularRefs');
@@ -972,6 +993,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		token: ChildToken & {
 			readonly nodeName: string;
 			readonly isFragment: boolean;
+			readonly renderedText?: MLASTPreprocessorSpecificBlock['renderedText'];
+			readonly rendersUnknownElement?: MLASTPreprocessorSpecificBlock['rendersUnknownElement'];
+			readonly rendersChildNodes?: MLASTPreprocessorSpecificBlock['rendersChildNodes'];
+			readonly slotTarget?: MLASTPreprocessorSpecificBlock['slotTarget'];
 		},
 		childNodes: readonly Node[] = [],
 		blockBehavior: MLASTBlockBehavior | null = null,
