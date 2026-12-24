@@ -149,9 +149,10 @@ export interface MLASTElement extends MLASTAbstractNode {
 	/** Whether the element is native HTML, a Web Component, or an authored component */
 	readonly elementType: ElementType;
 	/**
-	 * What the name of the element starts with, in lower case, when a template language gives the rest of it: `h` of
-	 * `<h<%= level %>>`, and an empty string of `<<%= tag %>>`. `nodeName` is the source of the name, and `elementType` is
-	 * `'authored'`, as what the element is is not known. `undefined` when the source has the name.
+	 * What the name of the element starts with, in lower case, when code gives the rest of it: `h` of
+	 * `<h<%= level %>>`, and an empty string of `<<%= tag %>>`, `#{tag}` of Pug and `<svelte:element this={tag}>`.
+	 * `nodeName` is what the source has in the place of the name, and `elementType` is `'authored'`, as what the element
+	 * is is not known. `undefined` when the source has the name.
 	 */
 	readonly partialName?: string;
 	/** Whether this element acts as a fragment (no actual DOM node, e.g. a JSX fragment `<>` or a Vue `<template>` wrapper) */
@@ -317,8 +318,8 @@ export interface MLASTPreprocessorSpecificBlock extends MLASTAbstractNode {
 	/**
 	 * Which of its {@link MLASTPreprocessorSpecificBlock.childNodes} the block renders, as far as its code tells:
 	 *
-	 * - `'always'`: all of them, where the block is (`{#key}` and `<svelte:boundary>` of Svelte, a call of a mixin of
-	 *   Pug, `{[<b />, <i />]}` of JSX). A loop renders all of them in each of its turns.
+	 * - `'always'`: all of them, where the block is (`{#key}` and `<svelte:boundary>` of Svelte,
+	 *   `{[<b />, <i />]}` of JSX). A loop renders all of them in each of its turns.
 	 * - `'together'`: all of them or none (`{ok && [<b />, <i />]}` of JSX), or all of them where other code asks for the
 	 *   block, any number of times (`{#snippet}` of Svelte, a mixin of Pug).
 	 * - `undefined`: the parser does not say. The block may render one without another (`{ok ? <b /> : <i />}` of JSX).
