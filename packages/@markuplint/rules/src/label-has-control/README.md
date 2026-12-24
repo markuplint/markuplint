@@ -11,7 +11,7 @@ Warns if the label element has no control. This rule is used for finding unassoc
 
 An excess of descendant controls after the first is `label-no-multiple-controls`'s responsibility, not this rule's — that rule also accounts for the case where `for` references an external labelable element.
 
-An element that one branch of a conditional block renders counts as a descendant of the label, the same as a direct child: any element is enough, not only a labelable control. The block itself is not an element.
+An element that one branch of a conditional block renders counts as a descendant of the label, the same as a direct child: any element is enough, not only a labelable control. The block itself is not an element. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
 
 :::
 

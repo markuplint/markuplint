@@ -17,7 +17,7 @@ description: ポップオーバートリガーと対応するターゲットが�
 - `popovertarget`属性
 - [Invoker Commands API](https://open-ui.org/components/invokers.explainer/)（ポップオーバー関連の`command`値（`toggle-popover`、`show-popover`、`hide-popover`）を持つ`commandfor`属性）
 
-プリテンダーが`contents`（またはスロットのラッパー要素）で宣言したポップオーバーは判定しません。コンポーネントがそれをトリガーの後ろのノードのどこにレンダリングするかが分からないためです。
+コンポーネント自身が描画するポップオーバー（[プリテンダー](/docs/guides/beyond-html#pretenders)が`contents`で、またはスロットのラッパー要素として宣言したもの）は判定しません。ターゲットは、トリガーの後ろに書かれたノードの中から探すためです。[ルールが読むもの](/docs/guides/beyond-html#what-the-rules-read)も参照してください。
 
 ❌ 間違ったコード例
 
