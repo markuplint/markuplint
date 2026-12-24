@@ -244,3 +244,30 @@ describe('parserOptions.documentMode propagation (#3844)', () => {
 		expect(codes).toContain('missing-doctype');
 	});
 });
+
+test.each([
+	['<%', [['psblock', 0, '<%']]],
+	[
+		'a<%',
+		[
+			['text', 0, 'a'],
+			['psblock', 1, '<%'],
+		],
+	],
+	[
+		'<p><%',
+		[
+			['starttag', 0, '<p>'],
+			['psblock', 3, '<%'],
+		],
+	],
+	[
+		'<p><%= a',
+		[
+			['starttag', 0, '<p>'],
+			['psblock', 3, '<%= a'],
+		],
+	],
+])('a block that the file ends in: %s', (code, expected) => {
+	expect(parse(code).nodeList.map(({ type, offset, raw }) => [type, offset, raw])).toStrictEqual(expected);
+});
