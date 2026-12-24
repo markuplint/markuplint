@@ -3,6 +3,7 @@ import type { AttributeNodeType } from './types.js';
 import type { LiteralRenderingContext } from '../helper/literal-values.js';
 import type { ExpressionLanguage, MLASTAttr } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
+import type { MLMLSpec } from '@markuplint/ml-spec';
 import type { DecodedAttrValue } from '@markuplint/shared';
 import type { LiteralExpression } from '@markuplint/parser-utils';
 
@@ -207,6 +208,8 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 		// The language that the value is written in, when the value is code of a language that can be read as a literal
 		let language: ExpressionLanguage | undefined;
 
+		const { acceptedAttrNames } = ownElement.ownerMLDocument.specs;
+
 		if (this._astToken.potentialName == null) {
 			// Try declarative directive pattern resolution from spec
 			const patterns = ownElement.ownerMLDocument.specs.directivePatterns ?? [];
@@ -239,23 +242,16 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 				language = ownElement.ownerMLDocument.attrExpressionLanguage;
 			}
 
-			// IDL attribute resolution (after directivePatterns).
-			// Performed in the core, not in each parser: any spec opting in via
-			// `acceptedAttrNames` shares the same IDL-to-content-attribute mapping.
-			if (ownElement.ownerMLDocument.specs.acceptedAttrNames && !this.isDirective) {
-				const { contentAttrName, idlPropName } = searchIDLAttribute(this.#potentialName);
-				if (contentAttrName && contentAttrName !== this.#potentialName) {
-					this.#potentialName = contentAttrName;
-				}
-				// Set candidate for IDL naming suggestions (e.g., tabindex → tabIndex in JSX).
-				// Only in 'idl' mode (React). In 'both' mode (Svelte), both content and IDL names are accepted.
-				if (!resolution && ownElement.ownerMLDocument.specs.acceptedAttrNames === 'idl') {
-					// The property of a spelling that is not its own (`TABINDEX`) is suggested as well
-					const suggested = idlPropName ?? suggestIDLAttribute(this.#potentialName);
-					const rawName = this.nameNode?.raw ?? '';
-					if (suggested && rawName !== suggested) {
-						this.candidate = suggested;
-					}
+			// IDL attribute resolution (after directivePatterns)
+			if (!this.isDirective) {
+				const { name, candidate } = resolveIDLAttribute(
+					this.#potentialName,
+					this.nameNode?.raw ?? '',
+					acceptedAttrNames,
+				);
+				this.#potentialName = name;
+				if (!resolution) {
+					this.candidate = candidate ?? this.candidate;
 				}
 			}
 		} else {
@@ -269,6 +265,15 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			this.isInnerHTML = this._astToken.isInnerHTML;
 			if (this._astToken.isValueOfPotentialName) {
 				language = ownElement.ownerMLDocument.attrExpressionLanguage;
+				// The name is the attribute's own, only written in another way (`xlink : href` of JSX), so it is resolved as
+				// a name written plainly
+				const { name, candidate } = resolveIDLAttribute(
+					this.#potentialName,
+					this.#potentialName,
+					acceptedAttrNames,
+				);
+				this.#potentialName = name;
+				this.candidate = candidate ?? this.candidate;
 			}
 		}
 
@@ -787,7 +792,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			document.booleanish &&
 			!this.#isPretended &&
 			this._astToken.type === 'attr' &&
-			this._astToken.potentialName == null &&
+			(this._astToken.potentialName == null || this._astToken.isValueOfPotentialName) &&
 			this.equal?.raw === '' &&
 			this.valueNode.raw === ''
 		) {
@@ -875,7 +880,8 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * Vue, Svelte and Astro) decodes its character references, as JSX and MDX do by their own rules
 	 * (`MLDocument#attrValueDecoding`), and Astro passes the value of a component as written
 	 * (`MLDocument#componentAttrValueDecoding`). A value that is code, that the parser gives (`potentialValue`), or
-	 * that is not the value of the attribute (a directive, a name the parser sets) is not decoded.
+	 * that is not the value of the attribute (a directive, a name the parser sets without saying that it is the name of
+	 * the attribute, `MLASTHTMLAttr#isValueOfPotentialName`) is not decoded.
 	 *
 	 * @see https://html.spec.whatwg.org/multipage/parsing.html#attribute-value-(double-quoted)-state
 	 * @returns The decoded value with the offsets of its characters in `valueNode`, or null when it is not decoded
@@ -891,7 +897,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			!this.#isPretended &&
 			token.type === 'attr' &&
 			token.potentialValue == null &&
-			token.potentialName == null &&
+			(token.potentialName == null || token.isValueOfPotentialName === true) &&
 			!this.isExpressionValue &&
 			!this.isDirective &&
 			this.valueNode != null;
@@ -1005,3 +1011,34 @@ type Rendering = {
 	/** Whether the value is that of a literal that is read: the attribute is a "string" then. */
 	readonly resolved: boolean;
 };
+
+/**
+ * Resolves the name of an IDL attribute to the content attribute, and finds the name to suggest for one that is spelled
+ * otherwise (e.g., tabindex → tabIndex in JSX).
+ *
+ * It is done in the core, not in each parser: any spec opting in via `acceptedAttrNames` shares the same
+ * IDL-to-content-attribute mapping.
+ *
+ * @param name - The name of the attribute
+ * @param writtenName - The name that the suggestion is compared with
+ * @param acceptedAttrNames - See `MLMLSpec.acceptedAttrNames`
+ * @returns The name of the content attribute, and the suggestion
+ */
+function resolveIDLAttribute(
+	name: string,
+	writtenName: string,
+	acceptedAttrNames: MLMLSpec['acceptedAttrNames'],
+): { readonly name: string; readonly candidate?: string } {
+	if (!acceptedAttrNames) {
+		return { name };
+	}
+	const { contentAttrName, idlPropName } = searchIDLAttribute(name);
+	const resolved = contentAttrName || name;
+	// Only in 'idl' mode (React). In 'both' mode (Svelte), both content and IDL names are accepted.
+	if (acceptedAttrNames !== 'idl') {
+		return { name: resolved };
+	}
+	// The property of a spelling that is not its own (`TABINDEX`) is suggested as well
+	const suggested = idlPropName ?? suggestIDLAttribute(resolved);
+	return suggested && writtenName !== suggested ? { name: resolved, candidate: suggested } : { name: resolved };
+}

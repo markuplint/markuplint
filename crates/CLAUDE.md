@@ -17,6 +17,7 @@ cargo test --locked
 - **Keep the local toolchain current** (`rustup update stable`). Nothing in the repo pins a Rust version (`rust-version` in `vendor/Cargo.toml` is only the oldest one that the vendored crate builds with), and CI installs whatever stable is current, so clippy's lint set moves even when no code changes — a stale local toolchain reports clean on exactly the code CI rejects. When CI names a lint that does not reproduce locally, compare `rustc --version` before looking for anything subtler.
 - `cargo fmt` has no `--locked` flag, so the metadata call is what fails fast on a stale lock.
 - Dependency changes also pass `cargo-deny` in CI (`deny.toml`, `.github/workflows/cargo-deny.yml`) — licences, sources, build scripts and advisories. Adding a crate means satisfying `deny.toml`.
+- After a change to `markuplint-js-bindings` or `markuplint-jsx-parser`, build the addon in `crates/` (`cargo build --release --locked -p markuplint-js-bindings`) and run `yarn vitest run --config vitest.rust-jsx.config.ts` in the root, as `.github/workflows/rust-jsx.yml` does. It needs the packages built (`yarn build`).
 
 ## Supply chain
 
@@ -25,7 +26,7 @@ The root `CLAUDE.md` names three defences for npm: the lockfile, the package man
 - `Cargo.lock` is committed, and the cargo steps in CI run `--locked`, so a crate version changes only through a reviewed diff.
 - Renovate opens per-crate update PRs, with its 7-day `minimumReleaseAge`, for the crates that our own manifests name. Lock file maintenance is off for cargo there, for the reason given in that rule's `description` (`.github/renovate.json`).
 - The crates of Oxc are left out of that: they move together with the source in `vendor/`, by hand (module JSDoc of `scripts/vendored-crates/vendored.ts`).
-- Most crates in `Cargo.lock` are there only for Oxc and for the source in `vendor/`, and nothing updates those by itself: the preset that Renovate extends ignores `**/vendor/**`, which is also what keeps it from editing the vendored manifest. They move with Oxc, or by hand (`cargo update -p <crate>`) when the scheduled run of `cargo-deny.yml` fails for an advisory on one.
+- Most crates in `Cargo.lock` are there only for Oxc, for `napi` and for the source in `vendor/`, and nothing updates those by itself: no manifest of ours names them, and the preset that Renovate extends ignores `**/vendor/**`, which is also what keeps it from editing the vendored manifest. They move with Oxc, or by hand (`cargo update -p <crate>`) when the scheduled run of `cargo-deny.yml` fails for an advisory on one. That goes for those of `napi` too: an update of `napi` moves one only when it asks for a newer version.
 
 ## Commit scope and order
 

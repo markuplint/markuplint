@@ -16,10 +16,9 @@ use oxc_syntax::{number::ToJsString, scope::ScopeFlags};
 use crate::{
     parse::{parse, with_stack_for},
     syntax_error::SyntaxError,
-    text::{collapse, decode},
 };
 
-/// A piece of the source, in bytes.
+/// A piece of the source: in bytes in a [`SourceTree`], in UTF-16 code units in [`mlast`](crate::mlast).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Span {
     pub start: usize,
@@ -133,6 +132,8 @@ pub struct Braces {
     /// The text that it renders, in UTF-16 code units: that of a literal, which is empty for `{null}` and for a comment.
     /// `None` when it is code.
     pub text: Option<Vec<u16>>,
+    /// The string or the template that the text is written as, with its quotes.
+    pub quoted: Option<Span>,
     /// Whether it is a call of `map` that is given an arrow function which returns JSX and has no body. `a?.map()` is one
     /// too, which `@markuplint/jsx-parser` misses: without `a` it renders what an empty array does.
     pub is_map: bool,
@@ -145,10 +146,13 @@ impl SourceTree {
     ///
     /// When the source has a syntax error, the first one.
     pub fn read(source: &str) -> Result<Self, SyntaxError> {
-        with_stack_for(source, || {
-            let allocator = Allocator::default();
-            parse(&allocator, source).map(|program| Self::new(&program))
-        })
+        with_stack_for(source, || Self::read_here(source))
+    }
+
+    /// Reads a source on the stack of the caller, which has to be large enough ([`stack_for`](crate::parse::stack_for)).
+    pub(crate) fn read_here(source: &str) -> Result<Self, SyntaxError> {
+        let allocator = Allocator::default();
+        parse(&allocator, source).map(|program| Self::new(&program))
     }
 
     fn new(program: &Program<'_>) -> Self {
@@ -163,20 +167,6 @@ impl SourceTree {
         };
         reader.visit_program(program);
         reader.tree
-    }
-
-    /// The text that a node renders as the child of an element whose content is text (`<title>`, `<style>`), in UTF-16
-    /// code units. `None` when the markup does not tell it. The specification of JSX does not say what anything renders, so
-    /// this is what React does.
-    ///
-    /// A surrogate without its other half in `source` is U+FFFD here.
-    pub fn rendered_text(&self, id: NodeId, source: &str) -> Option<Vec<u16>> {
-        let node = &self.nodes[id];
-        match &node.kind {
-            Kind::Text => Some(collapse(&decode(&source[node.span.start..node.span.end]))),
-            Kind::Expression(braces) => braces.text.clone(),
-            Kind::Element(_) | Kind::Spread => None,
-        }
     }
 }
 
@@ -382,6 +372,10 @@ fn braces(expression: &JSXExpression<'_>) -> Braces {
             let expression = expression.without_parentheses();
             Braces {
                 text: literal_text(expression),
+                quoted: match expression {
+                    Expression::StringLiteral(_) | Expression::TemplateLiteral(_) => Some(expression.span().into()),
+                    _ => None,
+                },
                 is_map: match expression {
                     Expression::CallExpression(call) => is_map(call),
                     Expression::ChainExpression(chain) => {
@@ -393,6 +387,7 @@ fn braces(expression: &JSXExpression<'_>) -> Braces {
         }
         None => Braces {
             text: Some(Vec::new()),
+            quoted: None,
             is_map: false,
         },
     }

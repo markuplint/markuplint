@@ -1,0 +1,144 @@
+# A start tag ends where it ends, and not at the first `>`
+
+lost: 3, added: 3, changed: 13, location: 1, ordering: 0, resolution: 0, error: 0, performance: 0
+[lost] <A<{ b: string }> c/> — mlast — starttag A<{ "<A<{ b: string }>" at 1:1 — attributes: {"type":"attr","nodeName":"b:","name":["b:",5,1,6],"raw":"b:","offset":5,"line":1,"col":6,"endQuote":["",7,1,8],"equal":["",7,1,8],"isDuplicatable":false,"spacesAfterEqual":["",7,1,8],"spacesBeforeEqual":["",7,1,8],"spacesBeforeName":[" ",4,1,5],"startQuote":["",7,1,8],"value":["",7,1,8]} → none
+[lost] <A<{ b: string }> c/> — mlast — starttag A<{ "<A<{ b: string }>" at 1:1 — attributes: {"type":"attr","nodeName":"string","name":["string",8,1,9],"raw":"string","offset":8,"line":1,"col":9,"endQuote":["",14,1,15],"equal":["",14,1,15],"isDuplicatable":false,"spacesAfterEqual":["",14,1,15],"spacesBeforeEqual":["",14,1,15],"spacesBeforeName":[" ",7,1,8],"startQuote":["",14,1,15],"value":["",14,1,15]} → none
+[lost] <A<{ b: string }> c/> — mlast — starttag A<{ "<A<{ b: string }>" at 1:1 — attributes: {"type":"attr","nodeName":"}","name":["}",15,1,16],"raw":"}","offset":15,"line":1,"col":16,"endQuote":["",16,1,17],"equal":["",16,1,17],"isDuplicatable":false,"spacesAfterEqual":["",16,1,17],"spacesBeforeEqual":["",16,1,17],"spacesBeforeName":[" ",14,1,15],"startQuote":["",16,1,17],"value":["",16,1,17]} → none
+[added] <A<string> b=\"c\"/> — mlast — starttag A<string "<A<string>" at 1:1 — attributes: none → {"type":"attr","nodeName":"b","name":["b",11,1,12],"raw":"b=\"c\"","offset":11,"line":1,"col":12,"endQuote":["\"",15,1,16],"equal":["=",12,1,13],"isDuplicatable":false,"spacesAfterEqual":["",13,1,14],"spacesBeforeEqual":["",12,1,13],"spacesBeforeName":[" ",10,1,11],"startQuote":["\"",13,1,14],"value":["c",14,1,15]}
+[added] <A<{ b: string }> c/> — mlast — starttag A<{ "<A<{ b: string }>" at 1:1 — attributes: none → {"type":"attr","nodeName":"c","name":["c",18,1,19],"raw":"c","offset":18,"line":1,"col":19,"endQuote":["",19,1,20],"equal":["",19,1,20],"isDuplicatable":false,"spacesAfterEqual":["",19,1,20],"spacesBeforeEqual":["",19,1,20],"spacesBeforeName":[" ",17,1,18],"startQuote":["",19,1,20],"value":["",19,1,20]}
+[added] <a b=<c/> d/> — mlast — starttag a "<a b=<c/>" at 1:1 — attributes: none → {"type":"attr","nodeName":"d","name":["d",10,1,11],"raw":"d","offset":10,"line":1,"col":11,"endQuote":["",11,1,12],"equal":["",11,1,12],"isDuplicatable":false,"spacesAfterEqual":["",11,1,12],"spacesBeforeEqual":["",11,1,12],"spacesBeforeName":[" ",9,1,10],"startQuote":["",11,1,12],"value":["",11,1,12]}
+[changed] <A<string> b=\"c\"/> — mlast — starttag A<string "<A<string>" at 1:1 — nodeName: "A<string" → "A"
+[changed] <A<string> b=\"c\"/> — mlast — starttag A<string "<A<string>" at 1:1 — raw: "<A<string>" → "<A<string> b=\"c\"/>"
+[changed] <A<string> b=\"c\"/> — mlast — starttag A<string "<A<string>" at 1:1 — tagCloseChar: ">" → "/>"
+[changed] <A<B>>c</A> — mlast — starttag A<B "<A<B>" at 1:1 — nodeName: "A<B" → "A"
+[changed] <A<B>>c</A> — mlast — starttag A<B "<A<B>" at 1:1 — raw: "<A<B>" → "<A<B>>"
+[changed] <A<{ b: string }> c/> — mlast — starttag A<{ "<A<{ b: string }>" at 1:1 — nodeName: "A<{" → "A"
+[changed] <A<{ b: string }> c/> — mlast — starttag A<{ "<A<{ b: string }>" at 1:1 — raw: "<A<{ b: string }>" → "<A<{ b: string }> c/>"
+[changed] <A<{ b: string }> c/> — mlast — starttag A<{ "<A<{ b: string }>" at 1:1 — tagCloseChar: ">" → "/>"
+[changed] <a b=<c/> d/> — mlast — starttag a "<a b=<c/>" at 1:1 — raw: "<a b=<c/>" → "<a b=<c/> d/>"
+[changed] <a b=<c/> d/> — mlast — starttag a "<a b=<c/>" at 1:1 — attributes.raw: "b=<c/" → "b=<c/>"
+[changed] <a b=<c/> d/> — mlast — starttag a "<a b=<c/>" at 1:1 — attributes.value.raw: "<c/" → "<c/>"
+[changed] <a b=<c/> d/> — mlast — starttag a "<a b=<c/>" at 1:1 — attributes.isDynamicValue: none → true
+[changed] <a b=<c/> d/> — mlast — starttag a "<a b=<c/>" at 1:1 — tagCloseChar: ">" → "/>"
+[location] <a b=<c/> d/> — mlast — starttag a "<a b=<c/>" at 1:1 — attributes.endQuote: [8,1,9] → [9,1,10]
+
+# A tag is read by the tokens of JSX, whatever is between them
+
+lost: 8, added: 3, changed: 35, location: 18, ordering: 0, resolution: 0, error: 0, performance: 0
+[lost] <a . b/> — mlast — starttag a "<a . b/>" at 1:1 — attributes: {"type":"attr","nodeName":".","name":[".",3,1,4],"raw":".","offset":3,"line":1,"col":4,"endQuote":["",4,1,5],"equal":["",4,1,5],"isDuplicatable":false,"spacesAfterEqual":["",4,1,5],"spacesBeforeEqual":["",4,1,5],"spacesBeforeName":[" ",2,1,3],"startQuote":["",4,1,5],"value":["",4,1,5]} → none
+[lost] <a . b/> — mlast — starttag a "<a . b/>" at 1:1 — attributes: {"type":"attr","nodeName":"b","name":["b",5,1,6],"raw":"b","offset":5,"line":1,"col":6,"endQuote":["",6,1,7],"equal":["",6,1,7],"isDuplicatable":false,"spacesAfterEqual":["",6,1,7],"spacesBeforeEqual":["",6,1,7],"spacesBeforeName":[" ",4,1,5],"startQuote":["",6,1,7],"value":["",6,1,7]} → none
+[lost] <a : b/> — mlast — starttag a "<a : b/>" at 1:1 — attributes: {"type":"attr","nodeName":":","name":[":",3,1,4],"raw":":","offset":3,"line":1,"col":4,"endQuote":["",4,1,5],"equal":["",4,1,5],"isDuplicatable":false,"spacesAfterEqual":["",4,1,5],"spacesBeforeEqual":["",4,1,5],"spacesBeforeName":[" ",2,1,3],"startQuote":["",4,1,5],"value":["",4,1,5]} → none
+[lost] <a : b/> — mlast — starttag a "<a : b/>" at 1:1 — attributes: {"type":"attr","nodeName":"b","name":["b",5,1,6],"raw":"b","offset":5,"line":1,"col":6,"endQuote":["",6,1,7],"equal":["",6,1,7],"isDuplicatable":false,"spacesAfterEqual":["",6,1,7],"spacesBeforeEqual":["",6,1,7],"spacesBeforeName":[" ",4,1,5],"startQuote":["",6,1,7],"value":["",6,1,7]} → none
+[lost] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes: {"type":"attr","nodeName":":","name":[":",5,1,6],"raw":":","offset":5,"line":1,"col":6,"endQuote":["",6,1,7],"equal":["",6,1,7],"isDuplicatable":false,"spacesAfterEqual":["",6,1,7],"spacesBeforeEqual":["",6,1,7],"spacesBeforeName":[" ",4,1,5],"startQuote":["",6,1,7],"value":["",6,1,7]} → none
+[lost] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes: {"type":"attr","nodeName":"c","name":["c",7,1,8],"raw":"c=\"d\"","offset":7,"line":1,"col":8,"endQuote":["\"",11,1,12],"equal":["=",8,1,9],"isDuplicatable":false,"spacesAfterEqual":["",9,1,10],"spacesBeforeEqual":["",8,1,9],"spacesBeforeName":[" ",6,1,7],"startQuote":["\"",9,1,10],"value":["d",10,1,11]} → none
+[lost] <a/*c*/.b/> — mlast — starttag a "<a     .b/>" at 1:1 — attributes: {"type":"attr","nodeName":".b","name":[".b",7,1,8],"raw":".b","offset":7,"line":1,"col":8,"endQuote":["",9,1,10],"equal":["",9,1,10],"isDuplicatable":false,"spacesAfterEqual":["",9,1,10],"spacesBeforeEqual":["",9,1,10],"spacesBeforeName":["     ",2,1,3],"startQuote":["",9,1,10],"value":["",9,1,10]} → none
+[lost] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes: {"type":"attr","nodeName":":d","name":[":d",9,1,10],"raw":":d=\"e\"","offset":9,"line":1,"col":10,"endQuote":["\"",14,1,15],"equal":["=",11,1,12],"isDuplicatable":false,"spacesAfterEqual":["",12,1,13],"spacesBeforeEqual":["",11,1,12],"spacesBeforeName":["     ",4,1,5],"startQuote":["\"",12,1,13],"value":["e",13,1,14]} → none
+[added] <a b/> — mlast — starttag a b "<a b/>" at 1:1 — attributes: none → {"type":"attr","nodeName":"b","name":["b",3,1,4],"raw":"b","offset":3,"line":1,"col":4,"endQuote":["",4,1,5],"equal":["",4,1,5],"isDuplicatable":false,"spacesAfterEqual":["",4,1,5],"spacesBeforeEqual":["",4,1,5],"spacesBeforeName":[" ",2,1,3],"startQuote":["",4,1,5],"value":["",4,1,5]}
+[added] <a{...b}/> — mlast — starttag a{...b} "<a{...b}/>" at 1:1 — attributes: none → {"type":"spread","nodeName":"#spread","raw":"{...b}","offset":2,"line":1,"col":3}
+[added] <a b{...c}/> — mlast — starttag a "<a b{...c}/>" at 1:1 — attributes: none → {"type":"spread","nodeName":"#spread","raw":"{...c}","offset":4,"line":1,"col":5}
+[changed] < a/> — mlast — starttag #jsx-fragment "<" at 1:1 — nodeName: "#jsx-fragment" → "a"
+[changed] < a/> — mlast — starttag #jsx-fragment "<" at 1:1 — raw: "<" → "< a/>"
+[changed] < a/> — mlast — starttag #jsx-fragment "<" at 1:1 — isFragment: true → false
+[changed] < a/> — mlast — starttag #jsx-fragment "<" at 1:1 — tagCloseChar: ">" → "/>"
+[changed] <a . b/> — mlast — starttag a "<a . b/>" at 1:1 — nodeName: "a" → "a.b"
+[changed] <a . b/> — mlast — starttag a "<a . b/>" at 1:1 — elementType: "html" → "authored"
+[changed] <a : b/> — mlast — starttag a "<a : b/>" at 1:1 — nodeName: "a" → "a:b"
+[changed] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.nodeName: "b" → "b:c"
+[changed] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.name.raw: "b" → "b : c"
+[changed] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.raw: "b" → "b : c=\"d\""
+[changed] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.endQuote.raw: "" → "\""
+[changed] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.equal.raw: "" → "="
+[changed] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.startQuote.raw: "" → "\""
+[changed] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.value.raw: "" → "d"
+[changed] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.isValueOfPotentialName: none → true
+[changed] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.potentialName: none → "b:c"
+[changed] <a/*c*/.b/> — mlast — starttag a "<a     .b/>" at 1:1 — nodeName: "a" → "a.b"
+[changed] <a/*c*/.b/> — mlast — starttag a "<a     .b/>" at 1:1 — elementType: "html" → "authored"
+[changed] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.nodeName: "b" → "b:d"
+[changed] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.name.raw: "b" → "b     :d"
+[changed] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.raw: "b" → "b     :d=\"e\""
+[changed] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.endQuote.raw: "" → "\""
+[changed] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.equal.raw: "" → "="
+[changed] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.startQuote.raw: "" → "\""
+[changed] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.value.raw: "" → "e"
+[changed] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.isValueOfPotentialName: none → true
+[changed] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.potentialName: none → "b:d"
+[changed] <a b/> — mlast — starttag a b "<a b/>" at 1:1 — nodeName: "a b" → "a"
+[changed] <a></ a> — mlast — endtag #jsx-fragment "</" at 1:4 — nodeName: "#jsx-fragment" → "a"
+[changed] <a></ a> — mlast — endtag #jsx-fragment "</" at 1:4 — raw: "</" → "</ a>"
+[changed] <a{...b}/> — mlast — starttag a{...b} "<a{...b}/>" at 1:1 — nodeName: "a{...b}" → "a"
+[changed] <a{...b}/> — mlast — starttag a{...b} "<a{...b}/>" at 1:1 — elementType: "authored" → "html"
+[changed] <a b{...c}/> — mlast — starttag a "<a b{...c}/>" at 1:1 — attributes.nodeName: "b{...c}" → "b"
+[changed] <a b{...c}/> — mlast — starttag a "<a b{...c}/>" at 1:1 — attributes.name.raw: "b{...c}" → "b"
+[changed] <a b{...c}/> — mlast — starttag a "<a b{...c}/>" at 1:1 — attributes.raw: "b{...c}" → "b"
+[location] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.endQuote: [4,1,5] → [11,1,12]
+[location] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.equal: [4,1,5] → [8,1,9]
+[location] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.spacesAfterEqual: [4,1,5] → [9,1,10]
+[location] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.spacesBeforeEqual: [4,1,5] → [8,1,9]
+[location] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.startQuote: [4,1,5] → [9,1,10]
+[location] <a b : c=\"d\"/> — mlast — starttag a "<a b : c=\"d\"/>" at 1:1 — attributes.value: [4,1,5] → [10,1,11]
+[location] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.endQuote: [4,1,5] → [14,1,15]
+[location] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.equal: [4,1,5] → [11,1,12]
+[location] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.spacesAfterEqual: [4,1,5] → [12,1,13]
+[location] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.spacesBeforeEqual: [4,1,5] → [11,1,12]
+[location] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.startQuote: [4,1,5] → [12,1,13]
+[location] <a b/*c*/:d=\"e\"/> — mlast — starttag a "<a b     :d=\"e\"/>" at 1:1 — attributes.value: [4,1,5] → [13,1,14]
+[location] <a b{...c}/> — mlast — starttag a "<a b{...c}/>" at 1:1 — attributes.endQuote: [10,1,11] → [4,1,5]
+[location] <a b{...c}/> — mlast — starttag a "<a b{...c}/>" at 1:1 — attributes.equal: [10,1,11] → [4,1,5]
+[location] <a b{...c}/> — mlast — starttag a "<a b{...c}/>" at 1:1 — attributes.spacesAfterEqual: [10,1,11] → [4,1,5]
+[location] <a b{...c}/> — mlast — starttag a "<a b{...c}/>" at 1:1 — attributes.spacesBeforeEqual: [10,1,11] → [4,1,5]
+[location] <a b{...c}/> — mlast — starttag a "<a b{...c}/>" at 1:1 — attributes.startQuote: [10,1,11] → [4,1,5]
+[location] <a b{...c}/> — mlast — starttag a "<a b{...c}/>" at 1:1 — attributes.value: [10,1,11] → [4,1,5]
+
+# An attribute after a spread is one of the element
+
+lost: 0, added: 3, changed: 2, location: 0, ordering: 0, resolution: 0, error: 0, performance: 0
+[added] <a {...b}\n\tc={d}/> — mlast — starttag a "<a {...b}\n\tc={d}/>" at 1:1 — attributes: none → {"type":"attr","nodeName":"c","name":["c",11,2,2],"raw":"c={d}","offset":11,"line":2,"col":2,"endQuote":["}",15,2,6],"equal":["=",12,2,3],"isDuplicatable":false,"isDynamicValue":true,"spacesAfterEqual":["",13,2,4],"spacesBeforeEqual":["",12,2,3],"spacesBeforeName":["\n\t",9,1,10],"startQuote":["{",13,2,4],"value":["d",14,2,5]}
+[added] <a {...b}\n\tc=\"d\"\n\te={f}/> — mlast — starttag a "<a {...b}\n\tc=\"d\"\n\te={f}/>" at 1:1 — attributes: none → {"type":"attr","nodeName":"c","name":["c",11,2,2],"raw":"c=\"d\"","offset":11,"line":2,"col":2,"endQuote":["\"",15,2,6],"equal":["=",12,2,3],"isDuplicatable":false,"spacesAfterEqual":["",13,2,4],"spacesBeforeEqual":["",12,2,3],"spacesBeforeName":["\n\t",9,1,10],"startQuote":["\"",13,2,4],"value":["d",14,2,5]}
+[added] <a {...b}\n\tc=\"d\"\n\te={f}/> — mlast — starttag a "<a {...b}\n\tc=\"d\"\n\te={f}/>" at 1:1 — attributes: none → {"type":"attr","nodeName":"e","name":["e",18,3,2],"raw":"e={f}","offset":18,"line":3,"col":2,"endQuote":["}",22,3,6],"equal":["=",19,3,3],"isDuplicatable":false,"isDynamicValue":true,"spacesAfterEqual":["",20,3,4],"spacesBeforeEqual":["",19,3,3],"spacesBeforeName":["\n\t",16,2,7],"startQuote":["{",20,3,4],"value":["f",21,3,5]}
+[changed] <a {...b}\n\tc={d}/> — mlast — starttag a "<a {...b}\n\tc={d}/>" at 1:1 — attributes.raw: "{...b}\n\tc={d}" → "{...b}"
+[changed] <a {...b}\n\tc=\"d\"\n\te={f}/> — mlast — starttag a "<a {...b}\n\tc=\"d\"\n\te={f}/>" at 1:1 — attributes.raw: "{...b}\n\tc=\"d\"\n\te={f}" → "{...b}"
+
+# A call of `map` with `?.` is a loop
+
+lost: 0, added: 0, changed: 2, location: 0, ordering: 0, resolution: 0, error: 0, performance: 0
+[changed] <a>{b?.map(c => <d/>)}</a> — mlast — psblock #ps:JSXExpressionContainer "{b?.map(c => <d/>)}" at 1:4 — blockBehavior: null → {"type":"each","expression":"{b?.map(c => <d/>)}"}
+[changed] <a>{b.map?.(c => <d/>)}</a> — mlast — psblock #ps:JSXExpressionContainer "{b.map?.(c => <d/>)}" at 1:4 — blockBehavior: null → {"type":"each","expression":"{b.map?.(c => <d/>)}"}
+
+# An element in an expression is in the namespace that the element around it gives
+
+lost: 0, added: 0, changed: 5, location: 0, ordering: 0, resolution: 0, error: 0, performance: 0
+[changed] <svg>{a && <path/>}</svg> — mlast — starttag path "<path/>" at 1:12 — namespace: "http://www.w3.org/1999/xhtml" → "http://www.w3.org/2000/svg"
+[changed] <svg>{a ? <><g/></> : <b/>}</svg> — mlast — starttag #jsx-fragment "<>" at 1:11 — namespace: "http://www.w3.org/1999/xhtml" → "http://www.w3.org/2000/svg"
+[changed] <svg>{a ? <><g/></> : <b/>}</svg> — mlast — starttag g "<g/>" at 1:13 — namespace: "http://www.w3.org/1999/xhtml" → "http://www.w3.org/2000/svg"
+[changed] <svg>{a ? <><g/></> : <b/>}</svg> — mlast — starttag b "<b/>" at 1:23 — namespace: "http://www.w3.org/1999/xhtml" → "http://www.w3.org/2000/svg"
+[changed] <math>{a || <mi/>}</math> — mlast — starttag mi "<mi/>" at 1:13 — namespace: "http://www.w3.org/1999/xhtml" → "http://www.w3.org/1998/Math/MathML"
+
+# One refuses what the other reads
+
+lost: 0, added: 0, changed: 0, location: 0, ordering: 0, resolution: 0, error: 3, performance: 0
+[error] <a><//*b*/a> — mlast — none → {"col":13,"line":1,"name":"ParserError","raw":"","message":"Unexpected end of file"}
+[error] await <a/> — mlast — {"col":10,"line":1,"name":"ParserError","raw":"","message":"Expression expected."} → none
+[error] \"use strict\"; 010; <a/> — mlast — {"col":15,"line":1,"name":"ParserError","raw":"","message":"Octal literals are not allowed. Use the syntax '0o10'."} → none
+
+# White space that ECMAScript does not have is refused
+
+lost: 0, added: 0, changed: 0, location: 0, ordering: 0, resolution: 0, error: 2, performance: 0
+[error] a​;<b/> — mlast — none → {"col":2,"line":1,"name":"ParserError","raw":"","message":"Invalid Character `​`"}
+[error] <ab/> — mlast — none → {"col":3,"line":1,"name":"ParserError","raw":"","message":"Invalid Character ``"}
+
+# A line comment in a tag ends at each line terminator of ECMAScript
+
+lost: 2, added: 2, changed: 0, location: 0, ordering: 0, resolution: 0, error: 0, performance: 0
+[lost] <a // b c/> — mlast — starttag a "<a      c/>" at 1:1 — attributes: {"type":"attr","nodeName":" c","name":[" c",7,1,8],"raw":" c","offset":7,"line":1,"col":8,"endQuote":["",9,1,10],"equal":["",9,1,10],"isDuplicatable":false,"spacesAfterEqual":["",9,1,10],"spacesBeforeEqual":["",9,1,10],"spacesBeforeName":["     ",2,1,3],"startQuote":["",9,1,10],"value":["",9,1,10]} → none
+[lost] <a // b c/> — mlast — starttag a "<a      c/>" at 1:1 — attributes: {"type":"attr","nodeName":" c","name":[" c",7,1,8],"raw":" c","offset":7,"line":1,"col":8,"endQuote":["",9,1,10],"equal":["",9,1,10],"isDuplicatable":false,"spacesAfterEqual":["",9,1,10],"spacesBeforeEqual":["",9,1,10],"spacesBeforeName":["     ",2,1,3],"startQuote":["",9,1,10],"value":["",9,1,10]} → none
+[added] <a // b c/> — mlast — starttag a "<a      c/>" at 1:1 — attributes: none → {"type":"attr","nodeName":"c","name":["c",8,1,9],"raw":"c","offset":8,"line":1,"col":9,"endQuote":["",9,1,10],"equal":["",9,1,10],"isDuplicatable":false,"spacesAfterEqual":["",9,1,10],"spacesBeforeEqual":["",9,1,10],"spacesBeforeName":["      ",2,1,3],"startQuote":["",9,1,10],"value":["",9,1,10]}
+[added] <a // b c/> — mlast — starttag a "<a      c/>" at 1:1 — attributes: none → {"type":"attr","nodeName":"c","name":["c",8,1,9],"raw":"c","offset":8,"line":1,"col":9,"endQuote":["",9,1,10],"equal":["",9,1,10],"isDuplicatable":false,"spacesAfterEqual":["",9,1,10],"spacesBeforeEqual":["",9,1,10],"spacesBeforeName":["      ",2,1,3],"startQuote":["",9,1,10],"value":["",9,1,10]}
+
+# A name that every JavaScript object has is no character reference
+
+lost: 0, added: 0, changed: 4, location: 0, ordering: 0, resolution: 0, error: 0, performance: 0
+[changed] <a>&constructor;</a> — mlast — starttag a "<a>" at 1:1 — renderedRawText: "function Object() { [native code] }" → "&constructor;"
+[changed] <a>&constructor;</a> — mlast — text #text "&constructor;" at 1:4 — data: "function Object() { [native code] }" → "&constructor;"
+[changed] <a>&valueOf;</a> — mlast — starttag a "<a>" at 1:1 — renderedRawText: "function valueOf() { [native code] }" → "&valueOf;"
+[changed] <a>&valueOf;</a> — mlast — text #text "&valueOf;" at 1:4 — data: "function valueOf() { [native code] }" → "&valueOf;"

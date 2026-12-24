@@ -30,8 +30,9 @@ jobs:
         # transformation) with no platform-dependent I/O, path handling, or
         # system calls. Cross-platform concerns (file paths, line endings,
         # Unicode normalization) are handled by the Node.js/TS layer.
-        # One thing is the system's: how large a stack a thread can have (`with_stack_for` of
-        # `markuplint-jsx-parser`). Nothing that is published runs it yet.
+        # Two things are the system's: how large a stack a thread can have (`with_stack_for` of
+        # `markuplint-jsx-parser`), and how the thread of the addon ends when Node.js unloads it
+        # (`with_reader` of `markuplint-js-bindings`). Nothing that is published runs either.
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

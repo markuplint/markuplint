@@ -13,3 +13,10 @@ must_use_candidate = "allow"
 # What a debugger needs of the crates that are not ours is a third of the build directory, which CI caches
 [profile.dev.package."*"]
 debug = false
+
+# The addon is built once and runs for every file that is linted. `panic` stays `unwind`: the addon turns a panic into an
+# error of JavaScript (`catch_unwind`), which `abort` would make the end of the process.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

@@ -1,14 +1,13 @@
-//! Holds the source tree to what `@markuplint/jsx-parser` gives for the inputs of `scripts/jsx-baseline`.
+//! Holds the nodes of the MLAST to what `@markuplint/jsx-parser` gives for the inputs of `scripts/jsx-baseline`.
 //!
-//! The nodes of the MLAST are made from the tree here as far as it has them: their kind, place, parent, children, depth,
-//! attributes and text. What a parser adds to that (the namespace, the tokens around a name) is not in the source tree.
+//! What only JavaScript makes of them, such as the tokens of an attribute, is held to the same records there.
 
-use std::{collections::HashMap, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use markuplint_jsx_parser::{
-    AttributeKind, AttributeValue, Element, Kind, NodeId, Place, SourceTree, Span, references,
+    Attribute, AttributeKind, AttributeValue, Reader, Reference, Span,
+    mlast::{self, ElementType, Namespace, Node, NodeKind, RenderedText},
 };
-use markuplint_utf16::Utf16Index;
 use serde_json::{Value, json};
 
 /// The inputs that `typescript-estree` refuses and Oxc does not.
@@ -17,7 +16,7 @@ const READ_HERE_ONLY: &[&str] = &["08", "\"\\08\"", "declare let a = 1", "import
 /// The inputs that Oxc refuses and `typescript-estree` does not.
 const REFUSED_HERE_ONLY: &[&str] = &["a?.b = 1", "/a/gg"];
 
-/// The inputs that `@markuplint/jsx-parser` misreads. What the tree has for each kind is in `tree.rs`.
+/// The inputs that `@markuplint/jsx-parser` misreads. What there is for each kind instead is in `tree.rs`.
 const MISREAD: &[&str] = &["<div a=<b/>/>", "<A<string> b/>", "<A<B>>c</A>"];
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -74,193 +73,108 @@ fn read_records(file: &str, base: Option<&str>) -> Vec<Record> {
     records
 }
 
-struct Projection<'a> {
-    source: &'a str,
-    tree: &'a SourceTree,
-    index: Utf16Index,
+fn range(span: Span) -> Value {
+    json!([span.start, span.end - span.start])
 }
 
-impl Projection<'_> {
-    fn range(&self, span: Span) -> Value {
-        let start = self.index.get(span.start);
-        json!([start, self.index.get(span.end) - start])
-    }
-
-    /// The parent in the MLAST: a node in the body of a function, or in an attribute, starts a tree of its own there, and
-    /// so does an element in one whose content is raw text.
-    fn parent(&self, id: NodeId) -> Option<NodeId> {
-        let node = &self.tree.nodes[id];
-        match node.place {
-            Place::Child(parent) | Place::Expression(parent) if !node.in_body => {
-                (!self.is_raw_text(parent) && !self.is_left_out(parent)).then_some(parent)
-            }
-            _ => None,
+/// The text of a node, in which only what cannot be in a Rust string is lost.
+fn data(source: &[u16], span: Span, references: &[Reference]) -> String {
+    let mut text = Vec::new();
+    let mut end = span.start;
+    for reference in references {
+        text.extend_from_slice(&source[end..reference.start]);
+        match char::from_u32(reference.value) {
+            Some(ch) => text.extend_from_slice(ch.encode_utf16(&mut [0; 2])),
+            None => text.push(u16::try_from(reference.value).unwrap()),
         }
+        end = reference.end;
     }
+    text.extend_from_slice(&source[end..span.end]);
+    String::from_utf16_lossy(&text)
+}
 
-    fn is_raw_text(&self, id: NodeId) -> bool {
-        self.is_named(id, &["script", "style"]) && !self.is_foreign(id)
-    }
-
-    fn is_foreign(&self, id: NodeId) -> bool {
-        self.parent(id).is_some_and(|parent| {
-            !self.is_named(parent, &["foreignobject"])
-                && (self.is_named(parent, &["svg", "math"]) || self.is_foreign(parent))
-        })
-    }
-
-    /// Whatever the case is, as `@markuplint/jsx-parser` asks it: a component `<Script>` is a raw-text element too.
-    fn is_named(&self, id: NodeId, names: &[&str]) -> bool {
-        match &self.tree.nodes[id].kind {
-            Kind::Element(Element { name: Some(name), .. }) => names.contains(&name.to_lowercase().as_str()),
-            _ => false,
-        }
-    }
-
-    /// The MLAST has no node for the content of a raw-text element but for the elements in it: the text is in the
-    /// `renderedRawText` of the element.
-    fn is_left_out(&self, id: NodeId) -> bool {
-        let node = &self.tree.nodes[id];
-        node.is_overlooked
-            || !matches!(node.kind, Kind::Element(_))
-                && matches!(node.place, Place::Child(parent) if self.is_raw_text(parent))
-    }
-
-    fn depth(&self, id: NodeId) -> usize {
-        self.parent(id).map_or(0, |parent| self.depth(parent) + 1)
-    }
-
-    fn text(&self, span: Span) -> String {
-        let raw = &self.source[span.start..span.end];
-        let mut text: Vec<u16> = Vec::new();
-        let mut end = 0;
-        for reference in references(raw) {
-            text.extend(raw[end..reference.start].encode_utf16());
-            match char::from_u32(reference.value) {
-                Some(ch) => text.extend_from_slice(ch.encode_utf16(&mut [0; 2])),
-                None => text.push(u16::try_from(reference.value).unwrap()),
-            }
-            end = reference.end;
-        }
-        text.extend(raw[end..].encode_utf16());
-        String::from_utf16_lossy(&text)
-    }
-
-    /// The text that all the children of an element render together. An element without a child has none.
-    fn rendered_text(&self, element: NodeId) -> Value {
-        let children: Vec<NodeId> = (0..self.tree.nodes.len())
-            .filter(|id| self.tree.nodes[*id].place == Place::Child(element))
-            .collect();
-        if children.is_empty() {
-            return Value::Null;
-        }
-        let texts: Option<Vec<Vec<u16>>> = children
-            .into_iter()
-            .map(|id| self.tree.rendered_text(id, self.source))
-            .collect();
-        json!([texts.map(|texts| String::from_utf16_lossy(&texts.concat()))])
-    }
-
-    /// Every node with the place that it starts at, in the order of the code.
-    fn nodes(&self) -> Vec<Value> {
-        let mut nodes: Vec<(usize, Option<NodeId>, bool, Value)> = Vec::new();
-        for (id, node) in self
-            .tree
-            .nodes
-            .iter()
-            .enumerate()
-            .filter(|(id, _)| !self.is_left_out(*id))
-        {
-            let (span, fields) = match &node.kind {
-                Kind::Element(element) => (
-                    element.opening,
-                    json!({
-                        "type": "starttag",
-                        "nodeName": element.name.as_deref().unwrap_or("#jsx-fragment"),
-                        "renderedRawText": self.rendered_text(id),
-                        "attributes": element.attributes.iter().map(|attribute| match attribute.kind {
-                            AttributeKind::Spread => json!([self.range(attribute.span)]),
-                            AttributeKind::Named { name, value } => json!([
-                                self.range(attribute.span),
-                                self.range(name),
-                                value.map(|value| match value {
-                                    AttributeValue::Quoted(span) | AttributeValue::Expression(span) | AttributeValue::Element(span) => self.range(span),
-                                }),
-                                matches!(value, Some(AttributeValue::Expression(_))),
-                            ]),
-                        }).collect::<Vec<_>>(),
+/// The fields of the nodes that are of a recorded one too.
+fn given(nodes: &[Node], source: &[u16]) -> Vec<Value> {
+    nodes
+        .iter()
+        .enumerate()
+        .map(|(index, node)| {
+            let mut fields = match &node.kind {
+                NodeKind::StartTag(tag) => json!({
+                    "type": "starttag",
+                    "nodeName": tag.name.as_deref().unwrap_or("#jsx-fragment"),
+                    "elementType": match tag.element_type {
+                        ElementType::Html => "html",
+                        ElementType::WebComponent => "web-component",
+                        ElementType::Authored => "authored",
+                    },
+                    "namespace": match tag.namespace {
+                        Namespace::Html => "http://www.w3.org/1999/xhtml",
+                        Namespace::Svg => "http://www.w3.org/2000/svg",
+                        Namespace::MathMl => "http://www.w3.org/1998/Math/MathML",
+                    },
+                    "isFragment": tag.is_fragment,
+                    "pair": tag.end_tag,
+                    "renderedRawText": tag.rendered_text.as_ref().map(|text| match text {
+                        RenderedText::Known(text) => json!([String::from_utf16_lossy(text)]),
+                        RenderedText::Unknown => json!([null]),
                     }),
-                ),
-                Kind::Text => (
-                    node.span,
-                    json!({ "type": "text", "nodeName": "#text", "data": self.text(node.span) }),
-                ),
-                Kind::Expression(braces) => (
-                    node.span,
-                    json!({ "type": "psblock", "nodeName": "#ps:JSXExpressionContainer", "isEach": braces.is_map }),
-                ),
-                Kind::Spread => (
-                    node.span,
-                    json!({ "type": "psblock", "nodeName": "#ps:JSXSpreadChild", "isEach": false }),
-                ),
+                    "attributes": tag.attributes.iter().map(attribute).collect::<Vec<_>>(),
+                }),
+                NodeKind::EndTag { start_tag } => {
+                    let NodeKind::StartTag(tag) = &nodes[*start_tag].kind else {
+                        panic!("{start_tag} is no start tag")
+                    };
+                    json!({
+                        "type": "endtag",
+                        "nodeName": tag.name.as_deref().unwrap_or("#jsx-fragment"),
+                        "pair": start_tag,
+                    })
+                }
+                NodeKind::Text { references } => json!({
+                    "type": "text",
+                    "nodeName": "#text",
+                    "data": data(source, node.span, references),
+                }),
+                NodeKind::Comment { .. } => json!({ "type": "comment", "nodeName": "#comment" }),
+                NodeKind::Expression { is_each } => json!({
+                    "type": "psblock",
+                    "nodeName": "#ps:JSXExpressionContainer",
+                    "isEach": is_each,
+                }),
+                NodeKind::Spread => json!({
+                    "type": "psblock",
+                    "nodeName": "#ps:JSXSpreadChild",
+                    "isEach": false,
+                }),
             };
-            nodes.push((span.start, Some(id), true, self.with_place(fields, span, Some(id))));
-            if let Kind::Element(element) = &node.kind
-                && let Some(closing) = element.closing
-            {
-                let name = element.name.as_deref().unwrap_or("#jsx-fragment");
-                let fields = json!({ "type": "endtag", "nodeName": name });
-                nodes.push((
-                    closing.start,
-                    Some(id),
-                    false,
-                    self.with_place(fields, closing, Some(id)),
-                ));
+            fields["range"] = range(node.span);
+            fields["depth"] = json!(node.depth);
+            fields["parent"] = json!(node.parent);
+            if matches!(fields["type"].as_str(), Some("starttag" | "psblock")) {
+                let children = nodes
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, child)| child.parent == Some(index));
+                fields["children"] = json!(children.map(|(child, _)| child).collect::<Vec<_>>());
             }
-        }
-        for comment in &self.tree.comments {
-            let fields = json!({ "type": "comment", "nodeName": "#comment" });
-            nodes.push((comment.start, None, true, self.with_place(fields, *comment, None)));
-        }
-        nodes.sort_by_key(|(start, ..)| *start);
+            fields
+        })
+        .collect()
+}
 
-        let mut starts = HashMap::new();
-        let mut ends = HashMap::new();
-        for (index, (_, id, is_start, _)) in nodes.iter().enumerate() {
-            if let Some(id) = id {
-                if *is_start { &mut starts } else { &mut ends }.insert(*id, index);
-            }
-        }
-        let parents: Vec<Option<usize>> = nodes
-            .iter()
-            .map(|(_, id, ..)| id.and_then(|id| self.parent(id)).map(|parent| starts[&parent]))
-            .collect();
-        nodes
-            .into_iter()
-            .enumerate()
-            .map(|(index, (_, id, is_start, mut fields))| {
-                fields["parent"] = json!(parents[index]);
-                if matches!(fields["type"].as_str(), Some("starttag" | "psblock")) {
-                    fields["children"] = json!(
-                        (0..parents.len())
-                            .filter(|child| parents[*child] == Some(index))
-                            .collect::<Vec<_>>()
-                    );
-                }
-                if let Some(id) = id
-                    && matches!(fields["type"].as_str(), Some("starttag" | "endtag"))
-                {
-                    fields["pair"] = json!(if is_start { &ends } else { &starts }.get(&id));
-                }
-                fields
-            })
-            .collect()
-    }
-
-    fn with_place(&self, mut fields: Value, span: Span, id: Option<NodeId>) -> Value {
-        fields["range"] = self.range(span);
-        fields["depth"] = json!(id.map_or(0, |id| self.depth(id)));
-        fields
+fn attribute(attribute: &Attribute) -> Value {
+    match attribute.kind {
+        AttributeKind::Spread => json!([range(attribute.span)]),
+        AttributeKind::Named { name, value } => json!([
+            range(attribute.span),
+            range(name),
+            value.map(|value| match value {
+                AttributeValue::Quoted(span) | AttributeValue::Expression(span) | AttributeValue::Element(span) =>
+                    range(span),
+            }),
+            matches!(value, Some(AttributeValue::Expression(_))),
+        ]),
     }
 }
 
@@ -273,7 +187,7 @@ fn range_of(raw: &Value, offset: &Value) -> Value {
     json!([offset, raw.as_str().unwrap().encode_utf16().count()])
 }
 
-/// The fields of a recorded node that [`Projection::nodes`] gives.
+/// The fields of a recorded node that [`given`] has.
 fn recorded(node: &Value) -> Value {
     let kind = node["type"].as_str().unwrap();
     let mut fields = json!({
@@ -297,6 +211,9 @@ fn recorded(node: &Value) -> Value {
             let attributes = node["attributes"].as_array().unwrap().iter();
             fields["attributes"] = attributes.map(recorded_attribute).collect();
             fields["renderedRawText"] = node.get("renderedRawText").map_or(Value::Null, |text| json!([text]));
+            for name in ["elementType", "namespace", "isFragment"] {
+                fields[name] = node[name].clone();
+            }
         }
         _ => {}
     }
@@ -332,9 +249,21 @@ const BASES: &[(&str, &str)] = &[
     ("jsx", "test/fixture/jsx"),
 ];
 
-fn faults(record: &Record) -> Option<String> {
+fn faults(reader: &Reader, record: &Record) -> Option<String> {
     let name = record.name.as_str();
-    let result = SourceTree::read(&record.source);
+    let source: Vec<u16> = record.source.encode_utf16().collect();
+    // What the parser takes for a component is not decided here, so the field `elementType` says only that each node has
+    // the answer for its own name
+    let element_type = |name: &str| {
+        let name = if name.is_empty() { "#jsx-fragment" } else { name };
+        let node = record.nodes.iter().find(|node| node["nodeName"] == name);
+        match node.and_then(|node| node["elementType"].as_str()) {
+            Some("html") => ElementType::Html,
+            Some("web-component") => ElementType::WebComponent,
+            _ => ElementType::Authored,
+        }
+    };
+    let result = mlast::read(reader, &source);
     let verdicts = (result.is_ok(), record.error.is_none());
     let is_expected = if READ_HERE_ONLY.contains(&name) {
         verdicts == (true, false)
@@ -346,15 +275,10 @@ fn faults(record: &Record) -> Option<String> {
     if !is_expected {
         return Some(format!("{name}: {:?} and {:?}", result.err(), record.error));
     }
-    let (Ok(tree), None) = (result, &record.error) else {
+    let (Ok(parsed), None) = (result, &record.error) else {
         return None;
     };
-    let projection = Projection {
-        source: &record.source,
-        tree: &tree,
-        index: Utf16Index::new(&record.source),
-    };
-    let nodes = projection.nodes();
+    let nodes = given(&parsed.nodes(element_type), &source);
     let expected: Vec<Value> = record.nodes.iter().map(recorded).collect();
     if (nodes == expected) != MISREAD.contains(&name) {
         return None;
@@ -369,7 +293,7 @@ fn faults(record: &Record) -> Option<String> {
 }
 
 #[test]
-fn the_tree_is_what_the_records_have() {
+fn the_nodes_are_what_the_records_have() {
     let mut records = Vec::new();
     for entry in fs::read_dir([ROOT, EXPECTED].iter().collect::<PathBuf>()).unwrap() {
         let file = entry.unwrap().file_name().into_string().unwrap();
@@ -386,6 +310,7 @@ fn the_tree_is_what_the_records_have() {
         .filter(|name| records.iter().all(|record| record.name != *name))
         .collect();
     assert!(unknown.is_empty(), "no record has {unknown:?}");
-    let faults: Vec<_> = records.iter().filter_map(faults).collect();
+    let reader = Reader::new();
+    let faults: Vec<_> = records.iter().filter_map(|record| faults(&reader, record)).collect();
     assert!(faults.is_empty(), "{} faults\n{}", faults.len(), faults.join("\n"));
 }

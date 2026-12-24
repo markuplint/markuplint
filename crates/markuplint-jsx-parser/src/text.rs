@@ -2,13 +2,15 @@
 
 use oxc_syntax::xml_entities::decode_entity;
 
+use crate::tree::Span;
+
 /// A character reference, which JSX decodes by rules of its own: the names are the 252 of HTML 4 and `apos`, and the
 /// semicolon is required.
 ///
 /// @see <https://react.github.io/jsx/> (1.5.2 HTML Character References)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reference {
-    /// The offset of the `&`, in bytes from the start of the text.
+    /// The offset of the `&`.
     pub start: usize,
     /// The offset after the `;`.
     pub end: usize,
@@ -16,12 +18,9 @@ pub struct Reference {
     pub value: u32,
 }
 
-/// Finds the character references of a `JSXText`, or of an attribute value in quotes. What only looks like one (an
-/// unknown name, a number that is no code point) is text.
-///
-/// They are given instead of the decoded text because the source can hold what a Rust string cannot, a surrogate without
-/// its other half. The caller has the source as it is, and only has to put these in.
-pub fn references(text: &str) -> Vec<Reference> {
+/// Finds the character references of a `JSXText`, with their offsets in bytes from the start of the text. What only looks
+/// like one (an unknown name, a number that is no code point) is text.
+pub(crate) fn references(text: &str) -> Vec<Reference> {
     let mut found = Vec::new();
     for (start, _) in text.match_indices('&') {
         let rest = &text[start + 1..];
@@ -43,12 +42,13 @@ pub fn references(text: &str) -> Vec<Reference> {
     found
 }
 
-/// The text with its references decoded, in UTF-16 code units.
-pub(crate) fn decode(text: &str) -> Vec<u16> {
-    let mut decoded = Vec::with_capacity(text.len());
-    let mut end = 0;
-    for reference in references(text) {
-        decoded.extend(text[end..reference.start].encode_utf16());
+/// The text of a place with its references decoded. Everything is in UTF-16 code units, the offsets of the references from
+/// the start of the source.
+pub(crate) fn decode(source: &[u16], text: Span, references: &[Reference]) -> Vec<u16> {
+    let mut decoded = Vec::with_capacity(text.end - text.start);
+    let mut end = text.start;
+    for reference in references {
+        decoded.extend_from_slice(&source[end..reference.start]);
         match char::from_u32(reference.value) {
             Some(ch) => decoded.extend_from_slice(ch.encode_utf16(&mut [0; 2])),
             // Only a surrogate is a code point and not a `char`, and it is one code unit
@@ -56,10 +56,53 @@ pub(crate) fn decode(text: &str) -> Vec<u16> {
         }
         end = reference.end;
     }
-    decoded.extend(text[end..].encode_utf16());
+    decoded.extend_from_slice(&source[end..text.end]);
     decoded
 }
 
+/// Puts back the surrogates without their other half that U+FFFD stands for in the text of a string or a template: Rust
+/// reads the source with that in their place.
+///
+/// `written` is the literal as Rust reads it, and `source` the same place of the source in UTF-16 code units.
+pub(crate) fn restore_surrogates(text: &mut [u16], written: &str, source: &[u16]) {
+    let mut replaced = text.iter_mut().filter(|unit| **unit == REPLACEMENT);
+    let mut at = 0;
+    let mut rest = written.chars();
+    while let Some(ch) = rest.next() {
+        let unit = source.get(at).copied();
+        at += ch.len_utf16();
+        match ch {
+            char::REPLACEMENT_CHARACTER => {
+                if let (Some(place), Some(unit)) = (replaced.next(), unit) {
+                    *place = unit;
+                }
+            }
+            '\\' => {
+                // What is escaped is itself but for `u`, and one that is replaced is read above
+                let escaped = rest.as_str();
+                if escaped.starts_with(char::REPLACEMENT_CHARACTER) {
+                    continue;
+                }
+                at += rest.next().map_or(0, char::len_utf16);
+                if escaped.strip_prefix('u').is_some_and(is_escaped_replacement) {
+                    replaced.next();
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Whether what follows the `\u` is U+FFFD: `FFFD` or `{FFFD}`.
+fn is_escaped_replacement(digits: &str) -> bool {
+    let digits = match digits.strip_prefix('{') {
+        Some(rest) => rest.split('}').next(),
+        None => digits.get(..4),
+    };
+    digits.is_some_and(|digits| u32::from_str_radix(digits, 16) == Ok(u32::from(REPLACEMENT)))
+}
+
+const REPLACEMENT: u16 = 0xFFFD;
 const TAB: u16 = b'\t' as u16;
 const SPACE: u16 = b' ' as u16;
 const LF: u16 = b'\n' as u16;
@@ -108,9 +151,18 @@ mod tests {
         text.encode_utf16().collect()
     }
 
+    /// Of a text whose code units are its bytes.
+    fn decoded(text: &str) -> Vec<u16> {
+        let whole = Span {
+            start: 0,
+            end: text.len(),
+        };
+        decode(&utf16(text), whole, &references(text))
+    }
+
     #[test]
     fn a_reference_is_a_name_of_xhtml_or_a_number_with_its_semicolon() {
-        assert_eq!(decode("&lt;&#65;&#x1F600;&nbsp;b"), utf16("<A\u{1f600}\u{a0}b"));
+        assert_eq!(decoded("&lt;&#65;&#x1F600;&nbsp;b"), utf16("<A\u{1f600}\u{a0}b"));
         // `&copy=1` and `&notit;` are references in HTML
         for text in [
             "&copy=1",
@@ -131,7 +183,7 @@ mod tests {
 
     #[test]
     fn a_reference_starts_at_the_last_ampersand() {
-        assert_eq!(decode("&&amp;amp;"), utf16("&&amp;"));
+        assert_eq!(decoded("&&amp;amp;"), utf16("&&amp;"));
         assert_eq!(
             references("a &lt; b"),
             [Reference {
@@ -144,8 +196,8 @@ mod tests {
 
     #[test]
     fn a_reference_can_be_a_half_of_a_surrogate_pair() {
-        assert_eq!(decode("&#xD83D;&#xDE00;"), utf16("\u{1f600}"));
-        assert_eq!(decode("&#xD83D;"), [0xd83d]);
+        assert_eq!(decoded("&#xD83D;&#xDE00;"), utf16("\u{1f600}"));
+        assert_eq!(decoded("&#xD83D;"), [0xd83d]);
     }
 
     #[test]

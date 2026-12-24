@@ -458,11 +458,12 @@ export interface MLASTHTMLAttr extends MLASTToken {
 	 */
 	readonly potentialName?: string;
 	/**
-	 * Whether the value is the value of the attribute that `potentialName` names, although the name is not the one
-	 * written. A `potentialName` says that the value is not the value of the attribute (a condition of Astro's
-	 * `class:list`, the variable of a Svelte `{name}` shorthand), so `MLAttr` does not read a literal from it; a name that
-	 * the language only writes in another way (Pug's `'data-value'="x"` and `href!="x"`) says so by this, and its value
-	 * is read as the value of any attribute written as code. It means nothing without `potentialName`.
+	 * Whether `potentialName` is the attribute's own name, which the language only writes in another way (Pug's
+	 * `'data-value'="x"` and `href!="x"`). `MLAttr` then treats the attribute as if that name were written: the name of
+	 * an IDL attribute is resolved, and the value is read as the value of any other attribute. Without it, a
+	 * `potentialName` says that the value is not the value of the attribute (a condition of Astro's `class:list`, the
+	 * variable of a Svelte `{name}` shorthand), so `MLAttr` does not read a literal from it. It means nothing without
+	 * `potentialName`.
 	 */
 	readonly isValueOfPotentialName?: true;
 	/**

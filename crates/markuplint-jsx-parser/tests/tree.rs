@@ -145,9 +145,13 @@ fn what_looks_like_the_start_of_a_comment_of_html_is_read_as_operators() {
     // It stays what it is in a string
     let source = "a <!-- b; <c>{'<!--'}{`<!--`}</c>";
     let tree = read(source);
-    let texts: Vec<_> = [1, 2].map(|id| tree.rendered_text(id, source)).into();
     let written: Vec<u16> = "<!--".encode_utf16().collect();
-    assert_eq!(texts, [Some(written.clone()), Some(written)]);
+    for id in [1, 2] {
+        let Kind::Expression(braces) = &tree.nodes[id].kind else {
+            panic!("{id}")
+        };
+        assert_eq!(braces.text.as_ref(), Some(&written));
+    }
 }
 
 #[test]
@@ -188,43 +192,6 @@ fn an_attribute_has_its_quotes_or_braces_and_no_space() {
             (span(34, 37), named(34, 37, None)),
         ]
     );
-}
-
-#[test]
-fn a_literal_renders_its_value() {
-    for (child, text) in [
-        // White space that is written as a reference is kept
-        ("a&#10;b&#32;\n c", Some("a b c")),
-        ("&constructor;&lt;", Some("&constructor;<")),
-        ("{'a\\n&lt;'}", Some("a\n&lt;")),
-        ("{(\"a\")}", Some("a")),
-        ("{`a\\`b`}", Some("a`b")),
-        ("{1e21}", Some("1e+21")),
-        ("{0x10}", Some("16")),
-        ("{.50}", Some("0.5")),
-        ("{true}{null}{}{/* a */}", Some("")),
-        ("{undefined}", None),
-        ("{`a${b}`}", None),
-        ("{-1}", None),
-        ("{1n}", None),
-        ("{/a/}", None),
-        ("{...a}", None),
-        ("<a/>", None),
-    ] {
-        let source = format!("<title>{child}</title>");
-        let tree = read(&source);
-        let texts: Option<Vec<_>> = (0..tree.nodes.len())
-            .filter(|id| tree.nodes[*id].place == Place::Child(0))
-            .map(|id| tree.rendered_text(id, &source))
-            .collect();
-        assert_eq!(
-            texts
-                .map(|texts| String::from_utf16(&texts.concat()).unwrap())
-                .as_deref(),
-            text,
-            "{child}"
-        );
-    }
 }
 
 #[test]

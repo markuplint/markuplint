@@ -90,6 +90,7 @@
 			"matchFileNames": [
 				"crates/**",
 				"!crates/markuplint-js-analysis/**",
+				"!crates/markuplint-js-bindings/**",
 				"!crates/markuplint-jsx-parser/**",
 				"!crates/markuplint-utf16/**",
 				"packages/@markuplint/core/**",

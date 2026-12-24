@@ -75,6 +75,8 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 	/^scripts\/vitest-node-resolution\.ts$/,
 	// The `setupFiles` of the default config, which run before every spec (and no spec imports them).
 	/^scripts\/vitest-[^/]*(?<!\.spec)\.ts$/,
+	// The plugin of `vitest.rust-jsx.config.ts`, and what it puts in place of the JSX parser.
+	/^scripts\/rust-jsx\/[^/]+\.ts$/,
 	/^\.github\/workflows\/test\.yml$/,
 	// The selection itself, and the specs that guard repository policy by reading every manifest or workflow.
 	/^scripts\/affected-tests\//,
@@ -112,6 +114,8 @@ const IGNORED: readonly RegExp[] = [
 	/^\.(?:gitignore|gitattributes|npmrc|node-version|nvmrc)$/,
 	/^\.(?:oxlintrc|oxfmtrc|textlintrc)[^/]*$/,
 	/^renovate\.json5?$/,
+	// Written and read only with `vitest.rust-jsx.config.ts`, which `rust-jsx.yml` runs.
+	/^scripts\/rust-jsx\/[^/]+\.txt$/,
 	// Read only by `yarn spec-citations --update`; no spec reads it.
 	/^scripts\/spec-citations\/spec-citations\.lock\.json$/,
 ];
