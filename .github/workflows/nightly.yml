@@ -7,7 +7,8 @@ name: Nightly
 # `Dockerfile`. When it fails it opens an Issue (or comments on the open one), because nobody reads
 # the run of a schedule; the next run that passes closes the Issue. The Issue is for a person to
 # look at: Bun, Deno and pnpm are `latest` here, so a failure can come from a release of theirs
-# and not from a commit; see `test/isolated-env/CLAUDE.md` for how to tell. The `node` image of
+# and not from a commit; see `test/isolated-env/CLAUDE.md` for how to tell. GitHub may also have
+# no runner for a job, which then ran nothing. The `node` image of
 # the Docker build is a tag, which the comment above the `docker` job explains.
 #
 # A day on which `dev` has not moved since a run that passed is skipped: `prepare` finds that
@@ -18,10 +19,10 @@ name: Nightly
 # head passed.
 #
 # A change to this file is not exercised by the pull request: none of its jobs run there, and the
-# only specs a pull request selects for it read the file's text. Once this file is on `dev`, start
-# the workflow on the branch with `workflow_dispatch` instead (a workflow that is not on `dev` yet
-# cannot be started): a run that is not on `dev` runs every job and reports nothing, as an Issue
-# about a branch would be wrong.
+# specs a pull request selects for it read the file's text, and run only the lines of `report` that
+# give the verdict. Once this file is on `dev`, start the workflow on the branch with
+# `workflow_dispatch` instead (a workflow that is not on `dev` yet cannot be started): a run that is
+# not on `dev` runs every job and reports nothing, as an Issue about a branch would be wrong.
 #
 # The cache keys are those of `test.yml` (`website.yml` restores the
 # dependencies' key as well), so a change to one is a reason to look at the others.
@@ -716,9 +717,11 @@ jobs:
     # Opens an Issue when a job failed, comments on it while it is open, and closes it when the
     # run passes. The Issue is found by the marker on the first line of its body, as in
     # `spec-citation-watch.yml`; a search that fails stops the job, so that a second Issue is never
-    # opened. The verdict is the `result` of the jobs, not what `gh run view` lists: a job that
-    # timed out or lost its runner is `cancelled`, which a search for `failure` would read as a
-    # pass and close the Issue on.
+    # opened. The verdict names the results that pass, `success` and `skipped`. Those that fail
+    # cannot be listed: GitHub documents `failure` and `cancelled`, but a job that no runner picked
+    # up is `abandoned` (`cancelled` in `gh run view`), which a search for the two reads as a pass
+    # and closes the Issue on. `ci-ok` of `test.yml` has the same lines, and
+    # `workflow-job-results.spec.ts` of `@markuplint/test-tools` runs both.
     report:
         # Every job of this file is in this list: a job that is not does not count toward the verdict,
         # and the Issue would be closed while it is red.
@@ -726,9 +729,9 @@ jobs:
         # Also when `prepare` itself failed: it has no output then, every job after it is skipped,
         # and a run that is red with no Issue is a night that nobody hears of. Not when the run was
         # cancelled by hand (`!cancelled()`, unlike `always()`), and not for a run that was started
-        # on another branch, which `prepare` refuses: it would report on `dev` the commit of that branch.
-        # Also when `docker` failed on a night that was skipped: it is the one job that runs then.
-        if: ${{ !cancelled() && github.ref == 'refs/heads/dev' && (needs.prepare.outputs.run == 'true' || needs.prepare.result != 'success' || contains(fromJSON('["failure", "cancelled"]'), needs.docker.result)) }}
+        # on another branch: it tests the commit of that branch, which would be reported as one of `dev`.
+        # Also when `docker` did not pass on a night that was skipped: it is the one job that runs then.
+        if: ${{ !cancelled() && github.ref == 'refs/heads/dev' && (needs.prepare.outputs.run == 'true' || needs.prepare.result != 'success' || !contains(fromJSON('["success", "skipped"]'), needs.docker.result)) }}
         timeout-minutes: 15
         runs-on: ubuntu-latest
         permissions:
@@ -750,10 +753,17 @@ jobs:
               run: |
                   set -eo pipefail
 
-                  failed=false
-                  case " $RESULTS " in
-                      *" failure "* | *" cancelled "*) failed=true ;;
-                  esac
+                  # A run with no result in it does not pass either.
+                  failed=true
+                  for result in $RESULTS; do
+                      case "$result" in
+                          success | skipped) failed=false ;;
+                          *)
+                              failed=true
+                              break
+                              ;;
+                      esac
+                  done
 
                   # Which Issue is open. A search that fails stops the job here. 1000 is far past the open
                   # Issues of the repository (a few dozen), which an Issue beyond the limit would be
@@ -798,7 +808,7 @@ jobs:
                           echo "$log"
                           echo '~~~'
                           echo
-                          echo 'The next run that passes closes this Issue. A commit that failed is tested again every night, and each run that fails adds a comment here. A failure of Bun, Deno or pnpm can come from a new release of theirs and not from a commit: see test/isolated-env/CLAUDE.md. A failure of the Docker build can come from a new release of the node image: see the comment above the docker job in .github/workflows/nightly.yml. To run the same commit again, start the Nightly workflow on dev with force on.'
+                          echo 'The next run that passes closes this Issue. A commit that failed is tested again every night, and each run that fails adds a comment here. A failure of Bun, Deno or pnpm can come from a new release of theirs and not from a commit: see test/isolated-env/CLAUDE.md. A failure of the Docker build can come from a new release of the node image: see the comment above the docker job in .github/workflows/nightly.yml. A job that has no log, and the annotation that it was not acquired by a runner, ran nothing, and says nothing of the commit: GitHub had no runner for it. To run the same commit again, start the Nightly workflow on dev with force on.'
                       } > report.md
 
                       if [ -n "$NUMBER" ]; then
