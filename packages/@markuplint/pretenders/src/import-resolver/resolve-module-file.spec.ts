@@ -3,6 +3,7 @@ import { writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import ts from 'typescript';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import {
@@ -180,6 +181,84 @@ describe('resolveModuleFile: jsconfig.json and project references', () => {
 		expect(resolveModuleFile(importer, 'ui/Icon.svelte')).toBe(
 			normalizePath(path.join(tmpDir, 'ui', 'Icon.svelte')),
 		);
+	});
+});
+
+describe('resolveModuleFile: listing the files of a project', () => {
+	let tmpDir: string;
+	const write = async (relPath: string, content: object | string) => {
+		const filePath = path.join(tmpDir, relPath);
+		await mkdir(path.dirname(filePath), { recursive: true });
+		await writeFile(filePath, typeof content === 'string' ? content : JSON.stringify(content));
+		return filePath;
+	};
+	const resolved = (relPath: string) => normalizePath(path.join(tmpDir, relPath));
+	const aliased = { compilerOptions: { composite: true, baseUrl: '.', paths: { '@/*': ['src/*'] } } };
+
+	beforeEach(async () => {
+		tmpDir = await mkdtemp(path.join(os.tmpdir(), 'resolve-module-file-listing-'));
+		clearModuleResolutionCaches();
+	});
+
+	afterEach(async () => {
+		vi.restoreAllMocks();
+		await rm(tmpDir, { recursive: true, force: true });
+		clearModuleResolutionCaches();
+	});
+
+	test('does not walk the directories of a project whose config has no references', async () => {
+		await write('tsconfig.json', { ...aliased, include: ['src'] });
+		await write('src/Button.vue', '<template><button /></template>');
+		const importer = await write('src/Page.tsx', '');
+		const readDirectory = vi.spyOn(ts.sys, 'readDirectory');
+
+		expect(resolveModuleFile(importer, '@/Button')).toBe(resolved('src/Button.vue'));
+		expect(readDirectory).not.toHaveBeenCalled();
+	});
+
+	test('walks a referenced project once, and never the config that references it', async () => {
+		await write('tsconfig.json', { references: [{ path: './tsconfig.app.json' }] });
+		await write('tsconfig.app.json', { ...aliased, include: ['src'] });
+		await write('src/Button.vue', '<template><button /></template>');
+		const importers = [await write('src/A.tsx', ''), await write('src/B.tsx', '')];
+		const readDirectory = vi.spyOn(ts.sys, 'readDirectory');
+
+		for (const importer of importers) {
+			expect(resolveModuleFile(importer, '@/Button')).toBe(resolved('src/Button.vue'));
+		}
+		expect(readDirectory).toHaveBeenCalledTimes(1);
+	});
+
+	test('knows the files of a project that was the nearest config of an importer before', async () => {
+		await write('tsconfig.json', { files: [], references: [{ path: './app' }] });
+		await write('app/tsconfig.json', { ...aliased, include: ['src', '../shared'] });
+		await write('app/src/Button.vue', '<template><button /></template>');
+		const nearest = await write('app/src/Page.tsx', '');
+		const outside = await write('shared/Page.tsx', '');
+
+		expect(resolveModuleFile(nearest, '@/Button')).toBe(resolved('app/src/Button.vue'));
+		expect(resolveModuleFile(outside, '@/Button')).toBe(resolved('app/src/Button.vue'));
+	});
+
+	test('attributes an importer to a project whose `include` comes from the config it extends', async () => {
+		await write('tsconfig.json', { files: [], references: [{ path: './tsconfig.app.json' }] });
+		await write('config/base.json', { include: ['../src'] });
+		await write('tsconfig.app.json', { ...aliased, extends: './config/base.json' });
+		await write('src/Button.vue', '<template><button /></template>');
+		const importer = await write('src/Page.vue', '');
+
+		expect(resolveModuleFile(importer, '@/Button')).toBe(resolved('src/Button.vue'));
+	});
+
+	test('knows a file that was added after the caches were cleared', async () => {
+		await write('tsconfig.json', { files: [], references: [{ path: './tsconfig.app.json' }] });
+		await write('tsconfig.app.json', { ...aliased, include: ['src'] });
+		await write('src/Button.vue', '<template><button /></template>');
+		expect(resolveModuleFile(await write('src/A.tsx', ''), '@/Button')).toBe(resolved('src/Button.vue'));
+
+		const added = await write('src/B.tsx', '');
+		clearModuleResolutionCaches();
+		expect(resolveModuleFile(added, '@/Button')).toBe(resolved('src/Button.vue'));
 	});
 });
 

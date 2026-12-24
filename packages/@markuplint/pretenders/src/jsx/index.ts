@@ -173,8 +173,9 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 
 		for (const sourceFile of program.getSourceFiles()) {
 			if (!sourceFile.isDeclarationFile) {
-				// The program reaches files beyond `files` through relative imports; a
-				// change to any of them can change what is scanned.
+				// The program reaches files beyond `files` through the imports that TypeScript
+				// resolves without a `tsconfig.json`; a change to any of them can change what is
+				// scanned.
 				recordDependency(dependencies, sourceFile.fileName);
 				const relFilePath = normalizePath(path.relative(cwd, sourceFile.fileName));
 				director.addImports(relFilePath, collectImportBindings(sourceFile));

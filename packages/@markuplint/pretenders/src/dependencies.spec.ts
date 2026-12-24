@@ -5,7 +5,7 @@
  * See #4065.
  */
 
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -82,6 +82,32 @@ describe('dependencies sink', () => {
 			expect([...dependencies]).toStrictEqual([abs('A.tsx')]);
 		});
 
+		test('records a file of a workspace package, which the TypeScript program reaches by the name of the package', async () => {
+			const a = await write('app/A.tsx', "import { Ui } from '@org/ui';\nexport const A = () => <Ui />;");
+			await write('ui/package.json', '{"name":"@org/ui","main":"index.tsx"}');
+			await write('ui/index.tsx', 'export const Ui = () => <button />;');
+			await mkdir(path.join(tmpDir, 'node_modules', '@org'), { recursive: true });
+			await symlink(path.join(tmpDir, 'ui'), path.join(tmpDir, 'node_modules', '@org', 'ui'), 'junction');
+			const dependencies = new Set<string>();
+
+			const pretenders = await scan([a], { dependencies });
+
+			expect(pretenders.map(({ selector }) => selector)).toContain('Ui');
+			expect([...dependencies].toSorted()).toStrictEqual([abs('app/A.tsx'), abs('ui/index.tsx')]);
+		});
+
+		test('does not record the source of an installed package, though it is scanned', async () => {
+			const a = await write('A.tsx', "import { Link } from 'pkg';\nexport const A = () => <Link />;");
+			await write('node_modules/pkg/package.json', '{"name":"pkg","main":"index.tsx"}');
+			await write('node_modules/pkg/index.tsx', 'export const Link = () => <a href="/" />;');
+			const dependencies = new Set<string>();
+
+			const pretenders = await scan([a], { dependencies });
+
+			expect(pretenders.map(({ selector }) => selector)).toContain('Link');
+			expect([...dependencies]).toStrictEqual([abs('A.tsx')]);
+		});
+
 		test('records a template component file', async () => {
 			const vue = await write('Button.vue', '<template><button><slot /></button></template>');
 			const dependencies = new Set<string>();
@@ -111,6 +137,19 @@ describe('dependencies sink', () => {
 
 			expect(dependencies).toContain(abs('Child.tsx'));
 			expect(dependencies).toContain(abs('Leaf.vue'));
+		});
+
+		test('does not read the source of an installed package, which a plain scan does', async () => {
+			const source = "import { Link } from 'pkg';\nexport const Entry = () => <Link />;";
+			const entry = await write('entry.tsx', source);
+			await write('node_modules/pkg/package.json', '{"name":"pkg","main":"index.tsx"}');
+			await write('node_modules/pkg/index.tsx', 'export const Link = () => <a href="/" />;');
+			const dependencies = new Set<string>();
+
+			const pretenders = await autoScan(entry, source, { dependencies });
+
+			expect(pretenders.map(({ selector }) => selector)).toStrictEqual(['Entry']);
+			expect([...dependencies].filter(file => file.includes('/node_modules/'))).toStrictEqual([]);
 		});
 
 		test('reports the same files when the result comes from its cache', async () => {

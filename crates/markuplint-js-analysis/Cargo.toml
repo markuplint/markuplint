@@ -1,0 +1,20 @@
+[package]
+name = "markuplint-js-analysis"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+oxc_allocator = "=0.164.0"
+oxc_ast = "=0.164.0"
+oxc_diagnostics = "=0.164.0"
+oxc_react_compiler = { path = "../vendor/react-compiler/crates/oxc_react_compiler" }
+oxc_semantic = "=0.164.0"
+oxc_span = "=0.164.0"
+rustc-hash = "2"
+
+[dev-dependencies]
+oxc_parser = "=0.164.0"

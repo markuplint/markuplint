@@ -21,6 +21,7 @@ CLAUDE.local.md
 test/fixture/.__*
 
 **/lib/
+crates/target/
 packages/*/cjs/
 packages/*/esm/
 packages/@*/*/cjs/

@@ -54,15 +54,17 @@
 		"bench:report": "node --experimental-strip-types tests/external/bench/report.ts",
 		"bench:verify": "vitest run --config vitest.nu-validator.config.ts",
 		"bench:xref": "node --experimental-strip-types tests/external/bench/xref-issue.ts",
+		"jsx-baseline": "node --experimental-strip-types scripts/jsx-baseline/cli.ts",
+		"vendored-crates": "node --experimental-strip-types scripts/vendored-crates/cli.ts",
 		"spec-baseline": "node --experimental-strip-types scripts/spec-baseline/cli.ts",
 		"spec-citations": "node --experimental-strip-types scripts/spec-citations/cli.ts"
 	},
 	"lint-staged": {
 		"./{{packages,website,vscode,scripts}/**/*,*}.{ts,tsx,mts,js,cjs,mjs,json,jsonc,md,mdx,css}": [
-			"oxfmt --write"
+			"oxfmt --write --no-error-on-unmatched-pattern"
 		],
 		"./{packages,vscode,scripts}/**/*.{ts,mjs,cjs,spec.js}": [
-			"oxlint --fix -c .oxlintrc.json"
+			"oxlint --fix -c .oxlintrc.json --no-error-on-unmatched-pattern"
 		],
 		"./test/**/*.{pug,html}": [
 			"yarn cli"

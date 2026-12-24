@@ -16,7 +16,7 @@ description: >
    gh pr view --json baseRefName --jq .baseRefName
    ```
 
-   Otherwise a `crates/` directory in the working tree means the base is `v6`, else `dev`; ask the user for `v4` maintenance work. Do not derive the base from `@{upstream}`: after the first `git push -u`, it is the topic branch's own remote ref. Write `<base>` for the result below, and always pass it explicitly: `gh pr create --base <base>`.
+   Otherwise `packages/@markuplint/core/package.json` in the working tree means the base is `v6`, else `dev`; ask the user for `v4` maintenance work. Do not derive the base from `@{upstream}`: after the first `git push -u`, it is the topic branch's own remote ref. Write `<base>` for the result below, and always pass it explicitly: `gh pr create --base <base>`.
 3. **Base tracking (conflict prevention)**: run `git fetch origin <base>`, then `git log HEAD..origin/<base> --oneline`. If the base has advanced, sync with `git merge origin/<base>` before pushing — never rebase (see Branch & Worktree Policy in the root `CLAUDE.md`).
 4. **Pre-flight checks:**
    - If `yarn lint-check`, `yarn build`, and `yarn test` have not already been run and passed in this session, run them **now** before proceeding. Re-run after any base sync. In a worktree, build with `NX_WORKSPACE_ROOT_PATH=<worktree-absolute-path> yarn build` (Working in a worktree, root `CLAUDE.md`): a plain `yarn build` there reports success and builds nothing.

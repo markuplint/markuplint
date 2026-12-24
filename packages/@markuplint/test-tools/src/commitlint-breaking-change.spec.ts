@@ -13,8 +13,8 @@ import { noBreakingChangeOnStableLine } from '../../../../.commitlintrc.js';
  * commit with a `!` after the type or a `BREAKING CHANGE:` footer since the
  * last tag turns the next release of the stable line into a major, the number
  * the next-major line owns. The rule tells the lines apart by
- * `crates/Cargo.toml`, the tracked file of the directory the root `CLAUDE.md`
- * names. The factory is exercised directly for both lines; the real
+ * `packages/@markuplint/core/package.json`, the package that only the next-major
+ * line has (the root `CLAUDE.md`). The factory is exercised directly for both lines; the real
  * `commitlint` CLI is run for the marker forms so that the parser's mapping of
  * a `!` header and a footer to a breaking note, which the rule relies on, is
  * checked where this repository's config is loaded — with the outcome this
@@ -61,7 +61,7 @@ describe('noBreakingChangeOnStableLine', () => {
 const isNode = !('bun' in process.versions) && !('deno' in process.versions);
 
 describe.skipIf(!isNode)('commitlint with the repository config', () => {
-	const stableLine = !existsSync(path.join(rootDir, 'crates', 'Cargo.toml'));
+	const stableLine = !existsSync(path.join(rootDir, 'packages', '@markuplint', 'core', 'package.json'));
 	const cli = path.join(rootDir, 'node_modules', '@commitlint', 'cli', 'cli.js');
 
 	function lint(message: string) {

@@ -161,6 +161,8 @@ describe('a spec that names a file that the plan takes as unread', () => {
 				!spec.startsWith('scripts/affected-tests/') &&
 				// Reads the configurations that name a branch: `ROOT_INPUTS` in `classify.ts`.
 				!spec.startsWith('scripts/release-lines/') &&
+				// Read `test.yml` and the workflows it calls: `ROOT_INPUTS` in `classify.ts`.
+				!spec.startsWith('scripts/ci-gate/') &&
 				// Reads the workflow whose job it holds to the report: `ROOT_INPUTS` in `classify.ts`.
 				spec !== 'scripts/spec-citations/index-check.spec.ts' &&
 				// Reads `nightly.yml` for the step that writes the pnpm overrides of the sandboxes: `ROOT_INPUTS` in `classify.ts`.

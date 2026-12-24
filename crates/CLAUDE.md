@@ -1,0 +1,32 @@
+# crates/ — the Rust workspace
+
+`yarn test`, `yarn lint` and lint-staged do not touch this directory, except that `scripts/vendored-crates/vendored.spec.ts` compares `vendor/` with `vendor/upstream.lock`. The job `vendored-sources` of `.github/workflows/cargo-deny.yml` compares that file with upstream.
+
+## Verification gate
+
+Before committing a change under `crates/`, run from `crates/`:
+
+```bash
+cargo metadata --locked --format-version 1 > /dev/null
+cargo fmt --check
+cargo clippy --locked -- -D warnings
+cargo test --locked
+```
+
+- `-D warnings` is what `.github/workflows/rust.yml` runs (a pull request gets it through `test.yml`, whose `ci-ok` needs it), so a clippy warning is a CI failure. The workspace enables `clippy::pedantic` (`Cargo.toml`), so lints such as `missing_errors_doc` and `match_same_arms` apply.
+- **Keep the local toolchain current** (`rustup update stable`). Nothing in the repo pins a Rust version (`rust-version` in `vendor/Cargo.toml` is only the oldest one that the vendored crate builds with), and CI installs whatever stable is current, so clippy's lint set moves even when no code changes — a stale local toolchain reports clean on exactly the code CI rejects. When CI names a lint that does not reproduce locally, compare `rustc --version` before looking for anything subtler.
+- `cargo fmt` has no `--locked` flag, so the metadata call is what fails fast on a stale lock.
+- Dependency changes also pass `cargo-deny` in CI (`deny.toml`, `.github/workflows/cargo-deny.yml`) — licences, sources, build scripts and advisories. Adding a crate means satisfying `deny.toml`.
+
+## Supply chain
+
+The root `CLAUDE.md` names three defences for npm: the lockfile, the package manager's publish-age gate, and Renovate's `minimumReleaseAge`. For crates the picture is:
+
+- `Cargo.lock` is committed, and the cargo steps in CI run `--locked`, so a crate version changes only through a reviewed diff.
+- Renovate opens per-crate update PRs, with its 7-day `minimumReleaseAge`, for the crates that our own manifests name. Lock file maintenance is off for cargo there, for the reason given in that rule's `description` (`.github/renovate.json`).
+- The crates of Oxc are left out of that: they move together with the source in `vendor/`, by hand (module JSDoc of `scripts/vendored-crates/vendored.ts`).
+- Most crates in `Cargo.lock` are there only for Oxc and for the source in `vendor/`, and nothing updates those by itself: the preset that Renovate extends ignores `**/vendor/**`, which is also what keeps it from editing the vendored manifest. They move with Oxc, or by hand (`cargo update -p <crate>`) when the scheduled run of `cargo-deny.yml` fails for an advisory on one.
+
+## Commit scope and order
+
+Use the `crates` scope for anything here (`.commitlintrc.js`); the crates are not Lerna packages and their per-crate names collide with the JS packages.

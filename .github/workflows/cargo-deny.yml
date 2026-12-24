@@ -1,0 +1,57 @@
+name: Cargo Deny
+
+permissions:
+    contents: read
+
+# A pull request gets this workflow through `test.yml`; see the trigger comment of `rust.yml`.
+on:
+    workflow_call:
+    push:
+        branches:
+            - dev
+        paths:
+            - '.github/workflows/cargo-deny.yml'
+            - 'crates/**'
+            - 'deny.toml'
+            - 'scripts/vendored-crates/**'
+    # GitHub runs a scheduled workflow from the default branch only.
+    schedule:
+        - cron: '17 4 * * 1'
+
+jobs:
+    cargo-deny:
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                checks:
+                    - advisories
+                    - bans licenses sources
+        # advisories is time-dependent — a new RustSec entry can land
+        # without any code change here — so it reports without blocking
+        # the job. bans/licenses/sources are deterministic given the
+        # lockfile and do block. The scheduled run fails for an advisory,
+        # because a failed run is what GitHub tells somebody about.
+        continue-on-error: ${{ matrix.checks == 'advisories' && github.event_name != 'schedule' }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+              with:
+                  manifest-path: crates/Cargo.toml
+                  command: check ${{ matrix.checks }}
+
+    # `Cargo.lock` lists the crate in `crates/vendor` without a source, so cargo-deny cannot tell where it comes from.
+    vendored-sources:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 26
+
+            - name: Compare the vendored sources with the commits they were taken from
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: node --experimental-strip-types scripts/vendored-crates/cli.ts check --upstream

@@ -25,9 +25,10 @@ function git(...args: string[]) {
 function startsWithShebang(file: string) {
 	const fd = openSync(path.join(rootDir, file), 'r');
 	try {
-		const buffer = Buffer.alloc(2);
-		const length = readSync(fd, buffer, 0, 2, 0);
-		return length === 2 && buffer.toString('latin1') === '#!';
+		const buffer = Buffer.alloc(3);
+		const length = readSync(fd, buffer, 0, 3, 0);
+		// `#![` opens an attribute of a Rust file
+		return /^#!(?!\[)/.test(buffer.toString('latin1', 0, length));
 	} finally {
 		closeSync(fd);
 	}
@@ -43,7 +44,8 @@ describe('.gitattributes', () => {
 		);
 		const files = git('ls-files', '-z')
 			.split('\0')
-			.filter(file => file !== '' && !submodules.has(file))
+			// The sources of another repository are byte for byte (`-text`), and nothing runs one by its first line
+			.filter(file => file !== '' && !submodules.has(file) && !file.startsWith('crates/vendor/'))
 			.filter(file => startsWithShebang(file));
 
 		expect(files.length).toBeGreaterThan(0);
