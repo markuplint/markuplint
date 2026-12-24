@@ -31,7 +31,7 @@
 	},
 	"devDependencies": {
 		"@markuplint/test-tools": "5.11.0",
-		"@mdn/browser-compat-data": "8.1.13",
+		"@mdn/browser-compat-data": "8.1.14",
 		"@types/cli-progress": "3.11.6",
 		"cheerio": "1.2.0",
 		"cli-progress": "3.12.0",
