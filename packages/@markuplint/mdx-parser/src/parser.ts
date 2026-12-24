@@ -219,7 +219,7 @@ class MDXParser extends MarkdownAwareParser {
 
 	/**
 	 * An MDX element name starts with an ECMAScript `IdentifierStart` as a JSX one does (see
-	 * `JSXParser#isTagNameStart` in `@markuplint/jsx-parser`): keep the two in step.
+	 * `JSXLanguageParser#isTagNameStart` in `@markuplint/jsx-parser`): keep the two in step.
 	 *
 	 * @param char - The character that follows `<`
 	 * @returns Whether it starts a tag name
@@ -231,7 +231,7 @@ class MDXParser extends MarkdownAwareParser {
 	/**
 	 * An MDX component is a JSX element, so a name is a component unless it starts with a lowercase
 	 * ASCII letter or has a `-`; a `.` makes it a member expression. The rule is the one of
-	 * `@markuplint/jsx-parser` (see `JSXParser#isComponentName` there for the grounds), which this
+	 * `@markuplint/jsx-parser` (see `JSXLanguageParser#isComponentName` there for the grounds), which this
 	 * package does not depend on: keep the two in step.
 	 *
 	 * @param name - A tag name as written, case kept
