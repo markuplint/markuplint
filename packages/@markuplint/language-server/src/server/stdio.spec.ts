@@ -23,6 +23,20 @@ afterEach(() => {
 });
 
 /**
+ * Makes a workspace that has no markuplint, so that the server runs the one that it is built with. It has an empty
+ * `node_modules`: without one in the directory that it looks in or above, Bun installs a package that is not found,
+ * and the server would run the markuplint of npm.
+ *
+ * @see https://bun.com/docs/runtime/auto-install
+ */
+function makeWorkspace() {
+	const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'markuplint-language-server-stdio-')));
+	cleanups.push(() => rmSync(root, { recursive: true, force: true }));
+	mkdirSync(path.join(root, 'node_modules'));
+	return root;
+}
+
+/**
  * Splits raw stdout into LSP frames and throws on any byte that is not part of one.
  */
 function parseFrames(stdout: Buffer) {
@@ -44,8 +58,7 @@ function parseFrames(stdout: Buffer) {
 }
 
 test('--stdio answers initialize, publishes diagnostics, and writes nothing but LSP frames to stdout', async () => {
-	const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'markuplint-language-server-stdio-')));
-	cleanups.push(() => rmSync(root, { recursive: true, force: true }));
+	const root = makeWorkspace();
 	const filePath = path.join(root, 'index.html');
 	const text = '<div id="a" id="a"></div>\n';
 	writeFileSync(filePath, text);
@@ -108,8 +121,7 @@ test('--stdio answers initialize, publishes diagnostics, and writes nothing but 
 
 /** Starts the server on a document in a workspace with the files, and gives what tells how it goes on */
 async function openInWorkspace(files: Readonly<Record<string, string>>) {
-	const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'markuplint-language-server-stdio-')));
-	cleanups.push(() => rmSync(root, { recursive: true, force: true }));
+	const root = makeWorkspace();
 	for (const [name, content] of Object.entries(files)) {
 		mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
 		writeFileSync(path.join(root, name), content);
