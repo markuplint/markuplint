@@ -1,5 +1,3 @@
-{"col":1,"line":4,"message":"Illegal characters must escape in character reference","raw":"<","ruleId":"no-unescaped-char","severity":"error"}
-{"col":11,"line":4,"message":"Illegal characters must escape in character reference","raw":"<","ruleId":"no-unescaped-char","severity":"error"}
 {"col":1,"line":7,"message":"Heading levels must not be skipped","raw":"<h5>","ruleId":"no-skipped-heading-level","severity":"error"}
 {"col":2,"line":11,"message":"Heading levels must not be skipped","raw":"<h4>","ruleId":"no-skipped-heading-level","severity":"error"}
 {"col":2,"line":15,"message":"There must not be more than one visible \"main\" element in a document","raw":"<main>","ruleId":"no-duplicate-visible-main","severity":"error"}

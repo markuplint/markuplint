@@ -1,6 +1,7 @@
 {"line":1,"col":1,"raw":"<li>","categories":[]}
 {"line":2,"col":1,"raw":"<dt>","categories":[]}
 {"line":3,"col":1,"raw":"<dd>","categories":[]}
+{"line":4,"col":1,"raw":"<td>","categories":[]}
 {"line":5,"col":1,"raw":"<p>","categories":["#flow","#palpable"]}
 {"line":6,"col":1,"raw":"<h3>","categories":["#flow","#heading","#palpable"]}
 {"line":7,"col":1,"raw":"<h5>","categories":["#flow","#heading","#palpable"]}
