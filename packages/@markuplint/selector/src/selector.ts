@@ -448,6 +448,8 @@ class SelectorTarget {
 	#names: Step<SelectorResult>['names'] = null;
 	/** Each pseudo-class and what it does to an element, made when it is added (`compilePseudo`) */
 	readonly #pseudo: ({ readonly node: ReadonlyDeep<parser.Pseudo> } & CompiledPseudo)[] = [];
+	/** What it gives for each element, as far as {@link #mayKeep} allows */
+	readonly #results = new WeakMap<SelectorElement, SelectorResult>();
 	#specificity: Specificity = [0, 0, 0];
 	tag: ((ReadonlyDeep<parser.Tag> | ReadonlyDeep<parser.Universal>) & { _namespace?: string }) | null = null;
 
@@ -581,6 +583,21 @@ class SelectorTarget {
 		return result;
 	}
 
+	/**
+	 * Whether a combinator that leads here may take what was found before: every element of a long list may lead to all
+	 * those before it (`li ~ li ~ li`). It is so when something is before it, as it is matched at once otherwise, and when
+	 * nothing in it is about another thing than the tree: a pseudo-class may ask for the scope, or for what is being
+	 * computed (`:aria(has name)`).
+	 */
+	get #mayKeep(): boolean {
+		return this.#combinedFrom !== null && this.isAboutTreeOnly;
+	}
+
+	/** Whether it has no pseudo-class, nor does anything before it, and does not stand for the scope */
+	get isAboutTreeOnly(): boolean {
+		return this.#isAdded && this.#pseudo.length === 0 && (this.#combinedFrom?.target.isAboutTreeOnly ?? true);
+	}
+
 	/** The matching of an element, or of a scope that is no element, that a combinator leads to */
 	toStep(scope: SelectorNode | null, count: number, logEnabled: boolean): Step<SelectorResult> {
 		return {
@@ -591,7 +608,12 @@ class SelectorTarget {
 			namesDirectiveOf: el => this.namesDirectiveOf(el),
 			match: node => {
 				if (isElement(node)) {
-					return this.match(node, scope, count, logEnabled);
+					const kept = this.#mayKeep && !logEnabled && node.isSettled;
+					const result = (kept && this.#results.get(node)) || this.match(node, scope, count, logEnabled);
+					if (kept) {
+						this.#results.set(node, result);
+					}
+					return result;
 				}
 				// Nothing is around or before such a scope
 				return node === scope && this.isScope

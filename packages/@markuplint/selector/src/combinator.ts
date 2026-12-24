@@ -28,6 +28,7 @@ import type { RegexSelectorCombinator, RenderedWith, SelectorElement, SelectorNo
 
 import { isElement } from './is.js';
 import { getChildElements, getParentElement, getSiblingElements, getWrittenSiblingElements } from './tree.js';
+import type { Side } from './tree.js';
 
 /** What a match gives, as much as is read of it here (`SelectorResult`, `SelectorMatches`) */
 type Outcome = { readonly matched: boolean; readonly unknown?: true };
@@ -56,6 +57,11 @@ export type Reached = {
 	readonly written: boolean;
 };
 
+/**
+ * What a combinator finds.
+ *
+ * @template R - What a match gives
+ */
 export type Found<R extends Outcome> = {
 	/** The match of the element that the combinator finds, or `null` when it finds none */
 	readonly match: R | null;
@@ -101,7 +107,7 @@ export function findByCombinator<R extends Outcome>(
 		case '+':
 		case ':has(+)': {
 			const side = combinator === '+' ? 'before' : 'after';
-			return orElse(findAdjacent(getSiblingElements(el, side), el, step), () => {
+			return orElse(findAdjacent(getAdjoining(el, side), scope, step), () => {
 				const [nearest] = getWrittenSiblingElements(el, side);
 				return findWritten(nearest ? [nearest] : [], el, namesDirective, step);
 			});
@@ -415,31 +421,77 @@ function findSibling<R extends Outcome>(
 	return { match: null, unknown };
 }
 
+/** The siblings on one side of an element that may be next to it, as conditions may leave out those between */
+type Adjoining = {
+	/** The nearest first */
+	readonly siblings: readonly SelectorElement[];
+	/** Whether the last of them is there whenever the element is: one of them is next to it then */
+	readonly isAlwaysOne: boolean;
+};
+
+const adjoiningOf = {
+	before: new WeakMap<SelectorElement, Adjoining>(),
+	after: new WeakMap<SelectorElement, Adjoining>(),
+};
+
+/**
+ * They are kept for a host that says so (`SelectorNode#isSettled`): in a long list whose items are all in conditions,
+ * every item has all those before it here, and a selector asks for them from each item after them.
+ */
+function getAdjoining(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	side: Side,
+): Adjoining {
+	const kept = el.isSettled ? adjoiningOf[side].get(el) : undefined;
+	if (kept) {
+		return kept;
+	}
+	const siblings: SelectorElement[] = [];
+	let isAlwaysOne = false;
+	for (const sibling of getSiblingElements(el, side)) {
+		const together = areTogether(el, sibling);
+		if (together === 'never') {
+			continue;
+		}
+		siblings.push(sibling);
+		if (together === 'always') {
+			isAlwaysOne = true;
+			break;
+		}
+	}
+	const adjoining: Adjoining = { siblings, isAlwaysOne };
+	if (el.isSettled) {
+		adjoiningOf[side].set(el, adjoining);
+	}
+	return adjoining;
+}
+
 /**
  * The sibling next to the element. The nearest one that is there when the element is decides, but those between the two
  * that may be there as well would be in its place: all of them must match.
  */
 function findAdjacent<R extends Outcome>(
-	siblings: Iterable<SelectorElement>,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: SelectorElement,
+	{ siblings, isAlwaysOne }: Adjoining,
+	scope: SelectorNode | null,
 	step: Step<R>,
 ): Found<R> {
+	if (step.isScope && currentAnchor && currentAnchor.el === scope && (siblings.length > 1 || !isAlwaysOne)) {
+		// Only one of them can match
+		return { match: null, unknown: siblings.includes(currentAnchor.el) };
+	}
 	let some = false;
 	let every = true;
+	let last: R | null = null;
 	for (const node of siblings) {
-		const together = areTogether(el, node);
-		if (together === 'never') {
-			continue;
-		}
-		const match = matchReached({ node, written: false }, step);
-		some ||= !!match && (match.matched || isUnknown(match));
-		every &&= !!match?.matched;
-		if (together === 'always') {
-			return { match: every ? match : null, unknown: some && !every };
+		last = matchReached({ node, written: false }, step);
+		some ||= !!last && (last.matched || isUnknown(last));
+		every &&= !!last?.matched;
+		if (some && !every) {
+			return { match: null, unknown: true };
 		}
 	}
-	return { match: null, unknown: some };
+	return isAlwaysOne && every ? { match: last, unknown: false } : { match: null, unknown: some };
 }
 
 /**

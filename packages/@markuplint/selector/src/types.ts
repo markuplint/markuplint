@@ -93,6 +93,11 @@ export interface SelectorNode {
 	 * @param other - A node that is there
 	 */
 	isRenderedWith?(other: SelectorNode): RenderedWith;
+	/**
+	 * Whether what the host says of the node and of its tree stays so, so that the engine may keep what it finds of them
+	 * for the next match. Absent, or `false` for the moment, means that nothing is kept (a plain DOM changes).
+	 */
+	readonly isSettled?: boolean;
 }
 
 /**
