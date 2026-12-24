@@ -6,8 +6,8 @@ import Mocha from 'mocha';
 /**
  * Runs the specs of this directory in the extension host. VS Code calls it, and ends with a failure when it rejects.
  *
- * A run that has tested nothing is a failure: Mocha takes no test for a pass, so a job whose specs are not found would
- * be green and say nothing.
+ * A run without a test is a failure: Mocha takes it for one that passes, so a job whose specs are not found would be
+ * green and say nothing. So would one with a `.only` left in it, of the tests that it leaves out.
  *
  * It rejects instead of ending the process, because the extension host sends what Mocha prints to the log of the job
  * asynchronously, and `process.exit()` loses the report of the tests that failed.

@@ -1,9 +1,13 @@
 import assert from 'node:assert';
+import { ChildProcess } from 'node:child_process';
 
-import { suite, suiteSetup, test } from 'mocha';
+import { suite, suiteSetup, teardown, test } from 'mocha';
 import * as vscode from 'vscode';
 
 const EXTENSION_ID = 'markuplint.markuplint-vscode';
+
+/** How long a report of the server is waited for, in milliseconds. It loads markuplint for the first one. */
+const PUBLISH_TIMEOUT = 15_000;
 
 /**
  * The diagnostic's code. VS Code wraps it in { value, target } when the server sends a `codeDescription`.
@@ -36,11 +40,8 @@ async function openDuplicateId() {
 	return doc;
 }
 
-/**
- * Waits until the server has reported the duplicate attribute of the document on the line.
- */
-async function waitForDuplication(doc: vscode.TextDocument, line = 0, timeout = 15_000) {
-	const deadline = Date.now() + timeout;
+async function waitForDuplication(doc: vscode.TextDocument, line = 0) {
+	const deadline = Date.now() + PUBLISH_TIMEOUT;
 	for (;;) {
 		const diagnostics = vscode.languages.getDiagnostics(doc.uri);
 		const duplication = diagnostics.find(
@@ -58,10 +59,46 @@ async function waitForDuplication(doc: vscode.TextDocument, line = 0, timeout = 
 	}
 }
 
+/**
+ * The command shows what fails in a message and does not throw it, so that it has restarted the server is seen by what
+ * the client shows: stopping it removes the diagnostics of the old server, which are what a test would find otherwise.
+ */
+async function restartServer(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	reported: vscode.TextDocument,
+) {
+	await vscode.commands.executeCommand('markuplint.restartServer');
+	assert.deepStrictEqual(vscode.languages.getDiagnostics(reported.uri), [], 'The old server should be stopped');
+}
+
+/**
+ * The process of the language server. The client does not give it, and it is a child of the extension host, in which the
+ * tests run as well.
+ */
+function getServerProcess() {
+	const handles: unknown[] = (process as unknown as { _getActiveHandles(): unknown[] })._getActiveHandles();
+	const servers = handles.filter(
+		(handle): handle is ChildProcess =>
+			handle instanceof ChildProcess && handle.spawnargs.some(arg => arg.includes('markuplint-language-server')),
+	);
+	assert.strictEqual(servers.length, 1, 'One language server should be running');
+	return servers[0]!;
+}
+
 suite('Extension Tests', () => {
 	suiteSetup(async function () {
 		this.timeout(10_000);
 		await waitForExtension();
+	});
+
+	// VS Code gives the name of a closed untitled document to the next one, which would then have the diagnostics of the
+	// closed one until the server clears them
+	teardown(async function () {
+		this.timeout(PUBLISH_TIMEOUT);
+		await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+		while (vscode.languages.getDiagnostics().some(([, diagnostics]) => diagnostics.length > 0)) {
+			await new Promise(resolve => setTimeout(resolve, 100));
+		}
 	});
 
 	suite('Command Registration', () => {
@@ -77,39 +114,52 @@ suite('Extension Tests', () => {
 	});
 
 	suite('Restart Server Command', () => {
-		// The command catches what stopping and starting the server throws, so only what the server does afterwards tells
-		// whether it restarted.
-		test('should execute without throwing error', async function () {
+		test('the restarted server reads the open document and its edits', async function () {
 			this.timeout(60_000);
 
 			const doc = await openDuplicateId();
 			await waitForDuplication(doc);
 
-			await vscode.commands.executeCommand('markuplint.restartServer');
+			await restartServer(doc);
 
-			// Stopping the client removes its diagnostics, so these are of the new server, which reads the document that
-			// was open. The line break moves what it reports.
 			await waitForDuplication(doc);
 			const edit = new vscode.WorkspaceEdit();
 			edit.insert(doc.uri, new vscode.Position(0, 0), '\n');
 			assert.ok(await vscode.workspace.applyEdit(edit), 'The document should be edited');
 			await waitForDuplication(doc, 1);
-
-			await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
 		});
 
-		test('should work after restart', async function () {
+		test('the restarted server reads a document that is opened after it', async function () {
 			this.timeout(60_000);
 
 			const before = await openDuplicateId();
 			await waitForDuplication(before);
 
-			await vscode.commands.executeCommand('markuplint.restartServer');
+			await restartServer(before);
 
 			const after = await openDuplicateId();
 			await waitForDuplication(after);
+		});
 
-			await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+		test('a server that hangs is restarted', async function () {
+			if (process.platform === 'win32') {
+				// No signal stops a process there without ending it
+				this.skip();
+			}
+			this.timeout(60_000);
+
+			const doc = await openDuplicateId();
+			await waitForDuplication(doc);
+
+			const hung = getServerProcess();
+			hung.kill('SIGSTOP');
+			try {
+				await restartServer(doc);
+				assert.notStrictEqual(getServerProcess().pid, hung.pid, 'Another server should be running');
+				await waitForDuplication(doc);
+			} finally {
+				hung.kill('SIGKILL');
+			}
 		});
 	});
 
@@ -128,8 +178,6 @@ suite('Extension Tests', () => {
 				},
 				{ source: 'Markuplint', line: 0, character: 12 },
 			);
-
-			await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
 		});
 	});
 
