@@ -14,6 +14,8 @@
 [{"name":"attrValueDecoding","value":"jsx"}]
 [{"name":"componentAttrValueDecoding","value":"jsx"}]
 [{"name":"integrationPoints","value":"foreign-object"}]
+[{"name":"markupInCode","value":true}]
+[{"name":"textReading","value":"jsx"}]
 [{"name":"isComponentName(div)","value":false}]
 [{"name":"isComponentName(Div)","value":true}]
 [{"name":"isComponentName(_a)","value":true}]

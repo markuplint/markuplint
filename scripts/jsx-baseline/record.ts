@@ -103,6 +103,8 @@ const FLAGS = {
 	attrValueDecoding: true,
 	componentAttrValueDecoding: true,
 	integrationPoints: true,
+	markupInCode: true,
+	textReading: true,
 } as const satisfies Readonly<Record<Exclude<keyof MLParser, 'parse' | (typeof ANSWERS)[number]>, true>>;
 
 /**
