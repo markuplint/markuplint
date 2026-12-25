@@ -4,13 +4,13 @@
 
 ## Overview
 
-A CLI scaffolding tool for creating new markuplint rules. It provides both an interactive wizard and a non-interactive CLI mode that generates all the boilerplate files needed for rule development, including source files, tests, and configuration.
+A CLI that scaffolds new markuplint rules. It generates the source files, the tests, and the configuration of a rule. You can answer its questions interactively or pass everything as options.
 
 ## Usage
 
 ### Interactive mode
 
-Run without arguments to start the guided wizard:
+Run it without arguments, and it asks you the questions:
 
 ```shell
 $ npx @markuplint/create-rule
@@ -18,7 +18,7 @@ $ npx @markuplint/create-rule
 
 ### Non-interactive mode
 
-Pass CLI options to create a rule in a single command:
+Pass options to create a rule with a single command:
 
 ```shell
 # Add a rule to this project
@@ -52,72 +52,72 @@ $ npx @markuplint/create-rule -p project -n my-plugin -r no-empty-alt --json
 
 Available categories: `syntax`, `structure`, `attributes`, `references`, `forms`, `a11y`, `style`, `maintainability`, `compat`
 
-> When contributing to core (`--purpose core`), `--lang` is always TypeScript and `--test` is always enabled regardless of the options provided.
+> With `--purpose core`, the language is always TypeScript and the tests are always generated, whatever `--lang` and `--test` say.
 
 ## Modes
 
-The CLI supports three scaffolding modes depending on your goal:
+There are three modes:
 
-| Mode                   | Description                                                   | When to use                                       |
-| ---------------------- | ------------------------------------------------------------- | ------------------------------------------------- |
-| **Add to project**     | Creates a local plugin directory in your project              | Adding a custom rule to an existing project       |
-| **Publish as package** | Scaffolds a standalone npm package with `package.json`        | Distributing a rule as an installable npm package |
-| **Contribute to core** | Adds a rule to `@markuplint/rules` (only inside the monorepo) | Contributing a new built-in rule to markuplint    |
+| Mode               | Description                                                   | When to use                                       |
+| ------------------ | ------------------------------------------------------------- | ------------------------------------------------- |
+| Add to project     | Creates a local plugin directory in your project              | Adding a custom rule to an existing project       |
+| Publish as package | Scaffolds a standalone npm package with `package.json`        | Distributing a rule as an installable npm package |
+| Contribute to core | Adds a rule to `@markuplint/rules` (only inside the monorepo) | Contributing a new built-in rule to markuplint    |
 
-## Interactive Flow
+## Interactive flow
 
 The CLI asks questions in the following order:
 
-1. **Purpose** — Select one of the three modes above
-2. **Directory / plugin name** — The directory name (for project mode) or plugin name (for package mode); skipped for core mode
-3. **Rule name** — The kebab-case name of the rule (e.g., `no-empty-alt`)
-4. **Core-only questions** (contribute to core only):
+1. Purpose: one of the three modes above
+2. Directory name (project mode) or plugin name (package mode). Core mode skips this question
+3. Rule name, in kebab-case (e.g., `no-empty-alt`)
+4. Core mode only:
    - Description
    - Category (`syntax`, `structure`, `attributes`, `references`, `forms`, `a11y`, `style`, `maintainability`, `compat`)
    - Severity (`error` or `warning`)
-5. **Language** — TypeScript or JavaScript (core mode always uses TypeScript)
-6. **Tests** — Whether to generate test files (core mode always includes tests)
+5. Language: TypeScript or JavaScript (core mode always uses TypeScript)
+6. Tests: whether to generate test files (core mode always generates them)
 
-## Generated Files
+## Generated files
 
 ### Add to project
 
 ```
 <pluginName>/
-├── index.ts (or .js)               — Plugin entry point
+├── index.ts (or .js)               # Plugin entry point
 └── rules/
-    ├── <ruleName>.ts (or .js)      — Rule implementation
-    └── <ruleName>.spec.ts (or .js) — Test file (if selected)
+    ├── <ruleName>.ts (or .js)      # Rule implementation
+    └── <ruleName>.spec.ts (or .js) # Test file (if selected)
 ```
 
 ### Publish as package
 
 ```
 <cwd>/
-├── package.json                     — Package manifest with scripts
-├── tsconfig.json                    — TypeScript config (if TypeScript)
-├── README.md                        — Package README
+├── package.json                     # Package manifest with scripts
+├── tsconfig.json                    # TypeScript config (if TypeScript)
+├── README.md                        # Package README
 └── src/
-    ├── index.ts (or .js)            — Plugin entry point
+    ├── index.ts (or .js)            # Plugin entry point
     └── rules/
-        └── <ruleName>.ts (or .js)   — Rule implementation
+        └── <ruleName>.ts (or .js)   # Rule implementation
 ```
 
 ### Contribute to core
 
 ```
 packages/@markuplint/rules/src/<ruleName>/
-├── index.ts                         — Rule implementation
-├── index.spec.ts                    — Test file
-├── meta.ts                          — Rule metadata
-├── schema.json                      — Value/options JSON Schema
-├── README.md                        — English documentation
-└── README.ja.md                     — Japanese documentation
+├── index.ts                         # Rule implementation
+├── index.spec.ts                    # Test file
+├── meta.ts                          # Rule metadata
+├── schema.json                      # Value/options JSON Schema
+├── README.md                        # English documentation
+└── README.ja.md                     # Japanese documentation
 ```
 
 ## Programmatic API
 
-The scaffolding logic can be used programmatically:
+You can also create a rule from your own code:
 
 ```typescript
 import { createRuleHelper } from '@markuplint/create-rule';
