@@ -45,7 +45,7 @@ Work through each item; search for the old branch names (`v<N-2>`, `vN` where it
 Workflows and scripts:
 
 - `test.yml`: the `vN` line's own copy has `base_ref == 'vN'` conditions (full shards, Rust jobs). Now that the line is on `dev`, turn them into the default path; keep the merge queue gate (`merge_group`, `ci-ok`) on `dev`.
-- `lint.yml` and other workflows that only the `vN` line has: retarget their `branches:` to `dev` (and `vN+1`). `rust.yml` and `cargo-deny.yml` are on both lines; the jobs that only the `vN` copy of `rust.yml` has stay.
+- `lint.yml` and other workflows that only the `vN` line has: retarget their `branches:` to `dev` (and `vN+1`). `rust.yml`, `cargo-deny.yml` and `js-native.yml` are on both lines; the jobs that only the `vN` copy of `rust.yml` has stay.
 - `nightly.yml`, `spec-citation-watch.yml`, `website.yml`, `website-vrt.yml`, `test-vscode.yml`: hardcode `dev` as the stable line. They stay correct as long as `dev` is the stable line; check the Node.js / runtime matrices against the new stable's `engines`.
 - `scripts/affected-tests/`: the default `--base`.
 - `.commitlintrc.js`: `no-breaking-change-on-stable-line` tells the lines apart by `packages/@markuplint/core/package.json`; re-key it to what marks the `N+1` line before the first commit on the new `dev`.
@@ -75,5 +75,5 @@ Confirm each with the user before doing it:
 
 # 6. Verify
 
-- `yarn lint-check`, `yarn build`, `yarn test` on the new `dev`; the gates that only the old `vN` line had (the parts of `crates/CLAUDE.md` that its copy added) now run on `dev`.
+- `yarn lint-check`, `yarn build`, `yarn build:js-native`, `yarn test` on the new `dev`; the gates that only the old `vN` line had (the parts of `crates/CLAUDE.md` that its copy added) now run on `dev`.
 - After the merge: a PR into each line gets its label and the right workflows; Renovate's next run lists the three new base branches on the Dependency Dashboard and nothing for the ended line; the release reminder's dry run (`workflow_dispatch` with `dry-run`) covers the new `lts` and `stable` lines.

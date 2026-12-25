@@ -12,6 +12,7 @@ import { pnpmOverrides } from './overrides.ts';
 
 const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {
 	readonly dependencies?: Readonly<Record<string, string>>;
+	readonly optionalDependencies?: Readonly<Record<string, string>>;
 };
 
-appendFileSync('pnpm-workspace.yaml', pnpmOverrides(manifest.dependencies ?? {}));
+appendFileSync('pnpm-workspace.yaml', pnpmOverrides({ ...manifest.dependencies, ...manifest.optionalDependencies }));

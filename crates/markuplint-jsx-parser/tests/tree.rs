@@ -114,7 +114,7 @@ fn what_is_called_is_apart() {
     }
 }
 
-/// `@markuplint/jsx-parser` finds another name, other attributes or another end in each of these.
+/// There can be other tags and `>` in it: in the type arguments, the values and the comments.
 #[test]
 fn a_start_tag_is_whole() {
     for (source, name, opening, attributes) in [

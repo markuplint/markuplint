@@ -1,18 +1,21 @@
 name: Test
 
-# A pull request runs one Linux / Node.js 26 job: build, type-check, and the specs that its change
-# can affect (`scripts/affected-tests`). The merge queue (`merge_group`) runs the whole suite there,
-# in three shards. A push to `dev` only builds, to fill the caches that the pull requests restore.
+# A pull request has one Linux / Node.js 26 job: build, type-check, and the specs that its change can
+# affect (`scripts/affected-tests`). The merge queue (`merge_group`) runs the whole suite there, in
+# three shards. A push to `dev` only builds, to fill the caches that the pull requests restore.
 #
 # A change that touches what the Docker image is made from also builds the image (`docker`).
 #
 # Everything else (macOS, Windows, Node.js 24, isolated-env, Bun, Deno) is in `nightly.yml`, which
-# runs once a day on `dev` and opens an Issue when it fails. The ruleset "Merge queue" of the
-# repository (Settings, Rules) sends every merge into `dev` through the queue and requires `ci-ok`,
-# so the whole suite on Linux / Node.js 26 is what a change has to pass before it reaches `dev`. A
-# repository admin can bypass the ruleset from the page of the pull request.
+# runs once a day on `dev` and opens an Issue when it fails. Only the native code by itself runs on
+# every platform in a pull request that touches it (`js-native.yml`, below).
 #
-# The Rust gate, `rust.yml`, `cargo-deny.yml` and `rust-jsx.yml`, is part of a pull request and of the
+# The ruleset "Merge queue" of the repository (Settings, Rules) sends every merge into `dev` through
+# the queue and requires `ci-ok`, so the whole suite on Linux / Node.js 26 is what a change has to
+# pass before it reaches `dev`. A repository admin can bypass the ruleset from the page of the pull
+# request.
+#
+# The Rust gate, `rust.yml`, `cargo-deny.yml` and `js-native.yml`, is part of a pull request and of the
 # queue: the jobs below of the same names call them as reusable workflows when the change touches what they gate
 # (`changes`, which decides for each of them), and `ci-ok` needs them.
 #
@@ -118,7 +121,7 @@ jobs:
         outputs:
             rust: ${{ steps.diff.outputs.rust }}
             cargo_deny: ${{ steps.diff.outputs.cargo_deny }}
-            rust_jsx: ${{ steps.diff.outputs.rust_jsx }}
+            js_native: ${{ steps.diff.outputs.js_native }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -146,7 +149,7 @@ jobs:
                       git diff -z --name-only --no-renames "$base" HEAD | node --experimental-strip-types scripts/ci-gate/index.ts >> "$GITHUB_OUTPUT"
                   else
                       echo "Nothing to diff against ($EVENT_NAME): running all of them."
-                      printf 'rust=true\ncargo_deny=true\nrust_jsx=true\n' >> "$GITHUB_OUTPUT"
+                      printf 'rust=true\ncargo_deny=true\njs_native=true\n' >> "$GITHUB_OUTPUT"
                   fi
                   cat "$GITHUB_OUTPUT"
 
@@ -163,10 +166,13 @@ jobs:
         if: ${{ needs.changes.outputs.cargo_deny == 'true' }}
         uses: ./.github/workflows/cargo-deny.yml
 
-    rust-jsx:
+    js-native:
         needs: changes
-        if: ${{ needs.changes.outputs.rust_jsx == 'true' }}
-        uses: ./.github/workflows/rust-jsx.yml
+        if: ${{ needs.changes.outputs.js_native == 'true' }}
+        uses: ./.github/workflows/js-native.yml
+        with:
+            # The pull request has run it there, and the push to `dev` that the queue makes runs it again
+            without-macos-arm64: ${{ github.event_name == 'merge_group' }}
 
     # A pull request and the merge queue. One job does it all (restore the caches, build, check the
     # types, run the specs), so that nothing waits for a job of its own.
@@ -246,6 +252,9 @@ jobs:
             - name: Build
               run: yarn run build
 
+            - name: Build the native code
+              uses: ./.github/actions/build-js-native
+
             - name: Cache Save Nx
               if: github.event_name != 'merge_group'
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -289,9 +298,10 @@ jobs:
     # change touches what the image is made from: the `Dockerfile`, its `.dockerignore`, the root
     # `package.json` (the Yarn that Corepack installs comes from its `packageManager`), `yarn.lock`,
     # `.yarnrc.yml`, `.gitattributes` (the line breaks of the `ENTRYPOINT`), the `ENTRYPOINT`
-    # itself, this workflow, and the script that checks the image. A Renovate update of the
-    # Corepack that the `Dockerfile` installs is such a change. `nightly.yml` builds it every night. The job is
-    # skipped on a push, and a skipped job passes `ci-ok`, like the others.
+    # itself, this workflow, the script that checks the image, and what builds the native code in it.
+    # A Renovate update of the Corepack that the `Dockerfile` installs is such a change. `nightly.yml`
+    # builds it every night. The job is skipped on a push, and a skipped job passes `ci-ok`, like the
+    # others.
     docker:
         if: ${{ github.event_name != 'push' }}
         timeout-minutes: 30
@@ -316,7 +326,7 @@ jobs:
                   BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
               run: |
                   files=$(git diff --name-only "$BASE...HEAD")
-                  if grep -qE '^(Dockerfile|\.dockerignore|package\.json|yarn\.lock|\.yarnrc\.yml|\.gitattributes|packages/markuplint/bin/markuplint\.mjs|\.github/workflows/test\.yml|scripts/docker-smoke\.sh)$' <<< "$files"; then
+                  if grep -qE '^(Dockerfile|\.dockerignore|package\.json|yarn\.lock|\.yarnrc\.yml|\.gitattributes|packages/markuplint/bin/markuplint\.mjs|\.github/workflows/test\.yml|scripts/docker-smoke\.sh|scripts/js-native/.*|crates/\.cargo/config\.toml|crates/(.*/)?(Cargo\.(toml|lock)|build\.rs))$' <<< "$files"; then
                       echo 'build=true' >> "$GITHUB_OUTPUT"
                   else
                       echo 'build=false' >> "$GITHUB_OUTPUT"
@@ -398,6 +408,9 @@ jobs:
             - name: Build
               run: yarn run build
 
+            - name: Build the native code
+              uses: ./.github/actions/build-js-native
+
             - name: Cache Save Nx
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
@@ -421,7 +434,7 @@ jobs:
             - changes
             - rust
             - cargo-deny
-            - rust-jsx
+            - js-native
             - test
             - build
             - docker

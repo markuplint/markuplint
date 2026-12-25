@@ -8,6 +8,10 @@ export interface WorkspaceManifest {
 	readonly name: string;
 	readonly version: string;
 	readonly private?: boolean;
+	readonly main?: string;
+	readonly os?: readonly string[];
+	readonly cpu?: readonly string[];
+	readonly libc?: readonly string[];
 	readonly dependencies?: Readonly<Record<string, string>>;
 	readonly optionalDependencies?: Readonly<Record<string, string>>;
 	readonly devDependencies?: Readonly<Record<string, string>>;

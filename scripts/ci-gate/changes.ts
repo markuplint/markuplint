@@ -8,34 +8,24 @@
  */
 
 /**
- * The paths that start each workflow. An entry that ends with `/` is a directory (the `crates/**`
- * of a `paths:` filter), any other is a file.
+ * The paths that start each workflow, as its `paths:` has them. An entry that ends with `**` is what
+ * begins with the rest of it, any other is a file.
  */
 export const RUST_GATES = {
 	rust: [
-		'crates/',
+		'crates/**',
 		'.github/workflows/rust.yml',
 		// What `crates/markuplint-jsx-parser/tests/records.rs` reads
-		'packages/@markuplint/pretenders/test/fixtures/',
-		'scripts/jsx-baseline/fixtures/',
-		'test/fixture/jsx/',
+		'packages/@markuplint/pretenders/test/fixtures/**',
+		'scripts/jsx-baseline/fixtures/**',
+		'test/fixture/jsx/**',
 	],
-	cargo_deny: ['crates/', 'deny.toml', 'scripts/vendored-crates/', '.github/workflows/cargo-deny.yml'],
-	// It runs the specs of every package, so what they are and what they read
-	rust_jsx: [
-		'crates/',
-		'packages/',
-		'scripts/jsx-baseline/',
-		'scripts/rust-jsx/',
-		'scripts/spec-baseline/',
-		'scripts/vitest-bun-undici.ts',
-		'scripts/vitest-node-resolution.ts',
-		'test/fixture/',
-		'vitest.config.ts',
-		'vitest.rust-jsx.config.ts',
-		'package.json',
-		'yarn.lock',
-		'.github/workflows/rust-jsx.yml',
+	cargo_deny: ['crates/**', 'deny.toml', 'scripts/vendored-crates/**', '.github/workflows/cargo-deny.yml'],
+	js_native: [
+		'crates/**',
+		'packages/@markuplint/js-native**',
+		'scripts/js-native/**',
+		'.github/workflows/js-native.yml',
 	],
 } as const;
 
@@ -62,7 +52,9 @@ export function splitPaths(output: string): string[] {
 export function touchedGates(files: readonly string[]): Record<RustGate, boolean> {
 	const touches = (gate: RustGate) =>
 		files.some(file =>
-			RUST_GATES[gate].some(entry => (entry.endsWith('/') ? file.startsWith(entry) : file === entry)),
+			RUST_GATES[gate].some(entry =>
+				entry.endsWith('**') ? file.startsWith(entry.slice(0, -2)) : file === entry,
+			),
 		);
-	return { rust: touches('rust'), cargo_deny: touches('cargo_deny'), rust_jsx: touches('rust_jsx') };
+	return { rust: touches('rust'), cargo_deny: touches('cargo_deny'), js_native: touches('js_native') };
 }

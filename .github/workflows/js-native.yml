@@ -1,0 +1,251 @@
+name: Native code
+
+permissions:
+    contents: read
+
+# Builds the code of `@markuplint/js-native` for every platform that it is published for, packs the packages, and
+# installs and runs them on each of those platforms.
+#
+# `publish.yml` publishes what a run of this has built, so nothing here comes from a cache. A pull request gets it through
+# `test.yml`, as it does `rust.yml`, whose comment says why. `nightly.yml` calls it too: the images of the runners and
+# the stable release of Rust change without a commit, and a release is the wrong time to find that out.
+on:
+    workflow_call:
+        inputs:
+            # For the merge queue. GitHub has too few runners of macOS on arm64, and cancels a job that has waited 15 minutes
+            # for one (https://github.com/actions/runner-images/issues/15291): the queue would drop the pull request, and
+            # somebody has to put it back
+            without-macos-arm64:
+                description: Do not run the code on macOS on arm64
+                type: boolean
+                default: false
+    push:
+        branches:
+            - dev
+        paths:
+            - '.github/workflows/js-native.yml'
+            - 'crates/**'
+            - 'packages/@markuplint/js-native**'
+            - 'scripts/js-native/**'
+
+env:
+    CARGO_INCREMENTAL: 0
+    NODE_BUILD_VERSION: 26
+    # Both images are named by a digest, as what is published is made in them and a tag can be given to another image.
+    #
+    # This one has glibc 2.28, the oldest that Node.js 24 runs on: a library needs the glibc that it was linked with, or a
+    # newer one. Only that glibc and the linker are used (Rust is that of the runner), so nothing raises the digest. Change
+    # the image when the oldest Node.js that is supported needs a newer glibc.
+    GLIBC_IMAGE: quay.io/pypa/manylinux_2_28@sha256:f5e66ad4496026051db10ac93425f00378c3062a15138fa8259d0955d3a20db4
+    # renovate: datasource=docker depName=rust
+    MUSL_IMAGE: rust:1.100.1-alpine@sha256:1906bb6dd3d6de828a5b0707f06fb35c1f1de4e79c3bceb0193df54e7caa6d32
+
+jobs:
+    build:
+        name: build (${{ matrix.package }})
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                # Those of `scripts/js-native/targets.ts`. Both for macOS are built on Intel, of which GitHub has the runners
+                include:
+                    - target: aarch64-apple-darwin
+                      package: js-native-darwin-arm64
+                      os: macos-26-intel
+                    - target: x86_64-apple-darwin
+                      package: js-native-darwin-x64
+                      os: macos-26-intel
+                    - target: aarch64-unknown-linux-gnu
+                      package: js-native-linux-arm64-gnu
+                      os: ubuntu-24.04-arm
+                    - target: aarch64-unknown-linux-musl
+                      package: js-native-linux-arm64-musl
+                      os: ubuntu-24.04-arm
+                    - target: x86_64-unknown-linux-gnu
+                      package: js-native-linux-x64-gnu
+                      os: ubuntu-latest
+                    - target: x86_64-unknown-linux-musl
+                      package: js-native-linux-x64-musl
+                      os: ubuntu-latest
+                    - target: aarch64-pc-windows-msvc
+                      package: js-native-win32-arm64-msvc
+                      os: windows-11-arm
+                    - target: x86_64-pc-windows-msvc
+                      package: js-native-win32-x64-msvc
+                      os: windows-latest
+                    - target: wasm32-unknown-unknown
+                      package: js-native-wasm32
+                      os: ubuntu-latest
+        runs-on: ${{ matrix.os }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE_BUILD_VERSION }}
+
+            - name: Install Rust
+              # A commit and not a tag, for the reason given in `rust.yml`
+              uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master (2026-08-05)
+              with:
+                  toolchain: stable
+                  targets: ${{ matrix.target }}
+
+            # Those for Linux are linked in a container, and the script takes what is there (`--built`)
+            - name: Compile for glibc
+              if: endsWith(matrix.target, '-gnu')
+              env:
+                  TARGET: ${{ matrix.target }}
+              run: |
+                  docker run --rm --user "$(id -u):$(id -g)" \
+                      --volume "$HOME/.cargo:$HOME/.cargo" --volume "$HOME/.rustup:$HOME/.rustup" --volume "$PWD:$PWD" \
+                      --env "CARGO_HOME=$HOME/.cargo" --env "RUSTUP_HOME=$HOME/.rustup" --env CARGO_INCREMENTAL \
+                      --workdir "$PWD/crates" "$GLIBC_IMAGE" \
+                      "$HOME/.cargo/bin/cargo" build --release --locked --package markuplint-js-bindings --target "$TARGET"
+
+            # Rust for Alpine is that of the image: the one of the runner does not run there
+            - name: Compile for musl
+              if: endsWith(matrix.target, '-musl')
+              env:
+                  TARGET: ${{ matrix.target }}
+              run: |
+                  docker run --rm --user "$(id -u):$(id -g)" \
+                      --volume "$PWD:$PWD" --env CARGO_INCREMENTAL \
+                      --workdir "$PWD/crates" "$MUSL_IMAGE" \
+                      cargo build --release --locked --package markuplint-js-bindings --target "$TARGET"
+
+            - name: Build the package
+              shell: bash
+              env:
+                  TARGET: ${{ matrix.target }}
+                  BUILT: ${{ runner.os == 'Linux' && matrix.target != 'wasm32-unknown-unknown' && '--built' || '' }}
+              run: node --experimental-strip-types scripts/js-native/index.ts --target "$TARGET" ${BUILT:+"$BUILT"}
+
+            # Its name is that of the directory of the package, by which the script finds it (`--from`)
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: ${{ matrix.package }}
+                  path: |
+                      packages/@markuplint/${{ matrix.package }}/markuplint.*
+                      packages/@markuplint/${{ matrix.package }}/THIRD-PARTY-NOTICES
+                  if-no-files-found: error
+                  retention-days: 7
+
+    pack:
+        needs: build
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE_BUILD_VERSION }}
+
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
+
+            - name: Install dependencies
+              run: yarn install --immutable
+
+            # By the steps of `publish.yml`, so that they are not run at a release for the first time
+            - name: Take the native code
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: js-native-*
+                  path: ${{ runner.temp }}/js-native
+
+            - name: Put it into the packages
+              run: yarn build:js-native --from "$RUNNER_TEMP/js-native"
+
+            - name: Run what Lerna runs before it publishes
+              run: yarn run prepublishOnly
+
+            - name: Build the loader
+              run: yarn build --scope @markuplint/js-native
+
+            - name: Pack
+              run: |
+                  mkdir "$RUNNER_TEMP/tarballs"
+                  for package in packages/@markuplint/js-native*; do
+                      (cd "$package" && npm pack --pack-destination "$RUNNER_TEMP/tarballs")
+                  done
+
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: tarballs
+                  path: ${{ runner.temp }}/tarballs/
+                  if-no-files-found: error
+                  retention-days: 7
+
+    # The packages are installed as a user has them, out of the repository, on every platform and with each release of
+    # Node.js that is supported
+    run:
+        name: run (${{ matrix.os }}, Node.js ${{ matrix.node }})
+        needs: pack
+        timeout-minutes: 15
+        strategy:
+            fail-fast: false
+            matrix:
+                os:
+                    - macos-latest
+                    - macos-26-intel
+                    - ubuntu-24.04-arm
+                    - ubuntu-latest
+                    - windows-11-arm
+                    - windows-latest
+                node: [24, 26]
+                exclude:
+                    # Excludes nothing without the input, which a push does not have
+                    - os: ${{ inputs.without-macos-arm64 && 'macos-latest' }}
+        runs-on: ${{ matrix.os }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Use Node.js ${{ matrix.node }}
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ matrix.node }}
+
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: tarballs
+                  path: ${{ runner.temp }}/tarballs
+
+            - name: Run the native code
+              shell: bash
+              run: |
+                  node scripts/js-native/install.mjs "$RUNNER_TEMP/tarballs" "$RUNNER_TEMP/native"
+                  node scripts/js-native/smoke.mjs "$RUNNER_TEMP/native"
+
+            - name: Run the module of WebAssembly
+              shell: bash
+              run: |
+                  node scripts/js-native/install.mjs "$RUNNER_TEMP/tarballs" "$RUNNER_TEMP/wasm" --wasm
+                  node scripts/js-native/smoke.mjs "$RUNNER_TEMP/wasm" --wasm
+                  node scripts/js-native/compare.mjs "$RUNNER_TEMP/native" "$RUNNER_TEMP/wasm"
+
+            # What the runner has is newer than the oldest that is supported. The image has no Node.js, and that of the runner
+            # is the one from nodejs.org, which runs there
+            - name: Run the native code with the oldest glibc
+              if: runner.os == 'Linux'
+              run: |
+                  node_directory=$(dirname "$(dirname "$(command -v node)")")
+                  docker run --rm --volume "$PWD/scripts/js-native:/scripts:ro" --volume "$RUNNER_TEMP/native:/native:ro" \
+                      --volume "$node_directory:/node:ro" "$GLIBC_IMAGE" sh -ec '
+                          ldd --version | head -n 1 | grep -F 2.28
+                          /node/bin/node /scripts/smoke.mjs /native
+                      '
+
+            - name: Run the native code with musl
+              if: runner.os == 'Linux'
+              env:
+                  IMAGE: node:${{ matrix.node }}-alpine
+              run: |
+                  docker run --rm --volume "$PWD/scripts/js-native:/scripts:ro" --volume "$RUNNER_TEMP/tarballs:/tarballs:ro" \
+                      "$IMAGE" sh -ec '
+                          node /scripts/install.mjs /tarballs /tmp/native
+                          node /scripts/smoke.mjs /tmp/native
+                      '

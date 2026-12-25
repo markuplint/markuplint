@@ -18,6 +18,9 @@ import { nodeBareSpecifierResolution } from './scripts/vitest-node-resolution.ts
  *
  * When adding a new package with path-sensitive logic, add it here
  * so it is also exercised on macOS/Windows.
+ *
+ * `js-native` and `jsx-parser` are here for another reason: they run a binary that is built
+ * for each platform.
  */
 export default defineConfig({
 	plugins: [nodeBareSpecifierResolution()],
@@ -26,6 +29,8 @@ export default defineConfig({
 			'./packages/markuplint/**/*.spec.{js,mjs,ts}',
 			'./packages/@markuplint/file-resolver/**/*.spec.{js,mjs,ts}',
 			'./packages/@markuplint/create-rule/src/**/*.spec.{js,mjs,ts}',
+			'./packages/@markuplint/js-native/src/**/*.spec.{js,mjs,ts}',
+			'./packages/@markuplint/jsx-parser/src/**/*.spec.{js,mjs,ts}',
 			'./packages/@markuplint/pretenders/**/*.spec.{js,mjs,ts}',
 			'./packages/@markuplint/textlint-plugin-markup/src/**/*.spec.{js,mjs,ts}',
 		],

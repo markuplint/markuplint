@@ -60,7 +60,9 @@ GitHub Actions:
 Parser:
     - changed-files:
           - any-glob-to-any-file:
+                - crates/markuplint-jsx-parser/src/**/*
                 - packages/@markuplint/*-parser/src/**/*
+                - packages/@markuplint/js-native/src/**/*
                 - packages/@markuplint/textlint-plugin-markup/src/**/*
 
 'Plugin API: Extends Config':

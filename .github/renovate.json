@@ -35,6 +35,14 @@
 				"# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+ARG [A-Z_]+=(?<currentValue>\\S+)",
 				"# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\s+[A-Z_]+:\\s*['\"]?(?<currentValue>[^'\"\\s]+)"
 			]
+		},
+		{
+			"description": "The github-actions manager reads the image of a job or a step, not one that a `run:` gives to `docker run`. An env entry of js-native.yml with a `# renovate: datasource=docker depName=<name>` line above it is `<image>:<tag>@<digest>`, and an update raises the tag and the digest together",
+			"customType": "regex",
+			"managerFilePatterns": ["/(^|/)\\.github/workflows/js-native\\.yml$/"],
+			"matchStrings": [
+				"# renovate: datasource=(?<datasource>docker) depName=(?<depName>\\S+)\\s+[A-Z_]+: [^\\s:@]+:(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+			]
 		}
 	],
 	"packageRules": [
@@ -85,7 +93,7 @@
 			"enabled": false
 		},
 		{
-			"description": "What only v6 has, which no dev -> v6 merge brings: its own crates, the napi package of @markuplint/core and its @napi-rs/cli, the napi job of rust.yml, lint.yml, and the Rust image and action that files shared with dev name on v6 (the Dockerfile, test.yml). A crate that dev has too is left out by a `!` pattern. When v6 adds a dependency to a file that dev also has, add its name to matchDepNames",
+			"description": "What only v6 has, which no dev -> v6 merge brings: its own crates, the napi package of @markuplint/core and its @napi-rs/cli, the napi job of rust.yml, lint.yml, and the Rust action that files shared with dev name on v6 (test.yml). A crate that dev has too is left out by a `!` pattern. When v6 adds a dependency to a file that dev also has, add its name to matchDepNames",
 			"matchBaseBranches": ["v6"],
 			"matchFileNames": [
 				"crates/**",
@@ -102,7 +110,7 @@
 		{
 			"description": "See the rule above",
 			"matchBaseBranches": ["v6"],
-			"matchDepNames": ["rust", "dtolnay/rust-toolchain"],
+			"matchDepNames": ["dtolnay/rust-toolchain"],
 			"enabled": true
 		},
 		{
@@ -114,6 +122,13 @@
 		{
 			"description": "helpers:pinGitHubActionDigestsToSemver already raises each new release of an action as a version update (`# v6` -> `# v6.1.1` with the new commit), which automerges after minimumReleaseAge. The digest update Renovate raises next to it for a floating major tag carries the same commit, but its renovate/stability-days check stays pending forever (#4233, #4389, #4400, #4583): the branch stage reads a releaseTimestamp that a digest update does not carry (https://github.com/renovatebot/renovate/issues/45236), and the open PR takes a prConcurrentLimit slot. Exempting digest updates from minimumReleaseAge instead would merge a moved tag without the cooldown",
 			"matchManagers": ["github-actions"],
+			"matchUpdateTypes": ["digest"],
+			"enabled": false
+		},
+		{
+			"description": "The digest update of the image that js-native.yml names, which is raised when its tag is built again, would wait forever for the same reason as that of the rule above. The next release of Rust brings its digest",
+			"matchManagers": ["custom.regex"],
+			"matchDatasources": ["docker"],
 			"matchUpdateTypes": ["digest"],
 			"enabled": false
 		},

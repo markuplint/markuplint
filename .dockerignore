@@ -35,6 +35,8 @@ packages/@markuplint/config-presets/preset.*.json
 **/*.log
 **/*.heapsnapshot
 **/*.vsix
+packages/@markuplint/js-native-*/markuplint.*
+packages/@markuplint/js-native-*/THIRD-PARTY-NOTICES
 vscode/out/*.js
 website/build/
 website/.docusaurus/

@@ -10,8 +10,10 @@
  *
  * A change of the rules moves it too: when `dev` gets one that has nothing to do with the move to Rust, every report that
  * it adds or takes away would be a difference, so the reference becomes the commit that has it. The records say what the
- * change is (`-u`, see `record-parse.spec.ts`), and the parser and the scanner of the new commit still have to give what
- * those of the old one gave.
+ * change is (`-u`, see `record-parse.spec.ts`).
+ *
+ * The scanner still has to give what that of the commit gives. The parser does not any more: a comparison with it shows
+ * the differences that were agreed to when the one in Rust took its place, beside any new one.
  *
  * It is made with `tar` and `env`, so not on Windows.
  *
@@ -24,7 +26,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { entryOf, ROOT } from './implementation.ts';
 
 /** The commit of the reference, on `dev`. */
-export const PINNED_COMMIT = '86d1fbc7e69e96a872317fd5d497b18f581419a8';
+export const PINNED_COMMIT = '9b36363168287a1bab56e41712fc507d93d353ce';
 
 /** The file in the checkout that says which commit was built there. */
 export const MARKER = '.jsx-baseline-commit';

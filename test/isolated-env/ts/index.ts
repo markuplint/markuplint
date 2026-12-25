@@ -18,3 +18,20 @@ void test('ts', async () => {
 
 	assert.equal(result?.violations.length, 6);
 });
+
+void test('JSX, whose parser has native code for the platform', async () => {
+	const engine = await MLEngine.fromCode('const a = <span><div>{b}</div></span>;', {
+		name: 'a.jsx',
+		locale: 'en',
+		config: {
+			parser: { '\\.jsx$': '@markuplint/jsx-parser' },
+			rules: { 'permitted-contents': true },
+		},
+	});
+	const result = await engine.exec();
+
+	assert.deepEqual(
+		result?.violations.map(({ ruleId, line, col, raw }) => ({ ruleId, line, col, raw })),
+		[{ ruleId: 'permitted-contents', line: 1, col: 17, raw: '<div>' }],
+	);
+});

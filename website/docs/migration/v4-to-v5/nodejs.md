@@ -27,6 +27,10 @@ node-version: [18, 20]
 node-version: [24]
 ```
 
+## Platforms
+
+From v5.12, `@markuplint/jsx-parser` runs native code, so it works on fewer platforms than Node.js does. The [support policy](/community/support-policy#platforms) lists them. [The FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code) says what to do on another platform, or when the code is not found.
+
 ## Polyfills
 
 Internal replacements (add the packages yourself only if your app imported them transitively from Markuplint):

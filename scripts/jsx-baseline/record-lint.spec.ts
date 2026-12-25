@@ -11,7 +11,8 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import { isCrash } from '../spec-baseline/diagnostics.ts';
-import { EXPECTED } from './inputs.ts';
+import { EXPECTED, PLAIN, snippetFile } from './inputs.ts';
+import { recordLint } from './record.ts';
 import { toText } from './recording.ts';
 import { recordsOf } from './records.ts';
 import { WORKSPACE } from './workspace.ts';
@@ -26,5 +27,23 @@ describe('what the rules report', () => {
 		);
 		expect(crashes).toStrictEqual([]);
 		await expect(toText(recordings)).toMatchFileSnapshot(join(EXPECTED, file));
+	});
+});
+
+describe('a name of a namespace', () => {
+	test.each([
+		['<svg><use xlink : href="#a"/></svg>', '<svg><use xlink:href="#a"/></svg>'],
+		['<svg><use xlink/*a*/:href/></svg>', '<svg><use xlink:href/></svg>'],
+		['<svg xml : space="&#97;"/>', '<svg xml:space="&#97;"/>'],
+		['<svg xml : space={"a"}/>', '<svg xml:space={"a"}/>'],
+	])('%s is linted as %s', async (spaced, joined) => {
+		const [found, expected] = await Promise.all(
+			[spaced, joined].map(async code => {
+				const [{ items } = { items: [] }] = await recordLint(WORKSPACE, snippetFile(code), PLAIN);
+				return items.map(({ ruleId, message }) => ({ ruleId, message }));
+			}),
+		);
+		expect(expected).not.toStrictEqual([]);
+		expect(found).toStrictEqual(expected);
 	});
 });

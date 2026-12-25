@@ -23,7 +23,7 @@ The parser hierarchy, extension points, and design rationale are documented in t
 
 - `@markuplint/<lang>-parser` — parser package. Two kinds:
   - **Template engine parsers** extend `HtmlParser` and configure only `ignoreTags`.
-  - **Full framework parsers** extend `Parser` and implement `tokenize()`, `nodeize()`, `visitAttr()`, `detectElementType()`, delegating tokenization to the framework's own parser library.
+  - **Full framework parsers** extend `Parser` and implement `tokenize()`, `nodeize()`, `visitAttr()`, `detectElementType()`, delegating tokenization to the framework's own parser library. `jsx-parser` is the exception: its parser is our own, in Rust (`crates/markuplint-jsx-parser`, on Oxc), and gives the final list of nodes, so the package has no `nodeize()` and no `visitAttr()`. A change to how JSX is read is made there (`crates/CLAUDE.md`).
 - `@markuplint/<lang>-spec` — spec package exporting an `ExtendedSpec` object (global attributes + per-element overrides).
 
 ## Rules (constraints — violations break the build or runtime contracts)

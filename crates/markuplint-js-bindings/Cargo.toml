@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 markuplint-jsx-parser = { path = "../markuplint-jsx-parser" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 napi = "3"
 napi-derive = "3"
 

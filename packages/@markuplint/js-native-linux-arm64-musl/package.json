@@ -1,0 +1,32 @@
+{
+	"name": "@markuplint/js-native-linux-arm64-musl",
+	"version": "5.11.0",
+	"description": "The native code of @markuplint/js-native for Linux on arm64 with musl.",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/markuplint/markuplint.git",
+		"directory": "packages/@markuplint/js-native-linux-arm64-musl"
+	},
+	"author": "Yusuke Hirao <yusukehirao@me.com>",
+	"license": "MIT",
+	"engines": {
+		"node": ">=24"
+	},
+	"main": "markuplint.node",
+	"files": [
+		"markuplint.node",
+		"THIRD-PARTY-NOTICES"
+	],
+	"os": [
+		"linux"
+	],
+	"cpu": [
+		"arm64"
+	],
+	"libc": [
+		"musl"
+	],
+	"publishConfig": {
+		"access": "public"
+	}
+}

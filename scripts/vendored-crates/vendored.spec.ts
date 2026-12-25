@@ -20,10 +20,10 @@ describe('crates/vendor', () => {
 	test('names a full commit for each source and has its licence', () => {
 		const { sources } = readManifest(VENDOR);
 
-		expect(sources.map(source => source.name)).toStrictEqual(['react-compiler']);
+		expect(sources.map(source => source.name)).toStrictEqual(['react-compiler', 'napi', 'oxc', 'rust']);
 		for (const { name, commit, paths } of sources) {
 			expect(commit, name).toMatch(/^[\da-f]{40}$/);
-			const licences = paths.filter(file => /(?:^|\/)LICENSE$/.test(file));
+			const licences = paths.filter(file => /(?:^|\/)LICENSE(?:-MIT)?$/.test(file));
 			expect(licences, name).not.toStrictEqual([]);
 			for (const licence of licences) {
 				expect(readFileSync(path.join(VENDOR, name, licence), 'utf8'), licence).toMatch(/Permission is hereby/);

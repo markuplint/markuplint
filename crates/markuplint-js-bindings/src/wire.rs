@@ -1,7 +1,7 @@
 //! The nodes of the MLAST as numbers, which `packages/@markuplint/jsx-parser/src/nodes.ts` reads. To make the objects from
 //! here is slower: each object and each field of one is a call of N-API.
 //!
-//! Nothing in the numbers says which form they have, so the addon and `nodes.ts` have to be of the same release.
+//! Nothing in the numbers says which form they have, so what is loaded and `nodes.ts` have to be of the same release.
 //!
 //! All numbers are of 32 bits. An offset is in UTF-16 code units, an index is that of a node in the list plus one, so that
 //! 0 is none, and a list has its length before it. A string is two offsets into the text that comes with the numbers:

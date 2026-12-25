@@ -13,6 +13,7 @@ const files: Record<string, string> = {
 	'packages/@markuplint/ml-core/src/b.spec.ts': '',
 	'packages/@markuplint/rules/src/attr-order/index.spec.ts': "import { mlRuleTest } from 'markuplint';",
 	'packages/@markuplint/rules/src/vue.spec.ts': "const vue = { parser: { '.*': '@markuplint/vue-parser' } };",
+	'packages/@markuplint/rules/src/jsx.spec.ts': "const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };",
 	'packages/@markuplint/rules/src/other.spec.ts': '',
 	// Reads the sources of its package with `fs`, so no import of any spec reaches the code it checks
 	'packages/@markuplint/rules/src/ja-locale-coverage.spec.ts': "import { glob } from '@markuplint/test-tools';",
@@ -52,6 +53,7 @@ const built = new Set([
 	'packages/@markuplint/ml-core/lib/index.js',
 	'packages/@markuplint/rules/lib/attr-order/index.js',
 	'packages/@markuplint/vue-parser/lib/index.js',
+	'packages/@markuplint/js-native/lib/load.js',
 	'packages/@markuplint/i18n/esm/index.mjs',
 	'packages/@markuplint/i18n/cjs/index.js',
 ]);
@@ -160,6 +162,9 @@ const WORKFLOW_JOB_RESULTS_SPEC = 'packages/@markuplint/test-tools/src/workflow-
 /** The spec that checks the sandboxes' manifests and the step of `nightly.yml` that writes their pnpm overrides. */
 const ISOLATED_ENV_MANIFESTS_SPEC = 'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts';
 
+/** The spec that holds what names the platforms of the native code to one list. */
+const JS_NATIVE_PACKAGES_SPEC = 'scripts/js-native/packages.spec.ts';
+
 const RELEASE_LINES_SPEC = 'scripts/release-lines/consistency.spec.ts';
 
 /** What every workflow selects: the specs that read every workflow, and the release-line check. */
@@ -175,7 +180,9 @@ describe('a file that no spec runs by itself', () => {
 	test.each<[string, string[]]>([
 		['.claude/skills/git/SKILL.md', []],
 		['.github/workflows/website.yml', EVERY_WORKFLOW],
-		['.github/workflows/nightly.yml', [ISOLATED_ENV_MANIFESTS_SPEC, ...EVERY_WORKFLOW]],
+		['.github/workflows/nightly.yml', [ISOLATED_ENV_MANIFESTS_SPEC, JS_NATIVE_PACKAGES_SPEC, ...EVERY_WORKFLOW]],
+		['.github/workflows/js-native.yml', [JS_NATIVE_PACKAGES_SPEC, ...EVERY_WORKFLOW]],
+		['.github/workflows/publish.yml', [JS_NATIVE_PACKAGES_SPEC, ...EVERY_WORKFLOW]],
 		['website/src/pages/index.tsx', []],
 		['CLAUDE.md', [RELEASE_LINES_SPEC]],
 		['.oxlintrc.json', []],
@@ -186,7 +193,7 @@ describe('a file that no spec runs by itself', () => {
 		['skills/markuplint/SKILL.md', []],
 		['vscode/src/extension.ts', []],
 		['LICENSE', []],
-		['.gitignore', []],
+		['.gitignore', [JS_NATIVE_PACKAGES_SPEC]],
 		['renovate.json5', []],
 		['packages/@markuplint/ml-core/CHANGELOG.md', []],
 		['packages/@markuplint/ml-core/README.md', []],
@@ -197,7 +204,7 @@ describe('a file that no spec runs by itself', () => {
 	});
 
 	test.each<[string, string[]]>([
-		['.github/renovate.json', [WORKFLOW_YARN_SETUP_SPEC, RELEASE_LINES_SPEC]],
+		['.github/renovate.json', [JS_NATIVE_PACKAGES_SPEC, WORKFLOW_YARN_SETUP_SPEC, RELEASE_LINES_SPEC]],
 		['.github/labeler.yml', [RELEASE_LINES_SPEC]],
 		['SECURITY.md', [RELEASE_LINES_SPEC]],
 		['website/community/support-policy.mdx', [RELEASE_LINES_SPEC]],
@@ -418,6 +425,13 @@ describe('a package that a configuration names', () => {
 	test('a parser runs the specs that name it', () => {
 		const targets = affected(modified('packages/@markuplint/vue-parser/src/index.ts'));
 		expect(targets).toContain('packages/@markuplint/rules/src/vue.spec.ts');
+		expect(targets).not.toContain('packages/@markuplint/rules/src/other.spec.ts');
+	});
+
+	test('the native code of the JSX parser runs the specs that name that parser', () => {
+		const targets = affected(modified('packages/@markuplint/js-native/src/load.ts'));
+		expect(targets).toContain('packages/@markuplint/rules/src/jsx.spec.ts');
+		expect(targets).not.toContain('packages/@markuplint/rules/src/vue.spec.ts');
 		expect(targets).not.toContain('packages/@markuplint/rules/src/other.spec.ts');
 	});
 

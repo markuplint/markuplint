@@ -8,7 +8,7 @@ import { installedWith, isInternal, readWorkspaceManifests } from './workspace-m
 /**
  * Guards the configuration of the `test/isolated-env/*` sandboxes
  * (`test/isolated-env/CLAUDE.md`): the local packages are listed once per
- * sandbox, in `dependencies`, and the `isolated-env` job of
+ * sandbox, in `dependencies` and `optionalDependencies`, and the `isolated-env` job of
  * `.github/workflows/nightly.yml` writes the pnpm `overrides`
  * (`scripts/isolated-env/overrides.ts`, which gives the reason and has its
  * own spec) and the Yarn `resolutions` from that list.
@@ -27,15 +27,14 @@ const sandboxesDir = path.join(rootDir, 'test/isolated-env');
 
 interface Manifest {
 	readonly dependencies?: Readonly<Record<string, string>>;
+	/** The packages that are for one platform. In `dependencies`, npm refuses those that are for another. */
+	readonly optionalDependencies?: Readonly<Record<string, string>>;
 	readonly pnpm?: unknown;
 	readonly resolutions?: unknown;
 	readonly overrides?: unknown;
 }
 
-const closure = installedWith(
-	'markuplint',
-	new Map(readWorkspaceManifests().map(manifest => [manifest.name, manifest])),
-);
+const manifests = new Map(readWorkspaceManifests().map(manifest => [manifest.name, manifest]));
 
 const sandboxes = readdirSync(sandboxesDir, { withFileTypes: true })
 	.filter(entry => entry.isDirectory() && existsSync(path.join(sandboxesDir, entry.name, 'package.json')))
@@ -50,6 +49,7 @@ describe('test/isolated-env sandboxes', () => {
 	describe.each(sandboxes)('%s', sandbox => {
 		const dir = path.join(sandboxesDir, sandbox);
 		const manifest = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')) as Manifest;
+		const listed = { ...manifest.dependencies, ...manifest.optionalDependencies };
 		const workspaceYamlPath = path.join(dir, 'pnpm-workspace.yaml');
 
 		test('package.json has no pnpm block (pnpm does not read it)', () => {
@@ -70,7 +70,7 @@ describe('test/isolated-env sandboxes', () => {
 		});
 
 		test('every local dependency is a file: path to a package of this repository, which CI copies verbatim into the overrides', () => {
-			const local = Object.entries(manifest.dependencies ?? {}).filter(([name]) => isInternal(name));
+			const local = Object.entries(listed).filter(([name]) => isInternal(name));
 			expect(local.length).toBeGreaterThan(0);
 			// The sandbox is copied next to the repository (`../sandbox/test/isolated-env/<name>`), so
 			// `../../../../markuplint/` is the repository root.
@@ -81,9 +81,20 @@ describe('test/isolated-env sandboxes', () => {
 			}
 		});
 
-		test('every package that installing markuplint reaches is a dependency (the overrides are made from this list)', () => {
-			const names = new Set(Object.keys(manifest.dependencies ?? {}));
-			expect([...closure].filter(name => isInternal(name) && !names.has(name))).toStrictEqual([]);
+		test('every package that installing the listed ones reaches is listed (the overrides are made from this list)', () => {
+			const reached = new Set(
+				['markuplint', ...Object.keys(listed).filter(name => isInternal(name))].flatMap(name => [
+					...installedWith(name, manifests),
+				]),
+			);
+			expect([...reached].filter(name => isInternal(name) && !Object.hasOwn(listed, name))).toStrictEqual([]);
+		});
+
+		test('a package for one platform is an optional dependency, and no other is', () => {
+			const forOnePlatform = [...manifests.values()].filter(({ os }) => os !== undefined).map(({ name }) => name);
+			expect(Object.keys(manifest.optionalDependencies ?? {}).toSorted()).toStrictEqual(
+				forOnePlatform.toSorted(),
+			);
 		});
 
 		test('a sandbox that runs esbuild (through tsx) allows its build script in pnpm-workspace.yaml', () => {
@@ -146,6 +157,6 @@ describe('test/isolated-env sandboxes', () => {
 		const step = readStep('Setup Yarn v4 for sandbox');
 		expect(step).toBeDefined();
 		expect(step).toContain("if: matrix.pm == 'yarn'");
-		expect(step).toContain('{"resolutions": .dependencies}');
+		expect(step).toContain('{"resolutions": (.dependencies + .optionalDependencies)}');
 	});
 });

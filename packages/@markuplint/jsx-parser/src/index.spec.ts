@@ -11,13 +11,13 @@ describe('parse', () => {
 	test('parse error', () => {
 		expect(() => {
 			parse('<div><sp</div>');
-		}).toThrow('Identifier expected.');
+		}).toThrow('Unexpected token `/`');
 	});
 
 	test('parse error', () => {
 		expect(() => {
 			parse('<div><span></div>');
-		}).toThrow("JSX element 'span' has no corresponding closing tag.");
+		}).toThrow("Expected corresponding JSX closing tag for 'span'.");
 	});
 
 	test('treats tag and attribute names as case-sensitive', () => {
@@ -731,10 +731,9 @@ const C = () => {
 
 	// Pins the cross-package impact of Issue #3594's default change.
 	// JSX does not allow unquoted string attribute values at the language level
-	// (typescript-estree rejects them), so the default change is behaviorally
+	// (the parser rejects them), so the default change is behaviorally
 	// inert for JSX. This test pins that fact: `/` in curly-brace expressions
-	// stays untouched because the tokenizer switches to `script` quote type
-	// before `endOfUnquotedValueChars` is consulted.
+	// stays untouched.
 	test('#3594 JSX curly-brace expressions still parse paths containing "/"', () => {
 		const doc = parse('const C = () => <img src={"/foo/bar.png"} alt="x" />;');
 		const img = doc.nodeList.find(n => n.nodeName === 'img');
@@ -888,7 +887,7 @@ const C = () => {
 		// Note: JSX's <script>{`...`}</script> path does NOT exercise parser-utils'
 		// raw-text branch in `parseCodeFragment` — the body is a JSXExpressionContainer
 		// child and never re-tokenized. The primary value of these tests is to lock in
-		// the upstream invariant "TypeScript ESTree rejects bare `<` in element body
+		// the upstream invariant "Oxc rejects bare `<` in element body
 		// before markuplint sees it", so a future upstream relaxation can't silently
 		// change observed JSX tag emissions.
 
@@ -936,7 +935,7 @@ describe('the position of a syntax error', () => {
 		['the character that is wrong', 'const = 1;', 1, 7],
 		['on another line, after a tab', 'const a = (\n\t<p>a</div>\n);', 2, 8],
 		['after a BOM, which is counted as one character', '\uFEFFconst = 1;', 1, 8],
-		// TypeScript starts a line after it, and the positions of the nodes do not
+		// ECMAScript starts a line after it, and the positions of the nodes do not
 		['after a line separator (U+2028)', 'const a = <p>\u2028{b.}</p>;', 1, 18],
 	])('%s', (_, code, line, col) => {
 		expect(() => parse(code)).toThrow(expect.objectContaining({ line, col }));
@@ -952,4 +951,14 @@ test.each([
 	const tag = nodeList.find(node => node.raw === raw);
 	expect([tag.type, tag.tagCloseChar, tag.pairNodeUuid]).toStrictEqual(['starttag', tagCloseChar, null]);
 	expect(nodeList.filter(node => node.parentNodeUuid === tag.uuid)).toStrictEqual([]);
+});
+
+test('a comment in a tag is no attribute, wherever the other comments are', () => {
+	const code = '/* a */ <div /* b="1" */ c="2" // d="3"\n e="4">{/* f */}<i /* g */ h/></div> /* i */';
+	const { nodeList } = parser.parse(code);
+	const tags = nodeList.filter(node => node.type === 'starttag');
+	expect(tags.map(tag => tag.attributes.map(attr => `${attr.raw}@${attr.offset}`))).toStrictEqual([
+		['c="2"@25', 'e="4"@41'],
+		['h@67'],
+	]);
 });
