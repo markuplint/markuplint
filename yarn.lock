@@ -2497,6 +2497,7 @@ __metadata:
   resolution: "@markuplint/rules@workspace:packages/@markuplint/rules"
   dependencies:
     "@markuplint/html-spec": "npm:5.11.0"
+    "@markuplint/i18n": "npm:5.10.0"
     "@markuplint/ml-config": "npm:5.11.0"
     "@markuplint/ml-core": "npm:5.11.0"
     "@markuplint/ml-spec": "npm:5.11.0"

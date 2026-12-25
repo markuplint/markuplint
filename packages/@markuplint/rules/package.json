@@ -32,6 +32,7 @@
 	},
 	"dependencies": {
 		"@markuplint/html-spec": "5.11.0",
+		"@markuplint/i18n": "5.10.0",
 		"@markuplint/ml-config": "5.11.0",
 		"@markuplint/ml-core": "5.11.0",
 		"@markuplint/ml-spec": "5.11.0",
