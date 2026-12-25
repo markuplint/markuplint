@@ -41,9 +41,11 @@ describe('pnpmOverrides', () => {
 	});
 
 	test.each(sandboxes)('%s: one entry per local dependency, each with the value of its dependency', sandbox => {
-		const { dependencies } = JSON.parse(readFileSync(path.join(sandboxesDir, sandbox, 'package.json'), 'utf8')) as {
-			dependencies: Record<string, string>;
+		const manifest = JSON.parse(readFileSync(path.join(sandboxesDir, sandbox, 'package.json'), 'utf8')) as {
+			readonly dependencies: Readonly<Record<string, string>>;
+			readonly optionalDependencies: Readonly<Record<string, string>>;
 		};
+		const dependencies = { ...manifest.dependencies, ...manifest.optionalDependencies };
 		const local = Object.entries(dependencies).filter(
 			([name]) => name === 'markuplint' || name.startsWith('@markuplint/'),
 		);
