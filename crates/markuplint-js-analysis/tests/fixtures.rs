@@ -1,16 +1,16 @@
 //! Runs the passes on the inputs that the React Compiler is tested with.
 //!
 //! The outputs of upstream are the code after memoization, which says nothing about the graph, so they are not taken in.
-//! What is checked is that no input breaks the graph: `for_each_function` verifies the terminals, the predecessors and
+//! What is checked is that no input breaks the graph: `Analysis::function` verifies the terminals, the predecessors and
 //! the SSA form.
 
 use std::{collections::BTreeMap, fs, path::Path, thread};
 
-use markuplint_js_analysis::{Failure, for_each_function};
+use markuplint_js_analysis::{Analysis, Failure, stack_for};
 use oxc_allocator::Allocator;
 use oxc_parser::Source;
 use oxc_semantic::SemanticBuilder;
-use oxc_span::SourceType;
+use oxc_span::{GetSpan, SourceType};
 
 const FIXTURES: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -28,25 +28,17 @@ struct Result {
 
 #[test]
 fn no_input_breaks_the_graph() {
-    // Some inputs are nested deeper than the 2 MiB stack of a test thread allows, as upstream says of its own test
-    let result = thread::Builder::new()
-        .stack_size(16 * 1024 * 1024)
-        .spawn(run)
-        .unwrap()
-        .join()
-        .unwrap();
+    let mut result = Result::default();
+    visit(Path::new(FIXTURES), &mut result);
 
-    // `--nocapture` shows what is not supported, and how often
     println!("{result:#?}");
-    // The names are upstream's: it has these inputs as known faults of its own
+    assert_eq!(result.broken, [""; 0]);
     assert_eq!(
-        result.broken,
-        [
-            "error.bug-invariant-couldnt-find-binding-for-decl.js:41",
-            "error.bug-invariant-couldnt-find-binding-for-decl.js:70",
-            "error.todo-repro-named-function-with-shadowed-local-same-name.js:0",
-            "new-mutability/error.todo-repro-named-function-with-shadowed-local-same-name.js:35",
-        ]
+        result.unsupported,
+        BTreeMap::from([
+            ("Support member expression chains longer than 500 members".to_owned(), 1),
+            ("The 'eval' function is not supported".to_owned(), 2),
+        ])
     );
     // Upstream has these inputs for what its parser and Babel's do not agree on
     assert!(
@@ -54,14 +46,9 @@ fn no_input_breaks_the_graph() {
         "{:?}",
         result.not_parsed
     );
+    // These change with the inputs of another commit of upstream. They are here to find a run that reads less than all
     assert_eq!(result.files, 2196);
-    assert_eq!((result.not_parsed.len(), result.analysed), (11, 4744));
-}
-
-fn run() -> Result {
-    let mut result = Result::default();
-    visit(Path::new(FIXTURES), &mut result);
-    result
+    assert_eq!((result.not_parsed.len(), result.analysed), (11, 5100));
 }
 
 fn visit(path: &Path, result: &mut Result) {
@@ -75,11 +62,20 @@ fn visit(path: &Path, result: &mut Result) {
     }
     let name = path.strip_prefix(FIXTURES).unwrap().display().to_string();
     let source = fs::read_to_string(path).unwrap();
+    thread::scope(|scope| {
+        thread::Builder::new()
+            .stack_size(stack_for(source.len()))
+            .spawn_scoped(scope, || analyse(name, &source, result))
+            .unwrap();
+    });
+}
+
+fn analyse(name: String, source: &str, result: &mut Result) {
     result.files += 1;
     let allocator = Allocator::default();
     // Upstream reads every input as TSX, and as a script when its first line says so
     let script = source.lines().next().is_some_and(|line| line.contains("@script"));
-    let parsed = Source::from_str(&source, SourceType::tsx().with_module(!script), &allocator).parse();
+    let parsed = Source::from_str(source, SourceType::tsx().with_module(!script), &allocator).parse();
     if !parsed.diagnostics.is_empty() {
         result.not_parsed.push(name);
         return;
@@ -88,14 +84,23 @@ fn visit(path: &Path, result: &mut Result) {
         .with_build_nodes(true)
         .build(&parsed.program)
         .semantic;
-    for_each_function(&semantic, |span, function| match function {
-        Ok(function) => {
-            function.returned();
-            result.analysed += 1;
+    let analysis = Analysis::new(&semantic);
+    let mut memory = Allocator::default();
+    for node in semantic.nodes().iter() {
+        match analysis.function(node.id(), &memory) {
+            None => {}
+            Some(Ok(function)) => {
+                function.returned();
+                result.analysed += 1;
+            }
+            Some(Err(Failure::Unsupported(diagnostics))) => {
+                *result.unsupported.entry(diagnostics[0].to_string()).or_default() += 1;
+            }
+            Some(Err(failure)) => {
+                let start = node.kind().span().start;
+                result.broken.push(format!("{name}:{start}: {failure}"));
+            }
         }
-        Err(Failure::Unsupported(diagnostics)) => {
-            *result.unsupported.entry(diagnostics[0].to_string()).or_default() += 1;
-        }
-        Err(Failure::Broken(_)) => result.broken.push(format!("{name}:{}", span.start)),
-    });
+        memory.reset();
+    }
 }

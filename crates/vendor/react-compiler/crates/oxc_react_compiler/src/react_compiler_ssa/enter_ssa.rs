@@ -80,6 +80,10 @@ fn count_definitions(func: &HirFunction<'_>, env: &Environment<'_>) -> Vec<u8> {
 // SSABuilder
 // =============================================================================
 
+/// How many blocks to look at for the values of all variables. Not upstream's: when many variables are written in many
+/// branches, each of them is looked for in each block. A large function of an application takes some thousands.
+const MAX_LOOKS: usize = 1_000_000;
+
 struct IncompletePhi {
     old_place: Place,
     new_place: Place,
@@ -129,6 +133,8 @@ struct SSABuilder<'a> {
     unknown: FxHashSet<IdentifierId>,
     pending_phis: FxHashMap<BlockId, SmallVec<[Phi<'a>; 2]>>,
     processed_functions: Vec<FunctionId>,
+    /// How many are left of [`MAX_LOOKS`].
+    looks: usize,
 }
 
 impl<'a> SSABuilder<'a> {
@@ -152,6 +158,7 @@ impl<'a> SSABuilder<'a> {
             unknown: FxHashSet::default(),
             pending_phis: FxHashMap::default(),
             processed_functions: Vec::new(),
+            looks: MAX_LOOKS,
         };
         builder.register_function(func, None);
         builder
@@ -264,15 +271,8 @@ impl<'a> SSABuilder<'a> {
     ) -> Result<Place, OxcDiagnostic> {
         let old_id = old_place.identifier;
 
-        if !self.unknown.is_empty() && self.unknown.contains(&old_id) {
-            let ident = &env.identifiers[old_id];
-            let name = match &ident.name {
-                Some(name) => format!("{}${}", name.value(), old_id.index()),
-                None => format!("${}", old_id.index()),
-            };
-            return Err(diagnostics::undefined_ssa_identifier(&name, old_place.span));
-        }
-
+        // Upstream gives up here on a variable that is used before it is defined. That use keeps the old identity, which no
+        // value has.
         let new_id = Self::make_id(old_id, env);
         let (cur_block_id, cur_idx) =
             self.current.expect("we need to be in a block to access state!");
@@ -338,6 +338,11 @@ impl<'a> SSABuilder<'a> {
     ) -> IdentifierId {
         let old_id = old_place.identifier;
 
+        // Not upstream's: a variable without a definition, as one of `StoreContext` is, has no version to look for
+        if self.def_counts.get(old_id.index()) == Some(&0) {
+            return old_id;
+        }
+
         // Fast path 1: already defined/cached in this block's local map.
         if !self.states[start_idx].defs.is_empty()
             && let Some(&new_id) = self.states[start_idx].defs.get(&old_id)
@@ -361,6 +366,12 @@ impl<'a> SSABuilder<'a> {
         let mut cur_idx = start_idx;
 
         let resolved_id = loop {
+            // Not upstream's: any version will do, as `enter_ssa` fails then
+            if self.looks == 0 {
+                break old_id;
+            }
+            self.looks -= 1;
+
             if !self.states[cur_idx].defs.is_empty()
                 && let Some(&new_id) = self.states[cur_idx].defs.get(&old_id)
             {
@@ -554,6 +565,9 @@ pub fn enter_ssa<'a>(
     let mut builder = SSABuilder::new(func, env);
     let root_entry = func.body.entry;
     enter_ssa_impl(func, &mut builder, env, root_entry)?;
+    if builder.looks == 0 {
+        return Err(OxcDiagnostic::error("Too many variables are written in too many branches"));
+    }
 
     // Apply all pending phis to the actual blocks
     apply_pending_phis(func, env, &mut builder);

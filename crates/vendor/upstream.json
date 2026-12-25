@@ -24,11 +24,12 @@
 				"crates/oxc_react_compiler/src/react_compiler_hir/raw.rs",
 				"crates/oxc_react_compiler/src/react_compiler_hir/type_config.rs",
 				"crates/oxc_react_compiler/src/react_compiler_hir/visitors.rs",
-				"crates/oxc_react_compiler/src/react_compiler_lowering",
+				"crates/oxc_react_compiler/src/react_compiler_lowering/build_hir.rs",
+				"crates/oxc_react_compiler/src/react_compiler_lowering/hir_builder.rs",
+				"crates/oxc_react_compiler/src/react_compiler_lowering/mod.rs",
 				"crates/oxc_react_compiler/src/react_compiler_optimization/constant_propagation.rs",
 				"crates/oxc_react_compiler/src/react_compiler_optimization/merge_consecutive_blocks.rs",
 				"crates/oxc_react_compiler/src/react_compiler_optimization/mod.rs",
-				"crates/oxc_react_compiler/src/react_compiler_optimization/prune_maybe_throws.rs",
 				"crates/oxc_react_compiler/src/react_compiler_ssa/eliminate_redundant_phi.rs",
 				"crates/oxc_react_compiler/src/react_compiler_ssa/enter_ssa.rs",
 				"crates/oxc_react_compiler/src/react_compiler_ssa/mod.rs",
@@ -68,17 +69,49 @@
 			"reason": "Names the modules that are taken in, and makes those that `markuplint-js-analysis` calls public. `compile` and `lint` are gone with the passes that they run, and so are the exports of their options. The warnings about what only those passes use are off.",
 			"from": "3fb0add888ab2a5fd3c79ade556576c395a4449a"
 		},
+		"react-compiler/crates/oxc_react_compiler/src/react_compiler_hir/dominator.rs": {
+			"reason": "Reads the predecessors of a block from the last one on. From the first one, the time grows with the square of how much in a `try` can throw, as all of that leads to the `catch`.",
+			"from": "90d433e6240e6ac43f7f9e727afd593fb9b2c68b"
+		},
 		"react-compiler/crates/oxc_react_compiler/src/react_compiler_hir/environment.rs": {
 			"reason": "What makes an `Environment` is public: upstream makes one only inside of `compile` and `lint`. `UidTable` is written here, as the file that has it is not taken in.",
 			"from": "186254fa3f0a3c5eb5122f903e98b1047adaccad"
 		},
 		"react-compiler/crates/oxc_react_compiler/src/react_compiler_hir/mod.rs": {
-			"reason": "Does not name the modules that are not taken in.",
+			"reason": "Does not name the modules that are not taken in. Has a value for what is evaluated and not modelled (`Opaque`), getters and setters of an object, and the symbol of a variable of the module.",
 			"from": "34f929ec0ab01e36cf74d2e5c0f489af0428c01e"
+		},
+		"react-compiler/crates/oxc_react_compiler/src/react_compiler_hir/visitors.rs": {
+			"reason": "Handles `Opaque`.",
+			"from": "f91e9a0fa6606ef836f6e03ca7dd838e1b183168"
+		},
+		"react-compiler/crates/oxc_react_compiler/src/react_compiler_lowering/build_hir.rs": {
+			"reason": "Upstream gives up on a function that it cannot memoize, or takes a shortcut that memoization allows. Here the graph has to have all that any function can return. So everything is lowered but what the documentation of `markuplint-js-analysis` says has no result: `var`, what is used before its declaration, `this`, `super` and `arguments`, classes, getters, any `try` and `switch` (as the comparisons that it makes), `using`, `yield`, `for await`, `delete`, the parameters of a constructor that are properties too, and more. Everything is evaluated in the order of the language: a pattern item by item, the variable of a `for…of` after the test of whether there is an item, the closing of its iterator when the loop is left, and each write when the language does it, as a `catch` can see a variable before and after. What runs after some code whichever way that is left (a `finally`, such a closing, the end of a `using`) is there once for each way, up to a limit. The value of an expression with branches is read where they join: from there on, only one block has to be looked at for it. A key that is a number has the name that the language gives it. `HirFunction::context` stays empty, as `markuplint-js-analysis` finds on the graph what a function captures. What serves only the output of upstream is gone (`<fbt>`, the locations of identifiers).",
+			"from": "605ef649d0357a72b344623c84118cb9f5236548"
+		},
+		"react-compiler/crates/oxc_react_compiler/src/react_compiler_lowering/hir_builder.rs": {
+			"reason": "Knows the ways out of the code that something runs after (a `finally`, the closing of an iterator, the end of a `using`), and all labels of a loop. Does not take an enum, or what shares its name with a type, for a type. Does not decide which variables get no SSA form: `markuplint-js-analysis` does, on the graph. Does not give up on a function in unreachable code. The checks for `<fbt>`, the locations of identifiers and the lookups by name are gone.",
+			"from": "a6f2fb9f460bcb5c76ba2edb87cef61c0253f871"
+		},
+		"react-compiler/crates/oxc_react_compiler/src/react_compiler_lowering/mod.rs": {
+			"reason": "Does not name the modules that are not taken in.",
+			"from": "42e58284497cc6b2d635bc165054c438648aedea"
+		},
+		"react-compiler/crates/oxc_react_compiler/src/react_compiler_optimization/constant_propagation.rs": {
+			"reason": "Handles `Opaque`. Stops after a number of passes, which are otherwise as many as there are tests that depend on each other. Does not take 0 and -0 of two branches for one value, which upstream does. Evaluates `**` only where each engine has the same result.",
+			"from": "6a2da75e215827fc13bdc5bf65b2ace50fd13c96"
+		},
+		"react-compiler/crates/oxc_react_compiler/src/react_compiler_optimization/merge_consecutive_blocks.rs": {
+			"reason": "Removes the merged blocks together. One by one, the time grows with the square of how many there are.",
+			"from": "266c5234f3210837677eb6676b2eb41338487625"
 		},
 		"react-compiler/crates/oxc_react_compiler/src/react_compiler_optimization/mod.rs": {
 			"reason": "Does not name the modules that are not taken in.",
 			"from": "508553f14e17a63e6ef67e3570b9d1a95a3e1474"
+		},
+		"react-compiler/crates/oxc_react_compiler/src/react_compiler_ssa/enter_ssa.rs": {
+			"reason": "Goes on when a variable is used before it is defined, and leaves those alone that have no definition. Gives up on a function in which it would take too long to find the values of the variables.",
+			"from": "a4d2e4fd2e388ca15f4e0ea39930858f21fd3823"
 		},
 		"react-compiler/crates/oxc_react_compiler/src/react_compiler_ssa/mod.rs": {
 			"reason": "Does not name the modules that are not taken in.",
@@ -87,6 +120,10 @@
 		"react-compiler/crates/oxc_react_compiler/src/react_compiler_utils/mod.rs": {
 			"reason": "Does not name the modules that are not taken in.",
 			"from": "f4c347665a03442fe58c67ef81f907ef0af1efc1"
+		},
+		"react-compiler/crates/oxc_react_compiler/src/scope.rs": {
+			"reason": "Gives the symbol of a second declaration, and the declaration of the value when a type has the same name. Says which variables keep their first value, and when the `arguments` of a function are its parameters under another name.",
+			"from": "1ec4e2639f6bb9f4a61b4fd79dad3c594a62291d"
 		}
 	}
 }

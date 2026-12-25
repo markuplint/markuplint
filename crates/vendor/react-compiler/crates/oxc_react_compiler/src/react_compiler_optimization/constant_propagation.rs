@@ -89,19 +89,27 @@ pub fn constant_propagation<'a>(
     env: &mut Environment<'a>,
 ) -> Result<(), OxcDiagnostic> {
     let mut constants: Constants<'a> = FxHashMap::default();
-    constant_propagation_impl(func, env, &mut constants)
+    let mut prunings = MAX_PRUNINGS;
+    constant_propagation_impl(func, env, &mut constants, &mut prunings)
 }
+
+/// How many times to go on after branches were pruned, in the function and those in it together. Not upstream's: where the
+/// test of each `if` depends on the one before, each of them takes a pass of its own. A function of an application takes one
+/// or two. The tests that are left keep both of their branches, which is never wrong.
+const MAX_PRUNINGS: usize = 32;
 
 fn constant_propagation_impl<'a>(
     func: &mut HirFunction<'a>,
     env: &mut Environment<'a>,
     constants: &mut Constants<'a>,
+    prunings: &mut usize,
 ) -> Result<(), OxcDiagnostic> {
-    loop {
-        let have_terminals_changed = apply_constant_propagation(func, env, constants)?;
+    while *prunings > 0 {
+        let have_terminals_changed = apply_constant_propagation(func, env, constants, prunings)?;
         if !have_terminals_changed {
             break;
         }
+        *prunings = prunings.saturating_sub(1);
         /*
          * If terminals have changed then blocks may have become newly unreachable.
          * Re-run minification of the graph (incl reordering instruction ids)
@@ -143,6 +151,7 @@ fn apply_constant_propagation<'a>(
     func: &mut HirFunction<'a>,
     env: &mut Environment<'a>,
     constants: &mut Constants<'a>,
+    prunings: &mut usize,
 ) -> Result<bool, OxcDiagnostic> {
     let mut has_changes = false;
 
@@ -182,7 +191,7 @@ fn apply_constant_propagation<'a>(
                 _ => None,
             };
             if let Some(inner_func) = inner_func {
-                process_inner_function(inner_func, env, constants)?;
+                process_inner_function(inner_func, env, constants, prunings)?;
             }
 
             let result = evaluate_instruction(constants, func, env, *instr_id);
@@ -255,6 +264,12 @@ fn evaluate_phi<'a>(phi: &Phi, constants: &Constants<'a>) -> Option<Constant<'a>
                 (Constant::Primitive { value: a, .. }, Constant::Primitive { value: b, .. }) => {
                     // Use JS strict equality semantics: NaN !== NaN
                     if !js_strict_equal(a, b) {
+                        return None;
+                    }
+                    // Not upstream's: 0 and -0 are equal, but `1 / x` tells them apart
+                    if let (PrimitiveValue::Number(a), PrimitiveValue::Number(b)) = (a, b)
+                        && a.value().is_sign_negative() != b.value().is_sign_negative()
+                    {
                         return None;
                     }
                 }
@@ -649,6 +664,7 @@ fn evaluate_instruction<'a>(
         | InstructionValue::NextPropertyOf { .. }
         | InstructionValue::Debugger { .. }
         | InstructionValue::TSEnumDeclaration { .. }
+        | InstructionValue::Opaque { .. }
         | InstructionValue::FinishMemoize { .. } => None,
     }
 }
@@ -661,9 +677,10 @@ fn process_inner_function<'a>(
     func_id: FunctionId,
     env: &mut Environment<'a>,
     constants: &mut Constants<'a>,
+    prunings: &mut usize,
 ) -> Result<(), OxcDiagnostic> {
     let mut inner = replace(&mut env.functions[func_id], placeholder_function(env.allocator));
-    let result = constant_propagation_impl(&mut inner, env, constants);
+    let result = constant_propagation_impl(&mut inner, env, constants, prunings);
     env.functions[func_id] = inner;
     result
 }
@@ -750,7 +767,8 @@ fn evaluate_binary_op<'a>(
         },
         BinaryOperator::Exponential => match (lhs, rhs) {
             (PrimitiveValue::Number(l), PrimitiveValue::Number(r)) => {
-                Some(PrimitiveValue::Number(FloatValue::new(js_exponentiate(l.value(), r.value()))))
+                let result = js_exponentiate(l.value(), r.value())?;
+                Some(PrimitiveValue::Number(FloatValue::new(result)))
             }
             _ => None,
         },
@@ -832,13 +850,14 @@ fn evaluate_binary_op<'a>(
     }
 }
 
-/// ECMAScript Number::exponentiate (`**`). `f64::powf` follows IEEE 754, which
-/// returns 1 for `1 ** NaN` and `(±1) ** ±Infinity`; JavaScript returns NaN.
-fn js_exponentiate(base: f64, exponent: f64) -> f64 {
-    if base.abs() == 1.0 && !exponent.is_finite() {
-        return f64::NAN;
-    }
-    base.powf(exponent)
+/// ECMAScript Number::exponentiate (`**`). Not upstream's, which has a result for all numbers: how close it is to the real
+/// one is up to the JavaScript engine, and that of `f64::powf` to the platform. Only whole numbers are the same everywhere,
+/// up to the last one that a number has exactly.
+fn js_exponentiate(base: f64, exponent: f64) -> Option<f64> {
+    const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
+    let result = base.powf(exponent);
+    let is_whole = base.fract() == 0.0 && exponent.fract() == 0.0 && exponent >= 0.0;
+    (is_whole && result.abs() <= MAX_SAFE_INTEGER).then_some(result)
 }
 
 // =============================================================================

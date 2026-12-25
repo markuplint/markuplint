@@ -95,6 +95,7 @@ pub fn each_instruction_value_lvalue(value: &InstructionValue) -> PlaceList {
         | InstructionValue::NextPropertyOf { .. }
         | InstructionValue::Debugger { .. }
         | InstructionValue::TSEnumDeclaration { .. }
+        | InstructionValue::Opaque { .. }
         | InstructionValue::StartMemoize { .. }
         | InstructionValue::FinishMemoize { .. } => {}
     }
@@ -253,6 +254,9 @@ pub fn each_instruction_value_operand_with_functions(
             for subexpr in subexprs {
                 result.push(*subexpr);
             }
+        }
+        InstructionValue::Opaque { operands, .. } => {
+            result.extend(operands.iter().copied());
         }
         InstructionValue::Await { value: val, .. } => {
             result.push(*val);
@@ -1021,6 +1025,11 @@ pub fn for_each_instruction_value_operand_mut(
         InstructionValue::TemplateLiteral { subexprs, .. } => {
             for expr in subexprs.iter_mut() {
                 f(expr);
+            }
+        }
+        InstructionValue::Opaque { operands, .. } => {
+            for operand in operands.iter_mut() {
+                f(operand);
             }
         }
         InstructionValue::Await { value: val, .. } => {
