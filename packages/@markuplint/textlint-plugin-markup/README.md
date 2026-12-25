@@ -94,6 +94,21 @@ A rule gets the text as a reader sees it:
 - `sub` and `sup` are read with the text around them (`CO<sub>2</sub>` is `CO2`). A `sup` that refers to a note is not, and the paragraph around it stays whole: one after the end of a sentence in the same line (`文です。<sup>1</sup>`), one with nothing but a link, and one that starts with `※` or `注`. Its own text is read apart, after the paragraph.
 - A `q` has the quotation marks that a browser puts there for the `lang` around it. When no `lang` tells the language, a text with kana is taken for Japanese (`「」`), and any other for one with `“”`.
 
+### Alternative texts and descriptions
+
+The plugin also reads what an element says in words that are not its content: its accessible name, as markuplint computes it ([Accessible Name and Description Computation](https://w3c.github.io/accname/)), and its description.
+
+A name **stands in the sentence** in the place of the element, when the element is in the sentence: the `alt` of an image (in a `picture` too), and the name of a link or of an element with `role="img"` or `role="button"` that has no words of its own, and of a named `svg`. `<p>Press <img alt="Search"> to start.</p>` is one sentence, `Press Search to start.`.
+
+- A picture that says it is decoration (`alt=""`, `role="presentation"`, `aria-hidden="true"`) and shows no words is left out, and the sentence goes on. A picture that says nothing cuts the sentence in parts.
+- **A name over words that are seen** (`<a aria-label="Price of the plan">here</a>`) gives the paragraph twice: what is seen, and what the names say. A rule therefore checks it twice. A diagnostic that both give at one place is given once, and one about the whole document is not given in such a file. A rule that counts over the whole document and reports at one place counts both.
+- A name from `aria-labelledby` is read where the attribute is, and a diagnostic about those words alone is given where they are written.
+- The name of a link is the text of the link, so `prh` skips it unless its option `checkLink` says otherwise.
+
+These are **read by themselves**: a `title` that is not the name, `aria-description`, `placeholder`, the `value` of a button, the name of an element that is in no sentence (`nav`, `iframe`, `area`, a `button`) and of a block. As a text that nothing says is a paragraph, one without a sentence is read [only by the rules in `partialTextRules`](#partialtextrules), and so is a paragraph that has nothing but the name of an image.
+
+A name is not read when the markup does not tell it (`alt={label}`, a spread attribute that may give another one, `aria.name` of a `pretenders` setting), when the element cannot have one (`aria-label` on a `span`), or when it is a default of the browser (the label of a submit button without a `value`). `aria-describedby` refers to a text that is read where it is written.
+
 ### The nodes
 
 A rule gets the nodes that Markdown gives for the same text, except those for an image, a table and a `hr`. Its options therefore work as they do there:
@@ -134,7 +149,7 @@ A comment in a `<script>` or in a `<style>` is not read. The comments are there 
 
 ## What is not known to be a whole paragraph
 
-A paragraph that has an image or an expression in it is read in parts. A rule that judges a sentence or a paragraph would count a part as the whole, so **no diagnostic is given for a part, unless `partialTextRules` names the rule**. One about several texts, such as the whole document, is never given when one of them is a part.
+A paragraph that has an image without a name, or an expression in it, is read in parts. A rule that judges a sentence or a paragraph would count a part as the whole, so **no diagnostic is given for a part, unless `partialTextRules` names the rule**. One about several texts, such as the whole document, is never given when one of them is a part.
 
 ### `partialTextRules`
 
@@ -150,7 +165,7 @@ A paragraph that has an image or an expression in it is read in parts. A rule th
 
 The ids of the rules, as textlint prints them after a message, whose diagnostics are kept in a text that is only a part of a paragraph, or that is not known to be a whole one. That is every text in a paragraph, a heading, an item or a quotation with something in it that the markup does not tell, such as:
 
-- an image, a control or a custom element
+- an image without a name, a control or a custom element
 - a link whose address the code does not tell (`href={url}`, `{...props}`, a component that does not say what its `href` is)
 - an element with nothing in it (`<span id="total"></span>`, `<i class="icon"></i>`), as a script, a style sheet or an attribute can put something there
 - an element that can be hidden (`hidden`, `popover`, `x-show`)
@@ -160,6 +175,7 @@ The ids of the rules, as textlint prints them after a message, whose diagnostics
 And it is a text that nothing says is a paragraph:
 
 - in a button, a `label`, an `option`, or a `pre` that is not known to be code
+- in an attribute that is read by itself, or in a paragraph that has nothing but the name of an image
 - in a cell of a table, a caption, a `dt`, a `div` or another element that is not in [the table above](#the-nodes), when no sentence ends in it (`<td>品名</td>`). A `div` in an item or in a quotation is read as that item or quotation
 - in an element such as `span` at the root of an expression of JSX (`const label = <span>…</span>;`), as the code does not tell what it is put beside
 
@@ -203,7 +219,7 @@ A textlint before 16.2.1 does not do so. It can replace a file with its text, an
 What is read:
 
 - Only `.html`, `.jsx` and `.tsx` files are read, and there is no option for another extension.
-- An attribute (`alt`, `title`) is not read.
+- The `label` attribute of an `option` and of an `optgroup` is not read.
 - A style sheet is not read. An element is taken for what it is in HTML, whatever its `display` and its `white-space` are.
 - `excludeFiles` of markuplint has no effect. Name the files in `.textlintignore`.
 - A rule for an image, a table or a `hr` has nothing to say, as there is no node for them.
