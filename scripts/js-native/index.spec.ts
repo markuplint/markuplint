@@ -21,9 +21,9 @@ let from: string;
 
 beforeEach(() => {
 	root = mkdtempSync(path.join(tmpdir(), 'markuplint-build-js-native-'));
-	for (const file of ['package.json', 'scripts/js-native']) {
-		cpSync(path.join(REPOSITORY, file), path.join(root, file), { recursive: true });
-	}
+	cpSync(path.join(REPOSITORY, 'scripts/js-native'), path.join(root, 'scripts/js-native'), { recursive: true });
+	// Not that of the repository: Deno warns on the standard error of a workspace in it that is not here
+	writeFileSync(path.join(root, 'package.json'), JSON.stringify({ type: 'module' }));
 	from = path.join(root, 'from');
 	for (const file of builtFiles()) {
 		mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
