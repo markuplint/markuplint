@@ -105,7 +105,7 @@ A name **stands in the sentence** in the place of the element, when the element 
 - A name from `aria-labelledby` is read where the attribute is, and a diagnostic about those words alone is given where they are written.
 - The name of a link is the text of the link, so `prh` skips it unless its option `checkLink` says otherwise.
 
-These are **read by themselves**: a `title` that is not the name, `aria-description`, `placeholder`, the `value` of a button, the name of an element that is in no sentence (`nav`, `iframe`, `area`, a `button`) and of a block. As a text that nothing says is a paragraph, one without a sentence is read [only by the rules in `partialTextRules`](#partialtextrules), and so is a paragraph that has nothing but the name of an image.
+These are **read by themselves**: a `title` that is not the name, `aria-description`, `placeholder`, the `value` of a button, the `label` of an `option` and of an `optgroup` (what they show), the name of an element that is in no sentence (`nav`, `iframe`, `area`, a `button`) and of a block. As a text that nothing says is a paragraph, one without a sentence is read [only by the rules in `partialTextRules`](#partialtextrules), and so is a paragraph that has nothing but the name of an image.
 
 A name is not read when the markup does not tell it (`alt={label}`, a spread attribute that may give another one, `aria.name` of a `pretenders` setting), when the element cannot have one (`aria-label` on a `span`), or when it is a default of the browser (the label of a submit button without a `value`). `aria-describedby` refers to a text that is read where it is written.
 
@@ -219,7 +219,6 @@ A textlint before 16.2.1 does not do so. It can replace a file with its text, an
 What is read:
 
 - Only `.html`, `.jsx` and `.tsx` files are read, and there is no option for another extension.
-- The `label` attribute of an `option` and of an `optgroup` is not read.
 - A style sheet is not read. An element is taken for what it is in HTML, whatever its `display` and its `white-space` are.
 - `excludeFiles` of markuplint has no effect. Name the files in `.textlintignore`.
 - A rule for an image, a table or a `hr` has nothing to say, as there is no node for them.

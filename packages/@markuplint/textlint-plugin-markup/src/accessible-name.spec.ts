@@ -162,6 +162,18 @@ describe('a text that is read by itself', () => {
 		['the placeholder of an input', '<input placeholder="例">', [label('例')]],
 		['the words of a submit button', '<input type="submit" value="送信">', [label('送信')]],
 		['the name of a landmark', '<nav aria-label="二"><p>一</p></nav>', [whole('一'), label('二')]],
+		['the label of an option', '<select><option label="二">一</option></select>', [partial('一'), label('二')]],
+		[
+			'the label of a group',
+			'<select><optgroup label="二"><option>一</option></optgroup></select>',
+			[partial('一'), label('二')],
+		],
+		[
+			'the label of an option that has another name',
+			'<select><option label="二" aria-label="三"></option></select>',
+			[label('三'), label('二')],
+		],
+		['the label of an element that does not show it', '<video><track label="二" src="a"></video>', []],
 		['the title of a frame', '<iframe src="a" title="二"></iframe>', [label('二')]],
 		['the alternative of an area', '<map name="m"><area alt="二" href="/" coords="0,0,1,1"></map>', [label('二')]],
 		['the name of a link with blocks', '<a href="/" aria-label="二"><p>一</p></a>', [whole('一'), label('二')]],

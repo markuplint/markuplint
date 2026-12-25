@@ -51,6 +51,7 @@ const NAMING_ATTRIBUTES = [
 	'aria-label',
 	'aria-labelledby',
 	'aria-placeholder',
+	'label',
 	'placeholder',
 	'title',
 ] as const;
@@ -66,6 +67,13 @@ const PRESENTATIONAL_ROLES: ReadonlySet<string> = new Set(['none', 'presentation
  * The elements that are never rendered, so that their `title` is no tooltip: it names a style sheet or a feed.
  */
 const NEVER_RENDERED: ReadonlySet<string> = new Set(['link', 'script', 'style', 'template']);
+
+/**
+ * The elements whose `label` attribute is what they show: an option of a list, and a group of options.
+ *
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
+ */
+const SHOWS_ITS_LABEL: ReadonlySet<string> = new Set(['optgroup', 'option']);
 
 /** The `type`s of an `input` whose `value` is the words on the button. */
 const BUTTON_TYPES: ReadonlySet<string> = new Set(['button', 'reset', 'submit']);
@@ -177,6 +185,10 @@ export function readNaming(
 		asides.push(name);
 	}
 
+	// What an option shows is read whatever its name is
+	if (element.namespaceURI === HTML_NAMESPACE && SHOWS_ITS_LABEL.has(element.localName)) {
+		pushAttribute(asides, element, 'label');
+	}
 	// A title is shown as a tooltip to every reader, so it is read even where the name is another one
 	if (!(source === 'title' && (inline || asides.length > 0))) {
 		pushAttribute(asides, element, 'title');
