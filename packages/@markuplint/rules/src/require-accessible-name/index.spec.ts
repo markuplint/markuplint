@@ -2702,3 +2702,19 @@ test('[require-accessible-name-191] a figcaption whose text is code may name the
 		{ severity: 'error', line: 1, col: 9, message: 'Require accessible name', raw: '<img src="a.png" />' },
 	]);
 });
+
+test('[require-accessible-name-192] the label of an option names it', async () => {
+	const violations = async (code: string) => (await mlRuleTest(rule, code)).violations;
+	expect(
+		await violations('<select aria-label="c"><option label="Japan" value="JP"></option></select>'),
+	).toStrictEqual([]);
+	expect(await violations('<select aria-label="c"><option label=" " value="JP">JP</option></select>')).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 24,
+			message: 'Require accessible name',
+			raw: '<option label=" " value="JP">',
+		},
+	]);
+});

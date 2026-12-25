@@ -10,6 +10,8 @@
 
 条件ブロック(Svelteの`{#if}`、Alpine.jsの`<template x-if>`、Vueの`v-if`・`v-else-if`・`v-else`・`v-for`をもつ要素)のどの分岐が描画されるかはマークアップから分からないため、いずれかの分岐にあるテキスト、`legend`、`caption`は、高優先度のソースに上書きされるソースとして扱います。
 
+`label` 属性は、[HTML](https://momdo.github.io/html/form-elements.html#the-option-element)が表示するとおり `option` と `optgroup` のソースになります。`label` 属性を持つ `option` の内容は値であってソースではありません。`optgroup` の最初の子である `legend` は、この属性より優先されます。
+
 `label` がソースになるのは、その [labeled control](https://momdo.github.io/html/forms.html#labeled-control) に対してだけで、テキストがあるときだけです。`label` の中の2つ目のコントロール、`for` が別の要素を指す `label` の中のコントロール、空の `label` をもつコントロールには、このソースはありません。
 
 ユーザーエージェントが名前を与える要素(内容がフォールバックコンテンツである`install`)のテキストはソースではありません。
@@ -25,7 +27,7 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 | ------ | ------------------ | ------------------------------------------------------------- | ---------------------------------- |
 | 1      | `aria-labelledby`  | [2B](https://w3c.github.io/accname/#comp_labelledby)          | `<input aria-labelledby="ref">`    |
 | 2      | `aria-label`       | [2D](https://w3c.github.io/accname/#comp_label)               | `<input aria-label="Name">`        |
-| 3      | `<label>`          | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<label for="x">Name</label>`      |
+| 3      | `<label>`、`label` | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<label for="x">Name</label>`      |
 | 4      | `alt`              | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<img alt="Photo">`                |
 | 5      | テキストコンテンツ | [2F](https://w3c.github.io/accname/#comp_name_from_content)   | `<button>Click</button>`           |
 | 6      | `value`            | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<input type="submit" value="Go">` |

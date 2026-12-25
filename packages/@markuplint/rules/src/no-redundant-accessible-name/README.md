@@ -10,6 +10,8 @@ Whether an element is hidden is judged along the accessibility tree, and the `la
 
 Which branch of a conditional block (`{#if}` of Svelte, `<template x-if>` of Alpine.js, and the element that has `v-if`, `v-else-if`, `v-else` or `v-for` of Vue) is rendered is not known from the markup, so the text, the `legend` or the `caption` in any branch is a source that a higher-priority source overrides.
 
+The `label` attribute is a source of an `option` and of an `optgroup`, as [HTML](https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element) shows it. The content of an `option` that has one is its value and not a source, and a `legend` that is the first child of an `optgroup` overrides the attribute.
+
 A `label` is a source for its [labeled control](https://html.spec.whatwg.org/multipage/forms.html#labeled-control) only, and only when it has a text. A second control in a `label`, a control in a `label` whose `for` names another element, and a control whose `label` is empty do not have that source.
 
 The text of an element whose name the user agent gives (`install`, whose content is fallback content) is not a source.
@@ -21,18 +23,18 @@ The text of an element whose name the user agent gives (`install`, whose content
 
 The AccName algorithm resolves the accessible name in this priority order:
 
-| Priority | Source            | AccName Step                                                  | Example                            |
-| -------- | ----------------- | ------------------------------------------------------------- | ---------------------------------- |
-| 1        | `aria-labelledby` | [2B](https://w3c.github.io/accname/#comp_labelledby)          | `<input aria-labelledby="ref">`    |
-| 2        | `aria-label`      | [2D](https://w3c.github.io/accname/#comp_label)               | `<input aria-label="Name">`        |
-| 3        | `<label>`         | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<label for="x">Name</label>`      |
-| 4        | `alt`             | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<img alt="Photo">`                |
-| 5        | Text content      | [2F](https://w3c.github.io/accname/#comp_name_from_content)   | `<button>Click</button>`           |
-| 6        | `value`           | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<input type="submit" value="Go">` |
-| 7        | `<legend>`        | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<fieldset><legend>Group</legend>` |
-| 8        | `<caption>`       | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<table><caption>Title</caption>`  |
-| 9\*      | `title`           | [2I](https://w3c.github.io/accname/#comp_tooltip)             | `<input title="Hint">`             |
-| 10\*     | `placeholder`     | [2I](https://w3c.github.io/accname/#comp_tooltip)             | `<input placeholder="Hint">`       |
+| Priority | Source             | AccName Step                                                  | Example                            |
+| -------- | ------------------ | ------------------------------------------------------------- | ---------------------------------- |
+| 1        | `aria-labelledby`  | [2B](https://w3c.github.io/accname/#comp_labelledby)          | `<input aria-labelledby="ref">`    |
+| 2        | `aria-label`       | [2D](https://w3c.github.io/accname/#comp_label)               | `<input aria-label="Name">`        |
+| 3        | `<label>`, `label` | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<label for="x">Name</label>`      |
+| 4        | `alt`              | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<img alt="Photo">`                |
+| 5        | Text content       | [2F](https://w3c.github.io/accname/#comp_name_from_content)   | `<button>Click</button>`           |
+| 6        | `value`            | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<input type="submit" value="Go">` |
+| 7        | `<legend>`         | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<fieldset><legend>Group</legend>` |
+| 8        | `<caption>`        | [2E](https://w3c.github.io/accname/#comp_host_language_label) | `<table><caption>Title</caption>`  |
+| 9\*      | `title`            | [2I](https://w3c.github.io/accname/#comp_tooltip)             | `<input title="Hint">`             |
+| 10\*     | `placeholder`      | [2I](https://w3c.github.io/accname/#comp_tooltip)             | `<input placeholder="Hint">`       |
 
 \* Only checked when the corresponding option is enabled.
 

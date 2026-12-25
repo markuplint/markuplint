@@ -128,8 +128,10 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 		sources.push({ label: 'aria-label' });
 	}
 
-	// 3. label (explicit or implicit) — only for labelable elements
-	if (hasLabelWithText(el)) {
+	// 3. label (explicit or implicit) — only for labelable elements, or the `label` attribute that HTML names an
+	// `option` or an `optgroup` with
+	const hostSource = el.getHostLanguageLabelSource(ARIA_RECOMMENDED_VERSION);
+	if (hasLabelWithText(el) || hostSource === 'label-attribute') {
 		sources.push({ label: 'label' });
 	}
 
@@ -144,11 +146,9 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	// 5. content — role allows nameFromContent
 	// A branch of a conditional block is content when it is rendered, so the text of any of them counts.
 	// An element whose name the user agent gives (the `default` source of step 2E: `install`, whose content is
-	// fallback content) has no name from its content.
-	if (
-		computed.role?.accessibleNameFromContent &&
-		el.getHostLanguageLabelSource(ARIA_RECOMMENDED_VERSION) !== 'default'
-	) {
+	// fallback content) has no name from its content. Neither has an `option` with a `label`, whose content is its
+	// value and not what is shown.
+	if (computed.role?.accessibleNameFromContent && hostSource !== 'default' && hostSource !== 'label-attribute') {
 		const hasContent = hasText(textContentOfEveryBranch(el));
 		if (hasContent) {
 			sources.push({ label: 'content' });
@@ -167,6 +167,14 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	// (direct child only, in any branch of a conditional block)
 	if (matchesSpecSelector(el, 'fieldset, toolbar') && hasFirstLegendWithText(el)) {
 		sources.push({ label: 'legend' });
+	}
+
+	// The first element child `legend` of an `optgroup` names it, over its `label` attribute
+	if (el.localName === 'optgroup' && hostSource === 'legend') {
+		sources.push({ label: 'legend' });
+		if (hasText(el.getAttribute('label'))) {
+			sources.push({ label: 'label' });
+		}
 	}
 
 	// 8. caption — table (direct child only, in any branch of a conditional block)
