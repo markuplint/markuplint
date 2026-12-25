@@ -344,3 +344,45 @@ describe('`placeholder`', () => {
 		expect(nameOf(`<${localName} placeholder="Name"></${localName}>`)).toBe('');
 	});
 });
+
+/**
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-optgroup-element
+ */
+describe('the `label` of an option and of a group of options', () => {
+	const nameOf = (html: string, selector: string) => getAccname(c(html).querySelector(selector)!, specs, version);
+
+	test.each([
+		['<select><option label="Japan">JP</option></select>', 'Japan'],
+		['<select><option label="">JP</option></select>', 'JP'],
+		['<select><option>JP</option></select>', 'JP'],
+		['<select><option label=" ">JP</option></select>', ''],
+		['<select><option label=" " title="t">JP</option></select>', 't'],
+		['<select><option label="Japan" aria-label="Nippon">JP</option></select>', 'Nippon'],
+		['<datalist><option value="JP" label="Japan"></option></datalist>', 'Japan'],
+	])('names the option of %s', (html, expected) => {
+		expect(nameOf(`<div>${html}</div>`, 'option')).toBe(expected);
+	});
+
+	test.each([
+		['<select><optgroup label="Asia"><option>JP</option></optgroup></select>', 'Asia'],
+		// Outside a `select`, as the parser of these trees drops a `legend` in one
+		['<optgroup><legend>East</legend><option>JP</option></optgroup>', 'East'],
+		['<optgroup label="Asia"><legend>East</legend><option>JP</option></optgroup>', 'East'],
+		['<optgroup label="Asia"><option>JP</option><legend>East</legend></optgroup>', 'Asia'],
+		['<select><optgroup label="Asia" aria-label="Orient"><option>JP</option></optgroup></select>', 'Orient'],
+		['<select><optgroup title="t"><option>JP</option></optgroup></select>', 't'],
+	])('names the group of %s', (html, expected) => {
+		expect(nameOf(`<div>${html}</div>`, 'optgroup')).toBe(expected);
+	});
+
+	test.each([
+		['<option label="Japan">JP</option>', 'Japan'],
+		['<option label="Japan" aria-label="Nippon">JP</option>', 'Nippon'],
+		['<option label="">JP</option>', 'JP'],
+	])('a select in a label says the chosen %s as it is shown', (option, expected) => {
+		expect(nameOf(`<div><label><input type="checkbox">in <select>${option}</select></label></div>`, 'input')).toBe(
+			`in ${expected}`,
+		);
+	});
+});

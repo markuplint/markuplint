@@ -103,7 +103,6 @@
 {"col":5,"line":70,"message":"The element should not empty","raw":"<option value=\"red\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":5,"line":70,"message":"Require accessible name","raw":"<option value=\"red\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":5,"line":71,"message":"The element should not empty","raw":"<option value=\"green\" label=\"Green\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":5,"line":71,"message":"Require accessible name","raw":"<option value=\"green\" label=\"Green\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":27,"line":71,"message":"\"label\" should be before \"value\"","raw":"label","ruleId":"attr-order","severity":"warning"}
 {"col":5,"line":72,"message":"The element should not empty","raw":"<option>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":5,"line":72,"message":"Require accessible name","raw":"<option>","ruleId":"require-accessible-name","severity":"error"}

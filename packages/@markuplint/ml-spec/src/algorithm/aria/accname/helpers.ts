@@ -290,13 +290,26 @@ function getSelectedOptionText(el: AccnameElement, resolver: AccnameResolver): s
 	const selected = options.filter(opt => opt.hasAttribute('selected'));
 
 	if (selected.length > 0) {
-		return selected.map(opt => trimAsciiWhitespace(getTextContent(opt, resolver))).join(' ');
+		return selected.map(opt => getOptionText(opt, resolver)).join(' ');
 	}
 
 	// No explicit selected attr: HTML spec says first non-disabled option is selected
 	// (only for non-multiple selects, but we approximate for all)
 	const first = options.find(opt => !opt.hasAttribute('disabled'));
-	return first ? trimAsciiWhitespace(getTextContent(first, resolver)) : '';
+	return first ? getOptionText(first, resolver) : '';
+}
+
+/**
+ * The text alternative of a chosen option: `aria-label` (Step 2D), then what HTML shows for it, which is its
+ * `label` attribute when that is not empty and its text otherwise.
+ *
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
+ */
+function getOptionText(option: AccnameElement, resolver: AccnameResolver): string {
+	const ariaLabel = option.getAttribute('aria-label');
+	const label = option.getAttribute('label');
+	const text = hasText(ariaLabel) ? ariaLabel! : label || getTextContent(option, resolver);
+	return trimAsciiWhitespace(text);
 }
 
 /**
@@ -359,7 +372,7 @@ export function getTextContent(el: AccnameElement, resolver: AccnameResolver): s
  * The child elements that `el` renders. What is rendered away ({@link isRenderedAway}: a component that stands for a
  * fragment, `<template v-slot>` of Vue) is none of them, but what it holds is.
  */
-function getChildElements(el: AccnameElement, resolver: AccnameResolver): AccnameElement[] {
+export function getChildElements(el: AccnameElement, resolver: AccnameResolver): AccnameElement[] {
 	return [...getChildNodes(el, resolver)]
 		.filter((child): child is AccnameElement => child.nodeType === ELEMENT_NODE)
 		.flatMap(child => (isRenderedAway(child) ? getChildElements(child, resolver) : [child]));

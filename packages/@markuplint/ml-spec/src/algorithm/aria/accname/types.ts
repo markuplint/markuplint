@@ -157,6 +157,7 @@ export type AccnameSource =
 	| 'aria-labelledby'
 	| 'aria-label'
 	| 'label'
+	| 'label-attribute'
 	| 'alt'
 	| 'content'
 	| 'title'

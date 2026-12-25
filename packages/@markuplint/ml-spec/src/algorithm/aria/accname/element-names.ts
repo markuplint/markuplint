@@ -14,6 +14,7 @@ import { getAccessibilityParentElement } from '../../dom/tree-boundary.js';
 import { findNamingFigcaption } from './figcaption.js';
 import {
 	findChildrenByLocalName,
+	getChildElements,
 	getInputType,
 	getTextContent,
 	isSvgElement,
@@ -67,6 +68,12 @@ export function getElementSpecificName(
 		case 'fieldset':
 		case 'toolbar': {
 			return handleFieldset(el, resolver, visited, computeFn, inLabelledbyTraversal);
+		}
+		case 'option': {
+			return handleOption(el);
+		}
+		case 'optgroup': {
+			return handleOptgroup(el, resolver, visited, computeFn, inLabelledbyTraversal);
 		}
 		case 'table': {
 			return handleTable(el, resolver, visited, computeFn, inLabelledbyTraversal);
@@ -320,6 +327,46 @@ function handleFieldset(
 	}
 
 	return null;
+}
+
+/**
+ * HTML names an option by its `label` attribute when that is not empty, and otherwise by its content, which the
+ * caller reads (Step 2F). HTML-AAM does not map the attribute, so it is the host language label of Step 2E. One
+ * that is white space alone is still what is shown, so the content does not name the option.
+ *
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
+ * > If option has a label attribute whose value is not the empty string, then return that value.
+ */
+function handleOption(el: AccnameElement): AccnameResult | null {
+	const label = el.getAttribute('label');
+	if (label == null || label === '') {
+		return null;
+	}
+
+	return hasText(label) ? makeResult(label, 'label-attribute') : makeResult(el.getAttribute('title') ?? '', 'title');
+}
+
+/**
+ * HTML names a group of options by its first element child when that is a `legend`, and otherwise by its `label`
+ * attribute. HTML-AAM maps neither, so they are the host language label of Step 2E.
+ *
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-optgroup-element
+ */
+function handleOptgroup(
+	el: AccnameElement,
+	resolver: AccnameResolver,
+	visited: AccnameVisited,
+	computeFn: AccnameComputeFn,
+	inLabelledbyTraversal: boolean,
+): AccnameResult | null {
+	const [first] = getChildElements(el, resolver);
+	if (first?.localName === 'legend') {
+		const content = resolveNameFromContent(first, resolver, visited, computeFn, inLabelledbyTraversal);
+		return hasText(content) ? makeResult(content, 'legend') : null;
+	}
+
+	const label = el.getAttribute('label');
+	return label != null && hasText(label) ? makeResult(label, 'label-attribute') : null;
 }
 
 /**
