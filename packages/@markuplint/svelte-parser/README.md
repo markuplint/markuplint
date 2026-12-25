@@ -14,7 +14,7 @@ $ yarn add @markuplint/svelte-parser
 
 ## Usage
 
-Add `parser` option to your [configuration](https://markuplint.dev/configuration/#properties/parser).
+Add the `parser` option to your [configuration](https://markuplint.dev/configuration/#properties/parser).
 
 ```json
 {
