@@ -33,7 +33,7 @@
 		"@vitest/coverage-v8": "5.1.2",
 		"browser-resolve": "2.0.0",
 		"execa": "10.2.1",
-		"glob": "15.0.5",
+		"glob": "15.0.6",
 		"jsdom": "31.3.0",
 		"textlint-rule-prh": "6.1.1",
 		"type-fest": "6.0.3",
@@ -44,6 +44,6 @@
 	"optionalDependencies": {
 		"@esbuild/linux-x64": "0.28.2",
 		"@esbuild/win32-x64": "0.28.2",
-		"@rollup/rollup-linux-x64-gnu": "5.0.1"
+		"@rollup/rollup-linux-x64-gnu": "5.0.2"
 	}
 }

@@ -1954,6 +1954,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@isaacs/nonrecursive-glob-match@npm:^1.1.4":
+  version: 1.1.4
+  resolution: "@isaacs/nonrecursive-glob-match@npm:1.1.4"
+  checksum: 10c0/e8a66fa2c131a376e0709fa1cca94569383cf4569bd6c4b13f7ce67c3ee3e517e92813736096c62889f33a1521d43a6df241da51788477767dd9415dbef4d911
+  languageName: node
+  linkType: hard
+
 "@isaacs/string-locale-compare@npm:^1.1.0":
   version: 1.1.0
   resolution: "@isaacs/string-locale-compare@npm:1.1.0"
@@ -2137,7 +2144,7 @@ __metadata:
   dependencies:
     "@isaacs/brace-expansion": "npm:5.0.1"
     "@markuplint/rules": "npm:5.11.0"
-    glob: "npm:15.0.5"
+    glob: "npm:15.0.6"
     jsonc-parser: "npm:3.3.1"
     mustache: "npm:4.2.0"
   languageName: unknown
@@ -2151,7 +2158,7 @@ __metadata:
     "@markuplint/ml-core": "npm:5.11.0"
     "@types/fs-extra": "npm:11.0.4"
     fs-extra: "npm:11.4.1"
-    glob: "npm:^15.0.5"
+    glob: "npm:^15.0.6"
     prettier: "npm:^3.10.3"
     typescript: "npm:~6.0.3"
   bin:
@@ -2194,11 +2201,11 @@ __metadata:
     "@types/node": "npm:26.6.12"
     cosmiconfig: "npm:^10.0.1"
     debug: "npm:^4.4.3"
-    glob: "npm:^15.0.5"
+    glob: "npm:^15.0.6"
     ignore: "npm:^7.0.18"
     import-meta-resolve: "npm:^4.2.0"
     jsonc: "npm:^3.0.0"
-    minimatch: "npm:^11.0.13"
+    minimatch: "npm:^11.0.15"
   peerDependencies:
     "@markuplint/pretenders": ^5.4.0
   peerDependenciesMeta:
@@ -2228,7 +2235,7 @@ __metadata:
     "@types/cli-progress": "npm:3.11.6"
     cheerio: "npm:1.2.0"
     cli-progress: "npm:3.12.0"
-    glob: "npm:15.0.5"
+    glob: "npm:15.0.6"
     jsonc-parser: "npm:3.3.1"
     type-fest: "npm:6.0.3"
   languageName: unknown
@@ -2438,7 +2445,7 @@ __metadata:
     "@markuplint/test-tools": "npm:5.11.0"
     "@markuplint/vue-parser": "npm:5.11.0"
     es-module-lexer: "npm:^3.0.6"
-    glob: "npm:^15.0.5"
+    glob: "npm:^15.0.6"
     meow: "npm:^14.1.0"
     typescript: "npm:~6.0.3"
   peerDependencies:
@@ -2578,11 +2585,11 @@ __metadata:
   dependencies:
     "@esbuild/linux-x64": "npm:0.28.2"
     "@esbuild/win32-x64": "npm:0.28.2"
-    "@rollup/rollup-linux-x64-gnu": "npm:5.0.1"
+    "@rollup/rollup-linux-x64-gnu": "npm:5.0.2"
     "@vitest/coverage-v8": "npm:5.1.2"
     browser-resolve: "npm:2.0.0"
     execa: "npm:10.2.1"
-    glob: "npm:15.0.5"
+    glob: "npm:15.0.6"
     jsdom: "npm:31.3.0"
     textlint-rule-prh: "npm:6.1.1"
     type-fest: "npm:6.0.3"
@@ -4358,9 +4365,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rollup/rollup-linux-x64-gnu@npm:5.0.1":
-  version: 5.0.1
-  resolution: "@rollup/rollup-linux-x64-gnu@npm:5.0.1"
+"@rollup/rollup-linux-x64-gnu@npm:5.0.2":
+  version: 5.0.2
+  resolution: "@rollup/rollup-linux-x64-gnu@npm:5.0.2"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
@@ -8907,13 +8914,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:15.0.5, glob@npm:^15.0.5":
-  version: 15.0.5
-  resolution: "glob@npm:15.0.5"
+"glob@npm:15.0.6":
+  version: 15.0.6
+  resolution: "glob@npm:15.0.6"
   dependencies:
-    minimatch: "npm:^11.0.13"
+    minimatch: "npm:^11.0.14"
     path-scurry: "npm:^4.1.2"
-  checksum: 10c0/c9be7e7a5e4eaacd4aad4f7758978b2301e73e0470d6e8a5454cc4b7c9118f7174a7b671aa457d305bf298f9eb91f356b60bbce1ed00efce62bb74e506e9a888
+  checksum: 10c0/3b4c5a29c40cd09d42f698c666e8a4b3b4697c9809376be9dbe29e2df8fb1649a9600b2ff3ba54b51077d0543b25711bb278169663c06697e67efcb8e0659759
   languageName: node
   linkType: hard
 
@@ -8941,6 +8948,16 @@ __metadata:
     minipass: "npm:^7.1.3"
     path-scurry: "npm:^2.0.2"
   checksum: 10c0/e32f4b9029a28f2b2d3610a55758fef37aa9c7098a5ba118628a5332eddd5299c7261d09ed9812e35afac117bc5f1f528ea3a8f4df2d941e38e0bc4f169221f8
+  languageName: node
+  linkType: hard
+
+"glob@npm:^15.0.6":
+  version: 15.0.7
+  resolution: "glob@npm:15.0.7"
+  dependencies:
+    minimatch: "npm:^11.0.15"
+    path-scurry: "npm:^4.1.2"
+  checksum: 10c0/b1d708c8bc9218cbce0cf455b69a6ce23b92ac1c861c55ee4c9969a70a4be73233e26a86c7170ca8a8416ef9fbd6519ed0eab945f69d96c8486f3ff30f33d6ad
   languageName: node
   linkType: hard
 
@@ -11261,7 +11278,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.83.0"
     oxlint: "npm:1.98.0"
-    renovate: "npm:45.40.0"
+    renovate: "npm:45.40.1"
     textlint: "npm:16.1.4"
     textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
@@ -11304,7 +11321,7 @@ __metadata:
     "@vscode/test-electron": "npm:4.0.0"
     "@vscode/vsce": "npm:4.1.1"
     esbuild: "npm:0.28.2"
-    glob: "npm:15.0.5"
+    glob: "npm:15.0.6"
     mocha: "npm:12.0.3"
     typescript: "npm:6.0.3"
     vscode-languageclient: "npm:12.0.0"
@@ -12403,13 +12420,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.1, minimatch@npm:^11.0.13, minimatch@npm:^11.0.2, minimatch@npm:^11.0.8, minimatch@npm:^11.0.9, minimatch@npm:~11.0.10":
+"minimatch@npm:^11.0.1, minimatch@npm:^11.0.2, minimatch@npm:^11.0.8, minimatch@npm:^11.0.9, minimatch@npm:~11.0.10":
   version: 11.0.13
   resolution: "minimatch@npm:11.0.13"
   dependencies:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.0"
     brace-expansion: "npm:^5.0.12"
   checksum: 10c0/4f6e8c5f2a0832c24827452e30006566542ee799146badf286fb15981ba2569d215c42cf975514730b93328a13a172c24d1a6362af3ae09244899efc6edfe308
+  languageName: node
+  linkType: hard
+
+"minimatch@npm:^11.0.14, minimatch@npm:^11.0.15":
+  version: 11.0.15
+  resolution: "minimatch@npm:11.0.15"
+  dependencies:
+    "@isaacs/nonrecursive-glob-match": "npm:^1.1.4"
+    brace-expansion: "npm:^5.0.12"
+  checksum: 10c0/483b97f53905c57b547bb61057acba67beb8b5f5e57a62313448452a1b2e61aa2a380e0b0759d08e2802e4f667aa2a6f4d94e329d36fd3bf02e05964e92af4d3
   languageName: node
   linkType: hard
 
@@ -14482,9 +14509,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:45.40.0":
-  version: 45.40.0
-  resolution: "renovate@npm:45.40.0"
+"renovate@npm:45.40.1":
+  version: 45.40.1
+  resolution: "renovate@npm:45.40.1"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1176.0"
     "@aws-sdk/client-ec2": "npm:3.1176.0"
@@ -14618,7 +14645,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/72ba608a6a2af78cabf4b126873517bc74a7c63774195f9d99a85bdc059b2fbee7893d519c4a3b622b9cf16ead698cc54ea87a80ad4842f76c986d8e876a43a8
+  checksum: 10c0/b2d1202cf92c3ea3a0103c6f777c0cce3f728718f16d3a9bd6175e7713ef718d2b0b9353346cef639d0fb6ee9b04225720a812f3cafdcd100b1256f0e2f6c412
   languageName: node
   linkType: hard
 
