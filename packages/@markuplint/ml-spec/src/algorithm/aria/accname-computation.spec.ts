@@ -401,3 +401,14 @@ test.each([
 	const tree = c(`<main>${html}</main>`);
 	expect(getAccname(tree.querySelector(selector)!, specs, version)).toBe(expected);
 });
+
+/**
+ * @see https://w3c.github.io/accname/#computation-steps — step 2A
+ */
+test.each([
+	'<span style="display:none">y</span>',
+	'<span style="visibility: hidden">y</span>',
+	'<noscript>y</noscript>',
+])('what is not shown is no part of the content of a name: %s', inner => {
+	expect(getAccname(c(`<button>x${inner}</button>`), specs, version)).toBe('x');
+});

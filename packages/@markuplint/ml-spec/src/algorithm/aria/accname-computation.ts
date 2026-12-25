@@ -7,6 +7,7 @@ import { isNativeEmbeddedControl } from '../../const/index.js';
 import { memoizeAnswer } from '../../utils/answer-memo.js';
 import { getComputedRole } from './get-computed-role.js';
 import { isExposedAsPresentational } from './is-presentational.js';
+import { isHiddenByMarkup } from '../dom/is-hidden-by-markup.js';
 import { isAriaTrue } from './is-aria-true.js';
 
 /**
@@ -92,7 +93,7 @@ function createDomResolver(
 			if (isAriaTrue(target.getAttribute('aria-hidden'))) {
 				return true;
 			}
-			if (target.hasAttribute('hidden')) {
+			if (isHiddenByMarkup(target as Element)) {
 				return true;
 			}
 			// Best-effort CSS visibility check: only where the environment provides a global

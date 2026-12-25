@@ -57,6 +57,7 @@ export * from './algorithm/aria/required-state.js';
 // DOM algorithms
 export { hasElementOfUnknownId, labelledbyMayReferToUnknownId } from './algorithm/dom/has-unknown-id.js';
 export * from './algorithm/dom/tree-boundary.js';
+export { isHiddenByMarkup } from './algorithm/dom/is-hidden-by-markup.js';
 
 // HTML algorithms
 export * from './algorithm/html/get-content-model.js';
