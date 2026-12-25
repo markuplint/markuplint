@@ -313,3 +313,15 @@ test('An image that has `alt` is not named by a `figcaption`', () => {
 	const document = createTestDocument('<figure><img src="a" alt=""><figcaption>cap</figcaption></figure>');
 	expect(document.querySelector('img')!.getNamingFigcaption()).toBeNull();
 });
+
+test.each([
+	['<button>x<datalist><option>y</option></datalist></button>', 'button', 'x'],
+	['<div><label>x<input list="d"><datalist id="d"><option>y</option></datalist></label></div>', 'input', 'x'],
+	// What refers to it reads it, as it reads any hidden element
+	['<div><button aria-labelledby="d"></button><datalist id="d"><option>y</option></datalist></div>', 'button', 'y'],
+	// An option of a datalist is a suggestion that the browser shows, and it has its name when it is asked for itself
+	['<datalist><option>y</option></datalist>', 'option', 'y'],
+])('a datalist is no part of the content of a name: %s', (html, selector, expected) => {
+	const el = createTestDocument(html).querySelector(selector)!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
+});
