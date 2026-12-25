@@ -346,3 +346,29 @@ test.each([
 	const el = createTestDocument(html).querySelector(selector)!;
 	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
 });
+
+// `visibility` is inherited, and a descendant can set it back
+test.each([
+	[
+		'<button><span style="visibility:hidden"><span style="visibility:visible">x</span></span></button>',
+		'button',
+		'x',
+	],
+	[
+		'<button><span style="visibility:hidden"><b>a</b><i style="visibility:visible">x</i></span></button>',
+		'button',
+		'x',
+	],
+	[
+		'<button><span style="visibility:hidden"><img alt="a"><i style="visibility:visible">x</i></span></button>',
+		'button',
+		'x',
+	],
+	['<button><span style="backface-visibility:hidden">x</span></button>', 'button', 'x'],
+	['<div><label for="a" style="visibility:hidden"><span>y</span></label><input id="a"></div>', 'input', 'y'],
+	['<fieldset><legend style="visibility:hidden"><span>y</span></legend></fieldset>', 'fieldset', 'y'],
+	['<div><button aria-labelledby="a"></button><p id="a" style="visibility:hidden"><b>y</b></p></div>', 'button', 'y'],
+])('a name leaves out only what is not visible: %s', (html, selector, expected) => {
+	const el = createTestDocument(html).querySelector(selector)!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
+});

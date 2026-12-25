@@ -21,6 +21,7 @@ import {
 	EMBEDDED_CONTROL_ROLES,
 	isAriaTrue,
 	isHiddenByMarkup,
+	isInvisibleByStyle,
 	isExposedAsPresentational,
 	isNativeEmbeddedControl,
 } from '@markuplint/ml-spec';
@@ -332,6 +333,11 @@ function createMLCoreResolver(
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
 			const role = getComputedRole(doc.specs, target as Element, version);
 			return !!role.role?.accessibleNameFromContent;
+		},
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		hidesText(target: AccnameElement): boolean {
+			// TODO: Remove cast when isInvisibleByStyle accepts AccnameElement (#3178)
+			return isInvisibleByStyle(target as Element);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isHidden(target: AccnameElement): boolean {
