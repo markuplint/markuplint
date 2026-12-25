@@ -25,6 +25,7 @@ Use this skill when the user requests any of the following:
 - Detect the current versions of markuplint-related packages (`markuplint`, `@markuplint/*`) from `package.json` and list them
 - Locate configuration files (`.markuplintrc`, `.markuplintrc.json`, `markuplint.config.js`, etc.)
 - Confirm Node.js is **v24.0.0 or later** (v4 documented v18.18.0). Stop and have the user upgrade Node before changing packages.
+- When the project uses `@markuplint/jsx-parser`: from v5.12 it runs native code, for macOS, Windows and Linux on x64 and arm64. If Markuplint runs on any other platform, in CI for example, tell the user what `https://markuplint.dev/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code` says to install there.
 
 ### 2. Review the Migration Guide
 

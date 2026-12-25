@@ -17,7 +17,8 @@ Se aceptan comentarios en cualquier idioma. Por favor, escribe en tu lengua mate
 - Markuplint version: `x.y.z` (`npx markuplint --version`)
 - Parser lang: HTML or JSX and more...
 - Node.js version: `x.y.z` (`node --version`)
-- OS: macOS or Windows
+- OS and CPU: macOS, Windows or Linux (glibc or musl), on x64 or arm64
+- Package manager: npm, Yarn or pnpm `x.y.z`
 
 ## Describe the bug
 

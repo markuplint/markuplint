@@ -122,6 +122,24 @@ markuplint **/*.html
 markuplint "**/*.html"
 ```
 
+### JSXパーサがネイティブコードを読み込めません {#the-jsx-parser-cannot-load-its-native-code}
+
+`@markuplint/jsx-parser`はネイティブコードで動きます。ネイティブコードは`@markuplint/js-native-linux-x64-gnu`のように環境ごとのパッケージに分かれていて、パッケージマネージャが環境に合うものをオプションの依存としてインストールします。エラーには、試したパッケージとそれぞれの失敗の理由が表示されます。v5.11まではJavaScriptで書かれていたので、このパッケージはありませんでした。
+
+- **インストールされていない場合**: Markuplintを実行する環境で、オプションの依存も含めて（`npm install --omit=optional`を使わずに）インストールし直してください。別の環境の`node_modules`には入っていません。コンテナへコピーした`node_modules`や、CIのキャッシュから復元した`node_modules`がこれにあたります。DebianのイメージとAlpineのイメージも、Cライブラリが違うので別の環境です。それでも入らないときは、`package-lock.json`が、11.3.0より前のnpmによって別の環境で作られたものかもしれません（[npm/cli#4828](https://github.com/npm/cli/issues/4828)）。`package-lock.json`と`node_modules`を削除して、新しいnpmでインストールし直してください。
+- **インストールする環境と実行する環境が違う場合**: 実行する環境をパッケージマネージャに指定してください。npmでは`npm install --os=linux --cpu=x64 --libc=musl`、[pnpm](https://pnpm.io/settings#supportedarchitectures)と[Yarn](https://yarnpkg.com/configuration/yarnrc#supportedArchitectures)では設定の`supportedArchitectures`です。
+- **対応していない環境の場合**: ネイティブコードがあるのは、macOS、Windows、Linuxのx64とarm64です。Linuxではglibc 2.28以降かmuslが必要です。それ以外の環境では、WebAssembly版をインストールしてください。バージョンはエラーに表示されるもの（`@markuplint/js-native`と同じバージョン）にしてください。
+
+  ```shell npm2yarn
+  npm install -D @markuplint/js-native-wasm32@<version>
+  ```
+
+  結果はネイティブコードと同じですが、速度は遅くなります。何百段も入れ子になったコードはどちらでも`parse-error`になり、WebAssembly版のほうが少ない段数で上限に達します。`@markuplint/jsx-parser`を更新したら、このパッケージも`@markuplint/js-native`と同じバージョンに更新してください。バージョンが違うと読み込まれません。
+
+- **Denoを使っている場合**: `--allow-ffi`でネイティブコードの読み込みを許可してください。ローカルの`node_modules`ディレクトリも必要です（`deno.json`に`"nodeModulesDir": "auto"`を指定します）。[Denoがネイティブコードに対応している](https://docs.deno.com/runtime/fundamentals/node/)のは、そこにあるパッケージだけです。
+- **WebContainer（StackBlitzなど）を使っている場合**: ネイティブコードを読み込めないので、最初の実行時にWebAssembly版をpnpmでダウンロードします。失敗するときは、上の手順で`@markuplint/js-native-wasm32`をプロジェクトにインストールしてください。
+- **インストールしてもエディタのエラーが消えない場合**: 言語サーバーは、再起動するまで前の結果を使い続けます。VS Codeではコマンド**Markuplint: Restart Language Server**を実行してください。
+
 ## バグを発見しました
 
 ご利用ありがとうございます。まず、問題のある**[ルールを無効化](/docs/guides/ignoring-code#disable-by-selector)**することですぐに対処できます。部分的な問題であれば、セレクタを使って部分的に無効化し、他の箇所は保護されたまま利用を継続できます。

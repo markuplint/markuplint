@@ -236,7 +236,8 @@ test('the lines that read a result from `needs` are known', () => {
 		);
 	expect(readers).toStrictEqual([
 		"nightly.yml: if: ${{ !cancelled() && needs.prepare.result == 'success' }}",
-		"nightly.yml: if: ${{ !cancelled() && github.ref == 'refs/heads/dev' && (needs.prepare.outputs.run == 'true' || needs.prepare.result != 'success' || !contains(fromJSON('[\"success\", \"skipped\"]'), needs.docker.result)) }}",
+		"nightly.yml: if: ${{ !cancelled() && needs.prepare.result == 'success' }}",
+		"nightly.yml: if: ${{ !cancelled() && github.ref == 'refs/heads/dev' && (needs.prepare.outputs.run == 'true' || needs.prepare.result != 'success' || !contains(fromJSON('[\"success\", \"skipped\"]'), needs.docker.result) || !contains(fromJSON('[\"success\", \"skipped\"]'), needs.js-native.result)) }}",
 		"nightly.yml: RESULTS: ${{ join(needs.*.result, ' ') }}",
 		"test.yml: RESULTS: ${{ join(needs.*.result, ' ') }}",
 	]);

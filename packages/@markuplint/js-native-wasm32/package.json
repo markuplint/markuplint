@@ -1,0 +1,23 @@
+{
+	"name": "@markuplint/js-native-wasm32",
+	"version": "5.11.0",
+	"description": "The code of @markuplint/js-native in WebAssembly, for where its native code cannot be loaded.",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/markuplint/markuplint.git",
+		"directory": "packages/@markuplint/js-native-wasm32"
+	},
+	"author": "Yusuke Hirao <yusukehirao@me.com>",
+	"license": "MIT",
+	"engines": {
+		"node": ">=24"
+	},
+	"main": "markuplint.wasm",
+	"files": [
+		"markuplint.wasm",
+		"THIRD-PARTY-NOTICES"
+	],
+	"publishConfig": {
+		"access": "public"
+	}
+}

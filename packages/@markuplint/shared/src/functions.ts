@@ -174,7 +174,7 @@ const MDX_INVALID_REFERENCE: Readonly<Record<number, string>> = {
  * > If the character reference was consumed as part of an attribute, and the last character matched is not a U+003B SEMICOLON character (;), and the next input character is either a U+003D EQUALS SIGN character (=) or an ASCII alphanumeric, then, for historical reasons, flush code points consumed as a character reference and switch to the return state.
  *
  * @see https://html.spec.whatwg.org/multipage/parsing.html#named-character-reference-state
- * @see https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/typescript-estree/src/node-utils.ts#unescapeStringLiteralText
+ * @see https://react.github.io/jsx/#sec-HTMLCharacterReference
  * @see https://github.com/syntax-tree/mdast-util-mdx-jsx/blob/main/lib/index.js#exitMdxJsxTagAttributeValueLiteral
  * @see https://github.com/wooorm/parse-entities/blob/main/lib/index.js#parseEntities
  * @param raw - The value as written, without its quotes

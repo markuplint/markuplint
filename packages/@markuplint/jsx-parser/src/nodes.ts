@@ -18,22 +18,23 @@ import type {
 	MLASTToken,
 	NamespaceURI,
 } from '@markuplint/ml-ast';
+import type { JsxNodes } from '@markuplint/js-native';
 import type { Token } from '@markuplint/parser-utils';
 
-import { PositionFinder } from '@markuplint/parser-utils';
+import { NativeCodeError } from '@markuplint/js-native';
+import { ParserError, PositionFinder } from '@markuplint/parser-utils';
 
-/** The nodes of a source. */
-export interface JsxNodes {
-	readonly numbers: Uint32Array;
-	/** The names and the rendered texts, one after another. The numbers have their offsets in it. */
-	readonly text: string;
-}
-
-/** Why a source has no nodes. */
-export interface JsxSyntaxError {
-	readonly message: string;
-	readonly offset: number;
-}
+/**
+ * How many levels of nodes a source can have. An element with a text in it has two.
+ *
+ * What reads the tree after the parser (`@markuplint/ml-core` and the rules) calls itself for each level. If the stack of
+ * JavaScript runs out there, the whole run ends and no other file gets a result, as a `RangeError` is taken for a bug of
+ * markuplint (`isFatalError`). So a tree that is too deep has to be the error of its own file, here. The native code reads
+ * any depth, whereas a parser that is written in JavaScript needs no such number: its own stack runs out first.
+ *
+ * `deep-nesting.spec.ts` of `markuplint` runs the rules on a tree as deep as this.
+ */
+export const MAX_LEVELS = 700;
 
 /** What each number for the type of an element is. */
 export const ELEMENT_TYPES = ['html', 'web-component', 'authored'] as const satisfies readonly ElementType[];
@@ -79,6 +80,7 @@ type Writable<T> = { -readonly [Key in keyof T]: T[Key] };
  * @param depth - The depth of the nodes that have no parent
  * @param createToken - Makes a token with its UUID (`Parser#createToken`)
  * @returns The nodes in the order of the code
+ * @throws {ParserError} When there are more levels than {@link MAX_LEVELS}
  */
 export function toNodeList(
 	{ numbers, text }: JsxNodes,
@@ -207,6 +209,12 @@ export function toNodeList(
 		const end = read();
 		const parent = nodeList[read() - 1] as MLASTElement | MLASTPreprocessorSpecificBlock | undefined;
 		const common = { depth: depth + read(), parentNodeUuid: parent?.uuid ?? null };
+		if (common.depth >= MAX_LEVELS) {
+			throw new ParserError(
+				`The code is nested too deeply: markuplint reads ${MAX_LEVELS} levels`,
+				positions.at(start),
+			);
+		}
 		switch (kind) {
 			case END_TAG: {
 				const startTag = nodeList[read() - 1] as Writable<MLASTElement>;
@@ -299,7 +307,9 @@ export function toNodeList(
 				break;
 			}
 			default: {
-				throw new TypeError(`The addon gave a node of the kind ${kind}: it is of another release`);
+				throw new NativeCodeError(
+					`The native code gave a node of the kind ${kind}: it is of another release than @markuplint/jsx-parser`,
+				);
 			}
 		}
 	}

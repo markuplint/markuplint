@@ -10,15 +10,6 @@ use markuplint_jsx_parser::{
 };
 use serde_json::{Value, json};
 
-/// The inputs that `typescript-estree` refuses and Oxc does not.
-const READ_HERE_ONLY: &[&str] = &["08", "\"\\08\"", "declare let a = 1", "import.source(\"a\")"];
-
-/// The inputs that Oxc refuses and `typescript-estree` does not.
-const REFUSED_HERE_ONLY: &[&str] = &["a?.b = 1", "/a/gg"];
-
-/// The inputs that `@markuplint/jsx-parser` misreads. What there is for each kind instead is in `tree.rs`.
-const MISREAD: &[&str] = &["<div a=<b/>/>", "<A<string> b/>", "<A<B>>c</A>"];
-
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const EXPECTED: &str = "scripts/jsx-baseline/fixtures/expected";
 
@@ -203,7 +194,7 @@ fn attribute(attribute: &Attribute) -> Value {
                 AttributeValue::Quoted(span) | AttributeValue::Expression(span) | AttributeValue::Element(span) =>
                     range(span),
             }),
-            matches!(value, Some(AttributeValue::Expression(_))),
+            matches!(value, Some(AttributeValue::Expression(_) | AttributeValue::Element(_))),
         ]),
     }
 }
@@ -300,15 +291,7 @@ fn faults(reader: &Reader, record: &Record) -> Option<String> {
         }
     };
     let result = mlast::read(reader, &source);
-    let verdicts = (result.is_ok(), record.error.is_none());
-    let is_expected = if READ_HERE_ONLY.contains(&name) {
-        verdicts == (true, false)
-    } else if REFUSED_HERE_ONLY.contains(&name) {
-        verdicts == (false, true)
-    } else {
-        verdicts.0 == verdicts.1
-    };
-    if !is_expected {
+    if result.is_ok() != record.error.is_none() {
         return Some(format!("{name}: {:?} and {:?}", result.err(), record.error));
     }
     let (Ok(parsed), None) = (result, &record.error) else {
@@ -316,7 +299,7 @@ fn faults(reader: &Reader, record: &Record) -> Option<String> {
     };
     let nodes = given(&parsed.nodes(element_type), &source);
     let expected: Vec<Value> = record.nodes.iter().map(recorded).collect();
-    if (nodes == expected) != MISREAD.contains(&name) {
+    if nodes == expected {
         return None;
     }
     let at = (0..nodes.len()).find(|at| nodes.get(*at) != expected.get(*at));
@@ -340,12 +323,6 @@ fn the_nodes_are_what_the_records_have() {
             records.extend(of_group);
         }
     }
-    let unknown: Vec<_> = [READ_HERE_ONLY, REFUSED_HERE_ONLY, MISREAD]
-        .concat()
-        .into_iter()
-        .filter(|name| records.iter().all(|record| record.name != *name))
-        .collect();
-    assert!(unknown.is_empty(), "no record has {unknown:?}");
     let reader = Reader::new();
     let faults: Vec<_> = records.iter().filter_map(|record| faults(&reader, record)).collect();
     assert!(faults.is_empty(), "{} faults\n{}", faults.len(), faults.join("\n"));

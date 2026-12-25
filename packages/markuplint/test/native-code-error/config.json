@@ -1,0 +1,8 @@
+{
+	"parser": {
+		"\\.jsx$": "./parser.js"
+	},
+	"severity": {
+		"parseError": "off"
+	}
+}

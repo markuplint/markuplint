@@ -14,6 +14,18 @@ Two major versions are supported: the current stable version and the one before 
 
 A version that reached its end of life receives no more releases, including security fixes. Its packages stay on npm.
 
+## Platforms
+
+Markuplint runs wherever a supported Node.js does. `@markuplint/jsx-parser` is an exception from v5.12 on, because it runs native code. We build and test that code for these platforms:
+
+| OS      | CPU        | C library                     |
+| ------- | ---------- | ----------------------------- |
+| macOS   | x64, arm64 |                               |
+| Windows | x64, arm64 |                               |
+| Linux   | x64, arm64 | glibc 2.28 or later, and musl |
+
+For any other platform there is a [WebAssembly build](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code), which we do not test there.
+
 ## How fixes reach you
 
 - **Vulnerabilities in dependencies** are fixed on every supported version as soon as a fixed release is available.

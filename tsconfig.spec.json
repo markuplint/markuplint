@@ -1,6 +1,7 @@
 {
 	// Type-checks the specs that `yarn test` runs, and what they import (`yarn test:types`).
-	// vitest transpiles a spec without checking its types.
+	// vitest transpiles a spec without checking its types. The same goes for `scripts/`, which
+	// Node.js runs with the types stripped, and no spec imports the entry points there.
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
 		"noEmit": true,
@@ -19,9 +20,7 @@
 		"packages/**/*.spec.ts",
 		"vscode/scripts/**/*.spec.ts",
 		"tests/external/bench/*.spec.ts",
-		"scripts/**/*.spec.ts",
-		// What `vitest.rust-jsx.config.ts` runs beside the specs
-		"scripts/rust-jsx/*.ts"
+		"scripts/**/*.ts"
 	],
 	"exclude": [
 		"**/node_modules/**",
@@ -29,6 +28,8 @@
 		// Templates: placeholders such as `'__category__'` are substituted when a
 		// rule is generated, so the unsubstituted source cannot type-check.
 		// `NOT_TYPE_CHECKED` in the spec above lists the same directory.
-		"packages/@markuplint/create-rule/scaffold/**"
+		"packages/@markuplint/create-rule/scaffold/**",
+		// Sources to be parsed, with errors that are there on purpose
+		"scripts/jsx-baseline/fixtures/**"
 	]
 }

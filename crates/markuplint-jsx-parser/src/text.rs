@@ -7,7 +7,7 @@ use crate::tree::Span;
 /// A character reference, which JSX decodes by rules of its own: the names are the 252 of HTML 4 and `apos`, and the
 /// semicolon is required.
 ///
-/// @see <https://react.github.io/jsx/> (1.5.2 HTML Character References)
+/// @see <https://react.github.io/jsx/#sec-HTMLCharacterReference>
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reference {
     /// The offset of the `&`.

@@ -67,6 +67,10 @@
  * whose `catch` wraps `MLEngine#setCode()` alone, of the markuplint and the parsers in the user's
  * project, and logs the failure, as the text is being written and the server has other documents to
  * lint),
+ * the loading of the native code (`load.ts` of `@markuplint/js-native`, whose `catch` wraps one question to the
+ * runtime, which C library it runs on, or the loading of one package, native or of WebAssembly, with its download on
+ * WebContainer: what is thrown for a file that cannot be loaded is the choice of the runtime, and becomes the reason in a
+ * `NativeCodeError` when no other package loads),
  * and the spec citation monitor (`fetch.ts`, `collect.ts` and `csstree.ts` under
  * `scripts/spec-citations`, whose `catch` wraps the runtime's `fetch`,
  * `new URL` or `decodeURIComponent` call, or the read of a definition of css-tree, alone), where Tier-1-shaped errors
@@ -82,8 +86,10 @@
  * `@markuplint/parser-utils`, `InvalidSelectorError` from
  * `@markuplint/selector`); consumers should import from the domain package
  * when one exists. Package-local errors that are not part of the tier
- * classification (e.g. `CircularReferenceError` in
- * `@markuplint/file-resolver`) intentionally stay in their own package.
+ * classification intentionally stay in their own package: `CircularReferenceError`
+ * in `@markuplint/file-resolver`, and `NativeCodeError` in `@markuplint/js-native`,
+ * which ends the run, because the installation is at fault and every file of that
+ * parser would fail alike.
  */
 
 export { ConfigLoadError } from './config-error.js';

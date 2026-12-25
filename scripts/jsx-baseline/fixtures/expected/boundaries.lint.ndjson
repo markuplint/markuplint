@@ -225,3 +225,34 @@
 {"input":"<div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div>x</div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div>","of":"lint"}
 {"input":"<div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div>x</div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div>","of":"lint fix"}
 [{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a b /* = */ = \"c\"/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<a b         = \"c\"/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"b","line":1,"col":4,"message":"The \"b\" attribute is disallowed","severity":"error"}]
+{"input":"<a b /* = */ = \"c\"/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a title=\"&#x1F600;\">&#x1F600;&#128512;b</a>","of":"lint"}
+{"input":"<a title=\"&#x1F600;\">&#x1F600;&#128512;b</a>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a b={/* c */ d}/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<a b={        d}/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"b","line":1,"col":4,"message":"The \"b\" attribute is disallowed","severity":"error"}]
+{"input":"<a b={/* c */ d}/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a /* 😀 */ b=\"c\"/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<a          b=\"c\"/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"b","line":1,"col":13,"message":"The \"b\" attribute is disallowed","severity":"error"}]
+{"input":"<a /* 😀 */ b=\"c\"/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a /* b\r\nc */ d=\"e\"/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<a      \n     d=\"e\"/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"d","line":2,"col":6,"message":"The \"d\" attribute is disallowed. Did you mean \"id\"?","severity":"error"}]
+{"input":"<a /* b\r\nc */ d=\"e\"/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a // b\r\nc=\"d\"/>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<a     \r\nc=\"d\"/>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"no-unknown-attr","raw":"c","line":2,"col":1,"message":"The \"c\" attribute is disallowed","severity":"error"}]
+{"input":"<a // b\r\nc=\"d\"/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<a\n:\nb c\n:\nd=\"e\"/>","of":"lint"}
+{"input":"<a\n:\nb c\n:\nd=\"e\"/>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]

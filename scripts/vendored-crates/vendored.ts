@@ -1,5 +1,6 @@
 /**
- * The Rust sources that are taken into `crates/vendor/` from another repository, and what keeps them honest.
+ * The Rust sources and the licences that are taken into `crates/vendor/` from other repositories, and what keeps them
+ * honest.
  *
  * Markuplint runs passes of the React Compiler (its HIR, control flow graph, SSA form and constant propagation) on JSX.
  * They are private modules of a crate whose public functions compile and lint, so they cannot be called as a
@@ -11,6 +12,10 @@
  * not used, which is no concern of ours as long as it is not in our repository. Its version is exact, since it has
  * breaking changes in many of its weekly releases and the passes are written against one of them. When a crate of Oxc
  * does have to be changed, take in that one alone and name it under `[patch.crates-io]`.
+ *
+ * The other sources are texts of licences alone. The binaries that we publish have to come with the licence of everything
+ * that is linked into them, which `scripts/js-native/notices.ts` collects, and the crates of Oxc and of napi do not have
+ * theirs among their files. The standard library of Rust is no crate at all.
  *
  * What is taken in is described by two files:
  *
@@ -30,8 +35,9 @@
  * 1. Choose the commit of the React Compiler. It builds against a commit of Oxc and not a release, but each release of
  *    Oxc publishes a copy of it, the package `oxc_react_compiler`: take the commit whose `src` is that of the package, and
  *    pin that release.
- * 2. Write the commit in `upstream.json`, and run `yarn vendored-crates sync --from <directory>` for a directory that has
- *    one checkout for each source, named as the source is.
+ * 2. Write the commit in `upstream.json`, and that of the release of Oxc for the source `oxc`, whose texts change with it:
+ *    Oxc adds what it takes from others to `THIRD-PARTY-LICENSE`. Then run `yarn vendored-crates sync --from <directory>`
+ *    for a directory that has a checkout of every source, of those that do not move as well, named as the source is.
  * 3. `sync` does not overwrite a file that `upstream.json` lists as changed: it says which ones upstream changed too.
  *    Bring those together by hand, and write the hash that `upstream.lock` now has for the file into its `from`. Until
  *    then `sync` and `check` go on naming it.
@@ -42,6 +48,9 @@
  *    after for a source that `typescript-estree` reads, belongs in `ACCEPTED_CODES` or `ACCEPTED_MESSAGES` of
  *    `crates/markuplint-jsx-parser/src/syntax_error.rs`: until then a file that has it is not linted. The tests there
  *    only find a diagnostic that is gone or worded in another way.
+ *
+ * The licences of napi and of Rust are one text that has not changed for years. Their commits are moved when the year or
+ * the holder in it has.
  *
  * Commit the files as upstream has them first and our changes after, so that the second commit is the whole difference.
  *

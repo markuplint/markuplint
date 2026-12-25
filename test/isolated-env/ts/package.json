@@ -27,6 +27,7 @@
 		"@markuplint/html-parser": "file:../../../../markuplint/packages/@markuplint/html-parser",
 		"@markuplint/html-spec": "file:../../../../markuplint/packages/@markuplint/html-spec",
 		"@markuplint/i18n": "file:../../../../markuplint/packages/@markuplint/i18n",
+		"@markuplint/js-native": "file:../../../../markuplint/packages/@markuplint/js-native",
 		"@markuplint/jsx-parser": "file:../../../../markuplint/packages/@markuplint/jsx-parser",
 		"@markuplint/liquid-parser": "file:../../../../markuplint/packages/@markuplint/liquid-parser",
 		"@markuplint/ml-ast": "file:../../../../markuplint/packages/@markuplint/ml-ast",
@@ -48,6 +49,16 @@
 		"@markuplint/types": "file:../../../../markuplint/packages/@markuplint/types",
 		"@markuplint/vue-parser": "file:../../../../markuplint/packages/@markuplint/vue-parser",
 		"@markuplint/vue-spec": "file:../../../../markuplint/packages/@markuplint/vue-spec"
+	},
+	"optionalDependencies": {
+		"@markuplint/js-native-darwin-arm64": "file:../../../../markuplint/packages/@markuplint/js-native-darwin-arm64",
+		"@markuplint/js-native-darwin-x64": "file:../../../../markuplint/packages/@markuplint/js-native-darwin-x64",
+		"@markuplint/js-native-linux-arm64-gnu": "file:../../../../markuplint/packages/@markuplint/js-native-linux-arm64-gnu",
+		"@markuplint/js-native-linux-arm64-musl": "file:../../../../markuplint/packages/@markuplint/js-native-linux-arm64-musl",
+		"@markuplint/js-native-linux-x64-gnu": "file:../../../../markuplint/packages/@markuplint/js-native-linux-x64-gnu",
+		"@markuplint/js-native-linux-x64-musl": "file:../../../../markuplint/packages/@markuplint/js-native-linux-x64-musl",
+		"@markuplint/js-native-win32-arm64-msvc": "file:../../../../markuplint/packages/@markuplint/js-native-win32-arm64-msvc",
+		"@markuplint/js-native-win32-x64-msvc": "file:../../../../markuplint/packages/@markuplint/js-native-win32-x64-msvc"
 	},
 	"devDependencies": {
 		"npm-run-all": "latest"

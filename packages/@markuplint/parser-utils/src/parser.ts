@@ -85,8 +85,9 @@ function startsAtDocumentHead(options?: ParseOptions): boolean {
 /**
  * Abstract base class for all markuplint parsers. Provides the core parsing pipeline
  * including tokenization, tree traversal, node flattening, and error handling.
- * Subclasses must implement `nodeize` to convert language-specific AST nodes
- * into the markuplint AST format.
+ * Subclasses implement `nodeize` to convert language-specific AST nodes into the
+ * markuplint AST format. One whose parser gives the final list of nodes overrides
+ * `traverse` instead (`@markuplint/jsx-parser`).
  *
  * When adding framework support, choose the lightest extension that fits:
  *
@@ -710,10 +711,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 */
 	parseError(error: any): ParserError {
 		return new ParserError(error, {
-			line: error.line ?? error.lineNumber ?? 0,
-			col: error.col ?? error.column ?? 0,
-			raw: error.raw ?? this.rawCode,
-			stack: error.stack,
+			line: error?.line ?? error?.lineNumber ?? 0,
+			col: error?.col ?? error?.column ?? 0,
+			raw: error?.raw ?? this.rawCode,
+			stack: error?.stack,
 		});
 	}
 
@@ -1579,9 +1580,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			 * which would try to parse `<br\s*\/?>` as a tag and throw on the
 			 * backslash (#3825).
 			 *
-			 * This is dormant for `jsx-parser` and `mdx-parser` because their upstream
-			 * tokenizers reject bare `<` in element body before reaching here, but the
-			 * fix keeps `parseCodeFragment` honest for any future caller.
+			 * This is dormant for `mdx-parser` because its upstream tokenizer rejects
+			 * bare `<` in element body before reaching here, but the fix keeps
+			 * `parseCodeFragment` honest for any future caller.
 			 *
 			 * @see https://html.spec.whatwg.org/multipage/syntax.html#cdata-rcdata-restrictions
 			 * @see https://github.com/markuplint/markuplint/issues/3825

@@ -1,22 +1,24 @@
 name: Nightly
 
-# The tests that a pull request does not run, on `dev`, once a day: the whole suite on Linux with
-# Node.js 24 and 26 (a pull request runs the specs that its change can affect, on Node.js 26 only),
-# the path-sensitive specs on macOS and Windows (`vitest.cross-os.config.ts`), the isolated-env
-# sandboxes with three package managers, the whole suite on Bun and Deno, and the build of the
-# `Dockerfile`. When it fails it opens an Issue (or comments on the open one), because nobody reads
-# the run of a schedule; the next run that passes closes the Issue. The Issue is for a person to
-# look at: Bun, Deno and pnpm are `latest` here, so a failure can come from a release of theirs
-# and not from a commit; see `test/isolated-env/CLAUDE.md` for how to tell. GitHub may also have
-# no runner for a job, which then ran nothing. The `node` image of
-# the Docker build is a tag, which the comment above the `docker` job explains.
+# The tests that a pull request does not always run, on `dev`, once a day: the whole suite on Linux
+# with Node.js 24 and 26 (a pull request runs the specs that its change can affect, on Node.js 26
+# only), the path-sensitive specs on macOS and Windows (`vitest.cross-os.config.ts`), the
+# isolated-env sandboxes with three package managers, the whole suite on Bun and Deno, the native
+# code on every platform that it is published for (`js-native.yml`, which a pull request that touches
+# the code runs too), and the build of the `Dockerfile`. When it fails it opens an Issue (or comments
+# on the open one), because nobody reads the run of a schedule; the next run that passes closes the
+# Issue. The Issue is for a person to look at: Bun, Deno and pnpm are `latest` here, so a failure can
+# come from a release of theirs and not from a commit; see `test/isolated-env/CLAUDE.md` for how to
+# tell. GitHub may also have no runner for a job, which then ran nothing. The images of the Docker
+# build, Rust and the images of the runners change without a commit too, which the comments of the
+# jobs `docker` and `js-native` explain.
 #
 # A day on which `dev` has not moved since a run that passed is skipped: `prepare` finds that
 # commit in the history of this workflow's own runs, so no state is kept elsewhere. A skipped run
-# says so in its summary and ends green, except that the `docker` job still runs and a skipped run
-# ends red when it fails; a commit that failed is tested again the next night, and `force` runs
-# the same commit again at any time. So a green run on the head of `dev` always means that the
-# head passed.
+# says so in its summary and ends green, except that the `docker` and `js-native` jobs still run and
+# a skipped run ends red when one of them fails; a commit that failed is tested again the next night,
+# and `force` runs the same commit again at any time. So a green run on the head of `dev` always
+# means that the head passed.
 #
 # A change to this file is not exercised by the pull request: none of its jobs run there, and the
 # specs a pull request selects for it read the file's text, and run only the lines of `report` that
@@ -204,6 +206,9 @@ jobs:
               if: steps.cache-restore-prod.outputs.cache-hit != 'true'
               run: yarn run build
 
+            - name: Build the native code
+              uses: ./.github/actions/build-js-native
+
             # Not saved on an exact hit: the push to `dev` of `test.yml` saves the entry of this commit.
             - name: Cache Save Nx
               if: steps.cache-restore-prod.outputs.cache-hit != 'true' && steps.cache-restore-nx.outputs.cache-hit != 'true'
@@ -299,6 +304,9 @@ jobs:
             - name: Install dependencies
               run: yarn install --immutable
 
+            - name: Build the native code
+              uses: ./.github/actions/build-js-native
+
             - name: Cache Save devDependencies
               if: steps.cache-restore-dev-depends.outputs.cache-hit != 'true'
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -333,7 +341,9 @@ jobs:
             fail-fast: false
             matrix:
                 os:
-                    - macos-latest
+                    # Not `macos-latest`, which is arm64: GitHub has too few runners of it (see
+                    # `js-native.yml`), and a path is the same on either.
+                    - macos-26-intel
                     - windows-latest
                 node: [24]
         steps:
@@ -391,6 +401,9 @@ jobs:
 
             - name: Install dependencies
               run: yarn install --immutable
+
+            - name: Build the native code
+              uses: ./.github/actions/build-js-native
 
             - name: Cache Save devDependencies
               if: steps.cache-restore-dev-depends.outputs.cache-hit != 'true'
@@ -475,6 +488,9 @@ jobs:
             - name: Install dependencies
               run: yarn install --immutable
 
+            - name: Build the native code
+              uses: ./.github/actions/build-js-native
+
             - name: Create sandbox directory
               run: |
                   mkdir -p ${{ github.workspace }}/../sandbox
@@ -513,7 +529,7 @@ jobs:
                   # "Delete package manager settings" step, so the sandbox stays in sync
                   # with the repository's Yarn version on every bump.
                   echo "Using packageManager from root: $PACKAGE_MANAGER"
-                  jq --arg pm "$PACKAGE_MANAGER" '. + {"packageManager": $pm} + {"resolutions": .dependencies}' package.json > tmp.json && mv tmp.json package.json
+                  jq --arg pm "$PACKAGE_MANAGER" '. + {"packageManager": $pm} + {"resolutions": (.dependencies + .optionalDependencies)}' package.json > tmp.json && mv tmp.json package.json
 
             # The local packages are listed once, in `dependencies`; pnpm needs them again as
             # `overrides`. `scripts/isolated-env/overrides.ts` says why they are written here and not
@@ -537,6 +553,14 @@ jobs:
               env:
                   DEBUG: ${{ matrix.env == 'ts-config-ts' && 'ml-*' || '' }}
               run: ${{ matrix.pm }} test
+
+    # The code that a release would publish, on every platform that it is for. It is built with the
+    # stable release of Rust of the day, on the images of the runners of the day, so it can break
+    # without a commit. So it runs on a night that `prepare` skips as well, as `docker` below does.
+    js-native:
+        needs: prepare
+        if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+        uses: ./.github/workflows/js-native.yml
 
     # A failure of Bun or Deno fails the run, and so opens the Issue: it is how anybody hears of it.
     test-bun:
@@ -602,6 +626,9 @@ jobs:
 
             - name: Install dependencies
               run: yarn install --immutable
+
+            - name: Build the native code
+              uses: ./.github/actions/build-js-native
 
             - name: Test with Bun
               run: bunx --bun vitest run
@@ -678,15 +705,19 @@ jobs:
             - name: Install dependencies
               run: yarn install --immutable
 
+            - name: Build the native code
+              uses: ./.github/actions/build-js-native
+
             - name: Test with Deno
               run: deno run -A --unstable-detect-cjs node_modules/vitest/vitest.mjs run
 
     # The `Dockerfile` builds from the checkout and installs and builds on its own, so this job
     # needs none of the restored caches of the jobs above: that the image installs and builds is
-    # what it tests. `node` is a tag (`node:26`), so an upstream release of the image can break it
-    # without a commit, as the removal of Yarn from it did. So it runs on a night that `prepare`
-    # skips as well, where the other jobs do not: a failure then makes the run red, which `report`
-    # opens an Issue for, and the next night tests the commit again in full.
+    # what it tests. `node` and `rust` are tags (`node:26`, `rust:1`), so an upstream release of an
+    # image can break it without a commit, as the removal of Yarn from that of `node` did. So it runs
+    # on a night that `prepare` skips as well, where the other jobs but `js-native` do not: a failure
+    # then makes the run red, which `report` opens an Issue for, and the next night tests the commit
+    # again in full.
     docker:
         needs: prepare
         if: ${{ !cancelled() && needs.prepare.result == 'success' }}
@@ -725,13 +756,14 @@ jobs:
     report:
         # Every job of this file is in this list: a job that is not does not count toward the verdict,
         # and the Issue would be closed while it is red.
-        needs: [prepare, build, test, test-cross-os, isolated-env, test-bun, test-deno, docker]
+        needs: [prepare, build, test, test-cross-os, isolated-env, js-native, test-bun, test-deno, docker]
         # Also when `prepare` itself failed: it has no output then, every job after it is skipped,
         # and a run that is red with no Issue is a night that nobody hears of. Not when the run was
         # cancelled by hand (`!cancelled()`, unlike `always()`), and not for a run that was started
         # on another branch: it tests the commit of that branch, which would be reported as one of `dev`.
-        # Also when `docker` did not pass on a night that was skipped: it is the one job that runs then.
-        if: ${{ !cancelled() && github.ref == 'refs/heads/dev' && (needs.prepare.outputs.run == 'true' || needs.prepare.result != 'success' || !contains(fromJSON('["success", "skipped"]'), needs.docker.result)) }}
+        # Also when `docker` or `js-native` did not pass on a night that was skipped: they are the jobs
+        # that run then.
+        if: ${{ !cancelled() && github.ref == 'refs/heads/dev' && (needs.prepare.outputs.run == 'true' || needs.prepare.result != 'success' || !contains(fromJSON('["success", "skipped"]'), needs.docker.result) || !contains(fromJSON('["success", "skipped"]'), needs.js-native.result)) }}
         timeout-minutes: 15
         runs-on: ubuntu-latest
         permissions:
@@ -808,7 +840,7 @@ jobs:
                           echo "$log"
                           echo '~~~'
                           echo
-                          echo 'The next run that passes closes this Issue. A commit that failed is tested again every night, and each run that fails adds a comment here. A failure of Bun, Deno or pnpm can come from a new release of theirs and not from a commit: see test/isolated-env/CLAUDE.md. A failure of the Docker build can come from a new release of the node image: see the comment above the docker job in .github/workflows/nightly.yml. A job that has no log, and the annotation that it was not acquired by a runner, ran nothing, and says nothing of the commit: GitHub had no runner for it. To run the same commit again, start the Nightly workflow on dev with force on.'
+                          echo 'The next run that passes closes this Issue. A commit that failed is tested again every night, and each run that fails adds a comment here. A failure of Bun, Deno or pnpm can come from a new release of theirs and not from a commit: see test/isolated-env/CLAUDE.md. A failure of the Docker build can come from a new release of the node or the rust image: see the comment above the docker job in .github/workflows/nightly.yml. A failure of js-native, or of a step that builds the native code, can come from a new stable release of Rust or from a new image of a runner: see the comment above the js-native job there. A job that has no log, and the annotation that it was not acquired by a runner, ran nothing, and says nothing of the commit: GitHub had no runner for it. To run the same commit again, start the Nightly workflow on dev with force on.'
                       } > report.md
 
                       if [ -n "$NUMBER" ]; then
