@@ -1028,9 +1028,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@containerbase/base@npm:15.1.43":
-  version: 15.1.43
-  resolution: "@containerbase/base@npm:15.1.43"
+"@containerbase/base@npm:15.1.45":
+  version: 15.1.45
+  resolution: "@containerbase/base@npm:15.1.45"
   dependencies:
     semver: "npm:^7.8.5"
   peerDependencies:
@@ -1038,7 +1038,7 @@ __metadata:
   peerDependenciesMeta:
     zod:
       optional: true
-  checksum: 10c0/b4ac84e27ce7ae727e28d8d3b3da1f0d31ac18449840f23efee823977f1496dc798383464d729c9fdcaba41f7f3dea51019d3bb2b5a32d36b80869b45cd5ba38
+  checksum: 10c0/36e91dc6d892a15efc7004cdf6c39f75f15b4707571c81dafb5da88ce1b5795159706d51d972db15b3ed1cf7d00ff9ec66a2bf9ed284d137bb3e00ff4539b9ef
   languageName: node
   linkType: hard
 
@@ -2209,7 +2209,7 @@ __metadata:
     ignore: "npm:^7.0.18"
     import-meta-resolve: "npm:^4.2.0"
     jsonc: "npm:^3.0.0"
-    minimatch: "npm:^11.0.17"
+    minimatch: "npm:^11.0.18"
   peerDependencies:
     "@markuplint/pretenders": ^5.4.0
   peerDependenciesMeta:
@@ -2791,7 +2791,7 @@ __metadata:
     "@markuplint/ml-ast": "npm:5.10.0"
     "@markuplint/parser-utils": "npm:5.11.0"
     "@markuplint/shared": "npm:5.9.0"
-    "@vue/shared": "npm:^3.5.47"
+    "@vue/shared": "npm:^3.5.48"
     vue-eslint-parser: "npm:^10.5.1"
   languageName: unknown
   linkType: soft
@@ -4261,17 +4261,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@renovatebot/base-image@npm:14.16.1":
-  version: 14.16.1
-  resolution: "@renovatebot/base-image@npm:14.16.1"
+"@renovatebot/base-image@npm:14.16.3":
+  version: 14.16.3
+  resolution: "@renovatebot/base-image@npm:14.16.3"
   dependencies:
-    "@containerbase/base": "npm:15.1.43"
+    "@containerbase/base": "npm:15.1.45"
   peerDependencies:
     zod: ^4.0.0
   peerDependenciesMeta:
     zod:
       optional: true
-  checksum: 10c0/fba0bf6c775a5ec5c713ce9f8d278b133ef8f7bea0ee8dc2bea053b4f94439a880e1f2d38013899d701154a43e790b630bc1ea7fc5e9d8950f24727795c1c6ad
+  checksum: 10c0/d8fe66a85c6e1b847688ed9138f558eae5b075274d5b79555cf9faf37a29c23a1a1fabdf353910d8ea38dd3bf3e2899892ccbf2b80f520c182cc0b6b10426cb9
   languageName: node
   linkType: hard
 
@@ -5799,10 +5799,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/shared@npm:^3.5.47":
-  version: 3.5.47
-  resolution: "@vue/shared@npm:3.5.47"
-  checksum: 10c0/a4046b2db083aa25f75db3243b29fbe1cc472f3d8c6b8a51a2035e22b7a7d57bc94045b547cdff403bedfcdf88265a4918438607ce5e1b1c4b7746ee4b16079e
+"@vue/shared@npm:^3.5.48":
+  version: 3.5.48
+  resolution: "@vue/shared@npm:3.5.48"
+  checksum: 10c0/4558e5851c4425a4bf7dc8274166c92295f699965979cca1691242778c3e696197d49d24b7e615c7beeda0e36b345014bc8eb9ca3616fb0222013f7f0c140d2f
   languageName: node
   linkType: hard
 
@@ -11393,7 +11393,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.83.0"
     oxlint: "npm:1.98.0"
-    renovate: "npm:45.41.2"
+    renovate: "npm:45.41.4"
     textlint: "npm:16.2.1"
     textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
@@ -12545,13 +12545,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.16, minimatch@npm:^11.0.17":
+"minimatch@npm:^11.0.16":
   version: 11.0.17
   resolution: "minimatch@npm:11.0.17"
   dependencies:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.8"
     brace-expansion: "npm:^5.0.12"
   checksum: 10c0/207e4265aa18f6ef53f8bcac8b6b08ea6e22d0c8db48045f6258b29981cd5faa53e21aadd23650832a1ff2ce6e5d698401a3c71a85cf3e0cfa7e727cde08774d
+  languageName: node
+  linkType: hard
+
+"minimatch@npm:^11.0.18":
+  version: 11.0.18
+  resolution: "minimatch@npm:11.0.18"
+  dependencies:
+    "@isaacs/nonrecursive-glob-match": "npm:^1.1.8"
+    brace-expansion: "npm:^5.0.12"
+  checksum: 10c0/ecd51b736199420249ff07501e6675922ea80a99b9d7afc914d02c50eadbfe50516b0b5271c194c452446175a8aa0c3cdf67d6cececbbfd2f5d226d0c5956572
   languageName: node
   linkType: hard
 
@@ -14624,9 +14634,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:45.41.2":
-  version: 45.41.2
-  resolution: "renovate@npm:45.41.2"
+"renovate@npm:45.41.4":
+  version: 45.41.4
+  resolution: "renovate@npm:45.41.4"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1176.0"
     "@aws-sdk/client-ec2": "npm:3.1176.0"
@@ -14659,7 +14669,7 @@ __metadata:
     "@pnpm/parse-overrides": "npm:1001.0.4"
     "@qnighy/marshal": "npm:0.1.3"
     "@redis/client": "npm:6.4.0"
-    "@renovatebot/base-image": "npm:14.16.1"
+    "@renovatebot/base-image": "npm:14.16.3"
     "@renovatebot/detect-tools": "npm:5.0.0"
     "@renovatebot/good-enough-parser": "npm:4.0.3"
     "@renovatebot/osv-offline": "npm:4.5.13"
@@ -14760,7 +14770,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/24a996784e00eedae4ab21a5f88814192ffc0a6a71d35269ed78c4a68cc6beb00f5aad53529a0d725b24acf399790beaf0519d95a5552a59100209d5ff40562b
+  checksum: 10c0/9d034d05cb9b95bb5cc92ff98d22638336906b1db0545bccf4ab1bbade3d3d597203c44980f45cf85caa29cc722f2e0170bbb75308103c999c378ef73f07ab22
   languageName: node
   linkType: hard
 

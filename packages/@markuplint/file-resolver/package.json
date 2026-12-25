@@ -58,6 +58,6 @@
 		"ignore": "^7.0.18",
 		"import-meta-resolve": "^4.2.0",
 		"jsonc": "^3.0.0",
-		"minimatch": "^11.0.17"
+		"minimatch": "^11.0.18"
 	}
 }
