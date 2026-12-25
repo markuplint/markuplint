@@ -1,10 +1,16 @@
 import type { MarkupNode } from './markup.js';
 import type { ProseChunk } from './paragraph-writer.js';
+import type { MarkLayer } from './structure.js';
 
 import { eastAsianWidthType } from 'get-east-asian-width';
 
 /** Characters that a node renders. */
-export type RenderedText = SourceText | AddedText;
+export type RenderedText = (SourceText | AddedText) & {
+	/** See {@link ProseChunk}. It is `null` when the elements around it say nothing */
+	readonly mark?: MarkLayer | null;
+	/** See {@link ProseChunk} */
+	readonly isBreak?: true;
+};
 
 /** Characters of the source, and the part of it that gives them. */
 type SourceText = {
@@ -66,6 +72,9 @@ export function hasCharacter(text: string): boolean {
  * a source, and the characters beside it tell whether it is a space ({@link isFoldOfOneText}). A part without a line
  * break is a space that the author wrote.
  *
+ * A `br` has no space beside it, as it ends a line. One after the last word shows nothing, and one before the first word
+ * shows an empty line, which is no part of the text, so neither of them is there.
+ *
  * @see https://drafts.csswg.org/css-text-4/#white-space-phase-1
  * @param texts - In the order they are read
  * @returns The characters that are shown
@@ -81,6 +90,7 @@ export function collapseWhiteSpace(texts: readonly RenderedText[]): readonly Pro
 		if (
 			whiteSpace &&
 			chunks.last &&
+			!chunks.last.isBreak &&
 			(whiteSpace.hasSpace || !whiteSpace.hasLineBreak || !isFoldOfOneText(chunks.last.text, characters.text))
 		) {
 			chunks.append({ ...whiteSpace.source, text: ' ' });
@@ -90,6 +100,12 @@ export function collapseWhiteSpace(texts: readonly RenderedText[]): readonly Pro
 	};
 
 	for (const rendered of texts) {
+		if (rendered.isBreak) {
+			if (chunks.last) {
+				chunks.append(rendered);
+			}
+			continue;
+		}
 		let index = 0;
 		for (const { 0: run, index: start } of rendered.text.matchAll(COLLAPSIBLE)) {
 			write(partOf(rendered, index, start));
@@ -98,7 +114,8 @@ export function collapseWhiteSpace(texts: readonly RenderedText[]): readonly Pro
 		}
 		write(partOf(rendered, index, rendered.text.length));
 	}
-	return chunks.toArray();
+	const shown = chunks.toArray();
+	return shown.slice(0, shown.findLastIndex(({ isBreak }) => !isBreak) + 1);
 }
 
 /**
@@ -107,9 +124,11 @@ export function collapseWhiteSpace(texts: readonly RenderedText[]): readonly Pro
  *
  * @see https://html.spec.whatwg.org/multipage/parsing.html#preprocessing-the-input-stream
  * @param texts - In the order they are read
+ * @param isCode - Whether the texts are code, whose first line keeps its indentation: only the lines before it that have
+ *   nothing are left out
  * @returns The characters that are shown
  */
-export function keepWhiteSpace(texts: readonly RenderedText[]): readonly ProseChunk[] {
+export function keepWhiteSpace(texts: readonly RenderedText[], isCode: boolean): readonly ProseChunk[] {
 	const chunks = new ChunkList();
 	for (const rendered of texts) {
 		let index = 0;
@@ -120,7 +139,7 @@ export function keepWhiteSpace(texts: readonly RenderedText[]): readonly ProseCh
 		}
 		chunks.append(partOf(rendered, index, rendered.text.length));
 	}
-	return trim(chunks.toArray());
+	return isCode ? trimEnd(trimLines(chunks.toArray())) : trimEnd(trimStart(chunks.toArray()));
 }
 
 /** The chunks of a text. Those that follow each other in the source, and change nothing of it, are put together. */
@@ -132,30 +151,32 @@ class ChunkList {
 		return this.#chunks.at(-1);
 	}
 
-	append({ node, text, start, end }: RenderedText) {
+	append({ node, text, start, end, mark, isBreak }: RenderedText) {
 		if (text === '') {
 			return;
 		}
+		const facts = { ...(mark ? { mark } : {}), ...(isBreak ? { isBreak } : {}) };
 		if (start === undefined) {
-			this.#chunks.push({ text });
+			this.#chunks.push({ text, ...facts });
 			return;
 		}
 		const last = this.last;
 		const offset = node.startOffset + start;
 		const raw = node.raw.slice(start, end);
 		const isExact = raw === text;
+		// Two texts with different marks never follow each other in the source, as a tag stands between them
 		if (last && last.start !== undefined && isExact === this.#isLastExact) {
 			if (isExact && last.start + last.raw.length === offset) {
-				this.#replaceLast({ start: last.start, raw: last.raw + raw, text: last.text + text });
+				this.#replaceLast({ ...last, raw: last.raw + raw, text: last.text + text });
 				return;
 			}
 			if (!isExact && last.start === offset && last.raw.length === raw.length) {
 				// Two parts of a text of which nothing but the whole is known to come from the source
-				this.#replaceLast({ start: offset, raw, text: last.text + text });
+				this.#replaceLast({ ...last, text: last.text + text });
 				return;
 			}
 		}
-		this.#chunks.push({ start: offset, raw, text });
+		this.#chunks.push({ start: offset, raw, text, ...facts });
 		this.#isLastExact = isExact;
 	}
 
@@ -175,12 +196,9 @@ function partOf(rendered: RenderedText, from: number, to: number): RenderedText 
 		return rendered;
 	}
 	const part = text.slice(from, to);
-	if (start === undefined) {
-		return { node, text: part };
-	}
-	return node.raw.startsWith(part, start + from) && end - start === text.length
-		? { node, text: part, start: start + from, end: start + to }
-		: { node, text: part, start, end };
+	return start !== undefined && node.raw.startsWith(part, start + from) && end - start === text.length
+		? { ...rendered, text: part, start: start + from, end: start + to }
+		: { ...rendered, text: part };
 }
 
 function addTo(whiteSpace: WhiteSpace | null, part: RenderedText): WhiteSpace {
@@ -248,37 +266,46 @@ function isWidePunctuation(character: string): boolean {
 	return isWide(character) && /[\p{Punctuation}\u3000\uFF5E]/u.test(character);
 }
 
-function trim(chunks: readonly ProseChunk[]): readonly ProseChunk[] {
-	let first = 0;
-	let last = chunks.length;
-	while (first < last && !hasCharacter(chunks[first]!.text)) {
-		first++;
+function trimStart(chunks: readonly ProseChunk[]): readonly ProseChunk[] {
+	const first = chunks.findIndex(({ text }) => hasCharacter(text));
+	if (first === -1) {
+		return [];
 	}
-	while (last > first && !hasCharacter(chunks[last - 1]!.text)) {
-		last--;
+	const [chunk, ...others] = chunks.slice(first) as [ProseChunk, ...ProseChunk[]];
+	return [withoutStart(chunk, LEADING_WHITESPACE.exec(chunk.text)?.[0].length ?? 0), ...others];
+}
+
+/** Leaves out the lines before the first one that has a character. */
+function trimLines(chunks: readonly ProseChunk[]): readonly ProseChunk[] {
+	for (let i = chunks.findIndex(({ text }) => hasCharacter(text)); i >= 0; i--) {
+		const chunk = chunks[i]!;
+		const length = (LEADING_WHITESPACE.exec(chunk.text)?.[0].lastIndexOf('\n') ?? -1) + 1;
+		if (length > 0) {
+			const others = chunks.slice(i + 1);
+			return length === chunk.text.length ? others : [withoutStart(chunk, length), ...others];
+		}
 	}
-	const trimmed = chunks.slice(first, last);
-	const start = trimmed.at(0);
-	if (start) {
-		trimmed[0] = trimStart(start);
-	}
-	const end = trimmed.at(-1);
-	if (end) {
-		trimmed[trimmed.length - 1] = trimEnd(end);
+	return chunks;
+}
+
+function trimEnd(chunks: readonly ProseChunk[]): readonly ProseChunk[] {
+	const trimmed = chunks.slice(0, chunks.findLastIndex(({ text }) => hasCharacter(text)) + 1);
+	const chunk = trimmed.pop();
+	if (chunk) {
+		const text = chunk.text.replace(TRAILING_WHITESPACE, '');
+		trimmed.push(
+			chunk.start === undefined
+				? { ...chunk, text }
+				: { ...chunk, raw: chunk.raw.replace(TRAILING_WHITESPACE, ''), text },
+		);
 	}
 	return trimmed;
 }
 
-function trimStart(chunk: ProseChunk): ProseChunk {
-	const text = chunk.text.replace(LEADING_WHITESPACE, '');
-	if (chunk.start === undefined) {
-		return { text };
-	}
-	const raw = chunk.raw.replace(LEADING_WHITESPACE, '');
-	return { start: chunk.start + chunk.raw.length - raw.length, raw, text };
-}
-
-function trimEnd(chunk: ProseChunk): ProseChunk {
-	const text = chunk.text.replace(TRAILING_WHITESPACE, '');
-	return chunk.start === undefined ? { text } : { ...chunk, raw: chunk.raw.replace(TRAILING_WHITESPACE, ''), text };
+/** When the text is not what the source has, its characters come from the whole of the source, however many are left. */
+function withoutStart(chunk: ProseChunk, length: number): ProseChunk {
+	const text = chunk.text.slice(length);
+	return chunk.start !== undefined && chunk.raw === chunk.text
+		? { ...chunk, start: chunk.start + length, raw: text, text }
+		: { ...chunk, text };
 }

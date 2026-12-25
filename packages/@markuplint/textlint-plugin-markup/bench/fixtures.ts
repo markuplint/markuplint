@@ -30,7 +30,8 @@ export function page(sections: number, id = 0): string {
 	return `export const Page = ({ value }) => (<main>\n${body}</main>);\n`;
 }
 
-const nested = (tag: string, depth: number) => `<${tag}>文。`.repeat(depth) + `</${tag}>`.repeat(depth);
+const nested = (tag: string, depth: number, content = '文。') =>
+	`<${tag}>${content}`.repeat(depth) + `</${tag}>`.repeat(depth);
 
 /**
  * The sources that grow in one way each, in HTML. The time of a step that visits each node once grows as the size does.
@@ -48,12 +49,22 @@ export const SHAPES = {
 	notes: (size: number) => `<p>${'文。<sup>1</sup>'.repeat(1000 * size)}</p>`,
 	/** Quotations in quotations. The marks of each are of the language around it, which no `lang` tells */
 	quotations: (size: number) => nested('q', 50 * size).repeat(20),
+	/** Emphases in emphases, with a link in each. The deeper a word is, the more elements say something of it */
+	marks: (size: number) => `<p>${nested('em', 50 * size, '文<a href="/">字</a>。')}</p>`.repeat(20),
+	/** Lists in the items of lists */
+	lists: (size: number) => nested('ul', 50 * size, '<li>項目').repeat(20),
+	/** Comments between which a filter rule ignores the diagnostic of every other paragraph */
+	comments: (size: number) =>
+		'<!-- textlint-disable --><p>ウエブ。</p><!-- textlint-enable --><p>ウエブ。</p>'.repeat(500 * size),
 	/** One paragraph with a diagnostic in every few characters, each about two pieces */
 	diagnostics: (size: number) => `<p>${'ウ<span>エブ</span>、'.repeat(500 * size)}</p>`,
 } as const satisfies Record<string, (size: number) => string>;
 
 /** The way that a source of {@link SHAPES} grows in. */
 export type Shape = keyof typeof SHAPES;
+
+/** How many diagnostics `prh` gives for a source of the size 1, for the shapes that have some. */
+export const DIAGNOSTICS_OF_SHAPE: Readonly<Partial<Record<Shape, number>>> = { comments: 500, diagnostics: 500 };
 
 const PRETENDERS = {
 	none: undefined,

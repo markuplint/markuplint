@@ -2476,7 +2476,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@markuplint/react-spec@workspace:packages/@markuplint/react-spec":
+"@markuplint/react-spec@npm:5.11.0, @markuplint/react-spec@workspace:packages/@markuplint/react-spec":
   version: 0.0.0-use.local
   resolution: "@markuplint/react-spec@workspace:packages/@markuplint/react-spec"
   dependencies:
@@ -2614,6 +2614,7 @@ __metadata:
     "@markuplint/ml-core": "npm:5.11.0"
     "@markuplint/ml-spec": "npm:5.11.0"
     "@markuplint/pretenders": "npm:5.11.0"
+    "@markuplint/react-spec": "npm:5.11.0"
     "@markuplint/shared": "npm:5.9.0"
     "@markuplint/svelte-parser": "npm:5.11.0"
     "@markuplint/test-tools": "npm:5.11.0"
@@ -2628,7 +2629,10 @@ __metadata:
     get-east-asian-width: "npm:^1.7.0"
     sentence-splitter: "npm:5.1.0"
     textlint: "npm:16.1.4"
+    textlint-filter-rule-comments: "npm:1.3.0"
     textlint-rule-no-doubled-conjunction: "npm:3.0.2"
+    textlint-rule-preset-ja-spacing: "npm:3.1.0"
+    textlint-rule-preset-ja-technical-writing: "npm:12.1.0"
     textlint-rule-prh: "npm:6.1.1"
     textlint-rule-sentence-length: "npm:5.2.1"
   peerDependencies:

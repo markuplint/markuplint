@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vit
 
 import { load } from '../test/load.js';
 import { DICTIONARY, createProject } from '../test/project.js';
+import { treeOf } from '../test/tree.js';
 import plugin from './index.js';
 
 let project: string;
@@ -27,6 +28,7 @@ beforeAll(async () => {
 					},
 					{ selector: 'Middle', as: { element: 'b', contents: [{ text: 'エ' }] } },
 					{ selector: 'Wrong', as: { element: 'b', contents: [{ text: 'ウエブ' }] } },
+					{ selector: 'Text', as: 'p' },
 				],
 			},
 		}),
@@ -223,6 +225,315 @@ describe('the text as it is shown', () => {
 	});
 });
 
+describe('what an element says of the text', () => {
+	const childrenOf = async (source: string, extension = '.html') =>
+		(await toAST(source, extension)).ast.children.map(child => treeOf(child));
+
+	test('an element that the text AST has a node for is there, and prh reads the words on both sides of it as Markdown', async () => {
+		const [source, markdown] = ['<div>ウ<em>エブ</em>。ウエブ</div>', 'ウ*エブ*。ウエブ'];
+		expect(await childrenOf(source)).toStrictEqual([['Paragraph', 'ウ', ['Emphasis', 'エブ'], '。ウエブ']]);
+		const messages = await lint(source, '.html');
+		expect(messages.map(({ index }) => index)).toStrictEqual([source.lastIndexOf('ウエブ')]);
+		expect((await lint(markdown, '.markdown')).map(({ index }) => index)).toStrictEqual([
+			markdown.lastIndexOf('ウエブ'),
+		]);
+	});
+
+	test('prh checks a link when its options say so', async () => {
+		const source = '<p><a href="/x">ウエブ</a><strong>ウエブ</strong></p>';
+		expect(await childrenOf(source)).toStrictEqual([
+			['Paragraph', ['Link', { url: '/x' }, 'ウエブ'], ['Strong', 'ウエブ']],
+		]);
+		const indexesWith = async (options: object) => {
+			const rules = [{ ...PRH, options: { ...(PRH.options as object), ...options } }];
+			return (await lint(source, '.html', { rules })).map(({ index }) => index);
+		};
+		expect(await indexesWith({})).toStrictEqual([source.lastIndexOf('ウエブ')]);
+		expect(await indexesWith({ checkLink: true })).toStrictEqual([
+			source.indexOf('ウエブ'),
+			source.lastIndexOf('ウエブ'),
+		]);
+	});
+
+	test.each([
+		['a quotation', '<blockquote>ウエブ</blockquote>', { checkBlockQuote: true }],
+		[
+			'the comments of a code',
+			'<pre><code class="language-js">// ウエブ</code></pre>',
+			{ checkCodeComment: ['js'] },
+		],
+	])('it checks %s when its options say so', async (_, source, options) => {
+		expect(await lint(source, '.html')).toStrictEqual([]);
+		const rules = [{ ...PRH, options: { ...(PRH.options as object), ...options } }];
+		expect(describeMessages(source, await lint(source, '.html', { rules }))).toStrictEqual([
+			{ ruleId: 'prh', message: 'ウエブ => ウェブ', text: 'ウ' },
+		]);
+	});
+
+	test('a link that has two paragraphs is in both', async () => {
+		expect(await childrenOf('<a href="/x"><div>一つ目。</div><div>二つ目。</div></a>')).toStrictEqual([
+			['Paragraph', ['Link', { url: '/x' }, '一つ目。']],
+			['Paragraph', ['Link', { url: '/x' }, '二つ目。']],
+		]);
+	});
+
+	test('a heading has the level that the markup gives', async () => {
+		const source = '<h3>ウエブ</h3>';
+		expect(await childrenOf(source)).toStrictEqual([['Header', { depth: 3 }, 'ウエブ']]);
+		expect(describeMessages(source, await lint(source, '.html'))).toStrictEqual([
+			{ ruleId: 'prh', message: 'ウエブ => ウェブ', text: 'ウ' },
+		]);
+	});
+
+	test.each([
+		['.html', '<div>ウ<abbr>エブ</abbr>。</div>', 'ウエブ。'],
+		['.html', '<div>漢<ruby>字<rt>じ</rt></ruby>です。</div>', '漢字です。'],
+		['.html', '<div><div><div>文章。</div></div></div>', '文章。'],
+		['.tsx', 'const a = <Text>ウエブ。</Text>;', 'ウエブ。'],
+	])('%s: %s is one paragraph', async (extension, source, text) => {
+		expect(await childrenOf(source, extension)).toStrictEqual([['Paragraph', text]]);
+	});
+
+	test('the text around an element that is a paragraph is two', async () => {
+		expect(await childrenOf('<div>一つ目。<div>二つ目。</div>三つ目。</div>')).toStrictEqual([
+			['Paragraph', '一つ目。'],
+			['Paragraph', '二つ目。'],
+			['Paragraph', '三つ目。'],
+		]);
+	});
+
+	test('no paragraph is made of nothing', async () => {
+		expect((await toAST('const a = <div> {/* comment */} <div></div> </div>;', '.tsx')).ast.children).toStrictEqual(
+			[],
+		);
+	});
+});
+
+describe('the words that prh finds', () => {
+	const wordsOf = async (source: string, extension: string, partialTextRules: readonly string[]) =>
+		(await lint(source, extension, { partialTextRules })).map(({ index }) => source.slice(index, index + 3));
+
+	test.each([
+		['.tsx', 'the branches of an expression', 'const a = <div>{ok ? <p>ウ</p> : <p>エブ</p>}</div>;'],
+		['.tsx', 'the branches of the root', 'const a = ok ? <b>ウ</b> : <b>エブ</b>;'],
+		['.tsx', 'two roots', 'const a = <p>ウ</p>;\nconst b = <p>エブ</p>;'],
+		['.tsx', 'a component that is not known', 'const a = <p>ウ<Unknown>エブ</Unknown></p>;'],
+		['.tsx', 'a string of the script', 'const text = "ウエブ";'],
+		['.html', 'a script and a style sheet', '<script>const a = "ウエブ";</script><style>/* ウエブ */</style>'],
+	])('%s: %s: none, even when the parts of a paragraph are checked', async (extension, _, source) => {
+		expect(await wordsOf(source, extension, ['prh'])).toStrictEqual([]);
+	});
+
+	test.each([
+		['.html', 'a button', '<button>ウエブで登録</button>'],
+		['.tsx', 'a component that is not known', 'const a = <Unknown>ウエブ</Unknown>;'],
+	])('%s: %s: one, when the parts of a paragraph are checked', async (extension, _, source) => {
+		expect(await wordsOf(source, extension, [])).toStrictEqual([]);
+		expect(await wordsOf(source, extension, ['prh'])).toStrictEqual(['ウエブ']);
+	});
+});
+
+describe('the comments of textlint-filter-rule-comments', () => {
+	const filterRules = [{ ruleId: 'comments', rule: load('textlint-filter-rule-comments') }];
+	const indexesIn = async (source: string, extension: string, options: object = {}) =>
+		(
+			await lint(source, extension, {
+				filterRules: filterRules.map(filterRule => ({ ...filterRule, options })),
+				rules: [PRH, { ...SENTENCE_LENGTH, options: { max: 1 } }],
+			})
+		)
+			.toSorted((a, b) => a.index - b.index || a.ruleId.localeCompare(b.ruleId))
+			.map(({ ruleId, index }) => [ruleId, index]);
+
+	const both = (index: number) => [
+		['prh', index],
+		['sentence-length', index],
+	];
+
+	test.each([
+		['.html', (comment: string) => `<!-- ${comment} -->`, (content: string) => content],
+		['.tsx', (comment: string) => `{/* ${comment} */}`, (content: string) => `const a = <div>${content}</div>;`],
+	])('%s: what is between them is not reported', async (extension, comment, wrap) => {
+		const [start, end] = [comment('textlint-disable'), comment('textlint-enable')];
+		const word = '<p>ウエブ。</p>';
+		const source = wrap(`${word}${start}${word}${end}${word}`);
+		expect(await indexesIn(source, extension)).toStrictEqual([
+			...both(source.indexOf('ウエブ')),
+			...both(source.lastIndexOf('ウエブ')),
+		]);
+
+		const open = wrap(`${word}${start}${word}${word}`);
+		expect(await indexesIn(open, extension)).toStrictEqual(both(open.indexOf('ウエブ')));
+
+		const named = wrap(`${comment('textlint-disable prh')}${word}`);
+		expect(await indexesIn(named, extension)).toStrictEqual([['sentence-length', named.indexOf('ウエブ')]]);
+	});
+
+	test('one in a paragraph is no part of the sentence, and counts from its place', async () => {
+		const source = '<p>ウエブ。<!-- textlint-disable prh -->ウエブ。<!-- textlint-enable prh -->ウエブ。</p>';
+		const { text } = await toAST(source, '.html');
+		expect(text).toBe(
+			'ウエブ。ウエブ。ウエブ。\n\n<!-- textlint-disable prh -->\n\n<!-- textlint-enable prh -->\n\n',
+		);
+		const reported = await indexesIn(source, '.html');
+		expect(reported.filter(([ruleId]) => ruleId === 'prh')).toStrictEqual([
+			['prh', source.indexOf('ウエブ')],
+			['prh', source.lastIndexOf('ウエブ')],
+		]);
+	});
+
+	test('one between the lines of a script counts as well', async () => {
+		const source =
+			'// textlint-disable\nconst a = <p>ウエブ。</p>;\n/* textlint-enable */\nconst b = <p>ウエブ。</p>;';
+		expect(await indexesIn(source, '.tsx')).toStrictEqual(both(source.lastIndexOf('ウエブ')));
+	});
+
+	test.each([
+		['// textlint-disable prh'],
+		['//textlint-disable prh'],
+		['// textlint-disable prh\r'],
+		['/*textlint-disable prh*/'],
+		['/* textlint-disable prh --> */'],
+		['/** textlint-disable prh */'],
+		['/*\n * textlint-disable prh\n */'],
+		['/**\r\n\t * textlint-disable prh -- 一\r\n\t */'],
+	])('%j can start what is not reported, however the script writes it', async comment => {
+		const source = `const a = <p>ウエブ。</p>; ${comment}\nconst b = <p>ウエブ。</p>;`;
+		const reported = await indexesIn(source, '.tsx');
+		expect(reported.filter(([ruleId]) => ruleId === 'prh')).toStrictEqual([['prh', source.indexOf('ウエブ')]]);
+	});
+
+	test.each([
+		['<p>ウエブ。</p><template><!-- textlint-disable prh --></template><p>ウエブ。</p>'],
+		['<p>ウエブ。</p><svg><!-- textlint-disable prh --></svg><p>ウエブ。</p>'],
+		['<table><tr><td>ウエブ。</td></tr><!-- textlint-disable prh --><tr><td>ウエブ。</td></tr></table>'],
+		// HTML moves the last text to the place before the table
+		['<table><tr><td>ウエブ。</td></tr><!-- textlint-disable prh -->ウエブ。</table>'],
+	])('%s: they are for what comes after them in the source, whatever they are in', async source => {
+		const reported = await indexesIn(source, '.html');
+		expect(reported.filter(([ruleId]) => ruleId === 'prh')).toStrictEqual([['prh', source.indexOf('ウエブ')]]);
+	});
+
+	test('they are for a diagnostic at the end of a text that they follow as well', async () => {
+		const atEnd: TextlintRuleModule = context => ({
+			[context.Syntax.Paragraph](node) {
+				const index = context.getSource(node).length;
+				context.report(node, new context.RuleError('the end', { index }));
+			},
+		});
+		const rules = [{ ruleId: 'end', rule: atEnd }];
+		const reported = async (source: string) =>
+			(await lint(source, '.html', { rules, filterRules })).map(({ index }) => index);
+		expect(await reported('<!-- textlint-disable --><p>文です<!-- textlint-enable --></p>')).toStrictEqual([]);
+		const disabled = '<p>文です<!-- textlint-disable --></p><p>文です</p>';
+		expect(await reported(disabled)).toStrictEqual([disabled.indexOf('<!--')]);
+	});
+
+	test('the directives can have other names', async () => {
+		const source = '<p>ウエブ。</p><!-- off --><p>ウエブ。</p>';
+		expect(await indexesIn(source, '.html', { disablingComment: 'off', enablingComment: 'on' })).toStrictEqual(
+			both(source.indexOf('ウエブ')),
+		);
+	});
+});
+
+describe('a comment that is no directive', () => {
+	test.each([
+		[
+			'.html',
+			'<!-- 一 --><p>ウエブ。</p><!-- 二 --><ul><li>ウ<!-- 三 -->エブ。</li><!-- 四 --><li>五</li></ul><!-- 六 -->',
+		],
+		[
+			'.tsx',
+			'/* 一 */ const a = <><p>ウエブ。</p>{/* 二 */}<ul><li>ウ{/* 三 */}エブ。</li>{/* 四 */}<li>五</li></ul></>; /* 六 */',
+		],
+	])('%s: it is the node that Markdown has, and one in another node is after that one', async (extension, source) => {
+		const { ast } = await toAST(source, extension);
+		expect(ast.children.map(child => treeOf(child))).toStrictEqual([
+			['Html', '<!-- 一 -->'],
+			['Paragraph', 'ウエブ。'],
+			['Html', '<!-- 二 -->'],
+			['List', { ordered: false }, ['ListItem', ['Paragraph', 'ウエブ。']], ['ListItem', ['Paragraph', '五']]],
+			['Html', '<!-- 三 -->'],
+			['Html', '<!-- 四 -->'],
+			['Html', '<!-- 六 -->'],
+		]);
+		expect((await lint(source, extension)).map(({ index }) => source[index])).toStrictEqual(['ウ', 'ウ']);
+	});
+
+	/** Reports an end of the document, and a heading that nothing comes after. */
+	const aboutDocument: TextlintRuleModule = context => ({
+		[context.Syntax.Document](node) {
+			const { length } = context.getSource(node);
+			context.report(node, new context.RuleError('start', { index: 0 }));
+			context.report(node, new context.RuleError('end', { index: length }));
+			const last = node.children.at(-1);
+			if (last?.type === context.Syntax.Header) {
+				context.report(last, new context.RuleError('empty section'));
+			}
+		},
+	});
+	const reported = async (source: string) =>
+		describeMessages(source, await lint(source, '.html', { rules: [{ ruleId: 'document', rule: aboutDocument }] }));
+
+	test.each([
+		['<!-- 一 --><h1>二</h1><p>三</p><h2>四</h2>'],
+		['<h1>二</h1><!-- 一 --><p>三</p><h2>四</h2>'],
+		['<h1>二</h1><p>三<!-- 一 --></p><h2>四</h2>'],
+	])('%s: a rule about the document and its sections reports what it does without the comment', async source => {
+		expect(await reported(source)).toStrictEqual(await reported(source.replace('<!-- 一 -->', '')));
+	});
+
+	test('one after the last block does not keep back what is about the end of the document', async () => {
+		const source = '<h1>二</h1><p>三</p><!-- 一 -->';
+		expect(await reported(source)).toStrictEqual([
+			{ ruleId: 'document', message: 'start', text: '二' },
+			{ ruleId: 'document', message: 'end', text: '<' },
+		]);
+	});
+
+	test.each([
+		['<!-- 一 --><p>二</p>'],
+		['<p>二</p><!-- 一 --><p>三</p>'],
+		['<p>二<!-- 一 --></p>'],
+		['<!-- 一 --><!-- 一 --><p>二</p><!-- 一 --><!-- 一 -->'],
+	])('%s: nothing is reported about the comment itself', async source => {
+		const read: string[] = [];
+		const aboutComment: TextlintRuleModule = context => ({
+			[context.Syntax.Html](node) {
+				const comment = context.getSource(node);
+				read.push(comment);
+				context.report(node, new context.RuleError('all of it'));
+				for (const index of [0, 1, comment.length - 1, comment.length]) {
+					context.report(node, new context.RuleError(`${index}`, { index }));
+				}
+			},
+		});
+		expect(await lint(source, '.html', { rules: [{ ruleId: 'comment', rule: aboutComment }] })).toStrictEqual([]);
+		expect(read).toStrictEqual(source.match(/<!--.*?-->/g));
+	});
+
+	test.each([
+		['white space', /\s/g],
+		['runs of white space', /\s+/g],
+		['lines without a character', /^\s*$/gm],
+		['pairs of white space', /\s{2}/g],
+		['comments', /<!--.*?-->/g],
+		['comments, with what is around them', /\s*<!--.*?-->\s*/g],
+	])('a filter rule that allows %s does not take one for a directive', async (_, allowed) => {
+		const allow: TextlintFilterRuleReporter = context => ({
+			[context.Syntax.Document](node) {
+				for (const { index, 0: raw } of context.getSource(node).matchAll(allowed)) {
+					context.shouldIgnore([index, index + raw.length], {});
+				}
+			},
+		});
+		const source = '<!-- 一 --><p>ウエブ。</p><!-- 二 --><!-- 三 --><p>ウ<!-- 四 -->エブ。ウエブ。</p>';
+		const messages = await lint(source, '.html', { filterRules: [{ ruleId: 'allow', rule: allow }] });
+		expect(messages).toHaveLength(3);
+	});
+});
+
 /** The rule is written for this spec, as those that are published differ in what they take for the end of a sentence. */
 describe('a rule that wants a full stop at the end of a paragraph', () => {
 	const fullStop: TextlintRuleModule = context => ({
@@ -238,11 +549,12 @@ describe('a rule that wants a full stop at the end of a paragraph', () => {
 			({ message }) => message,
 		);
 
-	test('has nothing to say about the words of a table, of a list or of a caption', async () => {
+	test('has nothing to say about the words of a table or of a caption, but about those of an item of a list', async () => {
 		const table = '<table><caption>料金</caption><tr><th>品名</th><td>りんご</td></tr></table>';
 		const lists = '<ul><li>りんご</li></ul><dl><dt>品名</dt><dd>りんご</dd></dl>';
 		const others = '<figure><figcaption>図１</figcaption></figure><h1>見出し</h1><div>もっと見る…</div>';
-		expect(await reported(table + lists + others)).toStrictEqual([]);
+		// TxtAST has a node for the item, so a rule can leave it out by itself
+		expect(await reported(table + lists + others)).toStrictEqual(['りんご']);
 	});
 
 	test.each([
@@ -293,6 +605,14 @@ describe('the position', () => {
 		expect(positionsOf(await lint(source, '.html'))).toStrictEqual(markdown);
 	});
 
+	test('a byte order mark in the page, as that of a file that is put in it, is a character of the text', async () => {
+		const source = '<body>\uFEFF<p>一、ウエブ。</p><p>ウエブ。</p></body>';
+		expect((await lint(source, '.html')).map(({ index }) => index)).toStrictEqual([
+			source.indexOf('ウエブ'),
+			source.lastIndexOf('ウエブ'),
+		]);
+	});
+
 	test.each([
 		['LF', '\n', ''],
 		['CR', '\r', ''],
@@ -312,6 +632,20 @@ describe('the position', () => {
 	});
 });
 
+describe('a text that the source writes with other characters', () => {
+	test.each([
+		['a character reference in a word', '<p>一、ウ&#12456;ブ。</p>', ['ウ']],
+		['a character reference between two words', '<p>ウエブ&amp;ウエブ。</p>', ['ウ', 'ウ']],
+		['an emoji before the word', '<p>👩‍👩‍👧と𠮷野家、ウエブ。</p>', ['ウ']],
+		['CRLF and an indentation', '<div>\r\n\t<p>\r\n\t\t一、\r\n\t\tウエブ。\r\n\t</p>\r\n</div>', ['ウ']],
+	])('%s: the position is that of the word', async (_, source, texts) => {
+		const messages = await lint(source, '.html');
+		expect(describeMessages(source, messages).map(({ text }) => text)).toStrictEqual(texts);
+		expect(messages[0]?.index).toBe(source.indexOf('ウ'));
+		expect(messages.at(-1)?.index).toBe(source.lastIndexOf('ウ'));
+	});
+});
+
 describe('the AST', () => {
 	test.each([
 		['.html', ''],
@@ -323,6 +657,10 @@ describe('the AST', () => {
 		['.html', '<p>ウ&#12456;ブ &amp; x</p>'],
 		['.html', '<p>文。<sup>1</sup><q>ウ<q>エ</q>ブ</q></p>'],
 		['.html', '\uFEFF<p>ウエブ。</p>'],
+		['.html', '<h2>一<em>二<a href="/">三</a></em><br>四</h2><ol start="2"><li><p>五</p><ul><li>六</ul></ol>'],
+		['.html', '<blockquote>一<pre><code>\n  a\n</code></pre></blockquote><!-- 二 -->'],
+		['.html', '<!-- 一 -->'],
+		['.html', '<!--\r\n一\r二\n--><p>三<!-- 四 -->五</p><!---->'],
 		['.tsx', 'const a = 1;'],
 		['.tsx', 'const a = <div>\n\t一つ目。\n\t<div>二つ目。</div>\n\t三つ目。\n</div>;'],
 		['.tsx', 'const a = <p>{name}さん、ウエブ。</p>;'],
@@ -376,6 +714,84 @@ describe('the same sentences in Markdown, HTML and JSX', () => {
 		);
 		expect(html).toStrictEqual(markdown);
 		expect(jsx).toStrictEqual(markdown);
+	});
+
+	test.each([
+		['strong', '**', '**', '<strong>', '</strong>'],
+		['em', '*', '*', '<em>', '</em>'],
+		['link', '[', '](/x)', '<a href="/x">', '</a>'],
+	])(
+		'a sentence that ends in a %s is one with the next for the rules that split the text',
+		async (_, open, close, startTag, endTag) => {
+			const rules = [{ ...SENTENCE_LENGTH, options: { max: 12 } }];
+			const messagesOf = async (source: string, extension: string) =>
+				(await lint(source, extension, { rules })).map(({ message }) => message);
+			const markdown = await messagesOf(`${open}一つ目の文です。${close} 二つ目の文です。`, '.markdown');
+			expect(markdown).toHaveLength(1);
+			expect(
+				await messagesOf(`<p>${startTag}一つ目の文です。${endTag} 二つ目の文です。</p>`, '.html'),
+			).toStrictEqual(markdown);
+			expect(await messagesOf('<p><b>一つ目の文です。</b> 二つ目の文です。</p>', '.html')).toStrictEqual([]);
+		},
+	);
+
+	test('the presets report the same in links, headings, lists, quotations and code', async () => {
+		const presets = ['ja-technical-writing', 'ja-spacing'].flatMap(name => {
+			const { rules, rulesConfig } = load(`textlint-rule-preset-${name}`);
+			return Object.keys(rules).map(id => ({
+				ruleId: `${name}/${id}`,
+				rule: rules[id],
+				options: rulesConfig[id],
+			}));
+		});
+		const markdown = `## ウエブ の見出し
+
+詳しくは[ウエブ](/x)を見ることができる。**ウエブ** は、とても、とても、とても、とても良いです！次の\`code\`  
+行。
+
+3. 一つ目です。
+4. 二つ目は English で見れる
+
+   - ウエブ
+
+> 引用は食べれる。
+
+\`\`\`js
+const a = 'ウエブ';
+\`\`\`
+
+最後の文です`;
+		const html = `<h2>ウエブ の見出し</h2>
+<p>詳しくは<a href="/x">ウエブ</a>を見ることができる。<strong>ウエブ</strong> は、とても、とても、とても、とても良いです！次の<code>code</code><br />
+行。</p>
+<ol start="3">
+	<li>一つ目です。</li>
+	<li><p>二つ目は English で見れる</p><ul><li>ウエブ</li></ul></li>
+</ol>
+<blockquote>引用は食べれる。</blockquote>
+<pre><code class="language-js">const a = 'ウエブ';</code></pre>
+<p>最後の文です</p>`;
+		const jsx = `const a = <article>${html.replace('"3"', '{3}')}</article>;`;
+
+		const reported = async (source: string, extension: string) =>
+			describeMessages(source, await lint(source, extension, { rules: [PRH, ...presets] }));
+		const expected = await reported(markdown, '.markdown');
+		expect([...new Set(expected.map(({ ruleId }) => ruleId))].toSorted()).toStrictEqual([
+			'ja-spacing/ja-space-between-half-and-full-width',
+			'ja-technical-writing/arabic-kanji-numbers',
+			'ja-technical-writing/ja-no-mixed-period',
+			'ja-technical-writing/max-ten',
+			'ja-technical-writing/no-dropping-the-ra',
+			'ja-technical-writing/no-exclamation-question-mark',
+			'ja-technical-writing/no-mix-dearu-desumasu',
+			'prh',
+		]);
+		expect(await reported(html, '.html')).toStrictEqual(expected);
+		expect(await reported(jsx, '.tsx')).toStrictEqual(expected);
+
+		const treesOf = async (source: string, extension: string) =>
+			(await toAST(source, extension)).ast.children.map(child => treeOf(child));
+		expect(await treesOf(jsx, '.tsx')).toStrictEqual(await treesOf(html, '.html'));
 	});
 });
 

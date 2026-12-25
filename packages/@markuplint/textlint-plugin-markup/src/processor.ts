@@ -7,6 +7,7 @@ import type {
 	TextlintPluginProcessor,
 } from '@textlint/types';
 
+import { readComments } from './comments.js';
 import { LineIndex } from './line-index.js';
 import { parseMarkup, resolveSettings } from './markup.js';
 import { project } from './projection.js';
@@ -41,7 +42,7 @@ export class MarkupProcessor implements TextlintPluginProcessor {
 	/**
 	 * @param options - The options of the plugin in the configuration of textlint.
 	 *   `partialTextRules` is a list of rule ids, as textlint reports them, whose diagnostics are kept in a text that
-	 *   is only a part of a paragraph, such as one beside a link or a JSX expression. It is empty by default
+	 *   is only a part of a paragraph, such as one beside an image or a JSX expression. It is empty by default
 	 * @throws {TypeError} When an option is not known, or not of its type. Left alone, a name with a typing error in it
 	 *   would leave diagnostics out without a word
 	 */
@@ -93,7 +94,8 @@ export class MarkupProcessor implements TextlintPluginProcessor {
 					// textlint counts the positions of a file without its byte order mark
 					const source = text.replace(/^\uFEFF/, '');
 					const settings = await resolveSettings(source, filePath ?? `anonymous${extension}`);
-					const projection = project(readProse(parseMarkup(source, settings)));
+					const document = parseMarkup(source, settings);
+					const projection = project(readProse(document), readComments(document));
 					run = { map: projection.map, sourceLines: new LineIndex(source) };
 					return { text: projection.text, ast: projection.ast };
 				} finally {

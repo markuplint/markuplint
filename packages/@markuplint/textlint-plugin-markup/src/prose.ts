@@ -1,16 +1,20 @@
 import type { MarkupBlock, MarkupDocument, MarkupElement, MarkupNode } from './markup.js';
-import type { Place, ProseBlock } from './paragraph-writer.js';
+import type { Layer } from './layer.js';
+import type { HeadingLevel, Place, ProseBlock } from './paragraph-writer.js';
 import type { ShownContent } from './shown-content.js';
+import type { Container } from './structure.js';
 import type { FlatBranch } from '@markuplint/ml-core';
 
 import { getFlatBranchesIn, mayBeLeftOut } from '@markuplint/ml-core';
 
 import { ContentCategories } from './content-categories.js';
 import { findFosterParented } from './foster-parenting.js';
+import { putIn } from './layer.js';
 import { ParagraphWriter } from './paragraph-writer.js';
 import { guessLanguage, quotationMarksOf } from './quotation-marks.js';
 import { hasWord } from './sentence.js';
-import { getShownContent, isOfComponent } from './shown-content.js';
+import { getElementWithAttributes, getShownContent, isOfComponent } from './shown-content.js';
+import { addMark, readCodeBlock, readContainer, readItem, readMark } from './structure.js';
 
 /**
  * The elements whose text no reader sees: it is code, or it is the markup for a browser that does not know the element,
@@ -26,12 +30,18 @@ const NOT_SHOWN: ReadonlySet<string> = new Set(['iframe', 'noembed', 'noframes',
  */
 const PREFORMATTED: ReadonlySet<string> = new Set(['listing', 'plaintext', 'pre', 'textarea', 'xmp']);
 
+/** The elements that say what a text directly in them is, besides a heading and code. See {@link Place.isNamed} */
+const NAMED: ReadonlySet<string> = new Set(['blockquote', 'li', 'p']);
+
 /** The top level is read as an element that takes flow content. */
 const TOP_LEVEL: Place = {
-	isParagraph: true,
+	isKnownBlock: true,
 	takesBlocks: true,
-	isInP: false,
+	isNamed: false,
 	headingLevel: undefined,
+	codeBlock: null,
+	container: null,
+	mark: null,
 	isPreformatted: false,
 	language: undefined,
 	quoteDepth: 0,
@@ -42,7 +52,11 @@ const TOP_LEVEL: Place = {
  *
  * A block is a paragraph of the HTML Standard: a `p` element, or a run of phrasing content in an element that takes
  * other content as well. Where the specification sees one paragraph that the markup does not tell in full, this
- * reads the parts apart ({@link ProseBlock.isPartial}).
+ * reads the parts apart ({@link ProseBlock.isPartial}). A heading, and the code in a `pre`, is a block as well.
+ *
+ * What an element says of the words in it, such as a link or an emphasis, is told with the words ({@link ProseChunk}),
+ * and what it is to the blocks in it, such as an item of a list, with the blocks. Neither cuts the text, except for a
+ * link whose address the markup does not tell ({@link readMark}).
  *
  * The text in an element such as a `span` goes together with the text around it, but only if the nodes in the element
  * tell what stands there ({@link ShownContent.isTold}). A component is read as what it renders, with its own texts: they
@@ -67,14 +81,37 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 	const moved = new Set([...movedByTable.values()].flat());
 	const paragraphs = new ParagraphWriter(document.isFragment ? 0 : undefined);
 	const guessedLanguages = new Map<MarkupNode, string | undefined>();
+	/**
+	 * The lists that another file has, by the place that their items are in here. A place is the same one only when it is
+	 * the same object: what is not beside each other needs a copy each, even of {@link TOP_LEVEL}
+	 */
+	const listsOfOtherFiles = new Map<Place, Layer<Container>>();
+	/** The lists that have an item so far, or may have one: the next one is not known to be the first */
+	const listsWithItem = new Set<Layer<Container>>();
 	/** The branches that are read now, of those whose tags are beside their content (`<% if (a) { %>`) */
 	const branchesInReading = new Set<FlatBranch>();
 	let lastFragment = 0;
 
-	/** Reads what is not known to be shown along with what is around it in the source. On both sides, that is not told. */
-	const readApart = (read: () => void) => {
-		const { fragment } = paragraphs;
+	/** An item of the list may stand here, if this is in a list: whether it does, or whether a reader sees it, is not told. */
+	const noteItem = ({ container }: Place) => {
+		if (container?.type === 'list') {
+			listsWithItem.add(container);
+		}
+	};
+
+	/**
+	 * Something is not told here: a part of the text and, in a list, maybe an item. {@link ParagraphWriter.cut} alone is for
+	 * a place where the item is noted already, or where none can be
+	 */
+	const cut = (place: Place) => {
 		paragraphs.cut();
+		noteItem(place);
+	};
+
+	/** Reads what is not known to be shown along with what is around it in the source. On both sides, that is not told. */
+	const readApart = (place: Place, read: () => void) => {
+		const { fragment } = paragraphs;
+		cut(place);
 		paragraphs.end();
 		paragraphs.fragment = ++lastFragment;
 		paragraphs.cut();
@@ -90,14 +127,14 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 		const { syntacticalParentNode: parent } = block;
 		if (parent && getFlatBranchesIn(parent, block).length > 0) {
 			// The tag at the end of the branch that has the start tag. What another branch has there is not told
-			paragraphs.cut();
+			cut(place);
 		}
 		const branches = branchesOf(block).values();
 		let branch = branches.next();
 		const readBranchesBefore = (offset: number) => {
 			while (!branch.done && branch.value[0]!.startOffset < offset) {
 				const nodes = branch.value;
-				readApart(() => readNodes(nodes, place));
+				readApart(place, () => readNodes(nodes, place));
 				branch = branches.next();
 			}
 		};
@@ -106,10 +143,28 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 				readBranchesBefore(block.startOffset + piece.start);
 				paragraphs.write({ node: block, ...piece }, place);
 			} else {
-				paragraphs.cut();
+				cut(place);
 			}
 		}
 		readBranchesBefore(Number.POSITIVE_INFINITY);
+	};
+
+	/** Reads what the blocks in an element are in. For an item, that takes what was read of its list. */
+	const containerOf = (element: MarkupElement, outer: Place): Layer<Container> | null => {
+		if (element.localName !== 'li') {
+			return readContainer(element, outer.container);
+		}
+		let list = outer.container?.type === 'list' ? outer.container : listsOfOtherFiles.get(outer);
+		if (!list) {
+			// The items can be all that a component renders. The HTML Standard finds the list of such an item in the element
+			// that they are in as well
+			// @see https://html.spec.whatwg.org/multipage/grouping-content.html#list-owner
+			list = putIn<Container>({ type: 'list' }, outer.container);
+			listsOfOtherFiles.set(outer, list);
+		}
+		const isFirst = !listsWithItem.has(list);
+		listsWithItem.add(list);
+		return readItem(element, list, isFirst);
 	};
 
 	/** Reads an element for what it is to the text around it. */
@@ -124,10 +179,14 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 		if (role === 'none') {
 			return;
 		}
-		const place = {
+		if (outer.container?.type === 'list' && mayBeHidden(element)) {
+			noteItem(outer);
+		}
+		const place: { -readonly [Key in keyof Place]: Place[Key] } = {
 			...outer,
 			isPreformatted: outer.isPreformatted || PREFORMATTED.has(localName),
 			language: languageOf(element, outer),
+			container: role === 'block' ? containerOf(element, outer) : outer.container,
 		};
 		const read = (inner: Place) => {
 			if (!NOT_SHOWN.has(localName)) {
@@ -140,7 +199,12 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 				paragraphs.cut();
 			}
 			paragraphs.end();
-			read(content.isTold ? toBlock(element, place) : toUnknown(place));
+			if (content.isTold) {
+				read(toBlock(element, content, place));
+			} else {
+				noteItem(place);
+				read(toUnknown(place));
+			}
 			paragraphs.end();
 			if (!place.takesBlocks) {
 				paragraphs.cut();
@@ -148,13 +212,28 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 			return;
 		}
 		if (localName === 'sup' && (paragraphs.endsWithSentence() || refersToNote(content))) {
-			paragraphs.setAside(() => read(toUnknown(place)));
+			paragraphs.setAside(() => read(toAside(place)));
 			return;
 		}
+		if (role === 'break' && !mayBeHidden(element)) {
+			const source = isOfComponent(element) ? {} : { start: 0, end: element.raw.length };
+			paragraphs.write({ node: element, text: '\n', isBreak: true, ...source }, outer);
+			return;
+		}
+		const mark = readMark(element);
+		if (mark && mark !== 'unknown') {
+			place.mark = addMark(mark, outer.mark);
+		}
 		if (role === 'opaque' || !content.isTold || mayBeHidden(element)) {
-			paragraphs.cut();
+			cut(place);
 			read(toUnknown(place));
 			paragraphs.cut();
+			return;
+		}
+		if (mark === 'unknown') {
+			paragraphs.split();
+			read({ ...place, isKnownBlock: false });
+			paragraphs.split();
 			return;
 		}
 		switch (role) {
@@ -171,12 +250,6 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 				read(place);
 				return;
 			}
-			case 'marked': {
-				paragraphs.split();
-				read({ ...place, isParagraph: false });
-				paragraphs.split();
-				return;
-			}
 			case 'alternative': {
 				paragraphs.split();
 				read({ ...place, takesBlocks: false });
@@ -188,7 +261,7 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 
 	const readContent = ({ nodes, hasMore, leftOut }: ShownContent, place: Place) => {
 		if (hasMore) {
-			paragraphs.cut();
+			cut(place);
 			for (const node of nodes) {
 				// What is given to a component is in one place
 				const isApart = isOfComponent(node);
@@ -206,8 +279,9 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 		}
 		if (leftOut.length > 0) {
 			const { fragment } = paragraphs;
+			noteItem(place);
 			paragraphs.fragment = ++lastFragment;
-			paragraphs.setAside(() => readNodes(leftOut, toUnknown(place)));
+			paragraphs.setAside(() => readNodes(leftOut, toAside(place)));
 			paragraphs.fragment = fragment;
 		}
 	};
@@ -243,19 +317,22 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 		paragraphs.write({ node: element, text: close }, place);
 	};
 
-	const toBlock = (element: MarkupElement, place: Place): Place => {
+	const toBlock = (element: MarkupElement, content: ShownContent, place: Place): Place => {
 		const { localName } = element;
-		const isInP = localName === 'p';
+		const headingLevel = headingLevelOf(localName);
+		const codeBlock = localName === 'pre' ? readCodeBlock(content) : null;
 		const takesBlocks = categories.formsParagraphs(element);
-		const headingLevel = /^h([1-6])$/.exec(localName)?.[1];
+		const isNamed = headingLevel !== undefined || codeBlock !== null || NAMED.has(localName);
 		return {
-			isParagraph: isInP || takesBlocks,
+			...place,
+			// An element that is no phrasing content divides a code, and what its text is there is not known
+			isKnownBlock: (isNamed || takesBlocks) && place.codeBlock === null,
 			takesBlocks,
-			isInP,
-			headingLevel: headingLevel === undefined ? place.headingLevel : Number(headingLevel),
-			isPreformatted: place.isPreformatted,
-			language: place.language,
-			quoteDepth: place.quoteDepth,
+			// A `div` says nothing of what is in it
+			// @see https://html.spec.whatwg.org/multipage/grouping-content.html#the-div-element
+			isNamed: isNamed || (localName === 'div' && place.isNamed),
+			headingLevel: headingLevel ?? place.headingLevel,
+			codeBlock: codeBlock ?? place.codeBlock,
 		};
 	};
 
@@ -270,7 +347,7 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 			}
 		} else if (node.is(node.ELEMENT_NODE)) {
 			if (mayBeLeftOut(node)) {
-				readApart(() => readElement(node, place));
+				readApart(place, () => readElement(node, place));
 			} else {
 				readElement(node, place);
 			}
@@ -304,7 +381,7 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 			}
 			if (isOpen) {
 				// The branch has its start tag, and what comes after the branch is in it as well
-				paragraphs.cut();
+				cut(place);
 				readNode(node, place);
 				if (!node.is(node.ELEMENT_NODE) || categories.roleOf(node) !== 'block') {
 					paragraphs.cut();
@@ -315,7 +392,7 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 			next = next === -1 ? nodes.length : next;
 			const nodesOfBranch = nodes.slice(i, next);
 			branchesInReading.add(branch);
-			readApart(() => readBranches(nodesOfBranch, place));
+			readApart(place, () => readBranches(nodesOfBranch, place));
 			branchesInReading.delete(branch);
 		}
 	};
@@ -325,8 +402,9 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 	const isInCode = document.textReading === 'jsx';
 	let offset = 0;
 	let nodes: MarkupNode[] = [];
+	/** Something is between what one call reads and what the next one does, so each is in a place of its own */
 	const readTopLevel = () => {
-		readNodes(nodes, TOP_LEVEL);
+		readNodes(nodes, { ...TOP_LEVEL });
 		nodes = [];
 	};
 	for (const node of document.nodeList) {
@@ -345,7 +423,8 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 			continue;
 		}
 		if (isInCode) {
-			readApart(() => readNodes([node], TOP_LEVEL));
+			const place = { ...TOP_LEVEL };
+			readApart(place, () => readNodes([node], place));
 			continue;
 		}
 		if (node.startOffset !== offset) {
@@ -363,7 +442,17 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 
 /** What a text is in an element that does not tell it, or whose text is not known to form a paragraph. */
 function toUnknown(place: Place): Place {
-	return { ...place, isParagraph: false, takesBlocks: false };
+	return { ...place, isKnownBlock: false, takesBlocks: false };
+}
+
+/** What a text is that is read aside of the paragraph, the heading or the code that it stands in. */
+function toAside(place: Place): Place {
+	return { ...toUnknown(place), headingLevel: undefined, codeBlock: null };
+}
+
+function headingLevelOf(localName: string): HeadingLevel | undefined {
+	const level = /^h([1-6])$/.exec(localName)?.[1];
+	return level === undefined ? undefined : (Number(level) as HeadingLevel);
 }
 
 /** Whether a node that starts in a branch does not end in it: `<div>` in `<% if (a) { %><div><% } %>…</div>`. */
@@ -402,10 +491,11 @@ function branchesOf(block: MarkupBlock): readonly (readonly MarkupNode[])[] {
  * @see https://html.spec.whatwg.org/multipage/popover.html#the-popover-attribute
  */
 function mayBeHidden(element: MarkupElement): boolean {
+	const owner = getElementWithAttributes(element);
 	return (
-		element.hasAttribute('hidden') ||
-		element.hasAttribute('popover') ||
-		element.attributes.some(({ togglesDisplay }) => togglesDisplay)
+		owner.hasAttribute('hidden') ||
+		owner.hasAttribute('popover') ||
+		owner.attributes.some(({ togglesDisplay }) => togglesDisplay)
 	);
 }
 
@@ -415,7 +505,7 @@ function mayBeHidden(element: MarkupElement): boolean {
  * @see https://html.spec.whatwg.org/multipage/dom.html#language
  */
 function languageOf(element: MarkupElement, outer: Place): string | undefined {
-	const attribute = element.getAttributeNode('lang');
+	const attribute = getElementWithAttributes(element).getAttributeNode('lang');
 	if (!attribute) {
 		return outer.language;
 	}

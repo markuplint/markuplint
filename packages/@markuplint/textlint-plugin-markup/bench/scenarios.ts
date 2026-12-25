@@ -11,7 +11,7 @@
 import type { PretendersKind, Shape } from './fixtures.ts';
 import type { Measurement } from './summary.ts';
 import type { MarkupDocument } from '../lib/markup.js';
-import type { TextlintKernelRule } from '@textlint/kernel';
+import type { TextlintKernelFilterRule, TextlintKernelRule } from '@textlint/kernel';
 import type { TextlintMessage } from '@textlint/types';
 
 import { rm, writeFile } from 'node:fs/promises';
@@ -20,6 +20,7 @@ import { setTimeout } from 'node:timers/promises';
 
 import { TextlintKernel } from '@textlint/kernel';
 
+import { readComments } from '../lib/comments.js';
 import { LineIndex } from '../lib/line-index.js';
 import { parseMarkup, resolveSettings } from '../lib/markup.js';
 import { MarkupProcessor } from '../lib/processor.js';
@@ -27,7 +28,14 @@ import { project } from '../lib/projection.js';
 import { readProse } from '../lib/prose.js';
 import { restoreMessages } from '../lib/restore.js';
 import { load } from '../test/load.ts';
-import { DIAGNOSTICS_OF_SECTION, SHAPES, configOf, createBenchProject, page } from './fixtures.ts';
+import {
+	DIAGNOSTICS_OF_SECTION,
+	DIAGNOSTICS_OF_SHAPE,
+	SHAPES,
+	configOf,
+	createBenchProject,
+	page,
+} from './fixtures.ts';
 
 /** How a file is read: up to the document of markuplint, by the plugin with no rule, or by the plugin with `prh`. */
 export type Route = 'dom' | 'plugin' | 'prh';
@@ -42,6 +50,9 @@ const PRH: TextlintKernelRule = {
 	rule: load('textlint-rule-prh'),
 	options: { rulePaths: ['./prh.yml'] },
 };
+
+/** It ignores what is between two directives in comments. */
+const COMMENTS: TextlintKernelFilterRule = { ruleId: 'comments', rule: load('textlint-filter-rule-comments') };
 
 const NO_RULES: ReadonlySet<string> = new Set();
 
@@ -69,13 +80,20 @@ class ObservedProcessor extends MarkupProcessor {
 	}
 }
 
-async function lint(source: string, filePath: string, rules: readonly TextlintKernelRule[], diagnostics: number) {
+async function lint(
+	source: string,
+	filePath: string,
+	rules: readonly TextlintKernelRule[],
+	diagnostics: number,
+	filterRules: readonly TextlintKernelFilterRule[] = [],
+) {
 	const { messages } = await kernel.lintText(source, {
 		ext: path.extname(filePath),
 		filePath,
 		configBaseDir: path.dirname(filePath),
 		plugins: [{ pluginId: '@markuplint/markup', plugin: { Processor: ObservedProcessor } }],
 		rules: [...rules],
+		filterRules: [...filterRules],
 	});
 	expectDiagnostics(messages, diagnostics);
 }
@@ -89,9 +107,14 @@ function expectDiagnostics(messages: readonly unknown[], count: number) {
 }
 
 /** What the plugin does with a document and with the messages of textlint about it. */
-function convert(document: MarkupDocument, source: string, messages: readonly TextlintMessage[]) {
-	const { map } = project(readProse(document));
-	expectDiagnostics(restoreMessages(messages, map, new LineIndex(source), NO_RULES), messages.length);
+function convert(
+	document: MarkupDocument,
+	source: string,
+	messages: readonly TextlintMessage[],
+	diagnostics = messages.length,
+) {
+	const { map } = project(readProse(document), readComments(document));
+	expectDiagnostics(restoreMessages(messages, map, new LineIndex(source), NO_RULES), diagnostics);
 }
 
 function collectGarbage(type: 'minor' | 'major') {
@@ -158,7 +181,8 @@ async function withProject(
 
 /**
  * Each step of a run on one page, once the caches are warm. `reading` is all that markuplint does to make the document,
- * the parse included, and `conversion` is all that the plugin adds: the prose, the projection and the restoration.
+ * the parse included, and `conversion` is all that the plugin adds: the prose, the comments, the projection and the
+ * restoration.
  */
 function stages({ sections = 20, iterations = 30 }: { sections?: number; iterations?: number }) {
 	const warmups = 5;
@@ -171,7 +195,7 @@ function stages({ sections = 20, iterations = 30 }: { sections?: number; iterati
 			await clock.time('parse', () => settings.parser.parse(source, settings.parserOptions));
 			const document = await clock.time('reading', () => parseMarkup(source, settings));
 			const blocks = await clock.time('prose', () => readProse(document));
-			const { map } = await clock.time('projection', () => project(blocks));
+			const { map } = await clock.time('projection', () => project(blocks, readComments(document)));
 
 			for (const [name, rules] of [
 				['textlint without a rule', []],
@@ -291,12 +315,13 @@ function scaling({
 		for (const size of sizes) {
 			const source = SHAPES[shape](size);
 			const settings = await resolveSettings(source, file);
-			await lint(source, file, [PRH], shape === 'diagnostics' ? 500 * size : 0);
+			const diagnostics = (DIAGNOSTICS_OF_SHAPE[shape] ?? 0) * size;
+			await lint(source, file, [PRH], diagnostics, [COMMENTS]);
 			const { messages } = observed;
 			const clock = new Clock();
 			for (let i = 0; i < warmups + iterations; i++) {
 				const document = await clock.time('reading', () => parseMarkup(source, settings));
-				await clock.time('conversion', () => convert(document, source, messages));
+				await clock.time('conversion', () => convert(document, source, messages, diagnostics));
 			}
 			measurements.push(...clock.measurements(`scaling: ${shape} x${size},`, warmups));
 		}
