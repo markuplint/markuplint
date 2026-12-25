@@ -2,7 +2,7 @@
  * What installing packages of this repository puts on the disk: each package that they reach, and its size.
  *
  * The closure is read from what is installed and not from the manifests alone, because the most of it is not ours:
- * `installedWith` of `@markuplint/test-tools` stops at the packages that ours list, and TypeScript comes in behind one of those.
+ * `installedWith` of `@markuplint/test-tools` stops at the packages that ours list, and what those bring is behind them.
  *
  * @module
  */

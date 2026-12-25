@@ -49,5 +49,12 @@
 	" ",
 	"// <a/>",
 	"const a = \"<a/>\";",
-	"<div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div>x</div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div>"
+	"<div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div>x</div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div></div>",
+	"<a b /* = */ = \"c\"/>",
+	"<a title=\"&#x1F600;\">&#x1F600;&#128512;b</a>",
+	"<a b={/* c */ d}/>",
+	"<a /* \ud83d\ude00 */ b=\"c\"/>",
+	"<a /* b\r\nc */ d=\"e\"/>",
+	"<a // b\r\nc=\"d\"/>",
+	"<a\n:\nb c\n:\nd=\"e\"/>"
 ]
