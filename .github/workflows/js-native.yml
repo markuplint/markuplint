@@ -11,6 +11,14 @@ permissions:
 # the stable release of Rust change without a commit, and a release is the wrong time to find that out.
 on:
     workflow_call:
+        inputs:
+            # For the merge queue. GitHub has too few runners of macOS on arm64, and cancels a job that has waited 15 minutes
+            # for one (https://github.com/actions/runner-images/issues/15291): the queue would drop the pull request, and
+            # somebody has to put it back
+            without-macos-arm64:
+                description: Do not run the code on macOS on arm64
+                type: boolean
+                default: false
     push:
         branches:
             - dev
@@ -39,14 +47,14 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                # Those of `scripts/js-native/targets.ts`
+                # Those of `scripts/js-native/targets.ts`. Both for macOS are built on Intel, of which GitHub has the runners
                 include:
                     - target: aarch64-apple-darwin
                       package: js-native-darwin-arm64
-                      os: macos-latest
+                      os: macos-26-intel
                     - target: x86_64-apple-darwin
                       package: js-native-darwin-x64
-                      os: macos-latest
+                      os: macos-26-intel
                     - target: aarch64-unknown-linux-gnu
                       package: js-native-linux-arm64-gnu
                       os: ubuntu-24.04-arm
@@ -189,6 +197,9 @@ jobs:
                     - windows-11-arm
                     - windows-latest
                 node: [24, 26]
+                exclude:
+                    # Excludes nothing without the input, which a push does not have
+                    - os: ${{ inputs.without-macos-arm64 && 'macos-latest' }}
         runs-on: ${{ matrix.os }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

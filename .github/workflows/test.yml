@@ -170,6 +170,9 @@ jobs:
         needs: changes
         if: ${{ needs.changes.outputs.js_native == 'true' }}
         uses: ./.github/workflows/js-native.yml
+        with:
+            # The pull request has run it there, and the push to `dev` that the queue makes runs it again
+            without-macos-arm64: ${{ github.event_name == 'merge_group' }}
 
     # A pull request and the merge queue. One job does it all (restore the caches, build, check the
     # types, run the specs), so that nothing waits for a job of its own.

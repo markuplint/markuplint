@@ -246,7 +246,7 @@ npm view @markuplint/rules dist-tags
 
 ## 10. Failure handling
 
-- **Workflow failed before anything published**: fix the cause, then run the workflow again (see below).
+- **Workflow failed before anything published**: fix the cause, then run the workflow again (see below). A job of `js-native.yml` that got no runner (the annotations of `gh run view <run-id>` say so) has no cause to fix: `gh run rerun <run-id> --failed`, until it has run.
 - **Partial publish**: published versions are immutable. The publish step runs `lerna publish from-package`, which publishes only the packages whose version is not on the registry, so running the workflow again continues where it stopped. Ask the user before each run:
   - `gh run rerun <run-id>` runs the workflow file of the tagged commit. A fix to `publish.yml` made after the tag is not in it.
   - `gh workflow run publish.yml --ref main` runs the workflow file of `main`. The `publish` job runs only for a tag or `main`, and the dist-tag comes from `lerna.json`. A maintenance release on `v4` cannot use it: use `gh run rerun`.

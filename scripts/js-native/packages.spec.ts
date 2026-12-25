@@ -119,6 +119,16 @@ describe('js-native.yml', () => {
 		expect(found.toSorted()).toStrictEqual([...platforms].toSorted());
 	});
 
+	test('leaves a platform out when it is asked to, which the merge queue alone does', () => {
+		expect(/^ +exclude:\n(?: +#.+\n)*((?: +- .+\n)+)/m.exec(run)?.[1]?.trim()).toBe(
+			"- os: ${{ inputs.without-macos-arm64 && 'macos-latest' }}",
+		);
+		const asked = readdirSync(path.join(root, '.github/workflows')).flatMap(name =>
+			[...readWorkflow(name).matchAll(/^ +without-macos-arm64: (.+)$/gm)].map(([, when]) => [name, when]),
+		);
+		expect(asked).toStrictEqual([['test.yml', "${{ github.event_name == 'merge_group' }}"]]);
+	});
+
 	test('runs all of it there, and on Linux with either C library', () => {
 		expect(
 			[...run.matchAll(/^ +(?:\/node\/bin\/)?node \S+\/((?:smoke|compare)\.mjs .+)$/gm)].map(
