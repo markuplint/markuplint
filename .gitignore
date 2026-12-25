@@ -96,3 +96,7 @@ crates/target/
 tests/external/snapshots/nu-validator/
 tests/external/snapshots/markuplint/
 
+# What `yarn build:js-native` makes
+packages/@markuplint/js-native-*/markuplint.node
+packages/@markuplint/js-native-*/markuplint.wasm
+packages/@markuplint/js-native-*/THIRD-PARTY-NOTICES
