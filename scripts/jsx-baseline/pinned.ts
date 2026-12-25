@@ -1,6 +1,8 @@
 /**
- * The reference of the comparisons: this repository at the commit before the parser and the scanner of JSX began to
- * move to Rust, built in a directory of its own.
+ * The reference of the comparisons: this repository at a commit of `dev`, built in a directory of its own.
+ *
+ * The parser of that commit is the one in Rust, and its scanner is the one in TypeScript. Another implementation of either
+ * has to give what that one gives, or something else on purpose.
  *
  * It is a commit and not the release before it (`5.11.0`), because the parser was fixed after that release: against it,
  * every one of those fixes would be a difference. It is not a dependency either. As an alias in `package.json`
@@ -12,10 +14,7 @@
  * it adds or takes away would be a difference, so the reference becomes the commit that has it. The records say what the
  * change is (`-u`, see `record-parse.spec.ts`).
  *
- * The scanner still has to give what that of the commit gives. The parser does not any more: a comparison with it shows
- * the differences that were agreed to when the one in Rust took its place, beside any new one.
- *
- * It is made with `tar` and `env`, so not on Windows.
+ * It is made with `tar` and `env`, so not on Windows, and needs Rust for the native code.
  *
  * @module
  */
@@ -26,9 +25,9 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { entryOf, ROOT } from './implementation.ts';
 
 /** The commit of the reference, on `dev`. */
-export const PINNED_COMMIT = '9b36363168287a1bab56e41712fc507d93d353ce';
+export const PINNED_COMMIT = '837d612b196bd9a41cadf7aec68eab948ff75346';
 
-/** The file in the checkout that says which commit was built there. */
+/** The file in the checkout that says which commit was built there. It is empty until the build has come to its end. */
 export const MARKER = '.jsx-baseline-commit';
 
 /** Runs a program in a directory. */
@@ -53,28 +52,33 @@ export function preparePinned(directory: string, run: Run = runProgram): boolean
 		// The formatter, the linters and Git would take its files for those of this checkout
 		throw new Error(`${target} is in this checkout: give a directory outside of it`);
 	}
-	if (existsSync(entryOf(target, 'markuplint'))) {
-		const marker = join(target, MARKER);
-		if (existsSync(marker) && readFileSync(marker, 'utf8') === PINNED_COMMIT) {
+	mkdirSync(target, { recursive: true });
+	const marker = join(target, MARKER);
+	if (readdirSync(target).length > 0) {
+		const built = existsSync(marker) ? readFileSync(marker, 'utf8') : undefined;
+		if (built === PINNED_COMMIT) {
 			return false;
 		}
-		throw new Error(`${target} is built, and is not the checkout of ${PINNED_COMMIT} that this command made`);
+		throw new Error(
+			built === ''
+				? `This command began to build ${target}, and did not finish it: delete it first`
+				: `${target} is not empty, and is not the checkout of ${PINNED_COMMIT} that this command made`,
+		);
 	}
-	mkdirSync(target, { recursive: true });
-	if (readdirSync(target).length > 0) {
-		throw new Error(`${target} is not empty, and is not a checkout that is built`);
-	}
+	writeFileSync(marker, '');
 	const archive = join(target, 'pinned.tar');
 	run('git', ['archive', '--format=tar', `--output=${archive}`, PINNED_COMMIT], ROOT);
 	run('tar', ['-xf', archive], target);
 	rmSync(archive, { force: true });
 	run('yarn', ['install', '--immutable'], target);
 	// Nx takes the first directory above that is a workspace for the root, and the main checkout is one for a directory
-	// beside this worktree: it would build that and report a success. `env` also wins over what is set already
-	run('env', [`NX_WORKSPACE_ROOT_PATH=${target}`, 'yarn', 'build'], target);
+	// beside this worktree: it would build that and report a success. Its daemon would go on after the build, for hours. `env`
+	// also wins over what is set already
+	run('env', [`NX_WORKSPACE_ROOT_PATH=${target}`, 'NX_DAEMON=false', 'yarn', 'build'], target);
 	if (!existsSync(entryOf(target, 'markuplint'))) {
 		throw new Error(`${target} was not built, though the build reported no error`);
 	}
-	writeFileSync(join(target, MARKER), PINNED_COMMIT);
+	run('yarn', ['build:js-native'], target);
+	writeFileSync(marker, PINNED_COMMIT);
 	return true;
 }
