@@ -16,11 +16,14 @@
  *   elements (`structure.ts`), and never made up: a link whose address the markup does not tell is no `Link`, and the
  *   text is not one through it. An image, a table and a `hr` get no node, though TxtAST has one for each: they have no
  *   text of their own that is read, and the text in a cell is a paragraph.
- * - **The package is `private` until textlint can be trusted with it.** textlint gives the text of a plugin as the
- *   output of a fix, and writes it to the file, even when it has fixed nothing. The plugin refuses where it is asked
- *   again ({@link MarkupProcessor}), but with rules none of which can fix, it is not asked, and the file loses its
- *   markup. A plugin cannot tell a fix from a lint, and guessing it (from the arguments of the process, from a stack
- *   trace) would destroy a file when the guess is wrong.
+ * - **It only lints.** A fix replaces a range of the text that the rule got. In the source, that range has markup in it,
+ *   has the characters written in another way, or is not there at all. So the plugin tells textlint that it supports no
+ *   fix (`supportsAutofix` of {@link MarkupProcessor}), and the diagnostics have none. The lower bound of the peer
+ *   `textlint` is the first version that then leaves the file as it is. One before it writes the text of the plugin over
+ *   the file, even when it has fixed nothing, so the plugin gives it no text (`kernel-version.ts`).
+ * - **The peers of markuplint start at the first version with all that is read of a parser**, such as the start tag of an
+ *   element that a parser made again (`reconstructedFromUuid`). Nothing but the package manager tells of a parser before
+ *   it, so the lower bounds go up when the plugin reads something newer.
  * - **`package.json` has a `main` beside its `exports`.** textlint finds a plugin with `path.join(<the directory of the
  *   packages>, <the name>)`. Node.js reads no `exports` for a directory, and on Windows not for the name alone either,
  *   as it has a `\` in it then. Without the `main`, textlint finds no plugin there and checks nothing.
@@ -37,7 +40,11 @@ import type { TextlintPluginCreator } from '@textlint/types';
 
 import { MarkupProcessor } from './processor.js';
 
-/** What textlint loads by the name of the package, which `@markuplint/markup` is short for in its configuration. */
+/**
+ * What textlint loads by the name of the package, which `@markuplint/markup` is short for in its configuration.
+ *
+ * @experimental The options, and the text and the structure that the rules get, may change in a minor release.
+ */
 const plugin = { Processor: MarkupProcessor } satisfies TextlintPluginCreator;
 
 export default plugin;

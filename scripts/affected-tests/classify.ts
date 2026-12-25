@@ -139,6 +139,16 @@ export const LOCALE_GUARD = 'ja-locale-coverage.spec.ts';
 export const TEST_IDS_GUARD = 'test-ids.spec.ts';
 
 /**
+ * The specs that read the build output of every package with `fs`, and hold what it loads against the manifest of the
+ * package. A change to the code of any package is a change to their input that no import shows. Repository-relative
+ * paths; `completeness.spec.ts` checks that they are among the specs that run.
+ */
+export const OUTPUT_GUARDS: readonly string[] = [
+	'packages/@markuplint/test-tools/src/loaded-packages.spec.ts',
+	'packages/@markuplint/test-tools/src/peer-dependencies.spec.ts',
+];
+
+/**
  * The one spec that reads the README of `markuplint` (it keeps the copy of `--help` equal to `help`
  * in `bootstrap.ts`). A repository-relative path, not a file name. It is not a row of
  * `ROOT_INPUTS` because the README lies under `packages/`, which `plan()` places by package.
@@ -461,6 +471,10 @@ export function plan(changes: readonly Change[], probe: Probe): Plan {
 		// or reach it by a name or a path that no graph holds.
 		if (status === 'D') {
 			return { mode: 'full', reason: `${path} was deleted` };
+		}
+
+		if (SOURCE_FILE.test(rel)) {
+			add(probe.specs.filter(spec => OUTPUT_GUARDS.includes(spec)));
 		}
 
 		const whole = specsUnder(probe, root);

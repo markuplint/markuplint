@@ -61,8 +61,9 @@ const observed = { messages: [] as readonly TextlintMessage[], timeInPlugin: 0 }
 
 class ObservedProcessor extends MarkupProcessor {
 	override processor(extension: string) {
-		const { preProcess, postProcess } = super.processor(extension);
+		const { preProcess, postProcess, ...rest } = super.processor(extension);
 		return {
+			...rest,
 			preProcess: async (...args: Parameters<typeof preProcess>) => {
 				const start = performance.now();
 				const result = await preProcess(...args);

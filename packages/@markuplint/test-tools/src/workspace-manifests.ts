@@ -2,12 +2,14 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**
- * The fields of a `package.json` that the dependency policy specs read.
+ * The fields of a `package.json` that the dependency policy specs read, and `scripts/release/`. Node.js runs this file
+ * there with the types stripped, so it imports no other file of the package: the `.js` of such an import is not there.
  */
 export interface WorkspaceManifest {
 	readonly name: string;
 	readonly version: string;
 	readonly private?: boolean;
+	readonly main?: string;
 	readonly os?: readonly string[];
 	readonly cpu?: readonly string[];
 	readonly libc?: readonly string[];

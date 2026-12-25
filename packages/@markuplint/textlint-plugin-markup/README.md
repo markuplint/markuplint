@@ -1,9 +1,11 @@
 # @markuplint/textlint-plugin-markup
 
+[![npm version](https://badge.fury.io/js/%40markuplint%2Ftextlint-plugin-markup.svg)](https://www.npmjs.com/package/@markuplint/textlint-plugin-markup)
+
 A plugin of [textlint](https://textlint.org/) that checks the text of HTML and JSX. It finds the text with the parsers and the configuration of [markuplint](https://markuplint.dev/), and gives it to the rules of textlint without the markup.
 
 > [!WARNING]
-> **Do not run `textlint --fix` on the files that this plugin reads.** When no rule of the run can fix, textlint replaces each file with its text, without the markup, and exits with 0. The package is not published until textlint has changed that. See [It only lints](#it-only-lints).
+> This package is experimental. Its options, and the text and the structure that the rules get, may change in a minor release.
 
 A rule sees a word as one even with a tag such as `<span>` in the middle of it, and a text directly in a `div` is a paragraph, as in the [HTML Standard](https://html.spec.whatwg.org/multipage/dom.html#paragraphs):
 
@@ -20,13 +22,21 @@ export const Example = () => (
 
 [`textlint-plugin-html`](https://github.com/textlint/textlint-plugin-html) and [`textlint-plugin-jsx`](https://github.com/hata6502/textlint-plugin-jsx) give the rules the source as it is. ウ and エブ are two texts there, and the text directly in the `div` is not a paragraph. They can fix, and this plugin cannot.
 
-## Requirements
+## Install
 
-The package is not published yet, so it runs in the repository of markuplint only. It needs:
+```shell
+$ npm install -D textlint @markuplint/textlint-plugin-markup
 
-- Node.js 24 or later, and textlint 16.1.4 or a later 16.x
+$ yarn add -D textlint @markuplint/textlint-plugin-markup
+```
+
+It needs Node.js 24 or later, and textlint 16.2.1 or a later 16.x. Install these as well when they apply, the parsers and `@markuplint/pretenders` in version 5.12.0 or later:
+
 - `@markuplint/jsx-parser`, for `.jsx` and `.tsx`
-- `@markuplint/pretenders`, when the configuration of markuplint has `pretenders.scan`, `pretenders.auto` or a pretender with a `filePath`
+- `@markuplint/pretenders`, when the configuration of markuplint has `pretenders.scan`, `pretenders.auto` or a pretender with a `filePath`. To read components that are not JSX, it needs [the parser of their files](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/pretenders#readme) as well
+- The other packages that the configuration of markuplint names, such as `@markuplint/react-spec`
+
+`markuplint` itself is not needed: the plugin reads its configuration, and does not run its rules.
 
 ## Usage
 
@@ -181,13 +191,12 @@ A text that the component renders by itself is read together with its children, 
 
 ## It only lints
 
-It gives no fix to textlint, and what `textlint --fix` does with the files that this plugin reads depends on the rules:
+What a rule would fix is the text without the markup, which cannot be written back to the file. So `textlint --fix` leaves the files that this plugin reads as they are, and fixes those that another plugin reads, such as Markdown, in the same run. A textlint before 16.2.1 would replace the files with that text, so the plugin gives an error there, without `--fix` too. When a program has textlint bundled in it, the plugin cannot tell the version. It checks the files there, and gives an error for a fix, whatever the version is: leave the files that the plugin reads out of the fix.
 
-- With a rule that can fix (`prh` is one), the command stops with an error and writes no file, not even those that another plugin reads.
-- **With no such rule, textlint writes the text that the plugin gave it over the file.** The markup is lost, and a character reference (`&lt;`) becomes the character. The plugin cannot prevent it.
-- `fixFiles()` and `fixText()` of the Node.js API of textlint, and the tools of `textlint --mcp` that give the fixed content, do the same: their output is the text without the markup.
+- With `--fix`, textlint runs only the rules that can fix. It gives the number of the problems that remain, and gives it only when it has fixed something, so it can exit with 1 and print nothing. Run it without `--fix` to see all of the problems.
+- A file with an error of syntax stops a run with `--fix`, and no file is fixed.
 
-Give `--fix` the other files only: `textlint --fix "**/*.md"`.
+A textlint before 16.2.1 does not do so. It can replace a file with its text, and the markup is lost.
 
 ## Known limitations
 

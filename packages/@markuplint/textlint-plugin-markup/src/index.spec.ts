@@ -912,27 +912,85 @@ describe('runs on the same path', () => {
 });
 
 /**
- * textlint takes the text that the plugin gives for the text of the file, applies the fixes to it, and gives it as the
- * output. The plugin gives the text of the markup without the markup, so a fix that went through would replace the
- * file with its text.
+ * What a rule would fix is in the text that the plugin gives, without the markup, and not in the file. So no diagnostic
+ * has a fix, the plugin says that it supports none, and textlint gives the source as the output.
  */
 describe('fix', () => {
+	/** The same rule under another name: textlint asks the plugin for the diagnostics of each rule that can fix. */
+	const WORDS: TextlintKernelRule = { ...PRH, ruleId: 'words' };
+
+	const unfixable = '<p>ウ<b>エブ</b>の一つ目の文は、とても長い。</p>';
+
 	test.each([
 		['it has something to fix', '<p>ウエブ。</p>'],
 		['it has nothing to fix', '<p>ウェブ。</p>'],
-	])('is refused when a rule can fix, and %s', async (_, source) => {
-		await expect(kernel.fixText(source, kernelOptions('.html'))).rejects.toThrow('only lints');
+	])('gives the source when a rule can fix, and %s', async (_, source) => {
+		await expect(kernel.fixText(source, kernelOptions('.html'))).resolves.toHaveProperty('output', source);
 	});
 
-	/**
-	 * This is why the package is `private`. When no rule can fix, textlint does not call the plugin after it has read
-	 * the text, so the plugin has no way to refuse. The expectation is what textlint does, not what the package needs:
-	 * when it fails because the output is the source, textlint is safe to use with the package, and the lower bound of
-	 * the `textlint` peer has to be the version that made it so.
-	 */
-	test('is not refused when no rule can fix, and the output is not the source', async () => {
+	test('gives the source when no rule can fix', async () => {
 		const result = await kernel.fixText('<p>ウエブ。</p>', kernelOptions('.html', { rules: [SENTENCE_LENGTH] }));
+		expect(result.output).toBe('<p>ウエブ。</p>');
+	});
+
+	test.each([
+		['a tag is in the word to fix', '<p>ウ<b>エブ</b>。</p>', [PRH], [['prh', 3]]],
+		[
+			'two rules can fix',
+			'<p>ウエブ。</p><p>ウエブ。</p>',
+			[PRH, WORDS],
+			[
+				['prh', 3],
+				['prh', 14],
+				['words', 3],
+				['words', 14],
+			],
+		],
+		// textlint runs the rules that can fix alone
+		['one of the rules can fix', unfixable, [SENTENCE_LENGTH, PRH], [['prh', 3]]],
+		['none of the rules that have something to say can fix', unfixable, [SENTENCE_LENGTH], []],
+		['there is no rule', '<p>ウエブ。</p>', [], []],
+		['the file has no markup', 'ウエブ。', [PRH], [['prh', 0]]],
+		[
+			'the file has other characters than the text',
+			'\uFEFF<p>\r\n  &lt;ウエブ&gt;\r\n</p>\r\n',
+			[PRH],
+			[['prh', 11]],
+		],
+	] as const)('gives the source and what remains when %s', async (_, source, rules, remaining) => {
+		const result = await kernel.fixText(source, kernelOptions('.html', { rules }));
+		expect(result.output).toBe(source);
+		expect(result.applyingMessages).toStrictEqual([]);
+		expect(result.remainingMessages.map(({ ruleId, index }) => [ruleId, index])).toStrictEqual(remaining);
+	});
+
+	/** The text of a file without markup is the source, so that nothing but the word of the plugin keeps textlint from it. */
+	test('is not applied even if a diagnostic had one', async () => {
+		class Fixing extends plugin.Processor {
+			override processor(extension: string) {
+				const { postProcess, ...rest } = super.processor(extension);
+				return {
+					...rest,
+					postProcess: (...args: Parameters<typeof postProcess>) => {
+						const result = postProcess(...args);
+						const messages = result.messages.map(message => ({
+							...message,
+							fix: { range: [0, 3] as const, text: 'ウェブ' },
+						}));
+						return { ...result, messages };
+					},
+				};
+			}
+		}
+		const options = kernelOptions('.html');
+		const plugins = [{ pluginId: '@markuplint/markup', plugin: { Processor: Fixing } }];
+		const result = await kernel.fixText('ウエブ。', { ...options, plugins });
 		expect(result.output).toBe('ウエブ。');
+		expect(result.remainingMessages).toHaveLength(1);
+	});
+
+	test('a file with an error of syntax has no output', async () => {
+		await expect(kernel.fixText('const a = <p>一</div>;', kernelOptions('.tsx'))).rejects.toThrow('cannot be read');
 	});
 
 	test('a diagnostic of lint has no fix, which would be for a text that is not the source', async () => {
