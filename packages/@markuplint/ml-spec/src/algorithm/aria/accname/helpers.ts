@@ -63,10 +63,11 @@ export function resolveNameFromContent(
 	inLabelledbyTraversal: boolean,
 ): string {
 	const inside = visitedInside(el, visited);
+	const readsText = !resolver.hidesText?.(el);
 	const parts: string[] = [];
 	for (const child of getChildNodes(el, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
-			parts.push(child.textContent ?? '');
+			parts.push(readsText ? (child.textContent ?? '') : '');
 		} else if (child.nodeType === ELEMENT_NODE) {
 			const childEl = child as AccnameElement;
 			if (isSvgDescriptiveElement(childEl)) {
@@ -153,10 +154,11 @@ function collectTextContent(
 		return '';
 	}
 	const inside = visitedInside(el, visited);
+	const readsText = !resolver.hidesText?.(el);
 	const parts: string[] = [];
 	for (const child of getChildNodes(el, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
-			parts.push(child.textContent ?? '');
+			parts.push(readsText ? (child.textContent ?? '') : '');
 		} else if (child.nodeType === ELEMENT_NODE) {
 			const childEl = child as AccnameElement;
 			if (isSvgDescriptiveElement(childEl)) {
@@ -338,6 +340,22 @@ function collectOptions(el: AccnameElement, resolver: AccnameResolver): AccnameE
 
 function isTextLikeInput(el: AccnameElement): boolean {
 	return TEXT_LIKE_INPUT_TYPES.has(getInputType(el));
+}
+
+/**
+ * The resolver that reads a node that a relation refers to (`aria-labelledby`, `aria-describedby`, and the host
+ * language's `label`, `legend`, `caption` and `figcaption`): when the node is hidden, all of it is read.
+ *
+ * > If the current node is hidden and is: Not part of an aria-labelledby or aria-describedby traversal, where the node directly referenced by that relation was hidden; nor part of a native host language text alternative element (e.g. label in HTML) or attribute traversal, where the root of that traversal was hidden.
+ *
+ * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2 Step 2A
+ * @param referenced - The node that is referred to
+ * @param resolver - The resolver of the computation
+ */
+export function resolverOfReferenced(referenced: AccnameElement, resolver: AccnameResolver): AccnameResolver {
+	return resolver.isHidden(referenced) || resolver.hidesText?.(referenced)
+		? { ...resolver, isHidden: () => false, hidesText: () => false }
+		: resolver;
 }
 
 /**

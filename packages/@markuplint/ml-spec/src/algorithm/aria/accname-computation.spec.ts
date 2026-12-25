@@ -412,3 +412,11 @@ test.each([
 ])('what is not shown is no part of the content of a name: %s', inner => {
 	expect(getAccname(c(`<button>x${inner}</button>`), specs, version)).toBe('x');
 });
+
+// `visibility` is inherited, and a descendant can set it back
+test.each([
+	'<span style="visibility: hidden"><b>y</b><i style="visibility: visible">x</i></span>',
+	'<span style="backface-visibility: hidden">x</span>',
+])('a name leaves out only what is not visible: %s', inner => {
+	expect(getAccname(c(`<button>${inner}</button>`), specs, version)).toBe('x');
+});

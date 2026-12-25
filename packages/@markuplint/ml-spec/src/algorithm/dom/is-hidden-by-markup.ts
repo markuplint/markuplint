@@ -1,4 +1,4 @@
-import { hasDisplayNoneOrVisibilityHiddenStyle } from './inline-style.js';
+import { hasSubtreeHidingStyle, hasVisibleDescendantByStyle, isInvisibleByStyle } from './inline-style.js';
 import { isDatalistElement } from './tree-boundary.js';
 
 const XHTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
@@ -20,8 +20,10 @@ export function isHiddenByMarkup(
 ): boolean {
 	return (
 		el.hasAttribute('hidden') ||
-		hasDisplayNoneOrVisibilityHiddenStyle(el) ||
+		hasSubtreeHidingStyle(el) ||
 		isDatalistElement(el) ||
-		(el.localName === 'noscript' && el.namespaceURI === XHTML_NAMESPACE)
+		(el.localName === 'noscript' && el.namespaceURI === XHTML_NAMESPACE) ||
+		// Not when an element in it is visible again: then the elements are asked one by one
+		(isInvisibleByStyle(el) && !hasVisibleDescendantByStyle(el))
 	);
 }

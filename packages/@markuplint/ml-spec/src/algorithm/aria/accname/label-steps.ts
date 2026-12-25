@@ -9,6 +9,7 @@ import {
 	getChildNodes,
 	isSvgDescriptiveElement,
 	resolveLabel,
+	resolverOfReferenced,
 	visitedInside,
 } from './helpers.js';
 import { flattenText, makeResult } from './result.js';
@@ -45,7 +46,7 @@ export function resolveLabelText(
 		const text = collectLabelText(
 			label,
 			el,
-			resolver,
+			resolverOfReferenced(label, resolver),
 			new Set([...visited, label]),
 			computeFn,
 			inLabelledbyTraversal,
@@ -80,10 +81,11 @@ function collectLabelText(
 	inLabelledbyTraversal: boolean,
 ): string {
 	const inside = visitedInside(label, visited);
+	const readsText = !resolver.hidesText?.(label);
 	const parts: string[] = [];
 	for (const child of getChildNodes(label, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
-			parts.push(child.textContent ?? '');
+			parts.push(readsText ? (child.textContent ?? '') : '');
 		} else if (child.nodeType === ELEMENT_NODE) {
 			const childEl = child as AccnameElement;
 			if (childEl === labeledElement || isSvgDescriptiveElement(childEl)) {

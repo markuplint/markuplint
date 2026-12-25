@@ -19,6 +19,7 @@ import {
 	getTextContent,
 	isSvgElement,
 	resolveNameFromContent,
+	resolverOfReferenced,
 	takesPlaceholder,
 } from './helpers.js';
 import { resolveLabelText } from './label-steps.js';
@@ -315,7 +316,13 @@ function handleFieldset(
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
 	for (const legend of findChildrenByLocalName(el, 'legend', resolver)) {
-		const content = resolveNameFromContent(legend, resolver, visited, computeFn, inLabelledbyTraversal);
+		const content = resolveNameFromContent(
+			legend,
+			resolverOfReferenced(legend, resolver),
+			visited,
+			computeFn,
+			inLabelledbyTraversal,
+		);
 		if (hasText(content)) {
 			return makeResult(content, 'legend');
 		}
@@ -361,7 +368,13 @@ function handleOptgroup(
 ): AccnameResult | null {
 	const [first] = getChildElements(el, resolver);
 	if (first?.localName === 'legend') {
-		const content = resolveNameFromContent(first, resolver, visited, computeFn, inLabelledbyTraversal);
+		const content = resolveNameFromContent(
+			first,
+			resolverOfReferenced(first, resolver),
+			visited,
+			computeFn,
+			inLabelledbyTraversal,
+		);
 		return hasText(content) ? makeResult(content, 'legend') : null;
 	}
 
@@ -382,7 +395,13 @@ function handleTable(
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
 	for (const caption of findChildrenByLocalName(el, 'caption', resolver)) {
-		const content = resolveNameFromContent(caption, resolver, visited, computeFn, inLabelledbyTraversal);
+		const content = resolveNameFromContent(
+			caption,
+			resolverOfReferenced(caption, resolver),
+			visited,
+			computeFn,
+			inLabelledbyTraversal,
+		);
 		if (hasText(content)) {
 			return makeResult(content, 'caption');
 		}
@@ -424,7 +443,13 @@ function handleImg(
 	// A `figure` whose content is being read reads the `figcaption` by itself
 	const figure = getAccessibilityParentElement(el);
 	if (figcaption && figure && !visited.has(figure)) {
-		const content = resolveNameFromContent(figcaption, resolver, visited, computeFn, inLabelledbyTraversal);
+		const content = resolveNameFromContent(
+			figcaption,
+			resolverOfReferenced(figcaption, resolver),
+			visited,
+			computeFn,
+			inLabelledbyTraversal,
+		);
 		if (hasText(content)) {
 			return makeResult(content, 'figcaption');
 		}
