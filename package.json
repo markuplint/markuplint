@@ -59,6 +59,7 @@
 		"bench:xref": "node --experimental-strip-types tests/external/bench/xref-issue.ts",
 		"jsx-baseline": "node --experimental-strip-types scripts/jsx-baseline/cli.ts",
 		"vendored-crates": "node --experimental-strip-types scripts/vendored-crates/cli.ts",
+		"js-analysis-programs": "node --experimental-strip-types scripts/js-analysis/cli.ts",
 		"spec-baseline": "node --experimental-strip-types scripts/spec-baseline/cli.ts",
 		"spec-citations": "node --experimental-strip-types scripts/spec-citations/cli.ts"
 	},

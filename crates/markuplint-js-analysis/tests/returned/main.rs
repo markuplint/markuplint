@@ -15,6 +15,7 @@ mod constants;
 mod control_flow;
 mod limits;
 mod names;
+mod programs;
 mod values;
 
 /// Writes the origins of what the first function of `source` returns, one string for each, in the order of the source.
