@@ -174,6 +174,8 @@ describe('a text that is read by itself', () => {
 			[label('三'), label('二')],
 		],
 		['the label of an element that does not show it', '<video><track label="二" src="a"></video>', []],
+		['the alternative of an image with `hidden`', '<p><img hidden alt="二"></p>', [label('二')]],
+		['the label of a hidden element', '<p><span hidden role="img" aria-label="二"></span></p>', [label('二')]],
 		['the title of a frame', '<iframe src="a" title="二"></iframe>', [label('二')]],
 		['the alternative of an area', '<map name="m"><area alt="二" href="/" coords="0,0,1,1"></map>', [label('二')]],
 		['the name of a link with blocks', '<a href="/" aria-label="二"><p>一</p></a>', [whole('一'), label('二')]],
@@ -258,4 +260,11 @@ test.each([
 	const [block] = readProse(document);
 	const withoutSpace = (text: string) => text.replaceAll(/\s/g, '');
 	expect(withoutSpace(textOfBlock(block!))).toBe(withoutSpace(name));
+});
+
+test.each([
+	['<p>一<img style="display:none" alt="二">三</p>', [whole('一二三')]],
+	['<p>一<img style="display:none" alt="">三</p>', [whole('一三')]],
+])('an image that the style hides stands where it is written: %s', (source, blocks) => {
+	expect(read(readHTML(source))).toStrictEqual(blocks);
 });

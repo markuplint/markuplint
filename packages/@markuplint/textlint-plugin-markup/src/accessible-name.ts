@@ -4,7 +4,7 @@ import type { RenderedText } from './white-space.js';
 import type { ARIAVersion } from '@markuplint/ml-spec';
 
 import { getComputedRole } from '@markuplint/ml-core';
-import { ARIA_RECOMMENDED_VERSION, labelledbyMayReferToUnknownId } from '@markuplint/ml-spec';
+import { ARIA_RECOMMENDED_VERSION, isHiddenByMarkup, labelledbyMayReferToUnknownId } from '@markuplint/ml-spec';
 import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { hasWord } from './sentence.js';
@@ -142,7 +142,9 @@ export function readNaming(
 
 	const version = ARIA_RECOMMENDED_VERSION;
 	const computed = getComputedRole(element.ownerMLDocument.specs, element, version);
-	const source = computed.role?.accessibleNameProhibited ? null : readSource(element, version);
+	// An element that is not shown has no name, and what is written for it is proofread as the text in it is
+	const readOwnSource = isHiddenByMarkup(element) ? readHiddenSource : readSource;
+	const source = computed.role?.accessibleNameProhibited ? null : readOwnSource(element, version);
 	// What a pretender says of the name (`aria.name`) is no text of the source
 	const context = element.pretenderContext;
 	const isNamedByPretender = context?.type === 'pretender' && context.aria?.name != null;
@@ -217,6 +219,18 @@ export function readNaming(
 /** The source of the name of the element, or `null` when it has none. */
 function readSource(element: MarkupElement, version: ARIAVersion) {
 	return element.getAccessibleName(version) === '' ? null : element.getAccessibleNameSource(version);
+}
+
+/** Where the words are that an element which is not shown says in place of a name, or `null` when it says none. */
+function readHiddenSource(element: MarkupElement): ReturnType<typeof readSource> {
+	if (readAttributeTexts(element, 'aria-label')) {
+		return 'aria-label';
+	}
+	if (element.namespaceURI === SVG_NAMESPACE) {
+		return element.localName === 'svg' && readSvgText(element, 'title') ? 'svg-title' : null;
+	}
+	const hasAlt = element.localName === 'img' || element.localName === 'area' || element.localName === 'input';
+	return hasAlt && readAttributeTexts(element, 'alt') ? 'alt' : null;
 }
 
 /**
