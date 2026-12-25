@@ -108,6 +108,9 @@ gh pr list --base <source-branch> --state open
 - This is not evidence for `main` or a prerelease branch — those still need this session's own `yarn lint-check`, `yarn build`, and `yarn test`, each run as its own command. For a branch with a `crates/` directory, the nightly tests alone are not evidence either; `rust.yml` and `cargo-deny.yml` must be green too.
 - Yarn 4 does not run arbitrary pre/post lifecycle hooks, so the root `prerelease` script (build + test) is NOT executed by any `yarn release*` variant.
 - `publish.yml` does not run tests either — it installs, builds, and publishes.
+- **A package that is not on the registry yet cannot be published by `publish.yml`**: npm takes a trusted publisher only for a package that exists. `npx lerna list --json` lists the public packages; for each that `npm view <name> version` does not find, the user publishes a first version by hand and registers the publisher of that package (repository `markuplint/markuplint`, workflow `publish.yml`) before the tag is pushed. Its dependents are published in the same run and cannot be installed without it.
+  - Publish that first version as `0.0.0`: no release will have that number, and a number that is on the registry cannot be published again. Make a new directory outside the repository with nothing in it but a `package.json` that has the `name`, the `version`, the `repository`, the `license` and a `description` that says that it is a placeholder, and run `npm publish --access public --tag placeholder` there. The tag keeps `latest` for the release, where npm lets it.
+  - The names cannot be changed or taken back once they are published: show the user the whole list before.
 
 If the release touches any rule the benchmark covers, also run the pre-release checklist in the `bench-xref` skill (including its `--dry-run` review before `--write`).
 
