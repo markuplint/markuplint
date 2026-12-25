@@ -91,7 +91,7 @@ First line: the owner's next task (merge in this order, `/merged <n>` after each
   - No dependency: `git fetch origin <base>`, then `git switch -c <branch> --no-track origin/<base>`.
   - With a dependency: `git switch -c <branch> <topic branch it depends on>`.
   - Push with `git push -u origin <branch>`.
-  - After switching, redo impl's step 2 "Branch check" setup: `yarn install`, `NX_WORKSPACE_ROOT_PATH=<worktree> yarn build`, and `crates/CLAUDE.md` when the branch has `packages/@markuplint/core/package.json`.
+  - After switching, redo impl's step 2 "Branch check" setup: `yarn install`, `NX_WORKSPACE_ROOT_PATH=<worktree> yarn build`, `yarn build:js-native`, and `crates/CLAUDE.md` when the branch has `packages/@markuplint/core/package.json`.
 - **Review base**: `origin/<base>` for a PR without dependency; the topic branch it depends on for a stacked PR. The qa-engineer and product-manager reviews (impl's steps 8 and 9), step 12 (e) (the deferral grep), and the `pr` skill's step 5 (diff review) and PR body use the diff against the review base. `/code-review` and `/security-review` (impl's steps 6 and 7) see the whole branch: their findings on the dependency's lines belong to the dependency — fix them on its branch and merge it up as below. `gh pr create --base` and `yarn test:affected` keep `origin/<base>`.
 - **A stacked PR** is created as a draft with base `dev` (or `v6`), never with a topic branch as base: a PR whose base is a topic branch gets no CI run. Its body's first line is `Depends on #N`. A draft does not enter the merge queue, so it cannot be merged before its dependency; the `merged` skill marks it ready once its dependency is merged and its CI is green.
 - **After the dependency changes**:
