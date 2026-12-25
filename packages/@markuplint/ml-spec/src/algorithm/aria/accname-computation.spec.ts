@@ -18,6 +18,40 @@ test('Get accessible name', () => {
 	);
 });
 
+/**
+ * @see https://w3c.github.io/accname/#comp_tooltip
+ * @see https://w3c.github.io/accname/#computation-steps — Recursive Name From Content comes before Tooltip
+ */
+test.each([
+	// The content of a descendant comes before its tooltip
+	['<a href="#"><abbr title="t">c</abbr></a>', 'c'],
+	['<a href="#">x<span title="t">c</span>y</a>', 'x c y'],
+	['<button><span title="t">c</span></button>', 'c'],
+	['<h2><span title="t">c</span></h2>', 'c'],
+	['<a href="#"><figure title="t">c</figure></a>', 'c'],
+	['<a href="#"><output title="t">c</output></a>', 'c'],
+	['<a href="#"><span role="link" title="t">c</span></a>', 'c'],
+	// A tooltip is what is left when the content gives nothing
+	['<a href="#"><abbr title="t"></abbr></a>', 't'],
+	['<a href="#"><span title="t"> </span></a>', 't'],
+	['<a href="#"><span title="t"><img src="a" alt=""></span></a>', 't'],
+	['<a href="#"><img src="a" title="t"></a>', 't'],
+	// The child nodes of these are not rendered where they are supported
+	['<a href="#"><iframe title="t">c</iframe></a>', 't'],
+	['<a href="#"><video title="t">c</video></a>', 't'],
+	['<a href="#"><audio title="t">c</audio></a>', 't'],
+	['<a href="#"><object title="t">c</object></a>', 't'],
+	['<a href="#"><meter title="t">c</meter></a>', 't'],
+	['<a href="#"><progress title="t">c</progress></a>', 't'],
+])('A tooltip of a descendant gives way to its content: %s', (html, name) => {
+	expect(getAccname(c(html), specs, version)).toBe(name);
+});
+
+test('A tooltip of a descendant of a label gives way to its content', () => {
+	const el = c('<div><label for="i"><abbr title="t">c</abbr> d</label><input id="i"></div>');
+	expect(getAccname(el.children[1]!, specs, version)).toBe('c d');
+});
+
 test('Host language label of an element exposed as presentational', () => {
 	expect(getAccname(c('<img src="s.svg" alt="Save" role="none">'), specs, version)).toBe('');
 	expect(getAccname(c('<button><img src="s.svg" alt="Save" role="none">Click</button>'), specs, version)).toBe(

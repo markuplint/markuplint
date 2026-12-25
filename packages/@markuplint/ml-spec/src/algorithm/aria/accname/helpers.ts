@@ -1,11 +1,19 @@
 /* eslint-disable @typescript-eslint/prefer-readonly-parameter-types -- AccnameElement wraps mutable DOM types */
 
-import type { AccnameComputeFn, AccnameElement, AccnameNode, AccnameResolver, AccnameVisited } from './types.js';
+import type {
+	AccnameComputeFn,
+	AccnameElement,
+	AccnameNode,
+	AccnameResolver,
+	AccnameResult,
+	AccnameVisited,
+} from './types.js';
 
 import { asciiLowerCase, hasText, splitOnAsciiWhitespace, trimAsciiWhitespace } from '@markuplint/shared';
 
 import {
 	ELEMENT_NODE,
+	FALLBACK_CONTENT_ELEMENTS,
 	INPUT_TYPES_WITHOUT_PLACEHOLDER,
 	LABELABLE_ELEMENTS,
 	SVG_NAMESPACE,
@@ -68,17 +76,41 @@ export function resolveNameFromContent(
 				parts.push(embeddedControlText(childEl, resolver, visited, computeFn, inLabelledbyTraversal));
 			} else {
 				const result = computeFn(childEl, resolver, inLabelledbyTraversal, visited);
-				if (result.name) {
-					parts.push(result.name);
-				} else {
-					// When name-from-content traversal reaches an element with no accessible name,
-					// recursively collect its text content (transparent traversal)
-					parts.push(collectTextContent(childEl, resolver, visited, computeFn, inLabelledbyTraversal));
-				}
+				parts.push(
+					descendantText(childEl, result, () =>
+						collectTextContent(childEl, resolver, visited, computeFn, inLabelledbyTraversal),
+					),
+				);
 			}
 		}
 	}
 	return parts.join(' ');
+}
+
+/**
+ * The text that a descendant adds to a name from content. Its content comes before its tooltip attribute: the
+ * recursion into what it holds (Step 2H) is before Tooltip (Step 2I), so a name that is the `title` of the
+ * descendant gives way to the text of its content when there is some.
+ *
+ * > Otherwise, if the current node is a descendant of an element whose Accessible Name or Accessible Description is being computed, and contains descendants, proceed to Name From Content Reset.
+ *
+ * > Otherwise, if the current node has a Tooltip attribute, return its value.
+ *
+ * What the elements of {@link FALLBACK_CONTENT_ELEMENTS} hold is not rendered, so their `title` stays.
+ *
+ * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2
+ * @param el - The descendant
+ * @param result - The text alternative that the computation gave it
+ * @param readContent - Collects the text of what it holds, for an element whose name is not that text
+ * @returns The text to accumulate
+ */
+export function descendantText(el: AccnameElement, result: AccnameResult, readContent: () => string): string {
+	const isTooltip = result.source === 'title' && !FALLBACK_CONTENT_ELEMENTS.has(el.localName);
+	if (result.name && !isTooltip) {
+		return result.name;
+	}
+	const content = readContent();
+	return result.name && !hasText(content) ? result.name : content;
 }
 
 /**
@@ -120,11 +152,11 @@ function collectTextContent(
 				parts.push(embeddedControlText(childEl, resolver, visited, computeFn, inLabelledbyTraversal));
 			} else {
 				const result = computeFn(childEl, resolver, inLabelledbyTraversal, visited);
-				if (result.name) {
-					parts.push(result.name);
-				} else {
-					parts.push(collectTextContent(childEl, resolver, visited, computeFn, inLabelledbyTraversal));
-				}
+				parts.push(
+					descendantText(childEl, result, () =>
+						collectTextContent(childEl, resolver, visited, computeFn, inLabelledbyTraversal),
+					),
+				);
 			}
 		}
 	}

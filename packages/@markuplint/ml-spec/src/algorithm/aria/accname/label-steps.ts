@@ -3,7 +3,13 @@
 import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult, AccnameVisited } from './types.js';
 
 import { ELEMENT_NODE, TEXT_NODE } from '../../../const/index.js';
-import { embeddedControlText, getChildNodes, isSvgDescriptiveElement, resolveLabel } from './helpers.js';
+import {
+	descendantText,
+	embeddedControlText,
+	getChildNodes,
+	isSvgDescriptiveElement,
+	resolveLabel,
+} from './helpers.js';
 import { flattenText, makeResult } from './result.js';
 
 /**
@@ -86,16 +92,21 @@ function collectLabelText(
 				continue;
 			}
 			const result = computeFn(childEl, resolver, inLabelledbyTraversal, visited);
-			if (result.name) {
-				parts.push(result.name);
-			} else if (!resolver.isHidden(childEl)) {
-				// Transparent traversal: when the child element has no accessible name
-				// (e.g., <span> with role="generic"), recursively collect its descendant text.
-				// This matches the behavior of resolveNameFromContent's fallback.
-				parts.push(
-					collectLabelText(childEl, labeledElement, resolver, visited, computeFn, inLabelledbyTraversal),
-				);
-			}
+			// The same order as `resolveNameFromContent`: the name, then the content, then the tooltip
+			parts.push(
+				descendantText(childEl, result, () =>
+					resolver.isHidden(childEl)
+						? ''
+						: collectLabelText(
+								childEl,
+								labeledElement,
+								resolver,
+								visited,
+								computeFn,
+								inLabelledbyTraversal,
+							),
+				),
+			);
 		}
 	}
 	return parts.join(' ');

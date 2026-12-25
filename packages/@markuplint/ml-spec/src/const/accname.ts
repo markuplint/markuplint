@@ -16,6 +16,22 @@ export const EMBEDDED_CONTROL_ROLES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The elements whose child nodes are not rendered where they are supported: what they hold is a fallback for
+ * where they are not, so their tooltip does not give way to it (`descendantText` of the accessible name
+ * computation). The fallback of `canvas` is not among them, as it stands for the element in the accessibility tree.
+ *
+ * @see https://html.spec.whatwg.org/multipage/canvas.html#the-canvas-element
+ */
+export const FALLBACK_CONTENT_ELEMENTS: ReadonlySet<string> = new Set([
+	'audio',
+	'iframe',
+	'meter',
+	'object',
+	'progress',
+	'video',
+]);
+
+/**
  * Input types that behave as text-like controls (value attr → textContent),
  * used for embedded control value extraction.
  */
