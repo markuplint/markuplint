@@ -65,6 +65,9 @@ export const JOBS: readonly Job[] = [
  *
  * The first two are about the time that markuplint alone takes for a page of JSX. A faster parser raises them, though
  * the plugin takes the same time: look at the figures before the limits are set again.
+ *
+ * The one about the memory is about the peak, which moves with the moments that the engine collects the garbage at. The
+ * retained heap of the two routes, which the report has as well, tells whether something is kept.
  */
 export const BUDGETS: readonly Budget[] = [
 	{
@@ -100,7 +103,7 @@ export const BUDGETS: readonly Budget[] = [
 		figure: `files: ${FILES}, pretenders none, plugin, peak RSS`,
 		base: `files: ${FILES}, pretenders none, dom, peak RSS`,
 		by: 'ratio',
-		limit: 1.25,
+		limit: 1.5,
 	},
 	{
 		name: 'the heap that two thirds of the edits of a file leave',
