@@ -64,12 +64,14 @@ pub struct Node {
     ///   `{a.map(() => { return <b/> })}`.
     /// - What is called, when it is no such function: `{[<b/>].map(a)}`.
     ///
-    /// `recursiveSearchJSXElements` of `@markuplint/jsx-parser` takes such a node for the root of a tree of its own.
+    /// In the MLAST such a node is the root of a tree of its own.
     pub is_apart: bool,
-    /// Whether `recursiveSearchJSXElements` does not find the node, for it does not look into every place of the grammar
-    /// that an expression can be in: the default of a parameter or of a pattern, the computed key of an object, what a
-    /// class extends, the decorators of the class itself, the argument of `import()`, the left side of `for`-`in` and
-    /// `for`-`of`, and every type.
+    /// Whether the node is in a place that is not linted: in the default of a parameter or of a pattern, the computed key
+    /// of an object, what a class extends, the decorators of the class itself, the argument of `import()`, the left side of
+    /// `for`-`in` and `for`-`of`, or a type.
+    ///
+    /// A known limitation, and nothing that these places ask for: the JSX in them is rendered like any other. The MLAST
+    /// leaves the nodes out.
     pub is_overlooked: bool,
     pub kind: Kind,
 }

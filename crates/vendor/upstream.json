@@ -36,6 +36,31 @@
 				"crates/oxc_react_compiler/src/react_compiler_utils/ordered_map.rs",
 				"crates/oxc_react_compiler/src/scope.rs"
 			]
+		},
+		{
+			"name": "napi",
+			"repository": "https://github.com/napi-rs/napi-rs",
+			"commit": "3aec61ffbbb72d9da45dbd2a7b84dfb8aef3836b",
+			"paths": [
+				"LICENSE"
+			]
+		},
+		{
+			"name": "oxc",
+			"repository": "https://github.com/oxc-project/oxc",
+			"commit": "949033f39bff1314a434fd988df05c039f16fd1a",
+			"paths": [
+				"LICENSE",
+				"THIRD-PARTY-LICENSE"
+			]
+		},
+		{
+			"name": "rust",
+			"repository": "https://github.com/rust-lang/rust",
+			"commit": "f9c16997dc016a3ef1456f56df2ab564a1c48cb2",
+			"paths": [
+				"LICENSE-MIT"
+			]
 		}
 	],
 	"changed": {

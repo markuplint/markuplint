@@ -1,3 +1,6 @@
+7fe7e35eff46457f65a4e30a717fada632de9e03 napi/LICENSE
+444bffc00e5190817c0092e5e6fde787102977d2 oxc/LICENSE
+2c0c62f3d001c9e5e3a166335b7cb337b8894695 oxc/THIRD-PARTY-LICENSE
 444bffc00e5190817c0092e5e6fde787102977d2 react-compiler/LICENSE
 546dd6b4880a3e5e3038afbc38020f71dcf2a03f react-compiler/crates/oxc_react_compiler/Cargo.toml
 854d3173b68f975e7a713bfb451f25cfb8534887 react-compiler/crates/oxc_react_compiler/LICENSE
@@ -2227,3 +2230,4 @@ a4d2e4fd2e388ca15f4e0ea39930858f21fd3823 react-compiler/crates/oxc_react_compile
 f4c347665a03442fe58c67ef81f907ef0af1efc1 react-compiler/crates/oxc_react_compiler/src/react_compiler_utils/mod.rs
 5747e6ec778c3f309a779929714f15293f51634a react-compiler/crates/oxc_react_compiler/src/react_compiler_utils/ordered_map.rs
 1ec4e2639f6bb9f4a61b4fd79dad3c594a62291d react-compiler/crates/oxc_react_compiler/src/scope.rs
+a2070c4be7acd5316f8d0357ca3c12419a2f3c62 rust/LICENSE-MIT

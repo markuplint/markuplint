@@ -1,8 +1,8 @@
 //! What the code in the braces of `{a}` tells of what it renders, without being run.
 //!
-//! `@markuplint/jsx-parser` reads the same of the tree of `typescript-estree` (`rendered-text.ts` and
-//! `unknown-element.ts` there, and `renders-child-nodes.ts` of `@markuplint/parser-utils`), so a change of what counts as
-//! rendered is one in both.
+//! The scan of components reads the same of the syntax tree of TypeScript (`src/jsx/get-contents.ts` of
+//! `@markuplint/pretenders`), and other parsers read [`Braces::renders_child_nodes`] of that of `ESTree`
+//! (`renders-child-nodes.ts` of `@markuplint/parser-utils`), so a change of what counts as rendered is one there.
 
 use oxc_ast::ast::{
     ArrayExpressionElement, ArrowFunctionBody, ArrowFunctionExpression, BinaryExpression, CallExpression, ChainElement,
@@ -28,7 +28,7 @@ pub struct Braces {
     /// `None` when it may render one of the elements that are written in it without another, or when none is.
     pub renders_child_nodes: Option<RendersChildNodes>,
     /// Whether it is a call of `map` that is given an arrow function which returns JSX and has no body. `a?.map()` is one
-    /// too, which `@markuplint/jsx-parser` misses: without `a` it renders what an empty array does.
+    /// too: without `a` it renders what an empty array does.
     pub is_map: bool,
 }
 
@@ -561,8 +561,7 @@ fn is_named_map(call: &CallExpression<'_>) -> bool {
     matches!(name_of_method(call), Some("map" | "flatMap"))
 }
 
-/// The name of the method that is called. It is that of the variable in `a[map]()`, which `@markuplint/jsx-parser` does
-/// not tell from `a.map()`.
+/// The name of the method that is called. In `a[map]()` that of the variable is taken for it.
 fn name_of_method<'b>(call: &'b CallExpression<'_>) -> Option<&'b str> {
     match call.callee.without_parentheses() {
         Expression::StaticMemberExpression(member) => Some(member.property.name.as_str()),
