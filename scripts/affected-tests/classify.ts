@@ -75,8 +75,6 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 	/^scripts\/vitest-node-resolution\.ts$/,
 	// The `setupFiles` of the default config, which run before every spec (and no spec imports them).
 	/^scripts\/vitest-[^/]*(?<!\.spec)\.ts$/,
-	// The plugin of `vitest.rust-jsx.config.ts`, and what it puts in place of the JSX parser.
-	/^scripts\/rust-jsx\/[^/]+\.ts$/,
 	/^\.github\/workflows\/test\.yml$/,
 	// The selection itself, and the specs that guard repository policy by reading every manifest or workflow.
 	/^scripts\/affected-tests\//,
@@ -114,8 +112,6 @@ const IGNORED: readonly RegExp[] = [
 	/^\.(?:gitignore|gitattributes|npmrc|node-version|nvmrc)$/,
 	/^\.(?:oxlintrc|oxfmtrc|textlintrc)[^/]*$/,
 	/^renovate\.json5?$/,
-	// Written and read only with `vitest.rust-jsx.config.ts`, which `rust-jsx.yml` runs.
-	/^scripts\/rust-jsx\/[^/]+\.txt$/,
 	// Read only by `yarn spec-citations --update`; no spec reads it.
 	/^scripts\/spec-citations\/spec-citations\.lock\.json$/,
 ];
@@ -226,6 +222,10 @@ function dynamicPackage(name: string): DynamicPackage | null {
 			// which a spec writes without naming the package.
 			return { tokens: ['@markuplint/config-presets', 'markuplint:'], loadedByConsumers: true };
 		}
+		// Loaded by the JSX parser alone, and so by every spec that runs with that
+		case 'js-native': {
+			return { tokens: ['@markuplint/jsx-parser'], loadedByConsumers: false };
+		}
 		case 'rules':
 		case 'pretenders': {
 			return { tokens: [`@markuplint/${name}`], loadedByConsumers: true };
@@ -299,6 +299,12 @@ export const ROOT_INPUTS: readonly {
 		// The workflow whose `isolated-env` job writes the pnpm overrides of the sandboxes, which the manifest check holds to that step.
 		pattern: /^\.github\/workflows\/nightly\.yml$/,
 		specs: () => ['packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts'],
+	},
+	{
+		// The workflow that builds the native code, the one that publishes it, the one that names the same releases of Node.js,
+		// the Renovate configuration that updates its image, and the list of what git ignores.
+		pattern: /^(?:\.github\/(?:workflows\/(?:js-native|nightly|publish)\.yml|renovate\.json)|\.gitignore)$/,
+		specs: () => ['scripts/js-native/packages.spec.ts'],
 	},
 	{
 		// The workflow whose pull request job greps the report for the heading of a table that cannot be read.

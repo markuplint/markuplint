@@ -32,7 +32,7 @@ jobs:
         # Unicode normalization) are handled by the Node.js/TS layer.
         # Two things are the system's: how large a stack a thread can have (`with_stack_for` of
         # `markuplint-jsx-parser`), and how the thread of the addon ends when Node.js unloads it
-        # (`with_reader` of `markuplint-js-bindings`). Nothing that is published runs either.
+        # (`read` in `addon.rs` of `markuplint-js-bindings`). `js-native.yml` runs both on every platform.
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,6 +48,7 @@ jobs:
               with:
                   toolchain: stable
                   components: rustfmt, clippy
+                  targets: wasm32-unknown-unknown
 
             # Saved on `dev` only, where a pull request finds it too: the entry of each pull request
             # would take the room of the caches that every job restores (the limit is one for the
@@ -77,6 +78,11 @@ jobs:
             - name: Clippy
               working-directory: crates
               run: cargo clippy --locked -- -D warnings
+
+            # What is compiled for WebAssembly alone
+            - name: Clippy for WebAssembly
+              working-directory: crates
+              run: cargo clippy --locked --target wasm32-unknown-unknown -p markuplint-js-bindings -- -D warnings
 
             - name: Test
               working-directory: crates

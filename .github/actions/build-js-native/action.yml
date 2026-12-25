@@ -1,0 +1,40 @@
+name: Build the native code
+description: Put the code of `@markuplint/js-native` for this runner into its package. The specs of every package that reads JSX need it. Run it after `actions/setup-node`.
+
+# It takes minutes and few changes touch it, so it is built once for each state of its sources. `dev` saves it, where
+# every pull request finds it. The merge queue does not: no other run could read what it saved.
+#
+# Not for what is published: `js-native.yml` builds that for every platform, each time.
+
+runs:
+    using: composite
+    steps:
+        - name: Restore the native code
+          id: cache
+          uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          with:
+              path: |
+                  packages/@markuplint/js-native-*/markuplint.node
+                  packages/@markuplint/js-native-*/THIRD-PARTY-NOTICES
+              key: js-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/**', 'scripts/js-native/**') }}
+
+        - name: Install Rust
+          if: steps.cache.outputs.cache-hit != 'true'
+          # A commit and not a tag, for the reason given in `rust.yml`
+          uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master (2026-08-05)
+          with:
+              toolchain: stable
+
+        - name: Build the native code
+          if: steps.cache.outputs.cache-hit != 'true'
+          shell: bash
+          run: node --experimental-strip-types scripts/js-native/index.ts
+
+        - name: Save the native code
+          if: github.event_name != 'merge_group' && steps.cache.outputs.cache-hit != 'true'
+          uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          with:
+              path: |
+                  packages/@markuplint/js-native-*/markuplint.node
+                  packages/@markuplint/js-native-*/THIRD-PARTY-NOTICES
+              key: ${{ steps.cache.outputs.cache-primary-key }}
