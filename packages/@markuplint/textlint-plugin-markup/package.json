@@ -42,12 +42,12 @@
 		"get-east-asian-width": "^1.7.0"
 	},
 	"peerDependencies": {
-		"@markuplint/astro-parser": "^5.4.0",
-		"@markuplint/jsx-parser": "^5.4.0",
-		"@markuplint/mdx-parser": "^5.4.0",
-		"@markuplint/pretenders": "^5.4.0",
-		"@markuplint/svelte-parser": "^5.4.0",
-		"@markuplint/vue-parser": "^5.4.0",
+		"@markuplint/astro-parser": "^5.12.0",
+		"@markuplint/jsx-parser": "^5.12.0",
+		"@markuplint/mdx-parser": "^5.12.0",
+		"@markuplint/pretenders": "^5.12.0",
+		"@markuplint/svelte-parser": "^5.12.0",
+		"@markuplint/vue-parser": "^5.12.0",
 		"textlint": "^16.2.1"
 	},
 	"peerDependenciesMeta": {

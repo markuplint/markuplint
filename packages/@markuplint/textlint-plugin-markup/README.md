@@ -30,7 +30,7 @@ $ npm install -D textlint @markuplint/textlint-plugin-markup
 $ yarn add -D textlint @markuplint/textlint-plugin-markup
 ```
 
-It needs Node.js 24 or later, and textlint 16.2.1 or a later 16.x. Install these as well when they apply:
+It needs Node.js 24 or later, and textlint 16.2.1 or a later 16.x. Install these as well when they apply, the parsers and `@markuplint/pretenders` in version 5.12.0 or later:
 
 - `@markuplint/jsx-parser`, for `.jsx` and `.tsx`
 - `@markuplint/pretenders`, when the configuration of markuplint has `pretenders.scan`, `pretenders.auto` or a pretender with a `filePath`. To read components that are not JSX, it needs [the parser of their files](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/pretenders#readme) as well

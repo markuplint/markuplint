@@ -21,6 +21,9 @@
  *   fix (`supportsAutofix` of {@link MarkupProcessor}), and the diagnostics have none. The lower bound of the peer
  *   `textlint` is the first version that then leaves the file as it is. One before it writes the text of the plugin over
  *   the file, even when it has fixed nothing, so the plugin gives it no text (`kernel-version.ts`).
+ * - **The peers of markuplint start at the first version with all that is read of a parser**, such as the start tag of an
+ *   element that a parser made again (`reconstructedFromUuid`). Nothing but the package manager tells of a parser before
+ *   it, so the lower bounds go up when the plugin reads something newer.
  * - **`package.json` has a `main` beside its `exports`.** textlint finds a plugin with `path.join(<the directory of the
  *   packages>, <the name>)`. Node.js reads no `exports` for a directory, and on Windows not for the name alone either,
  *   as it has a `\` in it then. Without the `main`, textlint finds no plugin there and checks nothing.
