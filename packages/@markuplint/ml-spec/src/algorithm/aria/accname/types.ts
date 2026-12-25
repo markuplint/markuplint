@@ -60,6 +60,11 @@ export interface AccnameResolver {
 	allowsNameFromContent(el: AccnameElement): boolean;
 	isHidden(el: AccnameElement): boolean;
 	/**
+	 * Whether the text that is a child of the element is not shown, while an element in it may be: `visibility:
+	 * hidden`, which a descendant can set back. Absent, every text is read.
+	 */
+	hidesText?(el: AccnameElement): boolean;
+	/**
 	 * Checks if an element is an embedded control whose value should be used
 	 * in name-from-content computation (textbox, combobox, listbox, spinbutton, slider, searchbox).
 	 */
@@ -157,6 +162,7 @@ export type AccnameSource =
 	| 'aria-labelledby'
 	| 'aria-label'
 	| 'label'
+	| 'label-attribute'
 	| 'alt'
 	| 'content'
 	| 'title'
@@ -165,6 +171,7 @@ export type AccnameSource =
 	| 'value'
 	| 'legend'
 	| 'caption'
+	| 'figcaption'
 	| 'svg-title'
 	| 'default';
 

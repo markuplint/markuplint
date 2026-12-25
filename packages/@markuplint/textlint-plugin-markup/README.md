@@ -94,6 +94,34 @@ The rules get the text as a reader sees it:
 - `sub` and `sup` are part of the text around them (`CO<sub>2</sub>` is `CO2`), except for a `sup` that refers to a note. That is a `sup` after the end of a sentence on the same line (`文です。<sup>1</sup>`), one that contains only a link, or one that starts with `※` or `注`. Its text is checked separately, after the paragraph, and the paragraph around it is still a whole one.
 - A `q` gets the quotation marks that a browser adds for the surrounding `lang`. If there is no `lang`, text with kana is treated as Japanese (`「」`), and any other text gets `“”`.
 
+### Alternative texts and descriptions
+
+The rules also get words that are not in the content of an element: its accessible name, as markuplint computes it ([Accessible Name and Description Computation](https://w3c.github.io/accname/)), and its description.
+
+If an element is part of a sentence, its name **is part of the sentence** where the element is. This applies to the `alt` of an image (also in a `picture`), to the name of a link or of an element with `role="img"` or `role="button"` that has no text of its own, and to the name of an `svg`. `<p>Press <img alt="Search"> to start.</p>` is one sentence: `Press Search to start.`.
+
+- An image marked as decoration (`alt=""`, `role="presentation"`, `aria-hidden="true"`) that shows no text is left out, and the sentence continues. An image with no name and no such mark splits the sentence.
+- If a name covers text that is visible (`<a aria-label="Price of the plan">here</a>`), the rules get the paragraph twice: once with the visible text, and once with the names. A problem that both give at one position is reported once. In such a file, problems about the whole document are not reported. A rule that counts over the whole document and reports at one position counts both.
+- A name from `aria-labelledby` is read where the attribute is. A problem that is only in those words is reported where the words are written.
+- The name of a link is the text of the link, so `prh` skips it unless its option `checkLink` is set.
+
+These are **read on their own**:
+
+- a `title` that is not the name, `aria-description`, `placeholder`, and the `value` of a button
+- the `label` of an `option` or an `optgroup`, which the browser shows
+- the name of an element that is not part of a sentence (`nav`, `iframe`, `area`, `button`) or of a block
+- the `alt` or `aria-label` of an element with `hidden`
+
+If such a text has no sentence in it, only the rules in [`partialTextRules`](#partialtextrules) report problems in it, because it may not be a paragraph. The same is true of a paragraph that has nothing but the name of an image.
+
+A name is not read in these cases:
+
+- it can't be determined from the source (`alt={label}`, a spread attribute that may replace it, `aria.name` in a `pretenders` setting)
+- the element can't have a name (`aria-label` on a `span`)
+- it is a default of the browser (the label of a submit button without a `value`)
+
+The text that `aria-describedby` refers to is read where it is written.
+
 ### The nodes
 
 The rules get the same nodes as for the same text in Markdown, except for images, tables and `hr`. Their options therefore work as they do for Markdown:
@@ -134,7 +162,7 @@ Comments in `<script>` and `<style>` are ignored. Comments are used only for the
 
 ## Partial paragraphs
 
-If a paragraph has an image or an expression in it, the rules get it in parts. A rule that checks a sentence or a paragraph would treat a part as the whole. For this reason, **nothing is reported for a part unless the rule is listed in `partialTextRules`**. A problem that covers several texts, such as the whole document, is never reported if one of them is a part.
+If a paragraph has an image without a name or an expression in it, the rules get it in parts. A rule that checks a sentence or a paragraph would treat a part as the whole. For this reason, **nothing is reported for a part unless the rule is listed in `partialTextRules`**. A problem that covers several texts, such as the whole document, is never reported if one of them is a part.
 
 ### `partialTextRules`
 
@@ -152,7 +180,7 @@ A list of rule names, as textlint prints them after a message. The problems that
 
 This includes every text in a paragraph, a heading, a list item or a quotation that contains something that can't be determined from the source, such as:
 
-- an image, a control or a custom element
+- an image without a name, a control or a custom element
 - a link whose address is unknown (`href={url}`, `{...props}`, or a component whose pretender does not define the `href`)
 - an empty element (`<span id="total"></span>`, `<i class="icon"></i>`), because a script, a style sheet or an attribute may put something there
 - an element that can be hidden (`hidden`, `popover`, `x-show`)
@@ -162,6 +190,7 @@ This includes every text in a paragraph, a heading, a list item or a quotation t
 It also includes text that may not be a paragraph:
 
 - in a button, a `label`, an `option`, or a `pre` that is not known to be code
+- in an attribute that is read on its own, or in a paragraph that has nothing but the name of an image
 - in a table cell, a caption, a `dt`, a `div` or another element that is not in [the table above](#the-nodes), if no sentence ends in it (`<td>品名</td>`). A `div` in a list item or a quotation is treated as that item or quotation
 - in an element such as `span` at the root of a JSX expression (`const label = <span>…</span>;`), because the text next to it is unknown
 
@@ -205,7 +234,6 @@ Versions of textlint before 16.2.1 would replace the file with the extracted tex
 What is checked:
 
 - Only `.html`, `.jsx` and `.tsx` files are supported. There is no option for other extensions.
-- Attributes (`alt`, `title`) are not checked.
 - Style sheets are ignored. An element is treated according to its meaning in HTML, whatever its `display` and `white-space` are.
 - `excludeFiles` in the markuplint configuration has no effect. List the files in `.textlintignore` instead.
 - Rules for images, tables or `hr` report nothing, because there are no nodes for them.

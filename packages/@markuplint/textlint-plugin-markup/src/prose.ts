@@ -1,3 +1,5 @@
+import type { Naming } from './accessible-name.js';
+import type { TextRole } from './content-categories.js';
 import type { MarkupBlock, MarkupDocument, MarkupElement, MarkupNode } from './markup.js';
 import type { Layer } from './layer.js';
 import type { HeadingLevel, Place, ProseBlock } from './paragraph-writer.js';
@@ -6,7 +8,9 @@ import type { Container } from './structure.js';
 import type { FlatBranch } from '@markuplint/ml-core';
 
 import { getFlatBranchesIn, mayBeLeftOut } from '@markuplint/ml-core';
+import { isAriaTrue } from '@markuplint/ml-spec';
 
+import { readNaming } from './accessible-name.js';
 import { ContentCategories } from './content-categories.js';
 import { findFosterParented } from './foster-parenting.js';
 import { putIn } from './layer.js';
@@ -45,6 +49,7 @@ const TOP_LEVEL: Place = {
 	isPreformatted: false,
 	language: undefined,
 	quoteDepth: 0,
+	isAriaHidden: false,
 };
 
 /**
@@ -176,14 +181,23 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 			return;
 		}
 		const role = categories.roleOf(element);
+		const isAriaHidden = outer.isAriaHidden || isAriaTrue(element.getAttribute('aria-hidden'));
+		const isHidden = mayBeHidden(element);
+		const naming = readNaming(element, role, categories, {
+			isAriaHidden,
+			mayBeHidden: isHidden,
+			isLiteral: outer.isPreformatted || outer.codeBlock !== null,
+		});
 		if (role === 'none') {
+			writeAsides(naming, outer);
 			return;
 		}
-		if (outer.container?.type === 'list' && mayBeHidden(element)) {
+		if (outer.container?.type === 'list' && isHidden) {
 			noteItem(outer);
 		}
 		const place: { -readonly [Key in keyof Place]: Place[Key] } = {
 			...outer,
+			isAriaHidden,
 			isPreformatted: outer.isPreformatted || PREFORMATTED.has(localName),
 			language: languageOf(element, outer),
 			container: role === 'block' ? containerOf(element, outer) : outer.container,
@@ -205,12 +219,94 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 				noteItem(place);
 				read(toUnknown(place));
 			}
+			writeAsides(naming, place);
 			paragraphs.end();
 			if (!place.takesBlocks) {
 				paragraphs.cut();
 			}
 			return;
 		}
+		const mark = readMark(element);
+		if (mark && mark !== 'unknown') {
+			place.mark = addMark(mark, outer.mark);
+		}
+		const readAsItIs = () => {
+			readInline(element, role, content, outer, place, mark === 'unknown', read);
+		};
+		const { inline } = naming;
+		const writeName = () => {
+			if (mark === 'unknown') {
+				paragraphs.split();
+			}
+			for (const text of inline?.texts ?? []) {
+				paragraphs.write(text, mark === 'unknown' ? { ...place, isKnownBlock: false } : place, true);
+			}
+			if (mark === 'unknown') {
+				paragraphs.split();
+			}
+		};
+		if (!inline) {
+			readAsItIs();
+		} else if (inline.replacesContent) {
+			writeName();
+			writeTooltips(content, place);
+		} else {
+			paragraphs.readAs('visible', readAsItIs);
+			paragraphs.readAs('name', writeName);
+		}
+		writeAsides(naming, place);
+	};
+
+	/** Writes the tooltips in content that a name replaces: a reader of the page sees them all the same. */
+	const writeTooltips = ({ nodes }: ShownContent, place: Place) => {
+		for (const node of nodes) {
+			if (!node.is(node.ELEMENT_NODE)) {
+				continue;
+			}
+			if (node.hasAttribute('title')) {
+				const naming = readNaming(node, categories.roleOf(node), categories, {
+					isAriaHidden: true,
+					mayBeHidden: true,
+					isLiteral: true,
+				});
+				writeAsides(naming, place);
+			}
+			writeTooltips(getShownContent(node), place);
+		}
+	};
+
+	/** Writes what an element says beside the paragraph that it stands in, each text as a block of its own. */
+	const writeAsides = ({ asides }: Naming, place: Place) => {
+		const aside: Place = {
+			...place,
+			isKnownBlock: true,
+			takesBlocks: false,
+			isNamed: false,
+			headingLevel: undefined,
+			codeBlock: null,
+			mark: null,
+			isPreformatted: false,
+		};
+		for (const texts of asides) {
+			paragraphs.setAside(() => {
+				for (const text of texts) {
+					paragraphs.write(text, aside);
+				}
+			});
+		}
+	};
+
+	/** Reads an element that stands in a paragraph, and is not replaced by its name. */
+	const readInline = (
+		element: MarkupElement,
+		role: TextRole,
+		content: ShownContent,
+		outer: Place,
+		place: Place,
+		hasUnknownAddress: boolean,
+		read: (inner: Place) => void,
+	) => {
+		const { localName } = element;
 		if (localName === 'sup' && (paragraphs.endsWithSentence() || refersToNote(content))) {
 			paragraphs.setAside(() => read(toAside(place)));
 			return;
@@ -220,17 +316,13 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 			paragraphs.write({ node: element, text: '\n', isBreak: true, ...source }, outer);
 			return;
 		}
-		const mark = readMark(element);
-		if (mark && mark !== 'unknown') {
-			place.mark = addMark(mark, outer.mark);
-		}
 		if (role === 'opaque' || !content.isTold || mayBeHidden(element)) {
 			cut(place);
 			read(toUnknown(place));
 			paragraphs.cut();
 			return;
 		}
-		if (mark === 'unknown') {
+		if (hasUnknownAddress) {
 			paragraphs.split();
 			read({ ...place, isKnownBlock: false });
 			paragraphs.split();

@@ -7,6 +7,8 @@ import { isNativeEmbeddedControl } from '../../const/index.js';
 import { memoizeAnswer } from '../../utils/answer-memo.js';
 import { getComputedRole } from './get-computed-role.js';
 import { isExposedAsPresentational } from './is-presentational.js';
+import { isHiddenByMarkup } from '../dom/is-hidden-by-markup.js';
+import { isInvisibleByStyle } from '../dom/inline-style.js';
 import { isAriaTrue } from './is-aria-true.js';
 
 /**
@@ -88,11 +90,15 @@ function createDomResolver(
 			return !!role.role?.accessibleNameFromContent;
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		hidesText(target: AccnameElement): boolean {
+			// TODO: Remove cast when isInvisibleByStyle accepts AccnameElement (#3178)
+			return isInvisibleByStyle(target as Element) || isComputedInvisible(target as Element);
+		},
 		isHidden(target: AccnameElement): boolean {
 			if (isAriaTrue(target.getAttribute('aria-hidden'))) {
 				return true;
 			}
-			if (target.hasAttribute('hidden')) {
+			if (isHiddenByMarkup(target as Element)) {
 				return true;
 			}
 			// Best-effort CSS visibility check: only where the environment provides a global
@@ -104,7 +110,14 @@ function createDomResolver(
 			if (typeof getComputedStyle === 'function') {
 				// TODO: Remove cast when getComputedStyle dependency is decoupled (#3178)
 				const style = getComputedStyle(target as Element);
-				if (style.display === 'none' || style.visibility === 'hidden') {
+				if (style.display === 'none') {
+					return true;
+				}
+				// `visibility` is inherited and can be set back: an element that holds a visible one is not skipped
+				if (
+					style.visibility === 'hidden' &&
+					[...(target as Element).querySelectorAll('*')].every(isComputedInvisible)
+				) {
 					return true;
 				}
 			}
@@ -144,4 +157,15 @@ function getRootNode(
 	}
 	// Fallback: if we reach a disconnected element, use ownerDocument
 	return el.ownerDocument;
+}
+
+/**
+ * Whether the computed `visibility` of the element is `hidden`, where the environment computes styles
+ * (see `isHidden` of {@link createDomResolver}).
+ */
+function isComputedInvisible(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): boolean {
+	return typeof getComputedStyle === 'function' && getComputedStyle(el).visibility === 'hidden';
 }

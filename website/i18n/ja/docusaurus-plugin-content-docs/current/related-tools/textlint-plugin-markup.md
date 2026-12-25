@@ -28,6 +28,8 @@ export const Example = () => (
 
 この例でルールが受け取るのは`ウエブの段落。`です。検出された問題は、元のファイルの位置で報告されます。
 
+属性に書いた言葉もルールに渡します。画像の代替テキストは、画像の位置で文章の一部になります。テキストを持たないリンクの`aria-label`も同じです。`title`、`placeholder`、`nav`の名前は、単独で読みます。何をどこで読むかは、[パッケージのREADME](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#alternative-texts-and-descriptions)（英語）を参照してください。
+
 ## インストール
 
 ```shell npm2yarn
@@ -94,7 +96,7 @@ npx textlint "src/**/*.{html,jsx,tsx}"
 
 - ファイルは自動修正されません。`textlint --fix`を実行しても、このプラグインの対象ファイルは変更されません。
 - 対象は`.html`、`.jsx`、`.tsx`だけです。Vue、Svelte、Astroやテンプレートエンジンのファイルには対応していません。
-- 段落の一部でしかない可能性のあるテキストでは、何も報告しません。途中に画像や`{name}`がある文章や、文になっていない表のセルなどが該当します。文全体を検査するルールは、このようなテキストを正しく判定できないためです。`prh`のように単語だけを検査するルールは、[`partialTextRules`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#partialtextrules)に指定すると、このようなテキストでも報告します。
+- 段落の一部でしかない可能性のあるテキストでは、何も報告しません。途中に名前のない画像や`{name}`がある文章、文になっていない表のセル、文になっていない`title`などが該当します。文全体を検査するルールは、このようなテキストを正しく判定できないためです。`prh`のように単語だけを検査するルールは、[`partialTextRules`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#partialtextrules)に指定すると、このようなテキストでも報告します。
 
 ```json title=".textlintrc.json"
 {

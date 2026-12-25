@@ -13,6 +13,10 @@ A `label` names only its [labeled control](https://html.spec.whatwg.org/multipag
 
 Whether an element is hidden is determined on the accessibility tree. A `label` that wraps a control is searched for in the tree that the control belongs to.
 
+Text that is not shown is not part of an accessible name: the content of an element with `aria-hidden="true"` or `hidden`, of one whose `style` attribute sets `display: none` or `visibility: hidden`, and of `noscript`. An element with `visibility: visible` inside an invisible one is shown again. A `label` or an element referred to by `aria-labelledby` gives its text even when it is hidden itself.
+
+A [`datalist`](https://html.spec.whatwg.org/multipage/form-elements.html#the-datalist-element) and its content are not rendered; the browser shows its options as suggestions. The rule therefore checks neither the `datalist` nor the elements in it, and their content is not part of the accessible name of an ancestor.
+
 The content of a `template` element is not rendered where it is written, and it can't be determined from the source where it is inserted. Therefore:
 
 - An `aria-hidden` or a `hidden` outside the `template` element doesn't hide the elements in its content

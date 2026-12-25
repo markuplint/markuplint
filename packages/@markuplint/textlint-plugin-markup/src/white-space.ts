@@ -10,12 +10,17 @@ export type RenderedText = (SourceText | AddedText) & {
 	readonly mark?: MarkLayer | null;
 	/** See {@link ProseChunk} */
 	readonly isBreak?: true;
+	/** See {@link ProseChunk} */
+	readonly isBorrowed?: true;
 };
+
+/** What a part of the source is read from: a node, or the value of an attribute. */
+type TextSource = Pick<MarkupNode, 'raw' | 'startOffset'>;
 
 /** Characters of the source, and the part of it that gives them. */
 type SourceText = {
-	/** The text, or the expression in braces */
-	readonly node: MarkupNode;
+	/** The text, the expression in braces, or the value of an attribute */
+	readonly node: TextSource;
 	readonly text: string;
 	/** An offset in the `raw` of the node, as `end` is */
 	readonly start: number;
@@ -25,7 +30,7 @@ type SourceText = {
 /** Characters that are shown, and that the source does not have: a component renders them, or a style sheet does. */
 type AddedText = {
 	/** What they are shown for: the text of the component, or the element that has the style */
-	readonly node: MarkupNode;
+	readonly node: TextSource;
 	readonly text: string;
 	readonly start?: undefined;
 	readonly end?: undefined;
@@ -36,7 +41,7 @@ type WhiteSpace = {
 	/** The part of it in the first of the nodes, which is what a space of the text comes from */
 	source: RenderedText;
 	/** The last of the nodes so far */
-	node: MarkupNode;
+	node: TextSource;
 	/** Whether the part in the last node has a line break */
 	hasLineBreak: boolean;
 	/** Whether the part in a node before it has none, and is therefore a space whatever stands beside it */
@@ -151,11 +156,15 @@ class ChunkList {
 		return this.#chunks.at(-1);
 	}
 
-	append({ node, text, start, end, mark, isBreak }: RenderedText) {
+	append({ node, text, start, end, mark, isBreak, isBorrowed }: RenderedText) {
 		if (text === '') {
 			return;
 		}
-		const facts = { ...(mark ? { mark } : {}), ...(isBreak ? { isBreak } : {}) };
+		const facts = {
+			...(mark ? { mark } : {}),
+			...(isBreak ? { isBreak } : {}),
+			...(isBorrowed ? { isBorrowed } : {}),
+		};
 		if (start === undefined) {
 			this.#chunks.push({ text, ...facts });
 			return;
@@ -165,7 +174,7 @@ class ChunkList {
 		const raw = node.raw.slice(start, end);
 		const isExact = raw === text;
 		// Two texts with different marks never follow each other in the source, as a tag stands between them
-		if (last && last.start !== undefined && isExact === this.#isLastExact) {
+		if (last && last.start !== undefined && isExact === this.#isLastExact && last.isBorrowed === isBorrowed) {
 			if (isExact && last.start + last.raw.length === offset) {
 				this.#replaceLast({ ...last, raw: last.raw + raw, text: last.text + text });
 				return;

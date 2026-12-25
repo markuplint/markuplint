@@ -5,18 +5,23 @@ import type {
 	AccnameElement,
 	AccnameNode,
 	AccnameResolver,
+	AccnameResult,
 	AccnameSource,
 	AccnameVisit,
 	ARIAVersion,
 } from '@markuplint/ml-spec';
 
 import {
+	ARIA_RECOMMENDED_VERSION,
 	computeAccessibleName,
 	computeHostLanguageLabel,
 	computeReferencedTextAlternative,
+	findNamingFigcaption,
 	getComputedRole,
 	EMBEDDED_CONTROL_ROLES,
 	isAriaTrue,
+	isHiddenByMarkup,
+	isInvisibleByStyle,
 	isExposedAsPresentational,
 	isNativeEmbeddedControl,
 } from '@markuplint/ml-spec';
@@ -33,7 +38,43 @@ export function getAccname(
 	el: MLElement<any, any>,
 	version: ARIAVersion,
 ): string {
+	return computeNameWithoutThrowing(el, version, false).name;
+}
+
+/**
+ * The accessible name of the element with where it comes from ({@link AccnameSource}). Errors are handled as in
+ * {@link getAccname}: the element is taken to have neither.
+ *
+ * @param el - The element whose name is computed
+ * @param version - The ARIA version
+ */
+export function getAccnameResult(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<any, any>,
+	version: ARIAVersion,
+): AccnameResult {
 	return computeNameWithoutThrowing(el, version, false);
+}
+
+/**
+ * The `figcaption` that names an image, or may name it in a branch of a conditional block
+ * (`findNamingFigcaption` of `@markuplint/ml-spec`). Errors are handled as in {@link getAccname}: the image is
+ * taken to have none.
+ *
+ * @param el - The element
+ */
+export function getNamingFigcaption(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<any, any>,
+): MLElement<any, any> | null {
+	try {
+		// The role of an element does not take part, so any version of ARIA reads the same
+		const resolver = createMLCoreResolver(el, ARIA_RECOMMENDED_VERSION, true);
+		return findNamingFigcaption(el, resolver) as MLElement<any, any> | null;
+	} catch (error) {
+		logFailure(el, error);
+		return null;
+	}
 }
 
 /**
@@ -55,7 +96,7 @@ export function getAccnameOfEveryBranch(
 	el: MLElement<any, any>,
 	version: ARIAVersion,
 ): string {
-	return computeNameWithoutThrowing(el, version, true);
+	return computeNameWithoutThrowing(el, version, true).name;
 }
 
 function computeNameWithoutThrowing(
@@ -63,7 +104,7 @@ function computeNameWithoutThrowing(
 	el: MLElement<any, any>,
 	version: ARIAVersion,
 	everyBranch: boolean,
-): string {
+): AccnameResult {
 	// AccName computation involves DOM traversal, role resolution, and label
 	// lookup via querySelector. These may fail on unexpected DOM states (e.g.,
 	// detached nodes, malformed attributes), incomplete spec data, or runtime
@@ -78,10 +119,10 @@ function computeNameWithoutThrowing(
 	// unrelated rules, and "unnamed" still drives meaningful a11y rule
 	// violations downstream.
 	try {
-		return computeAccessibleName(el, createMLCoreResolver(el, version, everyBranch)).name;
+		return computeAccessibleName(el, createMLCoreResolver(el, version, everyBranch));
 	} catch (error) {
 		logFailure(el, error);
-		return '';
+		return { name: '', source: null };
 	}
 }
 
@@ -294,8 +335,14 @@ function createMLCoreResolver(
 			return !!role.role?.accessibleNameFromContent;
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		hidesText(target: AccnameElement): boolean {
+			// TODO: Remove cast when isInvisibleByStyle accepts AccnameElement (#3178)
+			return isInvisibleByStyle(target as Element);
+		},
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isHidden(target: AccnameElement): boolean {
-			return isAriaTrue(target.getAttribute('aria-hidden')) || target.hasAttribute('hidden');
+			// TODO: Remove cast when isHiddenByMarkup accepts AccnameElement (#3178)
+			return isAriaTrue(target.getAttribute('aria-hidden')) || isHiddenByMarkup(target as Element);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isEmbeddedControl(target: AccnameElement): boolean {

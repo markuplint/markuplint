@@ -359,14 +359,12 @@ test('[no-aria-on-presentational-children-025] a component pretending a decorati
 	]);
 });
 
-test('[no-aria-on-presentational-children-026] aria-label under an element named by its own host language label is reported', async () => {
+test('[no-aria-on-presentational-children-026] aria-label under a descendant that only has a title is not reported', async () => {
 	const { violations } = await mlRuleTest(
 		rule,
 		'<div role="button"><fieldset title="t"><span aria-label="x">y</span></fieldset></div>',
 	);
-	expect(violations).toStrictEqual([
-		{ severity: 'warning', line: 1, col: 46, message: ineffective('button'), raw: 'aria-label="x"' },
-	]);
+	expect(violations).toStrictEqual([]);
 });
 
 test('[no-aria-on-presentational-children-027] aria-label in a hidden button is reported', async () => {
@@ -889,4 +887,14 @@ describe('the name reader and the button that an element is in', () => {
 			]),
 		).toStrictEqual([]);
 	});
+});
+
+test('[no-aria-on-presentational-children-065] aria-label under an element named by its legend is reported', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<div role="button"><fieldset><legend>t</legend><span aria-label="x">y</span></fieldset></div>',
+	);
+	expect(violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 54, message: ineffective('button'), raw: 'aria-label="x"' },
+	]);
 });

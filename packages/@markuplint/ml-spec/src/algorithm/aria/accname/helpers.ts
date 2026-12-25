@@ -1,11 +1,19 @@
 /* eslint-disable @typescript-eslint/prefer-readonly-parameter-types -- AccnameElement wraps mutable DOM types */
 
-import type { AccnameComputeFn, AccnameElement, AccnameNode, AccnameResolver, AccnameVisited } from './types.js';
+import type {
+	AccnameComputeFn,
+	AccnameElement,
+	AccnameNode,
+	AccnameResolver,
+	AccnameResult,
+	AccnameVisited,
+} from './types.js';
 
 import { asciiLowerCase, hasText, splitOnAsciiWhitespace, trimAsciiWhitespace } from '@markuplint/shared';
 
 import {
 	ELEMENT_NODE,
+	FALLBACK_CONTENT_ELEMENTS,
 	INPUT_TYPES_WITHOUT_PLACEHOLDER,
 	LABELABLE_ELEMENTS,
 	SVG_NAMESPACE,
@@ -54,10 +62,12 @@ export function resolveNameFromContent(
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): string {
+	const inside = visitedInside(el, visited);
+	const readsText = !resolver.hidesText?.(el);
 	const parts: string[] = [];
 	for (const child of getChildNodes(el, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
-			parts.push(child.textContent ?? '');
+			parts.push(readsText ? (child.textContent ?? '') : '');
 		} else if (child.nodeType === ELEMENT_NODE) {
 			const childEl = child as AccnameElement;
 			if (isSvgDescriptiveElement(childEl)) {
@@ -65,20 +75,56 @@ export function resolveNameFromContent(
 			}
 			if (resolver.isEmbeddedControl(childEl)) {
 				// Step 2C: Embedded controls — use value directly, aria-label is ignored
-				parts.push(embeddedControlText(childEl, resolver, visited, computeFn, inLabelledbyTraversal));
+				parts.push(embeddedControlText(childEl, resolver, inside, computeFn, inLabelledbyTraversal));
 			} else {
-				const result = computeFn(childEl, resolver, inLabelledbyTraversal, visited);
-				if (result.name) {
-					parts.push(result.name);
-				} else {
-					// When name-from-content traversal reaches an element with no accessible name,
-					// recursively collect its text content (transparent traversal)
-					parts.push(collectTextContent(childEl, resolver, visited, computeFn, inLabelledbyTraversal));
-				}
+				const result = computeFn(childEl, resolver, inLabelledbyTraversal, inside);
+				parts.push(
+					descendantText(childEl, result, () =>
+						collectTextContent(childEl, resolver, inside, computeFn, inLabelledbyTraversal),
+					),
+				);
 			}
 		}
 	}
 	return parts.join(' ');
+}
+
+/**
+ * The text that a descendant adds to a name from content. Its content comes before its tooltip attribute: the
+ * recursion into what it holds (Step 2H) is before Tooltip (Step 2I), so a name that is the `title` of the
+ * descendant gives way to the text of its content when there is some.
+ *
+ * > Otherwise, if the current node is a descendant of an element whose Accessible Name or Accessible Description is being computed, and contains descendants, proceed to Name From Content Reset.
+ *
+ * > Otherwise, if the current node has a Tooltip attribute, return its value.
+ *
+ * What the elements of {@link FALLBACK_CONTENT_ELEMENTS} hold is not rendered, so their `title` stays.
+ *
+ * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2
+ * @param el - The descendant
+ * @param result - The text alternative that the computation gave it
+ * @param readContent - Collects the text of what it holds, for an element whose name is not that text
+ * @returns The text to accumulate
+ */
+export function descendantText(el: AccnameElement, result: AccnameResult, readContent: () => string): string {
+	const isTooltip = result.source === 'title' && !FALLBACK_CONTENT_ELEMENTS.has(el.localName);
+	if (result.name && !isTooltip) {
+		return result.name;
+	}
+	const content = readContent();
+	return result.name && !hasText(content) ? result.name : content;
+}
+
+/**
+ * The set that what `el` holds is read with. A `figure` whose content is read reads its `figcaption` there, so an
+ * image in it is not named by that `figcaption` as well: each node is consulted only once.
+ *
+ * > Each node in the subtree is consulted only once.
+ *
+ * @see https://w3c.github.io/accname/#comp_name_from_content
+ */
+export function visitedInside(el: AccnameElement, visited: AccnameVisited): AccnameVisited {
+	return el.localName === 'figure' && el.namespaceURI === XHTML_NAMESPACE ? new Set([...visited, el]) : visited;
 }
 
 /**
@@ -107,24 +153,26 @@ function collectTextContent(
 	if (resolver.isHidden(el)) {
 		return '';
 	}
+	const inside = visitedInside(el, visited);
+	const readsText = !resolver.hidesText?.(el);
 	const parts: string[] = [];
 	for (const child of getChildNodes(el, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
-			parts.push(child.textContent ?? '');
+			parts.push(readsText ? (child.textContent ?? '') : '');
 		} else if (child.nodeType === ELEMENT_NODE) {
 			const childEl = child as AccnameElement;
 			if (isSvgDescriptiveElement(childEl)) {
 				continue;
 			}
 			if (resolver.isEmbeddedControl(childEl)) {
-				parts.push(embeddedControlText(childEl, resolver, visited, computeFn, inLabelledbyTraversal));
+				parts.push(embeddedControlText(childEl, resolver, inside, computeFn, inLabelledbyTraversal));
 			} else {
-				const result = computeFn(childEl, resolver, inLabelledbyTraversal, visited);
-				if (result.name) {
-					parts.push(result.name);
-				} else {
-					parts.push(collectTextContent(childEl, resolver, visited, computeFn, inLabelledbyTraversal));
-				}
+				const result = computeFn(childEl, resolver, inLabelledbyTraversal, inside);
+				parts.push(
+					descendantText(childEl, result, () =>
+						collectTextContent(childEl, resolver, inside, computeFn, inLabelledbyTraversal),
+					),
+				);
 			}
 		}
 	}
@@ -244,13 +292,26 @@ function getSelectedOptionText(el: AccnameElement, resolver: AccnameResolver): s
 	const selected = options.filter(opt => opt.hasAttribute('selected'));
 
 	if (selected.length > 0) {
-		return selected.map(opt => trimAsciiWhitespace(getTextContent(opt, resolver))).join(' ');
+		return selected.map(opt => getOptionText(opt, resolver)).join(' ');
 	}
 
 	// No explicit selected attr: HTML spec says first non-disabled option is selected
 	// (only for non-multiple selects, but we approximate for all)
 	const first = options.find(opt => !opt.hasAttribute('disabled'));
-	return first ? trimAsciiWhitespace(getTextContent(first, resolver)) : '';
+	return first ? getOptionText(first, resolver) : '';
+}
+
+/**
+ * The text alternative of a chosen option: `aria-label` (Step 2D), then what HTML shows for it, which is its
+ * `label` attribute when that is not empty and its text otherwise.
+ *
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
+ */
+function getOptionText(option: AccnameElement, resolver: AccnameResolver): string {
+	const ariaLabel = option.getAttribute('aria-label');
+	const label = option.getAttribute('label');
+	const text = hasText(ariaLabel) ? ariaLabel! : label || getTextContent(option, resolver);
+	return trimAsciiWhitespace(text);
 }
 
 /**
@@ -279,6 +340,22 @@ function collectOptions(el: AccnameElement, resolver: AccnameResolver): AccnameE
 
 function isTextLikeInput(el: AccnameElement): boolean {
 	return TEXT_LIKE_INPUT_TYPES.has(getInputType(el));
+}
+
+/**
+ * The resolver that reads a node that a relation refers to (`aria-labelledby`, `aria-describedby`, and the host
+ * language's `label`, `legend`, `caption` and `figcaption`): when the node is hidden, all of it is read.
+ *
+ * > If the current node is hidden and is: Not part of an aria-labelledby or aria-describedby traversal, where the node directly referenced by that relation was hidden; nor part of a native host language text alternative element (e.g. label in HTML) or attribute traversal, where the root of that traversal was hidden.
+ *
+ * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2 Step 2A
+ * @param referenced - The node that is referred to
+ * @param resolver - The resolver of the computation
+ */
+export function resolverOfReferenced(referenced: AccnameElement, resolver: AccnameResolver): AccnameResolver {
+	return resolver.isHidden(referenced) || resolver.hidesText?.(referenced)
+		? { ...resolver, isHidden: () => false, hidesText: () => false }
+		: resolver;
 }
 
 /**
@@ -313,7 +390,7 @@ export function getTextContent(el: AccnameElement, resolver: AccnameResolver): s
  * The child elements that `el` renders. What is rendered away ({@link isRenderedAway}: a component that stands for a
  * fragment, `<template v-slot>` of Vue) is none of them, but what it holds is.
  */
-function getChildElements(el: AccnameElement, resolver: AccnameResolver): AccnameElement[] {
+export function getChildElements(el: AccnameElement, resolver: AccnameResolver): AccnameElement[] {
 	return [...getChildNodes(el, resolver)]
 		.filter((child): child is AccnameElement => child.nodeType === ELEMENT_NODE)
 		.flatMap(child => (isRenderedAway(child) ? getChildElements(child, resolver) : [child]));

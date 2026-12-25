@@ -12,6 +12,10 @@ description: 要素にアクセシブルな名前がなければ警告します�
 
 要素が非表示かどうかは、アクセシビリティツリーに基づいて判定します。コントロールを囲む`label`は、コントロールが属するツリーの中で検索します。
 
+表示されないテキストは、アクセシブルな名前に含めません。`aria-hidden="true"`や`hidden`を持つ要素、`style`属性で`display: none`か`visibility: hidden`を指定した要素、`noscript`の内容が該当します。見えない要素の中で`visibility: visible`を指定した要素は、表示されます。`label`と、`aria-labelledby`が参照する要素は、それ自体が非表示でもテキストを読みます。
+
+[`datalist`](https://momdo.github.io/html/form-elements.html#the-datalist-element)とその中身は、レンダリングされません。ブラウザは`option`を入力候補として表示します。そのため、`datalist`とその中の要素は検査せず、中身は祖先のアクセシブルな名前に含めません。
+
 `template`要素の内容は、書かれた場所にはレンダリングされず、どこに挿入されるかをソースコードから判別できません。そのため、次のように扱います。
 
 - `template`要素の外にある`aria-hidden`や`hidden`は、内容の要素を非表示にしない

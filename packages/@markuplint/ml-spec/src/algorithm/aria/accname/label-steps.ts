@@ -3,7 +3,15 @@
 import type { AccnameComputeFn, AccnameElement, AccnameResolver, AccnameResult, AccnameVisited } from './types.js';
 
 import { ELEMENT_NODE, TEXT_NODE } from '../../../const/index.js';
-import { embeddedControlText, getChildNodes, isSvgDescriptiveElement, resolveLabel } from './helpers.js';
+import {
+	descendantText,
+	embeddedControlText,
+	getChildNodes,
+	isSvgDescriptiveElement,
+	resolveLabel,
+	resolverOfReferenced,
+	visitedInside,
+} from './helpers.js';
 import { flattenText, makeResult } from './result.js';
 
 /**
@@ -38,7 +46,7 @@ export function resolveLabelText(
 		const text = collectLabelText(
 			label,
 			el,
-			resolver,
+			resolverOfReferenced(label, resolver),
 			new Set([...visited, label]),
 			computeFn,
 			inLabelledbyTraversal,
@@ -72,30 +80,30 @@ function collectLabelText(
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): string {
+	const inside = visitedInside(label, visited);
+	const readsText = !resolver.hidesText?.(label);
 	const parts: string[] = [];
 	for (const child of getChildNodes(label, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
-			parts.push(child.textContent ?? '');
+			parts.push(readsText ? (child.textContent ?? '') : '');
 		} else if (child.nodeType === ELEMENT_NODE) {
 			const childEl = child as AccnameElement;
 			if (childEl === labeledElement || isSvgDescriptiveElement(childEl)) {
 				continue;
 			}
 			if (resolver.isEmbeddedControl(childEl)) {
-				parts.push(embeddedControlText(childEl, resolver, visited, computeFn, inLabelledbyTraversal));
+				parts.push(embeddedControlText(childEl, resolver, inside, computeFn, inLabelledbyTraversal));
 				continue;
 			}
-			const result = computeFn(childEl, resolver, inLabelledbyTraversal, visited);
-			if (result.name) {
-				parts.push(result.name);
-			} else if (!resolver.isHidden(childEl)) {
-				// Transparent traversal: when the child element has no accessible name
-				// (e.g., <span> with role="generic"), recursively collect its descendant text.
-				// This matches the behavior of resolveNameFromContent's fallback.
-				parts.push(
-					collectLabelText(childEl, labeledElement, resolver, visited, computeFn, inLabelledbyTraversal),
-				);
-			}
+			const result = computeFn(childEl, resolver, inLabelledbyTraversal, inside);
+			// The same order as `resolveNameFromContent`: the name, then the content, then the tooltip
+			parts.push(
+				descendantText(childEl, result, () =>
+					resolver.isHidden(childEl)
+						? ''
+						: collectLabelText(childEl, labeledElement, resolver, inside, computeFn, inLabelledbyTraversal),
+				),
+			);
 		}
 	}
 	return parts.join(' ');

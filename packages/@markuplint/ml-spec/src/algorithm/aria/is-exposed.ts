@@ -3,8 +3,8 @@ import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 import { asciiLowerCase, splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { ariaSpecs } from './aria-specs.js';
-import { hasDisplayNoneOrVisibilityHiddenStyle } from '../dom/inline-style.js';
-import { getComposedParentElement, isNotRendered } from '../dom/tree-boundary.js';
+import { hasSubtreeHidingStyle, isInvisibleByStyle } from '../dom/inline-style.js';
+import { getComposedParentElement, isDatalistElement, isNotRendered } from '../dom/tree-boundary.js';
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
 import { getMatchState, matchesSpecSelector } from '../../utils/match-state.js';
 import { isPresentational } from './is-presentational.js';
@@ -92,14 +92,19 @@ function isExcluding(
 	 *   visibility:hidden, or the HTML hidden attribute.
 	 *
 	 * An element that is not in the flat tree is not displayed either: a light child of a shadow host
-	 * that no slot takes.
+	 * that no slot takes. Nor is a `datalist`, or what is in it.
 	 */
+	// `visibility` is inherited and can be set back, so it is asked of the element, not of every ancestor
+	if (isInvisibleByStyle(el)) {
+		return true;
+	}
 	{
 		let currentEl: Element | null = el;
 		while (currentEl) {
 			if (
 				isNotRendered(currentEl) ||
-				hasDisplayNoneOrVisibilityHiddenStyle(currentEl) ||
+				isDatalistElement(currentEl) ||
+				hasSubtreeHidingStyle(currentEl) ||
 				currentEl.hasAttribute('hidden')
 			) {
 				return true;

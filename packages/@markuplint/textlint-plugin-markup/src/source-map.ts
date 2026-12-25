@@ -17,6 +17,10 @@ export type Segment = {
 	readonly isExact: boolean;
 	/** The block that the text is of; the segments of one block share the object */
 	readonly block: SegmentBlock;
+	/**
+	 * Whether the words are those of another place, which a diagnostic about them alone is told at (`ProseChunk`)
+	 */
+	readonly isBorrowed?: true;
 };
 
 /** What has to be known of a block to choose the diagnostics that are kept in it. */
@@ -28,6 +32,8 @@ export type SegmentBlock = {
 	readonly isPartial: boolean;
 	/** See `ProseBlock` */
 	readonly fragment?: number;
+	/** See `ProseBlock` */
+	readonly isName?: true;
 };
 
 /** Where a range of the projected text comes from. */
@@ -98,6 +104,9 @@ export class SourceMap {
 	 * source does not have, or none at all. The point is then the one after the last character that the source has of the
 	 * block.
 	 *
+	 * A range of words that are all those of another place (`isBorrowed`) is about that place, where they are read as
+	 * well, so that it comes from nothing here.
+	 *
 	 * @param range - A range of the projected text
 	 * @returns Where it comes from, or `null` when nothing in the source gives it
 	 */
@@ -107,8 +116,9 @@ export class SourceMap {
 		const blocks = new Set<SegmentBlock>();
 		let sourceStart = Number.POSITIVE_INFINITY;
 		let sourceEnd = Number.NEGATIVE_INFINITY;
+		let isBorrowedOnly = true;
 		for (let i = first; i < this.#segments.length; i++) {
-			const { range, source, isExact, block } = this.#segments[i]!;
+			const { range, source, isExact, block, isBorrowed } = this.#segments[i]!;
 			if (range[0] >= end && range[0] !== start) {
 				break;
 			}
@@ -116,11 +126,12 @@ export class SourceMap {
 			if (!source) {
 				continue;
 			}
+			isBorrowedOnly &&= !!isBorrowed;
 			sourceStart = Math.min(sourceStart, isExact ? source[0] + Math.max(start - range[0], 0) : source[0]);
 			sourceEnd = Math.max(sourceEnd, isExact ? source[1] - Math.max(range[1] - end, 0) : source[1]);
 		}
 		if (sourceStart <= sourceEnd) {
-			return { range: [sourceStart, sourceEnd], blocks: [...blocks] };
+			return isBorrowedOnly ? null : { range: [sourceStart, sourceEnd], blocks: [...blocks] };
 		}
 		return end - start <= 1 ? this.#originOfEnd(start, end - start) : null;
 	}
@@ -158,8 +169,12 @@ export class SourceMap {
 		}
 		const { block } = segment;
 		for (let i = last; this.#segments[i]?.block === block; i--) {
-			const { source, isExact } = this.#segments[i]!;
+			const { source, isExact, isBorrowed } = this.#segments[i]!;
 			if (source) {
+				// The end of the words of another place is told there
+				if (isBorrowed) {
+					return null;
+				}
 				const [, sourceEnd] = source;
 				return {
 					range: [sourceEnd, sourceEnd + length],

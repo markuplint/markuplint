@@ -28,6 +28,8 @@ export const Example = () => (
 
 Here, a rule receives `Written in Javascript.`, and problems are reported at their position in the original file.
 
+The rules also get the words in attributes. The alternative text of an image is part of the sentence where the image is, and so is the `aria-label` of a link without text of its own. A `title`, a `placeholder` or the name of a `nav` is read on its own. The [README of the package](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#alternative-texts-and-descriptions) says what is read and where.
+
 ## Installation
 
 ```shell npm2yarn
@@ -94,7 +96,7 @@ npx textlint "src/**/*.{html,jsx,tsx}"
 
 - It doesn't fix files. `textlint --fix` leaves files handled by this plugin unchanged.
 - It supports only `.html`, `.jsx` and `.tsx`. Vue, Svelte, Astro and template engines are not supported.
-- It reports nothing in text that may be only part of a paragraph, such as text with an image or `{name}` in it, or a table cell without a full sentence. Rules that check whole sentences would give wrong results there. If a rule checks single words, as `prh` does, add it to [`partialTextRules`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#partialtextrules) to get its reports there too:
+- It reports nothing in text that may be only part of a paragraph, such as text with an image without a name or `{name}` in it, a table cell without a full sentence, or a `title` that is not a sentence. Rules that check whole sentences would give wrong results there. If a rule checks single words, as `prh` does, add it to [`partialTextRules`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#partialtextrules) to get its reports there too:
 
 ```json title=".textlintrc.json"
 {

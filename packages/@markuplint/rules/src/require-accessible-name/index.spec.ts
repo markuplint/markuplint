@@ -2669,3 +2669,74 @@ test('[require-accessible-name-189] the title of an SVG in a component that stan
 		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<svg role="img">' },
 	]);
 });
+
+test('[require-accessible-name-190] the figcaption of a figure that holds nothing but the image names it', async () => {
+	expect(
+		(await mlRuleTest(rule, '<figure><img src="a.png"><figcaption>cap</figcaption></figure>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<figure><img src="a.png"><figcaption></figcaption></figure>')).violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 9, message: 'Require accessible name', raw: '<img src="a.png">' },
+	]);
+	expect(
+		(await mlRuleTest(rule, '<figure><img src="a.png"><p>t</p><figcaption>cap</figcaption></figure>')).violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 9, message: 'Require accessible name', raw: '<img src="a.png">' },
+	]);
+});
+
+test('[require-accessible-name-191] a figcaption whose text is code may name the image', async () => {
+	const violations = async (code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } })).violations;
+	expect(await violations('<figure><img src="a.png" /><figcaption>{caption}</figcaption></figure>')).toStrictEqual(
+		[],
+	);
+	expect(await violations('<figure><img src="a.png" /><figcaption>{t("cap")}</figcaption></figure>')).toStrictEqual(
+		[],
+	);
+	// Other content of the figure is not code, so the figcaption does not name the image
+	expect(
+		await violations('<figure><img src="a.png" /><p /><figcaption>{caption}</figcaption></figure>'),
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 9, message: 'Require accessible name', raw: '<img src="a.png" />' },
+	]);
+});
+
+test('[require-accessible-name-192] the label of an option names it', async () => {
+	const violations = async (code: string) => (await mlRuleTest(rule, code)).violations;
+	expect(
+		await violations('<select aria-label="c"><option label="Japan" value="JP"></option></select>'),
+	).toStrictEqual([]);
+	expect(await violations('<select aria-label="c"><option label=" " value="JP">JP</option></select>')).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 24,
+			message: 'Require accessible name',
+			raw: '<option label=" " value="JP">',
+		},
+	]);
+});
+
+test('[require-accessible-name-193] a datalist and what is in it are not rendered, and need no name', async () => {
+	const violations = async (code: string) => (await mlRuleTest(rule, code)).violations;
+	expect(
+		await violations('<label>x<input list="d"></label><datalist id="d"><option value="a"></datalist>'),
+	).toStrictEqual([]);
+	expect(await violations('<datalist><select><option value="a"></option></select></datalist>')).toStrictEqual([]);
+	// The fallback for a browser without the suggestions is hidden with the datalist
+	expect(await violations('<datalist><label><input></label><button></button></datalist>')).toStrictEqual([]);
+	expect(await violations('<datalist></datalist><button></button>')).toStrictEqual([
+		{ severity: 'error', line: 1, col: 22, message: 'Require accessible name', raw: '<button>' },
+	]);
+});
+
+test('[require-accessible-name-194] the text of what is not shown is no name', async () => {
+	const violations = async (code: string) => (await mlRuleTest(rule, code)).violations;
+	for (const inner of ['<span style="display:none">x</span>', '<noscript>x</noscript>']) {
+		expect(await violations(`<button>${inner}</button>`)).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button>' },
+		]);
+	}
+});

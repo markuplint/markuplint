@@ -6,6 +6,7 @@ import { hasText, splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { XHTML_NAMESPACE } from '../../../const/index.js';
 
+import { resolverOfReferenced } from './helpers.js';
 import { flattenText, makeResult } from './result.js';
 
 /**
@@ -101,13 +102,7 @@ export function computeReferenced(
 	visited: AccnameVisited,
 	computeFn: AccnameComputeFn,
 ): AccnameResult {
-	const traversalResolver: AccnameResolver = resolver.isHidden(referenced)
-		? {
-				...resolver,
-				isHidden: () => false,
-			}
-		: resolver;
-	return computeFn(referenced, traversalResolver, true, visited);
+	return computeFn(referenced, resolverOfReferenced(referenced, resolver), true, visited);
 }
 
 /**

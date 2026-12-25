@@ -18,6 +18,81 @@ test('Get accessible name', () => {
 	);
 });
 
+/**
+ * @see https://w3c.github.io/accname/#comp_tooltip
+ * @see https://w3c.github.io/accname/#computation-steps — Recursive Name From Content comes before Tooltip
+ */
+test.each([
+	// The content of a descendant comes before its tooltip
+	['<a href="#"><abbr title="t">c</abbr></a>', 'c'],
+	['<a href="#">x<span title="t">c</span>y</a>', 'x c y'],
+	['<button><span title="t">c</span></button>', 'c'],
+	['<h2><span title="t">c</span></h2>', 'c'],
+	['<a href="#"><figure title="t">c</figure></a>', 'c'],
+	['<a href="#"><output title="t">c</output></a>', 'c'],
+	['<a href="#"><span role="link" title="t">c</span></a>', 'c'],
+	// A tooltip is what is left when the content gives nothing
+	['<a href="#"><abbr title="t"></abbr></a>', 't'],
+	['<a href="#"><span title="t"> </span></a>', 't'],
+	['<a href="#"><span title="t"><img src="a" alt=""></span></a>', 't'],
+	['<a href="#"><img src="a" title="t"></a>', 't'],
+	// The child nodes of these are not rendered where they are supported
+	['<a href="#"><iframe title="t">c</iframe></a>', 't'],
+	['<a href="#"><video title="t">c</video></a>', 't'],
+	['<a href="#"><audio title="t">c</audio></a>', 't'],
+	['<a href="#"><object title="t">c</object></a>', 't'],
+	['<a href="#"><meter title="t">c</meter></a>', 't'],
+	['<a href="#"><progress title="t">c</progress></a>', 't'],
+])('A tooltip of a descendant gives way to its content: %s', (html, name) => {
+	expect(getAccname(c(html), specs, version)).toBe(name);
+});
+
+test('A tooltip of a descendant of a label gives way to its content', () => {
+	const el = c('<div><label for="i"><abbr title="t">c</abbr> d</label><input id="i"></div>');
+	expect(getAccname(el.children[1]!, specs, version)).toBe('c d');
+});
+
+/**
+ * @see https://w3c.github.io/html-aam/#img-element-accessible-name-computation
+ */
+test.each([
+	['<figure><img src="a"><figcaption>cap</figcaption></figure>', 'cap'],
+	['<figure>\n  <img src="a">\n  <!-- c -->\n  <figcaption><em>a</em> b</figcaption>\n</figure>', 'a b'],
+	['<figure><figcaption>cap</figcaption><img src="a"></figure>', 'cap'],
+	// The attributes that are written come first, an empty `title` included
+	['<figure><img src="a" alt=""><figcaption>cap</figcaption></figure>', ''],
+	['<figure><img src="a" alt="b"><figcaption>cap</figcaption></figure>', 'b'],
+	['<figure><img src="a" title=""><figcaption>cap</figcaption></figure>', ''],
+	['<figure><img src="a" role="none"><figcaption>cap</figcaption></figure>', ''],
+	// Other flow content descendants of the figure
+	['<figure><img src="a"><img src="b" alt="b"><figcaption>cap</figcaption></figure>', ''],
+	['<figure><img src="a">text<figcaption>cap</figcaption></figure>', ''],
+	['<figure><a href="#"><img src="a"></a><figcaption>cap</figcaption></figure>', ''],
+	['<figure><picture><img src="a"></picture><figcaption>cap</figcaption></figure>', ''],
+	['<div><img src="a"><figcaption>cap</figcaption></div>', ''],
+	['<figure><img src="a"></figure>', ''],
+])('An image that only its `figcaption` describes: %s', (html, name) => {
+	const root = c(html);
+	const img = root.querySelector('img')!;
+	expect(getAccname(img, specs, version)).toBe(name);
+});
+
+test('The `figcaption` is read once by a name that the `figure` is part of', () => {
+	const figure = '<figure><img src="a"><figcaption>cap</figcaption></figure>';
+	expect(getAccname(c(`<a href="#">${figure}</a>`), specs, version)).toBe('cap');
+	const referring = c(
+		`<div><button aria-labelledby="f"></button><figure id="f"><img src="a"><figcaption>cap</figcaption></figure></div>`,
+	);
+	expect(getAccname(referring.children[0]!, specs, version)).toBe('cap');
+});
+
+test('An image that `aria-labelledby` refers to is named by its `figcaption`', () => {
+	const el = c(
+		'<div><button aria-labelledby="i"></button><figure><img id="i" src="a"><figcaption>cap</figcaption></figure></div>',
+	);
+	expect(getAccname(el.children[0]!, specs, version)).toBe('cap');
+});
+
 test('Host language label of an element exposed as presentational', () => {
 	expect(getAccname(c('<img src="s.svg" alt="Save" role="none">'), specs, version)).toBe('');
 	expect(getAccname(c('<button><img src="s.svg" alt="Save" role="none">Click</button>'), specs, version)).toBe(
@@ -268,4 +343,80 @@ describe('`placeholder`', () => {
 	test.each(['select', 'meter', 'progress', 'output'])('does not name %s', localName => {
 		expect(nameOf(`<${localName} placeholder="Name"></${localName}>`)).toBe('');
 	});
+});
+
+/**
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-optgroup-element
+ */
+describe('the `label` of an option and of a group of options', () => {
+	const nameOf = (html: string, selector: string) => getAccname(c(html).querySelector(selector)!, specs, version);
+
+	test.each([
+		['<select><option label="Japan">JP</option></select>', 'Japan'],
+		['<select><option label="">JP</option></select>', 'JP'],
+		['<select><option>JP</option></select>', 'JP'],
+		['<select><option label=" ">JP</option></select>', ''],
+		['<select><option label=" " title="t">JP</option></select>', 't'],
+		['<select><option label="Japan" aria-label="Nippon">JP</option></select>', 'Nippon'],
+		['<datalist><option value="JP" label="Japan"></option></datalist>', 'Japan'],
+	])('names the option of %s', (html, expected) => {
+		expect(nameOf(`<div>${html}</div>`, 'option')).toBe(expected);
+	});
+
+	test.each([
+		['<select><optgroup label="Asia"><option>JP</option></optgroup></select>', 'Asia'],
+		// Outside a `select`, as the parser of these trees drops a `legend` in one
+		['<optgroup><legend>East</legend><option>JP</option></optgroup>', 'East'],
+		['<optgroup label="Asia"><legend>East</legend><option>JP</option></optgroup>', 'East'],
+		['<optgroup label="Asia"><option>JP</option><legend>East</legend></optgroup>', 'Asia'],
+		['<select><optgroup label="Asia" aria-label="Orient"><option>JP</option></optgroup></select>', 'Orient'],
+		['<select><optgroup title="t"><option>JP</option></optgroup></select>', 't'],
+	])('names the group of %s', (html, expected) => {
+		expect(nameOf(`<div>${html}</div>`, 'optgroup')).toBe(expected);
+	});
+
+	test.each([
+		['<option label="Japan">JP</option>', 'Japan'],
+		['<option label="Japan" aria-label="Nippon">JP</option>', 'Nippon'],
+		['<option label="">JP</option>', 'JP'],
+	])('a select in a label says the chosen %s as it is shown', (option, expected) => {
+		expect(nameOf(`<div><label><input type="checkbox">in <select>${option}</select></label></div>`, 'input')).toBe(
+			`in ${expected}`,
+		);
+	});
+});
+
+/**
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-datalist-element
+ */
+test.each([
+	['<button>x<datalist><option>y</option></datalist></button>', 'button', 'x'],
+	['<div><label>x<input list="d"><datalist id="d"><option>y</option></datalist></label></div>', 'input', 'x'],
+	// What refers to it reads it, as it reads any hidden element
+	['<div><button aria-labelledby="d"></button><datalist id="d"><option>y</option></datalist></div>', 'button', 'y'],
+	// An option of a datalist is a suggestion that the browser shows, and it has its name when it is asked for itself
+	['<div><datalist><option>y</option></datalist></div>', 'option', 'y'],
+])('a datalist is no part of the content of a name: %s', (html, selector, expected) => {
+	const tree = c(`<main>${html}</main>`);
+	expect(getAccname(tree.querySelector(selector)!, specs, version)).toBe(expected);
+});
+
+/**
+ * @see https://w3c.github.io/accname/#computation-steps — step 2A
+ */
+test.each([
+	'<span style="display:none">y</span>',
+	'<span style="visibility: hidden">y</span>',
+	'<noscript>y</noscript>',
+])('what is not shown is no part of the content of a name: %s', inner => {
+	expect(getAccname(c(`<button>x${inner}</button>`), specs, version)).toBe('x');
+});
+
+// `visibility` is inherited, and a descendant can set it back
+test.each([
+	'<span style="visibility: hidden"><b>y</b><i style="visibility: visible">x</i></span>',
+	'<span style="backface-visibility: hidden">x</span>',
+])('a name leaves out only what is not visible: %s', inner => {
+	expect(getAccname(c(`<button>${inner}</button>`), specs, version)).toBe('x');
 });
