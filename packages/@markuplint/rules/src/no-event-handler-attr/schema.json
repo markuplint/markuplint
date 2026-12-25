@@ -16,8 +16,8 @@
 					}
 				}
 			],
-			"description": "Set to true to disallow all event handler attributes, or specify an array of event names (without the 'on' prefix) to selectively disallow.",
-			"description:ja": "trueですべてのイベントハンドラ属性を禁止、またはイベント名の配列（onプレフィックスなし）で選択的に禁止します。"
+			"description": "Set to true to disallow all event handler attributes, or specify an array of event names (without the 'on' prefix) to disallow only those events.",
+			"description:ja": "trueを指定すると、すべてのイベントハンドラー属性を禁止します。イベント名（on接頭辞なし）の配列を指定すると、そのイベントだけを禁止します。"
 		},
 		"options": {
 			"type": "object",
@@ -35,8 +35,8 @@
 							}
 						}
 					],
-					"description": "Specify the event handler to ignore as string or string array. It accepts even in a regex format.",
-					"description:ja": "除外するイベントハンドラを文字列か文字列の配列で指定します。正規表現形式も受け付けます。"
+					"description": "Specify the event handlers to ignore as a string or an array of strings. Regular expressions are also accepted.",
+					"description:ja": "除外するイベントハンドラーを文字列または文字列の配列で指定します。正規表現も指定できます。"
 				}
 			}
 		}

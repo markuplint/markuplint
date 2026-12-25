@@ -1,15 +1,15 @@
 ---
 id: no-ineffective-attr
-description: Warn that if the attribute specified cannot affect (in other words, mean-less) the element.
+description: Warns when a specified attribute has no effect on the element.
 ---
 
 # `no-ineffective-attr`
 
-Warn that if the attribute specified cannot affect (in other words, mean-less) the element.
+Warns when a specified attribute has no effect on the element.
 
 :::info
 
-Not included in any preset: `markuplint:html-standard` only admits rules for a HTML LS MUST; an ineffective (but not disallowed) attribute is non-normative.
+This rule isn't included in any preset. `markuplint:html-standard` contains only rules for requirements that the HTML Living Standard states as MUST, and no normative requirement covers an attribute that is ineffective but not disallowed.
 
 :::
 

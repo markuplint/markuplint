@@ -5,18 +5,22 @@ description: Validate the content model and structural constraints of HTML eleme
 
 # `permitted-contents`
 
-Validate the content model and structural constraints of HTML elements according to the [HTML Living Standard](https://html.spec.whatwg.org/). It has settings in [`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src).
+Validate the content model and structural constraints of HTML elements according to the [HTML Living Standard](https://html.spec.whatwg.org/). The content models are defined in [`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src).
 
 This rule warns when:
 
 - A child element or text node is not allowed by the parent's content model
 - An element that requires non-empty text content is empty or contains only whitespace (e.g., `<title>`, `<option>` without `label`)
 
-It is possible to make the structure robust by setting element relationships on template engines such as custom elements and Vue.
+You can also define the content models of custom elements and of components in template engines such as Vue.
 
-A few related structural constraints are separate rules: an element appearing as a descendant of a forbidden ancestor, or with an ancestor outside those its content model limits it to, is [`no-disallowed-ancestor`](/docs/rules/no-disallowed-ancestor)'s concern (e.g., `<address>` inside `<address>`, `<main>` inside `<section>`), a missing required ancestor is [`require-ancestor`](/docs/rules/require-ancestor)'s (e.g., `<area>` outside `<map>`), and a sibling-unique attribute repeated on multiple elements of the same type is [`no-duplicate-sibling-attr`](/docs/rules/no-duplicate-sibling-attr)'s (e.g., multiple `<track default>`).
+Other rules check these related constraints:
 
-The setting of an element is about the contents of that element. To allow a child that is reported, turn the rule off for its parent (`ul` for the `p` of `<ul><p></p></ul>`), not for the child.
+- [`no-disallowed-ancestor`](/docs/rules/no-disallowed-ancestor): an element inside a forbidden ancestor, or with an ancestor outside those its content model allows (e.g., `<address>` inside `<address>`, `<main>` inside `<section>`)
+- [`require-ancestor`](/docs/rules/require-ancestor): a missing required ancestor (e.g., `<area>` outside `<map>`)
+- [`no-duplicate-sibling-attr`](/docs/rules/no-duplicate-sibling-attr): an attribute that must be unique among siblings repeated on elements of the same type (e.g., multiple `<track default>`)
+
+A setting for an element applies to the contents of that element. To allow a child that is reported, disable the rule for its parent (`ul` for the `p` in `<ul><p></p></ul>`), not for the child.
 
 ❌ Examples of **incorrect** code for this rule
 
@@ -79,7 +83,11 @@ The setting of an element is about the contents of that element. To allow a chil
 
 ### Setting value
 
-Specify the target element for which you want to set a rule as an array. In the following example, rules are specified for each of the custom elements `x-container` and `x-item`.
+- Type: `Array`
+- Optional
+- Default: `[]`
+
+Specify an array of the elements that you want to set a rule for. The following example sets a rule for each of the custom elements `x-container` and `x-item`.
 
 ```json class=config
 {
@@ -103,15 +111,15 @@ Specify the target element for which you want to set a rule as an array. In the 
 - Type: `string`
 - Required
 
-Specify the target element (tag) name. Case is not significant. In a Vue template a component is referred to by any spelling of its name, so `FooBar` also stands for `<foo-bar>` and `<fooBar>`.
+Specify the target element (tag) name. It is case-insensitive. In a Vue template, a component can be referred to by any spelling of its name, so `FooBar` also stands for `<foo-bar>` and `<fooBar>`.
 
 #### `contents`
 
-Specify the target elements as an array. The order of this array means **allowed content order**. (Content not included in this array will be **not allowed content**)
+Specify the allowed elements as an array. The order of the array is the **allowed content order**. Content that is not in the array is **not allowed**.
 
-It is defined using one of the five keywords `require`, `optional`, `oneOrMore`, `zeroOrMore`, and `choice`.
+Use one of the five keywords `require`, `optional`, `oneOrMore`, `zeroOrMore`, and `choice` for each item.
 
-Of these, `require`, `optional`, `oneOrMore` and `zeroOrMore` mean the number of elements. Specify the tag name (or `# text` for text nodes) using the keyword as a key. Each keyword cannot be simultaneously specified.
+`require`, `optional`, `oneOrMore` and `zeroOrMore` set the number of elements. Use the keyword as the key and the tag name (or `#text` for text nodes) as the value. You can't use more than one keyword in an item.
 
 ```json class=config
 {
@@ -136,16 +144,16 @@ Of these, `require`, `optional`, `oneOrMore` and `zeroOrMore` mean the number of
 }
 ```
 
-| Keyword      | Number of node |
-| ------------ | -------------- |
-| `require`    | Always one     |
-| `optional`   | Zero or one    |
-| `oneOrMore`  | One or more    |
-| `zeroOrMore` | Zero or more   |
+| Keyword      | Number of nodes |
+| ------------ | --------------- |
+| `require`    | Always one      |
+| `optional`   | Zero or one     |
+| `oneOrMore`  | One or more     |
+| `zeroOrMore` | Zero or more    |
 
-An arbitrary upper-limit can be specified with the `max` key. You can also set a lower-limit `min` key when you specify `require`.
+Set an upper limit with the `max` key. With `require`, you can also set a lower limit with the `min` key.
 
-Depending on the combination, the following two specifications have the same meaning:
+Some combinations mean the same thing, such as these two:
 
 ```json
 { "optional": "tag", "max": 5 }
@@ -154,7 +162,7 @@ Depending on the combination, the following two specifications have the same mea
 
 ---
 
-The `choice` keyword has the following meanings for the specified array:
+The `choice` keyword takes an array and has the following meaning:
 
 | Keyword  | Meanings |
 | -------- | -------- |
@@ -179,17 +187,17 @@ The `choice` keyword has the following meanings for the specified array:
 
 ### Tag rules with the [`pretenders`](/docs/guides/beyond-html#pretenders) option
 
-When an element is mapped to an HTML element via [`pretenders`](/docs/guides/beyond-html#pretenders) (e.g., a JSX component `<Breadcrumbs>` pretending to be `<nav>`), this rule evaluates the element in **two independent passes**:
+When an element is mapped to an HTML element via [`pretenders`](/docs/guides/beyond-html#pretenders) (e.g., a JSX component `<Breadcrumbs>` that is treated as `<nav>`), this rule checks the element in two ways:
 
-1. **Pretended pass** — validates the element against the HTML content model of the pretender target (e.g., `<nav>`). This is how all other rules see the element and matches the historical behavior.
-2. **Origin pass** — if you have declared a tag rule keyed on the component's original name (the identifier that appears in the source code), that rule is additionally evaluated with the pretender context suppressed, so child selectors match the component identities (e.g., `BreadcrumbList` matches `<BreadcrumbList>`, not the pretended `<ol>`).
+1. As the HTML element. The element is checked against the HTML content model of the element that it is mapped to (e.g., `<nav>`). All other rules treat the element in this way too.
+2. By the component name. If you have written a tag rule for the component's original name (the name used in the source code), the element is also checked against that rule. Here, the child elements are matched by their component names too: `BreadcrumbList` matches `<BreadcrumbList>`, not the `<ol>` that it is mapped to.
 
-The origin pass only runs when **both** conditions hold:
+The second check runs only when **both** conditions are met:
 
-- The element has a pretender mapping (from the `pretenders` config or an `as` attribute), **and**
-- The `permitted-contents` config contains an entry whose `tag` equals the component's source-level name
+- The element is mapped to an HTML element (by the `pretenders` config or an `as` attribute)
+- The `permitted-contents` config contains an entry whose `tag` is the component name used in the source code
 
-If the user has not declared a tag rule for the component name, the origin pass is skipped and the rule behaves exactly as it did before — existing configurations are not affected.
+If there is no tag rule for the component name, only the first check runs.
 
 ```json class=config
 {
@@ -214,56 +222,56 @@ If the user has not declared a tag rule for the component name, the origin pass 
 }
 ```
 
-With this config, the rule enforces the component-level structure (origin pass) **and** the pretended HTML content model (`<nav>`/`<ol>`/…) simultaneously. Because the two passes report violations independently, a single child node may receive multiple diagnostics when it breaks both views — this is intentional so that the author can see each perspective.
+With this config, the rule checks both the structure of the components and the HTML content model (`<nav>`/`<ol>`/…). The two checks report violations independently, so a child node that violates both is reported more than once. This is intentional: you can see each problem separately.
 
 ### Setting `ignoreHasMutableChildren` option
 
 - Type: `boolean`
 - Default: `true`
 
-Ignore if it has mutable child elements in a preprocessor language like _Pug_ or a component library like _Vue_. (If use _Pug_ or _Vue_ need each [@markuplint/pug-parser](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/pug-parser) and [@markuplint/vue-parser](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/vue-parser))
+Doesn't report an element with mutable child elements, which appear in a preprocessor language like _Pug_ or a component library like _Vue_. (_Pug_ and _Vue_ need [@markuplint/pug-parser](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/pug-parser) and [@markuplint/vue-parser](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/vue-parser) respectively.)
 
 ```pug
 html
-	// Originally, it is warned because the head element does not include the title element, but it is ignored because it contains a mutable element such as include.
+	// The head element has no title element, which would normally be reported. It is ignored because the head element contains a mutable element such as include.
 	head
 		include path/to/meta-list.pug
 	body
 		p lorem...
 ```
 
-A component that no [pretender](/docs/guides/beyond-html#pretenders) resolved, such as `<Meta />` in JSX, renders something that is not known, which may be the required element. A component that a pretender resolved is the element it stands for, so it is checked as that element.
+A component without a matching [pretender](/docs/guides/beyond-html#pretenders), such as `<Meta />` in JSX, may render the required element, because what it renders is unknown. A component with a matching pretender is checked as the element that it is mapped to.
 
-The rule does not skip an element that has an unresolved component as a child. It leaves the component out and evaluates the rest, and does not report what the component may render: a missing child, and the order of the elements. It still reports what no component can put right: an element that no entry of the content model takes (`<div>` in `<ul><Item /><div></div></ul>`) and more elements than the content model takes.
+An element that has a component without a matching pretender as a child is still checked. The rule excludes the component and checks the rest. It doesn't report a missing child or the order of the elements, because the component may render what is missing. It does report a violation that no component can fix: an element that the content model doesn't allow at all (`<div>` in `<ul><Item /><div></div></ul>`), and more elements than the content model allows.
 
-When a tag rule is written for the element, the components are checked by the name they are written with. What a descendant of a child renders is not a child of the element, so it does not make the element mutable.
+If there is a tag rule for the element, the components are checked by the names used in the source. What a descendant of a child renders is not a child of the element, so it doesn't make the element mutable.
 
 ### Conditional child nodes
 
-The branches of a block of a template language (`{#if}` of Svelte, `if` and `case` of Pug) and the content of a `<template v-if>` are read as one unknown child unless `evaluateConditionalChildNodes` is `true`; with it, each way that they can be rendered is checked: the nodes of a branch are rendered together, a chain that ends with `else` (or `default`) renders one of its branches, and the next `if` starts another chain. Vue's `<template v-for>` is not a branch: its body is a child of the element above, as the body of an `{#each}` block is.
+By default, the branches of a template language block (`{#if}` in Svelte, `if` and `case` in Pug) and the content of a `<template v-if>` are treated as one unknown child. Set `evaluateConditionalChildNodes` to `true` to check each way that they can be rendered. The nodes of a branch are rendered together. A chain that ends with `else` (or `default`) renders one of its branches, and the next `if` starts another chain. Vue's `<template v-for>` is not a branch. Its body is a child of the element above it, like the body of an `{#each}` block.
 
-What an element excludes at any depth has no place in any branch, so it is reported in a `<template v-if>` with the option off, too: `<button><template v-if="a"><a href="/">b</a></template></button>`.
+Content that an element doesn't allow at any depth is not allowed in any branch. It is therefore reported in a `<template v-if>` even when the option is off: `<button><template v-if="a"><a href="/">b</a></template></button>`.
 
-The option is not about a template language whose tags are beside the content (`<% if (a) { %>` of EJS, `<?php if ($a): ?>`): [the branches of its conditions](/docs/guides/beyond-html#branches) are always read, and a child that is not allowed in one of them is reported.
+The option doesn't affect template languages whose tags are written alongside the content (`<% if (a) { %>` in EJS, `<?php if ($a): ?>`). The rule always checks [the branches of their conditions](/docs/guides/beyond-html#branches) and reports a child that is not allowed in one of them.
 
-With the option off, a required child that is missing is reported only when it is missing whichever branch is rendered (with more than six conditions among the children, only when no branch has it). With the option on, it is reported when one of the ways that they can be rendered lacks it. A loop may render another branch each time it repeats, so what is in any of its branches is not missing: `{xs.map(x => (x.a ? <dt /> : <dd />))}` has both.
+With the option off, a missing required child is reported only when it is missing whichever branch is rendered. (With more than six conditions among the children, it is reported only when no branch has it.) With the option on, it is reported when it is missing in at least one of the ways that the branches can be rendered. A loop may render a different branch in each iteration, so a child in any of its branches is not treated as missing: `{xs.map(x => (x.a ? <dt /> : <dd />))}` has both.
 
-What a template language writes in an element that takes only text (`title`, `textarea`) is text, so it is one content with the text beside it: `<title>{page} - Site</title>`.
+What a template language outputs in an element that allows only text (`title`, `textarea`) is text. It is combined with the text next to it: `<title>{page} - Site</title>` has one piece of content.
 
-The values of an expression are a choice of one, too: `{a ? <img /> : <img />}` of JSX and Astro is not two images. The items of an array (`{[<img />, <img />]}`) are rendered together.
+Only one of the values of an expression is rendered, so `{a ? <img /> : <img />}` in JSX and Astro is not two images. The items of an array (`{[<img />, <img />]}`) are rendered together.
 
-The elements of a chain of `v-if`, `v-else-if` and `v-else` are a choice of one whether or not the option is on, so `<caption v-if>` and `<caption v-else>` are not two captions. A comment or whitespace between them does not end the chain. A parent that has many chains (more than six pairs of `v-if` and `v-else`) reads the elements of the further chains as written, all rendered together, so the elements of such a pair can be reported as if both were rendered.
+Only one of the elements in a chain of `v-if`, `v-else-if` and `v-else` is rendered, whether or not the option is on, so `<caption v-if>` and `<caption v-else>` are not two captions. A comment or whitespace between them doesn't end the chain. When a parent has more than six pairs of `v-if` and `v-else`, the elements in the remaining chains are treated as if they were all rendered together, so both elements of such a pair may be reported.
 
-What is passed to the default slot of a component that a pretender resolved (`<template #default>`, `<template v-slot>`) is a child of the component. A named or dynamic slot is placed where the component says, which is not known from the markup.
+What you pass to the default slot of a component with a matching pretender (`<template #default>`, `<template v-slot>`) is a child of the component. The component determines where a named or dynamic slot is placed, so its position can't be determined from the source.
 
 ### Detection limit for conditional transparent elements
 
-When many transparent elements (e.g. `<a>`, `<ins>`, `<del>`) with conditional branches such as `{#if}`/`{:else}` are siblings, the rule evaluates the cross-product of their branches. To keep this from growing exponentially, the cross-product is capped (currently `2^10 = 1024` patterns). Beyond the cap — roughly **11 or more conditional transparent siblings** — the rule falls back to a conservative over-approximation that merges all branches together. This never produces false positives, but it may **under-report** real violations (false negatives) in that one structure.
+When many transparent elements (e.g. `<a>`, `<ins>`, `<del>`) with conditional branches such as `{#if}`/`{:else}` are siblings, the rule checks every combination of their branches. The number of combinations grows exponentially, so it is limited to `2^10 = 1024`. Beyond that, at roughly **11 or more conditional transparent siblings**, the rule merges all branches and checks them together. This never causes false positives, but the rule may miss real violations in that structure.
 
-This limit is intentional and rarely reached in real markup. To check whether a document hit it, run with the debug logger enabled:
+Real markup rarely reaches this limit. To check whether a document does, run with the debug logger enabled:
 
 ```shell
 DEBUG=ml-rules:content-model npx markuplint target.html
 ```
 
-A `Transparent pattern cap exceeded` line is logged for each element that triggered the fallback.
+A `Transparent pattern cap exceeded` line is logged for each element that exceeds the limit.

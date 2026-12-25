@@ -1,5 +1,5 @@
 ---
-description: id 属性値のハードコーディング禁止
+description: コードがHTMLの断片の場合、id属性値をハードコーディングすると警告します。
 ---
 
 # `no-hardcoded-id`

@@ -1,22 +1,22 @@
 # Markuplint website
 
-The source of Markuplint website (<https://markuplint.dev/>).
+The source of the Markuplint website (<https://markuplint.dev/>).
 
 ## Development
 
-To get started:
+Install the dependencies:
 
 ```shell
 yarn install
 ```
 
-To start a development server (of English website):
+Start a development server for the English website:
 
 ```shell
 yarn run site:start
 ```
 
-To start a development server of another language website, specify the `--locale` option, such as:
+For another language, specify the `--locale` option:
 
 ```shell
 yarn run site:start --locale ja
@@ -24,9 +24,7 @@ yarn run site:start --locale ja
 
 ## `.env`
 
-It supports `.env` file.
+You can set these variables in a `.env` file:
 
-Supported variables are the following:
-
-- `NEXT_VERSION`: It gives that the website is the next version. The setting of **Environment variables** at [next.markuplint.dev](https://next.markuplint.dev) on **Netlify** requires this.
-- `GITHUB_ACCESS_TOKEN_MARKUPLINT`: It gives the GitHub personal access token for the GitHub API. Please ensure it is enabled for the [markuplint/markuplint](https://github.com/markuplint/markuplint) repository. It is used to obtain contributors.
+- `NEXT_VERSION`: Builds the website as the next version. It must be set in the **Environment variables** of [next.markuplint.dev](https://next.markuplint.dev) on Netlify.
+- `GITHUB_ACCESS_TOKEN_MARKUPLINT`: The GitHub personal access token used to get the contributors from the GitHub API. It needs access to the [markuplint/markuplint](https://github.com/markuplint/markuplint) repository.

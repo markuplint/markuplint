@@ -1,6 +1,6 @@
 ---
 name: '🎁 Feature request'
-about: Request a new features
+about: Request a new feature
 title: 'Supporting for'
 labels: 'Features: Proposal'
 assignees: '@YusukeHirao'

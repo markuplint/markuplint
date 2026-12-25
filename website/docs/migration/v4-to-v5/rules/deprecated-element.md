@@ -5,8 +5,11 @@ title: 'deprecated-element'
 
 # `deprecated-element`
 
-Split into `no-obsolete-element` (`error`, HTML LS removed elements) and `no-deprecated-element` (`warning`, specifications/BCD). The alias copies the old setting to both until v6.
+`deprecated-element` is split into two rules. Until v6, the alias copies the old setting to both.
 
-v4 `deprecated-element` defaulted to `error` for both kinds. In v5 only obsolete stays `error`.
+- `no-obsolete-element` (`error`): elements removed from HTML LS
+- `no-deprecated-element` (`warning`): elements deprecated in the specifications or BCD
 
-This rule never checked non-standard elements. That check is the new `no-nonstandard-features` rule (not present in v4). See [Renames and splits](/docs/migration/v4-to-v5/rules/rule-names).
+In v4, the default severity was `error` for both kinds. In v5, only obsolete elements stay `error`.
+
+`deprecated-element` never checked non-standard elements. The new rule `no-nonstandard-features` does. See [Renames and splits](/docs/migration/v4-to-v5/rules/rule-names).

@@ -11,14 +11,14 @@
 				"checkTitleFallback": {
 					"type": "boolean",
 					"default": false,
-					"description": "Report title attribute as a redundant accessible name source.",
-					"description:ja": "title属性を冗長なアクセシブル名ソースとして報告します。"
+					"description": "Report the title attribute as a redundant accessible name source.",
+					"description:ja": "title属性を、アクセシブルな名前の冗長なソースとして報告します。"
 				},
 				"checkPlaceholderFallback": {
 					"type": "boolean",
 					"default": false,
-					"description": "Report placeholder attribute as a redundant accessible name source.",
-					"description:ja": "placeholder属性を冗長なアクセシブル名ソースとして報告します。"
+					"description": "Report the placeholder attribute as a redundant accessible name source.",
+					"description:ja": "placeholder属性を、アクセシブルな名前の冗長なソースとして報告します。"
 				}
 			}
 		}

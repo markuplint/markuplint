@@ -5,11 +5,11 @@ title: 'textlint'
 
 # `@markuplint/rule-textlint`
 
-The `@markuplint/rule-textlint` package is removed. Uninstall it and delete the `textlint` entry from Markuplint config.
+The `@markuplint/rule-textlint` package is removed. Uninstall it and delete the `textlint` entry from your Markuplint config.
 
-Run [textlint](https://textlint.org/) by itself instead. To read HTML or JSX, textlint needs a plugin. These are two of them:
+Run [textlint](https://textlint.org/) on its own instead. It needs a plugin for HTML or JSX, such as one of these:
 
-- [`@markuplint/textlint-plugin-markup`](/docs/related-tools/textlint-plugin-markup) (experimental) reads HTML and JSX, and takes a word with a tag in the middle of it for one word. It does not fix the files.
-- [`textlint-plugin-html`](https://github.com/textlint/textlint-plugin-html) reads HTML alone, and can fix the files. A tag ends a word there.
+- [`@markuplint/textlint-plugin-markup`](/docs/related-tools/textlint-plugin-markup) (experimental) supports HTML and JSX. It treats a word as one word even if there is a tag inside it. It does not fix files.
+- [`textlint-plugin-html`](https://github.com/textlint/textlint-plugin-html) supports only HTML and can fix files. It splits a word at a tag.
 
 To check the markup in Markdown, use `@markuplint/markdown-parser` with Markuplint.

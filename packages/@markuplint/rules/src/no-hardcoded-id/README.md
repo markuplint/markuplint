@@ -1,11 +1,11 @@
 ---
 id: no-hardcoded-id
-description: Warn it hard-coded the value of the id attribute when the element is a fragment.
+description: Warns when the value of the id attribute is hard-coded in a fragment.
 ---
 
 # `no-hardcoded-id`
 
-Warn it hard-coded the value of the id attribute when the element is a fragment.
+Warns when the value of the id attribute is hard-coded in a fragment.
 
 ❌ Examples of **incorrect** code for this rule
 

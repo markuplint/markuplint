@@ -4,10 +4,10 @@
 
 ## Install
 
-[`markuplint`](https://www.npmjs.com/package/markuplint) package includes this package.
+The [`markuplint`](https://www.npmjs.com/package/markuplint) package includes this package.
 
 <details>
-<summary>If you are installing purposely, how below:</summary>
+<summary>To install it on its own:</summary>
 
 ```shell
 $ npm install @markuplint/i18n
@@ -30,7 +30,7 @@ const t = translator({
 ```
 
 The `translator` function creates the `t` function.
-It is an overloading function that accepts kind of arguments below:
+The `t` function is overloaded and accepts the following kinds of arguments:
 
 ### Translate sentence
 
@@ -73,11 +73,11 @@ console.log(message);
 
 #### Placeholder
 
-There is a placeholder that the number is surrounded by `{}` on template strings. It is replaced argument as a phrase. It translates the phrase if it matches the keyword defined in the dictionary.
+A placeholder is a number in `{}` in the template string. It is replaced with the argument of that number. The argument is translated if it matches a keyword in the dictionary.
 
 #### Tagged templates syntax
 
-:warning: It is experimental.
+:warning: This is experimental.
 
 ```ts
 import { taggedTemplateTranslator } from '@markuplint/i18n';
@@ -146,7 +146,7 @@ console.log(list);
 // => "element", "attribute" and "value"
 ```
 
-It converts the character-separated list specified in each locale.
+The list is joined with the separators of each locale.
 
 | Locale | Separator            | Before Char                | After Char                  | Last Separator                 |
 | ------ | -------------------- | -------------------------- | --------------------------- | ------------------------------ |
@@ -156,8 +156,8 @@ It converts the character-separated list specified in each locale.
 ### Avoid translation
 
 The `autocomplete` is defined as `オートコンプリート` in the **JA** dictionary.
-However, It avoids translation if the number placeholder includes `*` (asterisk).
-It is an effective means if you want a code or a specific name.
+However, the argument is not translated if its placeholder has an `*` (asterisk).
+Use it for code or a proper name.
 
 ```ts
 const phrase = t('the "{0}" {1}', 'autocomplete', 'attribute');
@@ -169,7 +169,7 @@ console.log(phrase);
 // => 属性「autocomplete」
 ```
 
-Another means is that it surrounds `%` (percentage) to a phrase. It is effective when you use listing.
+You can also surround a phrase with `%` (percent signs). Use this in a list.
 
 ```ts
 const phrase = t('the "{0}" {1}', '%autocomplete%', 'attribute');

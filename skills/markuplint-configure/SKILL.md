@@ -2,7 +2,7 @@
 name: markuplint-configure
 description: Add, remove, or adjust Markuplint rules for specific files or elements. Analyzes violations, proposes scope-appropriate configuration changes, and confirms with the user.
 disable-model-invocation: true
-argument-hint: "[file:line or rule-name]"
+argument-hint: '[file:line or rule-name]'
 ---
 
 # markuplint-configure
@@ -22,7 +22,7 @@ Add, remove, or adjust Markuplint rules.
 
 ### 1. Understand the Context
 
-**Determine the documentation site based on the installed markuplint version:**
+Determine the documentation site from the installed markuplint version:
 
 ```shell
 npx markuplint --version
@@ -49,9 +49,9 @@ If no specific file, run on the project and summarize.
 
 Determine the intent:
 
-- **Add a rule** — enable a new rule or change its value
-- **Disable a rule** — turn off a rule globally or for specific elements
-- **Adjust scope** — change where a rule applies
+- Add a rule: enable a new rule or change its value
+- Disable a rule: turn off a rule globally or for specific elements
+- Adjust scope: change where a rule applies
 
 If unclear, **use AskUserQuestion** to clarify.
 
@@ -59,26 +59,26 @@ If unclear, **use AskUserQuestion** to clarify.
 
 **Use AskUserQuestion to confirm the intended scope.**
 
-| User intent | Scope | Where to configure |
-| --- | --- | --- |
-| "I don't want this rule anywhere" | Project-wide | `rules` in config |
-| "I don't want this in certain files" | File-level | `excludeFiles` or `overrides` |
+| User intent                              | Scope         | Where to configure              |
+| ---------------------------------------- | ------------- | ------------------------------- |
+| "I don't want this rule anywhere"        | Project-wide  | `rules` in config               |
+| "I don't want this in certain files"     | File-level    | `excludeFiles` or `overrides`   |
 | "I don't want this on specific elements" | Element-level | `nodeRules` or `childNodeRules` |
 
-**Important distinction for file-level scope — ask the user:**
+**For file-level scope, ask the user which of these they want:**
 
-- **`excludeFiles`**: Markuplint completely ignores the file. VS Code extension won't show warnings either. Use when the file should never be linted.
-- **`overrides`** with `overrideMode: "merge"`: Markuplint still processes the file but with different rules. VS Code shows remaining warnings. Use when you want partial coverage.
-- **npm script glob**: Only affects CLI/CI runs. VS Code still lints everything. Use when VS Code warnings are acceptable but CI should skip certain files.
+- `excludeFiles`: Markuplint ignores the file. The VS Code extension shows no warnings for it either. Use this when the file should never be linted.
+- `overrides` with `overrideMode: "merge"`: Markuplint still lints the file but with different rules. VS Code shows the remaining warnings. Use this when only some of the rules should apply.
+- The glob in the npm script: it only affects CLI/CI runs. VS Code still lints everything. Use this when VS Code warnings are acceptable but CI should skip certain files.
 
 ### 4. Determine Element-Level Configuration
 
 If the scope is element-level, choose between:
 
-- **`nodeRules`** — applies to the matched element itself
-- **`childNodeRules`** — applies to children of the matched element. Add `"inheritance": true` to affect all descendants, not just direct children.
+- `nodeRules` applies to the matched element itself
+- `childNodeRules` applies to children of the matched element. Add `"inheritance": true` to affect all descendants, not just direct children.
 
-The AI agent should propose a CSS selector based on the code context. Use the element's class, ID, tag name, or attributes to build the selector.
+Propose a CSS selector based on the code. Use the element's class, ID, tag name, or attributes to build the selector.
 
 For rule details, fetch the rule's documentation:
 `{doc-base}/docs/rules/{rule-id}` (where `{doc-base}` is determined in Step 1)
@@ -88,9 +88,10 @@ For rule details, fetch the rule's documentation:
 Show the user the exact configuration change before applying.
 
 **Always explain:**
+
 - What the change does
 - What the trade-off is
-- If there's a better alternative
+- Whether there is a better alternative
 
 Example proposals:
 
@@ -171,7 +172,7 @@ Example proposals:
 
 ## Quick Reference: Common Configurations
 
-These are frequently requested. Propose them directly when relevant:
+These are often requested. Propose them directly when they apply:
 
 ### OGP (Open Graph Protocol)
 
@@ -218,6 +219,6 @@ These are frequently requested. Propose them directly when relevant:
 
 ### Selector tips
 
-- Ancestor matching: use `:is(nav *)` (NOT `:closest()` — it is deprecated)
+- Ancestor matching: use `:is(nav *)` (NOT `:closest()`, which is deprecated)
 - For selector syntax details: `{doc-base}/docs/guides/selectors`
 - For all config properties: `{doc-base}/docs/configuration/properties`

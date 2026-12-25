@@ -5,9 +5,9 @@ description: Disallow specific attributes, or specific attribute/value combinati
 
 # `no-restricted-attr`
 
-Disallow specific attributes, or specific attribute/value combinations, that your project's rules forbid — independent of the HTML specification. Unlike [`no-unknown-attr`](/docs/rules/no-unknown-attr), [`no-disallowed-attr`](/docs/rules/no-disallowed-attr), and [`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value), this rule does no spec validation at all; it only enforces the `disallowAttrs` you configure.
+Disallow specific attributes, or specific attribute/value combinations, that your project's rules forbid regardless of the HTML specification. Unlike [`no-unknown-attr`](/docs/rules/no-unknown-attr), [`no-disallowed-attr`](/docs/rules/no-disallowed-attr), and [`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value), this rule doesn't check attributes against the specification. It only checks the `disallowAttrs` you configure.
 
-This rule has no default behavior — configure `disallowAttrs` to use it.
+This rule does nothing by default. Configure `disallowAttrs` to use it.
 
 ❌ Examples of **incorrect** code for this rule
 
@@ -25,13 +25,13 @@ This rule has no default behavior — configure `disallowAttrs` to use it.
 
 ## Details
 
-Attribute names are compared as the DOM compares them, which depends on the syntax and on the element: with `"disallowAttrs": ["accesskey"]`, `ACCESSKEY` in the HTML syntax is disallowed too, while `<svg ACCESSKEY>` in JSX is not. See [Attribute name case](/docs/rules/no-unknown-attr#attribute-name-case) for the details.
+Attribute names are compared the same way as in the DOM, which depends on the syntax and the element. With `"disallowAttrs": ["accesskey"]`, `ACCESSKEY` in the HTML syntax is disallowed too, but `<svg ACCESSKEY>` in JSX is not. See [Attribute name case](/docs/rules/no-unknown-attr#attribute-name-case) for the details.
 
 ### Setting `disallowAttrs` option {#setting-disallow-attrs-option}
 
-The array can contain elements of both **string** and **object** types.
+The array can contain both **strings** and **objects**.
 
-For strings, you can specify disallowed attribute names outright. In the case of Objects, they should have both `name` and `value` properties, allowing you to disallow the attribute only when its value matches.
+A string is the name of an attribute to disallow. An object has both `name` and `value` properties, and disallows the attribute only when its value matches.
 
 ```json
 {
@@ -71,15 +71,15 @@ For strings, you can specify disallowed attribute names outright. In the case of
 }
 ```
 
-You can use the types defined in [The types API](/docs/api/types) for the `value` property. Additionally, you can specify an `enum` property to limit the disallowed values or use the `pattern` property to define a pattern for the values using regular expressions.
+You can use the types defined in [The types API](/docs/api/types) for the `value` property. You can also use the `enum` property to list the disallowed values, or the `pattern` property to match them with a regular expression.
 
-The value of the attribute is compared with its character references decoded, as the language decodes them: `"enum": ["a&b"]` matches `title="a&amp;b"`.
+Character references in the attribute value are decoded by the rules of the language before it is compared: `"enum": ["a&b"]` matches `title="a&amp;b"`.
 
 :::caution
-In case of duplicate attribute names within the array, the one specified later will take precedence.
+If the array has duplicate attribute names, the last one takes precedence.
 :::
 
-## Configuration Example
+## Configuration example
 
 ### Restricting `accesskey` project-wide {#restricting-accesskey}
 

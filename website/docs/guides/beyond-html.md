@@ -1,6 +1,6 @@
 # Beyond HTML
 
-Markuplint can lint syntaxes **beyond HTML** — including JSX, Vue, Svelte, Pug, PHP, and more — by using parser and spec plugins.
+Markuplint can lint syntaxes beyond HTML, such as JSX, Vue, Svelte, Pug, and PHP, by using parser and spec plugins.
 
 ## Installing plugins
 
@@ -58,9 +58,9 @@ You don't need to install and to specify it to the configuration.
 `@markuplint/jsx-parser` runs native code. The code for macOS, Windows and Linux on x64 and arm64 is installed with it. See [the FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code) if it cannot be loaded, or for another platform.
 :::
 
-:::caution Unsupported syntaxes
+:::caution[Unsupported syntaxes]
 
-It's not able to support syntaxes if one's attribute is complex.
+Complex attributes are not supported in the following syntaxes.
 
 - [PHP](https://www.php.net/)
 - [Smarty](https://www.smarty.net/)
@@ -87,7 +87,7 @@ It's not able to support syntaxes if one's attribute is complex.
 
 ### ❌ Unavailable code
 
-If it doesn't nest by quotations.
+Attribute values that are not quoted.
 
 <!-- prettier-ignore -->
 ```html
@@ -100,7 +100,7 @@ If it doesn't nest by quotations.
 
 ### Conditions and loops of template languages {#branches}
 
-In PHP, Smarty, eRuby, EJS, Mustache, Handlebars, Nunjucks and Liquid, the tags of a condition or a loop are beside its content. Markuplint reads which branch each part of the source is in, and checks the branches as they are rendered: one of them at a time.
+In PHP, Smarty, eRuby, EJS, Mustache, Handlebars, Nunjucks and Liquid, the tags of a condition or a loop are written alongside the markup they control. Markuplint determines which branch each part of the source belongs to, and checks one branch at a time, as it would be rendered.
 
 <!-- prettier-ignore -->
 ```php
@@ -113,15 +113,15 @@ In PHP, Smarty, eRuby, EJS, Mustache, Handlebars, Nunjucks and Liquid, the tags 
   </div>
 ```
 
-- What is in two branches of one statement is not rendered together, so the `id` above is not a duplicate.
-- A start tag, or an end tag, can be in each branch. What follows the statement is in the element of the last branch.
-- An attribute can be in a branch. Leave white space between it and the tags of the condition: `<p <?php if ($note): ?>class="note"<?php endif; ?>>` is read as an element with attributes that are not known.
-- A start tag can be in one statement and its end tag in another one, as long as the conditions are written the same, or one is the negation of the other: `<?php if ($a): ?><div><?php endif; ?>…<?php if ($a): ?></div><?php endif; ?>`.
+- Markup in different branches of the same statement is never rendered together, so the `id` above is not a duplicate.
+- Each branch can have its own start tag or end tag. Whatever follows the statement is treated as being inside the element of the last branch.
+- An attribute can be in a branch. Leave white space between it and the tags of the condition: `<p <?php if ($note): ?>class="note"<?php endif; ?>>` is treated as an element with unknown attributes.
+- A start tag and its end tag can be in separate statements, as long as the conditions are written the same, or one is the negation of the other: `<?php if ($a): ?><div><?php endif; ?>…<?php if ($a): ?></div><?php endif; ?>`.
 
-What is not read:
+There are two limitations:
 
-- Apart from that, the conditions are not compared with each other. `<?php if ($a): ?>…<?php endif; ?><?php if (!$a): ?>…<?php endif; ?>` are two statements that may both be rendered. Write one with `else` instead. The two sections `{{#a}}…{{/a}}{{^a}}…{{/a}}` of Mustache are the exception, as they are the `else` of the language.
-- A statement is read only when all of its tags are in the file and Markuplint knows each of them. The content of any other (a tag or a helper of your project, a function that a template is given to) may be rendered or not for all that Markuplint knows: it is read like [the content of an expression](#what-the-rules-read) of JSX. A helper of Handlebars is one with branches when it has an `{{else}}`.
+- Apart from the case above, conditions are not compared with each other. `<?php if ($a): ?>…<?php endif; ?><?php if (!$a): ?>…<?php endif; ?>` are treated as two statements that may both be rendered. Write a single statement with `else` instead. The exception is the pair of Mustache sections `{{#a}}…{{/a}}{{^a}}…{{/a}}`, which is how that language writes `else`.
+- A statement is recognized only when all of its tags are in the file and Markuplint knows each of them. For any other statement (a tag or a helper of your project, a function that takes a template), Markuplint cannot tell whether the content is rendered, so the content is handled like [the content of an expression](#what-the-rules-read) in JSX. A Handlebars helper is treated as a statement with branches when it has an `{{else}}`.
 
 ## Applying plugins
 
@@ -180,7 +180,7 @@ See the [`parser`](/docs/configuration/properties#parser) and [`specs`](/docs/co
 
 ### Why need the spec plugins? {#why-need-the-spec-plugins}
 
-For example, the `key` attribute doesn't exist in native HTML elements, but it's commonly used in **React** and **Vue**. Spec plugins like `@markuplint/react-spec` and `@markuplint/vue-spec` tell Markuplint about these framework-specific attributes.
+For example, the `key` attribute doesn't exist in native HTML elements, but it's commonly used in React and Vue. Spec plugins like `@markuplint/react-spec` and `@markuplint/vue-spec` tell Markuplint about these framework-specific attributes.
 
 ```js
 const Component = ({ list }) => {
@@ -202,26 +202,26 @@ const Component = ({ list }) => {
 </template>
 ```
 
-In addition, **spec plugins** include definitions for framework-specific attributes and directives.
+Spec plugins also define other attributes and directives specific to each framework.
 
 ## Pretenders
 
-In **React**, **Vue**, and more, custom components cannot be evaluated as HTML elements. This means Markuplint's content model rules — such as [`permitted-contents`](/docs/rules/permitted-contents) — have no way of knowing what a component actually renders. Without this information, a `<Button>` component that renders a `<button>` element is treated as an unknown element, and invalid nesting like `<a><Button /></a>` (interactive content inside interactive content) goes undetected.
+In React, Vue, and similar frameworks, Markuplint cannot evaluate custom components as HTML elements, because it doesn't know what a component actually renders. This affects rules based on content models, such as [`permitted-contents`](/docs/rules/permitted-contents). For example, a `<Button>` component that renders a `<button>` element is treated as an unknown element, so invalid nesting like `<a><Button /></a>` (interactive content inside interactive content) is not reported.
 
-:::note Scope
-Pretenders apply to **custom components only** — web components, JSX/Vue/Svelte authored components, and HTML-parsed names that have no spec entry. Targeting a standard HTML, SVG, or MathML element (`<button>`, `<h1>`, etc.) is a no-op so that deprecation, ARIA, and browser-support rules keyed on the original tag are not silently masked. In a Vue document, what counts as standard is Vue's own list of native tags, so `<marquee>` and `<search>` are components there when one is imported or registered.
+:::note[Scope]
+Pretenders apply to custom components only: web components, components in JSX, Vue, Svelte and so on, and names in HTML that have no spec entry. Specifying a standard HTML, SVG, or MathML element (`<button>`, `<h1>`, etc.) has no effect. Otherwise, the deprecation, ARIA, and browser-support rules for the original tag would be silently disabled. In a Vue document, Vue's own list of native tags determines what is standard, so `<marquee>` and `<search>` are components there when one is imported or registered.
 :::
 
 <!-- prettier-ignore -->
 ```jsx
-<List>{/* No evaluate as native HTML Element */}
-  <Item />{/* No evaluate as native HTML Element */}
-  <Item />{/* No evaluate as native HTML Element */}
-  <Item />{/* No evaluate as native HTML Element */}
+<List>{/* Not evaluated as a native HTML element */}
+  <Item />{/* Not evaluated as a native HTML element */}
+  <Item />{/* Not evaluated as a native HTML element */}
+  <Item />{/* Not evaluated as a native HTML element */}
 </List>
 ```
 
-The **Pretenders** feature resolves that by telling Markuplint what each component renders as.
+**Pretenders** solve this by telling Markuplint which element each component renders.
 
 ### Manual configuration
 
@@ -244,31 +244,31 @@ You can manually specify a [selector](./selectors) for each component and the HT
 
 <!-- prettier-ignore -->
 ```jsx
-<List>{/* Evaluate as <ul> */}
-  <Item />{/* Evaluate as <li> */}
-  <Item />{/* Evaluate as <li> */}
-  <Item />{/* Evaluate as <li> */}
+<List>{/* Evaluated as <ul> */}
+  <Item />{/* Evaluated as <li> */}
+  <Item />{/* Evaluated as <li> */}
+  <Item />{/* Evaluated as <li> */}
 </List>
 ```
 
-This works well for small projects, but manually maintaining the list becomes tedious as your component library grows. That's where **dynamic scanning** comes in.
+This works for small projects, but the list becomes tedious to maintain as your component library grows. In that case, use [dynamic scanning](#pretenders-scan).
 
-See the details of [`pretenders`](/docs/configuration/properties#pretenders) property on the configuration if you want.
+See the [`pretenders`](/docs/configuration/properties#pretenders) property reference for details.
 
-To enforce structural relationships between components (e.g., a `<Breadcrumbs>` must contain a `<BreadcrumbList>`), combine pretenders with the [`permitted-contents`](/docs/rules/permitted-contents) rule. Its tag-rule entries are evaluated against the component's source-level name in addition to the pretended HTML content model, so component-level structure can be validated alongside the underlying HTML.
+To enforce structural relationships between components (e.g., a `<Breadcrumbs>` must contain a `<BreadcrumbList>`), combine pretenders with the [`permitted-contents`](/docs/rules/permitted-contents) rule. The rule checks its tag entries against the component's name in the source as well as the content model of the HTML element that the component stands for, so you can validate the structure of your components together with the underlying HTML.
 
-### What the rules read {#what-the-rules-read}
+### How rules interpret components and conditions {#what-the-rules-read}
 
-The rules judge the page that a source renders, as far as the source tells it:
+Rules check the rendered page, as far as it can be determined from the source:
 
-- **What a component renders by itself** (an element or a text that its pretender [declares](/docs/configuration/properties#pretenders/as-contents)) is part of the page. It counts as a heading, a `<main>`, a cell of a table and so on. It is not written where the component is used, so a violation of it is reported on the component. What is wrong between two elements of one component is, in general, reported in the file of the component only.
-- **What is given to a component** is read in the element that the component renders it in. The children of `<Card>` are judged as those of the `<p>` when `Card` renders `<section><p>{children}</p></section>`. When the pretender does not tell the place, as for a slot other than the default one, they are not judged against a parent.
-- **The branches of a condition** are never rendered together. The two elements of `{a ? <main /> : <main />}`, of `v-if` and `v-else`, or of `<% if %>` and `<% else %>` of a [template language](#branches), are neither duplicates nor siblings. The same goes for two components in one file, as each is a part of a page of its own.
-- **An element in a condition** is taken as rendered: `{a && <main />}` counts beside another `<main />`. So are the elements of two blocks that have a condition each (`{#if a}…{/if}{#if b}…{/if}` of Svelte, two `v-if` of Vue, two `<% if %>` of EJS). Those of two expressions of JSX or Astro (`{a && <main />}{b && <main />}`) may never be rendered together, so they are not reported as duplicates. This is how the rules count elements; whether two of them are siblings for a [selector](/docs/guides/selectors#what-a-template-renders) that you write is not decided when each has a condition.
-- **What is in a loop** is taken as rendered once.
-- **What the source does not tell** is not reported. An expression such as `{children}` and a component that no pretender resolves may render any element.
+- Elements and text that a component itself renders (those that its pretender [declares](/docs/configuration/properties#pretenders/as-contents)) are part of the page. They are counted as headings, a `<main>`, table cells and so on. They are not written where the component is used, so violations are reported on the component. A problem between two elements of the same component is, in general, reported only in the component's own file.
+- Content passed to a component (children and slots) is treated as being inside the element that the component renders it in. When `Card` renders `<section><p>{children}</p></section>`, the children of `<Card>` are checked as children of the `<p>`. When the pretender does not specify the position, as for a slot other than the default one, the content is not checked against a parent.
+- Different branches of a condition are never rendered together. The two elements of `{a ? <main /> : <main />}`, of `v-if` and `v-else`, or of `<% if %>` and `<% else %>` in a [template language](#branches), are neither duplicates nor siblings. Two components in one file are handled the same way, because each is part of a different page.
+- An element in a condition is assumed to be rendered: `{a && <main />}` is counted together with another `<main />`. This also applies to the elements of two blocks that each have a condition (`{#if a}…{/if}{#if b}…{/if}` in Svelte, two `v-if` in Vue, two `<% if %>` in EJS). The elements of two expressions in JSX or Astro (`{a && <main />}{b && <main />}`) may never be rendered together, so they are not reported as duplicates. This is how rules count elements. For a [selector](/docs/guides/selectors#what-a-template-renders) that you write, it is undetermined whether two elements that each have a condition are siblings.
+- The content of a loop is assumed to be rendered once.
+- Anything that cannot be determined from the source is not reported. An expression such as `{children}` and a component without a matching pretender may render any element.
 
-Not every rule follows all of these. The page of a rule tells what is particular to it.
+Not every rule follows all of these. The page of each rule describes how it differs.
 
 ### Dynamic scanning {#pretenders-scan}
 
@@ -276,9 +276,9 @@ Not every rule follows all of these. The page of a rule tells what is particular
 This feature is **experimental** and may change in future releases.
 :::
 
-Instead of manually listing every component, you can let Markuplint **scan your component source files** and discover pretender mappings automatically.
+Instead of listing every component manually, you can have Markuplint scan your component source files and generate the pretender mappings.
 
-Scanning needs `@markuplint/pretenders`, which `markuplint` does not install. To scan Vue, Svelte or Astro files it also needs the parser package of the language (`@markuplint/vue-parser`, `@markuplint/svelte-parser`, `@markuplint/astro-parser`):
+Scanning needs `@markuplint/pretenders`, which `markuplint` does not install. To scan Vue, Svelte or Astro files, you also need the parser package for that language (`@markuplint/vue-parser`, `@markuplint/svelte-parser`, `@markuplint/astro-parser`):
 
 ```shell npm2yarn
 npm install -D @markuplint/pretenders
@@ -296,15 +296,15 @@ npm install -D @markuplint/pretenders
 }
 ```
 
-This single configuration replaces what might otherwise be dozens of manual pretender entries. When Markuplint runs, it analyzes your component files and determines:
+With this configuration, you don't have to write a pretender entry for each component. When Markuplint runs, it analyzes your component files and determines:
 
-- **Which HTML element** each component renders as its root element
-- **Whether the component accepts children** (slots detection), which element wraps them, and what the component renders around them
-- **Attributes** on the root element. An attribute whose value is an expression (such as `:type="kind"` in Vue) is recorded as present with a value that is not validated
+- Which HTML element each component renders as its root element
+- Whether the component accepts children (slot detection), which element wraps them, and what the component renders around them
+- The attributes on the root element. An attribute whose value is an expression (such as `:type="kind"` in Vue) is recorded as present with a value that is not validated
 
 #### Supported file types
 
-File extensions determine the scanner automatically:
+The scanner is selected by file extension:
 
 | Extensions                   | Scanner          | Frameworks                 |
 | ---------------------------- | ---------------- | -------------------------- |
@@ -341,7 +341,7 @@ const ProfileCard = ({ children }) => {
 };
 ```
 
-The scanner automatically discovers that `ProfileCard` renders as `<article>` and accepts children. This is equivalent to writing:
+The scanner detects that `ProfileCard` renders an `<article>` and accepts children. This is equivalent to writing:
 
 ```json
 {
@@ -353,13 +353,13 @@ The scanner automatically discovers that `ProfileCard` renders as `<article>` an
 }
 ```
 
-What the component renders by itself is recorded in [`as.contents`](/docs/configuration/properties#pretenders/as-contents), as far as the code tells it.
+Elements and text that the component itself renders are recorded in [`as.contents`](/docs/configuration/properties#pretenders/as-contents), as far as they can be determined from the code.
 
-Now Markuplint can correctly validate that `<ProfileCard>` contains only [flow content](https://html.spec.whatwg.org/multipage/dom.html#flow-content-2) (as `<article>` does), and that nesting `<ProfileCard>` inside a `<p>` would be invalid.
+Markuplint can then validate that `<ProfileCard>` contains only [flow content](https://html.spec.whatwg.org/multipage/dom.html#flow-content-2), as `<article>` does, and that `<ProfileCard>` is not nested inside a `<p>`.
 
 #### Combining scan with manual definitions
 
-You can use `scan` alongside manual `data` definitions. This is useful when the scanner cannot determine the correct mapping for a particular component, or when you want to override the scanned result:
+You can use `scan` together with manual `data` definitions, for example when the scanner cannot determine the correct mapping for a component, or when you want to override the scanned result:
 
 ```json class=config
 {
@@ -382,7 +382,7 @@ You can use `scan` alongside manual `data` definitions. This is useful when the 
 }
 ```
 
-`fromAttr` finds the attribute at the usage site by the rules of the framework: in Vue, `my-label` and `myLabel` are the same prop; in JSX, a prop is matched exactly, so `Label` is not `label`. Write the name the way the component declares its prop. This is experimental, like the scan itself.
+`fromAttr` looks up the attribute where the component is used, following the rules of the framework. In Vue, `my-label` and `myLabel` are the same prop. In JSX, prop names must match exactly, so `Label` is not `label`. Write the name the way the component declares its prop. This is experimental, like scanning itself.
 
 See [`pretenders.scan`](/docs/configuration/properties#pretenders/scan) for the full configuration reference.
 
@@ -392,36 +392,43 @@ If a component has the `as` attribute, it is evaluated as the element specified 
 
 <!-- prettier-ignore -->
 ```html
-<x-ul as="ul"><!-- Evaluate as <ul> -->
-  <x-li as="li"></x-li><!-- Evaluate as <li> -->
-  <x-li as="li"></x-li><!-- Evaluate as <li> -->
-  <x-li as="li"></x-li><!-- Evaluate as <li> -->
+<x-ul as="ul"><!-- Evaluated as <ul> -->
+  <x-li as="li"></x-li><!-- Evaluated as <li> -->
+  <x-li as="li"></x-li><!-- Evaluated as <li> -->
+  <x-li as="li"></x-li><!-- Evaluated as <li> -->
 </x-ul>
 ```
 
-`as` is what makes the element, never an attribute of it: the element that `as` names has no `as` attribute, so `[as]` and `hasAttribute('as')` do not see it on a custom element or on a Vue built-in that passes its attributes through (`<Transition as="div">`).
+`as` determines the element and is not an attribute of that element. On a custom element, or on a Vue built-in component that passes its attributes through (`<Transition as="div">`), `[as]` and `hasAttribute('as')` do not find it.
 
-The name that `as` gives is read as the document reads a tag name written in it. In HTML it is folded to lower case (`as="METER"` is `meter`), and the name of an SVG element is restored (`as="foreignobject"` in an `<svg>` is `foreignObject`). In Vue, which creates the element through the DOM API, the name of a component keeps its case (`as="RouterLink"`), the name of an HTML element is folded to lower case, and the name of an SVG element is kept as it is written, as a tag written in the template is (`as="clippath"` in an `<svg>` is `clippath`).
+The name in `as` is interpreted in the same way as a tag name written in the document. In HTML, it is converted to lowercase (`as="METER"` is `meter`), and the name of an SVG element gets its original case back (`as="foreignobject"` in an `<svg>` is `foreignObject`). Vue creates elements through the DOM API, so component names keep their case (`as="RouterLink"`), HTML element names are converted to lowercase, and SVG element names are kept as written, like a tag in the template (`as="clippath"` in an `<svg>` is `clippath`).
 
-This evaluation also applies to its attributes that are inherited from the component.
+Attributes inherited from the component are evaluated in the same way.
 
 <!-- prettier-ignore -->
 ```html
-<!-- Evaluate as <img src="image.png" alt="image"> -->
+<!-- Evaluated as <img src="image.png" alt="image"> -->
 <x-img src="image.png" alt="image">
 ```
 
-This is so for a custom element, which is the element that it is written as. A component that is not a custom element (`<Text as="p">` in JSX, `<Box as="a">` in Vue) also stands for the element that `as` names, and that is all that is known of it: the element is evaluated, and what the component does with its props is not. The component may consume a prop instead of passing it on (Chakra UI consumes its style props, such as `align`, while styled-components passes on a prop that is not transient or filtered by `shouldForwardProp`) and may set attributes of its own. So the rules that judge the name or the value of an attribute against the element (`no-obsolete-attr`, `no-unknown-attr`, `no-invalid-attr-value` and the like) do not judge the props, and the rules that report an attribute that is missing (`require-attr`, `require-accessible-name`) do not report. A value of `as` that is known only when it is rendered (`as={tag}`) names no element, and the component is evaluated as one that no pretender describes.
+This applies to custom elements, because a custom element is output as written. A component that is not a custom element (`<Text as="p">` in JSX, `<Box as="a">` in Vue) is also evaluated as the element that `as` names, but Markuplint doesn't know what the component does with its props. The component may use a prop itself instead of passing it on. For example, Chakra UI uses its style props, such as `align`, while styled-components passes on every prop that is not transient or filtered by `shouldForwardProp`. The component may also set attributes of its own.
+
+For such a component:
+
+- Rules that check the name or the value of an attribute against the element (`no-obsolete-attr`, `no-unknown-attr`, `no-invalid-attr-value` and the like) do not check the props.
+- Rules that report a missing attribute (`require-attr`, `require-accessible-name`) do not report.
+
+If the value of `as` is known only at render time (`as={tag}`), the component is evaluated as one without a matching pretender.
 
 <!-- prettier-ignore -->
 ```jsx
-<Text align="center" as="p">Text</Text>{/* Evaluate as <p>. `align` is not judged against it. */}
+<Text align="center" as="p">Text</Text>{/* Evaluated as <p>. `align` is not checked against it. */}
 ```
 
-To have the props judged, say what the component passes on with [`pretenders`](/docs/configuration/properties#pretenders): `inheritAttrs` passes them on, `omitInheritedAttrs` names those that the component takes for itself, and `elementFromAttr` names the prop that tells the element. [`pretenders.auto`](/docs/configuration/properties#pretenders/auto) and the scanners write them for a component of the project.
+To have the props checked, use [`pretenders`](/docs/configuration/properties#pretenders) to specify what the component passes on. `inheritAttrs` passes the props on to the element, `omitInheritedAttrs` lists the props that the component uses itself, and `elementFromAttr` is the name of the prop that determines the element. [`pretenders.auto`](/docs/configuration/properties#pretenders/auto) and the scanners generate these settings for the components in your project.
 
 ## Next steps
 
-- **[Using Presets](/docs/guides/presets)** — Choose a framework-specific preset (e.g., `markuplint:recommended-react`)
-- **[Applying Rules](/docs/guides/applying-rules)** — Customize rules for your project
-- **[Configuration Properties](/docs/configuration/properties)** — Full reference for `parser`, `specs`, and `pretenders`
+- [Using presets](/docs/guides/presets): choose a framework-specific preset (e.g., `markuplint:recommended-react`)
+- [Applying rules](/docs/guides/applying-rules): customize rules for your project
+- [Configuration properties](/docs/configuration/properties): full reference for `parser`, `specs`, and `pretenders`

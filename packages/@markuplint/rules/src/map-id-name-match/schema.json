@@ -3,8 +3,8 @@
 	"definitions": {
 		"value": {
 			"type": "boolean",
-			"description": "Require that, when both attributes are present on a map element, the id attribute has the same value as the name attribute.",
-			"description:ja": "map要素にidとnameの両方が指定されているとき、両者の値が一致することを要求します。"
+			"description": "Requires the id and name attributes of a map element to have the same value when both are present.",
+			"description:ja": "map要素にidとnameの両方が指定されている場合に、値が一致しているかを検証します。"
 		}
 	},
 	"oneOf": [

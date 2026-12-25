@@ -10,8 +10,8 @@
 			"properties": {
 				"documentRoot": {
 					"type": "string",
-					"description": "Root directory for resolving absolute image paths. Defaults to cwd.",
-					"description:ja": "絶対パスの画像パスを解決するためのルートディレクトリ。デフォルトはcwd。"
+					"description": "The root directory for resolving absolute image paths. Defaults to the current working directory.",
+					"description:ja": "絶対パスで書かれた画像パスを解決するためのルートディレクトリを指定します。デフォルトはカレントディレクトリです。"
 				}
 			}
 		}

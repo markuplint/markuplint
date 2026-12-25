@@ -5,13 +5,19 @@ description: Warns when a table row or column has no cell anchored to it.
 
 # `no-empty-table-track`
 
-Warns when a `<table>` has a row or a column that no cell is anchored to — a table model error under [HTML Living Standard §4.9.12.1 _Forming a table_, Step 20](https://html.spec.whatwg.org/multipage/tables.html#forming-a-table): "if a column or a row does not have at least one cell anchored to it, that also constitutes a table model error." A column can be established either by a `<tr>`'s cells or by `<col>` / `<colgroup>` markup; either way, a column no cell ever starts in is reported.
+Warns when a `<table>` has a row or a column that no cell is anchored to. This is a table model error under [HTML Living Standard §4.9.12.1 _Forming a table_, Step 20](https://html.spec.whatwg.org/multipage/tables.html#forming-a-table). A column comes from the cells of a `<tr>` or from `<col>` / `<colgroup>`. In both cases, a column that no cell starts in is reported.
 
-Split out of the former `table-row-column-alignment` rule, alongside [`no-table-cell-overlap`](/docs/rules/no-table-cell-overlap), [`no-table-span-overflow`](/docs/rules/no-table-span-overflow), and [`consistent-table-row-length`](/docs/rules/consistent-table-row-length). This rule reports nothing on a table `no-table-cell-overlap` already reports on, since the anchors an overlapping table derives are no longer reliable. When the markup does not tell the `colspan` or `rowspan` of a cell (a value known only when it is rendered, a prop that a framework component written with a bare `as` attribute may take for itself, or one that a spread attribute may set or override), or the `span` written on a `<col>` / `<colgroup>`, the columns of that table are not judged, as which column each cell starts in is not known; its rows are still judged.
+Split out of the former `table-row-column-alignment` rule, alongside [`no-table-cell-overlap`](/docs/rules/no-table-cell-overlap), [`no-table-span-overflow`](/docs/rules/no-table-span-overflow), and [`consistent-table-row-length`](/docs/rules/consistent-table-row-length). When cells overlap, the cell positions derived from the table are unreliable, so this rule reports nothing on a table that `no-table-cell-overlap` reports.
 
-Which cells a row has is not known either when an expression or a component that no [pretender](/docs/guides/beyond-html#pretenders) resolves renders them (`<tr>{cells}</tr>`), or when some of them are in a loop or in a branch of a condition (`{#each}`, `{#if}`). A row is reported when nothing in it may render a cell, and a column when no such cell may begin in it.
+The columns of a table are not checked when the `colspan` or `rowspan` of a cell, or a `span` written on a `<col>` / `<colgroup>`, can't be determined from the source, because it is then unknown which column each cell starts in. The rows are still checked. An attribute can't be determined when:
 
-Rows in different branches of a condition (`<tr v-if>` and `<tr v-else>`, `{a ? <tr>…</tr> : <tr>…</tr>}`) are never rendered together, so a cell that spans columns is judged only by the rows that are rendered with it. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+- its value is only known at render time
+- a spread attribute may set or override it
+- it belongs to a framework component that has an `as` attribute but no matching pretender, so the component may set it or use the prop itself
+
+It is also unknown which cells a row has when they are rendered by an expression (`<tr>{cells}</tr>`) or by a component without a matching [pretender](/docs/guides/beyond-html#pretenders), or when some of them are in a loop or in a branch of a condition (`{#each}`, `{#if}`). A row is reported only when nothing in it may render a cell. A column is reported only when no such cell may start in it.
+
+Rows in different branches of a condition (`<tr v-if>` and `<tr v-else>`, `{a ? <tr>…</tr> : <tr>…</tr>}`) are never rendered together, so a cell that spans several columns is checked only against the rows that are rendered with it. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
 
 ❌ Examples of **incorrect** code for this rule
 

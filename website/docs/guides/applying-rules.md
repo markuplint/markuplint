@@ -1,10 +1,10 @@
-# Applying Rules
+# Applying rules
 
 Markuplint applies the [recommended preset](/docs/guides/presets) by default when no [configuration file](/docs/configuration) is found. Once you have a configuration file, you can customize which rules are active and how they behave.
 
 ## Customizing preset rules {#customizing-preset-rules}
 
-If you're using a [preset](/docs/guides/presets), you can override individual rules without leaving the preset. Presets define **named rules** in the `namespace/rule-name` format (e.g., `a11y/html-lang`), which you can disable, change severity, or bulk-control using a namespace wildcard:
+If you're using a [preset](/docs/guides/presets), you can still override individual rules. Presets define named rules in the `namespace/rule-name` format (e.g., `a11y/html-lang`). You can disable a named rule, change its severity, or control all the rules in a namespace with a wildcard:
 
 ```json class=config
 {
@@ -25,7 +25,7 @@ If you're using a [preset](/docs/guides/presets), you can override individual ru
 }
 ```
 
-When multiple presets wrap the same base rule (e.g., `a11y/id-duplication` and `html-standard/id-duplication`), both run independently. Setting the base rule name to `false` disables it inside every named rule group — see [Disabling by base rule name](/docs/configuration/properties#disable-by-base-rule-name) for details.
+When several presets include the same base rule (e.g., `a11y/id-duplication` and `html-standard/id-duplication`), each one runs independently. Setting the base rule name to `false` disables the rule in every named rule group. See [Disabling by base rule name](/docs/configuration/properties#disable-by-base-rule-name) for details.
 
 You can also define your own [named rule groups](/docs/configuration/properties#named-rule-groups). For the full list of preset named rules, see [Named rules in presets](/docs/guides/presets#named-rules).
 
@@ -51,9 +51,9 @@ The complete list of available rules is on the [Rules page](/docs/rules/).
 
 ## Applying rules to specific elements
 
-To apply rules only to certain elements, use [**selectors**](./selectors) with the `nodeRules` or `childNodeRules` property.
+To apply rules only to certain elements, use [selectors](./selectors) with the `nodeRules` or `childNodeRules` property.
 
-**`nodeRules`** applies rules to the matched elements only:
+`nodeRules` applies rules to the matched elements only:
 
 ```json class=config
 {
@@ -68,7 +68,7 @@ To apply rules only to certain elements, use [**selectors**](./selectors) with t
 }
 ```
 
-**`childNodeRules`** applies rules to child elements of the matched elements. Set `inheritance` to `true` to include all descendants:
+`childNodeRules` applies rules to the children of the matched elements. Set `inheritance` to `true` to include all descendants:
 
 ```json class=config
 {
@@ -77,7 +77,7 @@ To apply rules only to certain elements, use [**selectors**](./selectors) with t
       "selector": ".legacy-section",
       "inheritance": true,
       "rules": {
-        // Also disables virtual rules like a11y/wai-aria/non-existent-role
+        // Also disables named rules like a11y/wai-aria/non-existent-role
         "no-unknown-role": false
       }
     }
@@ -85,13 +85,13 @@ To apply rules only to certain elements, use [**selectors**](./selectors) with t
 }
 ```
 
-A setting that a selector gives an element takes priority over the one in `rules`. Among selectors, the one with the higher [specificity](./selectors#specificity) applies, and of the same specificity the later one.
+Settings applied through a selector take priority over those in `rules`. When several selectors match the same element, the one with the highest [specificity](./selectors#specificity) applies. If the specificity is equal, the later one applies.
 
-What a rule reports on an element goes by the setting of that element, also when the rule finds it by examining another one. For example, `no-duplicate-dt` examines a `<dl>` and reports a `<dt>`: with `"no-duplicate-dt": false` for the `<dt>`, that `<dt>` is not reported. A text and a comment have the setting of the element that they are in, unless the `childNodeRules` of that element give them one of their own.
+A violation follows the setting of the element it is reported on, even if the rule found it while checking another element. For example, `no-duplicate-dt` checks a `<dl>` and reports a `<dt>`. If you set `"no-duplicate-dt": false` for the `<dt>`, that `<dt>` is not reported. Text and comments use the setting of the element that contains them, unless the `childNodeRules` of that element apply a different setting to them.
 
-There are two exceptions. The setting of [`permitted-contents`](/docs/rules/permitted-contents) is about the contents of an element, so turn it off for the parent (`ul`), not for the child that is reported. What a rule reports on the document itself (`require-doctype`, `no-obsolete-doctype`, `require-h1`, and `require-element` in `rules`) goes by `rules`.
+There are two exceptions. [`permitted-contents`](/docs/rules/permitted-contents) is set for the element whose contents are checked, so disable it for the parent (e.g., `ul`), not for the reported child. Violations reported on the document itself (`require-doctype`, `no-obsolete-doctype`, `require-h1`, and `require-element` in `rules`) follow the settings in `rules`.
 
-You can use base rule names (e.g., `"no-unknown-role"`) and namespace wildcards (e.g., `"a11y/*": false`) in both `nodeRules` and `childNodeRules`. These automatically apply to virtual rules created by presets — see the [nodeRules reference](/docs/configuration/properties#noderules) for details.
+You can use base rule names (e.g., `"no-unknown-role"`) and namespace wildcards (e.g., `"a11y/*": false`) in both `nodeRules` and `childNodeRules`. They also apply to the named rules defined by presets. See the [nodeRules reference](/docs/configuration/properties#noderules) for details.
 
 ## Using custom rules
 
@@ -108,6 +108,6 @@ You can use rules created by third-party developers or [create your own](./custo
 
 ## Next steps
 
-- **[Selectors](/docs/guides/selectors)** — Learn the selector syntax for targeting specific elements
-- **[Using Presets](/docs/guides/presets)** — See what each preset includes and how to combine them
-- **[Configuration Properties](/docs/configuration/properties)** — Full reference for all configuration options
+- [Selectors](/docs/guides/selectors): the selector syntax for targeting specific elements
+- [Using presets](/docs/guides/presets): what each preset includes and how to combine them
+- [Configuration properties](/docs/configuration/properties): reference for all configuration options

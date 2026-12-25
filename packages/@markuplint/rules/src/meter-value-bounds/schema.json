@@ -3,8 +3,8 @@
 	"definitions": {
 		"value": {
 			"type": "boolean",
-			"description": "Enforce HTML LS inequalities between meter element attributes (min, max, value, low, high, optimum).",
-			"description:ja": "meter要素の属性 (min, max, value, low, high, optimum) 間の HTML LS 仕様で定められた不等式関係を検証します。"
+			"description": "Requires the attributes of a meter element (min, max, value, low, high, optimum) to satisfy the inequalities in the HTML Living Standard.",
+			"description:ja": "meter要素の属性（min、max、value、low、high、optimum）が、HTML Living Standardの定める大小関係を満たしているかを検証します。"
 		}
 	},
 	"oneOf": [

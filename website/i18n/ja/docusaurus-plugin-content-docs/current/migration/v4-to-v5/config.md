@@ -5,55 +5,99 @@ title: '設定'
 
 # 設定
 
-追加の多くはオプトインです。`extends` 下のマージは破壊的です。
+追加された機能の多くは、指定しない限り影響しません。`extends`によるマージのしかたの変更は、破壊的変更です。
 
-| 変更                                                         | 影響                                     |
-| ------------------------------------------------------------ | ---------------------------------------- |
-| `ruleCommonSettings`                                         | 共有 ARIA バージョン                     |
-| 名前付き nodeRules                                           | プリセット利用者・作者                   |
-| `specConformance`                                            | プリセット作者、違反の表示               |
-| 名前付き `nodeRules` / `childNodeRules` の `name` で重複排除 | `extends`                                |
-| ルールの配列値は連結せず上書き                               | 配列値の `extends`                       |
-| `options` は shallow merge                                   | ネストした options の `extends`          |
-| pretender の `data` は追記                                   | pretender の `extends`                   |
-| 標準 HTML/SVG タグへの pretender は無視                      | 組み込みタグを偽装していた設定           |
-| `--config` は指定ファイルのみ                                | CLI。[CLI](/docs/migration/v4-to-v5/cli) |
-| `:closest()` 非推奨                                          | nodeRules のセレクタ                     |
+| 変更                                                             | 影響を受ける人                                           |
+| ---------------------------------------------------------------- | -------------------------------------------------------- |
+| `ruleCommonSettings`                                             | ARIAのバージョンを共通で指定する人                       |
+| 名前付きnodeRules                                                | プリセットの利用者と作者                                 |
+| `specConformance`メタデータ                                      | プリセットの作者、違反の表示                             |
+| 名前付き`nodeRules` / `childNodeRules`は`name`が同じなら置き換え | `extends`の利用者                                        |
+| ルールの配列の値は上書き（連結しない）                           | `extends`で配列の値を使う人                              |
+| ルールの`options`は浅いマージ                                    | `extends`でネストしたオプションを使う人                  |
+| プリテンダーの`data`は追加                                       | `extends`でプリテンダーを使う人                          |
+| 標準のHTML/SVGタグへのプリテンダーは無視                         | 組み込みのタグにプリテンダーを指定している人             |
+| `--config`は指定したファイルだけを読み込む                       | CLIの利用者（[CLI](/docs/migration/v4-to-v5/cli)を参照） |
+| `:closest()`は非推奨                                             | nodeRulesのセレクタを書く人                              |
+| 1つのファイルに複数の`overrides`のglobがマッチする場合           | `overrides`を使う人                                      |
 
 ## `ruleCommonSettings` {#rulecommonsettings}
 
-現状は `ariaVersion` のみです。優先順位（高い順）:
+現在指定できるのは`ariaVersion`だけです。
 
-1. `require-accessible-name` / `no-refer-to-non-existent-id` の `options.ariaVersion`
+```json
+{
+  "ruleCommonSettings": {
+    "ariaVersion": "1.2"
+  }
+}
+```
+
+ARIAのバージョンは、次の優先順位で決定します。
+
+1. `require-accessible-name`または`no-refer-to-non-existent-id`の`options.ariaVersion`
 2. `ruleCommonSettings.ariaVersion`
-3. 組み込み推奨（v5 では `1.3`）
+3. 組み込みの推奨バージョン（v5では`1.3`）
 
-v4 の `wai-aria` `options.version` は 21 後継には渡りません。
+`wai-aria`から分割された21ルールには、v4の`options.version`に当たるオプションはありません。
 
-カスタムルールは `document.ruleCommonSettings` を `verify()` で読めます。
+カスタムルールでバージョンが必要な場合は、次のように取得できます。
 
-## 名前付き nodeRules
+```ts
+import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 
-例: `a11y/html-lang`。ベースルールを落とさずにその検査だけ `false` にできます。`a11y/*` で名前空間一括もできます。違反は `ruleId`（ベース）と `name`（グループ）。`specConformance` はメタデータのみで severity は変わりません。
+const ariaVersion =
+  el.rule.options?.ariaVersion ?? document.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
+```
 
-## マージ
+`document.ruleCommonSettings`は`verify()`の中で参照できます。
 
-**名前付き nodeRules:** 同じ `name` は子が置き換え。名前なしは従来どおり連結。
+## 名前付きnodeRules {#named-noderules}
 
-**配列のルール値:** 子が **置き換え**（v4 は連結）。例: `no-restricted-element`（旧 `disallowed-element`）。
+プリセットの`nodeRules`のエントリには、`a11y/html-lang`のような`name`が付いています。この名前を使うと、ベースルールは有効のまま、その検査だけを無効にしたり、深刻度を変えたりできます。
 
-**options:** トップレベルだけマージ。ネストしたオブジェクトは丸ごと置き換え。
+```json
+{
+  "extends": ["markuplint:recommended"],
+  "rules": {
+    "a11y/html-lang": false,
+    "a11y/*": false
+  }
+}
+```
 
-**pretender `data`:** 連結（v4 は置き換え）。`files` / `imports` は上書きのまま。
+違反には`ruleId`（ベースルール）と`name`（グループ）が含まれます。`specConformance`（`normative` / `non-normative`）は単なるメタデータで、深刻度には影響しません。
 
-## `nodeRules` セレクタが HTML 属性名を大文字小文字非依存でマッチするように
+ある検査をすべての場所で無効にしたいとき、それを含む名前付きグループを1つずつ指定する必要はありません。ベースルール名を`false`にすると（例：`"no-broken-fragment-link": false`）、単独で指定したルールも、名前付きグループに含まれるルールも、すべて無効になります。詳しくは[ベースルール名による無効化](/docs/configuration/properties#disable-by-base-rule-name)を参照してください。
 
-HTML LS / Selectors L4 では、要素が HTML 名前空間に属する場合、属性名は ASCII 大文字小文字非依存です。v4 のセレクタエンジンは大文字小文字を区別して比較していましたが、v5 は HTML 要素についてケースを畳み込むため、`[charset]` は `<meta CHARSET="utf-8">` にもマッチするようになりました。これにより、自分の `nodeRules` セレクタが対象とする要素の範囲が広がる（あるいは、旧来の不一致を除外のために利用していた場合は狭まる）可能性があります。SVG / MathML 要素には影響しません — そちらは引き続き大文字小文字を区別します（`[viewBox]` は `viewbox` にマッチしません）。
+## マージ {#merge-behavior}
 
-## 標準タグへの pretender {#pretender-が標準-html-要素には適用されなくなった}
+- 名前付きの`nodeRules` / `childNodeRules`：`name`が同じエントリは、子の設定で置き換えます。名前のないエントリは、これまでどおり連結します。
+- 配列のルールの値：子の配列で親の配列を置き換えます（v4では連結していました）。例：`no-restricted-element`（旧`disallowed-element`）
+- ルールの`options`：トップレベルだけをマージします。ネストしたオブジェクトは、中身をマージせずに丸ごと置き換えます。
+- プリテンダーの`data`：連結します（v4では置き換えていました）。`files` / `imports`はこれまでどおり上書きします。
 
-認識された HTML/SVG/MathML 要素への pretender は無視されます（[issue #3740](https://github.com/markuplint/markuplint/issues/3740)）。黙らせるならルールの disable / severity を使ってください。Vue ドキュメントでは、Vue のネイティブタグのリストにないタグ（`<marquee>`、`<search>`）はコンポーネントなので、pretender が適用されます。
+## `nodeRules`のセレクタはHTML属性名の大文字と小文字を区別しない {#noderules-selectors-match-html-attribute-names-case-insensitively}
 
-## `:closest()` 非推奨
+HTML LSとSelectors Level 4では、HTML名前空間の要素の属性名は、ASCIIの大文字と小文字を区別しません。v4は区別して比較していましたが、v5はHTML要素では区別しません。そのため、`[charset]`は`<meta CHARSET="utf-8">`にもマッチします。
 
-v6 で削除。`:is(… *)` に置き換えてください（例: `:closest(nav)` → `:is(nav *)`）。
+この変更により、自分で書いた`nodeRules`のセレクタにマッチする要素が増えることがあります。マッチしないことを利用して要素を除外していた場合は、減ることもあります。SVG要素とMathML要素には影響しません。これらの属性名は、引き続き大文字と小文字を区別します（`[viewBox]`は`viewbox`にマッチしません）。
+
+## 標準タグへのプリテンダー {#pretenders-no-longer-apply-to-standard-html-tags}
+
+セレクタが標準のHTML、SVG、MathML要素を指すプリテンダーは無視されます（[issue #3740](https://github.com/markuplint/markuplint/issues/3740)）。組み込みのタグに対する報告を止めたい場合は、ルールを無効にするか、深刻度を変えてください。Vueのドキュメントでは、Vueのネイティブタグのリストにないタグ（`<marquee>`、`<search>`）はコンポーネントとみなされるため、プリテンダーが適用されます。
+
+## 複数のglobがマッチする`overrides` {#overrides-with-multiple-matching-globs}
+
+v5での変更ではありませんが、設定を書き換えるついでに確認してください。同じファイルに[`overrides`](/docs/configuration/properties#overrides)の複数のglobがマッチする場合、デフォルトの`overrideMode: 'reset'`ではエントリ同士をマージしません。最後にマッチしたエントリが、それより前のエントリをすべて置き換えます。詳しくは[同じファイルに複数のglobが一致する場合](/docs/configuration/properties#when-more-than-one-glob-matches-the-same-file)を参照してください。
+
+v5の不具合を疑う前に、`--show-config=details`（[CLI](/docs/migration/v4-to-v5/cli#diagnosing-config-drift-with---show-configdetails)を参照）を実行して、どのglobがどの順でファイルにマッチしたかを確認してください。
+
+## `:closest()`の非推奨化 {#closest-deprecated}
+
+`:closest()`はv6で削除されます。`:is(… *)`に置き換えてください。
+
+| 変更前             | 変更後          |
+| ------------------ | --------------- |
+| `:closest(nav)`    | `:is(nav *)`    |
+| `div:closest(nav)` | `div:is(nav *)` |

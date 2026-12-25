@@ -1,10 +1,10 @@
 # Customizing accessibility rules
 
-The recommended preset already includes all accessibility rules via the `markuplint:a11y` base preset. This guide covers how to customize their behavior.
+The recommended preset includes all accessibility rules through the `markuplint:a11y` base preset. This page explains how to customize them.
 
 ## Using a11y rules only
 
-If you want **only** accessibility rules without HTML conformance or style checking:
+To use only the accessibility rules, without checking HTML conformance or style:
 
 ```json class=config title=".markuplintrc"
 {
@@ -12,7 +12,7 @@ If you want **only** accessibility rules without HTML conformance or style check
 }
 ```
 
-To combine accessibility with HTML conformance checking (but without style or performance rules):
+To check accessibility and HTML conformance, but not style or performance:
 
 ```json class=config title=".markuplintrc"
 {
@@ -22,20 +22,21 @@ To combine accessibility with HTML conformance checking (but without style or pe
 
 ## Adjusting severity during adoption
 
-When introducing Markuplint to an existing project, you may want to treat accessibility violations as warnings first and tighten them over time:
+When you introduce Markuplint to an existing project, you can start by treating accessibility violations as warnings and make them stricter over time. Set the severity for each named rule. The wildcard `"a11y/*"` accepts only `false`:
 
 ```json class=config title=".markuplintrc"
 {
   "extends": ["markuplint:recommended"],
   "rules": {
-    "a11y/*": "warning"
+    "a11y/require-accessible-name": { "severity": "warning" },
+    "a11y/html-lang": { "severity": "warning" }
   }
 }
 ```
 
 ## Disabling specific rules
 
-To disable a specific accessibility rule while keeping the rest:
+To disable one accessibility rule and keep the rest:
 
 ```json class=config title=".markuplintrc"
 {
@@ -48,14 +49,14 @@ To disable a specific accessibility rule while keeping the rest:
 
 ## What the a11y preset checks
 
-The `markuplint:a11y` preset includes rules for:
+The `markuplint:a11y` preset checks the following:
 
-- **WAI-ARIA conformance** — valid `role` and `aria-*` attributes
-- **Accessible names** — elements that require names have them (e.g., form controls, images, landmarks)
-- **Landmark structure** — `banner`, `main`, `complementary`, `contentinfo` as top-level landmarks
-- **Heading structure** — `<h1>` is present, heading levels are not skipped
-- **Label associations** — `<label>` elements are properly linked to controls
-- **Media accessibility** — `<audio>` and `<video>` have `<track>` elements
-- **Interactive content** — no `accesskey`, restricted `tabindex`, autoplay constraints
+- WAI-ARIA conformance: `role` and `aria-*` attributes are valid
+- Accessible names: elements that require a name have one (e.g., form controls, images, landmarks)
+- Landmark structure: `banner`, `main`, `complementary`, and `contentinfo` are top-level landmarks
+- Heading structure: `<h1>` is present, and heading levels are not skipped
+- Label associations: `<label>` elements are linked to controls correctly
+- Media accessibility: `<audio>` and `<video>` have `<track>` elements
+- Interactive content: no `accesskey`, restricted `tabindex`, and limits on autoplay
 
 See [Preset rulesets](/docs/guides/presets#preset-a11y) for the full list of rules.

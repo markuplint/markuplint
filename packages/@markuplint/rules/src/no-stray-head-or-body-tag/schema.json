@@ -3,7 +3,7 @@
 	"definitions": {
 		"value": {
 			"type": "boolean",
-			"description": "No `</head>` or `<body>` that the parser ignores because the `head` was closed before it.",
+			"description": "Disallow a `</head>` or `<body>` that the parser ignores because the `head` is already closed.",
 			"description:ja": "`head`がすでに閉じられているためにパーサーが無視する`</head>`と`<body>`を禁止します。"
 		}
 	},

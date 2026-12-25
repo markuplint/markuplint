@@ -7,25 +7,25 @@ description: Requires a dialog shown via the show-modal command to contain an el
 
 Requires a `<dialog>` element shown via the `show-modal` command to contain a descendant (or itself) with the `autofocus` attribute.
 
-When a modal dialog is shown via [`showModal()`](https://html.spec.whatwg.org/multipage/interactive-elements.html#dom-dialog-showmodal), the browser executes the [dialog focusing steps](https://html.spec.whatwg.org/multipage/interactive-elements.html#dialog-focusing-steps). Without `autofocus`, focus falls back to the `<dialog>` element itself. While functional, this is not ideal for accessibility — screen reader users may miss the dialog content, and keyboard users may need extra tab presses to reach interactive elements.
+When a modal dialog is shown via [`showModal()`](https://html.spec.whatwg.org/multipage/interactive-elements.html#dom-dialog-showmodal), the browser runs the [dialog focusing steps](https://html.spec.whatwg.org/multipage/interactive-elements.html#dialog-focusing-steps). Without `autofocus`, focus moves to the first focusable descendant, or to the `<dialog>` element itself if there is none. This works, but it is not ideal for accessibility: screen reader users may miss the dialog content, and keyboard users may need extra tab presses to reach interactive elements.
 
 > Authors should use the autofocus attribute on the descendant element of the dialog that the user is expected to immediately interact with after the dialog opens.
 
 Cite: [HTML Living Standard: The dialog element](https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element)
 
-This rule uses the [Invoker Commands API](https://open-ui.org/components/invokers.explainer/) to statically detect modal dialogs: a `<button>` with `command="show-modal"` and `commandfor` pointing to a `<dialog>` element indicates that the dialog will be shown as a modal.
+This rule uses the [Invoker Commands API](https://open-ui.org/components/invokers.explainer/) to detect modal dialogs statically. A `<dialog>` element is treated as a modal when a `<button>` with `command="show-modal"` refers to it with `commandfor`.
 
 > [!WARNING]
-> Default severity is `warning` because the HTML spec recommends (`should`) but does not require (`must`) the use of `autofocus`. Without `autofocus`, the dialog focusing steps still provide a fallback that moves focus to the dialog element or its first focusable descendant.
+> The default severity is `warning` because the HTML specification recommends (`should`) but does not require (`must`) `autofocus`. Without `autofocus`, the dialog focusing steps still move focus to the first focusable descendant or to the dialog element.
 
 > [!NOTE]
-> This rule relies on the [Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API) (`command`/`commandfor` attributes). If your project does not use this API (e.g., you open dialogs via `dialog.showModal()` in JavaScript), this rule will not detect any violations. The Invoker Commands API reached [Baseline support](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API) in early 2026.
+> This rule depends on the [Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API) (`command`/`commandfor` attributes). If your project doesn't use this API (e.g., you open dialogs via `dialog.showModal()` in JavaScript), this rule reports nothing. The Invoker Commands API reached [Baseline support](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API) in early 2026.
 
-A `<dialog>` that holds something the markup does not tell is not judged, as an element with `autofocus` may be there: an expression such as `{children}`, a component that no [pretender](/docs/guides/beyond-html#pretenders) resolves, or, for a `<dialog>` that a component renders by itself, an element whose content its pretender does not tell. An `autofocus` that a component renders in the `<dialog>` counts.
+A `<dialog>` with unknown content is not checked, because the content may include an element with `autofocus`. Unknown content is an expression such as `{children}` or a component without a matching [pretender](/docs/guides/beyond-html#pretenders). For a `<dialog>` that a component itself renders, it is also an element whose content the pretender doesn't declare. An `autofocus` that a component renders in the `<dialog>` counts.
 
-## Rule Details
+## Rule details
 
-### :x: Incorrect
+❌ Examples of **incorrect** code for this rule
 
 ```html
 <button command="show-modal" commandfor="my-dialog">Open</button>
@@ -35,7 +35,7 @@ A `<dialog>` that holds something the markup does not tell is not judged, as an 
 </dialog>
 ```
 
-### :o: Correct
+✅ Examples of **correct** code for this rule
 
 ```html
 <!-- autofocus on an input descendant -->
@@ -64,19 +64,19 @@ A `<dialog>` that holds something the markup does not tell is not judged, as an 
 
 ## Scope
 
-This rule only checks `<dialog>` elements that are referenced by a `<button>` with `command="show-modal"`. Other `command` values (e.g., `close`, `toggle-popover`) are not in scope.
+This rule only checks `<dialog>` elements that are referenced by a `<button>` with `command="show-modal"`. It doesn't check other `command` values (e.g., `close`, `toggle-popover`).
 
-Dialogs that are opened programmatically (via `showModal()` in JavaScript) or dialogs without a declarative trigger are not checked. **If your project does not use the Invoker Commands API, this rule will not report any violations.**
+Dialogs that are opened via `showModal()` in JavaScript and dialogs without a declarative trigger are not checked. **If your project does not use the Invoker Commands API, this rule reports nothing.**
 
-Non-dialog elements referenced by `commandfor` are also skipped. The `command` value comparison is case-insensitive per the HTML spec.
+Non-dialog elements referenced by `commandfor` are not checked either. The `command` value is compared case-insensitively, per the HTML specification.
 
-## Known Limitations
+## Known limitations
 
-- **JavaScript-triggered dialogs**: Dialogs opened via `dialog.showModal()` in JavaScript without the Invoker Commands API cannot be detected by static analysis.
-- **Dynamic `autofocus`**: If `autofocus` is added dynamically via JavaScript (e.g., `element.setAttribute('autofocus', '')`), this rule cannot detect it.
-- **Focus placement quality**: This rule checks only whether `autofocus` _exists_, not whether it is placed on the most appropriate element. For guidance on where to place initial focus, see the [WAI-ARIA APG: Modal Dialog Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
+- Dialogs opened via `dialog.showModal()` in JavaScript without the Invoker Commands API can't be detected by static analysis.
+- An `autofocus` that JavaScript adds dynamically (e.g., `element.setAttribute('autofocus', '')`) can't be detected.
+- This rule only checks whether `autofocus` exists. It doesn't check whether it is on the most appropriate element. For guidance on where to place initial focus, see the [WAI-ARIA APG: Modal Dialog Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
 
-## See Also
+## See also
 
 - [Issue #689](https://github.com/markuplint/markuplint/issues/689)
 - [HTML Living Standard: The dialog element](https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element)

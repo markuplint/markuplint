@@ -4,7 +4,7 @@
 
 Use **markuplint** with **Markdown** files.
 
-Converts Markdown constructs (headings, links, images, lists, tables, etc.) to their corresponding HTML elements so that markuplint rules can analyze them. Supports [GFM](https://github.github.com/gfm/) (tables, strikethrough, autolinks) and YAML frontmatter.
+It converts Markdown (headings, links, images, lists, tables, etc.) to the corresponding HTML elements, which the rules of markuplint then check. It supports [GFM](https://github.github.com/gfm/) (tables, strikethrough, autolinks) and YAML frontmatter.
 
 ## Install
 
@@ -16,7 +16,7 @@ $ yarn add -D @markuplint/markdown-parser
 
 ## Usage
 
-Add `parser` option to your [configuration](https://markuplint.dev/configuration/#properties/parser).
+Add the `parser` option to your [configuration](https://markuplint.dev/configuration/#properties/parser).
 
 ```json
 {
@@ -26,7 +26,7 @@ Add `parser` option to your [configuration](https://markuplint.dev/configuration
 }
 ```
 
-## Supported Syntax
+## Supported syntax
 
 | Markdown                      | HTML                           |
 | ----------------------------- | ------------------------------ |
@@ -42,6 +42,6 @@ Add `parser` option to your [configuration](https://markuplint.dev/configuration
 | `---`                         | `<hr>`                         |
 | Raw HTML                      | Parsed as HTML                 |
 
-## Known Limitations
+## Known limitations
 
-- **Synthesized attribute positions**: Attributes derived from Markdown syntax (e.g., `href` from `[text](url)`) share the source position of the enclosing Markdown construct rather than pointing to the exact character range of the attribute value.
+- Attributes generated from Markdown syntax (e.g., `href` from `[text](url)`) have the source position of the whole Markdown construct, not of the attribute value.

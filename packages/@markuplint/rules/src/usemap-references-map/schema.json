@@ -4,7 +4,7 @@
 		"value": {
 			"type": "boolean",
 			"description": "Require that an img element's `usemap` attribute is a valid hash-name reference to a map element.",
-			"description:ja": "`img` 要素の `usemap` 属性は、実在する `map` 要素への有効なハッシュ名参照でなければならないことを強制します。"
+			"description:ja": "`img`要素の`usemap`属性が、`map`要素への有効なハッシュ名参照であるかを検証します。"
 		}
 	},
 	"oneOf": [

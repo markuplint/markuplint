@@ -14,13 +14,13 @@ __description__
 ❌ 間違ったコード例
 
 ```html
-<todo>Write incorrect codes</todo>
+<todo>Write incorrect code</todo>
 ```
 
 ✅ 正しいコード例
 
 ```html
-<todo>Write correct codes</todo>
+<todo>Write correct code</todo>
 ```
 
 <!-- textlint-enable ja-technical-writing/ja-no-mixed-period -->

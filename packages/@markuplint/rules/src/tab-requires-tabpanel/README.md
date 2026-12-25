@@ -7,7 +7,7 @@ description: Warns when an active "tab" role element has no corresponding "tabpa
 
 Warns when an active `tab` role element (`aria-selected="true"`) has no corresponding `tabpanel` role element.
 
-The correspondence is resolved via `aria-controls` on the tab (pointing to a `tabpanel`) or `aria-labelledby` on a `tabpanel` (pointing back at the tab's `id`).
+A tab corresponds to a `tabpanel` when the `aria-controls` of the tab refers to the `tabpanel`, or when the `aria-labelledby` of the `tabpanel` refers to the `id` of the tab.
 
 ❌ Examples of **incorrect** code for this rule
 

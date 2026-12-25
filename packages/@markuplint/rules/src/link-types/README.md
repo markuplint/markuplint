@@ -13,11 +13,11 @@ This rule checks:
 - Whether a `<link>` element inside `<body>` uses only [body-ok](https://html.spec.whatwg.org/multipage/links.html#body-ok) keywords
 - Whether the keyword is a [dropped, rejected, or non-HTML](https://microformats.org/wiki/existing-rel-values) keyword from the Microformats registry
 
-A keyword that a proposal for the HTML Standard adds (`messages` of [DOM Localization](https://github.com/whatwg/proposal-dom-localization)) is checked as the WHATWG keywords are, whatever `allowMicroformats` says, while the proposal is open. The [`no-experimental-features`](/docs/rules/no-experimental-features) rule reports it as experimental.
+While a proposal for the HTML Standard is open, the keyword that it adds (`messages` of [DOM Localization](https://github.com/whatwg/proposal-dom-localization)) is checked in the same way as the WHATWG keywords, regardless of `allowMicroformats`. The [`no-experimental-features`](/docs/rules/no-experimental-features) rule reports it as experimental.
 
 :::note
 
-The `no-invalid-attr-value` rule also validates `rel` attribute values via the type system, but it does not check body-ok context and always permits Microformats keywords. The `link-types` rule provides body-ok checking and Microformats control with more detailed error messages. Both rules can be used together; their checks are complementary.
+The `no-invalid-attr-value` rule also validates `rel` attribute values as part of its type check, but it does not check whether a keyword is body-ok and always allows Microformats keywords. The `link-types` rule checks for body-ok, lets you restrict Microformats keywords, and has more detailed error messages. You can use both rules together.
 
 :::
 
@@ -50,7 +50,7 @@ The `no-invalid-attr-value` rule also validates `rel` attribute values via the t
 
 ---
 
-## Configuration Example
+## Configuration example
 
 ### `allowMicroformats`
 
@@ -61,9 +61,9 @@ Controls whether [Microformats](https://microformats.org/wiki/existing-rel-value
 
 The default is `true`: [HTML Living Standard §4.6.8 the rel attribute](https://html.spec.whatwg.org/multipage/links.html#linkTypes) requires conformance checkers to accept keywords registered on the microformats wiki (proposed or ratified) as extensions to the spec, so rejecting them would itself be non-conformant.
 
-Even when Microformats keywords are allowed, element context is still enforced. For example, keywords defined only for `<a>` are rejected on `<link>`. Microformats keywords are always rejected on `<form>` because the Microformats registry does not define form context.
+Even when Microformats keywords are allowed, they are still checked against the element. For example, keywords defined only for `<a>` are rejected on `<link>`. Microformats keywords are always rejected on `<form>` because the Microformats registry does not define any for forms.
 
-#### `false` — WHATWG standard keywords only
+#### `false`: WHATWG standard keywords only {#false--whatwg-standard-keywords-only}
 
 ```json class=config
 {
@@ -77,9 +77,9 @@ Even when Microformats keywords are allowed, element context is still enforced. 
 }
 ```
 
-#### `string[]` — Allow only specified keywords
+#### `string[]`: Allow only specified keywords {#string--allow-only-specified-keywords}
 
-Allows only the specified keywords. You can also specify custom keywords that are not in any registry.
+You can also specify custom keywords that are not in any registry.
 
 ```json class=config
 {

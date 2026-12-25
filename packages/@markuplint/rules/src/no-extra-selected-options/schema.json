@@ -4,7 +4,7 @@
 		"value": {
 			"type": "boolean",
 			"description": "Disallow multiple selected option elements in a select that lacks the multiple attribute.",
-			"description:ja": "multiple属性を持たないselect要素の配下に、selected属性付きoption要素が複数ある状態を禁じます。"
+			"description:ja": "multiple属性を持たないselect要素の中で、複数のoption要素にselected属性を指定することを禁止します。"
 		}
 	},
 	"oneOf": [

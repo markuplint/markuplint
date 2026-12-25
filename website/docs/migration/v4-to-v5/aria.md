@@ -5,24 +5,24 @@ title: 'ARIA'
 
 # ARIA
 
-v5 adds ARIA 1.3 and makes it the default (v4 used 1.2). The v4 `wai-aria` umbrella is replaced by 21 independent rules.
+v5 adds ARIA 1.3 and makes it the default (v4 used 1.2). The v4 `wai-aria` rule is replaced by 21 independent rules.
 
 ## What changed
 
 | Change                                     | Who is affected                                                 |
 | ------------------------------------------ | --------------------------------------------------------------- |
 | Default ARIA version `"1.3"`               | Everyone                                                        |
-| `generic` role is transparent in 1.3       | Content that wraps required owned roles in a `<div>` / `<span>` |
+| `generic` elements are skipped in 1.3      | Content that wraps required owned roles in a `<div>` / `<span>` |
 | `<aside>` conditional implicit role in 1.3 | Nested `<aside>`                                                |
 | `image` / `img` role synonym in 1.3        | `role="image"` on elements that permit `img`                    |
-| "No role permitted" is strict              | Explicit `role` matching the implicit role                      |
+| No `role` where no role is permitted       | Explicit `role` matching the implicit role                      |
 | `wai-aria` removed as a rule name          | Any config that named `wai-aria`                                |
 
-Shared version: [Config](/docs/migration/v4-to-v5/config#rulecommonsettings). Catalog: [Renames and splits](/docs/migration/v4-to-v5/rules/rule-names).
+To set the version for all rules, see [Configuration](/docs/migration/v4-to-v5/config#rulecommonsettings). For the list of rules, see [Renames and splits](/docs/migration/v4-to-v5/rules/rule-names).
 
 ## ARIA version
 
-Default is `"1.3"`. To keep 1.2:
+The default is `"1.3"`. To keep 1.2:
 
 ```json
 {
@@ -32,11 +32,11 @@ Default is `"1.3"`. To keep 1.2:
 }
 ```
 
-Only `require-accessible-name` and `no-refer-to-non-existent-id` still accept per-rule `options.ariaVersion`. The 21 `wai-aria` successors have **no** options object. v4 `wai-aria` `options.version` is dropped; use `ruleCommonSettings.ariaVersion`.
+Only `require-accessible-name` and `no-refer-to-non-existent-id` still accept per-rule `options.ariaVersion`. The 21 rules that replace `wai-aria` have no options. Use `ruleCommonSettings.ariaVersion` instead of the v4 `wai-aria` option `options.version`.
 
-## Generic role transparency (ARIA 1.3)
+## Intervening `generic` elements are skipped (ARIA 1.3) {#generic-role-transparency-aria-13}
 
-Elements with implicit or explicit `generic` (bare `<div>` / `<span>`) are skipped when walking required parent/owned-child relationships.
+Elements whose implicit or explicit role is `generic` (such as a plain `<div>` or `<span>`) are skipped when the rules look for a required parent role or a required child role.
 
 ```html
 <!-- ARIA 1.2: fails list → listitem. ARIA 1.3: passes. -->
@@ -47,43 +47,43 @@ Elements with implicit or explicit `generic` (bare `<div>` / `<span>`) are skipp
 </ul>
 ```
 
-| Behavior                                            | `1.1` / `1.2` | `1.3` |
-| --------------------------------------------------- | ------------- | ----- |
-| `generic` transparent for child roles               | No            | Yes   |
-| `generic` transparent for parent role               | No            | Yes   |
-| `presentation` / `none` transparent for child roles | Yes           | Yes   |
-| `presentation` / `none` transparent for parent role | Yes           | Yes   |
+| Behavior                                          | `1.1` / `1.2` | `1.3` |
+| ------------------------------------------------- | ------------- | ----- |
+| `generic` skipped when looking for child roles    | No            | Yes   |
+| `generic` skipped when looking for a parent role  | No            | Yes   |
+| `presentation` / `none` skipped for child roles   | Yes           | Yes   |
+| `presentation` / `none` skipped for a parent role | Yes           | Yes   |
 
 ## `<aside>` conditional role (ARIA 1.3) {#aside-conditional-role-mapping-aria-13}
 
 - Not a descendant of `<article>`, `<aside>`, `<blockquote>`, `<details>`, `<dialog>`, `<fieldset>`, `<figure>`, `<nav>`, `<section>`, or `<td>` → `complementary`
 - Descendant of one of those → `generic`, unless the `<aside>` has an accessible name, in which case it stays `complementary`
 
-`no-nested-top-level-landmark` does not treat `complementary` as a top-level landmark: a selector cannot tell a demoted `<aside>` from a real one.
+`no-nested-top-level-landmark` does not treat `complementary` as a top-level landmark, because a selector cannot tell an `<aside>` whose role is `generic` from one whose role is `complementary`.
 
 ## `image` / `img` synonym (ARIA 1.3)
 
-When permitted roles include `img`, `image` is accepted (`<embed>`, `<iframe>`). `<img>` already has implicit `img`.
+On elements whose permitted roles include `img`, `image` is also accepted (`<embed>`, `<iframe>`). `<img>` already has the implicit role `img`.
 
 ```html
 <embed src="chart.svg" role="image" />
 ```
 
-## "No role permitted" is strict
+## `role` on elements that permit no role {#no-role-permitted-is-strict}
 
-When [ARIA in HTML](https://www.w3.org/TR/html-aria/) says no role is permitted, v5 forbids **any** explicit `role`, including a value equal to the implicit role. v4 allowed that match.
+When [ARIA in HTML](https://www.w3.org/TR/html-aria/) says no role is permitted, v5 reports any explicit `role`, even if it is the same as the implicit role. v4 allowed the same role.
 
 ```html
 <img src="spacer.png" alt="" role="presentation" /> <img src="spacer.png" alt="" role="none" />
 ```
 
-Remove the attribute. The implicit role from HTML-AAM still applies. Background: [issue #3641](https://github.com/markuplint/markuplint/issues/3641).
+Remove the attribute. The implicit role from HTML-AAM still applies. For the background, see [issue #3641](https://github.com/markuplint/markuplint/issues/3641).
 
-## `wai-aria` umbrella {#umbrella-rule-removed}
+## `wai-aria` is split into 21 rules {#umbrella-rule-removed}
 
-In v4, `wai-aria` ran many checks, some gated by boolean options.
+In v4, `wai-aria` ran many checks, and boolean options turned some of them on or off.
 
-`wai-aria: true` still works until v6: a deprecation warning, then expansion to all 21 rules with the same severity/reason. **Option toggles are not routed.** To turn a check off, disable that rule.
+`wai-aria: true` still works until v6. It gives you a deprecation warning and expands to all 21 rules with the same severity and reason. **The values of the old options are not carried over.** To turn a check off, disable its rule.
 
 ### Map of v4 options → v5 rules
 
@@ -101,20 +101,25 @@ In v4, `wai-aria` ran many checks, some gated by boolean options.
 | `disallowDefaultValue`           | `false`    | `no-default-aria-value`                                   |
 | `version`                        | `"1.2"`    | `ruleCommonSettings.ariaVersion`                          |
 
-v4 always ran (no option): `#ARIAAttrs: false` → `no-aria-on-unsupported-element`; unknown/abstract role; required ARIA properties; disallowed properties (`no-prohibited-naming`, `element-supports-aria-prop`, `role-supports-aria-prop`); global properties without a role → `aria-prop-requires-role`.
+These checks had no option and always ran in v4:
 
-v4 `wai-aria` **did not** implement `require-parent-role` or `tab-requires-tabpanel`. The alias and `markuplint:a11y` still enable them.
+- ARIA attributes on elements that don't support them (`#ARIAAttrs: false`) → `no-aria-on-unsupported-element`
+- Unknown and abstract roles → `no-unknown-role`, `no-abstract-role`
+- Required ARIA properties → `require-aria-prop`
+- Disallowed properties → `no-prohibited-naming`, `element-supports-aria-prop`, `role-supports-aria-prop`
+- Global properties without a role → `aria-prop-requires-role`
 
-### All 21 successor rules
+The checks of `require-parent-role` and `tab-requires-tabpanel` did not exist in v4 `wai-aria`. The alias and `markuplint:a11y` still enable them.
 
-If you extend `markuplint:a11y` (or `markuplint:recommended`), you don't need this list at all:
-`"a11y/wai-aria/*": false` disables every one of them at once (see
+### All 21 rules {#all-21-successor-rules}
+
+If you extend `markuplint:a11y` (or `markuplint:recommended`), you don't need this list.
+`"a11y/wai-aria/*": false` disables all of them at once (see
 [Named rules in presets](/docs/guides/presets#named-rules)).
 
-The list below is for a **raw `wai-aria: true` config with no preset** — there, each of the 21
-current rule names must be disabled individually. It's also the bare-rule-name column if you're
-disabling one check by name rather than by preset group (see
-[base rule name disables reach every named group](/docs/configuration/properties#disable-by-base-rule-name)):
+If your config has `wai-aria: true` and no preset, you have to disable each of the 21 rules by its
+own name. You can also use these rule names to disable a single check of a preset (see
+[Disabling by base rule name](/docs/configuration/properties#disable-by-base-rule-name)):
 
 | Rule name                            | `markuplint:a11y` group name               |
 | ------------------------------------ | ------------------------------------------ |
@@ -168,20 +173,20 @@ disabling one check by name rather than by preset group (see
 }
 ```
 
-`no-aria-hidden-on-hidden-until-found` (`a11y/wai-aria/hidden-until-found`) is a related, but
-separate, new-in-v5 check — the `wai-aria` alias does **not** expand to it, so it isn't in this list.
+`no-aria-hidden-on-hidden-until-found` (`a11y/wai-aria/hidden-until-found`) is a related check that is
+new in v5. The `wai-aria` alias does not expand to it, so it isn't in this list.
 
-### Extra reports vs v4 defaults
+### Checks that v4 did not run by default {#extra-reports-vs-v4-defaults}
 
-Because toggles are dropped, `wai-aria: true` (and `markuplint:a11y`) now also run:
+Because the old options are not carried over, `wai-aria: true` and `markuplint:a11y` now also run these rules:
 
-- `no-aria-on-presentational-children` (was default off)
-- `no-focusable-in-aria-hidden` (was default off)
-- `no-default-aria-value` (was default off)
+- `no-aria-on-presentational-children` (off by default in v4)
+- `no-focusable-in-aria-hidden` (off by default in v4)
+- `no-default-aria-value` (off by default in v4)
 - `require-parent-role` (new)
 - `tab-requires-tabpanel` (new)
 
-Disable individually, for example:
+You can disable them individually:
 
 ```json
 {
@@ -195,13 +200,13 @@ Disable individually, for example:
 }
 ```
 
-`markuplint:a11y` names these as `a11y/wai-aria/*` groups, so you can also disable `a11y/wai-aria/presentational-children` and the other group names.
+`markuplint:a11y` has them as named groups under `a11y/wai-aria/*`, so you can also disable them by group name, such as `a11y/wai-aria/presentational-children`.
 
-`landmark-roles` and `required-h1` splits are in [Renames and splits](/docs/migration/v4-to-v5/rules/rule-names), not in the `wai-aria` alias.
+The `wai-aria` alias does not cover the splits of `landmark-roles` and `required-h1`. For those, see [Renames and splits](/docs/migration/v4-to-v5/rules/rule-names).
 
 ## Terminology (custom rule authors)
 
-ARIA 1.3 renames on `ARIARole` (old names remain `@deprecated` aliases):
+These properties of `ARIARole` are renamed to follow ARIA 1.3. The old names remain as `@deprecated` aliases.
 
 | ARIA 1.3                          | Former                  |
 | --------------------------------- | ----------------------- |

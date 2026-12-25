@@ -5,7 +5,7 @@ description: Warns when using HTML elements or attributes not supported by targe
 
 # `no-unsupported-browser-features`
 
-Warns when using HTML elements or attributes that are **not supported** by the project's target browsers, via [browserslist](https://github.com/browserslist/browserslist).
+Warns when using HTML elements or attributes that are **not supported** by the project's target browsers, as defined by [browserslist](https://github.com/browserslist/browserslist).
 
 This rule uses [@mdn/browser-compat-data](https://github.com/mdn/browser-compat-data) for the browser support check.
 
@@ -15,13 +15,13 @@ Split from the former `no-unsupported-features` rule (#3989), which also covered
 
 :::
 
-> **Note:** If your project does not have a browserslist configuration, this rule is a no-op (it does nothing).
+> **Note:** If your project has no browserslist configuration, this rule does nothing.
 
-## Default Severity
+## Default severity
 
 `warning`
 
-## How It Works
+## How it works
 
 Reads the project's browserslist configuration and checks whether each HTML element and attribute is supported in all target browsers. Features that were once supported but later removed from a browser are also reported (e.g., "removed in 50").
 
@@ -34,17 +34,22 @@ Reads the project's browserslist configuration and checks whether each HTML elem
 | `browserslistEnv`    | `string`             | -       | Browserslist environment name (e.g., `"production"`). |
 | `ignoreFeatures`     | `string[]`           | `[]`    | Features to ignore.                                   |
 
-In `nodeRules` and `childNodeRules`, the options apply to the elements that the selector matches, the `browserslist*` ones too.
+Options set in `nodeRules` and `childNodeRules`, including the `browserslist*` ones, apply to the elements that the selector matches.
 
-### `ignoreFeatures` Format
+### `ignoreFeatures` format
 
-A key names a feature, not a node, so it is not a selector: it is the name of an element (`dialog`), or an attribute of an element (`input[list]`). A value that looks like a selector, such as `input[type=text]`, `.foo` or `a b`, names no feature and is an error: the rule reports it as an error of the file instead of ignoring it silently. Write `input[type]` for the `type` attribute on `<input>` (not `input[type=text]`), or, to turn the rule off for the nodes that a selector picks, use `nodeRules`.
+A key is the name of a feature, not a selector: the name of an element (`dialog`), or an attribute of an element (`input[list]`). A value that looks like a selector, such as `input[type=text]`, `.foo` or `a b`, is not a feature name, so the rule reports it as an error of the file. For the `type` attribute on `<input>`, write `input[type]` (not `input[type=text]`). To disable the rule for the nodes that a selector matches, use `nodeRules`.
 
-Uses exact string matching (no glob or wildcard patterns), except for a family of attribute names (below) and the case of letters. The element part is compared as the tag names of the language are: case-sensitively where the parser tells the case of a tag name apart (JSX, Svelte, Astro, MDX), and without regard to ASCII case otherwise. The attribute part is compared as the DOM compares the name of that attribute (see [Attribute name case](/docs/rules/no-unknown-attr#attribute-name-case)).
+Keys are matched exactly, with no glob or wildcard patterns, except for the prefix form below. Letter case is handled as follows:
 
-- `"dialog"` — Ignores the `<dialog>` element. The element name is compared as the document compares tag names: without regard to ASCII case in HTML, and exactly in a syntax that tells tag names apart (JSX, Svelte), where `DIALOG` is not `<dialog>`.
-- `"input[list]"` — Ignores the `list` attribute on `<input>` elements. The attribute name is compared as the DOM compares it with the attribute that is checked: `LIST` is the same attribute in HTML, and on an HTML element in JSX or Svelte, but on an `<svg>` element that JSX sets, only the same spelling is.
-- `"p[msg-*]"` — A key whose attribute part ends with `-*` after a lowercase prefix names a family of attribute names, as the HTML Standard writes `data-*`: it ignores every attribute of the family on `<p>` (`msg-name`, `msg-count`).
+- The element part is compared in the same way as tag names in the language. It is case-sensitive where the parser distinguishes the case of tag names (JSX, Svelte, Astro, MDX), and ASCII case-insensitive otherwise.
+- The attribute part is compared in the same way as the DOM compares the name of that attribute (see [Attribute name case](/docs/rules/no-unknown-attr#attribute-name-case)).
+
+Examples:
+
+- `"dialog"` ignores the `<dialog>` element. `DIALOG` also matches it in HTML, but not in JSX or Svelte.
+- `"input[list]"` ignores the `list` attribute on `<input>` elements. `LIST` is the same attribute in HTML, and on an HTML element in JSX or Svelte. For an attribute that JSX sets on an `<svg>` element, only the same spelling matches.
+- `"p[msg-*]"` ignores every attribute on `<p>` that starts with `msg-` (`msg-name`, `msg-count`). An attribute part that ends with `-*` after a lowercase prefix means every attribute with that prefix, like `data-*` in the HTML Standard.
 
 ## Examples
 

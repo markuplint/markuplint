@@ -4,7 +4,7 @@
 		"value": {
 			"type": "boolean",
 			"description": "Reports an `itemprop` that does not belong to any item.",
-			"description:ja": "どのアイテムにも属していない `itemprop` を警告します。"
+			"description:ja": "どのアイテムにも属していない`itemprop`に対して警告します。"
 		}
 	},
 	"oneOf": [

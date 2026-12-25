@@ -17,8 +17,8 @@
 					"uniqueItems": true,
 					"minItems": 1,
 					"default": ["en", "ja", "fr", "nl", "ru", "de", "pt", "zh"],
-					"description": "The languages to read the content with, in the order of priority. They decide the value that the message suggests, not whether the element is reported. The language that reads the most of the content is taken, and the earlier one in the list when several read the same amount. When the content has a day of the week, a language in which it matches the date comes first. What can be read depends on [Chrono](https://github.com/wanasit/chrono).",
-					"description:ja": "コンテンツの読み取りに使う言語を、優先する順に指定します。メッセージが提案する値を決めるもので、違反になるかどうかには影響しません。コンテンツを最も長く読み取れた言語の結果を採用し、同じ長さのときは先に指定した言語を優先します。コンテンツに曜日があるときは、日付と曜日が一致する言語を優先します。何を読み取れるかは[Chrono](https://github.com/wanasit/chrono)次第です。"
+					"description": "Specify the languages used to parse the content, in order of priority. They affect the value that the message suggests, not whether the element is reported. The rule uses the language that parses the longest part of the content, or the earlier one in the list if several parse the same length. When the content has a day of the week, a language in which it matches the date takes precedence. What can be parsed depends on [Chrono](https://github.com/wanasit/chrono).",
+					"description:ja": "内容の解析に使う言語を、優先する順に指定します。メッセージで提案する値に影響しますが、違反になるかどうかには影響しません。内容を最も長く解析できた言語の結果を採用し、同じ長さの場合は先に指定した言語を優先します。内容に曜日がある場合は、日付と曜日が一致する言語を優先します。解析できる内容は[Chrono](https://github.com/wanasit/chrono)に依存します。"
 				}
 			}
 		}

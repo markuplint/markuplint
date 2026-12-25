@@ -14,14 +14,14 @@
 				"ignoreHasMutableContents": {
 					"type": "boolean",
 					"default": "true",
-					"description": "Ignore if it has mutable child elements in a preprocessor language like _Pug_ or a component library like _Vue_, or a component that no pretender resolved. (If use _Pug_ or _Vue_ need each [@markuplint/pug-parser](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/pug-parser) and [@markuplint/vue-parser](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/vue-parser))",
-					"description:ja": "*Pug*のようなプリプロセッサ言語や*Vue*のようなコンポーネントライブラリにおけるミュータブルな子要素や、pretenderが解決しなかったコンポーネントを含む場合、無視します。（*Pug*も、*Vue*も、それぞれ[@markuplint/pug-parser](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/pug-parser)や[@markuplint/vue-parser](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/vue-parser)が必要です）"
+					"description": "Skips the check if there are mutable child elements in a preprocessor language like _Pug_ or a component library like _Vue_, or a component without a matching pretender. (_Pug_ and _Vue_ need [@markuplint/pug-parser](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/pug-parser) and [@markuplint/vue-parser](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/vue-parser) respectively.)",
+					"description:ja": "Pugのようなプリプロセッサ言語やVueのようなコンポーネントライブラリのミュータブルな子要素、または対応するプリテンダーがないコンポーネントを含む場合、検査を省略します。（PugとVueには、それぞれ[@markuplint/pug-parser](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/pug-parser)と[@markuplint/vue-parser](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/vue-parser)が必要です）"
 				},
 				"ignoreOmittedElements": {
 					"type": "boolean",
 					"default": "true",
-					"description": "Ignore omitted (ghost) elements that are implicitly created by the HTML parser. When true, only explicitly written elements satisfy the requirement.",
-					"description:ja": "HTMLパーサーが暗黙的に生成した省略要素（ゴースト要素）を無視します。trueの場合、明示的に記述された要素のみが要件を満たします。"
+					"description": "Ignore elements that the HTML parser implicitly creates for omitted tags. When `true`, only elements written in the source satisfy the requirement.",
+					"description:ja": "省略されたタグについてHTMLパーサーが暗黙的に生成する要素を無視します。`true`の場合、ソースコードに書かれた要素だけを必須の要素とみなします。"
 				}
 			}
 		}

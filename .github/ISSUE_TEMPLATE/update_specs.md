@@ -1,6 +1,6 @@
 ---
 name: '🆙 Update specs'
-about: Update new specs of HTML or SVG, and more.
+about: Update the specs of HTML, SVG, and more.
 title: 'Supporting for `XXX`'
 labels: 'Specs'
 assignees: '@YusukeHirao'
@@ -16,4 +16,4 @@ Se aceptan comentarios en cualquier idioma. Por favor, escribe en tu lengua mate
 
 ## Document or Issue Link
 
-<!-- A document of the spec or link of the merged PR. -->
+<!-- A link to the spec document or to the merged PR. -->

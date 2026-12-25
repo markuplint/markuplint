@@ -14,7 +14,7 @@ $ yarn add -D @markuplint/vue-parser
 
 ## Usage
 
-Add `parser` option to your [configuration](https://markuplint.dev/configuration/#properties/parser).
+Add the `parser` option to your [configuration](https://markuplint.dev/configuration/#properties/parser).
 
 ```json
 {
@@ -24,6 +24,6 @@ Add `parser` option to your [configuration](https://markuplint.dev/configuration
 }
 ```
 
-Vue removes a `<style>` and a `<script>` from a template, so no rule checks one and, when you set `severity.parseError`, each is reported as the parse error `vue-ignored-side-effect-tag`. See [`parse-error`](https://markuplint.dev/docs/migration/v4-to-v5/rules/parse-error).
+Vue removes `<style>` and `<script>` from a template, so the rules don't check them. If you set `severity.parseError`, each one is reported as the parse error `vue-ignored-side-effect-tag`. See [`parse-error`](https://markuplint.dev/docs/migration/v4-to-v5/rules/parse-error).
 
-`parserOptions` option work in progress. In the current, the setting is `{ "sourceType": "module" }` that hard coded.
+The `parserOptions` option is a work in progress. For now, it is hard-coded to `{ "sourceType": "module" }`.

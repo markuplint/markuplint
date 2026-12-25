@@ -2,21 +2,16 @@
 
 [![npm version](https://badge.fury.io/js/%40markuplint%2Fml-spec.svg)](https://www.npmjs.com/package/@markuplint/ml-spec)
 
-**Foundation package providing type definitions, W3C specification algorithms, and unified API for markup language specifications.**
+The type definitions and JSON schemas of markuplint's specification data, and the algorithms of the specifications that work on them. It has:
 
-This package serves as the foundational layer for markuplint's specification system, providing:
+- type definitions for the specifications of markup languages (HTML, ARIA, SVG, MathML)
+- algorithms of the W3C and WHATWG specifications (HTML Standard, WAI-ARIA 1.1/1.2/1.3)
+- JSON schemas that define the structure of an element specification
+- functions that look up specifications and check attributes and content models
 
-- **Type definitions** for markup language specifications (HTML, ARIA, SVG, MathML)
-- **W3C specification algorithms** (HTML Standard, WAI-ARIA 1.1/1.2/1.3 compliance)
-- **JSON schemas** that define the structure of element specifications
-- **Runtime utilities** for specification resolution, attribute validation, and content model checking
-- **Unified API** for consuming specification data from various sources
+The data of the HTML elements is in `@markuplint/html-spec`, which depends on this package for the types and the algorithms.
 
-The canonical HTML element specification data is provided by `@markuplint/html-spec`, which depends on this package for type definitions and algorithmic processing.
-
-## Package Architecture
-
-This package serves as the foundation layer in markuplint's specification system:
+## Package architecture
 
 ```
 @markuplint/ml-spec (Foundation Layer)
@@ -26,17 +21,17 @@ This package serves as the foundation layer in markuplint's specification system
 Framework-specific specs (Extension Layer)
   ↓ provide framework extensions
 Core packages (Application Layer)
-  ↓ consume specifications for validation
+  ↓ check markup against the specifications
 ```
 
-## Package Contents
+## Package contents
 
-### Type Definitions
+### Type definitions
 
-- **Core Types**: `ElementSpec`, `ExtendedSpec`, `MLMLSpec`, `ARIAVersion`
-- **ARIA Types**: Complete WAI-ARIA 1.1/1.2/1.3 type definitions
-- **Attribute Types**: HTML attribute definitions with validation rules
-- **Content Model Types**: Permitted content structure definitions
+- Core types: `ElementSpec`, `ExtendedSpec`, `MLMLSpec`, `ARIAVersion`
+- ARIA types: WAI-ARIA 1.1, 1.2 and 1.3
+- Attribute types: the definitions of HTML attributes and their validation rules
+- Content model types: the permitted contents of an element
 
 Generated TypeScript types (do not edit directly):
 
@@ -44,37 +39,37 @@ Generated TypeScript types (do not edit directly):
 - `src/types/aria.ts` - ARIA specification types
 - `src/types/permitted-structures.ts` - Content model types
 
-### W3C Specification Algorithms
+### W3C specification algorithms
 
-**HTML Standard Algorithms**:
+HTML Standard:
 
-- Focusable Area Algorithm (`src/algorithm/html/may-be-focusable.ts`)
-- Interactive Content classification
-- Content Model validation (`src/algorithm/html/get-content-model.ts`)
-- Computed Heading Level / Offset (`src/algorithm/html/computed-heading-level.ts`)
-- The heading levels an element may have when the markup does not tell a `headingoffset` or `headingreset` (known only at run time, set by a spread attribute or a component, or above a file that is a part of a page; `getPossibleHeadingLevels`, same file), and the levels that two headings of a tree may have together, where an offset above both is one value for both (`getPossibleHeadingLevelPairs`, same file)
+- Focusable area (`src/algorithm/html/may-be-focusable.ts`)
+- Interactive content
+- Content model (`src/algorithm/html/get-content-model.ts`)
+- Computed heading level and offset (`src/algorithm/html/computed-heading-level.ts`)
+- Possible heading levels, for when a `headingoffset` or `headingreset` can't be determined from the source: its value is known only at run time, a spread attribute or a component may set it, or it is above a file that is only part of a page. `getPossibleHeadingLevels` returns the levels that one element may have, and `getPossibleHeadingLevelPairs` the levels that two headings in a tree may have together. In a pair, an offset above both headings has one value for both (same file)
 
-**DOM Tree Algorithms**:
+DOM tree:
 
 - Parent element in a tree and in the accessibility tree (`getTreeParentElement`, `getComposedParentElement`, `isShadowRoot` in `src/algorithm/dom/tree-boundary.ts`)
-- Whether a tree may hold an element whose `id` the markup does not tell (`hasElementOfUnknownId` in `src/algorithm/dom/has-unknown-id.ts`), and whether an `aria-labelledby` may refer to such an element (`labelledbyMayReferToUnknownId`, same file)
+- Whether a tree may have an element whose `id` can't be determined from the source (`hasElementOfUnknownId` in `src/algorithm/dom/has-unknown-id.ts`), and whether an `aria-labelledby` may refer to such an element (`labelledbyMayReferToUnknownId`, same file)
 
-**WAI-ARIA Specification Algorithms**:
+WAI-ARIA:
 
-- **Accessible Name Computation** - W3C AccName 1.2 / HTML-AAM §4.1 compliant (`src/algorithm/aria/accname/`)
-- **Role Computation** - Explicit/implicit role resolution with conflict handling (`src/algorithm/aria/get-computed-role.ts`)
-- **Accessibility Tree Computation** - Element inclusion/exclusion logic (`src/algorithm/aria/is-exposed.ts`)
-- **ARIA Property Computation** - Attribute value resolution with HTML equivalents (`src/algorithm/aria/get-computed-aria-props.ts`)
-- **Required State Resolution** - Whether a role requires a property of an element and whether the element satisfies it, shared by the accessibility properties and the rules (`src/algorithm/aria/required-state.ts`)
-- **Required Context Validation** - Composite role validation (`src/algorithm/aria/has-required-owned-elements.ts`)
+- Accessible name, by W3C AccName 1.2 and HTML-AAM §4.1 (`src/algorithm/aria/accname/`)
+- Explicit and implicit roles, and the resolution of role conflicts (`src/algorithm/aria/get-computed-role.ts`)
+- Whether an element is in the accessibility tree (`src/algorithm/aria/is-exposed.ts`)
+- Values of ARIA properties, including the equivalent HTML attributes (`src/algorithm/aria/get-computed-aria-props.ts`)
+- Whether a role requires a property of an element, and whether the element satisfies it. The accessibility properties and the rules share this (`src/algorithm/aria/required-state.ts`)
+- Required owned elements of composite roles (`src/algorithm/aria/has-required-owned-elements.ts`)
 
-**Specification Integration**:
+Access to the specification data:
 
-- Cross-specification utilities (`src/utils/get-spec-by-tag-name.ts`)
-- Version-aware specification resolution (`src/utils/resolve-version.ts`)
-- Schema-to-runtime conversion (`src/utils/schema-to-spec.ts`)
+- Specification of a tag name (`src/utils/get-spec-by-tag-name.ts`)
+- ARIA version (`src/utils/resolve-version.ts`)
+- Conversion from the schema to the specification used at run time (`src/utils/schema-to-spec.ts`)
 
-### JSON Schemas (Structure Definitions)
+### JSON schemas
 
 - `schemas/element.schema.json` - Element specification schema
 - `schemas/aria.schema.json` - ARIA specification schema
@@ -82,46 +77,41 @@ Generated TypeScript types (do not edit directly):
 - `schemas/global-attributes.schema.json` (generated) - Global attribute categories
 - `schemas/attributes.schema.json` (generated) - Attribute definition schema
 
-### Schema Generators
+### Schema generators
 
-- `gen/gen.ts` - Builds generated schema files from data
+- `gen/gen.ts` - Generates the schema files from the data
 - `gen/global-attribute.data.*` - Source data for global attribute categories
 
-### Runtime Utilities
+### Runtime utilities
 
-- **Spec Resolution**: `getSpecByTagName`, `getAttrSpecs`, `getRoleSpec`
-- **Content Model Utilities**: `getContentModel`, `isPalpableElements`, `isVoidElement`
-- **ARIA Utilities**: `getARIA`, `getARIARequiredStates`, `getPermittedRoles`, `hasRequiredOwnedElements`, `isValidAriaValue`, `isValidAriaValueType`
-- **Accessibility Utilities**: `getAccname`, `isExposed`, `mayBeFocusable`
-- **Schema Utilities**: `schemaToSpec`, `resolveNamespace`, `validateAriaVersion`
-- **Framework Extension**: Merges base HTML specs with framework-specific extensions
+- Specifications: `getSpecByTagName`, `getAttrSpecs`, `getRoleSpec`
+- Content models: `getContentModel`, `isPalpableElement`, `isVoidElement`
+- ARIA: `getARIA`, `getARIARequiredStates`, `getPermittedRoles`, `hasRequiredOwnedElement`, `isValidAriaValue`, `isValidAriaValueType`
+- Accessibility: `getAccname`, `isExposed`, `mayBeFocusable`
+- Schemas: `schemaToSpec`, `resolveNamespace`, `validateAriaVersion`. `schemaToSpec` merges the HTML specification with the extensions for a framework
 
-**Note**: Attribute value types are defined in `@markuplint/types`. The schemas here reference `@markuplint/types/types.schema.json`.
+The types of attribute values are defined in `@markuplint/types`. The schemas here refer to `@markuplint/types/types.schema.json`.
 
 ## Relationship to @markuplint/html-spec
 
-**@markuplint/html-spec** provides the canonical HTML element specification data:
+`@markuplint/html-spec` has the data of the HTML elements:
 
-- **Built output**: `index.json` (48K+ lines, consolidated specification data)
-- **Sources**: `src/spec-*.json` (individual element specifications)
-- **Build process**: `build.ts` → `generator/` scripts → enriched with W3C ARIA data and `@mdn/browser-compat-data`
+- Output: `index.json` (the data of all the elements)
+- Sources: `src/spec.*.jsonc` (the specification of each element)
+- Build: `build.ts` runs the scripts in `generator/`, which add the W3C ARIA data and `@mdn/browser-compat-data`
 
-**@markuplint/ml-spec** (this package) provides:
+`@markuplint/ml-spec` (this package) has:
 
-- **Type definitions** that `@markuplint/html-spec` uses to structure its data
-- **JSON schemas** that validate the specification format
-- **Algorithms** that process and compute values from the specification data
-- **Runtime utilities** that consume the consolidated specification data
+- the type definitions that `@markuplint/html-spec` uses for its data
+- the JSON schemas that validate the format of the data
+- the algorithms that compute values from the data
+- the functions that look up the data at run time
 
-This separation enables:
-
-- **Data updates** (`@markuplint/html-spec`) without affecting type definitions
-- **Algorithm improvements** (`@markuplint/ml-spec`) without regenerating data
-- **Framework extensions** that can reuse both type definitions and base HTML data
+Because the packages are separate, the data can be updated without changing the types, the algorithms can be improved without regenerating the data, and framework specs can reuse both.
 
 ### Install
 
-`markuplint` already bundles this package. If you need to install it explicitly:
+The `markuplint` package includes this package. To install it on its own:
 
 ```bash
 npm install @markuplint/ml-spec

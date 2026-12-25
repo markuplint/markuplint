@@ -19,31 +19,30 @@ export default function Home(): React.JSX.Element {
 							symbol: '🚨',
 							description: (
 								<>
-									Valid markup is the foundation of a reliable web. Markuplint checks your HTML
-									against the HTML Standard, WAI-ARIA, and other specifications — catching errors that
-									browsers silently ignore but assistive technologies and search engines may not.
+									Markuplint checks your HTML against the HTML Standard, WAI-ARIA, and other
+									specifications. Browsers silently ignore many errors in HTML, but assistive
+									technologies and search engines may not.
 								</>
 							),
 						},
 						{
-							title: 'On Your House Rules',
+							title: 'Your own coding rules',
 							symbol: '🛡',
 							description: (
 								<>
-									Enforce your project's coding standards beyond what specs require. Configure rules
-									for accessibility, security, performance, and naming conventions — making your
-									team's agreements machine-checkable.
+									Check your project's coding conventions as well as the specifications. Configure
+									rules for accessibility, security, performance, and naming, and Markuplint
+									automatically checks what your team has agreed on.
 								</>
 							),
 						},
 						{
-							title: 'For Designed Structures',
+							title: 'For design systems',
 							symbol: '📐',
 							description: (
 								<>
-									Validate that components are used correctly within your design system. Markuplint
-									checks attributes, properties, and parent-child relationships of elements — keeping
-									your component contracts intact.
+									Check that components are used the way your design system defines. Markuplint checks
+									the attributes, properties, and parent-child relationships of elements.
 								</>
 							),
 						},
@@ -52,9 +51,9 @@ export default function Home(): React.JSX.Element {
 							symbol: '🆔',
 							description: (
 								<>
-									Apply rules to specific elements using CSS Selectors, extended pseudo-classes, or
-									Regular Expressions. Fine-tune which rules apply where — enforce strict rules in one
-									section while relaxing them in another.
+									Apply rules to specific elements with CSS selectors, extended pseudo-classes, or
+									regular expressions. You can enforce strict rules in one section and relax them in
+									another.
 								</>
 							),
 						},
@@ -63,20 +62,20 @@ export default function Home(): React.JSX.Element {
 							symbol: '📝',
 							description: (
 								<>
-									Lint JSX (React), Vue, Svelte, Astro, Alpine.js, HTMX, Pug, PHP, Smarty, eRuby, EJS,
-									Mustache/Handlebars, Nunjucks, Liquid, Markdown, MDX, and Tagged Template Literals
-									(lit-html) — all through official parser plugins.
+									With the official parser plugins, you can lint JSX (React), Vue, Svelte, Astro,
+									Alpine.js, HTMX, Pug, PHP, Smarty, eRuby, EJS, Mustache/Handlebars, Nunjucks,
+									Liquid, Markdown, MDX, and tagged template literals (lit-html).
 								</>
 							),
 						},
 						{
-							title: 'VS Code Extension',
+							title: 'VS Code extension',
 							symbol: '🧩',
 							description: (
 								<>
-									Get real-time feedback as you type with the Markuplint Extension for Visual Studio
-									Code. No project setup required — install the extension, open an HTML file, and
-									start linting immediately.
+									See violations as you type with the Markuplint extension for Visual Studio Code.
+									Install the extension and open an HTML file to start linting. No project setup is
+									required.
 								</>
 							),
 						},

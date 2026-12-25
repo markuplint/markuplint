@@ -14,7 +14,7 @@ $ yarn add -D @markuplint/smarty-parser
 
 ## Usage
 
-Add `parser` option to your [configuration](https://markuplint.dev/configuration/#properties/parser).
+Add the `parser` option to your [configuration](https://markuplint.dev/configuration/#properties/parser).
 
 ```json
 {
@@ -26,7 +26,7 @@ Add `parser` option to your [configuration](https://markuplint.dev/configuration
 
 ## Code in a tag
 
-A block in the value of an attribute, quoted or not, makes the value dynamic. A block in the place of an attribute stands for attributes that the template does not show, as a spread attribute does (`{...props}` of JSX): the rules take the element as one that may have any attribute. Neither a comment of the template language nor a tag of a condition or a loop is an attribute. An attribute in a [branch of a condition](https://markuplint.dev/docs/guides/beyond-html#branches) is one that the element may not have.
+A block inside an attribute value, quoted or not, makes the value dynamic. A block in the place of an attribute stands for attributes that can't be determined from the template, like a spread attribute in JSX (`{...props}`), so the rules assume that the element may have any attribute. Comments in the template language and the tags of conditions and loops are not treated as attributes. An attribute inside a [branch of a condition](https://markuplint.dev/docs/guides/beyond-html#branches) is treated as one that the element might not have.
 
 <!-- prettier-ignore-start -->
 ```html

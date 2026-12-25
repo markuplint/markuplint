@@ -9,11 +9,10 @@
 	],
 	"rules": {
 		/**
-		 * No hard coding **ID**
+		 * No hard-coded **ID**
 		 *
-		 * The component that hard-coded ID cannot mount to an app duplicated
-		 * because the IDs must be unique in a document.
-		 * Recommend to specify dynamic IDs to avoid doing that.
+		 * IDs must be unique in a document, so a component with a hard-coded ID
+		 * cannot be mounted more than once. Generate the IDs dynamically instead.
 		 */
 		"vue/no-hard-code-id": {
 			"rules": {

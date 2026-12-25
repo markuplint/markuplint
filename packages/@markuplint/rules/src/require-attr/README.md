@@ -1,21 +1,21 @@
 ---
 id: require-attr
-description: Warns if specified attributes or required attribute on specs are not appeared on an element.
+description: Warns if an attribute required by your configuration or by the specification is missing from an element.
 ---
 
 # `require-attr`
 
-Warns if specified attributes or required attribute on specs are not appeared on an element.
+Warns if an attribute required by your configuration or by the specification is missing from an element.
 
-This rule refers to the [HTML Living Standard](https://html.spec.whatwg.org/). It has settings in [`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src).
+This rule is based on the [HTML Living Standard](https://html.spec.whatwg.org/). The required attributes are defined in [`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src).
 
-Some attributes are required only under certain conditions (for example, `<link rel="preload">` must carry an `as` attribute, but `<link rel="modulepreload">` may omit it). Those conditional rules live in the per-element spec files under [`@markuplint/html-spec/src/spec.<element>.jsonc`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src) — search for `"required":` to see which attributes carry a conditional selector and on which other attribute values they depend.
+Some attributes are required only under certain conditions. For example, `<link rel="preload">` must have an `as` attribute, but `<link rel="modulepreload">` may omit it. These conditions are defined for each element in [`@markuplint/html-spec/src/spec.<element>.jsonc`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src). Search for `"required":` to see which attributes are required under which conditions.
 
-Where one of several attributes is required (`"requiredEither":`, as `href`, `imagesrcset` or `import` of `<link>`), an attribute counts only where it may be specified: `imagesrcset` only on `<link rel="preload" as="image">` and `import` (an experimental proposal) only on a stylesheet link, so `<link rel="icon">` without `href` is reported as lacking `href`.
+When at least one of several attributes is required (`"requiredEither":`, such as `href`, `imagesrcset` or `import` of `<link>`), an attribute counts only where it may be specified. `imagesrcset` may be specified only on `<link rel="preload" as="image">`, and `import` (an experimental proposal) only on a stylesheet link. `<link rel="icon">` without `href` is therefore reported as missing `href`.
 
 The `<img>` element's `src` attribute is required by the [HTML Living Standard](https://html.spec.whatwg.org/).
 
-👎 Example of **incorrect** code for this rule
+❌ Examples of **incorrect** code for this rule
 
 ```html
 <img />
@@ -24,7 +24,7 @@ The `<img>` element's `src` attribute is required by the [HTML Living Standard](
 <img src="/path/to/image.png" />
 ```
 
-👍 Example of **correct** code for this rule
+✅ Examples of **correct** code for this rule
 
 ```html
 <img src="/path/to/image.png" />
@@ -35,7 +35,7 @@ The `<img>` element's `src` attribute is required by the [HTML Living Standard](
 
 :::note
 
-This rule doesn't evaluate the element that has the **spread attribute** (`{...props}` of JSX, `v-bind="obj"` and `:[key]` of Vue, `&attributes` of Pug, a block of a template language in the place of an attribute such as `<?= $attrs ?>`). In the below code, it doesn't evaluate whether the `img` element includes the `src` attribute. Because Markuplint can't know whether the spread attribute includes the `src` property.
+This rule doesn't check an element that has a **spread attribute**: `{...props}` in JSX, `v-bind="obj"` and `:[key]` in Vue, `&attributes` in Pug, or a template language block in place of an attribute (`<?= $attrs ?>`). In the code below, it doesn't check whether the `img` element has the `src` attribute, because Markuplint can't know whether the spread attribute includes the `src` property.
 
 ```jsx
 const Component = (props) => {
@@ -47,7 +47,7 @@ const Component = (props) => {
 
 ---
 
-## Configuration Example
+## Configuration example
 
 ```json class=config
 {
@@ -79,9 +79,9 @@ const Component = (props) => {
 }
 ```
 
-Since we ordinary want to configure required attributes for each element type, `require-attr` rule should be configured in the `nodeRules` option.
+You usually need different required attributes for each element type, so configure `require-attr` in the `nodeRules` option.
 
-Example configuration that `alt` attribute must be required on `<img>` element:
+The following example requires the `alt` attribute on `<img>` elements:
 
 ```json class=config
 {
@@ -101,9 +101,9 @@ Example configuration that `alt` attribute must be required on `<img>` element:
 
 ### `ignoreAttrs`
 
-You can use the `ignoreAttrs` option to exclude specific attributes from require-attribute checks. This is useful when you want to keep the rule enabled but ignore certain attributes that are handled by a framework or are intentionally omitted.
+Use the `ignoreAttrs` option to exclude specific attributes from the check without disabling the rule. This is useful for attributes that a framework handles or that you omit intentionally.
 
-Names are compared as the DOM compares them (see [Attribute name case](/docs/rules/no-unknown-attr#attribute-name-case)): `ALT` satisfies a required `alt` in the HTML syntax, and `"ignoreAttrs": ["viewbox"]` ignores a required `viewBox` of an `<svg>` there, but not in JSX, where an SVG element keeps the name as written. In JSX and Vue, a name in the option or in the rule value that has a capital letter is read as a prop of the framework and compared as written, so write the name of the specification in lower case (`alt`).
+Names are compared in the same way as in the DOM (see [Attribute name case](/docs/rules/no-unknown-attr#attribute-name-case)). In the HTML syntax, `ALT` satisfies a required `alt`, and `"ignoreAttrs": ["viewbox"]` ignores a required `viewBox` of an `<svg>`. In JSX, the same entry doesn't ignore it, because an SVG element keeps the name as written. In JSX and Vue, a name with a capital letter in the option or in the rule value is treated as a framework prop and must match exactly, so write attribute names from the specification in lower case (`alt`).
 
 ```json class=config
 {

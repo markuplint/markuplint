@@ -5,17 +5,19 @@ title: 'AST'
 
 # AST
 
-パーサプラグインと、**AST** トークンを読むカスタムルール向けです。DOM 層（`startOffset` / `endOffset` ゲッターなど）は変わっていません。
+パーサープラグインと、**AST**のトークンを使うカスタムルールに影響する変更です。DOM層（`MLElement`や、`MLToken`のゲッター`startOffset` / `endOffset`など）は変わっていません。
 
-| 変更                       | v4                                            | v5                                                                                                                                                                            |
-| -------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 開始位置                   | `startOffset`, `startLine`, `startCol`        | `offset`, `line`, `col`                                                                                                                                                       |
-| 終了位置                   | `endOffset`, `endLine`, `endCol`              | `offset` + `raw`、または `@markuplint/parser-utils/location`                                                                                                                  |
-| 自己閉じ                   | `selfClosingSolidus`                          | `tagCloseChar` が `/` で始まる                                                                                                                                                |
-| 条件                       | `conditionalType`                             | `blockBehavior?.type`                                                                                                                                                         |
-| パーサ型                   | `MLMarkupLanguageParser` / `Parse`            | `MLParser`                                                                                                                                                                    |
-| `getNamespace`             | `@markuplint/html-parser`                     | `@markuplint/parser-utils`（第 2 引数は親ノード）                                                                                                                             |
-| 親／対応ノード参照         | `parentNode` / `pairNode`（オブジェクト参照） | `parentNodeUuid` / `pairNodeUuid`（文字列）。`MLASTDocument.nodeList` と照合して解決                                                                                          |
-| 引用符なし属性値の終端文字 | `/` も終端文字だった                          | 空白と `>` のみが終端。`/` は値の一部として残る（[HTML LS — attribute value (unquoted) state](<https://momdo.github.io/html/parsing.html#attribute-value-(unquoted)-state>)） |
+| 変更                           | v4                                                       | v5                                                                                                                                                                    |
+| ------------------------------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 開始位置                       | `startOffset`、`startLine`、`startCol`                   | `offset`、`line`、`col`                                                                                                                                               |
+| 終了位置                       | `endOffset`、`endLine`、`endCol`                         | `offset`と`raw`から計算するか、`@markuplint/parser-utils/location`（`getEndLine`、`getEndCol`、`getEndPosition`）を使う                                               |
+| 自己閉じ                       | `selfClosingSolidus`                                     | `tagCloseChar`が`/`で始まる                                                                                                                                           |
+| 条件                           | `conditionalType`                                        | `blockBehavior?.type`（`MLASTBlockBehavior`）                                                                                                                         |
+| パーサーの型                   | `MLMarkupLanguageParser` / `Parse`                       | `MLParser`                                                                                                                                                            |
+| `getNamespace`                 | `@markuplint/html-parser`の`(tagName, parentNamespace?)` | `@markuplint/parser-utils`の`(currentNodeName, parentNode)`                                                                                                           |
+| 親ノード・対になるノードの参照 | `parentNode` / `pairNode`（オブジェクトの参照）          | `parentNodeUuid` / `pairNodeUuid`（文字列）。`MLASTDocument.nodeList`から検索する                                                                                     |
+| 引用符なしの属性値の終端       | `/`も終端になる                                          | 空白と`>`だけが終端になる。`/`は値の一部（[HTML LS: attribute value (unquoted) state](<https://momdo.github.io/html/parsing.html#attribute-value-(unquoted)-state>)） |
 
-`endOfUnquotedValueChars`（parser-utils の `attrTokenizer()` / `visitAttr()`）の既定値から `/` が外れました。既定値に依存する同梱パーサー — `html-parser`、`vue-parser`、`ejs-parser`、`astro-parser`、`mdx-parser`、`jsx-parser`、`svelte-parser` — では、引用符なし属性値中の `/` が値の途中で区切られず、値の一部として保持されるようになります（例: `<img src=path/to/file.png>` の値は最初の `/` で打ち切られなくなりました）。`pug-parser` は独自に `endOfUnquotedValueChars: []` を渡しており影響を受けません。`attrTokenizer()` / `visitAttr()` を直接呼び出し、`/` が値を終端することに依存していたカスタムパーサーやルールは、`endOfUnquotedValueChars` を明示的に渡す必要があります。
+`endOfUnquotedValueChars`（parser-utilsの`attrTokenizer()` / `visitAttr()`のオプション）のデフォルト値に、`/`が含まれなくなりました。デフォルト値を使う同梱のパーサー（`html-parser`、`vue-parser`、`ejs-parser`、`astro-parser`、`mdx-parser`、`jsx-parser`、`svelte-parser`）は、引用符なしの属性値の中の`/`を値の一部として扱います。たとえば`<img src=path/to/file.png>`の値は、最初の`/`で途切れなくなりました。
+
+`pug-parser`は独自に`endOfUnquotedValueChars: []`を渡しているため、影響を受けません。カスタムパーサーやカスタムルールで`attrTokenizer()` / `visitAttr()`を呼び出し、`/`が値の終端になることを前提にしている場合は、`endOfUnquotedValueChars`を明示的に渡してください。

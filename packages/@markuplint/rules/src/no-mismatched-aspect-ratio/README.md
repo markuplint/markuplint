@@ -9,25 +9,27 @@ Warns when the `width` and `height` attributes of an `<img>` or `<source>` (insi
 
 Incorrect `width`/`height` attributes can cause layout shifts (CLS) because the browser reserves space based on these values before the image loads. If they don't match the intrinsic aspect ratio, the layout will jump when the image finishes loading.
 
-## How It Works
+## How it works
 
 - `<img>` elements with `src`, `width`, and `height` attributes are checked.
 - `<source>` elements inside `<picture>` with `srcset`, `width`, and `height` attributes are also checked. The first URL from the `srcset` attribute is used for dimension lookup.
 - Remote URLs (`http://`, `https://`) and data URIs (`data:`) are skipped.
-- If the image file cannot be found or read, no violation is reported (silent skip).
-- Dynamic attribute values (e.g., Vue `:src="x"`, JSX `src={x}`) and elements with spread attributes (`{...props}` of JSX, `v-bind="obj"` and `:[key]` of Vue, `&attributes` of Pug, a block of a template language in the place of an attribute such as `<?= $attrs ?>`) are skipped. A literal written as code (`src={"a.png"}`) is evaluated as the value that the framework renders it to; a literal that the framework does not output (`null`, `false`) or renders in a way that is not known is skipped, as a dynamic value is.
-- Query strings (`?v=123`) and fragments (`#section`) in `src` are stripped when resolving the file path, but preserved in the cache key. This mirrors browser cache-busting behavior: the same file with different query strings is treated as a separate cache entry.
-- The comparison allows a ±0.5 pixel tolerance: `width`/`height` attributes are integers, so an image whose intrinsic ratio doesn't divide evenly can never have an exact integer match. The tolerance is computed via cross-multiplication (`|attrWidth * actualHeight - attrHeight * actualWidth| / actualWidth`) to avoid floating-point errors while still expressing the mismatch in pixel-equivalent units.
-- Image dimensions are cached in a temporary directory to avoid redundant file reads.
+- If the image file cannot be found or read, nothing is reported.
+- Dynamic attribute values (e.g., Vue `:src="x"`, JSX `src={x}`) are skipped.
+- An element with a spread attribute is skipped: `{...props}` in JSX, `v-bind="obj"` and `:[key]` in Vue, `&attributes` in Pug, or a template language block in place of an attribute such as `<?= $attrs ?>`.
+- A literal written as code (`src={"a.png"}`) is checked as the value that the framework renders. A literal that the framework doesn't output (`null`, `false`), or whose rendered value is unknown, is skipped like a dynamic value.
+- Query strings (`?v=123`) and fragments (`#section`) in `src` are removed when the file path is resolved, but they are part of the cache key. As with cache busting in browsers, the same file with a different query string has a separate cache entry.
+- The comparison allows a tolerance of ±0.5 pixels. `width` and `height` are integers, so they can't exactly match the ratio of an image whose size doesn't divide evenly. The difference is calculated by cross-multiplication (`|attrWidth * actualHeight - attrHeight * actualWidth| / actualWidth`), which avoids floating-point errors and gives a result in pixels.
+- Image dimensions are cached in a temporary directory, so the same file is not read every time.
 
 ## Options
 
 ### `documentRoot`
 
-**Type:** `string`
-**Default:** `process.cwd()`
+Type: `string`
+Default: `process.cwd()`
 
-Root directory for resolving absolute image paths (paths starting with `/`). Relative paths are resolved from the document's file location if available, otherwise from `documentRoot`.
+The root directory for resolving absolute image paths (paths starting with `/`). Relative paths are resolved from the location of the document file if it is available, and otherwise from `documentRoot`.
 
 ```json
 {

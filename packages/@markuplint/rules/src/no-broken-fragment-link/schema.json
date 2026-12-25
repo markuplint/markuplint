@@ -11,8 +11,8 @@
 				"fragmentRefersNameAttr": {
 					"type": "boolean",
 					"default": false,
-					"description": "The fragment refers to IDs but also the value of name attributes.",
-					"description:ja": "フラグメントの参照先をIDだけでなくname属性の値も含めます。"
+					"description": "Allows a fragment to refer to the value of a name attribute as well as an ID.",
+					"description:ja": "フラグメントの参照先として、IDだけでなくname属性の値も許可します。"
 				}
 			}
 		}

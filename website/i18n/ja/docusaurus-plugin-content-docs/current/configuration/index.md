@@ -2,16 +2,16 @@
 
 ## 何を設定すべきか
 
-[VS Code拡張](/docs/guides#the-quickest-way-vs-code-extension)で素のHTMLを使っている場合、**設定ファイルは不要です** — デフォルトで[推奨プリセット](/docs/guides/presets)が適用されます。
+[VS Code拡張](/docs/guides#the-quickest-way-vs-code-extension)で素のHTMLを使っている場合、**設定ファイルは不要です**。デフォルトで[推奨プリセット](/docs/guides/presets)が適用されます。
 
-設定ファイルが必要になるのは以下の場合です:
+設定ファイルが必要になるのは、次の場合です。
 
-- **フレームワークを使う**（React、Vue、Svelteなど） — [`parser`](/docs/configuration/properties#parser)と[`specs`](/docs/configuration/properties#specs)を設定
-- **別のプリセットを選ぶ** — [`extends`](/docs/configuration/properties#extends)を設定
-- **ルールをカスタマイズする** — [`rules`](/docs/configuration/properties#rules)プロパティでルールをオーバーライド
-- **特定の要素にルールを適用する** — [`nodeRules`](/docs/configuration/properties#noderules)や[`childNodeRules`](/docs/configuration/properties#childnoderules)を使用
+- フレームワーク（React、Vue、Svelteなど）を使う: [`parser`](/docs/configuration/properties#parser)と[`specs`](/docs/configuration/properties#specs)を設定
+- 別のプリセットを選ぶ: [`extends`](/docs/configuration/properties#extends)を設定
+- ルールをカスタマイズする: [`rules`](/docs/configuration/properties#rules)で上書き
+- 特定の要素にルールを適用する: [`nodeRules`](/docs/configuration/properties#noderules)か[`childNodeRules`](/docs/configuration/properties#childnoderules)を使用
 
-最小限の設定ファイルは以下のようになります:
+最小限の設定ファイルは次のとおりです。
 
 ```json class=config title=".markuplintrc"
 {
@@ -19,7 +19,7 @@
 }
 ```
 
-フレームワークプロジェクト（例: React）の場合:
+フレームワークを使うプロジェクト（例: React）では、次のようになります。
 
 ```json class=config title=".markuplintrc"
 {
@@ -33,39 +33,39 @@
 }
 ```
 
-実際の設定例は[ユースケース](/docs/configuration/usecases)、すべてのオプションは[プロパティリファレンス](/docs/configuration/properties)を参照してください。
+ほかの設定例は[ユースケース](/docs/configuration/usecases)、すべてのオプションは[プロパティリファレンス](/docs/configuration/properties)を参照してください。
 
 ## 設定ファイル
 
-Markuplintは対象ファイルのディレクトリから**上位に向かって再帰的に**設定ファイルを検索します。各ターゲットに最も近い設定ファイルが適用されます。`markuplint`フィールドを持たない`package.json`は設定ファイルではないため、検索はそれを越えて上位へ続きます。たとえば、モノレポのパッケージからリポジトリのルートまで検索します。
+Markuplintは、対象ファイルのディレクトリから上位のディレクトリへ順に設定ファイルを検索し、最も近いものを適用します。`markuplint`フィールドのない`package.json`は設定ファイルとみなされず、検索はさらに上位へ続きます。たとえば、モノレポのパッケージからリポジトリのルートまで検索します。
 
 <FileTree>
 
 - 📂 `A`
   - 📄 `.markuplintrc` # ①
   - 📂 `B`
-    - 📄 `index.html` # &lt;- ① `A/.markuplintrc` が適用される
+    - 📄 `index.html` # &lt;- ① `A/.markuplintrc`が適用される
     - 📂 `C`
-      - 📄 `index.html` # &lt;- ① `A/.markuplintrc` が適用される
+      - 📄 `index.html` # &lt;- ① `A/.markuplintrc`が適用される
       - 📂 `D`
         - 📄 `.markuplintrc` # ②
-        - 📄 `index.html` # &lt;- ② `A/B/C/D/.markuplintrc` が適用される
+        - 📄 `index.html` # &lt;- ② `A/B/C/D/.markuplintrc`が適用される
 
 </FileTree>
 
 :::note
 
-Markuplintは最も近いファイルを見つけると**検索を中止**します。[**ESLint**](https://eslint.org/docs/latest/user-guide/configuring/configuration-files#cascading-and-hierarchy)のデフォルトとは異なり、`{ "root": true }`が設定された場合と同じ動作です。
+Markuplintは最も近い設定ファイルを検出すると**検索を終了**します。上位ディレクトリの設定ファイルとはマージしません。[ESLint](https://eslint.org/docs/latest/use/configure/configuration-files#configuration-file-resolution)の`eslint.config.js`と同じ動作です。
 
-上位ディレクトリの設定ファイルを継承したい場合は`extends`フィールドを使用してください。
+上位ディレクトリの設定ファイルを継承するには、`extends`フィールドを使ってください。
 
 :::
 
 ### ファイル形式とファイル名
 
-以下のファイル名が優先順に認識されます:
+次のファイル名が認識されます。優先順位の高い順に並べています。
 
-- `markuplint`プロパティ（`package.json`内）
+- `package.json`の`markuplint`フィールド
 - `.markuplintrc.json`
 - `.markuplintrc.jsonc`
 - `.markuplintrc.yaml`
@@ -80,7 +80,7 @@ Markuplintは最も近いファイルを見つけると**検索を中止**しま
 - `markuplint.config.ts`
 - `markuplint.config.jsonc`
 
-`.markuplintrc`（拡張子なし）はJSON（コメント対応）とYAML形式をサポートしています。
+`.markuplintrc`（拡張子なし）は、JSON（コメント可）とYAMLに対応しています。
 
 #### JSON
 
@@ -119,6 +119,6 @@ export default config;
 
 ## 次のステップ
 
-- **[プロパティ](/docs/configuration/properties)** — すべての設定プロパティのリファレンス
-- **[ユースケース](/docs/configuration/usecases)** — 実際の設定例
-- **[プリセットを使う](/docs/guides/presets)** — プロジェクトに合ったプリセットを選ぶ
+- [プロパティ](/docs/configuration/properties): すべての設定プロパティのリファレンス
+- [ユースケース](/docs/configuration/usecases): 設定例
+- [プリセットを使う](/docs/guides/presets): プロジェクトに合ったプリセットの選び方

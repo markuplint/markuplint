@@ -1,11 +1,11 @@
 ---
 sidebar_position: 6
-title: 'Rule Fix Function'
+title: 'Rule fix function'
 ---
 
 # Rule fix function
 
-v4 had `RuleSeed.fix()` and a `--fix` flag; **no bundled rule implemented it**, so `--fix` did nothing for built-in rules. v5 uses a per-violation `fix` callback on `report()`. Rules without `fix` are unchanged.
+v4 had `RuleSeed.fix()` and a `--fix` flag, but no built-in rule implemented `fix()`, so `--fix` did nothing for built-in rules. In v5, you pass a `fix` callback to `report()` for each violation. Rules without `fix` need no change.
 
 ```ts
 context.report({
@@ -15,14 +15,12 @@ context.report({
 });
 ```
 
-The callback runs only when `fix=true` is passed to verification (CLI `--fix`).
+The callback is called only when `fix=true` is passed to the verification (`--fix` in the CLI).
 
-`IRuleFixer`: `replaceText`, `replaceRange`, `insertBefore`, `insertAfter`, `remove`, `removeRange`. Token shape is `{ startOffset, raw }`. Return an array of `TextEdit` for atomic multi-edits (overlap skips the whole group).
+`IRuleFixer` has the methods `replaceText`, `replaceRange`, `insertBefore`, `insertAfter`, `remove` and `removeRange`. A token is an object `{ startOffset, raw }`. To apply several edits as a unit, return an array of `TextEdit`. If any of them overlaps another fix, the whole group is skipped.
 
-Helpers in `@markuplint/rules`: `removeAttr`, `removeAttrValue`.
+If fixes overlap, Markuplint skips the overlapping ones and applies the rest. It then parses the result again and repeats, up to 10 passes.
 
-Overlapping fixes: apply a pass, skip overlaps, re-parse, repeat (cap 10).
+These built-in rules have a `fix` in v5: `case-sensitive-tag-name`, `case-sensitive-attr-name`, `attr-value-quotes`, `no-boolean-attr-value`, `no-default-value`, `no-duplicate-attr`, `no-ineffective-attr`, `no-orphaned-end-tag`, `no-consecutive-br`, `attr-order`, `head-element-order`.
 
-Built-in rules with `fix` in v5: `case-sensitive-tag-name`, `case-sensitive-attr-name`, `attr-value-quotes`, `no-boolean-attr-value`, `no-default-value`, `no-duplicate-attr`, `no-ineffective-attr`, `no-orphaned-end-tag`, `no-consecutive-br`, `attr-order`, `head-element-order`.
-
-Types: `IRuleFixer`, `TextEdit`, `FixToken` from `@markuplint/ml-config`.
+The types `IRuleFixer`, `TextEdit` and `FixToken` are exported from `@markuplint/ml-config`.

@@ -1,14 +1,14 @@
 # 一貫した画像ファイル名
 
-img要素とsource要素のファイル名を一致させたい場合。
+img要素とsource要素のファイル名をそろえるための設定です。
 
 ## ルール
 
-次のようなルールを定義したとする。
+次のようなルールを定義したとします。
 
 - img要素のファイル名をベースとする
 - ベースとなるファイル名に`@`で解像度を付加したファイル名をsource要素のファイル名に設定する
-- ファイル名が`logo.png`の場合、`@2x`のプレフィックスを付加して`logo@2x.png`としてsource要素に設定する
+- img要素のファイル名が`logo.png`の場合、source要素には`logo@2x.png`のような名前を設定する
 - `logo-2x.png`などの形式は認めない
 
 ```html
@@ -17,10 +17,10 @@ img要素とsource要素のファイル名を一致させたい場合。
   <source srcset="logo@3x.png 3x" />
   <source srcset="logo@2x.png 2x" />
 
-  <!-- ❌ 間違ったファイル名: 型式違い -->
+  <!-- ❌ 間違ったファイル名: 形式が違う -->
   <source srcset="logo-3x.png 3x" />
 
-  <!-- ❌ 間違ったファイル名: 異なる名前 -->
+  <!-- ❌ 間違ったファイル名: 名前が違う -->
   <source srcset="symbol@2x.png 2x" />
 
   <!-- ベースとなるファイル名 -->
@@ -44,9 +44,9 @@ img要素とsource要素のファイル名を一致させたい場合。
         "nodeName": "img",
         "attrName": "src",
         "attrValue":
-          // img要素からファイル名と拡張子をキャプチャつつ
+          // img要素からファイル名と拡張子をキャプチャします
           "/^(?<FileName>.+)\\.(?<Exp>png|jpg|webp|gif)$/",
-        // コンビネータと併用して、前方の兄弟のsource要素を選択します
+        // 結合子と組み合わせて、前方にある兄弟のsource要素を選択します
         "combination": {
           "combinator": ":has(~)",
           "nodeName": "source"

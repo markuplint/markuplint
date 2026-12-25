@@ -38,10 +38,10 @@
 		},
 
 		/**
-		 * No omit **end-tag**
+		 * No omitted **end tag**
 		 *
-		 * Recommend to write an end-tag always because it is too difficult
-		 * for a human decide an element is end-tag omittable.
+		 * Always write end tags, because it is hard for people to remember which
+		 * elements can omit them.
 		 */
 		"static-html/end-tag": {
 			"specConformance": "non-normative",
