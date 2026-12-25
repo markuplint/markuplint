@@ -1,13 +1,14 @@
-import type { ParseJsx } from './native-parser.js';
+import type { ParseJsx } from '@markuplint/js-native';
 
+import { NativeCodeError } from '@markuplint/js-native';
 import { nodeListToDebugMaps } from '@markuplint/parser-utils';
 import { describe, expect, test } from 'vitest';
 
-import { NativeJSXParser } from './native-parser.js';
+import { JSXParser } from './parser.js';
 
 const SOURCE = '<A b c="d" e={f} g=<h/> {...i}/* j */>&lt;k{l.map(m => <n:o/>)}{...p}{`q\\n${r}`}</A>/**/';
 
-/** What the addon gives for the source: the test of `crates/markuplint-js-bindings/src/wire.rs` has the same numbers. */
+/** What the native code gives for the source: the test of `crates/markuplint-js-bindings/src/wire.rs` has the same numbers. */
 const NUMBERS: readonly (readonly number[])[] = [
 	// the comment in the start tag
 	[1, 30, 37],
@@ -44,8 +45,8 @@ const NUMBERS: readonly (readonly number[])[] = [
 ];
 const TEXT = 'Ahn:o\n';
 
-const parserOf = (parseJsx: ParseJsx) => new NativeJSXParser(parseJsx);
-const parse = (options?: Parameters<NativeJSXParser['parse']>[1]) =>
+const parserOf = (parseJsx: ParseJsx) => new JSXParser(parseJsx);
+const parse = (options?: Parameters<JSXParser['parse']>[1]) =>
 	parserOf((_, elementTypeOf) => {
 		elementTypeOf('A');
 		return { numbers: new Uint32Array(NUMBERS.flat()), text: TEXT };
@@ -153,14 +154,18 @@ describe('the nodes that are made of the numbers', () => {
 		expect(parse({ depth: 2 }).nodeList.map(node => node.depth)).toStrictEqual([2, 2, 2, 3, 3, 4, 3, 3, 2, 2]);
 	});
 
-	test('are not made of an addon of another release', () => {
+	test('are not made of native code of another release, which is no error of the source', () => {
 		const parser = parserOf(() => ({ numbers: new Uint32Array([0, 6, 0, 1, 0, 0]), text: '' }));
-		expect(() => parser.parse('a')).toThrow('The addon gave a node of the kind 6: it is of another release');
+		expect(() => parser.parse('a')).toThrow(
+			new NativeCodeError(
+				'The native code gave a node of the kind 6: it is of another release than @markuplint/jsx-parser',
+			),
+		);
 	});
 });
 
 describe('the parser', () => {
-	test('gives the syntax error of the addon at its place', () => {
+	test('gives the syntax error of the native code at its place', () => {
 		const parser = parserOf(() => ({ message: 'a', offset: 4 }));
 		expect(() => parser.parse('b\r\nc<')).toThrow(
 			expect.objectContaining({ name: 'ParserError', message: 'a', line: 2, col: 2 }),
@@ -184,12 +189,12 @@ describe('the parser', () => {
 		expect(names).toStrictEqual(['', 'a', 'b-c', 'D', 'e']);
 	});
 
-	test('gives what `authoredElementName` throws, though the addon does not', () => {
+	test('gives what `authoredElementName` throws, though the native code does not', () => {
 		const parser = parserOf((_, elementTypeOf) => {
 			try {
 				elementTypeOf('a');
 			} catch {
-				throw new Error('what the addon says');
+				throw new Error('what the native code says');
 			}
 			return { numbers: new Uint32Array([0]), text: '' };
 		});

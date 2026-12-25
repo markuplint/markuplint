@@ -8,12 +8,15 @@
  * What counts is decided per public package, against the newest stable `v<major>.x.y` tag the
  * branch contains:
  *
- * - A file that `npm pack` ships (not matched by the package's `.npmignore`), or a build input
- *   under `src/`, other than Markdown, specs and test data. Documentation, tests and the files a
- *   package leaves out of its tarball change nothing users install.
+ * - A file that `npm pack` ships (by the `files` of the package or else its `.npmignore`), or a build
+ *   input under `src/`, other than Markdown, specs and test data. Documentation, tests and the files
+ *   a package leaves out of its tarball change nothing users install.
  * - In `package.json`, the fields that change what a consumer resolves or loads
  *   (`PACKAGE_FIELDS`). `version` and `devDependencies` are left out.
  * - `yarn.lock` is not a package file: consumers resolve their own dependencies.
+ * - What the native code of `@markuplint/js-native` is compiled from, in `crates/`, where the lock file does count: what
+ *   it names is in the binary. It counts for that package once the branch has it. A crate that is not linked in yet
+ *   counts too, as nothing here says which ones are.
  *
  * The baseline is the highest version, not the nearest tag: `git describe` (and `lerna changed`,
  * which adds `--first-parent`) picks the nearest, and on `dev` the release tag is reachable only
@@ -35,6 +38,9 @@ export const PACKAGE_FIELDS = [
 	'peerDependenciesMeta',
 	'optionalDependencies',
 	'engines',
+	'os',
+	'cpu',
+	'libc',
 	'bin',
 	'exports',
 	'main',
@@ -69,7 +75,10 @@ export interface Git {
 
 export interface PackageChange {
 	readonly name: string;
-	/** Changed files, relative to the package, and `package.json#<field>[.<key>]` entries. */
+	/**
+	 * Changed files, relative to the package (those of `crates/` to the repository), and `package.json#<field>[.<key>]`
+	 * entries.
+	 */
 	readonly changes: readonly string[];
 }
 
@@ -125,6 +134,13 @@ interface IgnoreRule {
 	readonly pattern: RegExp;
 }
 
+/** What each wildcard of a pattern stands for in a regular expression. */
+const WILDCARDS = new Map([
+	['**/', '(?:.*/)?'],
+	['**', '.*'],
+	['*', '[^/]*'],
+]);
+
 /**
  * Compiles `.npmignore` lines with the `.gitignore` semantics npm applies: a pattern without an
  * inner slash matches a name at any depth, a trailing slash matches a directory only, the last
@@ -147,14 +163,9 @@ export function npmIgnore(source: string): (path: string) => boolean {
 		const anchored = body.includes('/');
 		body = body.replace(/^\/+/, '');
 		const glob = body
-			.split('**')
-			.map(part =>
-				part
-					.split('*')
-					.map(piece => piece.replaceAll(/[.+^${}()|[\]\\?]/g, '\\$&'))
-					.join('[^/]*'),
-			)
-			.join('.*');
+			.split(/(\*\*\/|\*{1,2})/)
+			.map(piece => WILDCARDS.get(piece) ?? piece.replaceAll(/[.+^${}()|[\]\\?]/g, '\\$&'))
+			.join('');
 		const tail = directoryOnly ? '/.*' : '(?:/.*)?';
 		rules.push({ negate, pattern: new RegExp(`${anchored ? '^' : '(?:^|/)'}${glob}${tail}$`) });
 	}
@@ -169,7 +180,25 @@ export function npmIgnore(source: string): (path: string) => boolean {
 	};
 }
 
+/**
+ * Compiles `package.json#files` as npm reads it: like the lines of an `.npmignore`, but a pattern puts files in the
+ * tarball, from the root of the package, and one with a `!` keeps them out. One that is the name of a file is the last
+ * word on it, wherever it is written.
+ *
+ * @param patterns - The value of `files`
+ * @param isFile - Tells whether a path relative to the package is a file
+ * @returns A predicate that tells whether a path relative to the package is in the tarball
+ */
+export function npmFiles(patterns: readonly string[], isFile: (path: string) => boolean): (path: string) => boolean {
+	const lines = patterns.map(pattern => (pattern.startsWith('!') ? pattern : pattern.replace(/^(?:\.?\/)?/, '/')));
+	const names = lines.filter(line => isFile(line.replace(/^!?\/?/, '')));
+	return npmIgnore([...lines.filter(line => !names.includes(line)), ...names].join('\n'));
+}
+
 const NOT_SHIPPED_CONTENT = [/\.md$/i, /\.spec\.[cm]?[jt]sx?$/, /(?:^|\/)(?:__snapshots__|__mocks__|fixtures?|test)\//];
+
+const isNotCompiled = (path: string) =>
+	!/(?:^|\/)(?:src\/.+\.rs|build\.rs|Cargo\.(?:toml|lock)|\.cargo\/config\.toml)$/.test(path);
 
 interface PublicPackage {
 	readonly root: string;
@@ -178,17 +207,29 @@ interface PublicPackage {
 }
 
 function publicPackages(git: Git, rev: string): readonly PublicPackage[] {
-	return git
-		.listFiles(rev, 'packages')
+	const paths = git.listFiles(rev, 'packages');
+	return paths
 		.filter(file => /^packages\/(?:@[^/]+\/)?[^/]+\/package\.json$/.test(file))
 		.flatMap(file => {
-			const manifest = JSON.parse(git.show(rev, file) ?? '{}') as { name?: string; private?: boolean };
-			if (manifest.private === true || !manifest.name) {
+			const { name, ...manifest } = JSON.parse(git.show(rev, file) ?? '{}') as {
+				name?: string;
+				private?: boolean;
+				files?: readonly string[];
+			};
+			if (manifest.private === true || !name) {
 				return [];
 			}
 			const root = file.slice(0, -'/package.json'.length);
-			return [{ root, name: manifest.name, ignored: npmIgnore(git.show(rev, `${root}/.npmignore`) ?? '') }];
-		});
+			if (manifest.files) {
+				// npm does not look at the `.npmignore` then
+				const isListed = npmFiles(manifest.files, path => paths.includes(`${root}/${path}`));
+				return [{ root, name, ignored: (path: string) => !isListed(path) }];
+			}
+			return [{ root, name, ignored: npmIgnore(git.show(rev, `${root}/.npmignore`) ?? '') }];
+		})
+		.flatMap(pkg =>
+			pkg.name === '@markuplint/js-native' ? [pkg, { ...pkg, root: 'crates', ignored: isNotCompiled }] : [pkg],
+		);
 }
 
 /**
@@ -228,7 +269,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 function countedChanges(git: Git, packages: readonly PublicPackage[], from: string, to: string): Set<string> {
 	const keys = new Set<string>();
-	for (const file of git.diffNames(from, to, 'packages')) {
+	for (const file of ['packages', 'crates'].flatMap(path => git.diffNames(from, to, path))) {
 		const pkg = packages.find(({ root }) => file.startsWith(`${root}/`));
 		if (!pkg) {
 			continue;
@@ -284,7 +325,8 @@ export function checkLine(
 	for (const key of [...cumulative].toSorted()) {
 		const pkg = packages.find(({ root }) => key.startsWith(`${root}/`));
 		if (pkg) {
-			byPackage.set(pkg.name, [...(byPackage.get(pkg.name) ?? []), key.slice(pkg.root.length + 1)]);
+			const change = pkg.root === 'crates' ? key : key.slice(pkg.root.length + 1);
+			byPackage.set(pkg.name, [...(byPackage.get(pkg.name) ?? []), change]);
 		}
 	}
 

@@ -1,5 +1,5 @@
-# The image is built in two stages: what `build` installs, caches and removes stays out of the final
-# one, which takes `/markuplint` from it.
+# The image is built in two stages: what `build` installs, caches and removes, the Rust toolchain
+# among it, stays out of the final one, which takes `/markuplint` from it.
 FROM node:26 AS build
 
 # The `node` image ships no Yarn from Node.js 26 on (https://github.com/nodejs/docker-node/pull/2422)
@@ -13,6 +13,14 @@ ARG COREPACK_VERSION=0.37.0
 RUN npm install --global corepack@${COREPACK_VERSION} \
     && corepack enable
 
+# For the native code of `@markuplint/js-native`, which `yarn run build` does not build. The linker
+# comes with the `node` image.
+COPY --from=rust:1 /usr/local/rustup /usr/local/rustup
+COPY --from=rust:1 /usr/local/cargo /usr/local/cargo
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:$PATH
+
 COPY . /markuplint
 
 WORKDIR /markuplint
@@ -21,9 +29,10 @@ WORKDIR /markuplint
 # without `.git` has nothing to set them on.
 RUN HUSKY=0 yarn install --immutable
 RUN yarn run build
-# The Rust sources, most of them of another repository. Nothing that the image runs is built from
-# them, and `.dockerignore` lists no tracked file (`dockerignore.spec.ts`).
-RUN rm -rf crates
+# The Rust sources are of no use after that, and `.dockerignore` lists no tracked file
+# (`dockerignore.spec.ts`).
+RUN yarn build:js-native \
+    && rm -rf crates
 
 FROM node:26
 

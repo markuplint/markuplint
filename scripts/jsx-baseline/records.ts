@@ -3,7 +3,7 @@
  *
  * The specs hold an implementation to them, and `yarn jsx-baseline compare` sorts what an implementation gives now
  * against them; both make them from this one list. `crates/markuplint-jsx-parser/tests/records.rs` reads those of the
- * parser as well, and `scripts/rust-jsx/differences.rust.ts` all of them.
+ * parser as well.
  *
  * @module
  */

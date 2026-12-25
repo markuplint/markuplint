@@ -167,6 +167,8 @@ describe('a spec that names a file that the plan takes as unread', () => {
 				spec !== 'scripts/spec-citations/index-check.spec.ts' &&
 				// Reads `nightly.yml` for the step that writes the pnpm overrides of the sandboxes: `ROOT_INPUTS` in `classify.ts`.
 				spec !== 'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts' &&
+				// Reads the workflows that build and publish the native code: `ROOT_INPUTS` in `classify.ts`.
+				spec !== 'scripts/js-native/packages.spec.ts' &&
 				// Reads every workflow for how it judges the results of its jobs: `ROOT_INPUTS` in `classify.ts`.
 				spec !== 'packages/@markuplint/test-tools/src/workflow-job-results.spec.ts' &&
 				// Reads every workflow for how it starts Vitest: `ROOT_INPUTS` in `classify.ts`.

@@ -28,11 +28,19 @@
 		"clean": "tsc --build --clean tsconfig.build.json"
 	},
 	"dependencies": {
-		"@markuplint/html-parser": "5.11.0",
+		"@markuplint/js-native": "5.11.0",
 		"@markuplint/ml-ast": "5.10.0",
-		"@markuplint/parser-utils": "5.11.0",
-		"@markuplint/shared": "5.9.0",
-		"@typescript-eslint/types": "8.76.0",
-		"@typescript-eslint/typescript-estree": "8.76.0"
+		"@markuplint/parser-utils": "5.11.0"
+	},
+	"devDependencies": {
+		"@markuplint/js-native-wasm32": "5.11.0"
+	},
+	"peerDependencies": {
+		"@markuplint/js-native-wasm32": "^5.11.0"
+	},
+	"peerDependenciesMeta": {
+		"@markuplint/js-native-wasm32": {
+			"optional": true
+		}
 	}
 }

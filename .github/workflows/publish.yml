@@ -12,10 +12,21 @@ concurrency:
 
 permissions:
     contents: read
-    id-token: write
 
 jobs:
+    # Builds the native code for every platform, and lets the publication start only when it works on all of them: a
+    # version that is on the registry cannot be published again.
+    js-native:
+        if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
+        uses: ./.github/workflows/js-native.yml
+
     publish:
+        needs: js-native
+        # `id-token` is for this job alone: the jobs that build the native code run the build scripts of other people's
+        # crates
+        permissions:
+            contents: read
+            id-token: write
         # A run started by hand publishes whatever the branch's package.json
         # versions say that the registry lacks: only `main` (stable) is allowed.
         if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
@@ -40,6 +51,17 @@ jobs:
 
             - name: Build
               run: yarn build
+
+            # Not into the checkout: a package or a script that came with it would be published, or run, with the token of
+            # this job. The next step takes the files that belong to the packages, and fails when there is another one
+            - name: Take the native code
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: js-native-*
+                  path: ${{ runner.temp }}/js-native
+
+            - name: Put it into the packages
+              run: yarn build:js-native --from "$RUNNER_TEMP/js-native"
 
             - name: Determine dist-tag
               id: dist-tag

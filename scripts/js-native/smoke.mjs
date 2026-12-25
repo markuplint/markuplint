@@ -1,0 +1,174 @@
+/**
+ * Says whether `@markuplint/js-native` works where it is installed: `node smoke.mjs <directory> [--wasm]`, for the
+ * directory that has it in its `node_modules`. With `--wasm`, that has to be the module of WebAssembly.
+ *
+ * The specs of the package say what it does. This is for the platforms that they do not run on, so it is one file that
+ * needs nothing but Node.js.
+ */
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
+import { Worker } from 'node:worker_threads';
+
+const [directory = '.', option] = process.argv.slice(2);
+const isWasm = option === '--wasm';
+const entry = createRequire(path.resolve(directory, 'package.json')).resolve('@markuplint/js-native');
+const { parseJsx } = createRequire(import.meta.url)(entry);
+
+/** The same source and the same numbers as in `crates/markuplint-js-bindings/src/wire.rs`. */
+const SOURCE = '<A b c="d" e={f} g=<h/> {...i}/* j */>&lt;k{l.map(m => <n:o/>)}{...p}{`q\\n${r}`}</A>/**/';
+const NUMBERS = [
+	[1, 30, 37],
+	[0, 0, 38, 0, 0, 0, 1, 2, 0, 0, 9, 1, 5],
+	[1, 3, 4, 3, 4],
+	[2, 5, 10, 5, 6, 7, 10],
+	[3, 11, 16, 11, 12, 13, 16],
+	[4, 17, 23, 17, 18, 19, 23],
+	[0, 24, 30],
+	[0, 19, 23, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0],
+	[3, 30, 37, 0, 0],
+	[2, 38, 43, 1, 1, 1, 38, 42, 60],
+	[4, 43, 63, 1, 1, 1, 0, 2, 0],
+	[0, 55, 61, 5, 2, 2, 5, 0, 0, 0, 0, 0, 0],
+	[5, 63, 69, 1, 1],
+	[4, 69, 80, 1, 1, 0, 0, 0, 1, 3, 1, 71, 72, 2, 72, 74, 5, 6, 0],
+	[1, 80, 84, 0, 0, 1],
+	[3, 84, 88, 0, 0],
+];
+
+const read = (source, elementTypeOf = () => 0) => parseJsx(source, elementTypeOf);
+
+/** The memories of the instances of the module of WebAssembly, of which there are none for the native code. */
+const memories = [];
+const { Instance } = WebAssembly;
+WebAssembly.Instance = class extends Instance {
+	constructor(...given) {
+		super(...given);
+		memories.push(this.exports.memory);
+	}
+};
+
+/** How many threads the process has. Linux alone tells it without another program. */
+const countThreads = () => (process.platform === 'linux' ? readdirSync('/proc/self/task').length : 0);
+
+/** Waits, as Linux still counts a thread for a moment after it has ended. */
+const assertNoMoreThreads = async before => {
+	for (let tries = 0; countThreads() > before; tries++) {
+		assert.ok(tries < 500, `There were ${before} threads, and now there are ${countThreads()}`);
+		await setTimeout(10);
+	}
+};
+
+const component = name => (name === 'A' ? 2 : 0);
+assert.deepEqual(read(SOURCE, component), { numbers: new Uint32Array(NUMBERS.flat()), text: 'Ahn:o\n' });
+
+const isLoaded = file => Object.keys(createRequire(import.meta.url).cache).some(key => key.endsWith(file));
+assert.equal(isLoaded('.node'), !isWasm);
+
+const { message, offset } = read('"\u{1F600}"; <a');
+assert.equal(typeof message, 'string');
+assert.equal(offset, 8);
+
+assert.deepEqual(read(''), { numbers: new Uint32Array([0]), text: '' });
+
+// Half of a surrogate pair, and texts that take more than one piece to read
+assert.equal(read('<script>\uD83D</script>').text, 'script\uD83D');
+const long = `<a>${'\u{1F600}'.repeat(10_000)}</a>`;
+assert.equal(read(long).numbers.length, read('<a>b</a>').numbers.length);
+const script = `<script>${'\u{1F600}'.repeat(10_000)}</script>`;
+assert.equal(read(script).text, `script${'\u{1F600}'.repeat(10_000)}`);
+
+const thrown = new RangeError('a');
+assert.throws(
+	() =>
+		read('<a/>', () => {
+			throw thrown;
+		}),
+	error => error === thrown,
+);
+
+// While one source is parsed, another
+const inner = [];
+const outer = read('<a><b/></a>', name => {
+	inner.push(read(`<${name}/>`));
+	return 0;
+});
+assert.deepEqual(outer, read('<a><b/></a>'));
+assert.deepEqual(inner, [read('<a/>'), read('<b/>')]);
+
+// Whatever a call has made for itself, the next one uses again. The first calls are not measured, as the memory still grows
+// a little until its free parts fit
+const repeated = `<script>${'a'.repeat(100_000)}</script>`;
+const measure = calls => {
+	for (let count = 0; count < calls; count++) {
+		read(repeated);
+	}
+	return memories.reduce((sum, { buffer }) => sum + buffer.byteLength, 0);
+};
+const memory = measure(100);
+assert.equal(memory > 0, isWasm);
+const threads = countThreads();
+assert.equal(measure(100), memory);
+await assertNoMoreThreads(threads);
+// Each has more than 64 MB, and what follows makes a hundred of them: they are not to stay
+WebAssembly.Instance = Instance;
+memories.length = 0;
+
+// The native code reads it in a thread with a stack of its own. That of WebAssembly is the one of JavaScript.
+const nested = depth => '<a>'.repeat(depth) + '</a>'.repeat(depth);
+if (isWasm) {
+	assert.ok('numbers' in read(nested(200)));
+	// By its message, as an instance that gets no memory is a `RangeError` too
+	const overflow = /^RangeError: Maximum call stack size exceeded/;
+	// Many times: if an instance were used again after it threw, each time would leave it less of its stack
+	const tooDeep = nested(100_000);
+	for (let count = 0; count < 100; count++) {
+		assert.throws(() => read(tooDeep), overflow);
+	}
+	// The module has a second stack, in its memory, which is not to end before that of JavaScript (`build.rs`)
+	for (const [open, close] of [
+		['<a>{() => { return ', '; }}</a>'],
+		['f(', ')'],
+		['[', ']'],
+		['a ? b : ', ''],
+	]) {
+		assert.throws(() => read(`${open.repeat(100_000)}<a/>${close.repeat(100_000)}`), overflow);
+	}
+	assert.deepEqual(read(SOURCE, component), { numbers: new Uint32Array(NUMBERS.flat()), text: 'Ahn:o\n' });
+} else {
+	assert.ok('numbers' in read(nested(20_000)));
+}
+
+const WORKER = `
+	const { parentPort, workerData: { entry, end } } = require('node:worker_threads');
+	const { parseJsx } = require(entry);
+	parentPort.postMessage(parseJsx('<a><b/></a>', () => 0).numbers.length);
+	if (end === 'exit') process.exit(0);
+	if (end === 'callback') parseJsx('<a/>', () => process.exit(0));
+	if (end === 'terminate') setInterval(() => {}, 1000);
+`;
+for (const end of ['its code', 'exit', 'callback', 'terminate']) {
+	const workers = Array.from({ length: 4 }, () => new Worker(WORKER, { eval: true, workerData: { entry, end } }));
+	const codes = await Promise.all(
+		workers.map(async worker => {
+			const exit = once(worker, 'exit');
+			const [length] = await once(worker, 'message');
+			assert.equal(length, outer.numbers.length);
+			if (end === 'terminate') {
+				await worker.terminate();
+			}
+			const [code] = await exit;
+			return code;
+		}),
+	);
+	assert.deepEqual(codes, workers.fill(end === 'terminate' ? 1 : 0));
+	// Nothing that a worker has started is left
+	await assertNoMoreThreads(threads);
+}
+
+process.stdout.write(
+	`${process.platform} ${process.arch}, Node.js ${process.versions.node}: ${isWasm ? 'WebAssembly' : 'native code'} works\n`,
+);

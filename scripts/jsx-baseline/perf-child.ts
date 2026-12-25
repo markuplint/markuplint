@@ -8,7 +8,7 @@
  * What each scenario measures, and why it is what it is:
  *
  * - `start-parser` and `start-pretenders`: from nothing to the first result, for one small file. It is what a run on
- *   one file and the start of an editor pay, and the most of it is the loading of TypeScript.
+ *   one file and the start of an editor pay, and the most of it is the loading of modules.
  * - `parse`: the parser alone on sources of three sizes, and the heap that a tree keeps for each of its nodes.
  * - `lint`: the engine over many generated files with the recommended rules, where the parser is one part of many: how
  *   much a faster parser can change for a user is bounded by this figure and not by the one before.

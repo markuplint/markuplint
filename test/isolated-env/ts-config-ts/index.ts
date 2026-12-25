@@ -25,3 +25,18 @@ void test('ts-config-ts', async () => {
 	assert.equal(violations[0]?.raw, '<div>');
 	assert.equal(violations[0]?.message, 'The "div" element is not allowed in the "span" element in this context');
 });
+
+void test('JSX, whose parser has native code for the platform', async () => {
+	const engine = await MLEngine.fromCode('const a = <span><div>{b}</div></span>;', {
+		name: 'a.jsx',
+		locale: 'en',
+		// The rules are those of `markuplint.config.ts`
+		config: { parser: { '\\.jsx$': '@markuplint/jsx-parser' } },
+	});
+	const result = await engine.exec();
+
+	assert.deepEqual(
+		result?.violations.map(({ ruleId, line, col, raw }) => ({ ruleId, line, col, raw })),
+		[{ ruleId: 'permitted-contents', line: 1, col: 17, raw: '<div>' }],
+	);
+});

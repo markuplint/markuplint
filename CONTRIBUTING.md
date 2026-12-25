@@ -42,6 +42,7 @@ You may use AI tools. You are responsible for the change all the same: you must 
 You need:
 
 - Node.js v24 or later (the exact version is pinned in `.mise.toml`; install [mise](https://mise.jdx.dev/) and run `mise install` to match it)
+- Rust, the current stable version (install [rustup](https://rustup.rs/)): the JSX parser is written in it, and the tests run what you have built
 - Yarn 4.x (pinned in both `.mise.toml` and `package.json#packageManager` — bump them together; CI derives the sandbox Yarn version from the latter)
 
 After cloning this repository, you can also run the markuplint that it builds in Docker, without installing them: the [Dockerfile](https://github.com/markuplint/markuplint/blob/dev/Dockerfile) builds the CLI as an image.
@@ -49,8 +50,8 @@ After cloning this repository, you can also run the markuplint that it builds in
 When you wrote code then:
 
 - Format and lint code through `yarn lint`.
-- Check to build successfully through `yarn build`.
-- Test your code through `yarn test` (this also runs TypeScript type-checking on spec files). A pull request runs Linux and Node.js 26 only; macOS, Windows, Node.js 24, Bun, Deno, the package-manager sandboxes and the Docker image build are tested by `.github/workflows/nightly.yml` on `dev` every day, so check those paths yourself when your change touches them.
+- Check to build successfully through `yarn build`. The native code is built by another command, `yarn build:js-native`. Run it before the first test, and again when something in `crates/` has changed.
+- Test your code through `yarn test` (this also runs TypeScript type-checking on spec files). A pull request runs Linux and Node.js 26 only (and the native code on every platform, when you have changed it); macOS, Windows, Node.js 24, Bun, Deno, the package-manager sandboxes and the Docker image build are tested by `.github/workflows/nightly.yml` on `dev` every day, so check those paths yourself when your change touches them.
 - Push to the topic branch and open a pull request against `dev` (against `v6` when the issue has only the `v6` label) with the body described in [What the pull request body must contain](#what-the-pull-request-body-must-contain). Reviewers are assigned automatically.
 
 ### nu-validator compatibility benchmark

@@ -219,12 +219,12 @@ describe('test.yml', () => {
 	test('calls the Rust workflows', () => {
 		expect(calledWorkflows(source).toSorted()).toStrictEqual([
 			'.github/workflows/cargo-deny.yml',
-			'.github/workflows/rust-jsx.yml',
+			'.github/workflows/js-native.yml',
 			'.github/workflows/rust.yml',
 		]);
 	});
 
-	test.each(['rust', 'cargo-deny', 'rust-jsx'])(
+	test.each(['rust', 'cargo-deny', 'js-native'])(
 		'%s waits for changes and reads an output that changes declares',
 		job => {
 			const lines = jobLines(source, job);
@@ -248,7 +248,7 @@ describe('test.yml', () => {
 		expect(fallback).toHaveLength(1);
 		expect(
 			[...(fallback[0] ?? '').matchAll(/(\w+)=true/g)]
-				.map(([, name = '']) => name.replace(/^n(?=rust|cargo)/, ''))
+				.map(([, name = '']) => name.replace(/^n(?=rust|cargo|js)/, ''))
 				.toSorted(),
 		).toStrictEqual(Object.keys(RUST_GATES).toSorted());
 	});
@@ -271,7 +271,6 @@ describe('a workflow that test.yml calls', () => {
 
 	test.each(called)('%s has the push paths that changes.ts decides on', file => {
 		const gate = path.basename(file, '.yml').replaceAll('-', '_') as keyof typeof RUST_GATES;
-		const paths = pushPaths(read(file)).map(entry => entry.replace(/\*\*$/, ''));
-		expect(paths.toSorted()).toStrictEqual([...RUST_GATES[gate]].toSorted());
+		expect(pushPaths(read(file)).toSorted()).toStrictEqual([...RUST_GATES[gate]].toSorted());
 	});
 });

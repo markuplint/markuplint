@@ -1,6 +1,6 @@
 # crates/ — the Rust workspace
 
-`yarn test`, `yarn lint` and lint-staged do not touch this directory, except that `scripts/vendored-crates/vendored.spec.ts` compares `vendor/` with `vendor/upstream.lock`. The job `vendored-sources` of `.github/workflows/cargo-deny.yml` compares that file with upstream.
+`yarn test`, `yarn lint` and lint-staged do not touch this directory, except that `scripts/vendored-crates/vendored.spec.ts` compares `vendor/` with `vendor/upstream.lock`, and `scripts/js-native/packages.spec.ts` the targets of `deny.toml` with the packages. The job `vendored-sources` of `.github/workflows/cargo-deny.yml` compares that file with upstream.
 
 ## Verification gate
 
@@ -14,10 +14,12 @@ cargo test --locked
 ```
 
 - `-D warnings` is what `.github/workflows/rust.yml` runs (a pull request gets it through `test.yml`, whose `ci-ok` needs it), so a clippy warning is a CI failure. The workspace enables `clippy::pedantic` (`Cargo.toml`), so lints such as `missing_errors_doc` and `match_same_arms` apply.
-- **Keep the local toolchain current** (`rustup update stable`). Nothing in the repo pins a Rust version (`rust-version` in `vendor/Cargo.toml` is only the oldest one that the vendored crate builds with), and CI installs whatever stable is current, so clippy's lint set moves even when no code changes — a stale local toolchain reports clean on exactly the code CI rejects. When CI names a lint that does not reproduce locally, compare `rustc --version` before looking for anything subtler.
+- **Keep the local toolchain current** (`rustup update stable`). Nothing in the repo pins a Rust version (`rust-version` in `vendor/Cargo.toml` is only the oldest one that the vendored crate builds with, and the image that `js-native.yml` names builds for musl alone), and CI installs whatever stable is current, so clippy's lint set moves even when no code changes — a stale local toolchain reports clean on exactly the code CI rejects. When CI names a lint that does not reproduce locally, compare `rustc --version` before looking for anything subtler.
 - `cargo fmt` has no `--locked` flag, so the metadata call is what fails fast on a stale lock.
 - Dependency changes also pass `cargo-deny` in CI (`deny.toml`, `.github/workflows/cargo-deny.yml`) — licences, sources, build scripts and advisories. Adding a crate means satisfying `deny.toml`.
-- After a change to `markuplint-js-bindings` or `markuplint-jsx-parser`, build the addon in `crates/` (`cargo build --release --locked -p markuplint-js-bindings`) and run `yarn vitest run --config vitest.rust-jsx.config.ts` in the root, as `.github/workflows/rust-jsx.yml` does. It needs the packages built (`yarn build`).
+- After a change to `markuplint-js-bindings` or to a crate that it uses, run `yarn build:js-native` and `yarn test` in the root: the packages run what was built last. For a change to `src/wasm.rs`, run the clippy above with `--target wasm32-unknown-unknown -p markuplint-js-bindings` as well (`rustup target add wasm32-unknown-unknown`), as `rust.yml` does.
+- What is published is built by `.github/workflows/js-native.yml`, for the platforms of `scripts/js-native/targets.ts`. It runs on a pull request that touches this directory, every night and before a publication, and is the only place where musl, the oldest glibc and WebAssembly are tested. The specs run on macOS and Windows in the nightly tests too (`test-cross-os`).
+- A crate that is linked into `markuplint-js-bindings` comes with the text of its licence (`scripts/js-native/notices.ts`), and `yarn build:js-native` fails for one whose text it does not find. Take the text in from the repository of the crate then, as that of napi is: a source in `vendor/upstream.json`, and a line in `VENDORED` of `notices.ts`.
 
 ## Supply chain
 

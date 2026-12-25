@@ -1,0 +1,10 @@
+# What a library that Node.js loads needs of each target. An environment variable `RUSTFLAGS` replaces all of it.
+
+# Node.js has the runtime of C in itself, so a machine without `vcruntime140.dll` runs it, and would not load an addon that
+# asks for the file.
+[target.'cfg(target_env = "msvc")']
+rustflags = ["-C", "target-feature=+crt-static"]
+
+# A library with musl in it would have a second one beside that of Node.js.
+[target.'cfg(target_env = "musl")']
+rustflags = ["-C", "target-feature=-crt-static"]

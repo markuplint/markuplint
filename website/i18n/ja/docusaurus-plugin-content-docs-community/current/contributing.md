@@ -21,14 +21,15 @@
 以下が必要です。
 
 - Node.js v24以降
-- Yarn
+- Rustの最新の安定版（[rustup](https://rustup.rs/)でインストールしてください）: JSXパーサがRustで書かれていて、テストは手元でビルドしたものを実行します
+- Yarn 4.x
 
 リポジトリをクローンした後、これらをインストールせずに、そのリポジトリからビルドした markuplint を Docker で実行することも可能です。[Dockerfile](https://github.com/markuplint/markuplint/blob/dev/Dockerfile)が CLI をイメージとしてビルドします。
 
 コードを書いた際は、次のことをお願いしています。
 
 - `yarn lint`でコードの整形とリントチェックをしてください
-- `yarn build`でビルドが正常に行われることを確認してください
+- `yarn build`でビルドが正常に行われることを確認してください。ネイティブコードは別のコマンド`yarn build:js-native`でビルドします。最初のテストの前と、`crates/`の中が変わったときに実行してください
 - `yarn test`でテストが成功することを確認してください
 - トピックブランチにプッシュし、プルリクエストを作成してください
 - 以下のレビュアーをアサインします。
