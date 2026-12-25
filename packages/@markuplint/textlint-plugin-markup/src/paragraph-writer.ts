@@ -31,6 +31,11 @@ export type ProseChunk = (
 	readonly mark?: MarkLayer;
 	/** Whether it is the end of a line that the author wants there (`br`). The text is a LF */
 	readonly isBreak?: true;
+	/**
+	 * Whether the words are those of another place, where they are read as well: the elements that `aria-labelledby`
+	 * refers to. A diagnostic about them alone is told there
+	 */
+	readonly isBorrowed?: true;
 };
 
 /** Text that is read without a break, in the order it is read. */
@@ -61,6 +66,12 @@ export type ProseBlock = {
 	 * a whole document, of which every block is shown.
 	 */
 	readonly fragment?: number;
+	/**
+	 * Whether the block reads a paragraph with the accessible names in the place of what a reader sees there. The one
+	 * before it has what is seen, so that a diagnostic which both have is told once, and a rule counts no text twice:
+	 * it is of its own fragment
+	 */
+	readonly isName?: true;
 };
 
 /** The levels that an element of HTML can give to a heading. */
@@ -94,9 +105,25 @@ export type Place = {
 	readonly language: string | undefined;
 	/** The number of the `q` that a text here is in */
 	readonly quoteDepth: number;
+	/** Whether it is in an element with `aria-hidden="true"`, whose words no name is read with */
+	readonly isAriaHidden: boolean;
 };
 
-type PlacedText = RenderedText & { readonly place: Place };
+/** Which of the two readings of a paragraph a text is written to: what is seen, or what the names say. */
+export type Reading = 'name' | 'visible';
+
+type PlacedText = RenderedText & {
+	readonly place: Place;
+	/** Whether it is the accessible name of an element, and not a text of the content */
+	readonly isOfName?: true;
+};
+
+/** What the paragraph has in one reading of it. */
+type Stream = {
+	parts: PlacedText[][];
+	isCut: boolean;
+	textEnd: TextEnd;
+};
 
 /**
  * Puts the texts of a document together to paragraphs.
@@ -105,17 +132,26 @@ type PlacedText = RenderedText & { readonly place: Place };
  * not told ({@link ParagraphWriter.cut}) or changes what it is ({@link ParagraphWriter.split}), and the end of a
  * paragraph ({@link ParagraphWriter.end}). A paragraph gives a block for each of its parts, and when it has more than
  * one, or something that is not told, every one of them is partial. A part that has nothing of the source gives none.
+ *
+ * A paragraph that has a name which is not what a reader sees there has two readings ({@link ParagraphWriter.readAs}):
+ * what is seen, and what the names say. Its blocks are those of the first, followed by those of the second that are
+ * not the same.
  */
 export class ParagraphWriter {
 	/** See {@link ProseBlock.fragment}. It is that of the text that is written until the paragraph ends */
 	fragment: number | undefined;
 
 	#blocks: ProseBlock[] = [];
-	#parts: PlacedText[][] = [[]];
-	#isCut = false;
-	#textEnd: TextEnd = NO_TEXT;
+	/** What is seen, which every paragraph has */
+	#visible: Stream = emptyStream();
+	/** What the names say, when it is not the same as what is seen */
+	#name: Stream | null = null;
+	/** Which reading is written to. Both, when it is `null` */
+	#reading: Reading | null = null;
 	/** The blocks that come after those of the paragraph */
 	#asides: ProseBlock[] = [];
+	/** The fragments of the blocks that the names say, which are no others' */
+	#lastNameFragment = 0;
 
 	/**
 	 * @param fragment - The fragment that the first text is of
@@ -132,41 +168,69 @@ export class ParagraphWriter {
 	/**
 	 * @param rendered - A text of the paragraph
 	 * @param place - Where it stands
+	 * @param isOfName - Whether it is the accessible name of an element
 	 */
-	write(rendered: RenderedText, place: Place) {
-		this.#parts.at(-1)!.push({ ...rendered, mark: place.mark, place });
-		this.#textEnd = rendered.isBreak ? NO_TEXT : addToEnd(this.#textEnd, rendered.text);
+	write(rendered: RenderedText, place: Place, isOfName = false) {
+		const text = { ...rendered, mark: place.mark, place, ...(isOfName ? { isOfName: true as const } : {}) };
+		for (const stream of this.#streams()) {
+			stream.parts.at(-1)!.push(text);
+			stream.textEnd = rendered.isBreak ? NO_TEXT : addToEnd(stream.textEnd, rendered.text);
+		}
+	}
+
+	/**
+	 * Writes to one of the two readings of the paragraph, which starts to have two. In a reading of one of them, what
+	 * is asked for the other is not written: a name replaces all that the element holds.
+	 *
+	 * @param reading - Which reading is written to
+	 * @param read - Writes the text
+	 */
+	readAs(reading: Reading, read: () => void) {
+		if (this.#reading !== null) {
+			if (this.#reading === reading) {
+				read();
+			}
+			return;
+		}
+		this.#name ??= copyStream(this.#visible);
+		this.#reading = reading;
+		read();
+		this.#reading = null;
 	}
 
 	/** The text before and the text after are of one paragraph, and are not read as one. */
 	split() {
-		if (this.#parts.at(-1)!.length > 0) {
-			this.#parts.push([]);
+		for (const stream of this.#streams()) {
+			if (stream.parts.at(-1)!.length > 0) {
+				stream.parts.push([]);
+			}
 		}
 	}
 
 	/** Something of the paragraph is not told here. */
 	cut() {
 		this.split();
-		this.#isCut = true;
+		for (const stream of this.#streams()) {
+			stream.isCut = true;
+		}
 	}
 
 	/**
 	 * Reads what is no part of the paragraph that it stands in, which goes on as if it was not there. Its blocks come
 	 * after those of this one.
 	 *
-	 * @param read - Writes the text, in a place that is no known block ({@link Place.isKnownBlock})
+	 * @param read - Writes the text
 	 */
 	setAside(read: () => void) {
 		const blocks = this.#blocks;
-		const parts = this.#parts;
-		const isCut = this.#isCut;
-		const textEnd = this.#textEnd;
+		const visible = this.#visible;
+		const name = this.#name;
+		const reading = this.#reading;
 		const asides = this.#asides;
 		this.#blocks = [];
-		this.#parts = [[]];
-		this.#isCut = false;
-		this.#textEnd = NO_TEXT;
+		this.#visible = emptyStream();
+		this.#name = null;
+		this.#reading = null;
 		this.#asides = [];
 		read();
 		this.end();
@@ -175,9 +239,9 @@ export class ParagraphWriter {
 		}
 		this.#asides = asides;
 		this.#blocks = blocks;
-		this.#parts = parts;
-		this.#isCut = isCut;
-		this.#textEnd = textEnd;
+		this.#visible = visible;
+		this.#name = name;
+		this.#reading = reading;
 	}
 
 	/**
@@ -186,45 +250,97 @@ export class ParagraphWriter {
 	 * about the sentence before.
 	 */
 	endsWithSentence(): boolean {
-		return this.#textEnd.isSentence;
+		return this.#streams()[0]!.textEnd.isSentence;
 	}
 
 	/** What comes next is of another paragraph. */
 	end() {
-		const parts = this.#parts.filter(texts => texts.some(({ text }) => hasCharacter(text)));
-		const isPartial =
-			parts.length > 1 ||
-			this.#isCut ||
-			parts.flat().some(({ text, place }) => hasCharacter(text) && !place.isKnownBlock);
-		for (const texts of parts) {
-			if (texts.some(({ text, start }) => start !== undefined && hasCharacter(text))) {
-				this.#blocks.push(this.#toBlock(texts, isPartial));
-			}
+		const visible = this.#partsOf(this.#visible.parts);
+		this.#addBlocks(visible, this.#visible.isCut);
+		if (this.#name) {
+			// No name is read with the words that `aria-hidden` hides
+			const parts = this.#name.parts.map(texts => texts.filter(({ place }) => !place.isAriaHidden));
+			const names = this.#partsOf(parts);
+			const isNew = names.map(texts => !visible.some(other => isSame(other, texts)));
+			this.#addBlocks(names, this.#name.isCut, isNew);
 		}
 		for (const block of this.#asides) {
 			this.#blocks.push(block);
 		}
-		this.#parts = [[]];
-		this.#isCut = false;
-		this.#textEnd = NO_TEXT;
+		this.#visible = emptyStream();
+		this.#name = null;
 		this.#asides = [];
 	}
 
-	#toBlock(texts: readonly PlacedText[], isPartial: boolean): ProseBlock {
-		const { fragment } = this;
+	#streams(): readonly Stream[] {
+		if (this.#reading === 'visible') {
+			return [this.#visible];
+		}
+		if (this.#reading === 'name') {
+			this.#name ??= emptyStream();
+			return [this.#name];
+		}
+		return this.#name ? [this.#visible, this.#name] : [this.#visible];
+	}
+
+	#partsOf(parts: readonly PlacedText[][]): readonly PlacedText[][] {
+		return parts.filter(texts => texts.some(({ text }) => hasCharacter(text)));
+	}
+
+	/**
+	 * @param parts - The parts of one reading
+	 * @param isCut - Whether something of the paragraph is not told
+	 * @param isName - For the reading of the names, whether each part is one that what is seen does not have
+	 */
+	#addBlocks(parts: readonly PlacedText[][], isCut: boolean, isName?: readonly boolean[]) {
+		const isPartial =
+			parts.length > 1 ||
+			isCut ||
+			parts.flat().some(({ text, place }) => hasCharacter(text) && !place.isKnownBlock);
+		for (const [i, texts] of parts.entries()) {
+			if (isName && !isName[i]) {
+				continue;
+			}
+			if (texts.some(({ text, start }) => start !== undefined && hasCharacter(text))) {
+				this.#blocks.push(this.#toBlock(texts, isPartial, !!isName));
+			}
+		}
+	}
+
+	#toBlock(texts: readonly PlacedText[], isPartial: boolean, isName: boolean): ProseBlock {
 		// The elements that the texts of one part are in are phrasing elements, which do not change this
 		const { isNamed, headingLevel, codeBlock, isPreformatted, ...place } = texts[0]!.place;
 		const chunks = isPreformatted ? keepWhiteSpace(texts, codeBlock !== null) : collapseWhiteSpace(texts);
-		const isLabel = !isPartial && !isNamed && !hasSentence(chunks.map(({ text }) => text).join(''));
+		// An element says what its own words are. A name is none of them: that of what is in a heading is no heading, and
+		// an image that is all a paragraph has gives it words that are no sentence
+		const isNameOnly = texts.every(({ text, isOfName }) => isOfName || !hasCharacter(text));
+		const isSaid = isNamed && !isNameOnly && !(isName && headingLevel !== undefined);
+		const isLabel = !isPartial && !isSaid && !hasSentence(chunks.map(({ text }) => text).join(''));
 		const container = outOfList(place.container);
+		const fragment = isName ? --this.#lastNameFragment : this.fragment;
 		return {
 			chunks,
 			isPartial,
 			...(isLabel ? { isLabel } : {}),
-			...(headingLevel === undefined ? {} : { headingLevel }),
+			// A heading has its text once: a second one would be a heading of its own to a rule that counts them
+			...(headingLevel === undefined || isName ? {} : { headingLevel }),
 			...(codeBlock ? { codeBlock } : {}),
 			...(container ? { container } : {}),
 			...(fragment === undefined ? {} : { fragment }),
+			...(isName ? { isName } : {}),
 		};
 	}
+}
+
+function emptyStream(): Stream {
+	return { parts: [[]], isCut: false, textEnd: NO_TEXT };
+}
+
+function copyStream({ parts, isCut, textEnd }: Stream): Stream {
+	return { parts: parts.map(texts => [...texts]), isCut, textEnd };
+}
+
+/** Whether two parts have the same texts, which the two readings share when nothing replaces them. */
+function isSame(a: readonly PlacedText[], b: readonly PlacedText[]): boolean {
+	return a.length === b.length && a.every((text, i) => text === b[i]);
 }

@@ -94,7 +94,7 @@ export function project(blocks: readonly ProseBlock[], comments: readonly Markup
 
 	let outermost: Layer<Container> | undefined;
 	for (const block of blocks) {
-		const { chunks, container, isPartial, isLabel = false, fragment } = block;
+		const { chunks, container, isPartial, isLabel = false, fragment, isName } = block;
 		const lastOutermost = outermost;
 		outermost = container && outermostOf(container);
 		if (!outermost || outermost !== lastOutermost) {
@@ -108,14 +108,16 @@ export function project(blocks: readonly ProseBlock[], comments: readonly Markup
 		const segmentBlock: SegmentBlock = {
 			isPartial: isPartial || isLabel,
 			...(fragment === undefined ? {} : { fragment }),
+			...(isName ? { isName } : {}),
 		};
-		const ranges = chunks.map(({ start: sourceStart, raw, text }) => {
+		const ranges = chunks.map(({ start: sourceStart, raw, text, isBorrowed }) => {
 			const range = write(text);
 			segments.push({
 				range,
 				source: sourceStart === undefined ? null : [sourceStart, sourceStart + raw.length],
 				isExact: raw === text,
 				block: segmentBlock,
+				...(isBorrowed ? { isBorrowed } : {}),
 			});
 			return range;
 		});

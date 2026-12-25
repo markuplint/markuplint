@@ -74,12 +74,14 @@ describe('paragraphs', () => {
 		expect(textOf(readHTML(source))).toStrictEqual(blocks);
 	});
 
-	test.each([[''], ['<p></p>'], ['<div> <!-- comment --> <div></div> </div>'], ['<p><img alt="ウエブ"></p>']])(
-		'%j has none',
-		source => {
-			expect(readHTML(source)).toStrictEqual([]);
-		},
-	);
+	test.each([
+		['', []],
+		['<p></p>', []],
+		['<div> <!-- comment --> <div></div> </div>', []],
+		['<p><img alt="ウエブ"></p>', [whole('ウエブ')]],
+	])('%j gives the texts that it has', (source, blocks) => {
+		expect(textOf(readHTML(source))).toStrictEqual(blocks);
+	});
 });
 
 describe('the top level', () => {
@@ -113,7 +115,8 @@ describe('the top level', () => {
 describe('a text that something stands in', () => {
 	test.each([
 		['a link', '<p>一<a href="/">二</a>三</p>', [whole('一二三')]],
-		['an image', '<p>一<img alt="">二</p>', [partial('一'), partial('二')]],
+		['an image that says nothing', '<p>一<img alt="">二</p>', [whole('一二')]],
+		['an image that has no name', '<p>一<img src="a">二</p>', [partial('一'), partial('二')]],
 		['a line break', '<p>一<br>二</p>', [whole('一\n二')]],
 		['a text that is no longer right', '<p>一<s>二</s>三</p>', [whole('一二三')]],
 		['a fallback', '<p>一<object data="a">二</object>三</p>', [partial('一'), partial('二'), partial('三')]],
@@ -128,7 +131,8 @@ describe('a text that something stands in', () => {
 	});
 
 	test('an element that ends a paragraph does not cut it', () => {
-		expect(textOf(readHTML('<div>一<img alt=""><hr>二</div>'))).toStrictEqual([partial('一'), whole('二')]);
+		expect(textOf(readHTML('<div>一<img alt=""><hr>二</div>'))).toStrictEqual([whole('一'), whole('二')]);
+		expect(textOf(readHTML('<div>一<img src="a"><hr>二</div>'))).toStrictEqual([partial('一'), whole('二')]);
 	});
 });
 
@@ -625,9 +629,17 @@ describe('q', () => {
 
 describe('a paragraph that is cut', () => {
 	test.each([
-		['<p>一<wbr>二<img alt="">三</p>', [partial('一二'), partial('三')]],
-		['<p><img alt="">一</p>', [partial('一')]],
-		['<div>一<img alt=""><p>二</p>三</div>', [partial('一'), whole('二'), whole('三')]],
+		['<p>一<wbr>二<img alt="">三</p>', [whole('一二三')]],
+		['<p><img alt="">一</p>', [whole('一')]],
+		['<div>一<img alt=""><p>二</p>三</div>', [whole('一'), whole('二'), whole('三')]],
+	])('%s: no text of it is a part', (source, blocks) => {
+		expect(textOf(readHTML(source))).toStrictEqual(blocks);
+	});
+
+	test.each([
+		['<p>一<wbr>二<img src="a">三</p>', [partial('一二'), partial('三')]],
+		['<p><img src="a">一</p>', [partial('一')]],
+		['<div>一<img src="a"><p>二</p>三</div>', [partial('一'), whole('二'), whole('三')]],
 	])('%s: every text of it is a part', (source, blocks) => {
 		expect(textOf(readHTML(source))).toStrictEqual(blocks);
 	});

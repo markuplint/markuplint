@@ -32,6 +32,11 @@ const ROLES: ReadonlyMap<string, TextRole> = new Map<string, TextRole>([
 	['ins', 'transparent'],
 	['map', 'transparent'],
 
+	// It is the wrapper of the sources of an `img`, which is what is seen
+	// @see https://html.spec.whatwg.org/multipage/embedded-content.html#the-picture-element
+	['picture', 'transparent'],
+	['source', 'none'],
+
 	// It is shown only where no script runs
 	['noscript', 'alternative'],
 
