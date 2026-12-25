@@ -2718,3 +2718,16 @@ test('[require-accessible-name-192] the label of an option names it', async () =
 		},
 	]);
 });
+
+test('[require-accessible-name-193] a datalist and what is in it are not rendered, and need no name', async () => {
+	const violations = async (code: string) => (await mlRuleTest(rule, code)).violations;
+	expect(
+		await violations('<label>x<input list="d"></label><datalist id="d"><option value="a"></datalist>'),
+	).toStrictEqual([]);
+	expect(await violations('<datalist><select><option value="a"></option></select></datalist>')).toStrictEqual([]);
+	// The fallback for a browser without the suggestions is hidden with the datalist
+	expect(await violations('<datalist><label><input></label><button></button></datalist>')).toStrictEqual([]);
+	expect(await violations('<datalist></datalist><button></button>')).toStrictEqual([
+		{ severity: 'error', line: 1, col: 22, message: 'Require accessible name', raw: '<button>' },
+	]);
+});
