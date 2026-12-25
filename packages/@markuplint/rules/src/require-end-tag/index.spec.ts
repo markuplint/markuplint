@@ -89,7 +89,7 @@ test('[require-end-tag-006] React', async () => {
 			severity: 'error',
 			line: 1,
 			col: 7,
-			message: "JSX element 'span' has no corresponding closing tag.",
+			message: "Expected corresponding JSX closing tag for 'span'.",
 			raw: '',
 		},
 	]);
