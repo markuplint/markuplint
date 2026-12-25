@@ -61,7 +61,7 @@ npx skills add markuplint/markuplint@migrations/v4-v5
 
 | Area                                            | Summary                                                                                                                                                           | Who's affected         |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| [Node.js](/docs/migration/v4-to-v5/nodejs)      | Minimum version v24.0.0 (v4 documented v18.18.0). TypeScript target ES2022.                                                                                       | Everyone               |
+| [Node.js](/docs/migration/v4-to-v5/nodejs)      | Minimum version v24.0.0 (v4 documented v18.18.0). Platforms of the JSX parser. TypeScript target ES2022.                                                          | Everyone               |
 | [CLI](/docs/migration/v4-to-v5/cli)             | `--fix-dry-run`. Warnings allowed by default (`--no-allow-warnings` restores v4). `--config` does not merge. `--show-config=details` for diagnosing config drift. | CLI, CI                |
 | [Config](/docs/migration/v4-to-v5/config)       | `ruleCommonSettings`, named nodeRules, array override, shallow option merge, pretender restrictions, `:closest()` deprecated, `overrides` multi-match order.      | Config authors         |
 | [ARIA](/docs/migration/v4-to-v5/aria)           | Default ARIA 1.3. `wai-aria` expands to 21 rules; some checks that were off or absent in v4 now run.                                                              | Everyone               |

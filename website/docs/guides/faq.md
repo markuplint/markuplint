@@ -108,6 +108,24 @@ markuplint **/*.html
 markuplint "**/*.html"
 ```
 
+### The JSX parser cannot load its native code
+
+`@markuplint/jsx-parser` runs native code, which is in a package for each platform, such as `@markuplint/js-native-linux-x64-gnu`. The package manager installs the one for your platform as an optional dependency. The error says which packages were tried, and why each of them failed. Up to v5.11, the parser was written in JavaScript and had no such package.
+
+- **It is not installed.** Install the dependencies again on the machine that runs Markuplint, with the optional ones, that is, not with `npm install --omit=optional`. A `node_modules` that was made on another platform does not have it, for example one that is copied into a container or restored from a CI cache. A Debian image and an Alpine image are two platforms here, as their C libraries differ. If it is still not there, your `package-lock.json` can be one that npm before 11.3.0 wrote on another platform ([npm/cli#4828](https://github.com/npm/cli/issues/4828)): remove `package-lock.json` and `node_modules`, and install again with a newer npm.
+- **You install on one platform and run on another.** Tell the package manager which one: `npm install --os=linux --cpu=x64 --libc=musl`, or `supportedArchitectures` in the settings of [pnpm](https://pnpm.io/settings#supportedarchitectures) and [Yarn](https://yarnpkg.com/configuration/yarnrc#supportedArchitectures).
+- **Your platform has none.** There is native code for macOS, Windows and Linux on x64 and arm64. On Linux it needs glibc 2.28 or later, or musl. Anywhere else, install the WebAssembly build, with the version number that the error says (that of `@markuplint/js-native`):
+
+  ```shell npm2yarn
+  npm install -D @markuplint/js-native-wasm32@<version>
+  ```
+
+  It gives the same results, and it is slower. Code that is nested hundreds of levels deep is a `parse-error` with either of them, and this one reaches its limit earlier. Update it whenever you update `@markuplint/jsx-parser`: it is not loaded when its version is not that of `@markuplint/js-native`.
+
+- **You use Deno.** Allow it to load native code with `--allow-ffi`. It also needs a local `node_modules` directory (`"nodeModulesDir": "auto"` in `deno.json`), as [Deno supports native code](https://docs.deno.com/runtime/fundamentals/node/) only there.
+- **You use WebContainer**, such as StackBlitz. It cannot load native code, so the WebAssembly build is downloaded with pnpm at the first run. If that fails, install `@markuplint/js-native-wasm32` in the project as above.
+- **Your editor still shows the error after the installation.** The language server keeps what it found until it is started again: in VS Code, run **Markuplint: Restart Language Server**.
+
 ## I found a bug
 
 Thank you for using Markuplint. First, you can **immediately [disable the rule](/docs/guides/ignoring-code#disable-by-selector)** that's causing the issue. If the problem only affects certain elements, disable the rule partially using selectors so the rest of your code stays protected.
