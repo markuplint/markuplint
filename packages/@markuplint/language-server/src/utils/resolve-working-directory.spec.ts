@@ -101,6 +101,16 @@ describe('resolveWorkingDirectory', () => {
 			expect(result).toEqual({ directory: path.resolve('/workspace/monorepo', './client') });
 		});
 
+		it('ignores the removed !cwd flag', () => {
+			const entries = [{ directory: './client', '!cwd': true }] as WorkingDirectoryEntry[];
+			const result = resolveWorkingDirectory(
+				'/workspace/monorepo/client/src/index.html',
+				workspaceFolders,
+				entries,
+			);
+			expect(result).toEqual({ directory: path.resolve('/workspace/monorepo', './client') });
+		});
+
 		it('handles absolute directory paths', () => {
 			const entries: WorkingDirectoryEntry[] = [{ directory: '/absolute/path/project' }];
 			const result = resolveWorkingDirectory('/absolute/path/project/src/index.html', workspaceFolders, entries);

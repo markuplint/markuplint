@@ -6,14 +6,14 @@ import path from 'node:path';
  *
  * Supports:
  * - Plain string: a directory path relative to the workspace folder
- * - `{ directory, "!cwd"? }`: explicit directory with optional process.cwd control
- * - `{ pattern, "!cwd"? }`: glob pattern for dynamic directory detection
+ * - `{ directory }`: explicit directory
+ * - `{ pattern }`: glob pattern for dynamic directory detection
  * - `{ mode: "auto" | "location" }`: automatic working directory detection
  */
 export type WorkingDirectoryEntry =
 	| string
-	| { readonly directory: string; readonly '!cwd'?: boolean }
-	| { readonly pattern: string; readonly '!cwd'?: boolean }
+	| { readonly directory: string }
+	| { readonly pattern: string }
 	| { readonly mode: 'auto' | 'location' };
 
 /**

@@ -94,6 +94,8 @@
 										"description": "A directory path relative to the workspace folder."
 									},
 									"!cwd": {
+										"deprecationMessage": "This setting has no effect. The language server does not change the process working directory, so there is nothing to turn off. Remove it from your settings.",
+										"deprecated": true,
 										"type": "boolean",
 										"description": "If true, does not change the process working directory."
 									}
@@ -111,6 +113,8 @@
 										"description": "A glob pattern to match working directories (e.g. \"./packages/*/\")."
 									},
 									"!cwd": {
+										"deprecationMessage": "This setting has no effect. The language server does not change the process working directory, so there is nothing to turn off. Remove it from your settings.",
+										"deprecated": true,
 										"type": "boolean",
 										"description": "If true, does not change the process working directory."
 									}
