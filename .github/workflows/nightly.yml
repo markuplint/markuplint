@@ -341,7 +341,9 @@ jobs:
             fail-fast: false
             matrix:
                 os:
-                    - macos-latest
+                    # Not `macos-latest`, which is arm64: GitHub has too few runners of it (see
+                    # `js-native.yml`), and a path is the same on either.
+                    - macos-26-intel
                     - windows-latest
                 node: [24]
         steps:
