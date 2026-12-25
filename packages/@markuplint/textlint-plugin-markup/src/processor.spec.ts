@@ -1,6 +1,7 @@
 import type { TextlintMessage } from '@textlint/types';
 
-import { rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
@@ -44,6 +45,109 @@ const message = {
 
 test('reads HTML and JSX', () => {
 	expect(new MarkupProcessor().availableExtensions()).toStrictEqual(['.html', '.jsx', '.tsx']);
+});
+
+test('tells textlint that it supports no fix', () => {
+	expect(new MarkupProcessor().processor('.html').supportsAutofix).toBe(false);
+});
+
+test('the version of textlint that the error asks for is the lower bound of the peer', async () => {
+	const { preProcess } = new MarkupProcessor().processor('.tsx');
+	await preProcess(SOURCE, file);
+	const manifest = JSON.parse(await readFile(path.resolve(import.meta.dirname, '../package.json'), 'utf8'));
+	const lowerBound = manifest.peerDependencies.textlint.replace(/^\^/, '');
+	await expect(preProcess(SOURCE, file)).rejects.toThrow(`Update textlint to ${lowerBound} or later`);
+});
+
+describe('the textlint that runs the plugin', () => {
+	/** It calls `preProcess` as the kernel of textlint does, from a file of its package. */
+	const READ = 'async (processor, ...args) => await processor.processor(".tsx").preProcess(...args);';
+
+	async function readWith(
+		version: string,
+		type: 'commonjs' | 'module' = 'commonjs',
+		kernel = `${version}/node_modules/@textlint/kernel`,
+	) {
+		const directory = await createProject({
+			[`${kernel}/package.json`]: JSON.stringify({ name: '@textlint/kernel', version, type }),
+			[`${kernel}/lib/src/textlint-kernel.js`]: `${type === 'module' ? 'export const read' : 'exports.read'} = ${READ}`,
+		});
+		try {
+			const { read } = createRequire(import.meta.url)(
+				path.join(directory, kernel, 'lib', 'src', 'textlint-kernel.js'),
+			);
+			return await read(new MarkupProcessor(), SOURCE, file);
+		} finally {
+			await rm(directory, { recursive: true, force: true });
+		}
+	}
+
+	test.each(['13.4.1', '16.1.4', '16.2.0'])(
+		'%s is refused before it has a text, which it would replace the file with',
+		async version => {
+			await expect(readWith(version)).rejects.toThrow(`textlint ${version} `);
+		},
+	);
+
+	test.each(['16.2.1', '16.2.10', '16.10.0', '17.0.0-next.0'])('%s is not', async version => {
+		await expect(readWith(version)).resolves.toMatchObject({ text: '一' });
+	});
+
+	test('its version is read as well when it is an ES module', async () => {
+		await expect(readWith('16.2.0', 'module')).rejects.toThrow('textlint 16.2.0 ');
+		await expect(readWith('16.2.1', 'module')).resolves.toMatchObject({ text: '一' });
+	});
+
+	test('its version is read as well in the cache of Deno, which has a directory for each version', async () => {
+		const cached = (version: string) => `npm/registry.npmjs.org/@textlint/kernel/${version}`;
+		await expect(readWith('16.2.0', 'commonjs', cached('16.2.0'))).rejects.toThrow('textlint 16.2.0 ');
+		await expect(readWith('16.2.1', 'commonjs', cached('16.2.1'))).resolves.toMatchObject({ text: '一' });
+	});
+
+	describe('is bundled in another program, so its version is not known', () => {
+		/** The two methods of the kernel that call `preProcess`, whose names a bundler keeps. */
+		class BundledKernel {
+			async _parallelProcess(processor: MarkupProcessor) {
+				return await processor.processor('.tsx').preProcess(SOURCE, file);
+			}
+
+			async _sequenceProcess(processor: MarkupProcessor) {
+				const { preProcess } = processor.processor('.tsx');
+				const parse = () => Promise.resolve(preProcess(SOURCE, file));
+				return await parse();
+			}
+		}
+
+		test('it is refused when it fixes', async () => {
+			await expect(new BundledKernel()._sequenceProcess(new MarkupProcessor())).rejects.toThrow(
+				'The version of textlint cannot be told',
+			);
+		});
+
+		test('the error says what to do', async () => {
+			await expect(new BundledKernel()._sequenceProcess(new MarkupProcessor())).rejects.toThrow(
+				'Run --fix without the .tsx files',
+			);
+		});
+
+		test('it is not when it lints', async () => {
+			await expect(new BundledKernel()._parallelProcess(new MarkupProcessor())).resolves.toMatchObject({
+				text: '一',
+			});
+		});
+	});
+
+	test('its version is read whatever the limit of a stack trace is, and errors are formatted as before', async () => {
+		const { prepareStackTrace, stackTraceLimit } = Error;
+		Error.stackTraceLimit = 0;
+		try {
+			await expect(readWith('16.2.0')).rejects.toThrow('textlint 16.2.0 ');
+			expect(Error.stackTraceLimit).toBe(0);
+			expect(Error.prepareStackTrace).toBe(prepareStackTrace);
+		} finally {
+			Error.stackTraceLimit = stackTraceLimit;
+		}
+	});
 });
 
 describe('the options', () => {

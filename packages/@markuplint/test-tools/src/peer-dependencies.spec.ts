@@ -17,6 +17,10 @@ import { isInternal, readWorkspaceManifests } from './workspace-manifests.js';
  * package next to it. The version the repository itself tests against is the exact `devDependencies` pin,
  * which `lerna version` does rewrite.
  *
+ * The lower bound may be the next minor, which is not out yet: a package that needs what its sibling has only since the
+ * last release has no version that is out to name. Whether the release brought that version is not told here, but by
+ * `yarn release:check-peers`, before the release is pushed.
+ *
  * An optional peer is not there for who does not need it, and neither are its types: a declaration file that
  * imports it fails a type check without `skipLibCheck` (TS2307). That check reads the built output, so
  * `yarn build` must have run.
@@ -44,6 +48,12 @@ function isAtMost(lower: readonly number[], version: readonly number[]) {
 		}
 	}
 	return true;
+}
+
+/** The numbers of the next version that a `feat` makes. */
+function nextMinorOf(version: string) {
+	const [major = 0, minor = 0] = numbersOf(version);
+	return [major, minor + 1, 0];
 }
 
 /** The modules that the declaration files of a package import, whichever of them. */
@@ -79,6 +89,10 @@ const LOADED_DYNAMICALLY = [
 	'@markuplint/svelte-parser',
 	'@markuplint/vue-parser',
 ];
+
+test('the next minor of a version starts at its first patch', () => {
+	expect(nextMinorOf('5.11.3')).toStrictEqual([5, 12, 0]);
+});
 
 describe('peerDependencies on a package of this repository', () => {
 	test.each(LOADED_DYNAMICALLY)('%s is a peer of a published package', dep => {
@@ -116,10 +130,10 @@ describe('peerDependencies on a package of this repository', () => {
 	);
 
 	test.each(peers)(
-		'$pkg.name: the devDependency pin of $dep satisfies the lower bound of $range',
+		'$pkg.name: the lower bound of $dep@$range is at most the next minor of the devDependency pin',
 		({ pkg, dep, range }) => {
 			const pin = pkg.devDependencies?.[dep] ?? '';
-			expect(isAtMost(numbersOf(range), numbersOf(pin))).toBe(true);
+			expect(isAtMost(numbersOf(range), nextMinorOf(pin))).toBe(true);
 		},
 	);
 });
