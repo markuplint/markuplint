@@ -327,7 +327,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 
 	/**
 	 * Whether this element has no start tag in the source: the parser inserted it (e.g., an omitted `<body>` tag in
-	 * HTML). It can still have a {@link closeTag}, when the source writes the end tag (`</body>`).
+	 * HTML), or made it again ({@link reconstructedFrom}). It can still have a {@link closeTag}, when the source writes the
+	 * end tag (`</body>`).
 	 */
 	readonly isOmitted: boolean;
 
@@ -3479,6 +3480,24 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 */
 	get rawName() {
 		return this._astToken.nodeName;
+	}
+
+	/**
+	 * The element that has the start tag, when the HTML parser made this one from the same start tag again. It does so with
+	 * a misnested formatting element: the `y` of `<p><a href="/x"><div>y</div></a></p>` is in a second `a`, as the `div`
+	 * ends the `p`.
+	 *
+	 * This one has no attributes ({@link isOmitted}), so that a rule reports what is written once only once. What asks
+	 * what the element is in the DOM, where it has them, reads those of the element that this gives.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#reconstruct-the-active-formatting-elements
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm
+	 * @returns The element that has the start tag, or `null` for every other element
+	 */
+	get reconstructedFrom(): MLElement<T, O> | null {
+		const uuid = this._astToken.reconstructedFromUuid;
+		return uuid === undefined ? null : (this._getNodeByUuid(uuid) as MLElement<T, O>);
 	}
 
 	/**
