@@ -3,7 +3,12 @@ import { createTestElement } from '@markuplint/ml-core';
 import { parser as svelteParser } from '@markuplint/svelte-parser';
 import { describe, test, expect } from 'vitest';
 
-import { representTransparentNodes, transparentMode } from './represent-transparent-nodes.js';
+import {
+	clearTransparentMode,
+	representTransparentNodes,
+	transparentMode,
+	withTransparentCache,
+} from './represent-transparent-nodes.js';
 
 function c(html: string, evaluateConditionalChildNodes = true) {
 	const el = createTestElement(`<div>${html}</div>`);
@@ -92,5 +97,82 @@ describe('MAX_PATTERNS cap', () => {
 		// the cap loses the branch distinction for the 11th sibling, but every
 		// <a> (including the first 10, resolved before the cap was hit) keeps itself
 		expect(result.at(-1)).toStrictEqual([...Array.from({ length: 11 }, () => 'a'), 'span*']);
+	});
+});
+
+describe('withTransparentCache', () => {
+	test('reuses parent errors for the same parent element and isolates runs', async () => {
+		const el = createTestElement('<video><video><video>text</video></video></video>');
+		const inner = el.children[0]!.children[0]!;
+		const opts = { ignoreHasMutableChildren: true, evaluateConditionalChildNodes: false };
+
+		const first = await withTransparentCache(() => {
+			clearTransparentMode();
+			const a = representTransparentNodes([...inner.childNodes], [], specs, opts, 'pretended');
+			clearTransparentMode();
+			const b = representTransparentNodes([...inner.childNodes], [], specs, opts, 'pretended');
+			clearTransparentMode();
+			return { a, b };
+		});
+
+		expect(first.a).toStrictEqual(first.b);
+		expect(first.a[0]!.errors.map(e => e.type)).toStrictEqual([
+			'TRANSPARENT_MODEL_DISALLOWS',
+			'TRANSPARENT_MODEL_DISALLOWS',
+		]);
+
+		const second = await withTransparentCache(() => {
+			clearTransparentMode();
+			return representTransparentNodes([...inner.childNodes], [], specs, opts, 'pretended');
+		});
+		clearTransparentMode();
+		expect(second).toStrictEqual(first.a);
+	});
+
+	test('preserves transparent violations for nested sibling elements', async () => {
+		const video = createTestElement('<video><video><span></span></video><audio><span></span></audio></video>');
+		const opts = { ignoreHasMutableChildren: true, evaluateConditionalChildNodes: false };
+
+		const result = await withTransparentCache(() => {
+			clearTransparentMode();
+			const first = representTransparentNodes([...video.children[0]!.childNodes], [], specs, opts, 'pretended');
+			clearTransparentMode();
+			const second = representTransparentNodes([...video.children[1]!.childNodes], [], specs, opts, 'pretended');
+			clearTransparentMode();
+			return { first, second };
+		});
+
+		expect(result.first[0]!.errors.map(e => e.type)).toStrictEqual([
+			'TRANSPARENT_MODEL_DISALLOWS',
+			'TRANSPARENT_MODEL_DISALLOWS',
+		]);
+		expect(result.second[0]!.errors).toStrictEqual(result.first[0]!.errors);
+	});
+
+	test('does not share cached parent errors across different evaluateConditionalChildNodes options', async () => {
+		const el = createTestElement('<div><a href>{#if x}<span></span>{/if}</a></div>', { parser: svelteParser });
+		const anchor = el.children[0]!;
+
+		await withTransparentCache(() => {
+			clearTransparentMode();
+			const withCond = representTransparentNodes(
+				[...anchor.childNodes],
+				[],
+				specs,
+				{ ignoreHasMutableChildren: true, evaluateConditionalChildNodes: true },
+				'pretended',
+			);
+			clearTransparentMode();
+			const withoutCond = representTransparentNodes(
+				[...anchor.childNodes],
+				[],
+				specs,
+				{ ignoreHasMutableChildren: true, evaluateConditionalChildNodes: false },
+				'pretended',
+			);
+			clearTransparentMode();
+			expect(withCond).toHaveLength(1);
+			expect(withoutCond).toHaveLength(1);
+		});
 	});
 });

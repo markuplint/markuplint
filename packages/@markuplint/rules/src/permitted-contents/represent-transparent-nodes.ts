@@ -65,6 +65,119 @@ type TransparentNode = {
 	errors: Result[];
 };
 
+type MatchResult = ReturnType<typeof matches>;
+
+type ParentErrorsEntry = {
+	mode: Mode;
+	specs: Specs;
+	evaluateConditionalChildNodes: boolean;
+	rules: readonly TagRule[];
+	errors: Result[];
+};
+
+type TransparentCache = {
+	parentErrors: WeakMap<Element, ParentErrorsEntry[]>;
+	matches: WeakMap<Specs, WeakMap<ChildNode, Map<string, MatchResult>>>;
+};
+
+let transparentCache: TransparentCache | null = null;
+
+/**
+ * Enables per-document memoization of transparent parent errors and transparent
+ * selector matches while `evaluate` runs, restoring the previous cache afterwards.
+ */
+export async function withTransparentCache<R>(evaluate: () => R | Promise<R>): Promise<R> {
+	const previous = transparentCache;
+	transparentCache = {
+		parentErrors: new WeakMap(),
+		matches: new WeakMap(),
+	};
+	try {
+		return await evaluate();
+	} finally {
+		transparentCache = previous;
+	}
+}
+
+function sameRules(a: readonly TagRule[], b: readonly TagRule[]): boolean {
+	return a === b || (a.length === b.length && a.every((rule, i) => rule === b[i]));
+}
+
+function cachedMatches(
+	selector: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode,
+	specs: Specs,
+	mode: Mode,
+): MatchResult {
+	const cache = transparentCache;
+	if (!cache) {
+		return matches(selector, node, specs, mode);
+	}
+	let byNode = cache.matches.get(specs);
+	if (!byNode) {
+		byNode = new WeakMap();
+		cache.matches.set(specs, byNode);
+	}
+	let byKey = byNode.get(node);
+	if (!byKey) {
+		byKey = new Map();
+		byNode.set(node, byKey);
+	}
+	const key = `${mode}\0${selector}`;
+	const hit = byKey.get(key);
+	if (hit) {
+		return hit;
+	}
+	const result = matches(selector, node, specs, mode);
+	byKey.set(key, result);
+	return result;
+}
+
+function getParentErrors(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parentElement: Element,
+	rules: readonly TagRule[],
+	specs: Specs,
+	options: Options,
+	mode: Mode,
+): readonly Result[] {
+	const cache = transparentCache;
+	const canUseCache = cache != null && transparentMode.size === 0 && lookedThrough.size === 0;
+	if (canUseCache) {
+		const hit = cache.parentErrors
+			.get(parentElement)
+			?.find(
+				entry =>
+					entry.mode === mode &&
+					entry.specs === specs &&
+					entry.evaluateConditionalChildNodes === options.evaluateConditionalChildNodes &&
+					sameRules(entry.rules, rules),
+			);
+		if (hit) {
+			return hit.errors;
+		}
+	}
+	const errors = representTransparentNodes([parentElement], rules, specs, options, mode).flatMap(
+		({ errors }) => errors,
+	);
+	if (canUseCache) {
+		let entries = cache.parentErrors.get(parentElement);
+		if (!entries) {
+			entries = [];
+			cache.parentErrors.set(parentElement, entries);
+		}
+		entries.push({
+			mode,
+			specs,
+			evaluateConditionalChildNodes: options.evaluateConditionalChildNodes,
+			rules,
+			errors,
+		});
+	}
+	return errors;
+}
+
 /**
  * Maximum number of patterns to generate before falling back to a
  * conservative all-children-merged approach. Prevents exponential
@@ -152,11 +265,7 @@ export function representTransparentNodes(
 	const [first] = childNodes;
 	const parentElement = (mode === 'pretended' ? first?.treeParentElement : null) ?? first?.parentElement;
 	// Only what is wrong in the parent is taken from it, and that is wrong in every pattern of the children
-	const parentErrors = new Set(
-		parentElement
-			? representTransparentNodes([parentElement], rules, specs, options, mode).flatMap(({ errors }) => errors)
-			: [],
-	);
+	const parentErrors = new Set(parentElement ? getParentErrors(parentElement, rules, specs, options, mode) : []);
 
 	let patterns: (ChildNode | Result)[][] = [[]];
 
@@ -324,7 +433,7 @@ function transparentBranchGroups(
 						child.is(child.ELEMENT_NODE) &&
 						standsForBranch(child) &&
 						!result.unmatched.includes(child) &&
-						!matches(transparent.transparent, child, specs, mode).matched,
+						!cachedMatches(transparent.transparent, child, specs, mode).matched,
 				),
 			];
 		} else {
@@ -344,7 +453,7 @@ function transparentBranchGroups(
 			transparentMode.set(child, true);
 
 			if (child.is(child.ELEMENT_NODE)) {
-				const transparentCondMatched = matches(transparent.transparent, child, specs, mode);
+				const transparentCondMatched = cachedMatches(transparent.transparent, child, specs, mode);
 
 				if (!transparentCondMatched.matched) {
 					branchChildren.push({
