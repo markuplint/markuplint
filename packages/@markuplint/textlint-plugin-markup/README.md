@@ -191,7 +191,7 @@ A text that the component renders by itself is read together with its children, 
 
 ## It only lints
 
-What a rule would fix is the text without the markup, which cannot be written back to the file. So `textlint --fix` leaves the files that this plugin reads as they are, and fixes those that another plugin reads, such as Markdown, in the same run. A textlint before 16.2.1 would replace the files with that text, so the plugin gives an error there, without `--fix` too.
+What a rule would fix is the text without the markup, which cannot be written back to the file. So `textlint --fix` leaves the files that this plugin reads as they are, and fixes those that another plugin reads, such as Markdown, in the same run. A textlint before 16.2.1 would replace the files with that text, so the plugin gives an error there, without `--fix` too. When a program has textlint bundled in it, the plugin cannot tell the version. It checks the files there, and gives an error for a fix, whatever the version is: leave the files that the plugin reads out of the fix.
 
 - With `--fix`, textlint runs only the rules that can fix. It gives the number of the problems that remain, and gives it only when it has fixed something, so it can exit with 1 and print nothing. Run it without `--fix` to see all of the problems.
 - A file with an error of syntax stops a run with `--fix`, and no file is fixed.

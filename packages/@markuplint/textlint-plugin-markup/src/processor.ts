@@ -8,7 +8,7 @@ import type {
 } from '@textlint/types';
 
 import { readComments } from './comments.js';
-import { getCallingKernelVersion } from './kernel-version.js';
+import { getCallingKernelVersion, isCalledToFix } from './kernel-version.js';
 import { LineIndex } from './line-index.js';
 import { parseMarkup, resolveSettings } from './markup.js';
 import { project } from './projection.js';
@@ -90,8 +90,10 @@ export class MarkupProcessor implements TextlintPluginProcessor {
 			 *   text that the plugin gives, without its markup. With rules none of which can fix, this is the last call
 			 *   that the plugin gets before that, and it does not tell a fix from a lint, so both are refused. textlint
 			 *   writes no file before it has read all of them, so an error here keeps the files as they are
-			 * @throws An error when the instance has read a text. A textlint whose version is not known, and that does
-			 *   not know `supportsAutofix`, reads the text that the plugin gave again for each rule that can fix
+			 * @throws An error when a textlint whose version is not known fixes, such as one that is bundled in another
+			 *   program. It may be one that does not know `supportsAutofix`, and it reads that only after this call, so
+			 *   one that does is refused as well
+			 * @throws An error when the instance has read a text
 			 */
 			preProcess: async (text: string, filePath?: string): Promise<Pick<Projection, 'text' | 'ast'>> => {
 				const version = getCallingKernelVersion();
@@ -100,6 +102,13 @@ export class MarkupProcessor implements TextlintPluginProcessor {
 						`textlint ${version} is too old for @markuplint/textlint-plugin-markup: ` +
 							'its --fix would replace a file with the text in it, without the markup. ' +
 							`Update textlint to ${FIRST_SAFE_VERSION} or later.`,
+					);
+				}
+				if (version === null && isCalledToFix()) {
+					throw new Error(
+						'The version of textlint cannot be told, and @markuplint/textlint-plugin-markup only lints: ' +
+							`the --fix of a textlint before ${FIRST_SAFE_VERSION} would replace a file with the text in it, ` +
+							`without the markup. No file has been changed. Run --fix without the ${extension} files.`,
 					);
 				}
 				if (this.#run) {
