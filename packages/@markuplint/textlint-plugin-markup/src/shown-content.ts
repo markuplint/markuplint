@@ -34,7 +34,8 @@ export type ShownContent = {
  */
 export function getShownContent(element: MarkupElement): ShownContent {
 	const content = getContent(element);
-	const isReplaced = element.attributes.some(({ isInnerHTML, isTextContent }) => isInnerHTML || isTextContent);
+	const { attributes } = getElementWithAttributes(element);
+	const isReplaced = attributes.some(({ isInnerHTML, isTextContent }) => isInnerHTML || isTextContent);
 	return { ...content, isTold: !isReplaced && !showNothing(content.nodes) };
 }
 
@@ -82,6 +83,18 @@ function isRendered(unknownWrapper: MarkupElement): boolean {
  */
 export function isOfComponent(node: MarkupNode): boolean {
 	return (node.is(node.ELEMENT_NODE) || node.is(node.TEXT_NODE)) && node.pretenderContext?.type === 'origin';
+}
+
+/**
+ * Finds the element to read the attributes of an element from. The parser of HTML makes an element such as an `a` or a
+ * `b` again in a block that ends the paragraph that it is in. In a browser the new one has the same attributes, and
+ * markuplint has them on the first one alone, as the source has them once.
+ *
+ * @param element - An element of the document, or one that a pretender declares
+ * @returns The element that has the start tag, which is the element itself unless the parser made it again
+ */
+export function getElementWithAttributes(element: MarkupElement): MarkupElement {
+	return element.reconstructedFrom ?? element;
 }
 
 function showNothing(nodes: readonly MarkupNode[]): boolean {

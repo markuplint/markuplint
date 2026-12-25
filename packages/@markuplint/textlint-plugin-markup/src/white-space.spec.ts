@@ -132,6 +132,11 @@ describe('the place in the source', () => {
 		expect(chunksOf('<p> a b c </p>')).toStrictEqual([{ start: 4, raw: 'a b c', text: 'a b c' }]);
 	});
 
+	test('a line without a character before a code is in no chunk', () => {
+		const chunks = chunksOf('<pre><code>\n<b>  a</b></code></pre>');
+		expect(chunks.map(({ start, raw }) => [start, raw])).toStrictEqual([[15, '  a']]);
+	});
+
 	test('a line break that is not there is in no chunk', () => {
 		expect(chunksOf('<p>一\n\t二</p>')).toStrictEqual([
 			{ start: 3, raw: '一', text: '一' },

@@ -110,12 +110,12 @@ describe('the top level', () => {
 	});
 });
 
-describe('a text that is cut', () => {
+describe('a text that something stands in', () => {
 	test.each([
-		['a link', '<p>一<a href="/">二</a>三</p>', [partial('一'), partial('二'), partial('三')]],
+		['a link', '<p>一<a href="/">二</a>三</p>', [whole('一二三')]],
 		['an image', '<p>一<img alt="">二</p>', [partial('一'), partial('二')]],
-		['a line break', '<p>一<br>二</p>', [partial('一'), partial('二')]],
-		['a text that is no longer right', '<p>一<s>二</s>三</p>', [partial('一'), partial('二'), partial('三')]],
+		['a line break', '<p>一<br>二</p>', [whole('一\n二')]],
+		['a text that is no longer right', '<p>一<s>二</s>三</p>', [whole('一二三')]],
 		['a fallback', '<p>一<object data="a">二</object>三</p>', [partial('一'), partial('二'), partial('三')]],
 		['an obsolete element', '<div>一<font>二</font>三</div>', [partial('一'), partial('二'), partial('三')]],
 		[
@@ -123,7 +123,7 @@ describe('a text that is cut', () => {
 			'<div><b>一<div>二</div>三</b></div>',
 			[partial('一'), whole('二'), partial('三')],
 		],
-	])('by %s', (_, source, blocks) => {
+	])('%s', (_, source, blocks) => {
 		expect(textOf(readHTML(source))).toStrictEqual(blocks);
 	});
 
@@ -281,11 +281,11 @@ describe('content that HTML moves out of a table, to the place before it', () =>
 	});
 });
 
-describe('a text that is not known to form a paragraph', () => {
+describe('whether a text is known to be a whole one', () => {
 	test.each([
 		['<button>登録</button>', [partial('登録')]],
 		['<label>名前 <input></label>', [partial('名前')]],
-		['<h2>見出し</h2>', [partial('見出し')]],
+		['<h2>見出し</h2>', [whole('見出し')]],
 		['<details><summary>要約</summary>本文</details>', [whole('要約'), whole('本文')]],
 		['<select><option>一つ目</option></select>', [partial('一つ目')]],
 		['<svg><text>図</text></svg>', [partial('図')]],
@@ -294,9 +294,9 @@ describe('a text that is not known to form a paragraph', () => {
 		expect(textOf(readHTML(source))).toStrictEqual(blocks);
 	});
 
-	test('a paragraph in it is one', () => {
+	test('a paragraph in a link is one', () => {
 		expect(textOf(readHTML('<a href="/">外<div>一つ目。</div><div>二つ目。</div></a>'))).toStrictEqual([
-			partial('外'),
+			whole('外'),
 			whole('一つ目。'),
 			whole('二つ目。'),
 		]);
@@ -417,13 +417,10 @@ describe('an element that is seen through to find the paragraphs', () => {
 			'<div>一つ目。<a href="/"><div>二つ目。</div></a>三つ目。</div>',
 			[whole('一つ目。'), whole('二つ目。'), whole('三つ目。')],
 		],
-		[
-			'<div>一つ目。<del><p>二つ目。</p>三</del>四</div>',
-			[whole('一つ目。'), whole('二つ目。'), partial('三'), partial('四')],
-		],
-		['<p><a href="/">一</a></p>', [partial('一')]],
+		['<div>一つ目。<del><p>二つ目。</p>三</del>四</div>', [whole('一つ目。'), whole('二つ目。'), whole('三四')]],
+		['<p><a href="/">一</a></p>', [whole('一')]],
 		['<div><b>一<a href="/"><div>二</div></a>三</b></div>', [partial('一'), whole('二'), partial('三')]],
-	])('%s: the text in a link, or in a deletion, is not the text around it', (source, blocks) => {
+	])('%s: the text goes on through a link, and through a deletion', (source, blocks) => {
 		expect(textOf(readHTML(source))).toStrictEqual(blocks);
 	});
 
@@ -439,11 +436,11 @@ describe('an element that is seen through to find the paragraphs', () => {
  This page discusses the F-16 Fighting Falcon's innermost secrets.
 </header>`;
 		expect(textOf(readHTML(source))).toStrictEqual([
-			partial('Welcome!'),
-			partial('This is home of...'),
-			partial('The Falcons!'),
-			partial('The Lockheed Martin multirole jet fighter aircraft!'),
-			partial("This page discusses the F-16 Fighting Falcon's innermost secrets."),
+			whole('Welcome! This is home of...'),
+			whole('The Falcons!'),
+			whole(
+				"The Lockheed Martin multirole jet fighter aircraft! This page discusses the F-16 Fighting Falcon's innermost secrets.",
+			),
 		]);
 	});
 });
@@ -488,6 +485,18 @@ describe('an element that shows nothing', () => {
 		expect(textOf(readHTML(source))).toStrictEqual(blocks);
 	});
 
+	test.each([['<p>一<b hidden>二<p>三</b>四</p>'], ['<p>一<b popover>二<p>三</b>四</p>']])(
+		'%s: it is hidden in the block that it goes on in as well',
+		source => {
+			expect(textOf(readHTML(source))).toStrictEqual([
+				partial('一'),
+				partial('二'),
+				partial('三'),
+				partial('四'),
+			]);
+		},
+	);
+
 	test.each([
 		['alpine', '<p>ウ<span x-show="a">一</span>エブ</p>'],
 		['vue', '<template><p>ウ<span v-show="a">一</span>エブ</p></template>'],
@@ -518,19 +527,13 @@ describe('sup and sub', () => {
 		['<p>A sentence. <sup>1</sup> Another.</p>', [whole('A sentence. Another.'), partial('1')]],
 		['<p>文です。<sup>1</sup><sup>2</sup></p>', [whole('文です。'), partial('1'), partial('2')]],
 		['<p>文です。<sup></sup>次の文。</p>', [whole('文です。次の文。')]],
-		[
-			'<p><a href="/">文です。</a><sup>1</sup>次の文。</p>',
-			[partial('文です。'), partial('次の文。'), partial('1')],
-		],
+		['<p><a href="/">文です。</a><sup>1</sup>次の文。</p>', [whole('文です。次の文。'), partial('1')]],
 		// With nothing to read but a link
 		['<p>これは文<sup><a href="#a">1</a></sup>です。</p>', [whole('これは文です。'), partial('1')]],
-		[
-			'<p>文<sup>[<a href="#a">1</a>]</sup>です。</p>',
-			[whole('文です。'), partial('['), partial('1'), partial(']')],
-		],
+		['<p>文<sup>[<a href="#a">1</a>]</sup>です。</p>', [whole('文です。'), partial('[1]')]],
 		[
 			'<p>文<sup><b><a href="#a">1</a>, <a href="#b">2</a></b></sup>です。</p>',
-			[whole('文です。'), partial('1'), partial(','), partial('2')],
+			[whole('文です。'), partial('1, 2')],
 		],
 		// With the sign of a note
 		['<p>製品<sup>※1</sup>の箱</p>', [whole('製品の箱'), partial('※1')]],
@@ -544,10 +547,11 @@ describe('sup and sub', () => {
 	});
 
 	test.each([
-		['<p>x<sup>n<a href="/">1</a></sup>の和</p>', [partial('xn'), partial('1'), partial('の和')]],
+		['<p>x<sup>n<a href="/">1</a></sup>の和</p>', [whole('xn1の和')]],
 		['<p>大<sup>注目</sup>の箱</p>', [whole('大注目の箱')]],
 		['<p><sup>1</sup>注の本文。</p>', [whole('1注の本文。')]],
 		['<p>文です。</p><p><sup>1</sup>注の本文。</p>', [whole('文です。'), whole('1注の本文。')]],
+		['<p><sup>1</sup>注の本文。<br>\n<sup>2</sup>注の本文。</p>', [whole('1注の本文。\n2注の本文。')]],
 	])('%s: another one is no mark of a note', (source, blocks) => {
 		expect(textOf(readHTML(source))).toStrictEqual(blocks);
 	});
@@ -569,6 +573,8 @@ describe('q', () => {
 		// The language is that of the text around it
 		['<p lang="en">He said <q lang="fr">oui</q>.</p>', [whole('He said “oui”.')]],
 		['<p lang="en">He said <q lang="fr">oui, <q>non</q></q>.</p>', [whole('He said “oui, «non»”.')]],
+		// An element that a block in it ends has its language in the block as well
+		['<p><i lang="ja">文<p>He said <q>yes</q>.</i></p>', [whole('文'), whole('He said 「yes」.')]],
 		// It is not told
 		['<p>彼は<q>OK</q>と言った。</p>', [whole('彼は「OK」と言った。')]],
 		['<p>He said <q>yes</q>.</p>', [whole('He said “yes”.')]],
@@ -595,9 +601,9 @@ describe('q', () => {
 	test.each([
 		['<p>あ<q></q>い</p>', [partial('あ'), partial('い')]],
 		['<p>あ<q hidden>い</q>う</p>', [partial('あ'), partial('い'), partial('う')]],
-		['<p>あ<q>い<br>う</q>え</p>', [partial('あ「い'), partial('う」え')]],
-		['<p>あ<q>い<br></q></p>', [partial('あ「い')]],
-	])('%s: with something in it that is not told', (source, blocks) => {
+		['<p>あ<q>い<br>う</q>え</p>', [whole('あ「い\nう」え')]],
+		['<p>あ<q>い<br></q></p>', [whole('あ「い\n」')]],
+	])('%s: with something in it that is no word, or that is not told', (source, blocks) => {
 		expect(textOf(readHTML(source))).toStrictEqual(blocks);
 	});
 
@@ -792,7 +798,7 @@ describe('a component that has texts and elements of its own', () => {
 
 	test('a text that is of the component alone is none of the file', () => {
 		expect(read('<Save /><p><Save /></p><p> <Save /> </p><Titled />')).toStrictEqual([]);
-		expect(textOf(read('<p>一<a href="/"><Save /></a></p>'))).toStrictEqual([partial('一')]);
+		expect(textOf(read('<p>一<a href="/"><Save /></a></p>'))).toStrictEqual([whole('一保存')]);
 	});
 
 	test('the source does not have them', () => {
@@ -869,6 +875,11 @@ describe('an attribute that replaces the text of an element', () => {
 
 	test.each([
 		['alpine', '<p x-text="a">一</p><p x-show="a">二</p>', [partial('一'), whole('二')]],
+		[
+			'alpine',
+			'<p>一<b x-text="a">二<p>三</b>四</p>',
+			[partial('一'), partial('二'), partial('三'), partial('四')],
+		],
 		['vue', '<template><p v-text="a">一</p><p v-show="a">二</p></template>', [partial('一'), whole('二')]],
 	] as const)('%s: %s', async (language, source, blocks) => {
 		expect(textOf(await readWithSpec(language, source))).toStrictEqual(blocks);
@@ -946,14 +957,14 @@ describe('a branch of a template', () => {
 
 describe('a text without a sentence', () => {
 	test.each([
-		['<table><caption>一覧</caption><tr><th>名前<td>りんご</table>', ['一覧', '名前', 'りんご']],
-		['<dl><dt>語<dd>意味</dl>', ['語', '意味']],
-		['<figure><img alt=""><figcaption>図1</figcaption></figure>', ['図1']],
-		['<ul><li>一つ目<li>二つ目</ul>', ['一つ目', '二つ目']],
-		['<details><summary>要約</summary></details>', ['要約']],
-		['<fieldset><legend>連絡先</legend></fieldset>', ['連絡先']],
-	])('%s: it is the words of a label', (source, texts) => {
-		expect(factOf(readHTML(source), 'isLabel')).toStrictEqual(texts.map(text => [text, true]));
+		['<table><caption>一覧</caption><tr><th>名前<td>りんご</table>', ['一覧', '名前', 'りんご'], true],
+		['<dl><dt>語<dd>意味</dl>', ['語', '意味'], true],
+		['<figure><img alt=""><figcaption>図1</figcaption></figure>', ['図1'], true],
+		['<ul><li>一つ目<li>二つ目</ul>', ['一つ目', '二つ目'], undefined],
+		['<details><summary>要約</summary></details>', ['要約'], true],
+		['<fieldset><legend>連絡先</legend></fieldset>', ['連絡先'], true],
+	])('%s: it is the words of a label, unless it is an item of a list', (source, texts, isLabel) => {
+		expect(factOf(readHTML(source), 'isLabel')).toStrictEqual(texts.map(text => [text, isLabel]));
 	});
 
 	test.each([
@@ -963,6 +974,19 @@ describe('a text without a sentence', () => {
 	])('%s: a `p` says that it is a paragraph, and a sentence that it is a text', (source, texts) => {
 		expect(factOf(readHTML(source), 'isLabel')).toStrictEqual(texts.map(text => [text, undefined]));
 	});
+
+	test.each([
+		['<h2>りんご</h2>', undefined],
+		['<blockquote>りんご</blockquote>', undefined],
+		['<pre><code>りんご</code></pre>', undefined],
+		['<ul><li><div>りんご</div></ul>', undefined],
+		['<ul><li><table><tr><td>りんご</table></ul>', true],
+	])(
+		'%s: what it is in says what it is, but not to what is in another element that divides it',
+		(source, isLabel) => {
+			expect(factOf(readHTML(source), 'isLabel')).toStrictEqual([['りんご', isLabel]]);
+		},
+	);
 });
 
 describe('a heading', () => {
@@ -971,8 +995,7 @@ describe('a heading', () => {
 		[
 			'<h2>一<br>二</h2><p>三</p>',
 			[
-				['一', 2],
-				['二', 2],
+				['一\n二', 2],
 				['三', undefined],
 			],
 		],

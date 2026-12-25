@@ -1,3 +1,5 @@
+import { findFirstIndex } from './search.js';
+
 /** A position as `loc` of TxtAST has it: the first line is 1, and the first column is 0. */
 export type Position = {
 	readonly line: number;
@@ -29,17 +31,7 @@ export class LineIndex {
 	 * @returns The position of the offset; one past the end of the text is on its last line
 	 */
 	at(offset: number): Position {
-		// The last line that starts at the offset or before it
-		let low = 0;
-		let high = this.#lineStarts.length - 1;
-		while (low < high) {
-			const middle = Math.ceil((low + high) / 2);
-			if (this.#lineStarts[middle]! <= offset) {
-				low = middle;
-			} else {
-				high = middle - 1;
-			}
-		}
-		return { line: low + 1, column: offset - this.#lineStarts[low]! };
+		const nextLine = findFirstIndex(this.#lineStarts.length, index => this.#lineStarts[index]! > offset);
+		return { line: nextLine, column: offset - this.#lineStarts[nextLine - 1]! };
 	}
 }

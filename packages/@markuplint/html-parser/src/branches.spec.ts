@@ -184,6 +184,16 @@ describe('what the state is put back to', () => {
 		]);
 	});
 
+	test('one that is made again in each branch names the element before the statement', () => {
+		const { nodeList } = parser.parse('<p><b id="c">{if a}<div>s</div>{else}<ul>t</ul>{/if}</b></p>');
+		const bold = nodeList.filter(node => node.type === 'starttag').filter(({ nodeName }) => nodeName === 'b');
+		expect(bold.map(({ raw, reconstructedFromUuid }) => [raw, reconstructedFromUuid])).toStrictEqual([
+			['<b id="c">', undefined],
+			['', bold[0]?.uuid],
+			['', bold[0]?.uuid],
+		]);
+	});
+
 	test('those of a formatting element before a cell are not made again in the cell', () => {
 		expect(elementsOf('<p><b></p><table><tr><td>{if a}<i>{else}<u>{/if}t</td></tr></table>')).toStrictEqual([
 			'<p> < null = </p>6*',

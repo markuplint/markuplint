@@ -1,24 +1,27 @@
+import type { IgnoredRange } from './ignored-ranges.js';
 import type { LineIndex } from './line-index.js';
-import type { SegmentBlock, SourceMap, TextRange } from './source-map.js';
+import type { SegmentBlock, SourceMap } from './source-map.js';
 import type { TextlintMessage } from '@textlint/types';
+
+import { IgnoredRanges } from './ignored-ranges.js';
 
 /**
  * What textlint gives to `postProcess` along with the diagnostics, though the type does not say it: a filter rule
  * ignores the diagnostics in a range.
  */
-type IgnoreMessage = {
+type IgnoreMessage = IgnoredRange & {
 	readonly type: 'ignore';
-	readonly range: TextRange;
-	/** The rule whose diagnostics are ignored, or `*` for every rule */
-	readonly ignoringRuleId: string;
 };
 
 /**
  * Turns the diagnostics of the projected text into diagnostics of the source.
  *
  * - One that a filter rule ignores is left out. textlint does this by itself, but after `postProcess`, and the range that
- *   is ignored can be a wider one in the source: it would have other diagnostics in it.
- * - One about nothing that the source has is left out.
+ *   is ignored can be a wider one in the source: it would have other diagnostics in it. What a directive in a comment
+ *   ignores (`textlint-disable`) is a range of the source ({@link SourceMap.betweenComments}). A diagnostic at the end of
+ *   a text is in that range when the last character of the text is (`lastCharacter` of `Origin`).
+ * - One about nothing that the source has is left out, and so is one about a comment. A reader of the page does not see
+ *   the comments, and they are in the projected text for the filter rules alone.
  * - One about blocks of more than one fragment is left out. They are not known to be shown together, so nothing that
  *   they say as one text, such as the number of their characters or the order of their headings, is known.
  * - One about a partial block is left out, unless its rule is in `partialTextRules` and it is about no other block. The
@@ -38,18 +41,36 @@ export function restoreMessages(
 	sourceLines: LineIndex,
 	partialTextRules: ReadonlySet<string>,
 ): TextlintMessage[] {
-	const ignoreMessages = messages.filter(message => isIgnoreMessage(message));
-	const restored: TextlintMessage[] = [];
+	const diagnostics: TextlintMessage[] = [];
+	const rangesOfText: IgnoredRange[] = [];
+	const rangesOfSource: IgnoredRange[] = [];
 	for (const message of messages) {
-		if (isIgnoreMessage(message) || ignoreMessages.some(ignoreMessage => ignores(ignoreMessage, message))) {
+		if (!isIgnoreMessage(message)) {
+			diagnostics.push(message);
+			continue;
+		}
+		const { range, ignoringRuleId } = message;
+		const rangeInSource = map.betweenComments(range);
+		if (rangeInSource) {
+			rangesOfSource.push({ range: rangeInSource, ignoringRuleId });
+		} else {
+			rangesOfText.push({ range, ignoringRuleId });
+		}
+	}
+	const ignoredInText = new IgnoredRanges(rangesOfText);
+	const ignoredInSource = new IgnoredRanges(rangesOfSource);
+
+	const restored: TextlintMessage[] = [];
+	for (const message of diagnostics) {
+		if (ignoredInText.has(message.ruleId, message.range)) {
 			continue;
 		}
 		const origin = map.originOf(message.range);
 		if (!origin) {
 			continue;
 		}
-		const { range, blocks } = origin;
-		if (!canJudge(message.ruleId, blocks, partialTextRules)) {
+		const { range, lastCharacter = range, blocks } = origin;
+		if (!canJudge(message.ruleId, blocks, partialTextRules) || ignoredInSource.has(message.ruleId, lastCharacter)) {
 			continue;
 		}
 		const start = positionOf(sourceLines, range[0]);
@@ -72,15 +93,6 @@ function canJudge(ruleId: string, blocks: readonly SegmentBlock[], partialTextRu
 
 function isIgnoreMessage(message: TextlintMessage | IgnoreMessage): message is IgnoreMessage & TextlintMessage {
 	return message.type === 'ignore';
-}
-
-/** Compares as textlint does (`filter-ignored-process.ts` of `@textlint/kernel`). */
-function ignores({ range, ignoringRuleId }: IgnoreMessage, message: TextlintMessage): boolean {
-	return (
-		range[0] <= message.range[0] &&
-		message.range[1] <= range[1] &&
-		(ignoringRuleId === '*' || ignoringRuleId === message.ruleId)
-	);
 }
 
 /** The columns of a diagnostic start at 1, those of an AST at 0. */

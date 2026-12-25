@@ -73,6 +73,28 @@ describe('an element that the parser makes again for a misnested formatting elem
 		expect(links.map(link => link.attributes.map(attribute => attribute.raw))).toStrictEqual([['href="#x"'], []]);
 	});
 
+	test('names the element that has the start tag', () => {
+		const { nodeList } = parser.parse(document('<p><a href="#x"><div>x</div></a></p>'));
+		const links = nodeList.filter(node => node.type === 'starttag').filter(({ nodeName }) => nodeName === 'a');
+		expect(links.map(({ reconstructedFromUuid }) => reconstructedFromUuid)).toStrictEqual([
+			undefined,
+			links[0]?.uuid,
+		]);
+	});
+
+	test('is not what the parser inserts without a tag, which names none', () => {
+		const { nodeList } = parser.parse('<!doctype html><table><td>x</td></table></p>');
+		const inserted = nodeList.filter(node => node.type === 'starttag').filter(({ isGhost }) => isGhost);
+		expect(inserted.map(({ nodeName, reconstructedFromUuid }) => [nodeName, reconstructedFromUuid])).toStrictEqual([
+			['html', undefined],
+			['head', undefined],
+			['body', undefined],
+			['tbody', undefined],
+			['tr', undefined],
+			['p', undefined],
+		]);
+	});
+
 	test('keeps each of the elements that are made again when they have the same name, which are at one position', () => {
 		// the three `b` are made again inside the `div`, one in the other, and the first child of an element starts where
 		// its parent's start tag ends, so the three have the same position and the same name

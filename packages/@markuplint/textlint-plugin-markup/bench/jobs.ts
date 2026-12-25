@@ -19,7 +19,17 @@ export type Job = {
 
 const ROUTES: readonly Route[] = ['dom', 'plugin', 'prh'];
 const PRETENDERS: readonly PretendersKind[] = ['none', 'data'];
-const SHAPES: readonly Shape[] = ['deeper', 'siblings', 'fragmented', 'notes', 'quotations', 'diagnostics'];
+const SHAPES: readonly Shape[] = [
+	'deeper',
+	'siblings',
+	'fragmented',
+	'notes',
+	'quotations',
+	'marks',
+	'lists',
+	'comments',
+	'diagnostics',
+];
 
 // The names of the figures that the budgets are about have these numbers
 const FILES = 1000;
@@ -50,7 +60,7 @@ export const JOBS: readonly Job[] = [
 	{ scenario: 'editing', options: { edits: EDITS } },
 ];
 
-/** Each limit is above what was measured, by the room that a finer AST and a finer source map take. */
+/** Each limit is above what was measured, by the room that another machine and another run take. */
 export const BUDGETS: readonly Budget[] = [
 	{
 		name: 'what the plugin adds to the reading of a page',

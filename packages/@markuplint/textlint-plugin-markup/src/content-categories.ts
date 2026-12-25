@@ -7,14 +7,16 @@ import { contentModelCategoryToTagNames, getContentModel, getSpec } from '@marku
  *
  * - `inline`: the text before it, the text in it and the text after it are read as one
  * - `transparent`: it is as if it was not there: as `inline`, and a paragraph can end in it as well
- * - `marked`: as `transparent`, but the text in it is not read as one with the text around it
+ * - `break`: it ends a line of the text, which goes on after it
  * - `alternative`: the text around it has the text in it, or has nothing there
  * - `none`: it shows nothing, and the text before it and the text after it are read as one
  * - `block`: a paragraph ends before it, and another one starts after it
  * - `opaque`: the text before it and the text after it are parts of one paragraph, and what stands between them is not
  *   known, or is something that a text cannot tell
+ *
+ * What an element says of the words in it (`readMark` in `structure.ts`) is another question.
  */
-export type TextRole = 'alternative' | 'block' | 'inline' | 'marked' | 'none' | 'opaque' | 'transparent';
+export type TextRole = 'alternative' | 'block' | 'break' | 'inline' | 'none' | 'opaque' | 'transparent';
 
 type Category = Parameters<typeof contentModelCategoryToTagNames>[0];
 
@@ -23,25 +25,18 @@ type SelectorsByName = ReadonlyMap<string, readonly string[]>;
 
 /** The elements whose role neither their category nor their content model tells. */
 const ROLES: ReadonlyMap<string, TextRole> = new Map<string, TextRole>([
-	// The HTML Standard finds the paragraphs in a view of the document that has their contents in their place. What a
-	// link or a deletion says of its text would be lost if it was read as the text around it
+	// The HTML Standard finds the paragraphs in a view of the document that has their contents in their place
 	// @see https://html.spec.whatwg.org/multipage/dom.html#paragraphs
+	['a', 'transparent'],
+	['del', 'transparent'],
 	['ins', 'transparent'],
 	['map', 'transparent'],
-	['a', 'marked'],
-	['del', 'marked'],
 
 	// It is shown only where no script runs
 	['noscript', 'alternative'],
 
-	// They say of their text that it is stressed, that it is no longer right, or that it is code and not a sentence
-	['code', 'opaque'],
-	['em', 'opaque'],
-	['s', 'opaque'],
-	['strong', 'opaque'],
-
-	// It ends a line, which is neither a space nor the end of a paragraph
-	['br', 'opaque'],
+	// It has no content, as `wbr`, and unlike that one it is seen
+	['br', 'break'],
 
 	// They do not show their text: they show a gauge, or nothing
 	['datalist', 'opaque'],

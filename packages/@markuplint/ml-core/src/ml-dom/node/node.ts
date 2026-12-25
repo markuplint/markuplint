@@ -682,6 +682,17 @@ export abstract class MLNode<
 	}
 
 	/**
+	 * Looks up a node of the same document.
+	 *
+	 * @param uuid - The UUID of the AST node that it is made from
+	 * @returns The node
+	 * @throws `TargetParserError` when the document has none
+	 */
+	protected _getNodeByUuid(uuid: string): MLNode<T, O> {
+		return this.#nodeStore.getNodeByUuid<T, O>(uuid);
+	}
+
+	/**
 	 * Return the text content.
 	 *
 	 * - If the node is a `Comment`, or `Text`, textContent returns, or sets, the text inside the node, i.e., the Node.nodeValue.

@@ -134,6 +134,78 @@ describe('what a filter rule ignores', () => {
 		expect(restore([ignored, message([0, 3])])).toStrictEqual(restore([message([0, 3])]));
 	});
 
+	describe('with a comment, whose place in the projected text is after the block that it is in', () => {
+		// The first comment is before `エ`, and the second one is before `ab`
+		const withComments = new SourceMap(
+			[
+				{ range: [0, 1], source: [at('ウ'), at('ウ') + 1], isExact: true, block: first },
+				{ range: [1, 2], source: [at('エ'), at('エ') + 1], isExact: true, block: first },
+				{ range: [2, 3], source: [at('ブ'), at('ブ') + 1], isExact: true, block: first },
+				{ range: [11, 13], source: [at('ab'), at('ab') + 2], isExact: true, block: { isPartial: false } },
+			],
+			{
+				length: 13,
+				comments: new Map([
+					[5, at('エ')],
+					[8, at('ab')],
+				]),
+			},
+		);
+		const sourcesOf = (...messages: readonly TextlintMessage[]) =>
+			restoreMessages(messages, withComments, new LineIndex(source), new Set()).map(({ range }) =>
+				source.slice(...range),
+			);
+
+		test('what is between it and the next one in the source is left out', () => {
+			const [before, between, after] = [message([0, 1]), message([2, 3]), message([11, 13])];
+			expect(sourcesOf(before, between, after)).toStrictEqual(['ウ', 'ブ', 'ab']);
+			expect(sourcesOf(ignore([5, 8]), before, between, after)).toStrictEqual(['ウ', 'ab']);
+		});
+
+		test('without another one, all that comes after it is left out', () => {
+			expect(sourcesOf(ignore([5, 13]), message([0, 1]), message([2, 3]), message([11, 13]))).toStrictEqual([
+				'ウ',
+			]);
+		});
+
+		test('what begins before it is kept', () => {
+			expect(sourcesOf(ignore([5, 13]), message([0, 2]))).toStrictEqual(['ウ<span>エ']);
+		});
+
+		test('what is of another rule than the one that is named is kept', () => {
+			expect(sourcesOf(ignore([5, 13], 'other'), message([2, 3]))).toStrictEqual(['ブ']);
+		});
+
+		test('a range that only starts at one is a range of the projected text', () => {
+			expect(sourcesOf(ignore([5, 7]), message([2, 3]), message([11, 13]))).toStrictEqual(['ブ', 'ab']);
+			expect(sourcesOf(ignore([5, 12]), message([2, 3]), message([11, 12]))).toStrictEqual(['ブ']);
+		});
+	});
+
+	describe('at the end of a text, right before a comment', () => {
+		// `一` of `<!--a-->一<!--b-->`
+		const [start, end] = [8, 9];
+		const between = new SourceMap([{ range: [12, 13], source: [start, end], isExact: true, block: first }], {
+			length: 25,
+			comments: new Map([
+				[2, 0],
+				[15, end],
+			]),
+		});
+		const placesOf = (ignored: TextlintMessage, range: TextRange) =>
+			restoreMessages([ignored, message(range)], between, new LineIndex(''), new Set()).map(({ index }) => index);
+
+		test.each([
+			['of a character', [13, 14] as const],
+			['without a length', [13, 13] as const],
+		])('a point %s is about the last character, and not about the comment', (_, range) => {
+			// The second comment ends what the first one starts
+			expect(placesOf(ignore([2, 15]), range)).toStrictEqual([]);
+			// The second comment starts it
+			expect(placesOf(ignore([15, 25]), range)).toStrictEqual([end]);
+		});
+	});
+
 	// In the source, the range that is ignored would have the other diagnostic in it
 	test.each([
 		[

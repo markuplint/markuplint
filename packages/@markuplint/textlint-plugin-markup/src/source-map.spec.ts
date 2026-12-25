@@ -63,18 +63,18 @@ describe('a range', () => {
 });
 
 describe('a point', () => {
-	test.each<[string, TextRange, TextRange]>([
+	test.each<[string, TextRange, TextRange, { lastCharacter?: TextRange }?]>([
 		['a character, in a segment', [2, 3], [13, 14]],
 		['no character, in a segment', [2, 2], [13, 13]],
 		['no character, where one segment ends and the next one starts', [1, 1], [12, 12]],
-		['a character, after the last one of the block', [4, 5], [22, 23]],
-		['no character, after the last one of the block', [4, 4], [22, 22]],
-	])('%s', (_, range, source) => {
-		expect(map.originOf(range)).toStrictEqual({ range: source, blocks: [first] });
+		['a character, after the last one of the block', [4, 5], [22, 23], { lastCharacter: [21, 22] }],
+		['no character, after the last one of the block', [4, 4], [22, 22], { lastCharacter: [21, 22] }],
+	])('%s', (_, range, source, atEnd = {}) => {
+		expect(map.originOf(range)).toStrictEqual({ range: source, ...atEnd, blocks: [first] });
 	});
 
 	test('after the last character of the text', () => {
-		expect(map.originOf([9, 10])).toStrictEqual({ range: [38, 39], blocks: [second] });
+		expect(map.originOf([9, 10])).toStrictEqual({ range: [38, 39], lastCharacter: [31, 38], blocks: [second] });
 	});
 
 	test.each<[string, TextRange]>([
@@ -137,7 +137,7 @@ describe('a text that the source does not have', () => {
 		['after its last character', [11, 12], [20, 21]],
 		['after its last character, without a length', [11, 11], [20, 20]],
 	])('the end of the block, %s: it is after the last character that the source has', (_, range, source) => {
-		expect(map.originOf(range)).toStrictEqual({ range: source, blocks: [first] });
+		expect(map.originOf(range)).toStrictEqual({ range: source, lastCharacter: [19, 20], blocks: [first] });
 	});
 
 	test('the end of a block, at the last of several characters', () => {
@@ -145,7 +145,7 @@ describe('a text that the source does not have', () => {
 			{ range: [0, 2], source: [3, 5], isExact: true, block: first },
 			{ range: [2, 4], source: null, isExact: false, block: first },
 		]);
-		expect(map.originOf([3, 4])).toStrictEqual({ range: [5, 6], blocks: [first] });
+		expect(map.originOf([3, 4])).toStrictEqual({ range: [5, 6], lastCharacter: [4, 5], blocks: [first] });
 		expect(map.originOf([2, 3])).toBeNull();
 		expect(map.originOf([2, 4])).toBeNull();
 	});
@@ -158,5 +158,86 @@ describe('a text that the source does not have', () => {
 		]);
 		expect(map.originOf([3, 4])).toBeNull();
 		expect(map.originOf([4, 5])).toBeNull();
+	});
+});
+
+/**
+ * ```
+ * source:    <!--a--><p>ウエブ</p><!--b--><p>一</p><!--c-->
+ * projected: ⏎⏎<!--a-->⏎⏎ウエブ⏎⏎<!--b-->⏎⏎一⏎⏎<!--c-->⏎⏎
+ * ```
+ */
+describe('a text with comments', () => {
+	const map = new SourceMap(
+		[
+			{ range: [12, 15], source: [11, 14], isExact: true, block: first },
+			{ range: [27, 28], source: [29, 30], isExact: true, block: second },
+		],
+		{
+			length: 40,
+			comments: new Map([
+				[2, 0],
+				[17, 18],
+				[30, 34],
+			]),
+		},
+	);
+
+	test.each<[string, TextRange, TextRange]>([
+		['a character', [0, 1], [11, 12]],
+		['no character', [0, 0], [11, 11]],
+	])('its start is that of the first block: %s', (_, range, source) => {
+		expect(map.originOf(range)).toStrictEqual({ range: source, blocks: [first] });
+	});
+
+	test.each<[string, TextRange, TextRange]>([
+		['at its last character', [39, 40], [30, 31]],
+		['after its last character', [40, 41], [30, 31]],
+		['after its last character, without a length', [40, 40], [30, 30]],
+	])('its end is that of the last block: %s', (_, range, source) => {
+		expect(map.originOf(range)).toStrictEqual({ range: source, lastCharacter: [29, 30], blocks: [second] });
+	});
+
+	test('all of it is all the blocks', () => {
+		expect(map.originOf([0, 40])).toStrictEqual({ range: [11, 30], blocks: [first, second] });
+	});
+
+	test('a part of it that has its start, and is more than a point, is the blocks that it has', () => {
+		expect(map.originOf([0, 17])).toStrictEqual({ range: [11, 14], blocks: [first] });
+	});
+
+	test.each<[string, TextRange]>([
+		['a comment before the first block', [2, 10]],
+		['a comment between two blocks', [17, 25]],
+		['a comment after the last block', [30, 38]],
+		['the first character of a comment before the first block', [2, 3]],
+		['the first character of a comment between two blocks', [17, 18]],
+		['the last character of a comment after the last block', [37, 38]],
+		['the point after a comment before the first block', [10, 11]],
+		['the point after a comment after the last block', [38, 39]],
+	])('%s comes from nothing', (_, range) => {
+		expect(map.originOf(range)).toBeNull();
+	});
+
+	test.each<[string, TextRange, TextRange]>([
+		['from one to the next one', [2, 17], [0, 18]],
+		['from one to another one', [2, 30], [0, 34]],
+		['from one to the end', [17, 40], [18, Number.POSITIVE_INFINITY]],
+		['from the last one to the end', [30, 40], [34, Number.POSITIVE_INFINITY]],
+	])('what is between two comments: %s', (_, range, source) => {
+		expect(map.betweenComments(range)).toStrictEqual(source);
+	});
+
+	test.each<[string, TextRange]>([
+		['a comment', [17, 25]],
+		['the last comment', [30, 38]],
+		['a block', [12, 15]],
+		['from a comment to a block', [2, 12]],
+		['from a block to a comment', [12, 17]],
+		['from a block to the end', [12, 40]],
+		['from the start to a comment', [0, 17]],
+		['the whole text', [0, 40]],
+	])('what is not between two comments: %s', (_, range) => {
+		expect(map.betweenComments(range)).toBeNull();
 	});
 });
