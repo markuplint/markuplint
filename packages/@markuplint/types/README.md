@@ -53,20 +53,20 @@ isCustomElementName()('my-element'); // => true
 isCustomElementName()('div'); // => false
 ```
 
-### Type Exports
+### Type exports
 
 The package also exports the following types:
 
-| Type                  | Description                                                |
-| --------------------- | ---------------------------------------------------------- |
-| `Result`              | Union type of `MatchedResult` and `UnmatchedResult`        |
-| `MatchedResult`       | Represents a successful match (`{ matched: true }`)        |
-| `UnmatchedResult`     | Represents a failed match with location and reason details |
-| `Type`                | Union of all type definition shapes (enum, list, etc.)     |
-| `Defs`                | Registry mapping type identifiers to their definitions     |
-| `CustomSyntaxChecker` | Factory function type for creating value checkers          |
+| Type                  | Description                                            |
+| --------------------- | ------------------------------------------------------ |
+| `Result`              | Union type of `MatchedResult` and `UnmatchedResult`    |
+| `MatchedResult`       | A successful match (`{ matched: true }`)               |
+| `UnmatchedResult`     | A failed match, with its location and the reason       |
+| `Type`                | Union of all type definition shapes (enum, list, etc.) |
+| `Defs`                | A map from type identifiers to their definitions       |
+| `CustomSyntaxChecker` | A function that creates a value checker                |
 
-## Type Identifiers
+## Type identifiers
 
 | Identifier                         | Use on                                                                                                                                                                                                                                                                                                                         | Spec                                                                                                                                                               | Supported |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
@@ -161,7 +161,7 @@ The package also exports the following types:
 | `<svg-stroke-dasharray>`           | `stroke-dasharray` for SVG                                                                                                                                                                                                                                                                                                     | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing)                                                                                          | ✅        |
 | `<svg-stroke-width>`               | `stroke-width` for SVG                                                                                                                                                                                                                                                                                                         | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth)                                                                                            | ✅        |
 
-In addition, you can use types **[CSSTree](https://github.com/csstree/csstree)** defined.
+You can also use the types that [CSSTree](https://github.com/csstree/csstree) defines.
 
 ## Install
 
