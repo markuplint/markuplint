@@ -25,6 +25,7 @@ import {
 	CONFIGURATION_CONSUMERS,
 	LOADED_BY_CONFIGURATION,
 	LOCALE_GUARD,
+	OUTPUT_GUARDS,
 	README_HELP_SPEC,
 	ROOT_INPUTS,
 	SPAWNING,
@@ -328,6 +329,10 @@ describe('a name that classify.ts gives by hand', () => {
 
 	test('the spec that keeps the README of markuplint equal to its help runs', () => {
 		expect(probe.specs).toContain(README_HELP_SPEC);
+	});
+
+	test('the specs that hold the build output of every package against its manifest run', () => {
+		expect(probe.specs).toStrictEqual(expect.arrayContaining([...OUTPUT_GUARDS]));
 	});
 
 	// The packages are listed: the filter of `plan()` is by name over every package, so a check that some

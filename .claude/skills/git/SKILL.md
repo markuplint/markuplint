@@ -52,9 +52,9 @@ When committing changes that span multiple packages, always commit **from leaves
 | 6    | `html-parser`                                                                                                                                                 |
 | 7    | Framework parsers (jsx, vue, svelte, pug, astro, alpine, ejs, erb, liquid, markdown, mdx, mustache, nunjucks, php, smarty, tagged-template-literal) — `mdx-parser` depends on `markdown-parser`, so commit markdown first |
 | 8    | `ml-core`                                                                                                                                                     |
-| 9    | `rules`, `file-resolver`                                                                                                                                      |
-| 10   | `pretenders`, `create-rule`, `textlint-plugin-markup`                                                                                                         |
-| 11   | `markuplint`                                                                                                                                                  |
+| 9    | `rules`                                                                                                                                                       |
+| 10   | `file-resolver`, `pretenders`, `create-rule`                                                                                                                  |
+| 11   | `markuplint`, `textlint-plugin-markup`                                                                                                                        |
 | 12   | `language-server`                                                                                                                                             |
 
 - Within the same tier, order does not matter, unless the row says "then"
