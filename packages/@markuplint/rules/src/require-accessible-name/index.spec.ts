@@ -2731,3 +2731,12 @@ test('[require-accessible-name-193] a datalist and what is in it are not rendere
 		{ severity: 'error', line: 1, col: 22, message: 'Require accessible name', raw: '<button>' },
 	]);
 });
+
+test('[require-accessible-name-194] the text of what is not shown is no name', async () => {
+	const violations = async (code: string) => (await mlRuleTest(rule, code)).violations;
+	for (const inner of ['<span style="display:none">x</span>', '<noscript>x</noscript>']) {
+		expect(await violations(`<button>${inner}</button>`)).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button>' },
+		]);
+	}
+});
