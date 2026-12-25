@@ -88,22 +88,62 @@ describe.runIf(isNode)('the command', () => {
 		expect(await changedFiles()).toStrictEqual(['other.txt']);
 	});
 
-	test('fixes no file of a run that has one that the plugin reads, when a rule can fix', async () => {
+	test('fixes no file that the plugin reads, and the others of the run, when a rule can fix', async () => {
 		const names = ['other.txt', 'wrong.tsx', 'right.html'];
 		const { stderr, exitCode } = await textlint('--config', 'fixable.json', '--fix', ...names);
-		expect(stderr).toContain('only lints');
+		expect(stderr).toBe('');
+		expect(exitCode).not.toBe(0);
+		expect(await changedFiles()).toStrictEqual(['other.txt']);
+	});
+
+	test('leaves a file as it is, when no rule can fix', async () => {
+		await writeFile(path.join(project, 'only.html'), '<p>ウエブ。</p>');
+		const { exitCode } = await textlint('--config', 'unfixable.json', '--fix', 'only.html');
+		expect(exitCode).toBe(0);
+		expect(await readFile(path.join(project, 'only.html'), 'utf8')).toBe('<p>ウエブ。</p>');
+		expect(await changedFiles()).toStrictEqual([]);
+	});
+
+	test('tells what is left to do in a file that it does not fix', async () => {
+		const { stdout } = await textlint('--config', 'fixable.json', '--fix', '--format', 'json', 'wrong.tsx');
+		expect(JSON.parse(stdout)).toMatchObject([
+			{
+				output: files['wrong.tsx'],
+				applyingMessages: [],
+				remainingMessages: [{ ruleId: 'prh', line: 1, column: files['wrong.tsx'].indexOf('ウ') + 1 }],
+			},
+		]);
+	});
+
+	test('prints nothing when it has fixed nothing, and exits with 1 for what is left', async () => {
+		const { stdout, stderr, exitCode } = await textlint('--config', 'fixable.json', '--fix', 'wrong.tsx');
+		expect([stdout, stderr, exitCode]).toStrictEqual(['', '', 1]);
+	});
+
+	test('fixes no file of a run that has one with an error of syntax', async () => {
+		await writeFile(path.join(project, 'broken.tsx'), 'const a = <p>一</div>;');
+		const { stderr, exitCode } = await textlint('--config', 'fixable.json', '--fix', 'other.txt', 'broken.tsx');
+		expect(stderr).toContain('The markup cannot be read');
 		expect(exitCode).not.toBe(0);
 		expect(await changedFiles()).toStrictEqual([]);
 	});
 
-	/**
-	 * The expectation is what textlint does, not what the package needs: see the same case in `index.spec.ts`.
-	 */
-	test('replaces a file with its text to fix it, when no rule can fix', async () => {
-		await writeFile(path.join(project, 'only.html'), '<p>ウエブ。</p>');
-		const { exitCode } = await textlint('--config', 'unfixable.json', '--fix', 'only.html');
-		expect(exitCode).toBe(0);
-		expect(await readFile(path.join(project, 'only.html'), 'utf8')).toBe('ウエブ。');
+	test.each([
+		['fixable.json', 'wrong.tsx', 1],
+		['unfixable.json', 'wrong.tsx', 0],
+		['fixable.json', 'right.html', 0],
+	] as const)('gives the text from stdin as it is, with %s for %s', async (config, name, code) => {
+		const options = ['--config', config, '--fix', '--format', 'fixed-result', '--stdin', '--stdin-filename', name];
+		const { stdout, exitCode } = await execa(process.execPath, [command, ...options], {
+			cwd: project,
+			reject: false,
+			input: files[name],
+			encoding: 'buffer',
+			stripFinalNewline: false,
+		});
+		// textlint reads stdin without the byte order mark, whatever the file is
+		expect(Buffer.from(stdout).toString()).toBe(files[name].replace(/^\uFEFF/, ''));
+		expect(exitCode).toBe(code);
 		expect(await changedFiles()).toStrictEqual([]);
 	});
 });
@@ -127,10 +167,29 @@ describe('the Node.js API', () => {
 		expect(results.flatMap(({ messages }) => messages.map(({ ruleId }) => ruleId))).toStrictEqual(['prh']);
 	});
 
-	test.each(['wrong.tsx', 'right.html'] as const)('gives no output for %s when a rule can fix', async name => {
-		const linter = await linterOf('fixable.json');
-		await expect(linter.fixFiles([path.join(project, name)])).rejects.toThrow('only lints');
-		await expect(linter.fixText(files[name], path.join(project, name))).rejects.toThrow('only lints');
-		expect(await changedFiles()).toStrictEqual([]);
-	});
+	test.each(['wrong.tsx', 'right.html'] as const)(
+		'gives the source as the output for %s when a rule can fix',
+		async name => {
+			const linter = await linterOf('fixable.json');
+			await expect(linter.fixFiles([path.join(project, name)])).resolves.toMatchObject([{ output: files[name] }]);
+			await expect(linter.fixText(files[name], path.join(project, name))).resolves.toHaveProperty(
+				'output',
+				files[name],
+			);
+			expect(await changedFiles()).toStrictEqual([]);
+		},
+	);
+
+	test.each(['wrong.tsx', 'right.html'] as const)(
+		'gives the source as the output for %s when no rule can fix',
+		async name => {
+			const linter = await linterOf('unfixable.json');
+			const file = path.join(project, name);
+			expect(await linter.fixFiles([file])).toMatchObject([{ output: files[name], applyingMessages: [] }]);
+			expect(await linter.fixText(files[name], file)).toMatchObject({
+				output: files[name],
+				applyingMessages: [],
+			});
+		},
+	);
 });
