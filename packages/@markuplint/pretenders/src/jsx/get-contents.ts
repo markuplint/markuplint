@@ -86,9 +86,9 @@ const SLOT: PretenderContent = { slot: true };
  *   (`mergeBranches`).
  * - Any other code is unknown content, or the position of the given children when it refers to them.
  *
- * `@markuplint/jsx-parser` answers a part of it for one file that is linted, of the syntax tree of ESTree and with a
- * position for each character (`src/rendered-text.ts`, `src/unknown-element.ts`). What React renders is the same for
- * both, so a change of what counts as rendered here is one there.
+ * The parser of JSX answers a part of it for one file that is linted, of the syntax tree of Oxc and with a position for
+ * each character (`crates/markuplint-jsx-parser/src/braces.rs`). What React renders is the same for both, so a change of
+ * what counts as rendered here is one there.
  *
  * @param root - What the component returns
  * @param reader - What the names in the code stand for
