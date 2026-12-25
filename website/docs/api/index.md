@@ -1,8 +1,8 @@
 # API
 
-The Markuplint API allows you to run linting programmatically from Node.js. This is useful for CI/CD pipelines, E2E testing, or building custom integrations.
+Use the Markuplint API to run linting from a Node.js program, for example in a CI/CD pipeline or an E2E test, or to build your own integration.
 
-## Basic Usage
+## Basic usage
 
 ```js
 import { MLEngine } from 'markuplint';

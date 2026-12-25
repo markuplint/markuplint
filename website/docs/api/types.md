@@ -1,7 +1,7 @@
 # The types API
 
-**The types API** are you can specify to the rule for attributes and more.
-For example, determine the type to the [`allowAttrs`](/docs/rules/no-unknown-attr#setting-allow-attrs-option) option on the `no-unknown-attr` rule, or the [`disallowAttrs`](/docs/rules/no-restricted-attr#setting-disallow-attrs-option) option on the `no-restricted-attr` rule.
+Use the types API to specify the type of an attribute value in the options of a rule.
+For example, you can specify a type in the [`allowAttrs`](/docs/rules/no-unknown-attr#setting-allow-attrs-option) option on the `no-unknown-attr` rule, or the [`disallowAttrs`](/docs/rules/no-restricted-attr#setting-disallow-attrs-option) option on the `no-restricted-attr` rule.
 
 ```json
 {
@@ -10,9 +10,7 @@ For example, determine the type to the [`allowAttrs`](/docs/rules/no-unknown-att
       "allowAttrs": [
         {
           "name": "any-attr-name",
-          "value": {
-            "type": "Boolean"
-          }
+          "value": "Boolean"
         }
       ]
     }
@@ -20,9 +18,9 @@ For example, determine the type to the [`allowAttrs`](/docs/rules/no-unknown-att
 }
 ```
 
-**Markuplint** regulates types of attributes by either the below:
+Markuplint defines the types of attributes in one of the following ways.
 
-## Kind of types
+## Kinds of types {#kind-of-types}
 
 ### Type identifiers
 
@@ -47,8 +45,8 @@ For example, determine the type to the [`allowAttrs`](/docs/rules/no-unknown-att
 | `HashName`                         | `img[usemap]`                                             | [WHATWG](https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#valid-hash-name-reference)               | ✅        |
 | `OneCodePointChar`                 | The `accesskey` attribute (as list)                       | [WHATWG](https://html.spec.whatwg.org/multipage/interaction.html#the-accesskey-attribute)                          | ✅        |
 | `CustomElementName`                | The `is` attribute                                        | [WHATWG](https://html.spec.whatwg.org/multipage/custom-elements.html#valid-custom-element-name)                    | ✅        |
-| ~~`BrowsingContextName`~~          | Use `NavigableTargetName` instead.                        | **Obsolated**                                                                                                      | ✅        |
-| ~~`BrowsingContextNameOrKeyword`~~ | Use `NavigableTargetNameOrKeyword` instead.               | **Obsolated**                                                                                                      | ✅        |
+| ~~`BrowsingContextName`~~          | Use `NavigableTargetName` instead.                        | **Obsolete**                                                                                                       | ✅        |
+| ~~`BrowsingContextNameOrKeyword`~~ | Use `NavigableTargetNameOrKeyword` instead.               | **Obsolete**                                                                                                       | ✅        |
 | `NavigableTargetName`              | `iframe[name]` and more                                   | [WHATWG](https://html.spec.whatwg.org/multipage/document-sequences.html#valid-navigable-target-name)               | ✅        |
 | `NavigableTargetNameOrKeyword`     | `a[target]` and more                                      | [WHATWG](https://html.spec.whatwg.org/multipage/document-sequences.html#valid-navigable-target-name-or-keyword)    | ✅        |
 | `HTTPSchemaURL`                    | `a[ping]` (as list) and more                              | [WHATWG](https://html.spec.whatwg.org/multipage/links.html#ping)                                                   | ✅        |
@@ -75,10 +73,10 @@ For example, determine the type to the [`allowAttrs`](/docs/rules/no-unknown-att
 | `<'enable-background'>`            | Some attributes for SVG                                   | [SVG](https://www.w3.org/TR/SVG11/filters.html#EnableBackgroundProperty)                                           | 🚧        |
 | `<list-of-svg-feature-string>`     | Some attributes for SVG                                   | [SVG](https://www.w3.org/TR/SVG11/feature.html)                                                                    | 🚧        |
 | `<animatable-value>`               | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#FromAttribute)                                                 | 🚧        |
-| `<begin-value-list>`               | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)                                          | 🚧        |
-| `<end-value-list>`                 | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#EndValueListSyntax)                                            | 🚧        |
-| `<list-of-value>`                  | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#ValuesAttribute)                                               | 🚧        |
-| `<clock-value>`                    | Some attributes for SVG                                   | [SMIL](https://www.w3.org/TR/2001/REC-smil-animation-20010904/#Timing-ClockValueSyntax)                            | 🚧        |
+| `<begin-value-list>`               | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)                                          | ✅        |
+| `<end-value-list>`                 | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#EndValueListSyntax)                                            | ✅        |
+| `<list-of-value>`                  | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#ValuesAttribute)                                               | ✅        |
+| `<clock-value>`                    | Some attributes for SVG                                   | [SMIL](https://www.w3.org/TR/2001/REC-smil-animation-20010904/#Timing-ClockValueSyntax)                            | ✅        |
 | `<color-matrix>`                   | Some attributes for SVG                                   | [W3C](https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecolormatrix-values)                             | ✅        |
 | `<dasharray>`                      | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDasharrayProperty)                                | ✅        |
 | `<key-points>`                     | Some attributes for SVG                                   | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeyPointsAttribute)                                            | ✅        |
@@ -101,37 +99,37 @@ For example, determine the type to the [`allowAttrs`](/docs/rules/no-unknown-att
 | `<svg-stroke-dasharray>`           | `stroke-dasharray` for SVG                                | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing)                                          | ✅        |
 | `<svg-stroke-width>`               | `stroke-width` for SVG                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth)                                            | ✅        |
 
-In addition, you can use types **[CSSTree](https://github.com/csstree/csstree)** defined.
+You can also use the types that [CSSTree](https://github.com/csstree/csstree) defines.
 
 :::caution
 You must specify an identifier as a string in its **entirety**.
 
-For example, must specify as below if `<'color-profile'>`:
+For example, specify `<'color-profile'>` as follows:
 
 ```json
 {
-  "type": "<'color-profile'>"
+  "value": "<'color-profile'>"
 }
 ```
 
-It also needs `<`, `>`, and `'`.
+The `<`, `>`, and `'` are also required.
 
 :::
 
 ### List of a type
 
 - Specify a token type
-- Specify a separator either `space` of `comma`
+- Specify a separator, either `space` or `comma`
 - Optionally, specify whether it requires uniqueness
-- Optionally, specify the keywords that must not be specified together (`conflicts`: each `keyword` must not be present when any keyword of its `with` is, and is the one reported; compared ASCII case-insensitively unless the list is case-sensitive)
-- Optionally, specify whether it is orderable
+- Optionally, specify the keywords that must not be specified together (`conflicts`). `keyword` must not be present when any keyword in its `with` is present, and `keyword` is the one reported. Keywords are compared ASCII case-insensitively unless the list is case-sensitive
+- Optionally, specify whether the list is ordered (`ordered`). Markuplint does not check the order
 - Optionally, specify whether it is case-sensitive
-- Optionally, specify whether it doesn't matter empty
-- Optionally, specify the range of items
+- Optionally, specify whether it may be empty (`allowEmpty`). The default is `true`
+- Optionally, specify the number of items (`number`) as `"zeroOrMore"`, `"oneOrMore"`, or an object with `min` and `max`. Markuplint does not check the number. To disallow an empty list, set `allowEmpty` to `false`
 
 ```json
 {
-  "type": {
+  "value": {
     "token": "URL",
     "separator": "space",
     "allowEmpty": true,
@@ -144,14 +142,14 @@ It also needs `<`, `>`, and `'`.
 
 ### Enumeration
 
-- Specify a enumerated list
+- Specify an enumerated list
 - Optionally, specify whether it is case-sensitive
-- Optionally, specify a state of an invalid default value
-- Optionally, specify a state of a missing default value
+- Optionally, specify the state used when the value is invalid (the invalid value default)
+- Optionally, specify the state used when the attribute is missing (the missing value default)
 
 ```json
 {
-  "type": {
+  "value": {
     "enum": ["text", "radio", "checkbox"],
     "caseInsensitive": false,
     "invalidValueDefault": "text",
@@ -162,14 +160,14 @@ It also needs `<`, `>`, and `'`.
 
 ### Number
 
-- Specify a type either `float` of `integer`
-- Optionally, specify a number that greater than or greater than equal
-- Optionally, specify a number that less than or less than equal
-- Optionally, specify whether it can be clamped
+- Specify a type, either `float` or `integer`
+- Optionally, specify a lower limit (greater than, or greater than or equal to)
+- Optionally, specify an upper limit (less than, or less than or equal to)
+- Optionally, specify whether an out-of-range number can be clamped
 
 ```json
 {
-  "type": {
+  "value": {
     "type": "float",
     "gt": 0,
     "lte": 100,
@@ -180,18 +178,18 @@ It also needs `<`, `>`, and `'`.
 
 ### Directive
 
-Allows separating and individually validating directives and tokens within attribute values. Ensures precise validation for complex attributes by checking each part according to its rules.
+Separates an attribute value into directives and tokens, and validates each of them. Use it for attributes whose value has several parts with different rules.
 
 - Specify an array of directive affixes
-  - Evaluate as the prefix if its type is a string
-  - Specify a regular expression if a complex directive is needed
-  - Specify a regular expression with a named group `token` if a directive with a suffix is needed
+  - A plain string is evaluated as a prefix
+  - Specify a regular expression for a complex directive
+  - Specify a regular expression with a named group `token` for a directive with a suffix
 - Specify a token type
 - Optionally, specify a reference URL
 
 ```json
 {
-  "type": {
+  "value": {
     "directive": [
       "directive:",
       "command ",
@@ -204,13 +202,25 @@ Allows separating and individually validating directives and tokens within attri
 }
 ```
 
-### Multiple types
+### Pattern
 
-Can specify types multiple as array. It is an **OR** condition.
+Specify a regular expression in the form `/regex/flags`, or a string that the value must match exactly.
 
 ```json
 {
-  "type": [
+  "value": {
+    "pattern": "/^[a-z]+$/"
+  }
+}
+```
+
+### Multiple types
+
+You can specify multiple types as an array. The value must match one of them (an **OR** condition).
+
+```json
+{
+  "value": [
     "Number",
     "<color>",
     {
@@ -223,7 +233,7 @@ Can specify types multiple as array. It is an **OR** condition.
 ## Interface
 
 ```ts
-type Type = TypeIdentifier | List | Enum | Number | Directive;
+type Type = TypeIdentifier | List | Enum | Number | Directive | Pattern;
 
 type TypeIdentifier = KeywordType | CSSSyntax;
 type KeywordType = string;
@@ -232,11 +242,13 @@ type CSSSyntax = string;
 interface List {
   token: TypeIdentifier | Enum | Number;
   separator: 'space' | 'comma';
+  disallowToSurroundBySpaces?: boolean;
   allowEmpty?: boolean;
   ordered?: boolean;
   unique?: boolean;
   conflicts?: { keyword: string; with: string[] }[];
   caseInsensitive?: boolean;
+  number?: 'zeroOrMore' | 'oneOrMore' | { min: number; max: number };
 }
 
 interface Enum {
@@ -262,5 +274,9 @@ interface Directive {
   directive: string[];
   token: Type;
   ref?: string;
+}
+
+interface Pattern {
+  pattern: string;
 }
 ```

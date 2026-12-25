@@ -1,6 +1,6 @@
 # React project
 
-Setting up Markuplint for a React (JSX/TSX) project.
+This page explains how to set up Markuplint for a React (JSX/TSX) project.
 
 ## What you need
 
@@ -26,15 +26,15 @@ npm install -D markuplint @markuplint/jsx-parser @markuplint/react-spec
 
 This configuration:
 
-- Applies the **recommended-react** preset (includes all base presets + React-specific rules like `no-hard-code-id`)
+- Applies the `recommended-react` preset, which includes all base presets and React-specific rules such as `no-hard-code-id`
 - Parses `.jsx` and `.tsx` files with the JSX parser
 - Recognizes React-specific attributes (`key`, `className`, `htmlFor`, etc.) via the React spec
 
 ## Elements that React moves to the `<head>`
 
-React moves [`<title>`](https://react.dev/reference/react-dom/components/title), [`<meta>`](https://react.dev/reference/react-dom/components/meta), [`<link>`](https://react.dev/reference/react-dom/components/link) and [`<style>`](https://react.dev/reference/react-dom/components/style) (under the conditions each reference gives, such as `precedence` and `href` of `<style>`) to the document's `<head>` wherever they are written. The React spec therefore does not check them against the content model of the element that contains them, and defines the attributes that ask React to.
+React moves [`<title>`](https://react.dev/reference/react-dom/components/title), [`<meta>`](https://react.dev/reference/react-dom/components/meta), [`<link>`](https://react.dev/reference/react-dom/components/link), and [`<style>`](https://react.dev/reference/react-dom/components/style) to the document's `<head>` wherever they are written. The conditions are in each reference (for example, `precedence` and `href` for `<style>`). The React spec therefore doesn't check these elements against the content model of their parent element. It also defines the attributes that tell React to move them.
 
-If your React outputs every element where it is written (the reference of each element above says whether the React you use moves it), specify the spec for it, which has neither. It is named for the last major version of React that does not move them:
+If your version of React outputs every element where it is written, specify the spec for it. The references above say whether your version moves each element. This spec has neither the exception nor the attributes. It is named after the last major version of React that doesn't move the elements:
 
 ```json class=config title=".markuplintrc"
 {
@@ -52,7 +52,7 @@ Scanning needs `@markuplint/pretenders`, which `markuplint` does not install:
 npm install -D @markuplint/pretenders
 ```
 
-If you want Markuplint to validate your custom components as if they were native HTML elements, add the [Pretenders](/docs/guides/beyond-html#pretenders) configuration. We recommend using **automatic scanning** — it discovers component-to-element mappings from your source files, so you don't need to maintain them manually:
+To validate your custom components as native HTML elements, add the [pretenders](/docs/guides/beyond-html#pretenders) configuration. We recommend **automatic scanning**. Markuplint then detects from your source files which element each component renders, so you don't have to maintain the list by hand:
 
 ```json class=config title=".markuplintrc"
 {
@@ -74,5 +74,5 @@ If you want Markuplint to validate your custom components as if they were native
 ```
 
 :::tip
-The `scan` feature was introduced in v5. It replaces the need to manually list every component mapping — just point it at your component directory and Markuplint handles the rest.
+`scan` was introduced in v5. Specify the directory of your components, and you no longer have to list every component by hand.
 :::

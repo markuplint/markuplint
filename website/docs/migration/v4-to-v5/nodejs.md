@@ -29,15 +29,15 @@ node-version: [24]
 
 ## Platforms
 
-From v5.12, `@markuplint/jsx-parser` runs native code, so it works on fewer platforms than Node.js does. The [support policy](/community/support-policy#platforms) lists them. [The FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code) says what to do on another platform, or when the code is not found.
+From v5.12, `@markuplint/jsx-parser` runs native code, so it works on fewer platforms than Node.js does. The [support policy](/community/support-policy#platforms) lists them. For what to do on another platform, or when the native code is not found, see [the FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code).
 
 ## Polyfills
 
-Internal replacements (add the packages yourself only if your app imported them transitively from Markuplint):
+Markuplint no longer uses these packages internally. Add them to your own dependencies only if your app imported them through Markuplint:
 
 - `uuid` → `crypto.randomUUID()`
 - `@ungap/structured-clone` → `structuredClone()`
 
 ## TypeScript target
 
-Shared compiler options use `"target": "ES2022"`. Custom rules and parsers that compile against Markuplint's TypeScript config need a runtime that supports ES2022.
+Markuplint's shared TypeScript config uses `"target": "ES2022"`. Custom rules and parsers compiled with that config need a runtime that supports ES2022.

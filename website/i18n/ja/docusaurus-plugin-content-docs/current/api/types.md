@@ -1,7 +1,7 @@
 # タイプAPI
 
-**タイプAPI**は、属性などのルールに指定できる型情報を定義していたり、評価するAPIを提供しています。
-例えば、[`no-unknown-attr`](/docs/rules/no-unknown-attr)ルールの[`allowAttrs`](/docs/rules/no-unknown-attr#setting-allow-attrs-option)オプションや、[`no-restricted-attr`](/docs/rules/no-restricted-attr)ルールの[`disallowAttrs`](/docs/rules/no-restricted-attr#setting-disallow-attrs-option)オプションで使用されています。
+タイプAPIを使うと、ルールのオプションで属性値の型を指定できます。
+例えば、[`no-unknown-attr`](/docs/rules/no-unknown-attr)ルールの[`allowAttrs`](/docs/rules/no-unknown-attr#setting-allow-attrs-option)オプションや、[`no-restricted-attr`](/docs/rules/no-restricted-attr)ルールの[`disallowAttrs`](/docs/rules/no-restricted-attr#setting-disallow-attrs-option)オプションに型を指定できます。
 
 ```json
 {
@@ -10,9 +10,7 @@
       "allowAttrs": [
         {
           "name": "any-attr-name",
-          "value": {
-            "type": "Boolean"
-          }
+          "value": "Boolean"
         }
       ]
     }
@@ -20,7 +18,7 @@
 }
 ```
 
-**Markuplint**は、以下のいずれかの方法で属性の種類を管理しています。
+Markuplintは、次のいずれかの方法で属性の型を定義しています。
 
 ## タイプの種類
 
@@ -34,10 +32,10 @@
 | `Zero`                             | いくつかの属性                                         |                                                                                                          | ✅       |
 | `Number`                           | いくつかの属性                                         |                                                                                                          | ✅       |
 | `Uint`                             | いくつかの属性                                         |                                                                                                          | ✅       |
-| `JSON`                             | いくつかフレームワークの属性など                       |                                                                                                          | ✅       |
-| `XMLName`                          | <code>svg&#x7C;[attributeName]</code>他                | [XML](https://www.w3.org/TR/xml/#d0e804)                                                                 | ✅       |
+| `JSON`                             | いくつかのフレームワークの属性など                     |                                                                                                          | ✅       |
+| `XMLName`                          | <code>svg&#x7C;[attributeName]</code>ほか              | [XML](https://www.w3.org/TR/xml/#d0e804)                                                                 | ✅       |
 | `DOMID`                            | `id`属性ほか                                           | [WHATWG](https://momdo.github.io/html/dom.html#global-attributes:concept-id)                             | ✅       |
-| `FunctionBody`                     | Event handler属性s                                     |                                                                                                          | 🚧       |
+| `FunctionBody`                     | イベントハンドラー属性                                 |                                                                                                          | 🚧       |
 | `Pattern`                          | `input[pattern]`                                       | [WHATWG](https://momdo.github.io/html/input.html#compiled-pattern-regular-expression)                    | ✅       |
 | `DateTime`                         | `time[datetime]`ほか                                   | [WHATWG](https://momdo.github.io/html/text-level-semantics.html#datetime-value)                          | ✅       |
 | `TabIndex`                         | `tabindex`属性                                         | [WHATWG](https://momdo.github.io/html/interaction.html#attr-tabindex)                                    | ✅       |
@@ -68,71 +66,71 @@
 | `SerializedPermissionsPolicy`      | `fencedframe[allow]`, `iframe[allow]`                  | [W3C](https://w3c.github.io/webappsec-permissions-policy/#serialized-permissions-policy)                 | ✅       |
 | `<css-declaration-list>`           | `style`属性                                            | [CSS](https://drafts.csswg.org/css-style-attr/#syntax)                                                   | ✅       |
 | `<class-list>`                     | `class`属性                                            | [SVG](https://www.w3.org/TR/SVG/styling.html#ClassAttribute)                                             | ✅       |
-| `<svg-font-size>`                  | SVGがいくつかの属性                                    | [CSS](https://drafts.csswg.org/css-fonts-5/#descdef-font-face-font-size)                                 | 🚧       |
-| `<svg-font-size-adjust>`           | SVGがいくつかの属性                                    | [CSS](https://drafts.csswg.org/css-fonts-5/#propdef-font-size-adjust)                                    | 🚧       |
-| `<'color-profile'>`                | SVGがいくつかの属性                                    | [SVG](https://www.w3.org/TR/SVG11/color.html#ColorProfileProperty)                                       | 🚧       |
-| `<'color-rendering'>`              | SVGがいくつかの属性                                    | [SVG](https://www.w3.org/TR/SVG11/painting.html#ColorRenderingProperty)                                  | 🚧       |
-| `<'enable-background'>`            | SVGがいくつかの属性                                    | [SVG](https://www.w3.org/TR/SVG11/filters.html#EnableBackgroundProperty)                                 | 🚧       |
-| `<list-of-svg-feature-string>`     | SVGがいくつかの属性                                    | [SVG](https://www.w3.org/TR/SVG11/feature.html)                                                          | 🚧       |
-| `<animatable-value>`               | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#FromAttribute)                                       | 🚧       |
-| `<begin-value-list>`               | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)                                | 🚧       |
-| `<end-value-list>`                 | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#EndValueListSyntax)                                  | 🚧       |
-| `<list-of-value>`                  | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#ValuesAttribute)                                     | 🚧       |
-| `<clock-value>`                    | SVGがいくつかの属性                                    | [SMIL](https://www.w3.org/TR/2001/REC-smil-animation-20010904/#Timing-ClockValueSyntax)                  | 🚧       |
-| `<color-matrix>`                   | SVGがいくつかの属性                                    | [W3C](https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecolormatrix-values)                   | ✅       |
-| `<dasharray>`                      | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDasharrayProperty)                      | ✅       |
-| `<key-points>`                     | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeyPointsAttribute)                                  | ✅       |
-| `<key-splines>`                    | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeySplinesAttribute)                                 | ✅       |
-| `<key-times>`                      | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeyTimesAttribute)                                   | ✅       |
-| `<system-language>`                | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/struct.html#SystemLanguageAttribute)                        | ✅       |
-| `<origin>`                         | SVGがいくつかの属性                                    | [SMIL](https://www.w3.org/TR/2001/REC-smil-animation-20010904/#MotionOriginAttribute)                    | ✅       |
-| `<svg-path>`                       | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/paths.html#PathDataBNF)                                     | 🚧       |
-| `<points>`                         | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/shapes.html#DataTypePoints)                                 | ✅       |
-| `<preserve-aspect-ratio>`          | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute)                   | ✅       |
-| `<view-box>`                       | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute)                               | ✅       |
-| `<rotate>`                         | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#RotateAttribute)                                     | ✅       |
-| `<text-coordinate>`                | SVGがいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/text.html#TSpanAttributes)                                  | ✅       |
-| `<list-of-lengths>`                | SVGがいくつかの属性                                    |                                                                                                          | ✅       |
-| `<list-of-numbers>`                | SVGがいくつかの属性                                    |                                                                                                          | ✅       |
-| `<list-of-percentages>`            | SVGがいくつかの属性                                    |                                                                                                          | ✅       |
+| `<svg-font-size>`                  | SVGのいくつかの属性                                    | [CSS](https://drafts.csswg.org/css-fonts-5/#descdef-font-face-font-size)                                 | 🚧       |
+| `<svg-font-size-adjust>`           | SVGのいくつかの属性                                    | [CSS](https://drafts.csswg.org/css-fonts-5/#propdef-font-size-adjust)                                    | 🚧       |
+| `<'color-profile'>`                | SVGのいくつかの属性                                    | [SVG](https://www.w3.org/TR/SVG11/color.html#ColorProfileProperty)                                       | 🚧       |
+| `<'color-rendering'>`              | SVGのいくつかの属性                                    | [SVG](https://www.w3.org/TR/SVG11/painting.html#ColorRenderingProperty)                                  | 🚧       |
+| `<'enable-background'>`            | SVGのいくつかの属性                                    | [SVG](https://www.w3.org/TR/SVG11/filters.html#EnableBackgroundProperty)                                 | 🚧       |
+| `<list-of-svg-feature-string>`     | SVGのいくつかの属性                                    | [SVG](https://www.w3.org/TR/SVG11/feature.html)                                                          | 🚧       |
+| `<animatable-value>`               | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#FromAttribute)                                       | 🚧       |
+| `<begin-value-list>`               | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#BeginValueListSyntax)                                | ✅       |
+| `<end-value-list>`                 | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#EndValueListSyntax)                                  | ✅       |
+| `<list-of-value>`                  | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#ValuesAttribute)                                     | ✅       |
+| `<clock-value>`                    | SVGのいくつかの属性                                    | [SMIL](https://www.w3.org/TR/2001/REC-smil-animation-20010904/#Timing-ClockValueSyntax)                  | ✅       |
+| `<color-matrix>`                   | SVGのいくつかの属性                                    | [W3C](https://drafts.csswg.org/filter-effects-1/#element-attrdef-fecolormatrix-values)                   | ✅       |
+| `<dasharray>`                      | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDasharrayProperty)                      | ✅       |
+| `<key-points>`                     | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeyPointsAttribute)                                  | ✅       |
+| `<key-splines>`                    | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeySplinesAttribute)                                 | ✅       |
+| `<key-times>`                      | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#KeyTimesAttribute)                                   | ✅       |
+| `<system-language>`                | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/struct.html#SystemLanguageAttribute)                        | ✅       |
+| `<origin>`                         | SVGのいくつかの属性                                    | [SMIL](https://www.w3.org/TR/2001/REC-smil-animation-20010904/#MotionOriginAttribute)                    | ✅       |
+| `<svg-path>`                       | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/paths.html#PathDataBNF)                                     | 🚧       |
+| `<points>`                         | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/shapes.html#DataTypePoints)                                 | ✅       |
+| `<preserve-aspect-ratio>`          | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/coords.html#PreserveAspectRatioAttribute)                   | ✅       |
+| `<view-box>`                       | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/coords.html#ViewBoxAttribute)                               | ✅       |
+| `<rotate>`                         | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/specs/animations/#RotateAttribute)                                     | ✅       |
+| `<text-coordinate>`                | SVGのいくつかの属性                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/text.html#TSpanAttributes)                                  | ✅       |
+| `<list-of-lengths>`                | SVGのいくつかの属性                                    |                                                                                                          | ✅       |
+| `<list-of-numbers>`                | SVGのいくつかの属性                                    |                                                                                                          | ✅       |
+| `<list-of-percentages>`            | SVGのいくつかの属性                                    |                                                                                                          | ✅       |
 | `<non-negative-number>`            | SVGの`pathLength`                                      | [SVG](https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute)                             | ✅       |
-| `<non-negative-svg-length>`        | SVGがいくつかの属性（0以上）                           | [SVG](https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)                                            | ✅       |
-| `<number-optional-number>`         | SVGがいくつかの属性                                    |                                                                                                          | ✅       |
+| `<non-negative-svg-length>`        | SVGのいくつかの属性（0以上）                           | [SVG](https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)                                            | ✅       |
+| `<number-optional-number>`         | SVGのいくつかの属性                                    |                                                                                                          | ✅       |
 | `<svg-stroke-dasharray>`           | SVGの`stroke-dasharray`                                | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeDashing)                                | ✅       |
 | `<svg-stroke-width>`               | SVGの`stroke-width`                                    | [SVG](https://w3c.github.io/svgwg/svg2-draft/painting.html#StrokeWidth)                                  | ✅       |
 
-また、**[CSSTree](https://github.com/csstree/csstree)**が定義している型を使用できます。
+[CSSTree](https://github.com/csstree/csstree)が定義している型も使えます。
 
 :::caution
 
-識別子は、文字列の**まま**指定する必要があります。
+識別子は、省略せずに**全体を**文字列として指定する必要があります。
 
-例えば、`<'color-profile'>`の場合、以下のように指定する必要があります。
+例えば、`<'color-profile'>`の場合、次のように指定します。
 
 ```json
 {
-  "type": "<'color-profile'>"
+  "value": "<'color-profile'>"
 }
 ```
 
-`<`、`>`や`'`も必要です。
+`<`、`>`、`'`も必要です。
 
 :::
 
 ### リスト型
 
-- トークンのタイプ（識別子）を指定します
+- トークンの型を指定します
 - 区切り文字を`space`または`comma`で指定します
 - 任意に、一意性を必要とするかどうかを指定します
-- 任意に、同時に指定してはならないキーワードを指定します（`conflicts`：各`keyword`は`with`のいずれかのキーワードがあるときに指定してはならず、報告されるのは`keyword`です。リストが大文字・小文字を区別しない限り、ASCIIの大文字・小文字を区別せずに比較します）
-- 任意に、順序付け可能かどうかを指定します
-- 任意に、大文字・小文字を区別するか指定します
-- 任意に、空白を問題にしないかどうかを指定します
-- 任意に、項目の範囲を指定します
+- 任意に、同時に指定してはならないキーワードを指定します（`conflicts`）。`with`のいずれかのキーワードがあるとき、`keyword`は指定できません。報告されるのは`keyword`です。大文字・小文字を区別するリストでない限り、ASCIIの大文字・小文字を区別せずに比較します
+- 任意に、順序付きのリストかどうかを指定します（`ordered`）。順序は検証されません
+- 任意に、大文字・小文字を区別するかどうかを指定します
+- 任意に、空でもよいかどうかを指定します（`allowEmpty`）。デフォルトは`true`です
+- 任意に、項目数を指定します（`number`）。値は`"zeroOrMore"`、`"oneOrMore"`、または`min`と`max`を持つオブジェクトです。項目数は検証されません。空のリストを禁止するには、`allowEmpty`に`false`を指定します
 
 ```json
 {
-  "type": {
+  "value": {
     "token": "URL",
     "separator": "space",
     "allowEmpty": true,
@@ -145,14 +143,14 @@
 
 ### 列挙型
 
-- 列挙されたリストを指定する
-- 任意に、大文字と小文字を区別するかどうかを指定する
-- 任意に、デフォルト値が無効な場合の状態を指定します
-- 任意に、デフォルト値がない場合の状態を指定する
+- 値のリストを指定します
+- 任意に、大文字・小文字を区別するかどうかを指定します
+- 任意に、値が無効な場合の状態（無効値のデフォルト）を指定します
+- 任意に、属性がない場合の状態（欠損値のデフォルト）を指定します
 
 ```json
 {
-  "type": {
+  "value": {
     "enum": ["text", "radio", "checkbox"],
     "caseInsensitive": false,
     "invalidValueDefault": "text",
@@ -163,14 +161,14 @@
 
 ### 数値型
 
-- `float`または`integer`のどちらかの型を指定する
-- 任意に、等しいか等しいより大きい数を指定します
-- 任意に、等しいか等しいより小さい数値を指定します
-- 任意に、範囲外の数値を丸めるかどうかを指定します
+- `float`または`integer`のどちらかの型を指定します
+- 任意に、下限を指定します（その値より大きい、またはその値以上）
+- 任意に、上限を指定します（その値より小さい、またはその値以下）
+- 任意に、範囲外の数値を範囲内に丸められるかどうかを指定します
 
 ```json
 {
-  "type": {
+  "value": {
     "type": "float",
     "gt": 0,
     "lte": 100,
@@ -181,18 +179,18 @@
 
 ### ディレクティブ型
 
-属性値内のディレクティブとトークンを分離し、個別に検証できる機能。複雑な属性に対して、それぞれの部分を正確に検証します。
+属性値をディレクティブとトークンに分け、それぞれを検証します。値の中の部分ごとに規則が異なる属性に使います。
 
 - ディレクティブ接辞の配列を指定します
-  - 文字列の場合、接頭辞として評価します
+  - 文字列は、接頭辞として評価されます
   - 複雑なディレクティブが必要な場合、正規表現を指定します
-  - 接尾辞を持つディレクティブが必要な場合、名前付きグループ `token` を含む正規表現を指定します
+  - 接尾辞を持つディレクティブが必要な場合、名前付きグループ`token`を含む正規表現を指定します
 - トークンの型を指定します
 - 任意に、参照URLを指定します
 
 ```json
 {
-  "type": {
+  "value": {
     "directive": [
       "directive:",
       "command ",
@@ -205,13 +203,25 @@
 }
 ```
 
-### 複数型
+### パターン型
 
-複数の型を配列で指定できます。条件は**OR**となります。
+`/regex/flags`形式の正規表現か、値と完全に一致する文字列を指定します。
 
 ```json
 {
-  "type": [
+  "value": {
+    "pattern": "/^[a-z]+$/"
+  }
+}
+```
+
+### 複数型
+
+複数の型を配列で指定できます。値がどれか1つに一致すれば有効です（**OR**条件）。
+
+```json
+{
+  "value": [
     "Number",
     "<color>",
     {
@@ -224,7 +234,7 @@
 ## インターフェイス
 
 ```ts
-type Type = TypeIdentifier | List | Enum | Number | Directive;
+type Type = TypeIdentifier | List | Enum | Number | Directive | Pattern;
 
 type TypeIdentifier = KeywordType | CSSSyntax;
 type KeywordType = string;
@@ -233,11 +243,13 @@ type CSSSyntax = string;
 interface List {
   token: TypeIdentifier | Enum | Number;
   separator: 'space' | 'comma';
+  disallowToSurroundBySpaces?: boolean;
   allowEmpty?: boolean;
   ordered?: boolean;
   unique?: boolean;
   conflicts?: { keyword: string; with: string[] }[];
   caseInsensitive?: boolean;
+  number?: 'zeroOrMore' | 'oneOrMore' | { min: number; max: number };
 }
 
 interface Enum {
@@ -263,5 +275,9 @@ interface Directive {
   directive: string[];
   token: Type;
   ref?: string;
+}
+
+interface Pattern {
+  pattern: string;
 }
 ```

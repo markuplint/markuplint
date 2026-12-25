@@ -1,14 +1,14 @@
 # Ignoring code
 
-## Ignoring file {#ignoring-file}
+## Ignoring files {#ignoring-file}
 
-Use [`excludeFiles`](/docs/configuration/properties#excludefiles) property on the configuration.
+Use the [`excludeFiles`](/docs/configuration/properties#excludefiles) property in the configuration.
 
 ## Disable rules
 
 ### Disable by selector {#disable-by-selector}
 
-Use [`nodeRules`](/docs/configuration/properties#noderules) or [`childNodeRules`](/docs/configuration/properties#childnoderules) property on the configuration.
+Use the [`nodeRules`](/docs/configuration/properties#noderules) or [`childNodeRules`](/docs/configuration/properties#childnoderules) property in the configuration.
 See [Applying rules to specific elements](./applying-rules/#applying-rules-to-specific-elements).
 
 ```json class=config
@@ -27,9 +27,9 @@ See [Applying rules to specific elements](./applying-rules/#applying-rules-to-sp
 }
 ```
 
-Replace the `[[target-rule-id]]` portion with [the rule ID](/docs/rules) you would like to disable as appropriate.
+Replace `[[target-rule-id]]` with [the ID of the rule](/docs/rules) that you want to disable.
 
-The same approach works for named rules — you can use base rule names or namespace wildcards:
+This also works for named rules. You can use base rule names or namespace wildcards:
 
 ```json class=config
 {
@@ -38,7 +38,7 @@ The same approach works for named rules — you can use base rule names or names
     {
       "selector": ".legacy",
       "rules": {
-        // Disable by base rule name — also disables a11y/wai-aria/non-existent-role
+        // Disable by base rule name (also disables a11y/wai-aria/non-existent-role)
         "no-unknown-role": false,
 
         // Disable all a11y/* named rules on this element
@@ -51,7 +51,7 @@ The same approach works for named rules — you can use base rule names or names
 
 ### Disable named rules {#disable-named-rules}
 
-Named rules defined by presets can be individually disabled by setting `false` in the `rules` property. You can also use a namespace wildcard to disable all named rules in a namespace at once, or use the base rule name to disable that specific rule inside every named rule group — see [Disabling by base rule name](/docs/configuration/properties#disable-by-base-rule-name) for details.
+To disable a named rule defined by a preset, set it to `false` in the `rules` property. A namespace wildcard disables all the named rules in the namespace. A base rule name disables that rule in every named rule group. See [Disabling by base rule name](/docs/configuration/properties#disable-by-base-rule-name) for details.
 
 ```json class=config
 {
@@ -69,13 +69,13 @@ Named rules defined by presets can be individually disabled by setting `false` i
 }
 ```
 
-These features also work in `nodeRules` and `childNodeRules` — see the [nodeRules reference](/docs/configuration/properties#noderules) for details.
+All of these also work in `nodeRules` and `childNodeRules`. See the [nodeRules reference](/docs/configuration/properties#noderules) for details.
 
 For the list of available named rules, see [Named rules in presets](/docs/guides/presets#named-rules).
 
 ### Overriding to disable rules
 
-Use [`overrides`](/docs/configuration/properties#overrides) property with [`overrideMode`](/docs/configuration/properties#overridemode) on the configuration.
+Use the [`overrides`](/docs/configuration/properties#overrides) property with [`overrideMode`](/docs/configuration/properties#overridemode) in the configuration.
 
 ```json class=config
 {
@@ -93,15 +93,15 @@ Use [`overrides`](/docs/configuration/properties#overrides) property with [`over
 }
 ```
 
-Replace the `[[target-rule-id]]` portion with [the rule ID](/docs/rules) you would like to disable as appropriate.
+Replace `[[target-rule-id]]` with [the ID of the rule](/docs/rules) that you want to disable.
 
-## Bulk Suppressions {#bulk-suppressions}
+## Bulk suppressions {#bulk-suppressions}
 
-:::caution Experimental
+:::caution[Experimental]
 This feature is experimental and may change in future releases.
 :::
 
-When introducing new rules to an existing project, you can suppress all current violations and enforce rules only on new code. This is useful when fixing all existing violations at once is not practical.
+When introducing new rules to an existing project, you can suppress all current violations and enforce rules only on new code. This is useful when you can't fix all the existing violations at once.
 
 ### Workflow
 
@@ -121,9 +121,9 @@ $ markuplint --prune-suppressions "src/**/*.html"
 
 ### How it works
 
-The `--suppress` command records current `error`-severity violations in a `markuplint-suppressions.json` file. On subsequent runs, markuplint reads this file and suppresses the recorded violations. If the number of violations for a file+rule pair **exceeds** the suppressed count, **all** violations for that pair are reported — this prevents new regressions from being hidden.
+The `--suppress` option records the current `error` violations in a `markuplint-suppressions.json` file. On later runs, Markuplint reads this file and suppresses the recorded violations. If a file has more violations of a rule than the recorded count, all violations of that rule in the file are reported, so that new violations are not hidden.
 
-Each entry includes an optional **scope selector** that narrows the suppression to a specific DOM subtree. The scope is computed automatically using the [Lowest Common Ancestor (LCA)](https://en.wikipedia.org/wiki/Lowest_common_ancestor) of all violation nodes.
+An entry can have a scope selector (`scope`), which limits the suppression to a specific DOM subtree. The scope is computed automatically from the [lowest common ancestor (LCA)](https://en.wikipedia.org/wiki/Lowest_common_ancestor) of all the nodes with violations.
 
 ```json title="markuplint-suppressions.json"
 {
@@ -133,15 +133,16 @@ Each entry includes an optional **scope selector** that narrows the suppression 
 }
 ```
 
-### Key behaviors
+### Behavior {#key-behaviors}
 
-- Only `error`-severity violations are suppressed; `warning` and `info` always pass through
+- Only `error` violations are suppressed. `warning` and `info` violations are always reported
 - `--suppress` always exits with code 0 (success)
-- Running `--suppress` again updates the file in place: an entry it records again takes the newly computed scope, and keeps the higher of the two counts when the scope is unchanged or the new count when the scope changed. The entries of the rules and files it did not record are kept as they are, scope included. Entries whose scope an earlier version dropped get it back from one more `--suppress` run over the same files; `--suppress-rule` gives it back only to the entries of that rule
+- Running `--suppress` again updates the file. An entry that is recorded again gets the newly computed scope. If the scope is unchanged, the entry keeps the higher of the two counts. If the scope changed, it gets the new count. Entries for rules and files that were not recorded this time are kept as they are, including their scopes
+- If an earlier version dropped the scope of an entry, run `--suppress` once more on the same files to restore it. `--suppress-rule` restores it only for the entries of that rule
 - `--suppress` and `--prune-suppressions` cannot be used together
-- `--prune-suppressions` judges only the entries of the files it checked; the entries of other files are kept as they are. A normal run likewise reports unused entries only for the files it checked
-- A suppressions file that cannot be parsed, or an entry that cannot be applied, fails the run whatever the output format or options
-- The suppressions file should be committed to your repository
+- `--prune-suppressions` only prunes the entries of the files it checked. The entries of other files are kept as they are. Likewise, a normal run reports unused entries only for the files it checked
+- If the suppressions file cannot be parsed or an entry cannot be applied, the run fails, regardless of the output format and options
+- Commit the suppressions file to your repository
 
 ### CLI options
 
@@ -154,23 +155,33 @@ Each entry includes an optional **scope selector** that narrows the suppression 
 
 ### Scope selector
 
-The scope selector narrows suppression to a specific part of the document. It is generated automatically and uses the following strategy (in priority order):
+The scope selector limits the suppression to a specific part of the document. It is generated automatically in one of the following forms, in order of priority:
 
-1. **`#id`** — if the ancestor has an `id` attribute
-2. **`tag.class`** — if the ancestor has CSS classes
-3. **`tag[role="..."]`** — if the ancestor has a `role` attribute (or `type` for `<input>`)
-4. **`tag:nth-of-type(n)`** — to disambiguate same-tag siblings
+1. `#id`: if the ancestor has an `id` attribute
+2. `tag.class`: if the ancestor has CSS classes
+3. `tag[role="..."]`: if the ancestor has a `role` attribute (or `type` for `<input>`)
+4. `tag:nth-of-type(n)`: to distinguish siblings with the same tag name
 
-A tag name, a class name and an `id` are written as an identifier of CSS (the way [`CSS.escape()`](https://drafts.csswg.org/cssom/#serialize-an-identifier) serializes one): a character that is not a letter, a digit, `-`, `_` or a non-ASCII letter has a `\` before it (`Tabs\.Root` for `<Tabs.Root>`, `div.py-1\.5` for `class="py-1.5"`, `div.hover\:bg-x` for `class="hover:bg-x"`, `#a\ \>\ b` for `id="a > b"`), and a digit at the start is written as a hex escape (`div.\32 xl\:flex` for `class="2xl:flex"`), so that a name is not read as the syntax of a scope. A scope is read with the escapes of CSS: a `\` is followed by 1 to 6 hex digits (and one whitespace that ends them) or by the character itself. A scope in the file that has no `\` is still read as it was written. A `role` or `type` value that holds a `"` or `>` is not used for the scope.
+Tag names, class names and `id`s are written as CSS identifiers, serialized in the same way as [`CSS.escape()`](https://drafts.csswg.org/cssom/#serialize-an-identifier), so that a name is never parsed as selector syntax. A character that is not a letter, a digit, `-`, `_` or a non-ASCII letter is preceded by a `\`. A digit at the start is written as a hex escape.
 
-The tag name of an element with a prefix is written as a whole (`th\:block` for `<th:block>`). A scope that an earlier version wrote without the prefix (`block`) matches no element any longer: run `--suppress` again over those files to have it written anew.
+| Source               | Scope              |
+| -------------------- | ------------------ |
+| `<Tabs.Root>`        | `Tabs\.Root`       |
+| `class="py-1.5"`     | `div.py-1\.5`      |
+| `class="hover:bg-x"` | `div.hover\:bg-x`  |
+| `id="a > b"`         | `#a\ \>\ b`        |
+| `class="2xl:flex"`   | `div.\32 xl\:flex` |
 
-If the scope cannot be narrowed (e.g., violations span the entire document, or a violation is reported at a position that belongs to no element), the suppression applies to the whole file.
+Scopes are parsed with CSS escapes: a `\` is followed by 1 to 6 hex digits (and one whitespace that ends them) or by the character itself. A scope in the file that has no `\` is interpreted as it is written. A `role` or `type` value that contains a `"`, or a `>` with spaces around it, is not used for the scope.
 
-When a scope selector no longer matches any element (e.g., after refactoring), the suppression remains active and `--prune-suppressions` will recommend cleanup. **Broken scopes never cause new violations to be hidden.**
+If an element name has a prefix, the scope includes it (`th\:block` for `<th:block>`). A scope that an earlier version wrote without the prefix (`block`) no longer matches any element. Run `--suppress` again on those files to rewrite it.
+
+If the scope cannot be narrowed (e.g., violations span the entire document, or a violation is reported at a position outside any element), the suppression applies to the whole file.
+
+When a scope selector no longer matches any element (e.g., after refactoring), the entry stays in the file and is reported as unused. `--prune-suppressions` removes it if the file has no more errors of that rule. If errors remain, run `--suppress` again to record them with a new scope. A scope that matches nothing never hides new violations.
 
 ## Next steps
 
-- **[CLI](/docs/guides/cli)** — Full list of CLI options including `--suppress` and `--prune-suppressions`
-- **[Applying Rules](/docs/guides/applying-rules)** — Fine-tune rules instead of disabling them entirely
-- **[Configuration Properties](/docs/configuration/properties)** — Reference for `excludeFiles`, `nodeRules`, `childNodeRules`, and `overrides`
+- [CLI](/docs/guides/cli): full list of CLI options, including `--suppress` and `--prune-suppressions`
+- [Applying rules](/docs/guides/applying-rules): adjust rules instead of disabling them entirely
+- [Configuration properties](/docs/configuration/properties): reference for `excludeFiles`, `nodeRules`, `childNodeRules`, and `overrides`

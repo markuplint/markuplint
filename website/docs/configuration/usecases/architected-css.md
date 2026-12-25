@@ -1,14 +1,14 @@
 # Architected CSS
 
-Case you follow the defined CSS class name like the BEM.
+Use this configuration when your CSS class names follow a defined convention such as BEM.
 
 ## Rule
 
-Suppose defining the following rule:
+Suppose you define the following rules:
 
-- The block name must be first character is upper-alphabet and subsequent is lower-alphabet or numbers.
-- The element name must be lower-alphabet or numbers after owned block name and two underscore.
-- **The element must not be child of no-owned block and/or element.**
+- A block name must start with an uppercase letter, followed by lowercase letters or numbers.
+- An element name must be the name of its block, two underscores, and then lowercase letters or numbers.
+- **An element must not be a child of a block or an element that it does not belong to.**
 
 ```html
 <!-- ✅ Correct -->
@@ -48,7 +48,7 @@ Suppose defining the following rule:
 
 ## Configuration
 
-Use [`class-naming`](/docs/rules/class-naming) rule with [`regexSelector`](/docs/configuration/properties#regexselector).
+Use the [`class-naming`](/docs/rules/class-naming) rule with [`regexSelector`](/docs/configuration/properties#regexselector).
 
 <!-- prettier-ignore -->
 ```json class=config
@@ -67,7 +67,7 @@ Use [`class-naming`](/docs/rules/class-naming) rule with [`regexSelector`](/docs
       "rules": {
         "class-naming": {
           "value": [
-            // Expand a block name by Mustache format
+            // Expand the block name in the Mustache format
             "/^{{BlockName}}__[a-z][a-z0-9-]+$/",
             "/^([A-Z][a-z0-9]+)$/"
           ]

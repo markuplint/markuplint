@@ -1,20 +1,35 @@
 ---
 sidebar_position: 5
-title: 'フレームワークパーサ'
+title: 'フレームワークパーサー'
 ---
 
-# フレームワークパーサ
+# フレームワークパーサー
 
-htmx と Alpine.js のパッケージ構成が変わりました。このページは、v4 設定が指していて解決できなくなるものだけを扱います。
+htmxとAlpine.jsのパッケージ構成が変わりました。ほかのパーサーのパッケージはそのまま残っています。このページでは、v4の設定に書かれたパッケージ名のうち、v5で解決できなくなるものだけを説明します。
 
 ## htmx
 
-`@markuplint/htmx-parser` は無くなりました。`@markuplint/htmx-spec` だけ使います（`parser` エントリ不要）。
+`@markuplint/htmx-parser`は削除されました。`@markuplint/htmx-spec`を使ってください。`parser`の指定は不要です。
+
+```json
+{
+  "specs": { "\\.[jt]sx?$": "@markuplint/htmx-spec" }
+}
+```
 
 ## Alpine.js
 
-`<template x-for>` 用に `@markuplint/alpine-parser` は残します。spec は `@markuplint/alpine-parser/spec` から `@markuplint/alpine-spec` へ。
+`<template x-for>`のために、`@markuplint/alpine-parser`は引き続き必要です。スペックは`@markuplint/alpine-parser/spec`から`@markuplint/alpine-spec`に変えてください。
 
-## スペック作者
+```json
+{
+  "parser": { "\\.html$": "@markuplint/alpine-parser" },
+  "specs": { "\\.html$": "@markuplint/alpine-spec" }
+}
+```
 
-`ExtendedSpec.directivePatterns` でディレクティブ属性名を HTML 名にマップできます。`useIDLAttributeNames` は `acceptedAttrNames` に改名されました（例: `'idl'`）。
+## スペックの作者向け {#spec-authors}
+
+`ExtendedSpec.directivePatterns`を使うと、パーサーなしでディレクティブの属性名をHTMLの属性名に対応付けられます。`@markuplint/htmx-spec`で使っています。
+
+`useIDLAttributeNames`は`acceptedAttrNames`に改名されました（値の例：`'idl'`）。`@markuplint/react-spec`と`@markuplint/svelte-spec`は新しい名前を使っています。
