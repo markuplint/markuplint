@@ -1,25 +1,30 @@
+---
+id: no-redundant-accessible-name
+description: Warns when an element has multiple accessible name sources and a higher-priority source overrides a lower-priority one.
+---
+
 # `no-redundant-accessible-name`
 
-Detects elements with **multiple accessible name sources** where a higher-priority source overrides a lower-priority one according to the [Accessible Name and Description Computation (AccName)](https://w3c.github.io/accname/) algorithm.
+Detects elements that have **multiple accessible name sources**, where a higher-priority source overrides a lower-priority one according to the [Accessible Name and Description Computation (AccName)](https://w3c.github.io/accname/) algorithm.
 
-When multiple naming mechanisms are present on a single element, only the highest-priority source is used. The overridden sources are dead code that may mislead developers into thinking they provide the element's accessible name.
+When an element has multiple name sources, only the highest-priority one is used. The others have no effect, and may mislead developers into thinking that they provide the element's accessible name.
 
-For example, if a `<label>` says "Name" but an `aria-labelledby` attribute references a different element, sighted users see "Name" while screen reader users hear something else — a discrepancy that violates [WCAG 2.5.3: Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) and creates a confusing experience for assistive technology users.
+For example, if a `<label>` says "Name" but an `aria-labelledby` attribute references a different element, sighted users see "Name" while screen reader users hear something else. This violates [WCAG 2.5.3: Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) and confuses assistive technology users.
 
-Whether an element is hidden is judged along the accessibility tree, and the `label` that wraps a control is looked for in the tree of the control. The content of a `template` element is not rendered where it is written, and where it is inserted is not known from the markup, so an `aria-hidden` or a `hidden` outside of the `template` element does not hide the elements in its content, and a `label` outside of it is not a name source of a control in it (except a `label` of the host of a declarative shadow root whose `shadowrootreferencetarget` names the control, [whatwg/html#10995](https://github.com/whatwg/html/pull/10995), a proposal). The content of a declarative shadow root (`<template shadowrootmode>`) is rendered in its host, so what hides the host hides the elements in it.
+Whether an element is hidden is determined along the accessibility tree, and the `label` that wraps a control is looked up in the tree of the control. The content of a `template` element is not rendered where it is written, and it can't be determined from the source where it is inserted. An `aria-hidden` or a `hidden` outside the `template` element therefore doesn't hide the elements in its content, and a `label` outside it is not a name source of a control in its content. The exception is a declarative shadow root whose `shadowrootreferencetarget` refers to the control: a `label` of its host is a name source ([whatwg/html#10995](https://github.com/whatwg/html/pull/10995), a proposal). The content of a declarative shadow root (`<template shadowrootmode>`) is rendered in its host, so anything that hides the host also hides the elements in it.
 
-Which branch of a conditional block (`{#if}` of Svelte, `<template x-if>` of Alpine.js, and the element that has `v-if`, `v-else-if`, `v-else` or `v-for` of Vue) is rendered is not known from the markup, so the text, the `legend` or the `caption` in any branch is a source that a higher-priority source overrides.
+It is unknown at lint time which branch of a conditional block is rendered: `{#if}` in Svelte, `<template x-if>` in Alpine.js, or an element with `v-if`, `v-else-if`, `v-else` or `v-for` in Vue. The text, the `legend` or the `caption` in any branch is therefore treated as a source that a higher-priority source overrides.
 
-A `label` is a source for its [labeled control](https://html.spec.whatwg.org/multipage/forms.html#labeled-control) only, and only when it has a text. A second control in a `label`, a control in a `label` whose `for` names another element, and a control whose `label` is empty do not have that source.
+A `label` is a source only for its [labeled control](https://html.spec.whatwg.org/multipage/forms.html#labeled-control), and only when it has text. It is not a source for a second control in the `label`, or for a control in a `label` whose `for` refers to another element. An empty `label` is not a source.
 
-The text of an element whose name the user agent gives (`install`, whose content is fallback content) is not a source.
+Text is not a source when the user agent provides the name of the element, as with `install`, whose content is fallback content.
 
 > [!WARNING]
 > Default severity is `warning`.
 
-## Priority Order
+## Priority order
 
-The AccName algorithm resolves the accessible name in this priority order:
+The AccName algorithm resolves the accessible name in this order:
 
 | Priority | Source            | AccName Step                                                  | Example                            |
 | -------- | ----------------- | ------------------------------------------------------------- | ---------------------------------- |
@@ -36,11 +41,11 @@ The AccName algorithm resolves the accessible name in this priority order:
 
 \* Only checked when the corresponding option is enabled.
 
-> **Note:** This table reflects the detection priority used by this rule. Sources at the same AccName step (e.g., `label`, `alt`, `legend`, and `caption` are all Step 2E) are ordered by their typical applicability scope, not by strict algorithm precedence. `aria-labelledby` counts as a source only when a referenced element gives a text that is known and not empty (see [`aria-labelledby` That Gives No Text](#aria-labelledby-that-gives-no-text)).
+> **Note:** This table shows the detection priority used by this rule. Sources at the same AccName step (e.g., `label`, `alt`, `legend`, and `caption` are all Step 2E) are ordered by where they typically apply, not by strict algorithm precedence. `aria-labelledby` counts as a source only when a referenced element has text that is known and not empty (see [`aria-labelledby` whose references have no text](#aria-labelledby-that-gives-no-text)).
 
-The `legend` source also applies to `<toolbar>`, an experimental proposal ([its explainer](https://open-ui.org/components/toolbar.explainer/#naming) names it by its first child `legend`): `<toolbar aria-label="Main"><legend>Main</legend>…</toolbar>`.
+The `legend` source also applies to `<toolbar>`, an experimental proposal. [Its explainer](https://open-ui.org/components/toolbar.explainer/#naming) takes the name from the first child `legend`: `<toolbar aria-label="Main"><legend>Main</legend>…</toolbar>`.
 
-## Rule Details
+## Rule details
 
 ### :x: Incorrect
 
@@ -81,9 +86,9 @@ The `legend` source also applies to `<toolbar>`, an experimental proposal ([its 
 
 ## WCAG 2.5.3: Label in Name
 
-When `aria-label` provides a different string from the visible text, it can violate [WCAG 2.5.3: Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html). This success criterion requires that the accessible name includes the visible label text. A redundant override with a mismatched string breaks this requirement.
+When the `aria-label` differs from the visible text, it can violate [WCAG 2.5.3: Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html). This success criterion requires that the accessible name includes the visible label text.
 
-This rule helps catch such mismatches by flagging the override itself.
+This rule reports the override itself, which helps you find such mismatches.
 
 ## Options
 
@@ -109,7 +114,7 @@ When `true`, the `title` attribute is included in the redundancy check. By defau
 Type: `boolean`
 Default: `false`
 
-When `true`, the `placeholder` attribute is included in the redundancy check. By default, `placeholder` is ignored because it is a last-resort fallback. It is read only on a `textarea` and on the types of `input` that it applies to.
+When `true`, the `placeholder` attribute is included in the redundancy check. By default, `placeholder` is ignored because it is a last-resort fallback. Only the `placeholder` of a `textarea`, and of the `input` types that it applies to, is checked.
 
 ```json
 {
@@ -121,9 +126,9 @@ When `true`, the `placeholder` attribute is included in the redundancy check. By
 }
 ```
 
-## Excluding Specific Elements
+## Excluding specific elements
 
-For legitimate patterns such as icon buttons where `aria-label` intentionally provides the name:
+If `aria-label` intentionally provides the name, as with an icon button, disable the rule for that element:
 
 ```json
 {
@@ -138,9 +143,9 @@ For legitimate patterns such as icon buttons where `aria-label` intentionally pr
 }
 ```
 
-### Intentional Override with `aria-labelledby`
+### Intentional override with `aria-labelledby`
 
-A common legitimate pattern is using `aria-labelledby` to combine a `<label>` with additional context:
+It is common, and legitimate, to use `aria-labelledby` to combine a `<label>` with additional context:
 
 ```html
 <label for="email" id="lbl">Email</label>
@@ -148,7 +153,7 @@ A common legitimate pattern is using `aria-labelledby` to combine a `<label>` wi
 <span id="hint">(required)</span>
 ```
 
-This rule reports this as a violation because `aria-labelledby` overrides `label`. To suppress the warning for this pattern:
+This rule reports it as a violation because `aria-labelledby` overrides `label`. To suppress the warning for this pattern:
 
 ```json
 {
@@ -163,20 +168,20 @@ This rule reports this as a violation because `aria-labelledby` overrides `label
 }
 ```
 
-### Self-Referencing `aria-labelledby`
+### Self-referencing `aria-labelledby`
 
-When `aria-labelledby` includes the element's own `id`, the accessible name computation skips [step 2B](https://w3c.github.io/accname/#comp_labelledby) for that element and continues with its own `aria-label`, native sources, and content. `aria-labelledby` then only combines the element's own name with the other referenced elements, so this rule does not treat it as a naming source that overrides anything:
+When `aria-labelledby` includes the element's own `id`, the accessible name computation skips [step 2B](https://w3c.github.io/accname/#comp_labelledby) for that element and continues with its own `aria-label`, native sources, and content. Such an `aria-labelledby` only combines the element's own name with the other referenced elements, so this rule doesn't treat it as a source that overrides others:
 
 ```html
 <span id="file-name">Documentation.pdf</span>
 <button id="delete-button" aria-label="Delete" aria-labelledby="delete-button file-name"></button>
 ```
 
-The accessible name is "Delete Documentation.pdf" ([Example 5](https://w3c.github.io/accname/#comp_label) of the specification), so nothing is reported. Only `aria-labelledby` is left out of the check; the element's other sources are still ranked as usual. If the button above had text content, `aria-label` overriding that content would be reported, exactly as on a button without `aria-labelledby`.
+The accessible name is "Delete Documentation.pdf" ([Example 5](https://w3c.github.io/accname/#comp_label) of the specification), so nothing is reported. Only `aria-labelledby` is left out of the check. The element's other sources are still ranked as usual, so if the button above had text content, the rule would report that `aria-label` overrides it, as on a button without `aria-labelledby`.
 
-### `aria-labelledby` That Gives No Text
+### `aria-labelledby` whose references have no text {#aria-labelledby-that-gives-no-text}
 
-[Step 2B](https://w3c.github.io/accname/#comp_labelledby) returns the text of the referenced elements only when it is not empty. Otherwise the computation goes on to the next step, so an `aria-labelledby` whose references give no text is not a naming source and overrides nothing:
+[Step 2B](https://w3c.github.io/accname/#comp_labelledby) returns the text of the referenced elements only when it is not empty. Otherwise the computation goes on to the next step, so an `aria-labelledby` whose references have no text is not a name source and overrides nothing:
 
 > Return the accumulated text if it is not the empty string ("").
 
@@ -188,15 +193,15 @@ Cite: [Accessible Name and Description Computation – Computation steps](https:
 
 The accessible name of the button is "Save", so nothing is reported.
 
-## Known Limitations
+## Known limitations
 
-- **CSS generated content**: Content from `::before` / `::after` pseudo-elements is not detectable by static analysis and is not included in the naming source check.
-- **SVG `<title>`**: The `<title>` child element of SVG provides an accessible name for SVG elements, but this is distinct from the HTML `title` attribute and is not currently covered by this rule.
-- **Self-referencing embedded controls**: [Step 2C (Embedded Control)](https://w3c.github.io/accname/#comp_embedded_control) is not modeled, so a self-referencing `aria-labelledby` on a `textbox`, `combobox`, `listbox` or range widget is treated like any other element.
-- **Elements whose text is not known**: When a pretender does not tell what an element that the component renders by itself holds, whether an `aria-labelledby` that refers to the element gives a name is not known. The same holds for an element whose text is rendered later (for example, `<span id="t">{x}</span>` in JSX). Such a reference is not counted as a naming source.
-- **`aria-describedby`**: This rule only checks accessible _name_ sources. The accessible _description_ (`aria-describedby`) is a separate concept and is not in scope.
+- CSS generated content: Static analysis can't detect content from `::before` / `::after` pseudo-elements, so it is not included in the check.
+- SVG `<title>`: The `<title>` child element provides an accessible name for an SVG element, but it is distinct from the HTML `title` attribute and this rule doesn't currently check it.
+- Self-referencing embedded controls: This rule doesn't implement [Step 2C (Embedded Control)](https://w3c.github.io/accname/#comp_embedded_control), so a self-referencing `aria-labelledby` on a `textbox`, `combobox`, `listbox` or range widget is treated like one on any other element.
+- Elements whose text is unknown: A reference in `aria-labelledby` is not counted as a name source when the text of the element it refers to is unknown at lint time. This is the case when the pretender of a component doesn't specify the content of an element that the component itself renders, and when the text is rendered later (for example, `<span id="t">{x}</span>` in JSX).
+- `aria-describedby`: This rule only checks accessible _name_ sources. The accessible _description_ (`aria-describedby`) is a separate concept and is out of scope.
 
-## See Also
+## See also
 
 - [Issue #1478](https://github.com/markuplint/markuplint/issues/1478)
 - [`require-accessible-name`](../require-accessible-name/README.md)

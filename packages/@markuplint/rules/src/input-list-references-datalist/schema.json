@@ -3,8 +3,8 @@
 	"definitions": {
 		"value": {
 			"type": "boolean",
-			"description": "Require that an input element's `list` attribute references an actual datalist element by ID.",
-			"description:ja": "`input` 要素の `list` 属性は、実在する `datalist` 要素の ID を参照しなければならないことを強制します。"
+			"description": "Requires the `list` attribute of an input element to be the ID of an actual datalist element.",
+			"description:ja": "`input`要素の`list`属性が、実在する`datalist`要素のIDを参照しているかを検証します。"
 		}
 	},
 	"oneOf": [

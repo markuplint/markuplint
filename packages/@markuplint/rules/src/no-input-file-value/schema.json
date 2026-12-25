@@ -3,8 +3,8 @@
 	"definitions": {
 		"value": {
 			"type": "boolean",
-			"description": "Report a non-empty value attribute on `<input type=\"file\">`. Superseded by no-disallowed-attr, which reports the attribute whatever its value.",
-			"description:ja": "`<input type=\"file\">` の value 属性が空文字列でないときに警告します。value 属性をその値によらず報告する no-disallowed-attr に置き換わりました。"
+			"description": "Report a non-empty value attribute on `<input type=\"file\">`. Superseded by no-disallowed-attr, which reports the attribute regardless of its value.",
+			"description:ja": "`<input type=\"file\">`のvalue属性が空文字列でない場合に警告します。値にかかわらずvalue属性を報告するno-disallowed-attrに置き換わりました。"
 		}
 	},
 	"oneOf": [

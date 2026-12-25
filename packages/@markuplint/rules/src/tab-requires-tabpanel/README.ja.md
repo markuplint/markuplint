@@ -6,7 +6,7 @@ description: アクティブな"tab"ロールの要素に対応する"tabpanel"�
 
 アクティブな`tab`ロールの要素（`aria-selected="true"`）に対応する`tabpanel`ロールの要素がない場合に警告します。
 
-対応関係は、タブ側の`aria-controls`（`tabpanel`を指す）、または`tabpanel`側の`aria-labelledby`（タブの`id`を指す）のいずれかで解決されます。
+タブの`aria-controls`が`tabpanel`を参照しているか、`tabpanel`の`aria-labelledby`がタブの`id`を参照している場合に、両者が対応しているとみなします。
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 

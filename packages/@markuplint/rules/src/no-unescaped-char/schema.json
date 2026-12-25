@@ -11,8 +11,8 @@
 				"strict": {
 					"type": "boolean",
 					"default": "false",
-					"description": "Also flag `>`, `\"`, and every bare `&` (entity-shaped sequences like `&amp;` are still exempt), and a `<` in the text of `title` and `textarea`. Off by default because HTML LS only prohibits a literal `<` (not in those two) and an ambiguous ampersand unescaped — `>` and `\"` are conforming as-is.",
-					"description:ja": "`>`、`\"`、および素の`&`（`&amp;`のような実体参照の形をしたものは除く）と、`title`と`textarea`のテキストの`<`もすべて検出対象にします。デフォルトでは無効です。HTML Living Standardが未エスケープを禁止しているのは、リテラルの`<`（この2つの要素の中を除く）とあいまいなアンパサンドのみで、`>`と`\"`はそのままでも仕様に準拠しているためです。"
+					"description": "Also report `>`, `\"`, every bare `&` (but not entity-shaped sequences like `&amp;`), and a `<` in the text of `title` and `textarea`. The default is `false`, because the HTML Living Standard only prohibits an unescaped `<` (except in those two elements) and an ambiguous ampersand. `>` and `\"` are conforming as is.",
+					"description:ja": "`>`、`\"`、単独の`&`（`&amp;`のような実体参照の形をしたものは除く）と、`title`と`textarea`のテキストの`<`も報告します。デフォルトは`false`です。HTML Living Standardがエスケープを求めているのは、`<`（この2つの要素の中を除く）とあいまいなアンパサンドだけで、`>`と`\"`はそのままでも仕様に準拠しているためです。"
 				}
 			}
 		}

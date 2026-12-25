@@ -3,8 +3,8 @@
 	"definitions": {
 		"value": {
 			"type": "boolean",
-			"description": "An element that requires an end tag must not be open at the end of the document.",
-			"description:ja": "終了タグを必要とする要素は、ファイルの末尾で開いたままになっていてはいけません。"
+			"description": "Disallow an element that requires an end tag from being left open at the end of the document.",
+			"description:ja": "終了タグを必要とする要素が、ファイルの末尾で開いたままになることを禁止します。"
 		}
 	},
 	"oneOf": [

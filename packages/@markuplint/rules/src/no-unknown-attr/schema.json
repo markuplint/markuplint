@@ -43,8 +43,8 @@
 							}
 						}
 					],
-					"description": "Specify the attribute names to treat as known, beyond what the spec defines. This is useful when you want to intentionally specify attributes not present in the HTML Standard or when you want to avoid warnings for attributes required by frameworks. The value type, if given, is used by the `no-invalid-attr-value` rule to validate the attribute's value.",
-					"description:ja": "仕様に定義されていない属性名を、既知の属性として扱うために指定します。これは、HTML標準に存在しない属性をあえて指定したい場合や、フレームワークなどで必要な属性を警告されないようにするものです。指定した値の型は、`no-invalid-attr-value`ルールが属性値の検証に使用します。"
+					"description": "Specify attribute names to treat as known in addition to those that the specification defines. Use this for attributes that you intentionally use although they are not in the HTML Standard, or that a framework requires. If you specify a value type, the `no-invalid-attr-value` rule uses it to validate the attribute's value.",
+					"description:ja": "仕様に定義されていない属性名のうち、既知の属性として扱うものを指定します。HTML標準にない属性をあえて使う場合や、フレームワークなどで必要な属性が警告されないようにする場合に使います。指定した値の型は、`no-invalid-attr-value`ルールが属性値の検証に使用します。"
 				},
 				"ignoreAttrNamePrefix": {
 					"oneOf": [
@@ -60,14 +60,14 @@
 							}
 						}
 					],
-					"description": "Set prefixes to exclude special attributes or directives for the library and template engine that do not exist in the HTML specifications.",
-					"description:ja": "HTMLの仕様には存在しない、Viewライブラリやテンプレートエンジン固有の属性およびディレクティブを除外するために、プレフィックスを設定します。"
+					"description": "Set prefixes to exclude attributes and directives that are specific to a library or template engine and don't exist in the HTML specification.",
+					"description:ja": "HTMLの仕様にない、ビューライブラリやテンプレートエンジン固有の属性とディレクティブを除外するための接頭辞を設定します。"
 				},
 				"allowToAddPropertiesForPretender": {
 					"type": "boolean",
 					"default": "true",
-					"description": "Allow adding properties for a component that pretends to be an HTML native element. The default is `true`. It warns of finding a non-existence attribute if it is set `false` and you use the `pretenders` option.",
-					"description:ja": "HTML要素に偽装しているコンポーネントのプロパティを追加できるようにします。デフォルトは`true`です。`pretenders`オプションを使用している場合に`false`に設定されていると、存在しない属性が見つかると警告します。"
+					"description": "Allow properties on a component that is treated as a native HTML element by the `pretenders` option. The default is `true`. If it is `false`, the rule warns about attributes that don't exist on that element.",
+					"description:ja": "`pretenders`オプションによってHTML要素として扱われるコンポーネントに、プロパティの追加を許可します。デフォルトは`true`です。`false`に設定すると、その要素に存在しない属性を警告します。"
 				}
 			}
 		}

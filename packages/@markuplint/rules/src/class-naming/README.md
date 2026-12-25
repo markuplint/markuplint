@@ -1,15 +1,15 @@
 ---
 id: class-naming
-description: Warn if the class name does not conform to the specified rules.
+description: Warns if a class name doesn't conform to the specified rules.
 ---
 
 # `class-naming`
 
-Warn if the class name does not conform to the specified rules.
+Warns if a class name doesn't conform to the specified rules.
 
 :::info
 
-Not included in any preset: this rule has no useful default (a bare `class-naming: true` has no pattern and reports nothing), so it must be explicitly configured with a pattern.
+Not included in any preset: this rule has no default pattern (`class-naming: true` alone reports nothing), so you need to configure one.
 
 :::
 
@@ -29,34 +29,34 @@ Not included in any preset: this rule has no useful default (a bare `class-namin
 
 ---
 
-## Configuration Example
+## Configuration example
 
-The BEM-like CSS structure:
+A BEM-like CSS structure:
 
 ```json class=config
 {
   "rules": {
-    // Enable class-naming rule to childNodeRules.
+    // Enable the class-naming rule for childNodeRules.
     "class-naming": "/.+/"
   },
   "childNodeRules": [
     {
       "regexSelector": {
-        // Filter attributes to the class attribute.
+        // Match the class attribute only.
         "attrName": "class",
-        // Set the pattern of the class
-        // and capture its own block name.
-        // Enable capturing in either the number and group name.
-        // In the bellow, it is captured as `BlockName`.
+        // Set the pattern of the class name
+        // and capture the block name.
+        // Groups can be captured by number or by name.
+        // Here, it is captured as `BlockName`.
         "attrValue": "/^(?<BlockName>[A-Z][a-z0-9]+)(?:__[a-z][a-z0-9-]+)?$/"
       },
       "rules": {
         "class-naming": {
           "value": [
-            // Allow the element that is owned by the block.
-            // `{{BlockName}}` will be expand from the captured group.
+            // Allow the elements that belong to the block.
+            // `{{BlockName}}` is replaced with the captured group.
             "/^{{BlockName}}__[a-z][a-z0-9-]+$/",
-            // Allow another block.
+            // Allow other blocks.
             "/^([A-Z][a-z0-9]+)$/"
           ]
         }
@@ -84,19 +84,19 @@ The BEM-like CSS structure:
 
 <section class="Card">
   <div class="Card__header">
-    <!-- ❌ It is "Card" scope, Don't use the element owned "Heading" -->
+    <!-- ❌ This is in the "Card" scope. Don't use an element that belongs to "Heading" -->
     <h3 class="Heading__lv3">Title</h3>
   </div>
   <div class="Card__body">
     <div class="Card__body-el">...</div>
-    <!-- ❌ It is "Card" scope, Don't use the element owned "List" -->
+    <!-- ❌ This is in the "Card" scope. Don't use an element that belongs to "List" -->
     <ul class="List__group">
       <li>...</li>
       <li>...</li>
       <li>...</li>
     </ul>
     <div class="List">
-      <!-- ❌ It is not "Card" scope instead of "List" scope here -->
+      <!-- ❌ This is in the "List" scope, not the "Card" scope -->
       <ul class="Card__list">
         <li>...</li>
         <li>...</li>

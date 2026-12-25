@@ -9,11 +9,18 @@ Warns if elements within `<head>` are not in the expected order.
 
 The order is defined by an array of CSS selectors. Elements are sorted by the position of their first matching selector. Elements that don't match any selector are placed at the end, preserving their relative source order.
 
-You can also specify alphabetical sorting within a group by using an object entry with `"order": "alphabetical"` and an `"attr"` key.
+To sort a group alphabetically, use an object entry with `"order": "alphabetical"` and an `"attr"` key.
 
-A child of `head` whose place the markup does not tell is left out of the comparison: an attribute that a selector reads is not known (its value is known only when it is rendered, or a spread attribute may set it) or may be taken for itself by a framework component written with a bare `as` attribute, the attribute that orders its group alphabetically is not known, or it is not known which element it is (a component that no [pretender](/docs/guides/beyond-html#pretenders) resolves, `<svelte:element this={tag}>`, a mixin call of Pug), unless an entry of the list names it. The other children are still judged, but no automatic fix is given for such a `head`, as the fix would move the left-out child to a place the markup does not tell. Nor is a fix given when the rule is turned off for a child of the `head`, as the fix would move that child too.
+A child of `head` is left out of the comparison if its position can't be determined from the source. This happens when:
 
-A child in a [branch of a condition](/docs/guides/beyond-html#branches) is compared only with the children that may be rendered together with it. No fix is given for a `head` with such a child, as the fix would take the child out of the branch.
+- an attribute that a selector uses is unknown, because its value is dynamic or a spread attribute may set it
+- the attribute is a prop of a framework component that has an `as` attribute but no pretender, because the component may use the prop itself
+- the attribute used to sort its group alphabetically is unknown
+- the element itself is unknown (a component without a matching [pretender](/docs/guides/beyond-html#pretenders), `<svelte:element this={tag}>`, a Pug mixin call), unless an entry in the list names it
+
+The other children are still checked, but no automatic fix is available for such a `head`, because the fix would move the left-out child to a position that can't be determined. No fix is available either when the rule is disabled for a child of the `head`, because the fix would move that child too.
+
+A child in a [branch of a condition](/docs/guides/beyond-html#branches) is compared only with the children that can be rendered together with it. No fix is available for a `head` with such a child, because the fix would move the child out of the branch.
 
 ❌ Examples of **incorrect** code for this rule
 
@@ -57,13 +64,13 @@ A child in a [branch of a condition](/docs/guides/beyond-html#branches) is compa
 
 #### Why this order?
 
-- **`meta[charset]`** must appear within the first 1024 bytes of the document per the HTML specification. Placing it first ensures this constraint is met.
-- **`meta[http-equiv]`** may affect how the browser interprets the document (e.g., `X-UA-Compatible`), so it should appear early.
-- **`meta[name="viewport"]`** controls the initial viewport layout on mobile devices. Placing it before `<title>` avoids a potential layout shift during page load.
-- **`title`** is required for accessibility and SEO, and commonly placed after critical meta elements.
-- **`meta`** (remaining) such as `description`, `author`, etc. are sorted alphabetically by the `name` attribute for consistency.
-- **`base`** must come before every element that takes a URL (`link`, `script`) when it has an `href` attribute, [as the HTML specification requires](https://html.spec.whatwg.org/multipage/semantics.html#the-base-element).
-- **`link`**, **`style`**, **`script`** follow the metadata elements. This matches the widely used convention in style guides and frameworks.
+- `meta[charset]` must appear within the first 1024 bytes of the document per the HTML specification, so it comes first.
+- `meta[http-equiv]` may affect how the browser interprets the document (e.g., `X-UA-Compatible`), so it should appear early.
+- `meta[name="viewport"]` controls the initial viewport layout on mobile devices. Placing it before `<title>` avoids a potential layout shift during page load.
+- `title` is required for accessibility and SEO, and is commonly placed after critical meta elements.
+- The remaining `meta` elements, such as `description` and `author`, are sorted alphabetically by the `name` attribute for consistency.
+- `base` must come before every element that takes a URL (`link`, `script`) when it has an `href` attribute, [as the HTML specification requires](https://html.spec.whatwg.org/multipage/semantics.html#the-base-element).
+- `link`, `style`, and `script` follow the metadata elements, as is common in style guides and frameworks.
 
 ### Custom value
 
@@ -88,7 +95,7 @@ A child in a [branch of a condition](/docs/guides/beyond-html#branches) is compa
 }
 ```
 
-This advanced example separates `link` and `script` elements by their loading behavior, following [capo.js](https://github.com/rviscomi/capo.js/) performance recommendations. Elements like `<link rel="preconnect">` are placed before stylesheets, and async scripts are separated from synchronous ones.
+This example separates `link` and `script` elements by their loading behavior, following the performance recommendations of [capo.js](https://github.com/rviscomi/capo.js/). `<link rel="preconnect">` comes before stylesheets, and async scripts are separated from synchronous ones.
 
 ### Order entry
 

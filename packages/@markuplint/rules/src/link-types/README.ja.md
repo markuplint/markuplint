@@ -1,35 +1,35 @@
 ---
 id: link-types
-description: WHATWG標準に対して`rel`属性のリンクタイプキーワードを検証します。
+description: '`rel`属性のリンクタイプキーワードをWHATWG標準に照らして検証します。'
 ---
 
 # `link-types`
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 
-`<link>`、`<a>`、`<area>`、`<form>`要素の`rel`属性のリンクタイプキーワードを[WHATWG標準](https://momdo.github.io/html/links.html#linkTypes)に対して検証します。
+`<link>`、`<a>`、`<area>`、`<form>`要素の`rel`属性のリンクタイプキーワードを[WHATWG標準](https://momdo.github.io/html/links.html#linkTypes)に照らして検証します。
 
-このルールは以下をチェックします:
+このルールは以下をチェックします。
 
-- キーワードが特定の要素で許可されているかどうか（例: `bookmark`は`<a>`では許可されているが`<link>`では不許可）
-- `<body>`内の`<link>`要素が[body-ok](https://momdo.github.io/html/links.html#body-ok)キーワードのみを使用しているかどうか
-- キーワードがMicroformatsレジストリで[ドロップ、リジェクト、または非HTML](https://microformats.org/wiki/existing-rel-values)とされたキーワードかどうか
+- キーワードが特定の要素で許可されているかどうか（例: `bookmark`は`<a>`では許可されているが、`<link>`では許可されていない）
+- `<body>`内の`<link>`要素が[body-ok](https://momdo.github.io/html/links.html#body-ok)のキーワードだけを使っているかどうか
+- キーワードがMicroformatsレジストリで[廃止、却下、または非HTML](https://microformats.org/wiki/existing-rel-values)とされているかどうか
 
-HTML標準への提案が追加するキーワード（[DOM Localization](https://github.com/whatwg/proposal-dom-localization)の`messages`）は、提案が検討中の間、`allowMicroformats`の値にかかわらずWHATWG標準キーワードと同じようにチェックします。[`no-experimental-features`](/docs/rules/no-experimental-features)ルールはそれを実験的なものとして報告します。
+HTML Standardへの提案が検討中の間、その提案が追加するキーワード（[DOM Localization](https://github.com/whatwg/proposal-dom-localization)の`messages`）は、`allowMicroformats`の値にかかわらず、WHATWG標準のキーワードと同じようにチェックします。[`no-experimental-features`](/docs/rules/no-experimental-features)ルールは、このキーワードを実験的なものとして報告します。
 
 :::note
 
-`no-invalid-attr-value`ルールも型システム経由で`rel`属性値を検証しますが、body-okコンテキストはチェックせず、Microformatsキーワードを常に許可します。`link-types`ルールはbody-okチェックとMicroformats制御をより詳細なエラーメッセージとともに提供します。両方のルールを併用でき、チェック内容は補完的です。
+`no-invalid-attr-value`ルールも型の検査の一部として`rel`属性値を検証しますが、キーワードがbody-okかどうかはチェックせず、Microformatsキーワードを常に許可します。`link-types`ルールは、body-okかどうかをチェックし、Microformatsキーワードを制限でき、エラーメッセージもより詳細です。両方のルールを併用できます。
 
 :::
 
 ❌ 間違ったコード例
 
 ```html
-<!-- "bookmark" は <link> では不許可 -->
+<!-- "bookmark"は<link>では許可されていない -->
 <link rel="bookmark" />
 
-<!-- "canonical" は body-ok ではないため <body> 内では不許可 -->
+<!-- "canonical"はbody-okではないため、<body>内では許可されていない -->
 <html>
   <head></head>
   <body>
@@ -37,7 +37,7 @@ HTML標準への提案が追加するキーワード（[DOM Localization](https:
   </body>
 </html>
 
-<!-- "stylesheet" は <a> では不許可 -->
+<!-- "stylesheet"は<a>では許可されていない -->
 <a rel="stylesheet" href="/style.css">link</a>
 ```
 
@@ -59,13 +59,13 @@ HTML標準への提案が追加するキーワード（[DOM Localization](https:
 型: `boolean | string[]`
 デフォルト: `true`
 
-WHATWG標準キーワードに加えて、[Microformats](https://microformats.org/wiki/existing-rel-values)リンクタイプキーワードを許可するかどうかを制御します。Microformatsキーワードリストは[microformats.org wiki](https://microformats.org/wiki/existing-rel-values)の登録済みキーワードに基づいています。
+WHATWG標準キーワードに加えて、[Microformats](https://microformats.org/wiki/existing-rel-values)のリンクタイプキーワードを許可するかどうかを指定します。Microformatsキーワードのリストは[microformats.org wiki](https://microformats.org/wiki/existing-rel-values)の登録済みキーワードに基づいています。
 
-デフォルトは`true`です。[HTML Living Standard §4.6.8 the rel attribute](https://momdo.github.io/html/links.html#linkTypes)は、適合性チェッカーに対し microformats wiki に登録された(proposed または ratified の)キーワードを仕様への拡張として受理することを要求しており、これらを拒否すること自体が非適合となるためです。
+デフォルトは`true`です。[HTML Living Standard §4.6.8 the rel attribute](https://momdo.github.io/html/links.html#linkTypes)は、適合性チェッカーに対しmicroformats wikiに登録されたキーワード（proposedまたはratified）を仕様への拡張として受け入れるよう求めています。これらを拒否すると、チェッカー自体が仕様に適合しなくなります。
 
-Microformatsキーワードが許可されている場合でも、要素コンテキストの検証は適用されます。例えば、`<a>`専用のキーワードは`<link>`では拒否されます。Microformatsレジストリはフォームコンテキストを定義していないため、`<form>`ではMicroformatsキーワードは常に拒否されます。
+Microformatsキーワードが許可されている場合でも、要素ごとの検証は行います。例えば、`<a>`専用のキーワードは`<link>`では拒否されます。Microformatsレジストリにはフォーム用の定義がないため、`<form>`ではMicroformatsキーワードは常に拒否されます。
 
-#### `false` — WHATWG標準キーワードのみ
+#### `false`: WHATWG標準キーワードのみ {#false--whatwg-standard-keywords-only}
 
 ```json class=config
 {
@@ -79,9 +79,9 @@ Microformatsキーワードが許可されている場合でも、要素コン�
 }
 ```
 
-#### `string[]` — 指定されたキーワードのみ許可
+#### `string[]`: 指定したキーワードのみ許可 {#string--allow-only-specified-keywords}
 
-指定されたキーワードのみを許可します。レジストリに登録されていないカスタムキーワードも指定できます。
+レジストリに登録されていない独自のキーワードも指定できます。
 
 ```json class=config
 {

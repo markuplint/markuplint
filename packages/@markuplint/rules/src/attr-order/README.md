@@ -5,11 +5,11 @@ description: Enforces a consistent order of attributes on elements.
 
 # `attr-order`
 
-Enforces a consistent order of **attributes** on elements. By default, attributes are sorted alphabetically. You can configure priority lists, predefined groups (`global`, `event`, `aria`, `role`, `data`, `spread`), and custom patterns to define the desired order.
+Enforces a consistent order of attributes on elements. By default, attributes are sorted alphabetically. You can configure priority lists, predefined groups (`global`, `event`, `aria`, `role`, `data`, `spread`), and custom patterns to define the desired order.
 
 :::info
 
-Not included in any preset: the HTML specification doesn't require any particular attribute order, so this is purely a project style preference that needs configuring to be useful.
+Not included in any preset: the HTML specification doesn't require any particular attribute order, so this is a matter of project style. The rule needs to be configured to be useful.
 
 :::
 
@@ -53,7 +53,7 @@ Attributes matching the list are placed first in the specified order. Unmatched 
 
 | Group    | Matches                                                                                                                 |
 | -------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `global` | HTML global attributes (`id`, `class`, `style`, etc.), with the members of a family of them (`msg-username` of `msg-*`) |
+| `global` | HTML global attributes (`id`, `class`, `style`, etc.), including those defined by a prefix (`msg-username` for `msg-*`) |
 | `event`  | Event handler attributes (`onclick`, `onchange`, etc.)                                                                  |
 | `aria`   | ARIA attributes (`aria-label`, `aria-hidden`, etc.)                                                                     |
 | `role`   | The `role` attribute                                                                                                    |
@@ -68,9 +68,11 @@ Attributes matching the list are placed first in the specified order. Unmatched 
 }
 ```
 
-A pattern is matched against the attribute name **as written** in the source. A plain string is a regular expression with no flags, so it does not fold the case of the name: `^id$` matches `id` but not `ID`.
+A pattern is matched against the attribute name as written in the source. A plain string is treated as a regular expression without flags, so it is case-sensitive: `^id$` matches `id` but not `ID`.
 
-To ignore case, write the pattern in the form of a regular expression literal, `/pattern/flags`: `"/^id$/i"` matches both `id` and `ID`. The flags are `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`, read the same way as in the other settings that take this form. A string that starts with a solidus but is not such a literal (a letter after the last solidus that is not a flag, as in `"/^id$/z"`) is a plain string: it is read as a regular expression with no flags, which matches no attribute name of the HTML syntax. A plain string that is not a valid regular expression matches nothing, but a regular expression literal that is not valid (`"/[/"`, `"/^id$/gg"`) is an error of the file.
+To ignore case, write the pattern in the form of a regular expression literal, `/pattern/flags`: `"/^id$/i"` matches both `id` and `ID`. The flags are `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`, and they work the same way as in the other settings that accept this form.
+
+A string that starts with a slash but isn't in this form is treated as a plain string. For example, `z` isn't a flag, so `"/^id$/z"` becomes a regular expression without flags, which matches no attribute name in the HTML syntax. A plain string that isn't a valid regular expression matches nothing, but an invalid regular expression literal (`"/[/"`, `"/^id$/gg"`) causes an error for the file.
 
 ```json
 {
@@ -80,7 +82,7 @@ To ignore case, write the pattern in the form of a regular expression literal, `
 
 ### Attribute name case
 
-Attribute names are compared as the DOM compares them: `ID` and `id` on an HTML element are the same attribute, so `<div ID class>` is already in alphabetical order (`class` before `id`). This applies to the alphabetical order, the predefined groups, `name` entries, and `order` arrays within a group. Names that are the same attribute keep their source order, and a fix keeps the spelling of each name. On an element that a syntax sets through the DOM API without folding the case (an `<svg>` in JSX, for example), a name is compared exactly as it is written. The `pattern` entry is the exception described above.
+Attribute names are compared in the same way as the DOM compares them: `ID` and `id` on an HTML element are the same attribute, so `<div class ID>` is already in alphabetical order (`class` before `id`). This applies to the alphabetical order, the predefined groups, `name` entries, and `order` arrays within a group. Names that refer to the same attribute keep their source order, and a fix keeps the spelling of each name. Some syntaxes set attributes through the DOM API without lowercasing the names (an `<svg>` in JSX, for example). On those elements, names are compared exactly as written. `pattern` entries are an exception, as described above.
 
 ### Group-internal sort order
 
@@ -94,17 +96,17 @@ Attribute names are compared as the DOM compares them: `ID` and `id` on an HTML 
 }
 ```
 
-- `"alphabetical"` (default) — Sort alphabetically within the group.
-- `"source-order"` — Preserve the original order within the group.
-- `string[]` — Fixed order. Unlisted attributes are appended alphabetically.
+- `"alphabetical"` (default): sorts alphabetically within the group.
+- `"source-order"`: keeps the original order within the group.
+- `string[]`: a fixed order. Unlisted attributes are appended alphabetically.
 
 ### Spread attributes and template languages
 
-A spread overrides the attributes before it, and not those after it. So an attribute on the wrong side of a spread is reported, but a fix does not move it to the other side: decide by hand which of the two should win. `x-bind="{…}"` of Alpine overrides the attributes on both sides of it, so a fix moves an attribute over it. The place of the spread itself is checked only when the configuration has the `spread` group.
+A spread overrides the attributes before it, but not those after it. An attribute on the wrong side of a spread is therefore reported, but a fix doesn't move it to the other side: decide which of the two should win and move it yourself. Alpine's `x-bind="{…}"` overrides the attributes on both sides of it, so a fix does move attributes across it. The position of the spread itself is checked only when the configuration has the `spread` group.
 
-In a template language, attributes in two [branches](/docs/guides/beyond-html#branches) of one condition have no order between them. A fix moves no attribute into a branch or out of it, and does not move an attribute that is written again in another branch.
+In a template language, attributes in different [branches](/docs/guides/beyond-html#branches) of the same condition have no order between them. A fix never moves an attribute into or out of a branch, and it doesn't move an attribute that also appears in another branch.
 
-A fix moves the attributes only. What is between them (white space, line breaks, comments, the tags of a template language) stays where it is.
+A fix moves only the attributes. Everything between them (whitespace, line breaks, comments, the tags of a template language) stays where it is.
 
 ### Options
 

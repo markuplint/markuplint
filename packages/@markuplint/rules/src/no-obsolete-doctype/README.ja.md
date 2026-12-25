@@ -1,13 +1,13 @@
 ---
-description: ドキュメントが廃止されたDOCTYPEを宣言している場合に警告します。
+description: 廃止されたDOCTYPEがドキュメントで宣言されている場合に警告します。
 id: no-obsolete-doctype
 ---
 
 # `no-obsolete-doctype`
 
-ドキュメントが廃止されたDOCTYPEを宣言している場合に警告します — public識別子を持つもの、あるいはHTML Living Standardがなお許容する唯一のlegacy文字列の例外以外のsystem識別子を持つものが対象です。
+廃止されたDOCTYPEがドキュメントで宣言されている場合に警告します。public識別子を持つDOCTYPEと、HTML Living Standardが例外として認めている1つのレガシー文字列以外のsystem識別子を持つDOCTYPEが該当します。
 
-DOCTYPEが完全に欠落している場合は[`require-doctype`](/docs/rules/require-doctype)の担当であり、このルールの対象ではありません。
+DOCTYPEがない場合は、このルールではなく[`require-doctype`](/docs/rules/require-doctype)が警告します。
 
 ❌ 間違ったコード例
 
@@ -22,11 +22,11 @@ DOCTYPEが完全に欠落している場合は[`require-doctype`](/docs/rules/re
 ```
 
 :::note
-[HTML Living Standard §13.1.1](https://momdo.github.io/html/syntax.html#the-doctype)は、システムによる古いパーサーとの互換性のために、以下のlegacy文字列の1形式のみを準拠する例外として許容しています:
+[HTML Living Standard §13.1.1](https://momdo.github.io/html/syntax.html#the-doctype)は、system識別子を必要とする古いパーサーともドキュメントを共有できるように、次の1つの形式だけを例外として認めています。
 
 ```html
 <!DOCTYPE html SYSTEM "about:legacy-compat">
 ```
 
-このルールはこれを検出しません。
+このルールは、この形式を報告しません。
 :::

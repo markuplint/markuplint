@@ -1,18 +1,18 @@
 ---
 id: element-supports-aria-prop
-description: ARIA in HTML の要素固有の制約により ARIA プロパティ・状態が禁止されている場合に警告します。
+description: ARIA in HTMLの要素固有の制約によりARIAプロパティ・状態が禁止されている場合に警告します。
 ---
 
 # `element-supports-aria-prop`
 
-要素の計算されたロールに関わらず、[ARIA in HTML](https://www.w3.org/TR/html-aria/) が定める要素固有の制約により `aria-*` 属性が禁止されている場合に警告します。
+要素の計算されたロールにかかわらず、[ARIA in HTML](https://www.w3.org/TR/html-aria/)が定める要素固有の制約で`aria-*`属性が禁止されている場合に警告します。
 
-1. **要素固有の禁止** — 一部の要素状態(例: `<input type="hidden">`)ではすべての `aria-*` 属性が禁止され、他の属性が存在する場合や特定の親コンテキストにある場合に個別の属性が禁止されることがあります(例: popover API が状態を自動管理するため `<button popovertarget>` や、`command` が `toggle-popover`・`show-popover`・`hide-popover` のいずれかである `<button commandfor>` 上の `aria-expanded`、展開状態が `open` 属性にマッピングされるため `<details>` 内の最初の `<summary>` 上の `aria-expanded` と `aria-pressed`)。
-2. **要素固有のホワイトリスト** — 一部の要素は少数の `aria-*` 属性のみを受け入れます(例: `<br>` と `<wbr>` は `aria-hidden` のみを受け入れる)。ホワイトリスト外の属性は拒否されます。
+1. 特定の状態の要素（`<input type="hidden">`など）では、すべての`aria-*`属性が禁止されています。ほかの属性がある場合や、特定の親要素の中にある場合に、個別の属性が禁止される要素もあります。`<button popovertarget>`と、`command`が`toggle-popover`、`show-popover`、`hide-popover`のいずれかである`<button commandfor>`では、popover APIが状態を自動的に管理するため、`aria-expanded`が禁止されています。`<details>`内の最初の`<summary>`では、展開状態が`open`属性にマッピングされるため、`aria-expanded`と`aria-pressed`が禁止されています。
+2. 一部の要素は、限られた`aria-*`属性だけを受け付けます。たとえば、`<br>`と`<wbr>`が受け付けるのは`aria-hidden`だけです。それ以外の`aria-*`属性は報告します。
 
-ARIA 属性の名前は、[`no-unknown-attr`](/docs/rules/no-unknown-attr#attribute-name-case) が属性名を比較するのと同じ方法(同ルールの「属性名の大文字・小文字」節を参照)で比較されます。DOM が属性名の大文字・小文字を区別しない場合(HTML 要素など)は `ARIA-LABEL` と `aria-label` は同じ属性として扱われ、区別する場合(JSX の `<svg>` 要素など)は別の属性として扱われます。
+ARIA属性の名前は、[`no-unknown-attr`](/docs/rules/no-unknown-attr#attribute-name-case)と同じ方法で比較します。DOMが属性名の大文字と小文字を区別しない場合（HTML要素など）は、`ARIA-LABEL`と`aria-label`を同じ属性として扱います。区別する場合（JSXの`<svg>`要素など）は、別の属性として扱います。
 
-旧`wai-aria-disallowed-props`ルールから、[`no-prohibited-naming`](/docs/rules/no-prohibited-naming)、[`role-supports-aria-prop`](/docs/rules/role-supports-aria-prop)とともに分割されました。旧ルールの`disallowSetImplicitProps`オプションはこのチェックを制御していましたが、今後はこのルール自体を無効化することがオプトアウトの方法になります。
+旧`wai-aria-disallowed-props`ルールから、[`no-prohibited-naming`](/docs/rules/no-prohibited-naming)、[`role-supports-aria-prop`](/docs/rules/role-supports-aria-prop)とともに分割されました。旧ルールの`disallowSetImplicitProps`オプションは、このチェックの有効と無効を切り替えるものでした。現在は、このルール自体を無効にすることでチェックを無効にできます。
 
 ❌ 間違ったコード例
 

@@ -1,22 +1,28 @@
 ---
 id: itemprop-requires-itemscope
-description: Require every itemprop to belong to an item.
+description: Requires every itemprop to belong to an item.
 ---
 
 # `itemprop-requires-itemscope`
 
-Warns about an `itemprop` attribute that does not contribute a property to any item.
+Warns about an `itemprop` attribute that doesn't add a property to any item.
 
 > A document must not contain any elements that have an `itemprop` attribute that would not be found to be a property of any of the items in that document were their properties all to be determined.
 
 Cite: [HTML Living Standard §5.2.5 — Associating names with items](https://html.spec.whatwg.org/multipage/microdata.html#associating-names-with-items). The `itemprop` attribute itself is defined in [§5.2.3 — Names: the itemprop attribute](https://html.spec.whatwg.org/multipage/microdata.html#names:-the-itemprop-attribute).
 
-An element belongs to an item if **either** of the following holds:
+An element belongs to an item if either of the following is true:
 
 - it has an ancestor element with an `itemscope` attribute, or
-- its `id` is referenced by some `itemscope` element's `itemref` token list.
+- its `id` is listed in the `itemref` of an `itemscope` element.
 
-An `itemref` that the markup does not tell (a value known only when it is rendered, a prop that a framework component written with a bare `as` attribute may take for itself, one that a spread attribute may override, or one that is not written but a spread attribute may set on an element that may be an item) may refer to any element of its tree that has an `id`, so such an element is not reported. An element whose `id` the markup does not tell is not reported when an `itemref` in its tree lists an ID, as it may be the element that the ID refers to.
+If the value of an `itemref` can't be determined from the source, it may refer to any element with an `id` in the same tree, so those elements are not reported. This happens when:
+
+- the value is dynamic
+- a spread attribute may override it, or may set it on an element that may be an item
+- it is a prop of a framework component that has an `as` attribute but no pretender, because the component may use the prop itself
+
+An element whose `id` can't be determined from the source is not reported either if an `itemref` in the same tree lists an ID, because the ID may refer to that element.
 
 <!-- prettier-ignore-end -->
 
@@ -34,7 +40,7 @@ An `itemref` that the markup does not tell (a value known only when it is render
   <span itemprop="name">Inside an item</span>
 </div>
 
-<!-- Reachable via itemref -->
+<!-- Referenced by itemref -->
 <div itemscope itemref="ref-name"></div>
-<span id="ref-name" itemprop="name">Reachable via itemref</span>
+<span id="ref-name" itemprop="name">Referenced by itemref</span>
 ```

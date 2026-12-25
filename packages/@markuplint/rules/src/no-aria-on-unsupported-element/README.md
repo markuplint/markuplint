@@ -5,23 +5,19 @@ description: Disallows ARIA attributes on elements that don't support ARIA at al
 
 # `no-aria-on-unsupported-element`
 
-Disallows the `role` attribute and any `aria-*` attribute on an element whose HTML specification data marks it as not supporting ARIA attributes at all, per [ARIA in HTML's document conformance requirements](https://www.w3.org/TR/html-aria/#docconformance).
+Disallows the `role` attribute and any `aria-*` attribute on an element that Markuplint's HTML specification data marks as not supporting ARIA attributes at all, per [ARIA in HTML's document conformance requirements](https://www.w3.org/TR/html-aria/#docconformance).
 
-The names of ARIA attributes are compared as [`no-unknown-attr`](/docs/rules/no-unknown-attr#attribute-name-case) compares names (see its "Attribute name case" section): `ARIA-LABEL` is the same attribute as `aria-label` where the DOM treats attribute names as case-insensitive, such as on an HTML element, and a different one where it does not, such as on an `<svg>` element in JSX.
+ARIA attribute names are compared in the same way as in [`no-unknown-attr`](/docs/rules/no-unknown-attr#attribute-name-case). Where the DOM treats attribute names as case-insensitive, such as on an HTML element, `ARIA-LABEL` is the same attribute as `aria-label`. Where it doesn't, such as on an `<svg>` element in JSX, they are different attributes.
 
 :::info
 
-Extracted from the former `wai-aria` umbrella rule (#3989), which always performed this check first, unconditionally, before any of its other checks.
+Split out of the former `wai-aria` rule (#3989), which always ran this check before its other checks.
 
 :::
 
-## Default Severity
-
-`error`
-
 ## Examples
 
-This rule reports a violation for any `role` or `aria-*` attribute found on an element whose spec data disallows ARIA attributes entirely. No element in markuplint's bundled HTML, SVG, or MathML spec data currently disallows ARIA attributes this way, so there is no incorrect-code example to show today — this rule stays ready for a future spec update that introduces one.
+This rule reports any `role` or `aria-*` attribute on an element whose spec data disallows ARIA attributes entirely. Currently, no element in Markuplint's bundled HTML, SVG, or MathML spec data disallows ARIA attributes in this way, so there is no example of incorrect code to show. The rule is for a future update of the specifications that adds such an element.
 
 ✅ Examples of **correct** code for this rule
 

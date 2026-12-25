@@ -3,8 +3,8 @@
 	"definitions": {
 		"value": {
 			"type": "boolean",
-			"description": "Neither a start tag nor text may be after the end tag that closes the `body`.",
-			"description:ja": "`body`を閉じる終了タグの後に、開始タグやテキストがあってはいけません。"
+			"description": "Disallows a start tag or non-whitespace text after the end tag that closes the `body`.",
+			"description:ja": "`body`を閉じる終了タグの後に、開始タグや空白以外のテキストを書くことを禁止します。"
 		}
 	},
 	"oneOf": [

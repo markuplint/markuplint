@@ -43,8 +43,8 @@
 							}
 						}
 					],
-					"description": "Specify the value type or pattern for attribute names not defined by the spec — this is the same option `no-unknown-attr` accepts; set it identically on both rules when you extend what an element accepts.",
-					"description:ja": "仕様に定義されていない属性名に対する値の型またはパターンを指定します。`no-unknown-attr`が受け取るものと同じオプションです。要素が受け付ける属性を拡張する場合は、両方のルールに同じ値を設定してください。"
+					"description": "Specify the value type or pattern for attribute names not defined by the spec. `no-unknown-attr` has the same option. When you allow additional attributes on an element, set the same value on both rules.",
+					"description:ja": "仕様に定義されていない属性名に対する値の型またはパターンを指定します。`no-unknown-attr`にも同じオプションがあります。要素に指定できる属性を追加する場合は、両方のルールに同じ値を設定してください。"
 				}
 			}
 		}

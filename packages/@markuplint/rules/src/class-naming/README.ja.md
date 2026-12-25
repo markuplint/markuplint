@@ -8,7 +8,7 @@ description: 指定された規則に則ったクラス名でなければ警告�
 
 :::info
 
-いずれのプリセットにも含まれません。このルールには有用なデフォルトが無く（`class-naming: true`だけではパターンが無く、何も報告しません）、パターンを明示的に設定する必要があります。
+いずれのプリセットにも含まれません。このルールにはデフォルトのパターンがなく、`class-naming: true`だけでは何も報告しません。使うときは、パターンを設定してください。
 
 :::
 
@@ -32,32 +32,32 @@ description: 指定された規則に則ったクラス名でなければ警告�
 
 ## 設定例
 
-BEM系のCSS設計:
+BEM系のCSS設計の例:
 
 ```json class=config
 {
   "rules": {
-    // Enable class-naming rule to childNodeRules.
+    // childNodeRulesで使うために、class-namingルールを有効にする
     "class-naming": "/.+/"
   },
   "childNodeRules": [
     {
       "regexSelector": {
-        // Filter attributes to the class attribute.
+        // class属性だけを対象にする
         "attrName": "class",
-        // Set the pattern of the class
-        // and capture its own block name.
-        // Enable capturing in either the number and group name.
-        // In the bellow, it is captured as `BlockName`.
+        // クラス名のパターンを指定し、
+        // ブロック名をキャプチャする
+        // キャプチャは番号でも名前でも参照できる
+        // ここでは`BlockName`という名前でキャプチャしている
         "attrValue": "/^(?<BlockName>[A-Z][a-z0-9]+)(?:__[a-z][a-z0-9-]+)?$/"
       },
       "rules": {
         "class-naming": {
           "value": [
-            // Allow the element that is owned by the block.
-            // `{{BlockName}}` will be expand from the captured group.
+            // ブロックに属する要素を許可する
+            // `{{BlockName}}`はキャプチャした値に置き換えられる
             "/^{{BlockName}}__[a-z][a-z0-9-]+$/",
-            // Allow another block.
+            // ほかのブロックを許可する
             "/^([A-Z][a-z0-9]+)$/"
           ]
         }
@@ -85,19 +85,19 @@ BEM系のCSS設計:
 
 <section class="Card">
   <div class="Card__header">
-    <!-- ❌ It is "Card" scope, Don't use the element owned "Heading" -->
+    <!-- ❌ ここは"Card"のスコープなので、"Heading"に属する要素は使えない -->
     <h3 class="Heading__lv3">Title</h3>
   </div>
   <div class="Card__body">
     <div class="Card__body-el">...</div>
-    <!-- ❌ It is "Card" scope, Don't use the element owned "List" -->
+    <!-- ❌ ここは"Card"のスコープなので、"List"に属する要素は使えない -->
     <ul class="List__group">
       <li>...</li>
       <li>...</li>
       <li>...</li>
     </ul>
     <div class="List">
-      <!-- ❌ It is not "Card" scope instead of "List" scope here -->
+      <!-- ❌ ここは"Card"ではなく"List"のスコープ -->
       <ul class="Card__list">
         <li>...</li>
         <li>...</li>

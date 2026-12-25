@@ -1,28 +1,24 @@
 ---
-description: ARIA属性を全くサポートしない要素へのARIA属性指定を禁止します。
+description: ARIA属性をまったくサポートしない要素へのARIA属性の指定を禁止します。
 ---
 
 # `no-aria-on-unsupported-element`
 
-HTML仕様データがARIA属性を全くサポートしないとマークしている要素上の `role` 属性や `aria-*` 属性を、[ARIA in HTMLの文書適合性要件](https://www.w3.org/TR/html-aria/#docconformance)に基づき禁止します。
+[ARIA in HTMLの文書適合性要件](https://www.w3.org/TR/html-aria/#docconformance)に基づき、HTML仕様データでARIA属性をまったくサポートしないとされている要素の`role`属性と`aria-*`属性を禁止します。
 
-ARIA 属性の名前は、[`no-unknown-attr`](/docs/rules/no-unknown-attr#attribute-name-case) が属性名を比較するのと同じ方法(同ルールの「属性名の大文字・小文字」節を参照)で比較されます。DOM が属性名の大文字・小文字を区別しない場合(HTML 要素など)は `ARIA-LABEL` と `aria-label` は同じ属性として扱われ、区別する場合(JSX の `<svg>` 要素など)は別の属性として扱われます。
+ARIA属性の名前は、[`no-unknown-attr`](/docs/rules/no-unknown-attr#attribute-name-case)と同じ方法で比較します。DOMが属性名の大文字と小文字を区別しない場合（HTML要素など）は、`ARIA-LABEL`と`aria-label`を同じ属性として扱います。区別する場合（JSXの`<svg>`要素など）は、別の属性として扱います。
 
 :::info
 
-旧 `wai-aria` 傘ルール(#3989)から抽出されました。傘ルールは他のどのチェックよりも先に、無条件でこのチェックを実行していました。
+旧`wai-aria`ルールから分割されました（#3989）。旧ルールは、ほかのどのチェックよりも先に、無条件でこのチェックを実行していました。
 
 :::
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 
-## デフォルトの深刻度
-
-`error`
-
 ## 使用例
 
-このルールは、ARIA属性を全くサポートしない要素上の `role` または `aria-*` 属性に対して違反を報告します。markuplint にバンドルされたHTML・SVG・MathML仕様データには、現在ARIA属性をこのように禁止する要素は存在しないため、今日時点では間違ったコード例を示すことができません。将来の仕様更新でそのような要素が追加された場合に備えたルールです。
+このルールは、ARIA属性をまったくサポートしない要素の`role`属性と`aria-*`属性を報告します。Markuplintに組み込まれたHTML・SVG・MathMLの仕様データには、現在、ARIA属性をこのように禁止する要素がないため、間違ったコード例は示せません。将来の仕様更新でそのような要素が追加された場合に備えたルールです。
 
 ✅ 正しいコード例
 

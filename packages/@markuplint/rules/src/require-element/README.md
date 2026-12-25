@@ -1,17 +1,17 @@
 ---
 id: require-element
-description: Required elements
+description: Warns if specified elements are missing from a document or an element.
 ---
 
 # `require-element`
 
-Warns if specified elements didn't appear on a document or an element. Use the selector to specify.
+Warns if specified elements are missing from a document or an element. Specify them with selectors.
 
-This is a generic rule for searching the required element. It searches the tree of the document or of the element: what is in the content of a `template` element or in a declarative shadow root does not satisfy it, as that is a tree of its own.
+This is a generic rule for requiring elements. It searches the tree of the document or of the element. An element in the content of a `template` element or in a declarative shadow root doesn't satisfy the rule, because each of these is a separate tree.
 
 :::info
 
-Use the [`require-h1`](../require-h1/) rule if you expect to require the h1 element. Use the [`no-nested-top-level-landmark`](../no-nested-top-level-landmark/) rule if you expect to check landmark element structure. Use the [`permitted-contents`](../permitted-contents) rule if you expect to check conformance according to HTML Standard.
+To require an h1 element, use the [`require-h1`](../require-h1/) rule. To check the structure of landmark elements, use the [`no-nested-top-level-landmark`](../no-nested-top-level-landmark/) rule. To check conformance to the HTML Standard, use the [`permitted-contents`](../permitted-contents) rule.
 
 :::
 
@@ -36,9 +36,9 @@ Use the [`require-h1`](../require-h1/) rule if you expect to require the h1 elem
 
 ---
 
-## Configuration Example
+## Configuration example
 
-If specified to `rules`, It searches the element from a document.
+If you specify it in `rules`, the rule searches the whole document.
 
 ```json class=config
 {
@@ -48,7 +48,7 @@ If specified to `rules`, It searches the element from a document.
 }
 ```
 
-If specified to `nodeRules` or `childNodeRules`, It searches the element from child elements of the target element.
+If you specify it in `nodeRules` or `childNodeRules`, the rule searches the child elements of the target element.
 
 ```json class=config
 {
@@ -68,9 +68,14 @@ If specified to `nodeRules` or `childNodeRules`, It searches the element from ch
 - Type: `boolean`
 - Default: `true`
 
-Skips the check when what the required element may be rendered by is not known. For an element it is a child that stands for children that are not known: a block of a preprocessor language such as _Pug_'s `include`, a `<slot>`, or a component that no [pretender](/docs/guides/beyond-html#pretenders) resolved, such as `<Meta />` in JSX. For a rule on the whole document it is any of those, or an expression, anywhere. A component that a pretender resolved is the element it stands for, so it is checked as that element. What a descendant of a child renders is not a child of the element, so it does not skip the check.
+Skips the check when unknown content may render the required element. What counts as unknown content depends on where you set the rule:
 
-A child in a branch of a condition (`{#if}`, `<template v-if>`) satisfies the rule, as the branch may be rendered.
+- For an element, it is a child that is a block of a preprocessor language such as _Pug_'s `include`, a `<slot>`, or a component without a matching [pretender](/docs/guides/beyond-html#pretenders), such as `<Meta />` in JSX. What a descendant of a child renders is not a child of the element, so the check is not skipped for it.
+- For the whole document, it is any of those, or an expression, anywhere in the document.
+
+A component with a matching pretender is checked as the element that it is mapped to.
+
+A child in a branch of a condition (`{#if}`, `<template v-if>`) satisfies the rule, because the branch may be rendered.
 
 ```html
 <!-- "require-element": ["meta[charset=\"UTF-8\"]"] -->
@@ -79,11 +84,11 @@ A child in a branch of a condition (`{#if}`, `<template v-if>`) satisfies the ru
 </head>
 ```
 
-Set `ignoreHasMutableContents` to `false` to check them as they are written.
+To check the children as they are written, set `ignoreHasMutableContents` to `false`.
 
 ### Setting `ignoreOmittedElements` option {#setting-ignore-omitted-elements}
 
-HTML allows certain tags to be omitted (e.g., `<tbody>`). The HTML parser implicitly creates these omitted elements as ghost nodes. By default, these ghost elements are **ignored** — only elements explicitly written in the source satisfy the requirement. Set `ignoreOmittedElements` to `false` if you want ghost elements to count as satisfying the requirement.
+HTML allows certain tags to be omitted (e.g., `<tbody>`). The HTML parser implicitly creates the elements for these omitted tags. By default, this rule **ignores** such elements, and only elements written in the source satisfy the requirement. To let omitted elements satisfy it too, set `ignoreOmittedElements` to `false`.
 
 ```json class=config
 {

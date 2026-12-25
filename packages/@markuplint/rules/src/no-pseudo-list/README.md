@@ -1,11 +1,11 @@
 ---
 id: no-pseudo-list
-description: Prompt to use list element when a bullet character is at the start of a text node.
+description: Prompts you to use a list element when a text node starts with a bullet character.
 ---
 
 # `no-pseudo-list`
 
-Prompt to use list element when a bullet character is at the start of a text node.
+Prompts you to use a list element when a text node starts with a bullet character.
 
 ❌ Examples of **incorrect** code for this rule
 

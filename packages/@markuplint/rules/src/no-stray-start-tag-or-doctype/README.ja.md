@@ -1,21 +1,21 @@
 ---
 id: no-stray-start-tag-or-doctype
-description: 書かれた場所のためにHTMLパーサーが無視する開始タグとDOCTYPEを禁止します。
+description: HTMLパーサーが位置を理由に無視する開始タグとDOCTYPEを禁止します。
 ---
 
 # `no-stray-start-tag-or-doctype`
 
-HTMLパーサーは、書かれた場所によってタグを無視することがあります。無視されたタグからは要素ができません。ソースにはあるように見えても、要素も属性も文書にはありません。どれも[パースエラー](https://momdo.github.io/html/parsing.html#parse-errors)です。
+HTMLパーサーは、書かれた場所によってタグを無視することがあります。無視されたタグからは要素が生成されません。ソースコードには書かれていても、要素も属性も文書には存在しないことになります。いずれも[パースエラー](https://momdo.github.io/html/parsing.html#parse-errors)です。
 
 このルールは次のものを報告します。
 
-- その場所では許可されない開始タグ。[「in body」挿入モード](https://momdo.github.io/html/parsing.html#parsing-main-inbody)と、表の挿入モードが定めています。`table`の外の`<td>`、`<tr>`、`<caption>`など表の部品、`form`の中の`form`、`body`の中の`head`や`frameset`が当たります。2つ目の`<html>`は、1つ目にない属性だけが残ります。
+- その場所では許可されない開始タグ。[「in body」挿入モード](https://momdo.github.io/html/parsing.html#parsing-main-inbody)と、表の挿入モードで定められています。`table`の外の`<td>`、`<tr>`、`<caption>`などの表の部品、`form`の中の`form`、`body`の中の`head`や`frameset`が該当します。2つ目の`<html>`は、1つ目にない属性だけが残ります。
 - 文書の先頭にないDOCTYPE。
 - ファイルの終わりまで`>`がない開始タグ。多くは、属性の引用符の閉じ忘れです（[`eof-in-tag`](https://momdo.github.io/html/parsing.html#parse-error-eof-in-tag)）。それより後ろはすべて失われます。
 
 2つ目の`<body>`は[`no-stray-head-or-body-tag`](/docs/rules/no-stray-head-or-body-tag)が、何も閉じない終了タグは[`no-orphaned-end-tag`](/docs/rules/no-orphaned-end-tag)が報告します。
 
-❌ このルールに適合しない**誤った**コードの例
+❌ 間違ったコード例
 
 <!-- prettier-ignore -->
 ```html
@@ -37,7 +37,7 @@ HTMLパーサーは、書かれた場所によってタグを無視すること�
 <div class="note>text</div>
 ```
 
-✅ このルールに適合する**正しい**コードの例
+✅ 正しいコード例
 
 ```html
 <table>
@@ -58,14 +58,14 @@ HTMLパーサーは、書かれた場所によってタグを無視すること�
 
 ### 断片
 
-文書全体ではないファイルは、どこに置かれるかわかりません。そのため、そのようなファイルの最上位にある表の部品（`<tr>`から始まるファイルなど）は報告しません。`<frame>`と`<frameset>`も同じです。
+文書全体ではないファイルは、どこに挿入されるかを判別できません。そのため、そのようなファイルの最上位にある表の部品（`<tr>`から始まるファイルなど）は報告しません。`<frame>`と`<frameset>`も同じです。
 
 ### テンプレート言語
 
-何が描画されるかはテンプレート言語が決めるので、ソースからはわかりません。次のどちらかがあるときは、そのタグを報告しません。その終了タグも、`no-orphaned-end-tag`は報告しません。
+テンプレート言語では、何がレンダリングされるかをソースコードから判別できないことがあります。次のどちらかに当てはまるタグは報告しません。その終了タグも、`no-orphaned-end-tag`は報告しません。
 
-- 同じ親の中で、そのタグより前にある、テンプレート言語のブロック。`form`の中の`form`では、2つの間のどこにあっても当たります。コメントと、Markuplintが[読む](/docs/guides/beyond-html#branches)条件や繰り返しのタグは当たりません。
-- 同じ親の中でそのタグより前にあるか、そのタグを囲んでいる、HTMLにない名前の要素（`<cfset>`）。カスタム要素は除きます。テンプレート言語のタグかもしれないためです。
+- 同じ親の中で、そのタグより前にテンプレート言語のブロックがある。`form`の中の`form`の場合は、2つの間のどこにあっても当てはまります。コメントと、Markuplintが[認識する](/docs/guides/beyond-html#branches)条件や繰り返しのタグは、このブロックに含めません。
+- HTMLにない名前の要素（`<cfset>`）が、同じ親の中でそのタグより前にあるか、そのタグを囲んでいる。テンプレート言語のタグの可能性があるためです。カスタム要素は含めません。
 
 <!-- prettier-ignore -->
 ```php
@@ -76,7 +76,7 @@ HTMLパーサーは、書かれた場所によってタグを無視すること�
 </div>
 ```
 
-[条件の分岐](/docs/guides/beyond-html#branches)は1つずつ読むので、別の分岐にあるタグのために迷子のタグとみなすことはありません。
+[条件の分岐](/docs/guides/beyond-html#branches)は1つずつ検査するため、別の分岐にあるタグが原因で違反になることはありません。
 
 <!-- prettier-ignore -->
 ```php
@@ -92,8 +92,8 @@ HTMLパーサーは、書かれた場所によってタグを無視すること�
 
 ### ほかの構文
 
-HTMLパーサーのとおりに読まない構文（Vue、Svelte、Pug、JSXなど）では、このようなタグも要素になり、[`permitted-contents`](/docs/rules/permitted-contents)が報告します。
+HTMLパーサーの規則に従わない構文（Vue、Svelte、Pug、JSXなど）では、このようなタグからも要素が生成され、[`permitted-contents`](/docs/rules/permitted-contents)が報告します。
 
 ### フロントマター
 
-[`parserOptions.ignoreFrontMatter`](/docs/configuration/properties#ignorefrontmatter)を設定していないと、フロントマターは文書のテキストとして読まれるので、その後ろのDOCTYPE、`<html>`、`<head>`を報告します。フロントマターのあるファイルには、このオプションを設定してください。
+[`parserOptions.ignoreFrontMatter`](/docs/configuration/properties#ignorefrontmatter)を設定していない場合、フロントマターは文書のテキストとして扱われます。そのため、その後ろにあるDOCTYPE、`<html>`、`<head>`が報告されます。フロントマターがあるファイルには、このオプションを設定してください。

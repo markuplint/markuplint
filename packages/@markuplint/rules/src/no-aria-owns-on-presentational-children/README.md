@@ -11,7 +11,7 @@ Disallows `aria-owns` on an element whose role has presentational children, such
 
 Cite: [WAI-ARIA §5.2.9 Children Presentational](https://w3c.github.io/aria/#childrenArePresentational)
 
-The role is the one the element has, implicit or explicit: a `<button>` has presentational children as `<div role="button">` does. The rule reports under every ARIA version, although WAI-ARIA 1.1 and 1.2 do not state this requirement.
+Both implicit and explicit roles are checked: a `<button>` has presentational children, just like `<div role="button">`. The rule applies to every ARIA version, although WAI-ARIA 1.1 and 1.2 do not state this requirement.
 
 ❌ Examples of **incorrect** code for this rule
 

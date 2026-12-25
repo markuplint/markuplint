@@ -1,11 +1,11 @@
 ---
 id: placeholder-label-option
-description: Checking whether the select element needs the placeholder label option.
+description: Warns when a select element needs a placeholder label option and doesn't have one.
 ---
 
 # `placeholder-label-option`
 
-Checking whether the `select` element needs the **placeholder label option**.
+Warns when a `select` element needs a **placeholder label option** and doesn't have one.
 
 > If a select element has a required attribute specified, and has a display size of 1; and if the value of the first option element in the select element's list of options (if any) is the empty string, and that option element does not have an ancestor optgroup in between itself and the select element, then that option is the select element's placeholder label option.
 >
@@ -13,7 +13,7 @@ Checking whether the `select` element needs the **placeholder label option**.
 
 Cite: [HTML Living Standard 4.10.7 The select element](https://html.spec.whatwg.org/multipage/form-elements.html#the-select-element:~:text=If%20a%20select%20element%20has,a%20placeholder%20label%20option.)
 
-The rule does not report when the markup does not tell which `option` is the first one: when an expression (`{options}`), a `slot` or a component that no [pretender](/docs/guides/beyond-html#pretenders) resolves comes before it. When that depends on a condition (`{#if}`, `v-if`, `{a ? … : …}`, `<% if %>` of a [template language](/docs/guides/beyond-html#branches)), the rule reports only if none of the options that may be the first one is a placeholder label option. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+The rule reports nothing when it can't be determined from the source which `option` comes first: an expression (`{options}`), a `slot`, or a component without a matching [pretender](/docs/guides/beyond-html#pretenders) comes before it. When the first `option` depends on a condition (`{#if}`, `v-if`, `{a ? … : …}`, or `<% if %>` in a [template language](/docs/guides/beyond-html#branches)), the rule reports only if none of the possible first options is a placeholder label option. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
 
 <!-- prettier-ignore-end -->
 

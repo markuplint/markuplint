@@ -7,8 +7,8 @@
 				"type": "string",
 				"minLength": 1
 			},
-			"description": "Specify the characters of the bullet that you expect to interpret as a list. It expects an array of code points. Default value is [Bullets](https://github.com/markuplint/markuplint/blob/main/packages/%40markuplint/rules/src/no-pseudo-list/index.ts#L11-L52).\n\nIt executes after decoding character references to be a code point. For example, it decodes `\"&bullet;\"` to be `\"\u2022\"`. **Note: You must specify a code point instead of the character reference you need.** It supports the surrogate pair code points.",
-			"description:ja": "リストとして解釈されることを期待するビュレット文字などを指定します。コードポイントで構成される配列を指定します。デフォルト値は[Bullets](https://github.com/markuplint/markuplint/blob/main/packages/%40markuplint/rules/src/no-pseudo-list/index.ts#L11-L52)です。HTML中の文字参照はコードポイントにデコードされた後、評価されます。たとえば、`\"＆bullet;\"`は`\"\u2022\"`にデコードされます。 **注: 設定側では、期待する文字参照は代わりにコードポイントを指定する必要があります。** コードポイントはサロゲートペアをサポートしています。"
+			"description": "Specify the bullet characters to be treated as a list, as an array of code points. Default value is [Bullets](https://github.com/markuplint/markuplint/blob/main/packages/%40markuplint/rules/src/no-pseudo-list/index.ts#L11-L52).\n\nCharacter references are decoded to code points before the check. For example, `\"&bullet;\"` is decoded to `\"\u2022\"`. **Note: You must specify a code point, not a character reference.** Surrogate pairs are supported.",
+			"description:ja": "リストとみなすビュレット文字などを、コードポイントの配列で指定します。デフォルト値は[Bullets](https://github.com/markuplint/markuplint/blob/main/packages/%40markuplint/rules/src/no-pseudo-list/index.ts#L11-L52)です。HTML中の文字参照は、コードポイントにデコードしてから検査します。たとえば、`\"＆bullet;\"`は`\"\u2022\"`にデコードされます。**注: 設定には、文字参照ではなくコードポイントを指定する必要があります。** サロゲートペアも指定できます。"
 		},
 		"options": {
 			"type": "object",
@@ -21,32 +21,32 @@
 						"minLength": 1
 					},
 					"default": "[\"-\", \"*\", \"+\"]",
-					"description": "Bullets that require space to detect as a list item.",
-					"description:ja": "リストとして検出するためにスペースを必要とする文字。"
+					"description": "Bullets that must be followed by a space to be detected as a list item.",
+					"description:ja": "後ろにスペースがある場合だけ、リストとして検出する文字を指定します。"
 				},
 				"noPrev": {
 					"type": "boolean",
 					"default": true,
-					"description": "Consider it a list if the text containing characters is the first child of the element.",
-					"description:ja": "文字が含まれてるテキストが要素の最初の子であればリストと見做す。"
+					"description": "Treat the text as a list if it contains the characters and is the first child of the element.",
+					"description:ja": "文字を含むテキストが要素の最初の子である場合、リストとみなします。"
 				},
 				"prevElement": {
 					"type": "boolean",
 					"default": true,
-					"description": "Consider it a list even if the text containing characters appears as the node following the element.",
-					"description:ja": "文字が含まれてるテキストが要素の次に現れるノードであってもリストと見做す。"
+					"description": "Treat the text as a list even if it follows an element.",
+					"description:ja": "文字を含むテキストが要素の次にある場合も、リストとみなします。"
 				},
 				"prevComment": {
 					"type": "boolean",
 					"default": true,
-					"description": "Consider it a list even if the text containing characters appears as the node following a comment.",
-					"description:ja": "文字が含まれてるテキストがコメントの次に現れるノードであってもリストと見做す。"
+					"description": "Treat the text as a list even if it follows a comment.",
+					"description:ja": "文字を含むテキストがコメントの次にある場合も、リストとみなします。"
 				},
 				"prevCodeBlock": {
 					"type": "boolean",
 					"default": false,
-					"description": "Consider it a list even if the text containing characters appears as the node following a special block.",
-					"description:ja": "文字が含まれてるテキストが特殊ブロックの次に現れるノードであってもリストと見做す。"
+					"description": "Treat the text as a list even if it follows a special block.",
+					"description:ja": "文字を含むテキストが特殊ブロックの次にある場合も、リストとみなします。"
 				}
 			}
 		}

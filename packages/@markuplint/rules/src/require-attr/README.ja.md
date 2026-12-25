@@ -1,18 +1,18 @@
 ---
-description: 設定された属性もしくは仕様上必須となっている属性が要素上に存在しない場合、警告をします。
+description: 設定または仕様で必須とされている属性が要素にない場合に警告します。
 ---
 
 # `require-attr`
 
-設定された属性もしくは仕様上必須となっている属性が要素上に存在しない場合、警告をします。
+設定または仕様で必須とされている属性が要素にない場合に警告します。
 
-[HTML Living Standard](https://momdo.github.io/html/)を参照しています。 [`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src)に設定値を持っています。
+このルールは[HTML Living Standard](https://momdo.github.io/html/)に基づいています。必須属性の定義は[`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src)にあります。
 
-属性によっては条件付きで必須となります（たとえば `<link rel="preload">` には `as` 属性が必須ですが、`<link rel="modulepreload">` では省略可能）。これらの条件付きルールは各要素の spec ファイル（[`@markuplint/html-spec/src/spec.<element>.jsonc`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src)）に定義されています。`"required":` で検索すると、どの属性がどの条件で必須となるかが確認できます。
+属性によっては条件付きで必須となります。たとえば`<link rel="preload">`には`as`属性が必須ですが、`<link rel="modulepreload">`では省略できます。これらの条件は、要素ごとに[`@markuplint/html-spec/src/spec.<element>.jsonc`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src)で定義されています。`"required":`で検索すると、どの属性がどの条件で必須となるかを確認できます。
 
-複数の属性のいずれかが必須の場合（`"requiredEither":`。`<link>`の`href`、`imagesrcset`、`import`など）、各属性はそれを指定できる場合にだけ数えます。`imagesrcset`は`<link rel="preload" as="image">`で、`import`（実験的な提案）はスタイルシートのリンクでだけ指定できるため、`href`のない`<link rel="icon">`は`href`がないとして報告します。
+複数の属性のいずれかが必須の場合（`"requiredEither":`。`<link>`の`href`、`imagesrcset`、`import`など）、指定できない場所にある属性は対象に含めません。`imagesrcset`を指定できるのは`<link rel="preload" as="image">`だけで、`import`（実験的な提案）を指定できるのはスタイルシートのリンクだけです。そのため、`href`のない`<link rel="icon">`は、`href`がないものとして報告します。
 
-`<img>` 要素の `src` 属性は[HTML Living Standard](https://momdo.github.io/html/)では必須となります。
+`<img>`要素の`src`属性は[HTML Living Standard](https://momdo.github.io/html/)では必須となります。
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 
@@ -36,7 +36,7 @@ description: 設定された属性もしくは仕様上必須となっている�
 
 :::note
 
-このルールは**スプレッド属性**(JSXの`{...props}`、Vueの`v-bind="obj"`と`:[key]`、Pugの`&attributes`、`<?= $attrs ?>`のように属性の位置にあるテンプレート言語のブロック)をもつ要素は評価しません。次のコードは`img`要素が`src`を持つか評価しません。スプレッド属性に`src`が含まれているかMarkuplintは知ることができないからです。
+このルールは、**スプレッド属性**を持つ要素を検査しません。JSXの`{...props}`、Vueの`v-bind="obj"`と`:[key]`、Pugの`&attributes`、属性の位置にあるテンプレート言語のブロック（`<?= $attrs ?>`）が該当します。次のコードでは、`img`要素に`src`属性があるかどうかを検査しません。スプレッド属性に`src`が含まれているかどうかを、Markuplintは判別できないためです。
 
 ```jsx
 const Component = (props) => {
@@ -61,7 +61,7 @@ const Component = (props) => {
 ```json class=config
 {
   "rules": {
-    "require-attr": ["alt", "width", "height"]
+    "require-attr": ["alt", "src"]
   }
 }
 ```
@@ -80,9 +80,9 @@ const Component = (props) => {
 }
 ```
 
-通常は要素の種類ごとに必須属性を設定することになるので、`require-attr` ルールは `nodeRules` オプション内に設定すると良いでしょう。
+必須属性は通常、要素の種類ごとに異なるため、`require-attr`ルールは`nodeRules`オプションで設定してください。
 
-以下は `<img>` 要素上で `alt` 属性を必須とする設定例です。
+次の例では、`<img>`要素の`alt`属性を必須にしています。
 
 ```json class=config
 {
@@ -102,9 +102,9 @@ const Component = (props) => {
 
 ### `ignoreAttrs`
 
-`ignoreAttrs` オプションを使うと、特定の属性を必須属性チェックから除外できます。ルール全体を無効にせずに、フレームワークが処理する属性や意図的に省略する属性を無視したい場合に便利です。
+`ignoreAttrs`オプションを使うと、ルールを無効にせずに、特定の属性を検査から除外できます。フレームワークが処理する属性や、意図的に省略する属性を無視したい場合に便利です。
 
-名前はDOMが比較するのと同じ方法で比較します([属性名の大文字・小文字](/docs/rules/no-unknown-attr#attribute-name-case)を参照)。HTML構文では、`ALT`は必須の`alt`を満たし、`"ignoreAttrs": ["viewbox"]`は`<svg>`の必須の`viewBox`を無視します。JSXではSVG要素が書かれたままの名前を保つため、無視しません。JSXとVueでは、オプションやルール値の名前に大文字を含むものはフレームワークのpropとして読み、書かれたとおりに比較します。仕様の名前は小文字(`alt`)で書いてください。
+名前は、DOMと同じ方法で比較します（[属性名の大文字・小文字](/docs/rules/no-unknown-attr#attribute-name-case)を参照）。HTML構文では、`ALT`は必須の`alt`を満たし、`"ignoreAttrs": ["viewbox"]`は`<svg>`の必須の`viewBox`を無視します。JSXではSVG要素の名前が書かれたままになるため、無視しません。JSXとVueでは、オプションやルールの値にある、大文字を含む名前をフレームワークのpropとして扱い、書かれたとおりに比較します。仕様にある名前は小文字（`alt`）で書いてください。
 
 ```json class=config
 {

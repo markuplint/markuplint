@@ -4,7 +4,7 @@
 		"value": {
 			"type": "boolean",
 			"description": "Validates link type keywords in the `rel` attribute against the WHATWG standard and optionally the Microformats registry.",
-			"description:ja": "`rel`属性のリンクタイプキーワードをWHATWG標準およびオプションでMicroformatsレジストリに対して検証します。"
+			"description:ja": "`rel`属性のリンクタイプキーワードを、WHATWG標準に照らして検証します。オプションでMicroformatsレジストリも対象にできます。"
 		},
 		"options": {
 			"type": "object",
@@ -26,7 +26,7 @@
 					],
 					"default": true,
 					"description": "Whether to allow Microformats link type keywords. `false` allows only WHATWG standard keywords. `true` allows all registered Microformats keywords. An array of strings allows only the specified keywords.",
-					"description:ja": "Microformatsのリンクタイプキーワードを許可するかどうか。`false`はWHATWG標準キーワードのみを許可します。`true`は登録済みのすべてのMicroformatsキーワードを許可します。文字列の配列は指定されたキーワードのみを許可します。"
+					"description:ja": "Microformatsのリンクタイプキーワードを許可するかどうかを指定します。`false`の場合は、WHATWG標準キーワードだけを許可します。`true`の場合は、登録済みのすべてのMicroformatsキーワードも許可します。文字列の配列を指定すると、指定したキーワードだけを許可します。"
 				}
 			}
 		}

@@ -1,45 +1,45 @@
 ---
-description: show-modal コマンドで表示される dialog 要素に autofocus 属性を持つ要素が必要です
+description: show-modalコマンドで表示されるdialog要素に、autofocus属性を持つ要素を必須とします。
 ---
 
 # `require-dialog-autofocus`
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 
-`show-modal` コマンドで表示される `<dialog>` 要素に、`autofocus` 属性を持つ子孫要素（または自身）が必要です。
+`show-modal`コマンドで表示される`<dialog>`要素の子孫（または自身）に、`autofocus`属性を必須とします。
 
-[`showModal()`](https://momdo.github.io/html/interactive-elements.html#dom-dialog-showmodal) でモーダルダイアログが表示される際、ブラウザは[ダイアログフォーカスステップ](https://momdo.github.io/html/interactive-elements.html#dialog-focusing-steps)を実行します。`autofocus` がない場合、`<dialog>` 要素自体にフォーカスがフォールバックします。動作上は問題ありませんが、アクセシビリティ上望ましくありません。スクリーンリーダーのユーザーがダイアログの内容を見落とす可能性があり、キーボードユーザーはインタラクティブな要素に到達するために余分なタブ操作が必要になります。
+[`showModal()`](https://momdo.github.io/html/interactive-elements.html#dom-dialog-showmodal)でモーダルダイアログを表示すると、ブラウザは[ダイアログフォーカスステップ](https://momdo.github.io/html/interactive-elements.html#dialog-focusing-steps)を実行します。`autofocus`がない場合、フォーカスはフォーカス可能な最初の子孫に移り、そのような子孫がなければ`<dialog>`要素自体に移ります。動作に問題はありませんが、アクセシビリティの面では望ましくありません。スクリーンリーダーのユーザーがダイアログの内容を見落とす可能性があり、キーボードユーザーはインタラクティブな要素に到達するまでに余分なタブ操作が必要になります。
 
 > そのため、著者は、ダイアログが開いた後にユーザーがすぐに対話することが期待されるダイアログの子孫要素に対して、autofocus属性を使用すべきである。そのような要素がない場合、著者はdialog要素自体にautofocus属性を使用すべきである。
 
 [HTML Living Standard: dialog要素](https://momdo.github.io/html/interactive-elements.html#the-dialog-element)より引用
 
-このルールは [Invoker Commands API](https://open-ui.org/components/invokers.explainer/) を使用してモーダルダイアログを静的に検出します。`command="show-modal"` と `commandfor` で `<dialog>` 要素を参照する `<button>` がある場合、そのダイアログがモーダルとして表示されることを示します。
+このルールは、[Invoker Commands API](https://open-ui.org/components/invokers.explainer/)を使ってモーダルダイアログを静的に検出します。`command="show-modal"`を持つ`<button>`が`commandfor`で参照している`<dialog>`要素を、モーダルとして表示されるものとみなします。
 
 > [!WARNING]
-> デフォルトの重大度は `warning` です。HTML仕様では `autofocus` の使用は「推奨（should）」であり「必須（must）」ではないためです。`autofocus` がなくても、ダイアログフォーカスステップのフォールバックによりダイアログ要素またはその最初のフォーカス可能な子孫にフォーカスが移動します。
+> デフォルトの深刻度は`warning`です。HTML仕様では、`autofocus`の使用は「推奨（should）」であり「必須（must）」ではないためです。`autofocus`がなくても、ダイアログフォーカスステップによって、フォーカス可能な最初の子孫、またはダイアログ要素にフォーカスが移ります。
 
 > [!NOTE]
-> このルールは [Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API)（`command`/`commandfor` 属性）に依存しています。この API を使用していない場合（例: JavaScript で `dialog.showModal()` を呼び出してダイアログを開く場合）、このルールは違反を検出しません。Invoker Commands API は2026年初頭に [Baseline サポート](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API)を達成しました。
+> このルールは[Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API)（`command`/`commandfor`属性）に依存しています。このAPIを使っていない場合（例: JavaScriptで`dialog.showModal()`を呼び出してダイアログを開く場合）、このルールは何も報告しません。Invoker Commands APIは2026年初頭に[Baseline](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API)になりました。
 
-マークアップから分からないものを含む `<dialog>` は判定しません。そこに `autofocus` を持つ要素があるかもしれないからです。`{children}` のような式、どの[プリテンダー](/docs/guides/beyond-html#pretenders)にも解決されなかったコンポーネント、コンポーネント自身が描画する `<dialog>` では中身がプリテンダーから分からない要素が、これに当たります。コンポーネントが `<dialog>` の中に描画する `autofocus` は数えます。
+内容が不明な`<dialog>`は、`autofocus`を持つ要素が含まれている可能性があるため検査しません。`{children}`のような式と、対応する[プリテンダー](/docs/guides/beyond-html#pretenders)がないコンポーネントが、不明な内容に該当します。コンポーネント自身がレンダリングする`<dialog>`では、プリテンダーが内容を宣言していない要素も該当します。コンポーネントが`<dialog>`の中に`autofocus`を持つ要素をレンダリングする場合は、`autofocus`があるものとして扱います。
 
 ## ルール詳細
 
-### :x: 不正
+❌ 間違ったコード例
 
 ```html
 <button command="show-modal" commandfor="my-dialog">開く</button>
 <dialog id="my-dialog">
-  <p>このダイアログには autofocus 要素がありません。</p>
+  <p>このダイアログにはautofocus要素がありません。</p>
   <button command="close" commandfor="my-dialog">閉じる</button>
 </dialog>
 ```
 
-### :o: 正しい
+✅ 正しいコード例
 
 ```html
-<!-- 子孫の input に autofocus -->
+<!-- 子孫のinputにautofocus -->
 <button command="show-modal" commandfor="my-dialog">開く</button>
 <dialog id="my-dialog">
   <input type="text" autofocus />
@@ -48,7 +48,7 @@ description: show-modal コマンドで表示される dialog 要素に autofocu
 ```
 
 ```html
-<!-- 子孫の button に autofocus -->
+<!-- 子孫のbuttonにautofocus -->
 <button command="show-modal" commandfor="my-dialog">開く</button>
 <dialog id="my-dialog">
   <button autofocus command="close" commandfor="my-dialog">閉じる</button>
@@ -56,7 +56,7 @@ description: show-modal コマンドで表示される dialog 要素に autofocu
 ```
 
 ```html
-<!-- dialog 自身に autofocus -->
+<!-- dialog自身にautofocus -->
 <button command="show-modal" commandfor="my-dialog">開く</button>
 <dialog id="my-dialog" autofocus>
   <p>インタラクティブ要素のないコンテンツ。</p>
@@ -65,22 +65,22 @@ description: show-modal コマンドで表示される dialog 要素に autofocu
 
 ## スコープ
 
-このルールは `command="show-modal"` を持つ `<button>` から参照される `<dialog>` 要素のみをチェックします。他の `command` 値（`close`、`toggle-popover` など）は対象外です。
+このルールは、`command="show-modal"`を持つ`<button>`が参照する`<dialog>`要素だけを検査します。ほかの`command`値（`close`、`toggle-popover`など）は対象外です。
 
-JavaScript で `showModal()` を呼び出してプログラム的に開かれるダイアログや、宣言的なトリガーのないダイアログはチェックされません。**Invoker Commands API を使用していないプロジェクトでは、このルールは違反を報告しません。**
+JavaScriptの`showModal()`で開くダイアログと、宣言的なトリガーのないダイアログは検査しません。**Invoker Commands APIを使っていないプロジェクトでは、このルールは何も報告しません。**
 
-`commandfor` で参照される非 dialog 要素もスキップされます。`command` 値の比較は HTML 仕様に従い大文字小文字を区別しません。
+`commandfor`が参照する`dialog`以外の要素も検査しません。`command`の値は、HTML仕様に従い、大文字・小文字を区別せずに比較します。
 
 ## 既知の制限事項
 
-- **JavaScript で開かれるダイアログ**: Invoker Commands API を使用せず JavaScript の `dialog.showModal()` で開かれるダイアログは、静的解析では検出できません。
-- **動的な `autofocus`**: JavaScript で動的に `autofocus` を追加するケース（例: `element.setAttribute('autofocus', '')`）は検出できません。
-- **フォーカス配置の適切性**: このルールは `autofocus` が「存在するか」のみをチェックし、「最も適切な要素に配置されているか」はチェックしません。初期フォーカスの配置ガイダンスについては [WAI-ARIA APG: モーダルダイアログパターン](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)を参照してください。
+- Invoker Commands APIを使わず、JavaScriptの`dialog.showModal()`で開くダイアログは、静的解析では検出できません。
+- JavaScriptで動的に追加した`autofocus`（例: `element.setAttribute('autofocus', '')`）は検出できません。
+- このルールが確認するのは、`autofocus`があるかどうかだけです。最も適切な要素に指定されているかどうかは確認しません。初期フォーカスをどこに置くかについては、[WAI-ARIA APG: モーダルダイアログパターン](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)を参照してください。
 
 ## 関連
 
 - [Issue #689](https://github.com/markuplint/markuplint/issues/689)
-- [HTML Living Standard: dialog 要素](https://momdo.github.io/html/interactive-elements.html#the-dialog-element)
+- [HTML Living Standard: dialog要素](https://momdo.github.io/html/interactive-elements.html#the-dialog-element)
 - [HTML Living Standard: ダイアログフォーカスステップ](https://momdo.github.io/html/interactive-elements.html#dialog-focusing-steps)
 - [WAI-ARIA APG: モーダルダイアログパターン](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
 - [Invoker Commands API Explainer](https://open-ui.org/components/invokers.explainer/)
