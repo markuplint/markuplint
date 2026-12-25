@@ -251,9 +251,20 @@ export interface MLASTElement extends MLASTAbstractNode {
 	/**
 	 * Whether this element is a ghost node (omitted tag inferred by the parser, e.g. an implicit `<tbody>`); ghost nodes have an empty `raw`.
 	 * An element whose start tag is omitted is paired with its end tag when the source has one (`</tbody>` after an
-	 * omitted `<tbody>`); an element that the parser makes again for a misnested formatting element has none.
+	 * omitted `<tbody>`), and so is one that the parser makes again ({@link reconstructedFromUuid}).
 	 */
 	readonly isGhost: boolean;
+	/**
+	 * UUID of the element that has the start tag, when the HTML parser made this one from the same start tag again. It does
+	 * so with a formatting element (`a`, `b`, `code`) that is misnested: in `<p><a href="/x"><div>y</div></a></p>` the `div`
+	 * ends the `p`, and the `y` is in a second `a`. The second one is a ghost ({@link isGhost}) without attributes, as the
+	 * source has the start tag once; in the DOM it has those of the element that this names. `undefined` for every other
+	 * element.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#reconstruct-the-active-formatting-elements
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm
+	 */
+	readonly reconstructedFromUuid?: string;
 }
 
 /**
