@@ -8,10 +8,10 @@
 
 ## Install
 
-[`markuplint`](https://www.npmjs.com/package/markuplint) package includes this package.
+The [`markuplint`](https://www.npmjs.com/package/markuplint) package includes this package.
 
 <details>
-<summary>If you are installing purposely, how below:</summary>
+<summary>To install it on its own:</summary>
 
 ```shell
 $ npm install @markuplint/ml-core
