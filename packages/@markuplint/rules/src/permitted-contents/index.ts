@@ -1,3 +1,4 @@
+import type { TransparentCache } from './represent-transparent-nodes.js';
 import type { ChildNode, Mode, Options, TagRule } from './types.js';
 import type { Translator } from '@markuplint/i18n';
 
@@ -20,157 +21,156 @@ export default createRule<TagRule[], Options>({
 		evaluateConditionalChildNodes: false,
 	},
 	async verify({ document, report, t }) {
-		await withTransparentCache(() =>
-			document.walkOn('Element', el => {
-				// Build the mode list. `'pretended'` always runs and preserves the historical
-				// behaviour. `'origin'` additionally fires when the element is pretending and
-				// the user has declared a content model keyed on its original AST name, so
-				// that user-defined custom-tag rules are not silently bypassed by pretending
-				// (see issue #3739).
-				const modes: Mode[] = ['pretended'];
-				if (el.pretenderContext?.type === 'pretender' && el.rule.value.some(r => hasTagRule(el, r))) {
-					modes.push('origin');
-				}
+		const transparentCache: TransparentCache = new WeakMap();
+		await document.walkOn('Element', el => {
+			// Build the mode list. `'pretended'` always runs and preserves the historical
+			// behaviour. `'origin'` additionally fires when the element is pretending and
+			// the user has declared a content model keyed on its original AST name, so
+			// that user-defined custom-tag rules are not silently bypassed by pretending
+			// (see issue #3739).
+			const modes: Mode[] = ['pretended'];
+			if (el.pretenderContext?.type === 'pretender' && el.rule.value.some(r => hasTagRule(el, r))) {
+				modes.push('origin');
+			}
 
-				/**
-				 * The setting is that of the node, then that of the element whose contents are checked. A node that is turned off
-				 * is reported all the same: that says nothing but that its own contents are not checked.
-				 */
-				// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-				const scopeOf = (node: ChildNode) => {
-					const scope = getReportedNode(node);
-					return isTurnedOff(scope) || (el.selectedRule && !scope.selectedRule)
-						? scopeAt(scope, el)
-						: { scope };
-				};
+			/**
+			 * The setting is that of the node, then that of the element whose contents are checked. A node that is turned off
+			 * is reported all the same: that says nothing but that its own contents are not checked.
+			 */
+			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+			const scopeOf = (node: ChildNode) => {
+				const scope = getReportedNode(node);
+				return isTurnedOff(scope) || (el.selectedRule && !scope.selectedRule) ? scopeAt(scope, el) : { scope };
+			};
 
-				for (const mode of modes) {
-					const results = [
-						...contentModel(el, el.rule.value, el.rule.options, mode),
-						...(mode === 'pretended' ? validateAroundGiven(el, el.rule.value, el.rule.options) : []),
-					];
-					for (const { type, scope, query, hint } of results) {
-						let message = '';
+			for (const mode of modes) {
+				const results = [
+					...withTransparentCache(transparentCache, () =>
+						contentModel(el, el.rule.value, el.rule.options, mode),
+					),
+					...(mode === 'pretended' ? validateAroundGiven(el, el.rule.value, el.rule.options) : []),
+				];
+				for (const { type, scope, query, hint } of results) {
+					let message = '';
 
-						if (hint.max != null) {
-							message =
-								t('there is more content than it needs') +
-								t('. ') +
-								t('the max number of elements required is {0}', `${hint.max}`);
-						}
-
-						switch (type) {
-							case 'MATCHED':
-							case 'MATCHED_ZERO': {
-								break;
-							}
-							case 'MISSING_NODE_ONE_OR_MORE': {
-								if (
-									el.rule.options.ignoreHasMutableChildren &&
-									(!scope.is(scope.ELEMENT_NODE) ||
-										hasMutableChildNodes(scope, mode) ||
-										isContentMutable(el, mode))
-								) {
-									break;
-								}
-
-								message =
-									message ||
-									t('Require {0}', t('one or more elements')) +
-										t('. ') +
-										'(' +
-										t('Need "{0*}"', query) +
-										')';
-
-								report({
-									...scopeOf(scope),
-									message,
-								});
-								break;
-							}
-							case 'MISSING_NODE_REQUIRED': {
-								if (
-									el.rule.options.ignoreHasMutableChildren &&
-									(!scope.is(scope.ELEMENT_NODE) ||
-										hasMutableChildNodes(scope, mode) ||
-										isContentMutable(el, mode))
-								) {
-									break;
-								}
-
-								message =
-									message ||
-									t('Require {0}', t('an {0}', 'element')) +
-										t('. ') +
-										'(' +
-										t('Need "{0*}"', query) +
-										')';
-
-								report({
-									...scopeOf(scope),
-									message,
-								});
-								break;
-							}
-							case 'UNEXPECTED_EXTRA_NODE': {
-								const not = hint.not ?? scope;
-								const owner = hint.owner ?? getContentOwner(el, mode);
-
-								message =
-									message ||
-									(transparentMode.has(scope) && !hint.owner
-										? t(
-												'{0} is not allowed in {1} through the transparent model in this context',
-												name(not, t, mode),
-												name(owner, t, mode),
-											)
-										: t(
-												'{0} is not allowed in {1} in this context',
-												name(not, t, mode),
-												name(owner, t, mode),
-											));
-
-								report({
-									...scopeOf(not),
-									message,
-								});
-								break;
-							}
-							case 'TRANSPARENT_MODEL_DISALLOWS': {
-								const not = hint.not ?? scope;
-								const tp = hint.transparent ?? el;
-
-								report({
-									...scopeOf(not),
-									message: t(
-										'{0} is {1} but {2}',
-										name(tp, t, mode),
-										t('a {0}', 'transparent model'),
-										t('also disallows {0} in this context', name(not, t, mode)),
-									),
-								});
-								break;
-							}
-							case 'NOTHING': {
-								report({
-									scope: el,
-									message: t('{0} disallows {1}', t('the {0}', 'element'), 'contents'),
-								});
-								break;
-							}
-							default: {
-								throw new Error('Unreachable code');
-							}
-						}
+					if (hint.max != null) {
+						message =
+							t('there is more content than it needs') +
+							t('. ') +
+							t('the max number of elements required is {0}', `${hint.max}`);
 					}
 
-					// Clear the per-element transparent-model tracker between passes so that
-					// errors reported in one mode do not carry the "through the transparent
-					// model" phrasing into the other mode's diagnostics.
-					clearTransparentMode();
+					switch (type) {
+						case 'MATCHED':
+						case 'MATCHED_ZERO': {
+							break;
+						}
+						case 'MISSING_NODE_ONE_OR_MORE': {
+							if (
+								el.rule.options.ignoreHasMutableChildren &&
+								(!scope.is(scope.ELEMENT_NODE) ||
+									hasMutableChildNodes(scope, mode) ||
+									isContentMutable(el, mode))
+							) {
+								break;
+							}
+
+							message =
+								message ||
+								t('Require {0}', t('one or more elements')) +
+									t('. ') +
+									'(' +
+									t('Need "{0*}"', query) +
+									')';
+
+							report({
+								...scopeOf(scope),
+								message,
+							});
+							break;
+						}
+						case 'MISSING_NODE_REQUIRED': {
+							if (
+								el.rule.options.ignoreHasMutableChildren &&
+								(!scope.is(scope.ELEMENT_NODE) ||
+									hasMutableChildNodes(scope, mode) ||
+									isContentMutable(el, mode))
+							) {
+								break;
+							}
+
+							message =
+								message ||
+								t('Require {0}', t('an {0}', 'element')) +
+									t('. ') +
+									'(' +
+									t('Need "{0*}"', query) +
+									')';
+
+							report({
+								...scopeOf(scope),
+								message,
+							});
+							break;
+						}
+						case 'UNEXPECTED_EXTRA_NODE': {
+							const not = hint.not ?? scope;
+							const owner = hint.owner ?? getContentOwner(el, mode);
+
+							message =
+								message ||
+								(transparentMode.has(scope) && !hint.owner
+									? t(
+											'{0} is not allowed in {1} through the transparent model in this context',
+											name(not, t, mode),
+											name(owner, t, mode),
+										)
+									: t(
+											'{0} is not allowed in {1} in this context',
+											name(not, t, mode),
+											name(owner, t, mode),
+										));
+
+							report({
+								...scopeOf(not),
+								message,
+							});
+							break;
+						}
+						case 'TRANSPARENT_MODEL_DISALLOWS': {
+							const not = hint.not ?? scope;
+							const tp = hint.transparent ?? el;
+
+							report({
+								...scopeOf(not),
+								message: t(
+									'{0} is {1} but {2}',
+									name(tp, t, mode),
+									t('a {0}', 'transparent model'),
+									t('also disallows {0} in this context', name(not, t, mode)),
+								),
+							});
+							break;
+						}
+						case 'NOTHING': {
+							report({
+								scope: el,
+								message: t('{0} disallows {1}', t('the {0}', 'element'), 'contents'),
+							});
+							break;
+						}
+						default: {
+							throw new Error('Unreachable code');
+						}
+					}
 				}
-			}),
-		);
+
+				// Clear the per-element transparent-model tracker between passes so that
+				// errors reported in one mode do not carry the "through the transparent
+				// model" phrasing into the other mode's diagnostics.
+				clearTransparentMode();
+			}
+		});
 	},
 });
 

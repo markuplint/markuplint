@@ -6452,3 +6452,70 @@ test.each([
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+/**
+ * The attributes that are not known decide the content model of the element, which is evaluated once for each model that
+ * it may have.
+ */
+describe('an element whose content model is not known, in a transparent element', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
+	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+
+	test('[permitted-contents-410] what each of its models disallows is reported beside what the ancestor disallows', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<template><a href="/"><select v-bind="$attrs"><button>b</button><p>x</p></select></a></template>',
+			vue,
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 23,
+				message:
+					'The "a" element is a transparent model but also disallows the "select" element in this context',
+				raw: '<select v-bind="$attrs">',
+			},
+			{
+				severity: 'error',
+				line: 1,
+				col: 47,
+				message: 'The "button" element is not allowed in the "select" element in this context',
+				raw: '<button>',
+			},
+		]);
+	});
+
+	test('[permitted-contents-411] what is wrong in a sibling does not hide it', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<slot><select {...p}><button>b</button><p>x</p></select><a><input/></a></slot>',
+			jsx,
+		);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 60,
+				message:
+					'The "a" element is a transparent model but also disallows the "input" element in this context',
+				raw: '<input/>',
+			},
+			{
+				severity: 'error',
+				line: 1,
+				col: 22,
+				message: 'The "button" element is not allowed in the "select" element in this context',
+				raw: '<button>',
+			},
+		]);
+	});
+
+	test.each([
+		['<canvas {...p}><canvas {...p}><input/></canvas></canvas>'],
+		['<canvas content={x}><canvas content={x}><input/></canvas></canvas>'],
+		['<canvas {...p}><video controls {...p}>x</video></canvas>'],
+	])('[permitted-contents-412] what one of its models allows is not reported: %s', async code => {
+		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
+	});
+});
