@@ -2,7 +2,16 @@ import type { Commit, Git } from './report.ts';
 
 import { describe, expect, test } from 'vitest';
 
-import { DUE_AFTER_MS, checkLine, manifestChanges, marker, newestRelease, npmIgnore, renderIssue } from './report.ts';
+import {
+	DUE_AFTER_MS,
+	checkLine,
+	manifestChanges,
+	marker,
+	newestRelease,
+	npmFiles,
+	npmIgnore,
+	renderIssue,
+} from './report.ts';
 
 describe('newestRelease', () => {
 	test('takes the highest stable version of the major, not the newest tag', () => {
@@ -37,6 +46,56 @@ describe('npmIgnore', () => {
 	});
 });
 
+describe('npmFiles', () => {
+	const paths = [
+		'a.js',
+		'bin/a.js',
+		'bin/b/c.js',
+		'data/a.json',
+		'data/b.json',
+		'data/bin',
+		'data/deep/c.json',
+		'other/bin/x.js',
+	];
+
+	// What `npm pack` puts in the tarball of a package that has these files
+	test.each([
+		[['bin'], ['bin/a.js', 'bin/b/c.js']],
+		[['./bin'], ['bin/a.js', 'bin/b/c.js']],
+		[['/bin'], ['bin/a.js', 'bin/b/c.js']],
+		[['bin/'], ['bin/a.js', 'bin/b/c.js']],
+		[['b'], []],
+		[['*.js'], ['a.js']],
+		[['**/*.js'], ['a.js', 'bin/a.js', 'bin/b/c.js', 'other/bin/x.js']],
+		[['bin/**/a.js'], ['bin/a.js']],
+		[['data/*.json'], ['data/a.json', 'data/b.json']],
+		[
+			['data', '!data/deep'],
+			['data/a.json', 'data/b.json', 'data/bin'],
+		],
+		[
+			['!data/deep', 'data'],
+			['data/a.json', 'data/b.json', 'data/bin', 'data/deep/c.json'],
+		],
+		[
+			['data', '!deep'],
+			['data/a.json', 'data/b.json', 'data/bin'],
+		],
+		[['data', '!*.json'], ['data/bin']],
+		[
+			['data', '!./data/a.json'],
+			['data/a.json', 'data/b.json', 'data/bin', 'data/deep/c.json'],
+		],
+		[
+			['!data/a.json', 'data'],
+			['data/b.json', 'data/bin', 'data/deep/c.json'],
+		],
+		[['data/deep/c.json', '!data/deep'], ['data/deep/c.json']],
+	])('%j → %j', (patterns, expected) => {
+		expect(paths.filter(npmFiles(patterns, path => paths.includes(path)))).toStrictEqual(expected);
+	});
+});
+
 describe('manifestChanges', () => {
 	test('lists changed entries of the fields that reach a consumer', () => {
 		const before = JSON.stringify({
@@ -58,6 +117,30 @@ describe('manifestChanges', () => {
 			'package.json#dependencies.d',
 			'package.json#type',
 		]);
+	});
+
+	test.each([
+		'dependencies',
+		'peerDependencies',
+		'peerDependenciesMeta',
+		'optionalDependencies',
+		'engines',
+		'os',
+		'cpu',
+		'libc',
+		'bin',
+		'exports',
+		'main',
+		'module',
+		'types',
+		'type',
+		'files',
+	])('`%s` reaches a consumer', field => {
+		expect(manifestChanges('{}', JSON.stringify({ [field]: ['a'] }))).toStrictEqual([`package.json#${field}`]);
+	});
+
+	test.each(['version', 'devDependencies', 'scripts', 'description'])('`%s` does not', field => {
+		expect(manifestChanges('{}', JSON.stringify({ [field]: ['a'] }))).toStrictEqual([]);
 	});
 });
 
@@ -186,6 +269,74 @@ describe('checkLine', () => {
 		const report = checkLine(git, line, NOW);
 		expect(report.packages).toStrictEqual([]);
 		expect(report.due).toBe(false);
+	});
+
+	test('counts what `files` lists of a package that has it, and its sources, whatever `.npmignore` says', () => {
+		const tag = {
+			...base,
+			'packages/a/package.json': manifest({ files: ['data/a.json', 'bin', '!data'] }),
+			'packages/a/.npmignore': 'bin\n',
+		};
+		const files = {
+			...tag,
+			'packages/a/bin/a/index.js': 'two',
+			'packages/a/data/a.json': 'two',
+			'packages/a/data/b.json': 'two',
+			'packages/a/data/bin': 'two',
+			'packages/a/src/index.ts': 'two',
+			'packages/a/tsconfig.json': 'two',
+		};
+		const git = repository({ tag, history: [{ sha: 'fix', time: 1, subject: 'fix(a): bug', files }] });
+		expect(checkLine(git, line, NOW).packages).toStrictEqual([
+			{ name: '@scope/a', changes: ['bin/a/index.js', 'data/a.json', 'src/index.ts'] },
+		]);
+	});
+
+	test('tells a package from another one whose name starts with its name', () => {
+		const tag = { ...base, 'packages/a-b/package.json': JSON.stringify({ name: '@scope/a-b' }) };
+		const files = { ...tag, 'packages/a-b/lib/index.js': 'two' };
+		const git = repository({ tag, history: [{ sha: 'fix', time: 1, subject: 'fix: bug', files }] });
+		expect(checkLine(git, line, NOW).packages).toStrictEqual([{ name: '@scope/a-b', changes: ['lib/index.js'] }]);
+	});
+
+	test('counts what the native code is compiled from, for the package that has it', () => {
+		const native = { 'packages/js-native/package.json': JSON.stringify({ name: '@markuplint/js-native' }) };
+		const crates = {
+			'crates/.cargo/config.toml': 'two',
+			'crates/Cargo.lock': 'two',
+			'crates/CLAUDE.md': 'two',
+			'crates/a/Cargo.toml': 'two',
+			'crates/deny.toml': 'two',
+			'crates/a/build.rs': 'two',
+			'crates/a/src/b/c.rs': 'two',
+			'crates/a/tests/d.rs': 'two',
+			'crates/vendor/a/fixtures/src/e.js': 'two',
+		};
+		const check = (tag: Record<string, string>) =>
+			checkLine(
+				repository({
+					tag,
+					history: [{ sha: 'fix', time: 1, subject: 'fix(crates): bug', files: { ...tag, ...crates } }],
+				}),
+				line,
+				NOW,
+			);
+		expect(check({ ...base, ...native })).toMatchObject({
+			packages: [
+				{
+					name: '@markuplint/js-native',
+					changes: [
+						'crates/.cargo/config.toml',
+						'crates/Cargo.lock',
+						'crates/a/Cargo.toml',
+						'crates/a/build.rs',
+						'crates/a/src/b/c.rs',
+					],
+				},
+			],
+			due: true,
+		});
+		expect(check(base)).toMatchObject({ packages: [], due: false });
 	});
 
 	test('does not start the clock at the merge that brings a release back', () => {
