@@ -1,0 +1,29 @@
+{
+	"name": "@markuplint/js-native-darwin-x64",
+	"version": "5.11.0",
+	"description": "The native code of @markuplint/js-native for macOS on x64.",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/markuplint/markuplint.git",
+		"directory": "packages/@markuplint/js-native-darwin-x64"
+	},
+	"author": "Yusuke Hirao <yusukehirao@me.com>",
+	"license": "MIT",
+	"engines": {
+		"node": ">=24"
+	},
+	"main": "markuplint.node",
+	"files": [
+		"markuplint.node",
+		"THIRD-PARTY-NOTICES"
+	],
+	"os": [
+		"darwin"
+	],
+	"cpu": [
+		"x64"
+	],
+	"publishConfig": {
+		"access": "public"
+	}
+}

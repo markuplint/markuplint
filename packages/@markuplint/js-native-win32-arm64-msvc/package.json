@@ -1,0 +1,29 @@
+{
+	"name": "@markuplint/js-native-win32-arm64-msvc",
+	"version": "5.11.0",
+	"description": "The native code of @markuplint/js-native for Windows on arm64.",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/markuplint/markuplint.git",
+		"directory": "packages/@markuplint/js-native-win32-arm64-msvc"
+	},
+	"author": "Yusuke Hirao <yusukehirao@me.com>",
+	"license": "MIT",
+	"engines": {
+		"node": ">=24"
+	},
+	"main": "markuplint.node",
+	"files": [
+		"markuplint.node",
+		"THIRD-PARTY-NOTICES"
+	],
+	"os": [
+		"win32"
+	],
+	"cpu": [
+		"arm64"
+	],
+	"publishConfig": {
+		"access": "public"
+	}
+}
