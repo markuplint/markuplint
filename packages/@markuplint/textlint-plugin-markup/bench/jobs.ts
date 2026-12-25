@@ -60,21 +60,26 @@ export const JOBS: readonly Job[] = [
 	{ scenario: 'editing', options: { edits: EDITS } },
 ];
 
-/** Each limit is above what was measured, by the room that another machine and another run take. */
+/**
+ * Each limit is above what was measured, by the room that another machine and another run take.
+ *
+ * The first two are about the time that markuplint alone takes for a page of JSX. A faster parser raises them, though
+ * the plugin takes the same time: look at the figures before the limits are set again.
+ */
 export const BUDGETS: readonly Budget[] = [
 	{
 		name: 'what the plugin adds to the reading of a page',
 		figure: 'stages: conversion',
 		base: 'stages: reading',
 		by: 'ratio',
-		limit: 0.35,
+		limit: 1,
 	},
 	{
 		name: 'a warm file through textlint, to a document of markuplint alone',
 		figure: `files: ${FILES}, pretenders none, plugin, warm file`,
 		base: `files: ${FILES}, pretenders none, dom, warm file`,
 		by: 'ratio',
-		limit: 1.5,
+		limit: 2,
 	},
 	{
 		name: `the settings of a file, with ${COMPONENTS} components that another file has read, to none`,
