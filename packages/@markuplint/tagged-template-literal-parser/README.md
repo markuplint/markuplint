@@ -14,7 +14,7 @@ $ yarn add -D @markuplint/tagged-template-literal-parser
 
 ## Usage
 
-Add `parser` option to your [configuration](https://markuplint.dev/configuration/#properties/parser).
+Add the `parser` option to your [configuration](https://markuplint.dev/configuration/#properties/parser).
 
 ```json
 {
@@ -32,13 +32,13 @@ import { html } from 'lit';
 const greeting = html` <h1>Hello ${name}</h1> `;
 ```
 
-The `${...}` expressions are treated as opaque blocks and preserved in the AST as `#ps:ttl-expression` nodes.
+The parser does not parse what is inside `${...}`. It keeps each expression in the AST as a `#ps:ttl-expression` node.
 
-## Supported Tag Names
+## Supported tag names
 
-By default, this parser recognizes template literals tagged with `html`. Member expression tags are also supported (e.g., `LitElement.html`).
+By default, the parser recognizes template literals tagged with `html`. Member expression tags are also supported (e.g., `LitElement.html`).
 
-### Custom Tag Names
+### Custom tag names
 
 To support additional tag names (e.g., `svg`), import the `TaggedTemplateLiteralParser` class and create a custom instance:
 
@@ -48,7 +48,7 @@ import { TaggedTemplateLiteralParser } from '@markuplint/tagged-template-literal
 const parser = new TaggedTemplateLiteralParser(['html', 'svg']);
 ```
 
-## :warning: Known Limitations
+## :warning: Known limitations
 
-- **Nested `}` in expressions**: The `${...}` masking uses a simple start/end delimiter match. Expressions containing unmatched `}` characters (e.g., `${{ key: value }}`) may be incorrectly split.
-- **`.tsx` files**: This parser uses `jsx: false` when parsing TypeScript. Files containing JSX syntax (`.tsx`) may fail to parse. Use `@markuplint/jsx-parser` for JSX/TSX files instead.
+- An expression may be split at the wrong place when it has a `}` in it (e.g., `${{ key: value }}`), because the parser matches only the delimiters `${` and `}`.
+- Files that contain JSX syntax (`.tsx`) may fail to parse, because the parser parses TypeScript with `jsx: false`. Use `@markuplint/jsx-parser` for them.
