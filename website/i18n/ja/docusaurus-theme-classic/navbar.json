@@ -14,6 +14,9 @@
 	"item.label.Migration": {
 		"message": "マイグレーション"
 	},
+	"item.label.Related Tools": {
+		"message": "関連ツール"
+	},
 	"item.label.Community": {
 		"message": "コミュニティ"
 	},

@@ -84,9 +84,16 @@ console.log(result.violations);
 
 ### Utilities
 
+| Package                                                                                                                  | NPM                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@markuplint/pretenders`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/pretenders)           | [![npm version](https://badge.fury.io/js/%40markuplint%2Fpretenders.svg)](https://badge.fury.io/js/%40markuplint%2Fpretenders)           |
+| [`@markuplint/create-rule`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/create-rule)         | [![npm version](https://badge.fury.io/js/%40markuplint%2Fcreate-rule.svg)](https://badge.fury.io/js/%40markuplint%2Fcreate-rule)         |
+| [`@markuplint/language-server`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/language-server) | [![npm version](https://badge.fury.io/js/%40markuplint%2Flanguage-server.svg)](https://badge.fury.io/js/%40markuplint%2Flanguage-server) |
+
+### For other tools
+
+This package is neither a feature nor a plugin of Markuplint. You add it to textlint. See [textlint plugin for HTML and JSX](/docs/related-tools/textlint-plugin-markup).
+
 | Package                                                                                                                                | NPM                                                                                                                                                    |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`@markuplint/pretenders`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/pretenders)                         | [![npm version](https://badge.fury.io/js/%40markuplint%2Fpretenders.svg)](https://badge.fury.io/js/%40markuplint%2Fpretenders)                         |
-| [`@markuplint/create-rule`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/create-rule)                       | [![npm version](https://badge.fury.io/js/%40markuplint%2Fcreate-rule.svg)](https://badge.fury.io/js/%40markuplint%2Fcreate-rule)                       |
-| [`@markuplint/language-server`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/language-server)               | [![npm version](https://badge.fury.io/js/%40markuplint%2Flanguage-server.svg)](https://badge.fury.io/js/%40markuplint%2Flanguage-server)               |
 | [`@markuplint/textlint-plugin-markup`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup) | [![npm version](https://badge.fury.io/js/%40markuplint%2Ftextlint-plugin-markup.svg)](https://badge.fury.io/js/%40markuplint%2Ftextlint-plugin-markup) |

@@ -169,6 +169,14 @@ const sidebars: SidebarsConfig = {
 			],
 		},
 	],
+	relatedTools: [
+		{
+			type: 'category',
+			collapsible: false,
+			label: 'Related Tools',
+			items: ['related-tools/textlint-plugin-markup'],
+		},
+	],
 };
 
 export default sidebars;

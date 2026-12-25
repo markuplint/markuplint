@@ -96,6 +96,12 @@ const config: Config = {
 					label: 'Migration',
 				},
 				{
+					type: 'doc',
+					docId: 'related-tools/textlint-plugin-markup',
+					position: 'left',
+					label: 'Related Tools',
+				},
+				{
 					to: '/community',
 					position: 'left',
 					label: 'Community',
