@@ -150,10 +150,7 @@
 		},
 		{
 			"description": "A private package has no consumer to share a dependency with; its dependencies stay exact like devDependencies. A peer dependency keeps its range, which says what the package works with",
-			"matchFileNames": [
-				"packages/@markuplint/test-tools/package.json",
-				"packages/@markuplint/textlint-plugin-markup/package.json"
-			],
+			"matchFileNames": ["packages/@markuplint/test-tools/package.json"],
 			"matchDepTypes": ["dependencies", "optionalDependencies"],
 			"rangeStrategy": "pin"
 		},
