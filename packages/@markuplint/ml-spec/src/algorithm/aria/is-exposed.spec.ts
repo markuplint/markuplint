@@ -139,3 +139,15 @@ test('an element of SVG that has a name of HTML is not the metadata of HTML', ()
 	expect(x('<svg><link /></svg>', 'link')).toBe(true);
 	expect(x('<svg><template></template></svg>', 'template')).toBe(true);
 });
+
+/**
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-datalist-element
+ */
+test.each(['datalist', 'option', 'select', 'input'])('%s of a datalist is not exposed, as it is not rendered', name => {
+	const html = '<div><datalist><option value="a"></option><select></select><input></datalist></div>';
+	expect(x(html, name)).toBe(false);
+});
+
+test('an element of SVG that is named datalist is not the datalist of HTML', () => {
+	expect(x('<svg><datalist></datalist></svg>', 'datalist')).toBe(true);
+});

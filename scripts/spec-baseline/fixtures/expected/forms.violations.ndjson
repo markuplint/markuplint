@@ -99,13 +99,10 @@
 {"col":17,"line":67,"message":"The \"list\" attribute of the \"input\" element must reference a \"datalist\" element","raw":"d","ruleId":"input-list-references-datalist","severity":"error"}
 {"col":4,"line":68,"message":"Require accessible name","raw":"<input list=\"colors\" name=\"c4\" type=\"checkbox\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":11,"line":68,"message":"The \"list\" attribute is disallowed","raw":"list","ruleId":"no-disallowed-attr","severity":"error"}
-{"col":4,"line":69,"message":"Require accessible name","raw":"<datalist id=\"colors\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":5,"line":70,"message":"The element should not empty","raw":"<option value=\"red\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":5,"line":70,"message":"Require accessible name","raw":"<option value=\"red\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":5,"line":71,"message":"The element should not empty","raw":"<option value=\"green\" label=\"Green\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":27,"line":71,"message":"\"label\" should be before \"value\"","raw":"label","ruleId":"attr-order","severity":"warning"}
 {"col":5,"line":72,"message":"The element should not empty","raw":"<option>","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":5,"line":72,"message":"Require accessible name","raw":"<option>","ruleId":"require-accessible-name","severity":"error"}
 {"col":4,"line":74,"message":"Require accessible name","raw":"<select name=\"s1\" required size=\"3\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":23,"line":76,"message":"\"selected\" should be before \"value\"","raw":"selected","ruleId":"attr-order","severity":"warning"}
 {"col":5,"line":77,"message":"The \"select\" element cannot have more than one selected \"option\" descendant unless the \"multiple\" attribute is specified","raw":"<option value=\"b\" selected>","ruleId":"no-extra-selected-options","severity":"error"}

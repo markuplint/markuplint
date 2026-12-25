@@ -386,3 +386,18 @@ describe('the `label` of an option and of a group of options', () => {
 		);
 	});
 });
+
+/**
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-datalist-element
+ */
+test.each([
+	['<button>x<datalist><option>y</option></datalist></button>', 'button', 'x'],
+	['<div><label>x<input list="d"><datalist id="d"><option>y</option></datalist></label></div>', 'input', 'x'],
+	// What refers to it reads it, as it reads any hidden element
+	['<div><button aria-labelledby="d"></button><datalist id="d"><option>y</option></datalist></div>', 'button', 'y'],
+	// An option of a datalist is a suggestion that the browser shows, and it has its name when it is asked for itself
+	['<div><datalist><option>y</option></datalist></div>', 'option', 'y'],
+])('a datalist is no part of the content of a name: %s', (html, selector, expected) => {
+	const tree = c(`<main>${html}</main>`);
+	expect(getAccname(tree.querySelector(selector)!, specs, version)).toBe(expected);
+});

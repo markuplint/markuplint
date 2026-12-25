@@ -111,7 +111,6 @@
 {"col":1,"line":58,"message":"The element should not empty","raw":"<data role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":58,"message":"The \"data\" element expects the \"value\" attribute","raw":"<data role=\"generic\">","ruleId":"require-attr","severity":"error"}
 {"col":13,"line":58,"message":"The \"generic\" role is the implicit role of the \"data\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
-{"col":1,"line":59,"message":"Require accessible name","raw":"<datalist role=\"listbox\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":1,"line":59,"message":"The child element requires the roles: \"group > option\", \"option\". Or, require aria-busy=\"true\"","raw":"<datalist role=\"listbox\">","ruleId":"require-owned-elements","severity":"error"}
 {"col":17,"line":59,"message":"The \"listbox\" role is the implicit role of the \"datalist\" element","raw":"listbox","ruleId":"no-redundant-role","severity":"warning"}
 {"col":17,"line":59,"message":"Cannot overwrite the \"listbox\" role to the \"datalist\" element according to ARIA in HTML specification","raw":"listbox","ruleId":"permitted-roles","severity":"error"}

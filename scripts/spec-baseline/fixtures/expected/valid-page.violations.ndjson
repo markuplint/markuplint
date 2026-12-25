@@ -10,11 +10,8 @@
 {"col":57,"line":109,"message":"\"autocomplete\" should be before \"id\"","raw":"autocomplete","ruleId":"attr-order","severity":"warning"}
 {"col":44,"line":112,"message":"It is the default value","raw":"text","ruleId":"no-default-value","severity":"warning"}
 {"col":50,"line":112,"message":"\"list\" should be before \"name\"","raw":"list","ruleId":"attr-order","severity":"warning"}
-{"col":7,"line":113,"message":"Require accessible name","raw":"<datalist id=\"colors\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":8,"line":114,"message":"The element should not empty","raw":"<option value=\"red\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":8,"line":114,"message":"Require accessible name","raw":"<option value=\"red\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":8,"line":115,"message":"The element should not empty","raw":"<option value=\"green\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":8,"line":115,"message":"Require accessible name","raw":"<option value=\"green\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":27,"line":121,"message":"\"selected\" should be before \"value\"","raw":"selected","ruleId":"attr-order","severity":"warning"}
 {"col":28,"line":126,"message":"\"name\" should be before \"type\"","raw":"name","ruleId":"attr-order","severity":"warning"}
 {"col":7,"line":129,"message":"Require accessible name","raw":"<meter min=\"0\" max=\"10\" value=\"5\">","ruleId":"require-accessible-name","severity":"error"}

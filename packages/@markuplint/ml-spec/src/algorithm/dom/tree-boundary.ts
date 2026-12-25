@@ -201,6 +201,19 @@ export function isSlotElement(el: { readonly localName: string; readonly namespa
 }
 
 /**
+ * Whether an element is a `datalist`. The page does not render it, nor what is in it: the browser shows its options as
+ * the suggestions of the controls that refer to it.
+ *
+ * @param el - An element
+ * @returns `true` for the `datalist` element of the HTML namespace
+ * @see https://html.spec.whatwg.org/multipage/form-elements.html#the-datalist-element
+ * > In the rendering, the datalist element represents nothing and it, along with its children, should be hidden.
+ */
+export function isDatalistElement(el: { readonly localName: string; readonly namespaceURI?: string | null }): boolean {
+	return el.localName === 'datalist' && el.namespaceURI === XHTML_NAMESPACE;
+}
+
+/**
  * Whether an element is not rendered: it is a light child of a shadow host, and no slot of the shadow
  * root takes it (`getFlatTreeSlot()` is `null`). The flat tree has no place for it, so it is not in the
  * accessibility tree either, whatever its host is.
