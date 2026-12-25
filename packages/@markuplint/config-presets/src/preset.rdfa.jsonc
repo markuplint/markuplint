@@ -4,7 +4,7 @@
 			/**
 			 * Allow `property` attr with `<meta>`
 			 *
-			 * Be able to use **Open-Graph** etc.
+			 * Needed for the Open Graph protocol and other RDFa vocabularies.
 			 */
 			"selector": ":where(meta[property])",
 			"rules": {
