@@ -22,5 +22,8 @@
 	},
 	"sidebar.migration.category.For Developers": {
 		"message": "開発者向け"
+	},
+	"sidebar.relatedTools.category.Related Tools": {
+		"message": "関連ツール"
 	}
 }

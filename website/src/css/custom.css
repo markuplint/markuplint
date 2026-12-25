@@ -222,9 +222,23 @@
 	box-shadow: inset 0 0 0 1px var(--ifm-color-emphasis-300);
 }
 
-@media (max-width: 1200px) {
+/* The items of the navbar do not fit beside the whole search button below this width. */
+@media (max-width: 1300px) {
 	.navbar :is(.DocSearch-Button-Placeholder, .DocSearch-Button-Keys) {
 		display: none;
+	}
+}
+
+/* From 997px, where Docusaurus replaces the menu button with the items, they fit only when they are smaller. */
+@media (min-width: 997px) and (max-width: 1160px) {
+	.navbar {
+		--ifm-navbar-item-padding-horizontal: 0.3125rem;
+
+		font-size: 0.875rem;
+	}
+
+	.navbar__brand {
+		margin-right: 0.5rem;
 	}
 }
 
