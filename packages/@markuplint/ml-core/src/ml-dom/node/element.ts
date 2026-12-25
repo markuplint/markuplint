@@ -26,7 +26,7 @@ import type {
 	RuleConfigValue,
 	RuleInfo,
 } from '@markuplint/ml-config';
-import type { AccnameSource, AccnameVisit, ARIAVersion, MatchState } from '@markuplint/ml-spec';
+import type { AccnameResult, AccnameSource, AccnameVisit, ARIAVersion, MatchState } from '@markuplint/ml-spec';
 
 import { getLabelableState, getSpecByTagName, labelledbyMayReferToUnknownId, memoizeAnswer } from '@markuplint/ml-spec';
 import { pretenderNamespaceToURI } from '@markuplint/ml-config';
@@ -35,10 +35,11 @@ import type { SelectorMatches } from '@markuplint/selector';
 import { InvalidSelectorError, createSelector, matchSelector, typeNameMatches } from '@markuplint/selector';
 
 import {
-	getAccname,
 	getAccnameOfEveryBranch,
+	getAccnameResult,
 	getAccnameVisits,
 	getHostLanguageLabelSource,
+	getNamingFigcaption,
 	getReferencedTextAlternative,
 } from '../helper/accname.js';
 import { adjustForeignTagName } from '../helper/foreign-tag-names.js';
@@ -4042,12 +4043,43 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns The computed accessible name string (may be empty)
 	 */
 	getAccessibleName(version: ARIAVersion): string {
+		return this.#accessibleNameResult(version).name;
+	}
+
+	/**
+	 * Returns where the accessible name of this element comes from, such as `'alt'` or `'content'`, or `null` when it
+	 * has none. Memoized with {@link getAccessibleName}, which it is computed with.
+	 *
+	 * A name that the name from content takes is the text of the descendants, which a reader of the markup can place
+	 * piece by piece; the other sources are one value.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @param version - The ARIA specification version to use for computation
+	 * @returns The source of the name
+	 */
+	getAccessibleNameSource(version: ARIAVersion): AccnameSource | null {
+		return this.#accessibleNameResult(version).source;
+	}
+
+	/**
+	 * Returns the `figcaption` that names this image (HTML-AAM: an `img` with neither `alt` nor `title` in a
+	 * `figure` that holds nothing else), or may name it in a branch of a conditional block. A rule that judges
+	 * whether the image has a name reads the content of it, as it reads the content of a `label`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @returns The `figcaption`, or `null` when none names the element
+	 */
+	getNamingFigcaption(): MLElement<any, any> | null {
+		return this.#answerOfName('naming-figcaption', () => getNamingFigcaption(this));
+	}
+
+	#accessibleNameResult(version: ARIAVersion): AccnameResult {
 		// A role that depends on whether the element has a name (`:aria(has name)` of the spec) is asked by the
 		// computation of the name itself: no name is known then
-		return this.#answerOfName(
+		return this.#answerOfName<AccnameResult>(
 			`name:${version}`,
-			() => getAccname(this, version),
-			() => '',
+			() => getAccnameResult(this, version),
+			() => ({ name: '', source: null }),
 		);
 	}
 

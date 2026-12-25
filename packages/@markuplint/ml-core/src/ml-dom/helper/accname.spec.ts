@@ -1,4 +1,5 @@
 import { parser } from '@markuplint/html-parser';
+import { parser as jsxParser } from '@markuplint/jsx-parser';
 import { ARIA_RECOMMENDED_VERSION, getComputedRole } from '@markuplint/ml-spec';
 import { test, expect } from 'vitest';
 
@@ -281,4 +282,34 @@ test('a template that a slot takes contributes nothing to the name', () => {
 			'<div role="button"><template shadowrootmode="open"><slot></slot></template><template>X</template>Save</div>',
 		),
 	).toBe('Save');
+});
+
+test.each([
+	['<a href="#">c</a>', 'content'],
+	['<a href="#" aria-label="l">c</a>', 'aria-label'],
+	['<img alt="a">', 'alt'],
+	['<div>t</div>', null],
+])('The source of the accessible name: %s', (source, nameSource) => {
+	expect(c(source).getAccessibleNameSource(ARIA_RECOMMENDED_VERSION)).toBe(nameSource);
+});
+
+test('The `figcaption` that names an image', () => {
+	const document = createTestDocument('<figure><img src="a"><figcaption>cap</figcaption></figure>');
+	const img = document.querySelector('img')!;
+	expect(img.getNamingFigcaption()?.raw).toBe('<figcaption>');
+	expect(img.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe('cap');
+	expect(img.getAccessibleNameSource(ARIA_RECOMMENDED_VERSION)).toBe('figcaption');
+});
+
+test('A `figcaption` that is in a branch of a condition may name an image', () => {
+	const document = createTestDocument('<figure><img src="a" />{ok && <figcaption>cap</figcaption>}</figure>', {
+		parser: jsxParser,
+	});
+	const img = document.querySelector('img')!;
+	expect(img.getNamingFigcaption()?.raw).toBe('<figcaption>');
+});
+
+test('An image that has `alt` is not named by a `figcaption`', () => {
+	const document = createTestDocument('<figure><img src="a" alt=""><figcaption>cap</figcaption></figure>');
+	expect(document.querySelector('img')!.getNamingFigcaption()).toBeNull();
 });
