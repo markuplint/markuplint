@@ -1,27 +1,35 @@
 ---
 id: no-disallowed-ancestor
-description: Warns when an element appears as a descendant of an ancestor its content model forbids, or whose ancestors its content model limits.
+description: Warns when an element is a descendant of an element that its content model forbids, or has an ancestor that its content model does not permit.
 ---
 
 # `no-disallowed-ancestor`
 
-Warns when an element appears as a descendant of an ancestor element its content model explicitly forbids (`forbiddenAncestors`), or when one of its ancestors is not among those its content model limits it to (`permittedAncestors`), according to the [HTML Living Standard](https://html.spec.whatwg.org/). It has settings in [`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src).
+Warns when an element is a descendant of an element that its content model explicitly forbids as an ancestor (`forbiddenAncestors`), or when one of its ancestors is not in the list that its content model permits (`permittedAncestors`), according to the [HTML Living Standard](https://html.spec.whatwg.org/). The settings are in [`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src).
 
-Whether a child is allowed by the parent's own content model at all is [`permitted-contents`](/docs/rules/permitted-contents)'s concern, not this rule's — some elements are additionally forbidden from appearing anywhere further down the tree under a specific ancestor, not just as its direct child.
+[`permitted-contents`](/docs/rules/permitted-contents) checks whether the content model of the parent allows a child. This rule is for elements that are also forbidden anywhere under a specific ancestor, not only as its direct child.
 
-The `main` element is limited to the ancestors the specification lists:
+The specification limits the ancestors of the `main` element:
 
 > A hierarchically correct main element is one whose ancestor elements are limited to html, body, div, form without an accessible name, and autonomous custom elements. Each main element must be a hierarchically correct main element.
 
 Cite: [HTML Living Standard: The main element](https://html.spec.whatwg.org/multipage/grouping-content.html#the-main-element)
 
-A component counts as a custom element, and a component that a [pretender](/docs/guides/beyond-html#pretenders) stands for is judged by the element it stands for. The accessible name of a `form` is computed with the recommended ARIA version. Where the name is not known until it is rendered (a dynamic value of `aria-label` or `title`: an expression or a template tag, or an `aria-labelledby` that may refer to an element the markup does not tell: `aria-labelledby={id}`, a token that refers to no element in a tree that has `<p id={id}>`, or a token that refers to an element whose text the markup does not tell: an element that a pretender declares, or one whose content is not known; an `aria-label`, `title` or `aria-labelledby` that a framework component written with a bare `as` attribute may take for itself, or that a spread attribute after it may override; or an `aria-labelledby` that is not written but a spread attribute may set), the `form` may have a name or not at runtime, so a `main` element in it is not reported.
+A component is treated as a custom element. A component with a matching [pretender](/docs/guides/beyond-html#pretenders) is checked as the element that the pretender specifies.
 
-An element that a component renders by itself is judged where the component is used, and is reported on the component: `<article><Layout /></article>` is reported when `Layout` renders a `<main>`. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+The accessible name of a `form` is computed with the recommended ARIA version. If it can't be determined from the source whether the `form` has a name, a `main` element in it is not reported. This happens when:
 
-The content of a `template` element belongs to a separate document fragment, so the elements in it have no ancestors: the check does not go beyond a `template` element. A `template` element that the template engine or the framework renders away (a directive of a template engine, or Vue's `<template v-if>`, `v-else-if`, `v-else`, `v-for` and `v-slot`) is not an HTML `template` element, and the check looks through it. In React and Vue, a `template` element that is not rendered away (one without a directive, or with Vue's `v-show`) is an ordinary element whose children are in the document, so the check goes through it as through any other element.
+- the value of `aria-label` or `title` is dynamic (an expression or a template tag)
+- it is unknown which element `aria-labelledby` refers to: its value is dynamic (`aria-labelledby={id}`), or a token matches no element in a tree that has an element with a dynamic `id` (`<p id={id}>`)
+- `aria-labelledby` refers to an element whose text is unknown: an element that a pretender declares, or one whose content can't be determined
+- a spread attribute after `aria-label`, `title` or `aria-labelledby` may override it, or a spread attribute may set an `aria-labelledby` that isn't written
+- `aria-label`, `title` or `aria-labelledby` is a prop of a framework component that has an `as` attribute but no matching pretender, because the component may use the prop itself
 
-The content of a declarative shadow root (`<template shadowrootmode>`) is likewise judged by the elements inside it: the check does not go on to the host or to the ancestors of the host. The content model says "ancestor elements", which in the DOM does not include the host of a shadow tree (the [shadow-including ancestor](https://dom.spec.whatwg.org/#concept-shadow-including-ancestor) does), so `<article><div><template shadowrootmode="open"><main></main></template></div></article>` is not reported. The rules about the accessibility tree, such as [`require-parent-role`](/docs/rules/require-parent-role), go on to the host, as that tree is built from the flat tree.
+An element that a component renders by itself is checked at the place where the component is used, and is reported on the component. For example, `<article><Layout /></article>` is reported when `Layout` renders a `<main>`. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
+
+The content of a `template` element belongs to a separate document fragment, so the elements in it have no ancestors outside the fragment, and the check stops at the `template` element. A `template` element that the template engine or the framework doesn't output as an element (one with a directive of a template engine, or Vue's `<template v-if>`, `v-else-if`, `v-else`, `v-for` and `v-slot`) is not an HTML `template` element, so the check ignores it and continues with its ancestors. In React and Vue, any other `template` element (one without a directive, or with Vue's `v-show`) is an ordinary element whose children are in the document, so the check continues through it as through any other element.
+
+The content of a declarative shadow root (`<template shadowrootmode>`) is handled in a similar way: the check covers only the elements inside it, not the host or the ancestors of the host. The content model says "ancestor elements", which in the DOM does not include the host of a shadow tree (the [shadow-including ancestor](https://dom.spec.whatwg.org/#concept-shadow-including-ancestor) does), so `<article><div><template shadowrootmode="open"><main></main></template></div></article>` is not reported. Rules about the accessibility tree, such as [`require-parent-role`](/docs/rules/require-parent-role), do continue to the host, because that tree is built from the flat tree.
 
 ❌ Examples of **incorrect** code for this rule
 

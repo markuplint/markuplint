@@ -8,7 +8,7 @@ Install the [Markuplint extension](https://marketplace.visualstudio.com/items?it
 
 ![VS Code extensions panel: searching "markuplint" shows the Markuplint extension by Yusuke Hirao](/img/guides/vscode-search.png)
 
-**That's it.** Open any HTML file and Markuplint starts checking in real time — no installation, no configuration file needed. It applies the [recommended preset](/docs/guides/presets) by default.
+That's it. Open any HTML file and Markuplint starts checking it in real time. You don't need to install anything else or write a configuration file. It applies the [recommended preset](/docs/guides/presets) by default.
 
 ![VS Code editor with an HTML file. Line 11 has a yellow squiggly underline on a duplicated alt attribute. The Problems panel below shows the violation: "The attribute name is duplicated Markuplint(attr-duplication) Ln 11, Col 45"](/img/guides/vscode-problems.png)
 
@@ -22,7 +22,7 @@ VS Code-based editors are also supported: [Cursor](https://www.cursor.com/), [Wi
 
 ### Using with a framework (React, Vue, etc.)
 
-If your project uses **JSX, Vue, Svelte**, or other template syntaxes, you need to install Markuplint and a parser plugin into your project:
+If your project uses JSX, Vue, Svelte, or another template syntax, install Markuplint and a parser plugin into your project:
 
 ```shell npm2yarn
 npm install -D markuplint @markuplint/jsx-parser @markuplint/react-spec
@@ -74,13 +74,13 @@ npm run lint:html
 The [recommended preset](/docs/guides/presets) is applied automatically when no [configuration file](/docs/configuration) is found.
 :::
 
-#### The required spec
+#### Requirements {#the-required-spec}
 
-- **Node.js** v24.0.0 or later
+- Node.js v24.0.0 or later
 
 ## Next steps
 
-- **[Using Presets](/docs/guides/presets)** — Choose the right preset for your project and customize which rules are enabled
-- **[Applying Rules](/docs/guides/applying-rules)** — Fine-tune individual rules and apply different settings to specific elements
-- **[Beyond HTML](/docs/guides/beyond-html)** — Set up parsers for JSX, Vue, Svelte, Pug, PHP, and more
-- **[Configuration](/docs/configuration)** — Learn about configuration file formats and all available properties
+- [Using presets](/docs/guides/presets): choose the right preset for your project and customize which rules are enabled
+- [Applying rules](/docs/guides/applying-rules): adjust individual rules and apply different settings to specific elements
+- [Beyond HTML](/docs/guides/beyond-html): set up parsers for JSX, Vue, Svelte, Pug, PHP, and more
+- [Configuration](/docs/configuration): configuration file formats and all available properties

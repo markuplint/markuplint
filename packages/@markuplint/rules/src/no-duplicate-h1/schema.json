@@ -11,8 +11,8 @@
 				"in-document-fragment": {
 					"type": "boolean",
 					"default": "false",
-					"description": "Set it to `true` if you want this rule to apply within document fragment rather than the entire document.",
-					"description:ja": "ドキュメント全体ではなく、コードの断片内でこのルールを適用させたい場合、`true`にしてください。"
+					"description": "Set it to `true` to apply this rule to document fragments (such as component files) too.",
+					"description:ja": "コンポーネントのファイルなど、ドキュメントフラグメントにもこのルールを適用する場合は、`true`にします。"
 				}
 			}
 		}

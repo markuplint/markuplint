@@ -2,12 +2,12 @@
 
 [![npm version](https://badge.fury.io/js/%40markuplint%2Ftextlint-plugin-markup.svg)](https://www.npmjs.com/package/@markuplint/textlint-plugin-markup)
 
-A plugin of [textlint](https://textlint.org/) that checks the text of HTML and JSX. It finds the text with the parsers and the configuration of [markuplint](https://markuplint.dev/), and gives it to the rules of textlint without the markup.
+A [textlint](https://textlint.org/) plugin that checks the text in HTML and JSX. It extracts the text with the parsers and the configuration of [markuplint](https://markuplint.dev/), and passes it to the textlint rules without the markup.
 
 > [!WARNING]
-> This package is experimental. Its options, and the text and the structure that the rules get, may change in a minor release.
+> This package is experimental. Its options, and the text and nodes that it passes to the rules, may change in a minor release.
 
-A rule sees a word as one even with a tag such as `<span>` in the middle of it, and a text directly in a `div` is a paragraph, as in the [HTML Standard](https://html.spec.whatwg.org/multipage/dom.html#paragraphs):
+A word stays one word for the rules even if it has a tag such as `<span>` in the middle, and text directly in a `div` is a paragraph, as in the [HTML Standard](https://html.spec.whatwg.org/multipage/dom.html#paragraphs):
 
 ```tsx
 export const Example = () => (
@@ -18,9 +18,9 @@ export const Example = () => (
 );
 ```
 
-ウエブ is an unwanted spelling of ウェブ ("web"). With a dictionary that says so, [`textlint-rule-prh`](https://github.com/textlint-rule/textlint-rule-prh) reports it at the position of ウ in the file.
+ウエブ is an unwanted spelling of ウェブ ("web"). If your dictionary has this entry, [`textlint-rule-prh`](https://github.com/textlint-rule/textlint-rule-prh) reports it at the position of ウ in the file.
 
-[`textlint-plugin-html`](https://github.com/textlint/textlint-plugin-html) and [`textlint-plugin-jsx`](https://github.com/hata6502/textlint-plugin-jsx) give the rules the source as it is. ウ and エブ are two texts there, and the text directly in the `div` is not a paragraph. They can fix, and this plugin cannot.
+[`textlint-plugin-html`](https://github.com/textlint/textlint-plugin-html) and [`textlint-plugin-jsx`](https://github.com/hata6502/textlint-plugin-jsx) pass the source to the rules as it is. With them, ウ and エブ are two separate texts, and the text directly in the `div` is not a paragraph. They support `--fix`, and this plugin does not.
 
 ## Install
 
@@ -30,17 +30,17 @@ $ npm install -D textlint @markuplint/textlint-plugin-markup
 $ yarn add -D textlint @markuplint/textlint-plugin-markup
 ```
 
-It needs Node.js 24 or later, and textlint 16.2.1 or a later 16.x. Install these as well when they apply, the parsers and `@markuplint/pretenders` in version 5.12.0 or later:
+It requires Node.js 24 or later, and textlint 16.2.1 or a later 16.x. Depending on your configuration, you also need these packages. The parsers and `@markuplint/pretenders` must be version 5.12.0 or later:
 
 - `@markuplint/jsx-parser`, for `.jsx` and `.tsx`
-- `@markuplint/pretenders`, when the configuration of markuplint has `pretenders.scan`, `pretenders.auto` or a pretender with a `filePath`. To read components that are not JSX, it needs [the parser of their files](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/pretenders#readme) as well
-- The other packages that the configuration of markuplint names, such as `@markuplint/react-spec`
+- `@markuplint/pretenders`, if your markuplint configuration has `pretenders.scan`, `pretenders.auto` or a pretender with a `filePath`. For components that are not JSX, also install [the parser for their files](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/pretenders#readme)
+- Any other package named in your markuplint configuration, such as `@markuplint/react-spec`
 
-`markuplint` itself is not needed: the plugin reads its configuration, and does not run its rules.
+You don't need `markuplint` itself. The plugin uses its configuration but does not run its rules.
 
 ## Usage
 
-Name the plugin in the configuration of textlint, `.textlintrc.json`. `@markuplint/markup` is short for the name of the package:
+Add the plugin to the textlint configuration, `.textlintrc.json`. `@markuplint/markup` is the short form of the package name:
 
 ```json
 {
@@ -53,7 +53,7 @@ Name the plugin in the configuration of textlint, `.textlintrc.json`. `@markupli
 }
 ```
 
-It reads the files as the configuration of markuplint says. JSX needs a parser there, in `.markuplintrc.json`:
+The plugin parses files according to the markuplint configuration. For JSX, set the parser in `.markuplintrc.json`:
 
 ```json
 {
@@ -63,7 +63,7 @@ It reads the files as the configuration of markuplint says. JSX needs a parser t
 }
 ```
 
-The rule of this example has a dictionary, `prh.yml`:
+The rule in this example uses a dictionary, `prh.yml`:
 
 ```yaml
 version: 1
@@ -82,60 +82,73 @@ $ npx textlint "src/**/*.{html,jsx,tsx}"
   3:5  error  ウエブ => ウェブ  prh
 ```
 
-## How the text is read
+## How text is extracted
 
-A rule gets the text as a reader sees it:
+The rules get the text as a reader sees it:
 
-- A paragraph is a `p`, or a run of text in an element that takes paragraphs (`div`, `li`, `td`).
-- An element that only styles its words (`span`, `b`, `small`) leaves nothing in the text, and neither do `<wbr>` and the reading of a `ruby`. A comment is taken out of the sentence that it stands in (see [Comments](#comments)).
-- White space becomes one space, as in a browser. In HTML, a line break between two Japanese or Chinese characters becomes nothing, as in Firefox. In JSX, it becomes a space, which the compiler puts there: `一、` and `二。` on two lines are `一、 二。`.
-- A string in an expression of JSX is read: `{' '}`, `{"text"}`, and each of the two in `{isNew ? 'Add' : 'Edit'}`.
-- A `<br>` is a line break in the paragraph, which goes on after it.
-- `sub` and `sup` are read with the text around them (`CO<sub>2</sub>` is `CO2`). A `sup` that refers to a note is not, and the paragraph around it stays whole: one after the end of a sentence in the same line (`文です。<sup>1</sup>`), one with nothing but a link, and one that starts with `※` or `注`. Its own text is read apart, after the paragraph.
-- A `q` has the quotation marks that a browser puts there for the `lang` around it. When no `lang` tells the language, a text with kana is taken for Japanese (`「」`), and any other for one with `“”`.
+- A paragraph is a `p`, or a run of text in an element that can contain paragraphs (`div`, `li`, `td`).
+- The tags of elements that only style words (`span`, `b`, `small`) are removed, and so are `<wbr>` and the reading in a `ruby`. A comment is removed from the sentence around it (see [Comments](#comments)).
+- White space is collapsed into one space, as in a browser. In HTML, a line break between two Japanese or Chinese characters is removed, as in Firefox. In JSX, it becomes a space, because the compiler puts one there: `一、` and `二。` on two lines are `一、 二。`.
+- Strings in JSX expressions are included: `{' '}`, `{"text"}`, and both strings in `{isNew ? 'Add' : 'Edit'}`.
+- A `<br>` is a line break within the paragraph. It does not end the paragraph.
+- `sub` and `sup` are part of the text around them (`CO<sub>2</sub>` is `CO2`), except for a `sup` that refers to a note. That is a `sup` after the end of a sentence on the same line (`文です。<sup>1</sup>`), one that contains only a link, or one that starts with `※` or `注`. Its text is checked separately, after the paragraph, and the paragraph around it is still a whole one.
+- A `q` gets the quotation marks that a browser adds for the surrounding `lang`. If there is no `lang`, text with kana is treated as Japanese (`「」`), and any other text gets `“”`.
 
 ### Alternative texts and descriptions
 
-The plugin also reads what an element says in words that are not its content: its accessible name, as markuplint computes it ([Accessible Name and Description Computation](https://w3c.github.io/accname/)), and its description.
+The rules also get words that are not in the content of an element: its accessible name, as markuplint computes it ([Accessible Name and Description Computation](https://w3c.github.io/accname/)), and its description.
 
-A name **stands in the sentence** in the place of the element, when the element is in the sentence: the `alt` of an image (in a `picture` too), and the name of a link or of an element with `role="img"` or `role="button"` that has no words of its own, and of a named `svg`. `<p>Press <img alt="Search"> to start.</p>` is one sentence, `Press Search to start.`.
+If an element is part of a sentence, its name **is part of the sentence** where the element is. This applies to the `alt` of an image (also in a `picture`), to the name of a link or of an element with `role="img"` or `role="button"` that has no text of its own, and to the name of an `svg`. `<p>Press <img alt="Search"> to start.</p>` is one sentence: `Press Search to start.`.
 
-- A picture that says it is decoration (`alt=""`, `role="presentation"`, `aria-hidden="true"`) and shows no words is left out, and the sentence goes on. A picture that says nothing cuts the sentence in parts.
-- **A name over words that are seen** (`<a aria-label="Price of the plan">here</a>`) gives the paragraph twice: what is seen, and what the names say. A rule therefore checks it twice. A diagnostic that both give at one place is given once, and one about the whole document is not given in such a file. A rule that counts over the whole document and reports at one place counts both.
-- A name from `aria-labelledby` is read where the attribute is, and a diagnostic about those words alone is given where they are written.
-- The name of a link is the text of the link, so `prh` skips it unless its option `checkLink` says otherwise.
+- An image marked as decoration (`alt=""`, `role="presentation"`, `aria-hidden="true"`) that shows no text is left out, and the sentence continues. An image with no name and no such mark splits the sentence.
+- If a name covers text that is visible (`<a aria-label="Price of the plan">here</a>`), the rules get the paragraph twice: once with the visible text, and once with the names. A problem that both give at one position is reported once. In such a file, problems about the whole document are not reported. A rule that counts over the whole document and reports at one position counts both.
+- A name from `aria-labelledby` is read where the attribute is. A problem that is only in those words is reported where the words are written.
+- The name of a link is the text of the link, so `prh` skips it unless its option `checkLink` is set.
 
-These are **read by themselves**: a `title` that is not the name, `aria-description`, `placeholder`, the `value` of a button, the `label` of an `option` and of an `optgroup` (what they show), the name of an element that is in no sentence (`nav`, `iframe`, `area`, a `button`) and of a block, and the `alt` or `aria-label` of an element with `hidden`. As a text that nothing says is a paragraph, one without a sentence is read [only by the rules in `partialTextRules`](#partialtextrules), and so is a paragraph that has nothing but the name of an image.
+These are **read on their own**:
 
-A name is not read when the markup does not tell it (`alt={label}`, a spread attribute that may give another one, `aria.name` of a `pretenders` setting), when the element cannot have one (`aria-label` on a `span`), or when it is a default of the browser (the label of a submit button without a `value`). `aria-describedby` refers to a text that is read where it is written.
+- a `title` that is not the name, `aria-description`, `placeholder`, and the `value` of a button
+- the `label` of an `option` or an `optgroup`, which the browser shows
+- the name of an element that is not part of a sentence (`nav`, `iframe`, `area`, `button`) or of a block
+- the `alt` or `aria-label` of an element with `hidden`
+
+If such a text has no sentence in it, only the rules in [`partialTextRules`](#partialtextrules) report problems in it, because it may not be a paragraph. The same is true of a paragraph that has nothing but the name of an image.
+
+A name is not read in these cases:
+
+- it can't be determined from the source (`alt={label}`, a spread attribute that may replace it, `aria.name` in a `pretenders` setting)
+- the element can't have a name (`aria-label` on a `span`)
+- it is a default of the browser (the label of a submit button without a `value`)
+
+The text that `aria-describedby` refers to is read where it is written.
 
 ### The nodes
 
-A rule gets the nodes that Markdown gives for the same text, except those for an image, a table and a `hr`. Its options therefore work as they do there:
+The rules get the same nodes as for the same text in Markdown, except for images, tables and `hr`. Their options therefore work as they do for Markdown:
 
-| HTML                             | Node of textlint                                                        |
-| -------------------------------- | ----------------------------------------------------------------------- |
-| `a` with an `href`               | `Link`                                                                  |
-| `em`, `strong`                   | `Emphasis`, `Strong`                                                    |
-| `del`, `s`                       | `Delete`                                                                |
-| `code`                           | `Code`, whatever is in it                                               |
-| `br`                             | `Break`                                                                 |
-| `h1` to `h6`                     | `Header`, with the level of the element                                 |
-| `ul`, `menu`, `ol`, and the `li` | `List`¹, `ListItem`                                                     |
-| `blockquote`                     | `BlockQuote`                                                            |
-| `pre` with nothing but a `code`  | `CodeBlock`, with the language of its `class`²                          |
-| any other text                   | `Paragraph`                                                             |
-| a comment                        | `Html`, in the document: after the list, quotation or text it stands in |
+| HTML                             | textlint node                                                      |
+| -------------------------------- | ------------------------------------------------------------------ |
+| `a` with an `href`               | `Link`                                                             |
+| `em`, `strong`                   | `Emphasis`, `Strong`                                               |
+| `del`, `s`                       | `Delete`                                                           |
+| `code`                           | `Code`, whatever its contents                                      |
+| `br`                             | `Break`                                                            |
+| `h1` to `h6`                     | `Header`, with the level of the element                            |
+| `ul`, `menu`, `ol`, and the `li` | `List`¹, `ListItem`                                                |
+| `blockquote`                     | `BlockQuote`                                                       |
+| `pre` that has only a `code`     | `CodeBlock`, with the language from its `class`²                   |
+| any other text                   | `Paragraph`                                                        |
+| a comment                        | `Html` in the document, after the list, quotation or text it is in |
 
-¹ `ordered` is there unless the list of the `li` is in another file, and `start` when the markup tells the number of the first item.
+¹ `ordered` is set unless the list of the `li` is in another file. `start` is set if the number of the first item can be determined from the source.
 
-² `<code class="language-js">`. In JSX, `className` is read as the `class` when the `specs` of markuplint name `@markuplint/react-spec`.
+² `<code class="language-js">`. In JSX, `className` is treated as `class` if `specs` in the markuplint configuration has `@markuplint/react-spec`.
 
-As in Markdown, a word with a part of it in another node (`ウ<em>エブ</em>`) is two texts for `prh`. It skips a link, an `em` and a quotation unless its options `checkLink`, `checkEmphasis` and `checkBlockQuote` say otherwise.
+As in Markdown, a word that is partly in another node (`ウ<em>エブ</em>`) is two texts for `prh`. By default, `prh` skips links, `em` and quotations. You can change this with its options `checkLink`, `checkEmphasis` and `checkBlockQuote`.
 
 ### Comments
 
-The directives of [`textlint-filter-rule-comments`](https://github.com/textlint/textlint-filter-rule-comments) work in a comment of HTML and, in a file of JSX, in one of JavaScript, both in an element (`{/* textlint-disable prh */}`) and outside of it (`// textlint-disable prh`). They are for all that comes after them in the file, until a `textlint-enable`:
+The directives of [`textlint-filter-rule-comments`](https://github.com/textlint/textlint-filter-rule-comments) work in HTML comments. In JSX files, they work in JavaScript comments, both inside an element (`{/* textlint-disable prh */}`) and outside (`// textlint-disable prh`). They apply to everything after them in the file, until a `textlint-enable`:
 
 ```html
 <!-- textlint-disable prh -->
@@ -143,13 +156,13 @@ The directives of [`textlint-filter-rule-comments`](https://github.com/textlint/
 <!-- textlint-enable prh -->
 ```
 
-A rule has the name that textlint prints after a message. For one of a preset, that is the whole of `ja-technical-writing/ja-no-weak-phrase`.
+Use the rule name that textlint prints after a message. For a rule in a preset, use the full name, such as `ja-technical-writing/ja-no-weak-phrase`.
 
-A comment in a `<script>` or in a `<style>` is not read. The comments are there for these directives only: no rule reports anything about a comment itself.
+Comments in `<script>` and `<style>` are ignored. Comments are used only for these directives, and no rule reports anything about a comment itself.
 
-## What is not known to be a whole paragraph
+## Partial paragraphs
 
-A paragraph that has an image without a name, or an expression in it, is read in parts. A rule that judges a sentence or a paragraph would count a part as the whole, so **no diagnostic is given for a part, unless `partialTextRules` names the rule**. One about several texts, such as the whole document, is never given when one of them is a part.
+If a paragraph has an image without a name or an expression in it, the rules get it in parts. A rule that checks a sentence or a paragraph would treat a part as the whole. For this reason, **nothing is reported for a part unless the rule is listed in `partialTextRules`**. A problem that covers several texts, such as the whole document, is never reported if one of them is a part.
 
 ### `partialTextRules`
 
@@ -163,29 +176,31 @@ A paragraph that has an image without a name, or an expression in it, is read in
 }
 ```
 
-The ids of the rules, as textlint prints them after a message, whose diagnostics are kept in a text that is only a part of a paragraph, or that is not known to be a whole one. That is every text in a paragraph, a heading, an item or a quotation with something in it that the markup does not tell, such as:
+A list of rule names, as textlint prints them after a message. The problems that these rules find are also reported in text that is only part of a paragraph, or that may not be a whole one.
+
+This includes every text in a paragraph, a heading, a list item or a quotation that contains something that can't be determined from the source, such as:
 
 - an image without a name, a control or a custom element
-- a link whose address the code does not tell (`href={url}`, `{...props}`, a component that does not say what its `href` is)
-- an element with nothing in it (`<span id="total"></span>`, `<i class="icon"></i>`), as a script, a style sheet or an attribute can put something there
+- a link whose address is unknown (`href={url}`, `{...props}`, or a component whose pretender does not define the `href`)
+- an empty element (`<span id="total"></span>`, `<i class="icon"></i>`), because a script, a style sheet or an attribute may put something there
 - an element that can be hidden (`hidden`, `popover`, `x-show`)
-- an expression whose value the code does not tell (`{name}さん、…`), or that has more than one (`{isNew ? 'Add' : 'Edit'}`)
-- a component that is not known to render its children alone (see [Components](#components))
+- an expression whose value is unknown (`{name}さん、…`), or that has more than one possible value (`{isNew ? 'Add' : 'Edit'}`)
+- a component that may render something other than its children (see [Components](#components))
 
-And it is a text that nothing says is a paragraph:
+It also includes text that may not be a paragraph:
 
 - in a button, a `label`, an `option`, or a `pre` that is not known to be code
-- in an attribute that is read by itself, or in a paragraph that has nothing but the name of an image
-- in a cell of a table, a caption, a `dt`, a `div` or another element that is not in [the table above](#the-nodes), when no sentence ends in it (`<td>品名</td>`). A `div` in an item or in a quotation is read as that item or quotation
-- in an element such as `span` at the root of an expression of JSX (`const label = <span>…</span>;`), as the code does not tell what it is put beside
+- in an attribute that is read on its own, or in a paragraph that has nothing but the name of an image
+- in a table cell, a caption, a `dt`, a `div` or another element that is not in [the table above](#the-nodes), if no sentence ends in it (`<td>品名</td>`). A `div` in a list item or a quotation is treated as that item or quotation
+- in an element such as `span` at the root of a JSX expression (`const label = <span>…</span>;`), because the text next to it is unknown
 
-It is empty by default. Name the rules that judge a word by itself, such as `prh`: without its name there, `prh` reports nothing in `<td>ウエブ</td>`.
+The default is an empty list. Add the rules that check individual words, such as `prh`. Otherwise `prh` reports nothing in `<td>ウエブ</td>`.
 
 ### Components
 
-[`pretenders`](https://markuplint.dev/docs/guides/beyond-html#pretenders) in the configuration of markuplint tell which element a component stands for. The text in a component that stands for a `p` is a paragraph.
+[`pretenders`](https://markuplint.dev/docs/guides/beyond-html#pretenders) in the markuplint configuration define which element a component renders. Text in a component that renders a `p` is a paragraph.
 
-For a component that stands for a link, tell the `href` as well. Without it, the address of the link is not known, and the text around it is read in parts. `inheritAttrs` says that the component gives all of its props to the element, and `fromAttr` names the prop that has the value:
+For a component that renders a link, define the `href` as well. Otherwise the address of the link is unknown, and the text around it is treated as partial. Set `inheritAttrs` if the component passes all of its props to the element, or name the prop that has the value with `fromAttr`:
 
 ```json
 {
@@ -201,31 +216,31 @@ For a component that stands for a link, tell the `href` as well. Without it, the
 }
 ```
 
-What the component renders around its children (`slots`) and beside them (`contents`) counts as if it was written there. With a heading beside them, they are a paragraph of their own, and with an icon beside them, a part of one. In a component without a pretender, they are a part as well.
+What the component renders around its children (`slots`) and next to them (`contents`) is treated as if it were written there. If there is a heading next to the children, they are a paragraph of their own. If there is an icon next to them, they are part of a paragraph. The children of a component without a pretender are also treated as partial.
 
-A text that the component renders by itself is read together with its children, so a sentence that starts in the one and ends in the other is one sentence. The text is in the file of the component, so nothing is reported about it where the component is used. Children that the component does not render are read apart.
+Text that the component itself renders is combined with its children, so a sentence that starts in one and ends in the other is one sentence. Nothing is reported about the component's own text where the component is used, because that text is in the file of the component. Children that the component does not render are checked separately.
 
-## It only lints
+## No support for `--fix`
 
-What a rule would fix is the text without the markup, which cannot be written back to the file. So `textlint --fix` leaves the files that this plugin reads as they are, and fixes those that another plugin reads, such as Markdown, in the same run. A textlint before 16.2.1 would replace the files with that text, so the plugin gives an error there, without `--fix` too. When a program has textlint bundled in it, the plugin cannot tell the version. It checks the files there, and gives an error for a fix, whatever the version is: leave the files that the plugin reads out of the fix.
+Rules work on the text without the markup, so their fixes can't be written back to the file. `textlint --fix` leaves the files of this plugin unchanged. In the same run, it still fixes the files of other plugins, such as Markdown.
 
-- With `--fix`, textlint runs only the rules that can fix. It gives the number of the problems that remain, and gives it only when it has fixed something, so it can exit with 1 and print nothing. Run it without `--fix` to see all of the problems.
-- A file with an error of syntax stops a run with `--fix`, and no file is fixed.
+Versions of textlint before 16.2.1 would replace the file with the extracted text, and the markup would be lost. With those versions, the plugin throws an error, even without `--fix`. If textlint is bundled in another program, the plugin can't detect the version. It then checks the files as usual but throws an error on a fix, whatever the version is. Exclude the files of this plugin from the fix.
 
-A textlint before 16.2.1 does not do so. It can replace a file with its text, and the markup is lost.
+- With `--fix`, textlint runs only the rules that support fixing. It prints the number of remaining problems only when it has fixed something, so it can exit with 1 and print nothing. Run it without `--fix` to see all of the problems.
+- If a file has a syntax error, a run with `--fix` stops, and no file is fixed.
 
 ## Known limitations
 
-What is read:
+What is checked:
 
-- Only `.html`, `.jsx` and `.tsx` files are read, and there is no option for another extension.
-- A style sheet is not read. An element is taken for what it is in HTML, whatever its `display` and its `white-space` are.
-- `excludeFiles` of markuplint has no effect. Name the files in `.textlintignore`.
-- A rule for an image, a table or a `hr` has nothing to say, as there is no node for them.
-- Do not use `textlint --cache`. It does not check a file again when only the configuration of markuplint, or a component, has changed.
+- Only `.html`, `.jsx` and `.tsx` files are supported. There is no option for other extensions.
+- Style sheets are ignored. An element is treated according to its meaning in HTML, whatever its `display` and `white-space` are.
+- `excludeFiles` in the markuplint configuration has no effect. List the files in `.textlintignore` instead.
+- Rules for images, tables or `hr` report nothing, because there are no nodes for them.
+- Do not use `textlint --cache`. It does not check a file again when only the markuplint configuration or a component has changed.
 
 What is reported:
 
-- A rule that splits the text into sentences, such as `sentence-length`, takes a sentence that ends in a link, an `em` or a `strong` for one with the next (`<strong>注意。</strong>触らないこと。`), as it does in Markdown (`**注意。** 触らないこと。`).
-- A line in the message of a rule (`Line 5 sentence length(120) exceeds …`) is a line of the text that the rule gets, not of the file.
-- An error of syntax is reported at 1:0, with a stack trace and a request to report it to the author of the plugin, which are of textlint. The message has the position and the reason: `The markup cannot be read (2:10): …`.
+- Rules that split the text into sentences, such as `sentence-length`, join a sentence that ends in a link, an `em` or a `strong` with the next one (`<strong>注意。</strong>触らないこと。`), as they do in Markdown (`**注意。** 触らないこと。`).
+- A line number in the message of a rule (`Line 5 sentence length(120) exceeds …`) is a line of the extracted text, not of the file.
+- A syntax error is reported at 1:0, and textlint adds a stack trace and a request to report it to the author of the plugin. The message has the real position and the reason: `The markup cannot be read (2:10): …`.

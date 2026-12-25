@@ -1,53 +1,53 @@
 # AIと使う
 
-AIコーディングアシスタントを活用すると、Markuplintをより効果的に使えます — 警告の理解から設定ファイルの作成まで。
+AIコーディングアシスタントには、Markuplintの警告の説明、設定ファイルの作成、Markuplintの実行を任せられます。
 
 ## 警告を理解する
 
-Markuplintが違反を報告したら、エラーメッセージをAIアシスタントに貼り付けて、説明と修正方法を聞くことができます。各違反にはルール名（例: `no-duplicate-attr`）が含まれており、AIが内容を調べてくれます。
+Markuplintが違反を報告したら、エラーメッセージをAIアシスタントに貼り付けて、説明と修正方法を聞けます。各違反にはルール名（例: `no-duplicate-attr`）が含まれているので、AIはそこから内容を調べられます。
 
 ```
 The attribute name is duplicated Markuplint(no-duplicate-attr) [Ln 11, Col 45]
 ```
 
-AIアシスタントに聞いてみましょう:
+AIアシスタントに聞いてみましょう。
 
 - 「このMarkuplintの警告はどういう意味？」
-- 「`permitted-contents` を解消するにはHTMLをどう修正すればいい？」
+- 「`permitted-contents`を解消するにはHTMLをどう修正すればいい？」
 
 ## 設定ファイルを書く
 
-AIアシスタントに、プロジェクトに合わせたMarkuplintの設定ファイルを生成してもらえます。環境を説明して設定を作ってもらいましょう:
+プロジェクトに合わせたMarkuplintの設定ファイルを、AIアシスタントに書いてもらえます。環境とやりたいことを説明してください。
 
-- 「Reactプロジェクト用の `.markuplintrc` を作って」
+- 「Reactプロジェクト用の`.markuplintrc`を作って」
 - 「BEMクラス命名を強制するルールをMarkuplintの設定に追加して」
-- 「`data-testid` 属性を許可するようにMarkuplintを設定して」
+- 「`data-testid`属性を許可するようにMarkuplintを設定して」
 
 ## AIコーディングエージェント
 
-[Claude Code](https://claude.ai/claude-code)、[Cursor](https://www.cursor.com/)、[GitHub Copilot](https://github.com/features/copilot)などのAIコーディングエージェントは、開発ワークフローの中で直接Markuplintを実行できます:
+[Claude Code](https://claude.ai/claude-code)、[Cursor](https://www.cursor.com/)、[GitHub Copilot](https://github.com/features/copilot)などのAIコーディングエージェントは、Markuplintを自分で実行できます。
 
-1. **生成コードのリント** — HTML生成後に `npx markuplint` を実行するようエージェントに依頼
-2. **違反の自動修正** — エージェントがMarkuplintの出力を解釈して修正を適用
-3. **プロジェクトのセットアップ** — エージェントがフレームワークに合わせて `.markuplintrc` ファイルを直接作成
+- HTMLを生成したら`npx markuplint`を実行するように、エージェントに頼んでください。
+- エージェントは、Markuplintの出力をもとに違反を修正できます。
+- フレームワークに合わせた`.markuplintrc`ファイルの作成も任せられます。
 
 :::info
-`npx markuplint --init` は対話式のため、手動入力が必要です。AIエージェントは設定ファイルを直接書く方が確実です。パーサーとスペックパッケージについては[HTML以外で使う](/docs/guides/beyond-html)を参照してください。
+`npx markuplint --init`は対話形式で、手動での入力が必要です。AIエージェントには、設定ファイルを直接書かせてください。指定するパーサーとスペックのパッケージは[HTML以外で使う](/docs/guides/beyond-html)を参照してください。
 :::
 
-## 言語サーバー
+## 言語サーバー {#language-server}
 
-エージェントの中には、言語サーバーをバックグラウンドで起動し、編集のたびにその診断を読み取るものがあります。CLIを実行しなくても、違反がエージェントに届きます。`@markuplint/language-server` はそのためにMarkuplintを提供します。
+エージェントの中には、言語サーバーをバックグラウンドで起動し、編集のたびに診断結果を取得するものがあります。CLIを実行しなくても、エージェントが違反を把握できます。このようなエージェントでは`@markuplint/language-server`を使います。
 
 ```shell
 npm install --save-dev @markuplint/language-server
 ```
 
-サーバーは `markuplint-language-server --stdio` です。設定は不要で、プロジェクトの設定ファイルでリントし、なければCLIと同じく `markuplint:recommended` を使います。どのファイルをサーバーに渡すかはクライアントが決めるため、リント対象の拡張子を列挙してください。
+サーバーを起動するコマンドは`markuplint-language-server --stdio`です。サーバーの設定は不要です。CLIと同じく、プロジェクトの設定ファイルを使用し、設定ファイルがなければ`markuplint:recommended`を適用します。どのファイルをサーバーに渡すかはクライアントが決定するため、リントする拡張子をクライアントの設定に列挙してください。
 
 ### Claude Code
 
-Claude Codeは言語サーバーをプラグイン経由で登録します。`.lsp.json` を置いたディレクトリを作り、`claude --plugin-dir <ディレクトリ>` で読み込みます:
+Claude Codeでは、言語サーバーをプラグインで登録します。`.lsp.json`を置いたディレクトリを作り、`claude --plugin-dir <ディレクトリ>`で読み込みます。
 
 ```json title=".lsp.json"
 {
@@ -59,11 +59,11 @@ Claude Codeは言語サーバーをプラグイン経由で登録します。`.l
 }
 ```
 
-Claude Codeは拡張子ごとに1つのサーバーしか使いません。ほかの言語サーバーがすでに担当している拡張子は含めないでください。
+Claude Codeは拡張子ごとに1つのサーバーしか使いません。ほかの言語サーバーがすでに対応している拡張子は含めないでください。
 
 ### OpenCode
 
-OpenCodeがモデルに渡すのは `error` の診断だけです。`severityMap` を使うと、Markuplintの警告をエラーとして報告し直せます:
+OpenCodeがモデルに渡すのは`error`の診断だけです。`severityMap`を使うと、Markuplintの警告をエラーとして報告できます。
 
 ```json title="opencode.json"
 {
@@ -79,9 +79,9 @@ OpenCodeがモデルに渡すのは `error` の診断だけです。`severityMap
 
 Neovimやそのほかのオプションは[パッケージのREADME](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/language-server)を参照してください。
 
-## Claude Code 向けスキル
+## Claude Code向けスキル {#skills-for-claude-code}
 
-Markuplintは[Claude Code](https://claude.ai/claude-code)向けのインストール可能な[スキル](https://github.com/markuplint/markuplint/tree/dev/skills)を提供しています。エージェントがよくあるワークフローをガイドします。
+[Claude Code](https://claude.ai/claude-code)向けに、Markuplintの[スキル](https://github.com/markuplint/markuplint/tree/dev/skills)をインストールできます。よくある作業の手順をエージェントに指示するものです。
 
 ### インストール
 
@@ -92,28 +92,28 @@ npx skills add markuplint/markuplint@markuplint-configure
 npx skills add markuplint/markuplint@migrations/v4-v5
 ```
 
-### 利用可能なスキル
+### スキルの一覧 {#available-skills}
 
-| スキル                 | タイプ             | 説明                                                                                                                                                      |
-| ---------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `markuplint`           | 自動読み込み       | リファレンスナレッジ — 違反メッセージの解釈、CLI使用法、設定パターン。HTMLファイルの作業時にClaudeが自動的に参照。                                        |
-| `markuplint-setup`     | スラッシュコマンド | ゼロからのセットアップ — フレームワーク検出、プリセット選択、初回リント、Bulk Suppressionsを含むルールごとの採用判断。                                    |
-| `markuplint-configure` | スラッシュコマンド | ルールの追加・削除・調整 — 適切なスコープ（プロジェクト / ファイル / 要素）を判断して設定変更を提案。                                                     |
-| `migrate4-5`           | 自動ロード         | Markuplint v4からv5への移行 — 破壊的変更を確認し、パッケージと設定を段階的に更新。インストールパス: `@migrations/v4-v5`（`@migrate4-5` はレガシー別名）。 |
+| スキル                 | タイプ             | 説明                                                                                                                                                                |
+| ---------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `markuplint`           | 自動読み込み       | 違反メッセージの解釈のしかた、CLIの使い方、よく使う設定。HTMLファイルを扱うときに、Claudeが自動的に参照します。                                                     |
+| `markuplint-setup`     | スラッシュコマンド | Markuplintの新規セットアップ。フレームワークの検出、プリセットの選択、初回のリントを実行し、一括抑制を使ったルールごとの導入を支援します。                          |
+| `markuplint-configure` | スラッシュコマンド | ルールの追加・削除・調整。適切な適用範囲（プロジェクト、ファイル、要素）を判定し、設定の変更を提案します。                                                          |
+| `migrate4-5`           | 自動読み込み       | Markuplint v4からv5への移行。破壊的変更を確認し、パッケージと設定を段階的に更新します。インストールパスは`@migrations/v4-v5`です（以前の`@migrate4-5`も使えます）。 |
 
 ### 使い方
 
-**自動読み込みスキル（`markuplint`）:** 特別な操作は不要です。インストールすると、HTMLやMarkuplintの設定ファイルを扱う際にClaudeが自動的にこのナレッジを参照します。違反の解釈、修正の提案、正しい設定の作成に役立ちます。
+自動読み込みのスキル（`markuplint`）は、インストールするだけで使えます。HTMLやMarkuplintの設定ファイルを扱うときにClaudeが自動的に参照し、違反の解釈、修正の提案、設定の作成に使います。
 
-**スラッシュコマンドスキル:** Claude Codeでコマンドを入力すると対話型ワークフローが始まります:
+スラッシュコマンドのスキルは対話形式です。Claude Codeでコマンドを入力すると始まります。
 
-- `/markuplint-setup` — 「Markuplintを導入して」
-- `/markuplint-setup "src/**/*.tsx"` — ターゲットglobを指定してセットアップ
-- `/markuplint-configure` — 「Markuplintのルールを変更したい」
-- `/markuplint-configure src/components/Header.tsx:15` — 特定のファイルと行のルールを調整
+- `/markuplint-setup`: プロジェクトにMarkuplintを導入
+- `/markuplint-setup "src/**/*.tsx"`: 対象のglobを指定して導入
+- `/markuplint-configure`: Markuplintのルールを変更
+- `/markuplint-configure src/components/Header.tsx:15`: 特定のファイルと行のルールを調整
 
 ## 次のステップ
 
-- **[はじめる](/docs/guides)** — VS Code拡張をインストールしてリントを開始する
-- **[HTML以外で使う](/docs/guides/beyond-html)** — フレームワーク用のパーサーを設定する
-- **[設定](/docs/configuration)** — 利用可能なすべての設定オプションについて
+- [はじめる](/docs/guides): VS Code拡張をインストールしてリントを始める
+- [HTML以外で使う](/docs/guides/beyond-html): フレームワーク用のパーサーを設定する
+- [設定](/docs/configuration): 使用できるすべての設定オプション

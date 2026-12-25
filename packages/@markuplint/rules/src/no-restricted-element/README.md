@@ -1,15 +1,15 @@
 ---
 id: no-restricted-element
-description: Warns if specified elements appear on a document or an element.
+description: Warns if specified elements appear in a document or an element.
 ---
 
 # `no-restricted-element`
 
-Warns if specified elements appear on a document or an element. Use the selector to specify.
+Warns if specified elements appear in a document or an element. Specify them with selectors.
 
-This is a generic rule for searching the disallowed element.
+This is a generic rule for finding elements that you want to disallow.
 
-Use [`permitted-contents`](../permitted-contents) rule if you expect to check conformance according to HTML Standard.
+To check conformance to the HTML Standard, use the [`permitted-contents`](../permitted-contents) rule.
 
 ❌ Examples of **incorrect** code for this rule
 
@@ -31,9 +31,9 @@ Use [`permitted-contents`](../permitted-contents) rule if you expect to check co
 
 ---
 
-## Configuration Example
+## Configuration example
 
-If specified to `rules`, It searches the element from a document, including the content of a `template` element and a declarative shadow root. In React and Vue, the children of a `template` element without a directive are in the document anyway.
+If you specify it in `rules`, the rule searches the whole document, including the content of `template` elements and declarative shadow roots. In React and Vue, the children of a `template` element without a directive are already part of the document.
 
 ```json class=config
 {
@@ -43,9 +43,9 @@ If specified to `rules`, It searches the element from a document, including the 
 }
 ```
 
-If specified to `nodeRules` or `childNodeRules`, It searches the element from child elements of the target element, including the content of a `template` element and a declarative shadow root under it.
+If you specify it in `nodeRules` or `childNodeRules`, the rule searches the child elements of the target element, including the content of `template` elements and declarative shadow roots under it.
 
-An element is reported once for each selector. When more than one setting disallows it, the severity and the reason are those of the innermost element that has such a setting. `false` for the element that is found (`{ "selector": "small.legal", "rules": { "no-restricted-element": false } }`) stops the report on it.
+An element is reported once for each selector. When more than one setting disallows it, the severity and the reason come from the innermost element that has such a setting. To stop the report on a specific element, set the rule to `false` for that element (`{ "selector": "small.legal", "rules": { "no-restricted-element": false } }`).
 
 ```json class=config
 {
@@ -60,7 +60,7 @@ An element is reported once for each selector. When more than one setting disall
 }
 ```
 
-The reported message embeds the raw selector by default (e.g. `The "small" element is disallowed`). Set [`reason`](/docs/configuration/properties#rules) to append a human-readable explanation, or add `reasonOnly: true` to replace the message with `reason` entirely instead of appending it:
+By default, the message contains the selector as you wrote it (e.g. `The "small" element is disallowed`). Set [`reason`](/docs/configuration/properties#rules) to append an explanation. Add `reasonOnly: true` to show only the `reason` as the message:
 
 ```json class=config
 {

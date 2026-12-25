@@ -4,19 +4,19 @@
 
 ### I am a beginner. Is it OK to use it?
 
-Absolutely. With VS Code, you can start immediately — just install [the extension](https://marketplace.visualstudio.com/items?itemName=markuplint.markuplint-vscode) and open an HTML file. No Node.js or command line knowledge is needed. You can also try it on the [Playground](https://playground.markuplint.dev) without installing anything.
+Absolutely. With VS Code, just install [the extension](https://marketplace.visualstudio.com/items?itemName=markuplint.markuplint-vscode) and open an HTML file. You don't need to know Node.js or the command line. You can also try it on the [Playground](https://playground.markuplint.dev) without installing anything.
 
 ### Can I use it with React?
 
-Of course. Markuplint supports React (JSX), Vue, Svelte, Astro, Alpine.js, HTMX, Pug, PHP, and more via official parser plugins. See [Beyond HTML](/docs/guides/beyond-html) for details, or the [React usecase](/docs/configuration/usecases/react-project) for a copy-paste-ready configuration.
+Of course. Markuplint supports React (JSX), Vue, Svelte, Astro, Alpine.js, HTMX, Pug, PHP, and more via official parser plugins. See [Beyond HTML](/docs/guides/beyond-html) for details, or the [React use case](/docs/configuration/usecases/react-project) for a configuration you can copy and paste.
 
-### Does it seem that Angular is not supported?
+### Is Angular not supported? {#does-it-seem-that-angular-is-not-supported}
 
 We do not have official support for Angular, but a volunteer has created [`markuplint-angular-parser`](https://www.npmjs.com/package/markuplint-angular-parser). Please use this.
 
 ### Is VS Code the only editor that is supported?
 
-The officially supported editor is **VS Code**, but VS Code-based editors such as **Cursor**, **Windsurf**, and **VSCodium** are also expected to work since they support VS Code extensions. For other editors, `@markuplint/language-server` runs Markuplint as a language server that any [LSP](https://microsoft.github.io/language-server-protocol/) client can use. See [Using with AI](/docs/guides/ai#language-server) for the setup of Claude Code and OpenCode, and [the package README](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/language-server) for Neovim. [The source code for the VS Code extension](https://github.com/markuplint/markuplint/tree/main/vscode) is also available to the public.
+The officially supported editor is VS Code, but VS Code-based editors such as Cursor, Windsurf, and VSCodium are also expected to work since they support VS Code extensions. For other editors, `@markuplint/language-server` runs Markuplint as a language server that any [LSP](https://microsoft.github.io/language-server-protocol/) client can use. See [Using with AI](/docs/guides/ai#language-server) for the setup of Claude Code and OpenCode, and [the package README](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/language-server) for Neovim. [The source code for the VS Code extension](https://github.com/markuplint/markuplint/tree/main/vscode) is also available to the public.
 
 ## I want to resolve a warning
 
@@ -32,11 +32,11 @@ For React and Vue, spec plugins prevent warnings on framework-specific attribute
 
 ### Warned by `no-unescaped-char` rule
 
-By default, [`no-unescaped-char`](/docs/rules/no-unescaped-char) only flags a literal `<` — the character that HTML requires escaped in ordinary text. With the [`strict`](/docs/rules/no-unescaped-char#setting-strict-option) option enabled, it also prompts you to escape `>`, `"`, and a bare `&`, which are technically valid unescaped and may cause false positives with some template engines. You can [disable the rule](/docs/guides/ignoring-code) for affected areas, or [report the situation as an Issue](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Bug&template=bug_repot.md&title=Fix).
+By default, [`no-unescaped-char`](/docs/rules/no-unescaped-char) only flags a literal `<`, which HTML requires you to escape in ordinary text. With the [`strict`](/docs/rules/no-unescaped-char#setting-strict-option) option enabled, it also flags `>`, `"`, and a bare `&`. These are technically valid unescaped, and flagging them may cause false positives with some template engines. In that case, you can [disable the rule](/docs/guides/ignoring-code) for affected areas, or [report the situation as an Issue](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Bug&template=bug_report.md&title=Fix).
 
 ### Warned by `require-accessible-name` rule
 
-You can provide [accessible names](https://w3c.github.io/accname/#dfn-accessible-name) using `aria-label`, but you _SHOULD NOT_ use it as your first solution. The [accessible name computation](https://w3c.github.io/accname/) is complex — the preferred source depends on the element:
+You can provide [accessible names](https://w3c.github.io/accname/#dfn-accessible-name) using `aria-label`, but you _SHOULD NOT_ use it as your first solution. The [accessible name computation](https://w3c.github.io/accname/) is complex, and the preferred source depends on the element:
 
 | Element    | Preferred name source | Using `aria-label`         |
 | ---------- | --------------------- | -------------------------- |
@@ -50,9 +50,9 @@ You can provide [accessible names](https://w3c.github.io/accname/#dfn-accessible
 
 ### I don't know how to fix the code that gave me the warning
 
-The immediate action is to **add elements and attributes that are required, and remove those that are unnecessary**. If this requires style changes, modify the style — there are no specification rules about how elements should be styled, but there are rules about which elements and attributes are valid.
+Basically, add the elements and attributes that Markuplint says are required, and remove the ones it says are not allowed. If that affects the styling, fix the styles. HTML has rules about elements and attributes, but no rules about which element you style. Following the rules has many benefits, such as accessibility and compatibility.
 
-**Knowledge of HTML is essential** for making informed fix decisions. We recommend learning by studying the elements and attributes that triggered warnings. The [HTML Standard](https://html.spec.whatwg.org/multipage/) is the authoritative source, but [MDN's HTML guide](https://developer.mozilla.org/en-US/docs/Learn/HTML) is a good starting point.
+You need to know HTML to decide how to fix the code. We recommend looking up the elements and attributes you were warned about, a few at a time. The [HTML Standard](https://html.spec.whatwg.org/multipage/) is the authoritative source, but [MDN's HTML guide](https://developer.mozilla.org/en-US/docs/Learn/HTML) is a good starting point.
 
 ### It's not incorrect, but I get a warning
 
@@ -66,23 +66,23 @@ If the issue is related to unsupported syntax, please disable the rule partially
 
 ### Does Markuplint work as an accessibility checker?
 
-Markuplint checks accessibility issues that can be found **statically in the code**:
+Markuplint checks accessibility issues that can be found statically in the code:
 
 - Whether HTML, SVG, and WAI-ARIA comply with specifications
 - Missing accessible names, incorrect ARIA roles, improper landmark structure
 - Project-specific rules you configure
 
-Accessibility also involves information architecture, visual design, and content strategy — areas beyond what static code analysis can cover. But Markuplint takes on the code-related aspects, freeing you to focus on the rest.
+Accessibility also involves information architecture, visual design, and content strategy, which static code analysis can't check. We hope that leaving the code to Markuplint gives you more time for the rest.
 
 ### What makes it different from HTMLHint and eslint-plugin-jsx-a11y?
 
-Key differences:
+The main differences:
 
-- **Structure validation** — Markuplint checks parent-child relationships of elements (content models)
-- **Powerful selectors** — Fine-grained rule control using CSS Selectors, extended pseudo-classes, and regex
-- **Broad syntax support** — 17+ syntaxes beyond HTML and JSX
+- Markuplint checks the parent-child relationships of elements (content models).
+- You can choose which elements a rule applies to with CSS selectors, extended pseudo-classes, and regular expressions.
+- Markuplint supports more than 17 syntaxes besides HTML and JSX.
 
-[**HTMLHint**](https://htmlhint.com/) and [**eslint-plugin-jsx-a11y**](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) each have unique capabilities too. They can all be used together.
+[HTMLHint](https://htmlhint.com/) and [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) also have features of their own. You can use all of them together.
 
 ### Is JSON output supported?
 
@@ -94,7 +94,7 @@ markuplint "**/*.html" --format JSON
 
 ### Can it be used for E2E testing?
 
-Yes. While Markuplint is primarily designed for component-level checking, it can also lint rendered HTML. Since Markuplint uses its own **HTML parser** (not a browser's), HTML must be passed as a string. For E2E testing, you can pass either the server-returned HTML string or the browser's DOM tree (serialized to a string) to the [Markuplint API](/docs/api).
+Yes. Markuplint is designed mainly for checking components, but it can also lint rendered HTML. It uses its own HTML parser, not a browser's, so you need to pass the HTML as a string. Pass either the HTML string returned by the server or the browser's DOM tree serialized to a string to the [Markuplint API](/docs/api).
 
 ### The glob format does not work as expected in the CLI
 
@@ -104,30 +104,30 @@ Some shells expand glob patterns before passing them to the CLI. Always enclose 
 # ❌ Shell may expand this before Markuplint sees it
 markuplint **/*.html
 
-# ✅ Passed as a string to Markuplint for internal glob processing
+# ✅ Passed to Markuplint as a string and expanded there
 markuplint "**/*.html"
 ```
 
 ### The JSX parser cannot load its native code
 
-`@markuplint/jsx-parser` runs native code, which is in a package for each platform, such as `@markuplint/js-native-linux-x64-gnu`. The package manager installs the one for your platform as an optional dependency. The error says which packages were tried, and why each of them failed. Up to v5.11, the parser was written in JavaScript and had no such package.
+`@markuplint/jsx-parser` runs native code. Each platform has its own package for it, such as `@markuplint/js-native-linux-x64-gnu`, and the package manager installs the one for your platform as an optional dependency. The error lists the packages that were tried and why each one failed. Up to v5.11, the parser was written in JavaScript and had no such package.
 
-- **It is not installed.** Install the dependencies again on the machine that runs Markuplint, with the optional ones, that is, not with `npm install --omit=optional`. A `node_modules` that was made on another platform does not have it, for example one that is copied into a container or restored from a CI cache. A Debian image and an Alpine image are two platforms here, as their C libraries differ. If it is still not there, your `package-lock.json` can be one that npm before 11.3.0 wrote on another platform ([npm/cli#4828](https://github.com/npm/cli/issues/4828)): remove `package-lock.json` and `node_modules`, and install again with a newer npm.
-- **You install on one platform and run on another.** Tell the package manager which one: `npm install --os=linux --cpu=x64 --libc=musl`, or `supportedArchitectures` in the settings of [pnpm](https://pnpm.io/settings#supportedarchitectures) and [Yarn](https://yarnpkg.com/configuration/yarnrc#supportedArchitectures).
-- **Your platform has none.** There is native code for macOS, Windows and Linux on x64 and arm64. On Linux it needs glibc 2.28 or later, or musl. Anywhere else, install the WebAssembly build, with the version number that the error says (that of `@markuplint/js-native`):
+- If the package is not installed: reinstall the dependencies on the machine that runs Markuplint, including the optional ones (don't use `npm install --omit=optional`). A `node_modules` created on another platform doesn't contain the package. This happens when you copy it into a container or restore it from a CI cache. Debian and Alpine images also count as different platforms, because their C libraries differ. If the package is still missing, your `package-lock.json` may have been written on another platform by npm earlier than 11.3.0 ([npm/cli#4828](https://github.com/npm/cli/issues/4828)). Remove `package-lock.json` and `node_modules`, and install again with a newer npm.
+- If you install on one platform and run on another: tell the package manager which platform you run on. Use `npm install --os=linux --cpu=x64 --libc=musl`, or the `supportedArchitectures` setting of [pnpm](https://pnpm.io/settings#supportedarchitectures) and [Yarn](https://yarnpkg.com/configuration/yarnrc#supportedArchitectures).
+- If your platform is not supported: native code is available for macOS, Windows and Linux on x64 and arm64. Linux also needs glibc 2.28 or later, or musl. On any other platform, install the WebAssembly build. Use the version shown in the error (the version of `@markuplint/js-native`):
 
   ```shell npm2yarn
   npm install -D @markuplint/js-native-wasm32@<version>
   ```
 
-  It gives the same results, and it is slower. Code that is nested hundreds of levels deep is a `parse-error` with either of them, and this one reaches its limit earlier. Update it whenever you update `@markuplint/jsx-parser`: it is not loaded when its version is not that of `@markuplint/js-native`.
+  The results are the same, but it is slower. Code nested hundreds of levels deep is a `parse-error` with both builds, and the WebAssembly build reaches its limit at a shallower depth. When you update `@markuplint/jsx-parser`, update this package to the version of `@markuplint/js-native` too. It is not loaded if the versions differ.
 
-- **You use Deno.** Allow it to load native code with `--allow-ffi`. It also needs a local `node_modules` directory (`"nodeModulesDir": "auto"` in `deno.json`), as [Deno supports native code](https://docs.deno.com/runtime/fundamentals/node/) only there.
-- **You use WebContainer**, such as StackBlitz. It cannot load native code, so the WebAssembly build is downloaded with pnpm at the first run. If that fails, install `@markuplint/js-native-wasm32` in the project as above.
-- **Your editor still shows the error after the installation.** The language server keeps what it found until it is started again: in VS Code, run **Markuplint: Restart Language Server**.
+- If you use Deno: allow it to load native code with `--allow-ffi`. You also need a local `node_modules` directory (`"nodeModulesDir": "auto"` in `deno.json`), because [Deno supports native code](https://docs.deno.com/runtime/fundamentals/node/) only there.
+- If you use WebContainer (e.g., StackBlitz): it cannot load native code, so the WebAssembly build is downloaded with pnpm on the first run. If the download fails, install `@markuplint/js-native-wasm32` in the project as described above.
+- If your editor still shows the error after the installation: the language server keeps using the previous result until it restarts. In VS Code, run the command "Markuplint: Restart Language Server".
 
 ## I found a bug
 
-Thank you for using Markuplint. First, you can **immediately [disable the rule](/docs/guides/ignoring-code#disable-by-selector)** that's causing the issue. If the problem only affects certain elements, disable the rule partially using selectors so the rest of your code stays protected.
+Thank you for using Markuplint. First, you can [disable the rule](/docs/guides/ignoring-code#disable-by-selector) that's causing the issue right away. If the problem only affects certain elements, use a selector to disable the rule just for them. The rest of your code is still checked.
 
-Then please [create an issue](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Bug&template=bug_repot.md&title=Fix) to let us know. You can also reach out on [X (Twitter)](https://x.com/markuplint) — we actively monitor mentions of "Markuplint".
+Then please [create an issue](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Bug&template=bug_report.md&title=Fix) to let us know. You can also reach out on [X (Twitter)](https://x.com/markuplint). We also look for posts that mention "Markuplint".

@@ -5,7 +5,12 @@ title: 'parse-error'
 
 # `parse-error`
 
-Not a rule rename. The built-in `parse-error` channel in v4 reported **fatal** `ParserError`s only. v5 can also surface non-fatal HTML LS tokenizer / tree-construction errors (parse5 `onParseError`), and the errors that a framework parser reports for markup its compiler does not accept. **Off by default.**
+`parse-error` is not a rule, and it was not renamed. In v4 it reported only fatal `ParserError`s. v5 can also report two kinds of non-fatal errors:
+
+- the tokenizer and tree-construction errors of HTML LS (parse5 `onParseError`)
+- the errors that a framework parser reports for markup its compiler does not accept
+
+They are off by default. To turn them on:
 
 ```json
 {
@@ -15,7 +20,7 @@ Not a rule rename. The built-in `parse-error` channel in v4 reported **fatal** `
 }
 ```
 
-Or per code (`MLASTParseErrorCode` from `@markuplint/ml-ast`):
+You can also set the severity for each code (`MLASTParseErrorCode` from `@markuplint/ml-ast`):
 
 ```json
 {
@@ -28,12 +33,12 @@ Or per code (`MLASTParseErrorCode` from `@markuplint/ml-ast`):
 }
 ```
 
-Unlisted codes stay off. Existing configs that omit `severity.parseError` keep v4 silence for non-fatal events.
+Codes that you don't list stay off. If your config has no `severity.parseError`, non-fatal errors are not reported, as in v4.
 
-A framework parser can report a code of its own, which is not parse5's:
+Framework parsers can also report their own codes, which parse5 does not have:
 
 | Code                          | Parser                   | Meaning                                                                                                                                                                           |
 | ----------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `vue-ignored-side-effect-tag` | `@markuplint/vue-parser` | A `<style>` or a `<script>` in the template. Vue removes it ("Tags with side effect (`<script>` and `<style>`) are ignored in client component templates."), so no rule checks it |
 
-`parserOptions.documentMode`: `'auto'` (default), `'document'`, or `'fragment'` — overrides document-vs-fragment detection (for example SSR partials starting with `<head>`, or a full page without a doctype when opting into `missing-doctype`).
+By default (`'auto'`), Markuplint detects whether a file is a whole document or a fragment. To override the detection, set `parserOptions.documentMode` to `'document'` or `'fragment'`. You need this, for example, for an SSR partial that starts with `<head>`, or for a full page without a doctype when you enable `missing-doctype`.

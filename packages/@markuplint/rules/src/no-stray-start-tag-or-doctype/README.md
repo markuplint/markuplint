@@ -1,19 +1,19 @@
 ---
 id: no-stray-start-tag-or-doctype
-description: Disallow a start tag or a doctype that the HTML parser ignores where it is written.
+description: Disallow a start tag or a doctype that the HTML parser ignores because of its position.
 ---
 
 # `no-stray-start-tag-or-doctype`
 
-The HTML parser ignores some tags because of where they are written. Such a tag makes no element: neither the element nor its attributes are in the document, although the source looks as if they were. Each of them is a [parse error](https://html.spec.whatwg.org/multipage/parsing.html#parse-errors).
+The HTML parser ignores some tags because of where they are written. An ignored tag creates no element. Neither the element nor its attributes are in the document, although they appear in the source. Each of these is a [parse error](https://html.spec.whatwg.org/multipage/parsing.html#parse-errors).
 
 This rule reports:
 
-- A start tag that is not allowed where it is, per [the "in body" insertion mode](https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody) and the ones for tables: `<td>`, `<tr>`, `<caption>` and the other parts of a table outside a `table`, a `form` in a `form`, a `head` or a `frameset` in the `body`. Of a second `<html>`, only the attributes that the first one lacks are kept.
+- A start tag that is not allowed in its position, per [the "in body" insertion mode](https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody) and the insertion modes for tables. Examples are `<td>`, `<tr>`, `<caption>` and the other parts of a table outside a `table`, a `form` in a `form`, and a `head` or a `frameset` in the `body`. The parser keeps only those attributes of a second `<html>` that the first one lacks.
 - A doctype that is not at the start of the document.
-- A start tag that has no `>` until the end of the file, often because a quotation mark of an attribute is not closed ([`eof-in-tag`](https://html.spec.whatwg.org/multipage/parsing.html#parse-error-eof-in-tag)). Everything after it is lost.
+- A start tag that has no `>` before the end of the file, often because the closing quotation mark of an attribute is missing ([`eof-in-tag`](https://html.spec.whatwg.org/multipage/parsing.html#parse-error-eof-in-tag)). Everything after it is lost.
 
-A second `<body>` is reported by [`no-stray-head-or-body-tag`](/docs/rules/no-stray-head-or-body-tag), and an end tag that closes nothing by [`no-orphaned-end-tag`](/docs/rules/no-orphaned-end-tag).
+[`no-stray-head-or-body-tag`](/docs/rules/no-stray-head-or-body-tag) reports a second `<body>`, and [`no-orphaned-end-tag`](/docs/rules/no-orphaned-end-tag) reports an end tag that closes nothing.
 
 ❌ Examples of **incorrect** code for this rule
 
@@ -58,14 +58,14 @@ A second `<body>` is reported by [`no-stray-head-or-body-tag`](/docs/rules/no-st
 
 ### Fragments
 
-A file that is not a whole document may be placed anywhere. So a part of a table at the top level of such a file (a file that starts with `<tr>`) is not reported, nor is `<frame>` or `<frameset>` there.
+A file that is not a whole document may be inserted anywhere. The rule therefore doesn't report a part of a table at the top level of such a file (a file that starts with `<tr>`), or a `<frame>` or `<frameset>` there.
 
 ### Template languages
 
-A template language decides what is rendered, which the source does not tell. So a tag is not reported, nor is its end tag by `no-orphaned-end-tag`, when one of these is there:
+In a template language, what is rendered can't always be determined from the source. The rule doesn't report a tag, and `no-orphaned-end-tag` doesn't report its end tag, in either of these cases:
 
-- A block of the template language before the tag in the same parent. For a `form` in a `form`, it may be anywhere between the two. A comment, and the tags of a condition or a loop that Markuplint [reads](/docs/guides/beyond-html#branches), do not count.
-- An element whose name HTML does not have (`<cfset>`), other than a custom element, before the tag in the same parent, or around the tag. It may be a tag of a template language.
+- A template language block comes before the tag in the same parent. For a `form` in a `form`, it may be anywhere between the two. Comments don't count, and neither do the tags of a condition or a loop that Markuplint [recognizes](/docs/guides/beyond-html#branches).
+- An element whose name doesn't exist in HTML (`<cfset>`) comes before the tag in the same parent, or contains the tag. It may be a tag of a template language. Custom elements don't count.
 
 <!-- prettier-ignore -->
 ```php
@@ -76,7 +76,7 @@ A template language decides what is rendered, which the source does not tell. So
 </div>
 ```
 
-[The branches of a condition](/docs/guides/beyond-html#branches) are read one at a time, so a tag is not a stray one because of a tag in another branch:
+[The branches of a condition](/docs/guides/beyond-html#branches) are checked one at a time, so a tag in one branch doesn't make a tag in another branch a stray one:
 
 <!-- prettier-ignore -->
 ```php
@@ -88,12 +88,12 @@ A template language decides what is rendered, which the source does not tell. So
   </form>
 ```
 
-A start tag that has no `>` is reported in any case.
+A start tag that has no `>` is always reported.
 
 ### Other syntaxes
 
-In a syntax that does not go by the HTML parser (Vue, Svelte, Pug, JSX, …), such a tag is an element, which [`permitted-contents`](/docs/rules/permitted-contents) reports.
+In a syntax that doesn't follow the HTML parser (Vue, Svelte, Pug, JSX, …), such a tag creates an element, and [`permitted-contents`](/docs/rules/permitted-contents) reports it.
 
 ### Front matter
 
-Without [`parserOptions.ignoreFrontMatter`](/docs/configuration/properties#ignorefrontmatter), a front matter is a text of the document, so the doctype, `<html>` and `<head>` after it are reported. Set the option for such files.
+Without [`parserOptions.ignoreFrontMatter`](/docs/configuration/properties#ignorefrontmatter), front matter is treated as text in the document, so the doctype, `<html>` and `<head>` after it are reported. Set the option for files that have front matter.

@@ -23,7 +23,7 @@
 					"type": "string",
 					"minLength": 1,
 					"description": "Attribute name to use as sort key when order is 'alphabetical'",
-					"description:ja": "order が 'alphabetical' の場合にソートキーとして使う属性名"
+					"description:ja": "orderが'alphabetical'の場合に、並べ替えのキーにする属性名"
 				}
 			}
 		},
@@ -42,7 +42,7 @@
 				]
 			},
 			"description": "An array of CSS selectors or order entries that define the expected order of elements within <head>",
-			"description:ja": "<head>内の要素の期待される順序を定義するCSSセレクタまたは順序エントリの配列"
+			"description:ja": "<head>内の要素の期待される順序を、CSSセレクタまたは順序エントリの配列で指定します"
 		}
 	},
 	"oneOf": [

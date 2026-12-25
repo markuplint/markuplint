@@ -3,7 +3,7 @@
 [![npm version](https://badge.fury.io/js/%40markuplint%2Fhtmx-spec.svg)](https://www.npmjs.com/package/@markuplint/htmx-spec)
 
 Use **markuplint** with [**htmx**](https://htmx.org/).
-Add htmx specific attributes to the schema.
+It adds the htmx attributes to the schema.
 
 ## Install
 
@@ -15,7 +15,7 @@ $ yarn add -D @markuplint/htmx-spec
 
 ## Usage
 
-Add `specs` option to your [configuration](https://markuplint.dev/configuration/#properties/specs).
+Add the `specs` option to your [configuration](https://markuplint.dev/configuration/#properties/specs).
 
 ```json
 {

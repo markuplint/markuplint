@@ -3,8 +3,8 @@
 	"definitions": {
 		"value": {
 			"type": "boolean",
-			"description": "Enforce HTML LS inequalities for the progress element (value ≤ max; value ≤ 1 when max is absent).",
-			"description:ja": "progress要素の属性値について HTML LS 仕様で定められた不等式関係を検証します（value ≤ max、max省略時は value ≤ 1）。"
+			"description": "Check that the value of a progress element does not exceed its maximum (value ≤ max; value ≤ 1 when max is absent).",
+			"description:ja": "progress要素のvalueが最大値を超えていないかを検証します（value ≤ max、max省略時はvalue ≤ 1）。"
 		}
 	},
 	"oneOf": [

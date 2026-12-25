@@ -3,7 +3,7 @@
 		/**
 		 * Must not duplicate **ID**
 		 *
-		 * Be able to avoid problems in assistive technologies from the viewpoint of machine readability.
+		 * A duplicated ID can cause problems in assistive technologies.
 		 *
 		 * @see https://www.w3.org/WAI/WCAG21/Techniques/html/H93.html
 		 */
@@ -44,9 +44,8 @@
 		/**
 		 * Use **landmark**
 		 *
-		 * Split from the former `landmark-roles` rule (#3989); this group keeps its name and
-		 * wraps only this one rule. The duplicated-landmark-labeling half lives in the new
-		 * `a11y/require-landmark-label` sibling group below.
+		 * It was part of the former `landmark-roles` rule. `a11y/require-landmark-label` checks
+		 * the labels of duplicated landmarks.
 		 *
 		 * @see https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/
 		 */
@@ -60,7 +59,7 @@
 		/**
 		 * Require a unique label for duplicated landmarks
 		 *
-		 * Split from the former `landmark-roles` rule (#3989).
+		 * It was part of the former `landmark-roles` rule.
 		 *
 		 * @see https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/
 		 */
@@ -105,7 +104,7 @@
 		},
 
 		/**
-		 * No refer to no existent **ID**
+		 * No references to a non-existent **ID**
 		 */
 		"a11y/no-refer-to-non-existent-id": {
 			"specConformance": "normative",
@@ -117,11 +116,8 @@
 		/**
 		 * No broken fragment link
 		 *
-		 * Split from the former `no-refer-to-non-existent-id` rule (#3989). Because
-		 * `no-refer-to-non-existent-id` itself isn't renamed or deprecated, it gets no
-		 * `rule-aliases.ts` entry — a hand-written config that enables only
-		 * `no-refer-to-non-existent-id` keeps working unchanged but silently loses fragment link
-		 * coverage. This group is how a11y-preset users keep it.
+		 * It was part of `no-refer-to-non-existent-id`, which no longer checks fragment links. A
+		 * configuration that enables only `no-refer-to-non-existent-id` gets no warning about this.
 		 */
 		"a11y/no-broken-fragment-link": {
 			"specConformance": "non-normative",
@@ -163,10 +159,9 @@
 		/**
 		 * Require `<h1>`
 		 *
-		 * Split from the former `required-h1` rule (#3989); this group keeps its name and wraps
-		 * only this one rule. The duplicate-`<h1>` half lives in the new `a11y/no-duplicate-h1`
-		 * sibling group below. Satisfaction is a level-1 heading (HTML computed level, accessibility
-		 * level, while the computed role is still heading), not the `h1` tag alone.
+		 * It was part of the former `required-h1` rule. `a11y/no-duplicate-h1` checks for duplicates.
+		 * Any level-1 heading is accepted, not only an `h1` tag: the level is the one that HTML
+		 * computes or the one exposed to accessibility APIs, and the computed role must be `heading`.
 		 */
 		"a11y/required-h1": {
 			"specConformance": "non-normative",
@@ -178,7 +173,7 @@
 		/**
 		 * No duplicate `<h1>`
 		 *
-		 * Duplicate means more than one level-1 heading in a tree (same contract as `require-h1`).
+		 * Reports more than one level-1 heading in a tree. Level-1 headings are the same as in `require-h1`.
 		 */
 		"a11y/no-duplicate-h1": {
 			"specConformance": "non-normative",
@@ -202,11 +197,10 @@
 		/**
 		 * Align row and column
 		 *
-		 * Split from the former `table-row-column-alignment` rule (#3989). This group keeps its
-		 * name for anyone overriding it directly; the three table-model-error checks that split
-		 * out alongside it (`no-table-cell-overlap`, `no-table-span-overflow`,
-		 * `no-empty-table-track`) live in their own sibling groups below since their default
-		 * severity, `error`, differs from this group's `warning`.
+		 * It was part of the former `table-row-column-alignment` rule. The other parts,
+		 * `no-table-cell-overlap`, `no-table-span-overflow` and `no-empty-table-track`, have groups
+		 * of their own because their default severity is `error`. The severity of this group is
+		 * `warning`.
 		 */
 		"a11y/table-row-column-alignment": {
 			"specConformance": "non-normative",
@@ -421,7 +415,7 @@
 		},
 		{
 			/**
-			 * No merge cells
+			 * No merged cells
 			 */
 			"name": "a11y/no-merge-cells",
 			"specConformance": "non-normative",
@@ -436,10 +430,9 @@
 		},
 		{
 			/**
-			 * `<summary>` must not contain interactive contents
+			 * `<summary>` must not contain interactive content
 			 *
-			 * There is a case where an assistive technology can't access contents,
-			 * or contents don't propagate a mouse event to `<summary>`.
+			 * Assistive technologies may not reach the content, and the content may not pass mouse events on to `<summary>`.
 			 *
 			 * @see https://github.com/whatwg/html/issues/2272#issuecomment-1242415594
 			 */
@@ -454,7 +447,7 @@
 			/**
 			 * Disallow `autofocus` attr outside dialog scope
 			 *
-			 * Don't take away focus by force. The `dialog` element
+			 * Do not move the focus against the user's will. The `dialog` element
 			 * and its descendants are excepted.
 			 *
 			 * @see https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/autofocus#accessibility_considerations
@@ -501,9 +494,7 @@
 			/**
 			 * Disallow `user-scalable=no` in viewport meta
 			 *
-			 * Usage of `user-scalable=no` can cause accessibility issues
-			 * to users with visual impairments such as low vision.
-			 * WCAG requires a minimum of 2× scaling.
+			 * `user-scalable=no` can prevent people with low vision from zooming in. WCAG requires at least 2× scaling.
 			 *
 			 * @see https://developer.mozilla.org/en-US/docs/Web/HTML/Viewport_meta_tag
 			 * @see https://dequeuniversity.com/rules/axe/4.4/meta-viewport

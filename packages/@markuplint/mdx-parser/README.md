@@ -4,7 +4,7 @@
 
 Use **markuplint** with [**MDX**](https://mdxjs.com/) files.
 
-Parses JSX elements, expressions, and imports alongside standard Markdown content. Markdown constructs are converted to their corresponding HTML elements so that markuplint rules can analyze them. Supports [GFM](https://github.github.com/gfm/) (tables, strikethrough, autolinks) and YAML frontmatter.
+It parses JSX elements, expressions, and imports/exports along with the Markdown content. Markdown is converted to the corresponding HTML elements, which the rules of markuplint then check. It supports [GFM](https://github.github.com/gfm/) (tables, strikethrough, autolinks) and YAML frontmatter.
 
 ## Install
 
@@ -16,7 +16,7 @@ $ yarn add -D @markuplint/mdx-parser
 
 ## Usage
 
-Add `parser` and `specs` options to your [configuration](https://markuplint.dev/configuration/#properties/parser).
+Add the `parser` and `specs` options to your [configuration](https://markuplint.dev/configuration/#properties/parser).
 
 ```json
 {
@@ -29,17 +29,17 @@ Add `parser` and `specs` options to your [configuration](https://markuplint.dev/
 }
 ```
 
-If your React outputs every element where it is written, see [`@markuplint/react-spec`](https://www.npmjs.com/package/@markuplint/react-spec) for the spec to specify instead.
+If your version of React renders every element where it is written, see [`@markuplint/react-spec`](https://www.npmjs.com/package/@markuplint/react-spec) for the spec to specify instead.
 
 ## Features
 
-- **JSX elements**: Both self-closing (`<Badge />`) and container (`<Card>...</Card>`) components
-- **IDL attribute conversion**: When paired with `@markuplint/react-spec`, React-style attributes (e.g., `className`, `htmlFor`) are mapped to their HTML equivalents
-- **Expressions**: `{variable}` and `{condition ? a : b}` are treated as dynamic values
-- **ESM imports/exports**: `import` and `export` statements are recognized as blocks
-- **Markdown inside JSX**: Markdown content within JSX containers is recursively parsed
+- JSX elements: both self-closing (`<Badge />`) and container (`<Card>...</Card>`) components
+- IDL attribute conversion: with `@markuplint/react-spec`, React-style attributes (e.g., `className`, `htmlFor`) are converted to the corresponding HTML attributes
+- Expressions: `{variable}` and `{condition ? a : b}` are treated as dynamic values
+- ESM imports/exports: `import` and `export` statements are recognized as blocks
+- Markdown inside JSX: Markdown in a JSX container is parsed recursively
 
-## Known Limitations
+## Known limitations
 
-- **MDX v2/v3 only**: MDX v1 syntax is not supported.
-- **Synthesized attribute positions**: Attributes derived from Markdown syntax (e.g., `href` from `[text](url)`) share the source position of the enclosing Markdown construct rather than pointing to the exact character range of the attribute value.
+- Only MDX v2 and v3 are supported, not the MDX v1 syntax.
+- Attributes generated from Markdown syntax (e.g., `href` from `[text](url)`) have the source position of the whole Markdown construct, not of the attribute value.

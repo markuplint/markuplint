@@ -330,16 +330,10 @@ impl<'s> ScopeResolver<'s> {
         self.scoping().get_reference(ident.reference_id.get()?).symbol_id()
     }
 
-    /// Resolve a binding identifier to its symbol, but only when this
-    /// identifier is the symbol's original declaration site. Redeclarations
-    /// (`function x() {} function x() {}`) return `None`, so callers fall back
-    /// to name-based resolution — matching the old position-map behavior where
-    /// only the first declaration's position was mapped.
+    /// Resolve a binding identifier to its symbol. Unlike upstream, also for a redeclaration (`var x; var x;`), which has
+    /// the symbol of the first one.
     pub fn resolve_binding_identifier(&self, ident: &BindingIdentifier) -> Option<SymbolId> {
-        let symbol_id = ident.symbol_id.get()?;
-        self.declaration_ident(symbol_id)
-            .is_some_and(|decl| std::ptr::eq(decl, ident))
-            .then_some(symbol_id)
+        ident.symbol_id.get()
     }
 
     /// All symbols in the program, in symbol-table order.
@@ -378,9 +372,52 @@ impl<'s> ScopeResolver<'s> {
         }
     }
 
+    /// Whether a variable keeps its first value: a constant, or the name that a function or class expression has inside.
+    /// Not upstream's.
+    pub fn is_constant(&self, symbol_id: SymbolId) -> bool {
+        self.scoping().symbol_flags(symbol_id).is_const_variable()
+            || matches!(
+                self.decl_kind(symbol_id),
+                DeclKind::FunctionExpression | DeclKind::ClassExpression
+            )
+    }
+
+    /// Whether a write to `arguments` in a scope is one to the parameters: when the function that they are of is in sloppy
+    /// mode, and its parameters are nothing but names (ECMA-262, FunctionDeclarationInstantiation). An arrow function has
+    /// none of its own. Not upstream's.
+    pub fn has_mapped_arguments(&self, scope_id: ScopeId) -> bool {
+        let scoping = self.scoping();
+        let node_of = |scope_id| self.nodes.kind(scoping.get_node_id(scope_id));
+        let function = self.ancestors(scope_id).find_map(|scope_id| match node_of(scope_id) {
+            AstKind::Function(function) => Some((scope_id, &function.params)),
+            _ => None,
+        });
+        function.is_some_and(|(scope_id, params)| {
+            !scoping.scope_flags(scope_id).is_strict_mode()
+                && params.rest.is_none()
+                && !params.items.is_empty()
+                && params.items.iter().all(|param| {
+                    param.initializer.is_none() && param.pattern.is_binding_identifier()
+                })
+        })
+    }
+
     /// Ambient bindings describe external values, not runtime local declarations.
     pub fn is_ambient_binding(&self, symbol_id: SymbolId) -> bool {
         self.scoping().symbol_flags(symbol_id).is_ambient()
+    }
+
+    /// The declaration that a symbol has its value from. Not upstream's, which takes the first one: a type and a value with
+    /// one name are one symbol, whichever comes first (`function f<T>(T: T) {}`).
+    fn value_declaration(&self, symbol_id: SymbolId) -> NodeId {
+        self.scoping()
+            .symbol_redeclarations(symbol_id)
+            .iter()
+            .find(|redeclaration| redeclaration.flags.is_value())
+            .map_or_else(
+                || self.scoping().symbol_declaration(symbol_id),
+                |redeclaration| redeclaration.declaration,
+            )
     }
 
     /// Map the symbol's flags and declaration node to a Babel-style binding kind.
@@ -393,7 +430,7 @@ impl<'s> ScopeResolver<'s> {
         // Check the declaration node first — FormalParameter and CatchParameter
         // need to be detected before the FunctionScopedVariable flag check, because
         // OXC marks function parameters and catch parameters with FunctionScopedVariable.
-        let decl_node = self.nodes.get_node(self.scoping.symbol_declaration(symbol_id));
+        let decl_node = self.nodes.get_node(self.value_declaration(symbol_id));
         match decl_node.kind() {
             AstKind::FormalParameter(_) => return BindingKind::Param,
             AstKind::FormalParameterRest(_) => return BindingKind::Param,
@@ -455,7 +492,7 @@ impl<'s> ScopeResolver<'s> {
 
     /// The kind of the symbol's declaration AST node.
     pub fn decl_kind(&self, symbol_id: SymbolId) -> DeclKind {
-        match self.nodes.get_node(self.scoping.symbol_declaration(symbol_id)).kind() {
+        match self.nodes.get_node(self.value_declaration(symbol_id)).kind() {
             AstKind::BindingIdentifier(_) => DeclKind::BindingIdentifier,
             AstKind::VariableDeclarator(_) => DeclKind::VariableDeclarator,
             AstKind::Function(f) => {
@@ -490,7 +527,7 @@ impl<'s> ScopeResolver<'s> {
     /// redeclared symbols). `None` for declaration kinds the old conversion
     /// did not map (e.g. interfaces).
     pub fn declaration_ident(&self, symbol_id: SymbolId) -> Option<&'s BindingIdentifier<'s>> {
-        let decl_node = self.nodes.get_node(self.scoping.symbol_declaration(symbol_id));
+        let decl_node = self.nodes.get_node(self.value_declaration(symbol_id));
         find_binding_identifier(decl_node.kind(), self.symbol_name(symbol_id))
     }
 
@@ -500,7 +537,7 @@ impl<'s> ScopeResolver<'s> {
         symbol_id: SymbolId,
         allocator: &'a Allocator,
     ) -> Option<ImportBindingData<'a>> {
-        let decl_node = self.nodes.get_node(self.scoping.symbol_declaration(symbol_id));
+        let decl_node = self.nodes.get_node(self.value_declaration(symbol_id));
         match decl_node.kind() {
             AstKind::ImportDefaultSpecifier(_) => {
                 let import_decl = self.find_import_declaration(decl_node.id())?;

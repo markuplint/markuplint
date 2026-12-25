@@ -1,15 +1,19 @@
 ---
 id: no-disallowed-attr
-description: Warn if an attribute is defined by the specification but not allowed in this context.
+description: Warns if an attribute is defined by the specification but not allowed in this context.
 ---
 
 # `no-disallowed-attr`
 
-Warn if an attribute is defined by the specification but not allowed in this context: the attribute is explicitly marked as not for use on this element (`noUse`), a conditional attribute's condition doesn't currently hold, or the `is` attribute is specified on an autonomous custom element.
+Warns if an attribute is defined by the specification but not allowed in this context:
 
-This rule according to [HTML Living Standard](https://html.spec.whatwg.org/). It has settings in [`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src).
+- The attribute is explicitly marked as not for use on this element (`noUse`).
+- The condition of a conditional attribute isn't met.
+- The `is` attribute is specified on an autonomous custom element.
 
-Whether the attribute name exists at all is [`no-unknown-attr`](/docs/rules/no-unknown-attr)'s concern; an invalid value on an otherwise-allowed attribute is [`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value)'s.
+This rule is based on the [HTML Living Standard](https://html.spec.whatwg.org/). The settings are in [`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src).
+
+[`no-unknown-attr`](/docs/rules/no-unknown-attr) checks whether the attribute name exists at all. [`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value) checks the value of an allowed attribute.
 
 ❌ Examples of **incorrect** code for this rule
 
@@ -25,7 +29,7 @@ Whether the attribute name exists at all is [`no-unknown-attr`](/docs/rules/no-u
 
 :::note
 
-This rule doesn't evaluate the element that has the **spread attribute** (`{...props}` of JSX, `v-bind="obj"` and `:[key]` of Vue, `&attributes` of Pug, a block of a template language in the place of an attribute such as `<?= $attrs ?>`) in some condition. For example, it disallows setting the `target` attribute on the `a` element when it doesn't have the `href` attribute, but Markuplint can't evaluate this when it doesn't know whether the spread attribute includes the `href` property.
+In some conditions, this rule doesn't evaluate an element that has a spread attribute (`{...props}` in JSX, `v-bind="obj"` and `:[key]` in Vue, `&attributes` in Pug, or a template language block in the place of an attribute, such as `<?= $attrs ?>`). For example, the rule disallows the `target` attribute on an `a` element without the `href` attribute, but it can't check this when it is unknown whether the spread attribute includes `href`.
 
 ```jsx
 const Component = (props) => {
@@ -39,12 +43,12 @@ const Component = (props) => {
 
 ## Details
 
-Attribute names are compared as the DOM compares them, which depends on the syntax and on the element: `TABINDEX` is `tabindex` in the HTML syntax, and `IS` on an autonomous custom element is the `is` attribute. See [Attribute name case](/docs/rules/no-unknown-attr#attribute-name-case) for the details. The names and prefixes in the options (`allowAttrs`, `ignoreAttrNamePrefix`) are compared the same way.
+Attribute names are compared in the same way as the DOM compares them, which depends on the syntax and the element. In the HTML syntax, `TABINDEX` is the same as `tabindex`, and `IS` on an autonomous custom element is the `is` attribute. See [Attribute name case](/docs/rules/no-unknown-attr#attribute-name-case) for details. The names and prefixes in the options (`allowAttrs`, `ignoreAttrNamePrefix`) are compared in the same way.
 
 ### Setting `allowAttrs` option {#setting-allow-attrs-option}
 
-Shares its shape with [`no-unknown-attr`](/docs/rules/no-unknown-attr#setting-allow-attrs-option)'s option of the same name — see that rule for the full description. Set the same `allowAttrs` on both rules so the two stay in sync.
+This option has the same format as the option of the same name in [`no-unknown-attr`](/docs/rules/no-unknown-attr#setting-allow-attrs-option). See that rule for the full description. Set the same `allowAttrs` on both rules.
 
 ### Setting `ignoreAttrNamePrefix` option
 
-Shares its shape with [`no-unknown-attr`](/docs/rules/no-unknown-attr#setting-ignoreattrnameprefix-option)'s option of the same name.
+This option has the same format as the option of the same name in [`no-unknown-attr`](/docs/rules/no-unknown-attr#setting-ignoreattrnameprefix-option).

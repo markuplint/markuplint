@@ -5,13 +5,13 @@ description: Warns if the label element has no control.
 
 # `label-has-control`
 
-Warns if the label element has no control. This rule is used for finding unassociated labels that don't have original purposes.
+Warns if the label element has no control. Use this rule to find labels that aren't associated with a control and so don't serve their purpose.
 
 :::note
 
-An excess of descendant controls after the first is `label-no-multiple-controls`'s responsibility, not this rule's — that rule also accounts for the case where `for` references an external labelable element.
+Extra controls after the first one are checked by [`label-no-multiple-controls`](/docs/rules/label-no-multiple-controls), not by this rule. That rule also covers the case where `for` references an external labelable element.
 
-An element that one branch of a conditional block renders counts as a descendant of the label, the same as a direct child: any element is enough, not only a labelable control. The block itself is not an element. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+An element rendered by one branch of a conditional block counts as a descendant of the label, just like a direct child. Any element counts, not only a labelable control. The block itself isn't an element. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
 
 :::
 

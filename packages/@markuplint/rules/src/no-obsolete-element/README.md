@@ -5,11 +5,13 @@ description: Warns when there is an element the HTML Living Standard marks as a 
 
 # `no-obsolete-element`
 
-Warns when there is an element the [HTML Living Standard](https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features) marks as a non-conforming, obsolete feature — authors must not use it. The elements of SVG 1.1 that [SVG 2](https://w3c.github.io/svgwg/svg2-draft/changes.html) and [SVG Animations](https://w3c.github.io/svgwg/specs/animations/#ChangesSinceSVG11) removed (`tref`, `font-face`, `cursor`, `animateColor`, ...) are reported in the same way, and so is `discard`, which SVG 2 [moved](https://w3c.github.io/svgwg/svg2-draft/changes.html#structure) to SVG Animations, a module that does not define it (SVG Tiny 1.2 is its only definition).
+Warns when there is an element the [HTML Living Standard](https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features) marks as a non-conforming, obsolete feature. Authors must not use it.
 
-The rule reads the `obsolete` flag of the spec data bundled with markuplint, for elements of HTML, SVG and MathML. No MathML element carries it today.
+The SVG 1.1 elements that [SVG 2](https://w3c.github.io/svgwg/svg2-draft/changes.html) and [SVG Animations](https://w3c.github.io/svgwg/specs/animations/#ChangesSinceSVG11) removed (`tref`, `font-face`, `cursor`, `animateColor`, ...) are also reported. So is `discard`: SVG 2 [moved](https://w3c.github.io/svgwg/svg2-draft/changes.html#structure) it to SVG Animations, but that module does not define it. It is defined only in SVG Tiny 1.2.
 
-An element merely marked deprecated (not yet removed from the spec) is [`no-deprecated-element`](/docs/rules/no-deprecated-element)'s concern.
+The rule uses the `obsolete` flag in the spec data bundled with Markuplint for HTML, SVG and MathML elements. No MathML element has this flag today.
+
+[`no-deprecated-element`](/docs/rules/no-deprecated-element) reports an element that is merely marked deprecated (not yet removed from the spec).
 
 ❌ Examples of **incorrect** code for this rule
 

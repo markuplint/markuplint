@@ -123,7 +123,7 @@
 			}
 		},
 		"directive": {
-			"description": "Allows separating and individually validating directives and tokens within attribute values. Ensures precise validation for complex attributes by checking each part according to its rules.",
+			"description": "Separates an attribute value into directives and tokens, and validates each of them. Use it for an attribute whose value has several parts with different rules.",
 			"type": "object",
 			"required": ["directive", "token"],
 			"additionalProperties": false,

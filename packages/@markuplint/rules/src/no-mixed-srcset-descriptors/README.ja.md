@@ -5,7 +5,7 @@ description: srcset属性内で幅ディスクリプタとピクセル密度デ�
 
 # `no-mixed-srcset-descriptors`
 
-[HTML Living Standard](https://momdo.github.io/html/images.html#srcset-attributes) に基づき、`<img>` および `<source>` 要素の単一の `srcset` 属性内で **幅**（`w`）と **ピクセル密度**（`x`）のディスクリプタを混在させることを禁止します。
+[HTML Living Standard](https://momdo.github.io/html/images.html#srcset-attributes)に基づき、`<img>`要素と`<source>`要素の1つの`srcset`属性の中で、**幅**（`w`）と**ピクセル密度**（`x`）のディスクリプタを混在させることを禁止します。
 
 旧`srcset-sizes-constraint`ルールから、[`no-unpaired-srcset-sizes`](/docs/rules/no-unpaired-srcset-sizes)、[`sizes-auto-requires-lazy-loading`](/docs/rules/sizes-auto-requires-lazy-loading)、[`no-always-matching-source`](/docs/rules/no-always-matching-source)とともに分割されました。
 
@@ -13,9 +13,11 @@ description: srcset属性内で幅ディスクリプタとピクセル密度デ�
 
 ## 動作
 
-- `<img>` と `<picture>` 内の `<source>` 要素のみチェックします。
-- 動的な属性値（Vue の `:srcset="x"`、JSX の `srcset={x}` など）やスプレッド属性(JSXの`{...props}`、Vueの`v-bind="obj"`と`:[key]`、Pugの`&attributes`、`<?= $attrs ?>`のように属性の位置にあるテンプレート言語のブロック)を持つ要素はスキップされます。コードとして書かれたリテラル（`srcset={"a.png 1x"}`）は、フレームワークが描画する値として評価されます。フレームワークが出力しないリテラル（`null`、`false`）や、描画結果が分からないリテラルは、動的な値と同じくスキップされます。
-- ディスクリプタなしの画像候補（例: `480w` や `2x` のない `image.png`）は暗黙の `1x` 密度ディスクリプタとして扱われます。
+- `<img>`要素と、`<picture>`内の`<source>`要素だけを検査します。
+- 動的な属性値（Vueの`:srcset="x"`、JSXの`srcset={x}`など）は対象外です。
+- スプレッド属性（JSXの`{...props}`、Vueの`v-bind="obj"`と`:[key]`、Pugの`&attributes`、`<?= $attrs ?>`のように属性の位置にあるテンプレート言語のブロック）を持つ要素は対象外です。
+- コードとして書かれたリテラル（`srcset={"a.png 1x"}`）は、フレームワークがレンダリングする値として検査します。フレームワークが出力しないリテラル（`null`、`false`）と、レンダリングされる値を判別できないリテラルは、動的な値と同じく対象外です。
+- ディスクリプタのない画像候補（例: `480w`や`2x`のない`image.png`）は、暗黙の`1x`密度ディスクリプタを持つものとして扱います。
 
 ❌ 間違ったコード例
 
@@ -35,9 +37,9 @@ description: srcset属性内で幅ディスクリプタとピクセル密度デ�
 
 <!-- textlint-enable ja-technical-writing/ja-no-mixed-period -->
 
-## `no-invalid-attr-value` との重複について
+## `no-invalid-attr-value`との重複について {#note-on-overlap-with-no-invalid-attr-value}
 
-このルールは、[`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value) ルールが使用する `Srcset` 型バリデータと重複します。両方のルールが有効な場合、幅ディスクリプタと密度ディスクリプタの混在が両方のルールから報告される可能性があります。これは意図的な動作です — `no-invalid-attr-value` は `srcset` 属性値の構文を検証し、このルールは属性間の制約をチェックします。重複報告を避けたい場合は、このチェックについては `no-invalid-attr-value` のみに頼ることができます。
+[`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value)ルールの`Srcset`型のバリデーターも、同じ内容を検査します。両方のルールが有効な場合、幅ディスクリプタと密度ディスクリプタの混在は、両方のルールから報告されることがあります。これは意図した動作です。`no-invalid-attr-value`は`srcset`属性の値の構文を検証し、このルールはディスクリプタの組み合わせを検査します。重複した報告を避けたい場合、この検査は`no-invalid-attr-value`だけに任せられます。
 
 ## 参照
 

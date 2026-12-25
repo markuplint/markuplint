@@ -1,15 +1,15 @@
 ---
 sidebar_position: 5
-title: 'Framework Parsers'
+title: 'Framework parsers'
 ---
 
 # Framework parsers
 
-htmx and Alpine.js packaging changed. Other parser packages still exist; this page only covers what v4 configs named that no longer resolve.
+The packages for htmx and Alpine.js changed. The other parser packages still exist. This page only covers package names in a v4 config that can no longer be resolved.
 
 ## htmx
 
-`@markuplint/htmx-parser` is gone. Use `@markuplint/htmx-spec` (no parser entry).
+`@markuplint/htmx-parser` is removed. Use `@markuplint/htmx-spec`, without a `parser` entry.
 
 ```json
 {
@@ -19,7 +19,7 @@ htmx and Alpine.js packaging changed. Other parser packages still exist; this pa
 
 ## Alpine.js
 
-Keep `@markuplint/alpine-parser` for `<template x-for>`. Move specs from `@markuplint/alpine-parser/spec` to `@markuplint/alpine-spec`.
+Keep `@markuplint/alpine-parser` for `<template x-for>`. Change the spec from `@markuplint/alpine-parser/spec` to `@markuplint/alpine-spec`.
 
 ```json
 {
@@ -30,6 +30,6 @@ Keep `@markuplint/alpine-parser` for `<template x-for>`. Move specs from `@marku
 
 ## Spec authors
 
-`ExtendedSpec.directivePatterns` maps directive attribute names to HTML names without a parser (used by htmx-spec).
+`ExtendedSpec.directivePatterns` maps directive attribute names to HTML attribute names without a parser. `@markuplint/htmx-spec` uses it.
 
 `useIDLAttributeNames` is renamed to `acceptedAttrNames` (for example `'idl'`). `@markuplint/react-spec` and `@markuplint/svelte-spec` use the new name.

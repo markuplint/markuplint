@@ -4,15 +4,13 @@ description: 指定された要素がドキュメントまたは要素に存在�
 
 # `no-restricted-element`
 
-指定された要素がドキュメントまたは要素に存在している場合に警告します。セレクターを使用して指定します。
+指定された要素がドキュメントまたは要素に存在している場合に警告します。要素はセレクタで指定します。
 
 これは不要な要素を検索するための汎用的なルールです。
 
-HTML標準に準拠しているかどうかは[`permitted-contents`](../permitted-contents)ルールを使用してください。
+HTML標準に準拠しているかどうかを確認するには、[`permitted-contents`](../permitted-contents)ルールを使ってください。
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
-
-`{ "no-restricted-element": ["hgroup"] }` を指定した場合:
 
 ❌ 間違ったコード例
 
@@ -38,7 +36,7 @@ HTML標準に準拠しているかどうかは[`permitted-contents`](../permitte
 
 ## 設定例
 
-`rules`に指定すると、ドキュメント全体から要素を検索します。`template`要素の内容と宣言的シャドウルートも対象です。ReactとVueでは、ディレクティブのない`template`要素の子要素はもともとドキュメントの中にあります。
+`rules`に指定すると、ドキュメント全体から要素を検索します。`template`要素の内容と宣言的シャドウルートも対象です。ReactとVueでは、ディレクティブのない`template`要素の子要素はもともとドキュメントに含まれます。
 
 ```json class=config
 {
@@ -48,9 +46,9 @@ HTML標準に準拠しているかどうかは[`permitted-contents`](../permitte
 }
 ```
 
-`nodeRules`または` childNodeRules`に指定されている場合、ターゲット要素の子要素から要素を検索します。その下にある`template`要素の内容や宣言的シャドウルートも対象です。
+`nodeRules`または`childNodeRules`に指定すると、対象の要素の子要素から検索します。その下にある`template`要素の内容と宣言的シャドウルートも対象です。
 
-1つの要素は、1つのセレクターにつき1回だけ報告します。複数の設定がその要素を禁止しているときの深刻度と理由は、設定を持つ最も内側の要素のものです。見つかった要素自身に`false`を当てる（`{ "selector": "small.legal", "rules": { "no-restricted-element": false } }`）と、その要素は報告しません。
+1つの要素は、1つのセレクタにつき1回だけ報告します。複数の設定がその要素を禁止している場合、深刻度と理由には、設定が適用されている最も内側の要素のものを使います。特定の要素を報告の対象から外すには、その要素に対してルールを`false`に設定します（`{ "selector": "small.legal", "rules": { "no-restricted-element": false } }`）。
 
 ```json class=config
 {
@@ -65,7 +63,7 @@ HTML標準に準拠しているかどうかは[`permitted-contents`](../permitte
 }
 ```
 
-報告されるメッセージには、既定でセレクターがそのまま埋め込まれます(例: `The "small" element is disallowed`)。[`reason`](/docs/configuration/properties#rules)を設定すると人間が読みやすい説明文を追記でき、`reasonOnly: true`を加えるとメッセージを追記ではなく`reason`の内容で完全に置き換えられます。
+デフォルトでは、メッセージにセレクタがそのまま含まれます（例: `The "small" element is disallowed`）。[`reason`](/docs/configuration/properties#rules)を設定すると、メッセージに説明を追加できます。`reasonOnly: true`も設定すると、メッセージが`reason`の内容だけになります。
 
 ```json class=config
 {

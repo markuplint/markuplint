@@ -1,6 +1,6 @@
 ---
 id: no-skipped-heading-level
-description: Warns for skipped  heading levels
+description: Warns for skipped heading levels
 ---
 
 # `no-skipped-heading-level`
@@ -11,15 +11,23 @@ Warns for skipped heading levels.
 
 Cite: [HTML Living Standard 4.3.11 Headings and outlines](https://html.spec.whatwg.org/multipage/sections.html#headings-and-outlines-2:~:text=Each%20heading%20following%20another%20heading%20lead%20in%20the%20outline%20must%20have%20a%20heading%20level%20that%20is%20less%20than%2C%20equal%20to%2C%20or%201%20greater%20than%20lead%27s%20heading%20level.)
 
-The heading level compared here is the [HTML computed heading level](https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level) (the native rank of `h1`–`h6` plus `headingoffset` / `headingreset` on inclusive ancestors), not the tag name alone and not the accessibility-exposed level. Explicit `aria-level` is ignored for this rule.
+The rule compares the [HTML computed heading level](https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level): the native rank of `h1`–`h6` plus the `headingoffset` / `headingreset` on the element and its ancestors. It is neither the tag name alone nor the level exposed to accessibility APIs. An explicit `aria-level` is ignored.
 
-When a `headingoffset` or `headingreset` is known only at run time (`headingoffset={n}` of a framework), a heading may have more than one level. It is reported only when the skip holds for every level the two headings may have: an offset only adds, so an `h3` under `headingoffset={n}` after an `h1` is still reported, while an `h4` after an `h2` that is under `headingoffset={n}` is not. An offset that a spread attribute (`{...props}`) or a component that no pretender resolved might give is not known either, and neither is the offset of the usage site above a file that is a part of a page (a component, a partial, a JSX file, an HTML file that does not begin with a doctype or an `html` element) or above the content of a `template` element. Two headings below the same such ancestor have the same offset, so it does not hide a skip between them: `<section {...props}><h1>…</h1><h3>…</h3></section>` is reported. A heading outside that ancestor that follows one inside it is not reported, as the offset of the one inside is any of 0 to 8. In a file that is a part of a page, a heading inside that ancestor that follows one outside it is not reported either, as the spread may also set `headingreset`, which leaves the heading without the offset of the usage site that the one before it has.
+When the value of `headingoffset` or `headingreset` is known only at run time (`headingoffset={n}` in a framework), a heading may have more than one level. The rule reports it only if a level is skipped at every level that the two headings may have. An offset only adds to the level, so an `h3` under `headingoffset={n}` after an `h1` is reported, but an `h4` after an `h2` under `headingoffset={n}` is not.
 
-When the heading before it depends on which branch of a condition is rendered, a heading is reported only when it skips a level after each of the headings that may come before it.
+An offset is also unknown in these cases:
 
-A heading that a component renders by itself is one of the sequence, where the component renders it: the `h3` of `<h1>…</h1><Section><h3>…</h3></Section>` skips no level when `Section` renders an `h2` before its children. Such a heading is reported on the component. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+- A spread attribute (`{...props}`) or a component without a matching [pretender](/docs/guides/beyond-html#pretenders) may set it
+- It may be set above the file, when the file is part of a page: a component, a partial, a JSX file, or an HTML file that doesn't begin with a doctype or an `html` element
+- It may be set above the content of a `template` element
 
-The level of an element whose name a template language gives (`<h<%= level %>>`) is not known, so the heading that follows it is not compared with it, nor with the headings before it.
+Two headings under the same ancestor share its offset, so a skip between them is still reported: `<section {...props}><h1>…</h1><h3>…</h3></section>`. A heading outside that ancestor is not reported when it follows one inside, because the offset of the one inside can be anything from 0 to 8. In a file that is part of a page, a heading inside that ancestor is not reported either when it follows one outside. The spread attribute may also set `headingreset`, and then the offset set above the file applies only to the heading outside.
+
+When the previous heading depends on which branch of a condition is rendered, a heading is reported only if it skips a level after every heading that may come before it.
+
+A heading that a component itself renders is part of the sequence, at the position where the component renders it. If `Section` renders an `h2` before its children, the `h3` in `<h1>…</h1><Section><h3>…</h3></Section>` skips no level. A violation of such a heading is reported on the component. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
+
+When a template language outputs the element name (`<h<%= level %>>`), the level is unknown. The next heading is compared neither with that element nor with the headings before it.
 
 <!-- prettier-ignore-end -->
 
@@ -51,7 +59,7 @@ The level of an element whose name a template language gives (`<h<%= level %>>`)
 <h3>Section<!-- computed levels 2 then 3 --></h3>
 ```
 
-The constraint applies only to a heading that _follows another heading lead_. A document (or fragment) whose first heading is at any level has no lead, so it is correct. The content of a `template` element and a declarative shadow root are trees of their own, where it is not known from the markup where they are inserted, so the headings of each tree are a sequence of their own. In React and Vue, the children of a `template` element without a directive are in the tree of the document.
+The constraint applies only to a heading that _follows another heading lead_. The first heading of a document (or fragment) has no lead, so it may have any level. The content of a `template` element and a declarative shadow root are separate trees, and it can't be determined from the source where they are inserted, so the headings of each tree are a separate sequence. In React and Vue, the children of a `template` element without a directive belong to the document tree.
 
 ```html
 <!-- Article fragment whose first heading is h3 -->

@@ -43,8 +43,8 @@
 							}
 						}
 					],
-					"description": "Specify the attribute names to treat as known and allowed here, beyond what the spec defines — this is the same option `no-unknown-attr` accepts; set it identically on both rules when you extend what an element accepts.",
-					"description:ja": "仕様に定義されていない属性名を、既知かつ許可された属性として扱うために指定します。`no-unknown-attr`が受け取るものと同じオプションです。要素が受け付ける属性を拡張する場合は、両方のルールに同じ値を設定してください。"
+					"description": "Attribute names that aren't defined in the specification but should be treated as known and allowed. `no-unknown-attr` has the same option. When you extend the attributes that an element accepts, set the same value on both rules.",
+					"description:ja": "仕様に定義されていない属性のうち、既知かつ許可された属性として扱うものの名前を指定します。`no-unknown-attr`にも同じオプションがあります。要素が受け付ける属性を拡張する場合は、両方のルールに同じ値を設定してください。"
 				},
 				"ignoreAttrNamePrefix": {
 					"oneOf": [
@@ -60,8 +60,8 @@
 							}
 						}
 					],
-					"description": "Set prefixes to exclude special attributes or directives for the library and template engine that do not exist in the HTML specifications.",
-					"description:ja": "HTMLの仕様には存在しない、Viewライブラリやテンプレートエンジン固有の属性およびディレクティブを除外するために、プレフィックスを設定します。"
+					"description": "Set prefixes to exclude attributes and directives that are specific to a library or template engine and don't exist in the HTML specification.",
+					"description:ja": "HTMLの仕様にない、ビューライブラリやテンプレートエンジン固有の属性とディレクティブを除外するための接頭辞を設定します。"
 				}
 			}
 		}

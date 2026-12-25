@@ -7,11 +7,11 @@ description: No duplicate names in `<dl>`
 
 No duplicate names in `<dl>`.
 
-Names in different branches of a condition (`{#if}` and `{:else}` of Svelte, `v-if` and `v-else` of Vue, `a ? … : …` of JSX and Astro, `<% if %>` and `<% else %>` of a [template language](/docs/guides/beyond-html#branches)) are never rendered together, so they are not compared with each other. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+Names in different branches of a condition (`{#if}` and `{:else}` in Svelte, `v-if` and `v-else` in Vue, `a ? … : …` in JSX and Astro, `<% if %>` and `<% else %>` in a [template language](/docs/guides/beyond-html#branches)) are never rendered together, so they are not compared with each other. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
 
 :::info
 
-Not included in any preset: `markuplint:html-standard` only admits rules for a HTML LS MUST; this is a SHOULD.
+This rule isn't included in any preset. `markuplint:html-standard` contains only rules for requirements that the HTML Living Standard states as MUST, and this one is a SHOULD.
 
 :::
 

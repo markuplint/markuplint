@@ -1,6 +1,6 @@
 # HTML以外で使う
 
-Markuplintは、パーサープラグインとスペックプラグインを使うことで、JSX、Vue、Svelte、Pug、PHPなど**HTML以外**の構文もリントできます。
+Markuplintは、パーサープラグインとスペックプラグインを使うことで、JSX、Vue、Svelte、Pug、PHPなど、HTML以外の構文もリントできます。
 
 ## プラグインのインストール
 
@@ -10,13 +10,13 @@ Markuplintは、パーサープラグインとスペックプラグインを使�
 npm install -D @markuplint/pug-parser
 ```
 
-HTMLを含むタグ付きテンプレートリテラル（[lit-html](https://lit.dev/)など）を使用する場合は、**タグ付きテンプレートリテラルパーサ**をインストールします。
+HTMLを含むタグ付きテンプレートリテラル（[lit-html](https://lit.dev/)など）を使う場合は、**タグ付きテンプレートリテラルパーサー**をインストールします。
 
 ```shell npm2yarn
 npm install -D @markuplint/tagged-template-literal-parser
 ```
 
-構文に独自の仕様がある場合は、パーサプラグインと一緒に**スペックプラグイン**をインストールする必要があります。
+構文に独自の仕様がある場合は、パーサープラグインと一緒に**スペックプラグイン**をインストールする必要があります。
 
 ```shell npm2yarn
 npm install -D @markuplint/jsx-parser @markuplint/react-spec
@@ -28,7 +28,7 @@ npm install -D @markuplint/vue-parser @markuplint/vue-spec
 
 ### サポートしている構文 {#supported-syntaxes}
 
-| テンプレートエンジンまたは構文                                                             | パーサ                                       | スペック                  |
+| テンプレートエンジンまたは構文                                                             | パーサー                                     | スペック                  |
 | ------------------------------------------------------------------------------------------ | -------------------------------------------- | ------------------------- |
 | [**JSX**](https://react.dev/learn/writing-markup-with-jsx)                                 | `@markuplint/jsx-parser`                     | `@markuplint/react-spec`  |
 | [**Vue**](https://vuejs.org/)                                                              | `@markuplint/vue-parser`                     | `@markuplint/vue-spec`    |
@@ -57,11 +57,11 @@ npm install -D @markuplint/vue-parser @markuplint/vue-spec
 
 :::note
 
-`@markuplint/jsx-parser`はネイティブコードで動きます。macOS、Windows、Linuxのx64とarm64のものが一緒にインストールされます。読み込めないときや、それ以外の環境については[FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code)を参照してください。
+`@markuplint/jsx-parser`はネイティブコードで動作します。macOS、Windows、Linuxのx64とarm64のものが一緒にインストールされます。読み込めないときや、それ以外の環境については[FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code)を参照してください。
 
 :::
 
-:::caution **未対応の構文**
+:::caution[未対応の構文]
 
 以下のテンプレートエンジンまたは構文は、複雑な属性記述に対応できていません。
 
@@ -90,20 +90,20 @@ npm install -D @markuplint/vue-parser @markuplint/vue-spec
 
 ### ❌ 未対応のコード
 
-クォーテーションで囲われていないコード。
+クォーテーションで囲まれていない属性値です。
 
 <!-- prettier-ignore -->
 ```html
 <div attr={{ value }}></div>
 ```
 
-**プルリクエスト募集中**: この問題は、開発者は認識しており、Issue [#240](https://github.com/markuplint/markuplint/issues/240)として作られています。
+**プルリクエスト募集中**: この問題は開発者も認識しており、Issue [#240](https://github.com/markuplint/markuplint/issues/240)を作成しています。
 
 :::
 
 ### テンプレート言語の条件と繰り返し {#branches}
 
-PHP、Smarty、eRuby、EJS、Mustache、Handlebars、Nunjucks、Liquidでは、条件や繰り返しのタグが、その中身と並んで書かれます。Markuplintは、ソースのどの部分がどの分岐にあるかを読み、描画されるときのとおりに、分岐を1つずつ検査します。
+PHP、Smarty、eRuby、EJS、Mustache、Handlebars、Nunjucks、Liquidでは、条件や繰り返しのタグを、対象のマークアップと並べて書きます。Markuplintは、ソースコードの各部分がどの分岐に属するかを解析し、レンダリング時と同じように、分岐を1つずつ検査します。
 
 <!-- prettier-ignore -->
 ```php
@@ -116,21 +116,21 @@ PHP、Smarty、eRuby、EJS、Mustache、Handlebars、Nunjucks、Liquidでは、�
   </div>
 ```
 
-- 1つの文の別々の分岐にあるものは、一緒に描画されません。そのため、上の`id`は重複ではありません。
-- 開始タグや終了タグを、分岐ごとに書けます。文の後に続くものは、最後の分岐の要素の中にあるものとして読みます。
-- 属性も分岐の中に書けます。条件のタグとの間には空白を入れてください。`<p <?php if ($note): ?>class="note"<?php endif; ?>>`は、属性がわからない要素として読みます。
-- 開始タグと終了タグを、別々の文に書けます。条件が同じ書き方か、一方がもう一方の否定であれば、組になるタグとして読みます。`<?php if ($a): ?><div><?php endif; ?>…<?php if ($a): ?></div><?php endif; ?>`がその例です。
+- 1つの文（`if`文など）の別々の分岐にあるものは、一緒にレンダリングされません。そのため、上の`id`は重複ではありません。
+- 開始タグや終了タグを、分岐ごとに書けます。文の後に続くものは、最後の分岐の要素の中にあるものとして扱われます。
+- 属性も分岐の中に書けます。条件のタグとの間には空白を入れてください。`<p <?php if ($note): ?>class="note"<?php endif; ?>>`は、属性を判別できない要素として扱われます。
+- 開始タグと終了タグを、別々の文に書けます。条件の書き方が同じか、一方がもう一方の否定であれば、対になるタグとして扱われます。`<?php if ($a): ?><div><?php endif; ?>…<?php if ($a): ?></div><?php endif; ?>`がその例です。
 
-次のものは読みません。
+次の制限があります。
 
-- これを除いて、条件どうしは比べません。`<?php if ($a): ?>…<?php endif; ?><?php if (!$a): ?>…<?php endif; ?>`は、両方が描画されうる2つの文とみなします。`else`を使った1つの文で書いてください。例外はMustacheの`{{#a}}…{{/a}}{{^a}}…{{/a}}`で、この言語の`else`にあたるため、1つの文として読みます。
-- 文を読むのは、そのタグがすべてファイルの中にあり、どれもMarkuplintが知っているものであるときだけです。それ以外の文（プロジェクト独自のタグやヘルパー、テンプレートを受け取る関数）の中身は、描画されるかどうかがわからないため、JSXの[式の中身](#what-the-rules-read)と同じように読みます。Handlebarsのヘルパーは、`{{else}}`があれば、分岐のある文として読みます。
+- 上の場合を除いて、条件どうしは比較されません。`<?php if ($a): ?>…<?php endif; ?><?php if (!$a): ?>…<?php endif; ?>`は、両方がレンダリングされる可能性のある2つの文とみなされます。`else`を使った1つの文で書いてください。例外はMustacheの`{{#a}}…{{/a}}{{^a}}…{{/a}}`で、この言語の`else`にあたるため、1つの文として扱われます。
+- 文として解析されるのは、そのタグがすべてファイルの中にあり、どれもMarkuplintが対応しているタグである場合だけです。それ以外の文（プロジェクト独自のタグやヘルパー、テンプレートを受け取る関数）の中身は、レンダリングされるかどうかを判別できません。そのため、JSXの[式の中身](#what-the-rules-read)と同じように扱われます。Handlebarsのヘルパーは、`{{else}}`があれば、分岐のある文として扱われます。
 
 ## プラグインの適用
 
 [設定ファイル](/docs/configuration)の`parser`プロパティに適用するプラグインを指定します。また、スペックが存在する場合は`specs`プロパティにも追加します。`parser`プロパティのキーに対象ファイル名を特定できる正規表現を設定します。
 
-```json class=config title="Reactでつかう"
+```json class=config title="Reactで使う"
 {
   "parser": {
     "\\.jsx$": "@markuplint/jsx-parser"
@@ -141,7 +141,7 @@ PHP、Smarty、eRuby、EJS、Mustache、Handlebars、Nunjucks、Liquidでは、�
 }
 ```
 
-```json class=config title="Vueでつかう"
+```json class=config title="Vueで使う"
 {
   "parser": {
     "\\.vue$": "@markuplint/vue-parser"
@@ -152,7 +152,7 @@ PHP、Smarty、eRuby、EJS、Mustache、Handlebars、Nunjucks、Liquidでは、�
 }
 ```
 
-```json class=config title="lit-htmlでつかう"
+```json class=config title="lit-htmlで使う"
 {
   "parser": {
     "\\.ts$": "@markuplint/tagged-template-literal-parser"
@@ -160,7 +160,7 @@ PHP、Smarty、eRuby、EJS、Mustache、Handlebars、Nunjucks、Liquidでは、�
 }
 ```
 
-```json class=config title="Markdownでつかう"
+```json class=config title="Markdownで使う"
 {
   "parser": {
     "\\.md$": "@markuplint/markdown-parser"
@@ -168,7 +168,7 @@ PHP、Smarty、eRuby、EJS、Mustache、Handlebars、Nunjucks、Liquidでは、�
 }
 ```
 
-```json class=config title="MDXでつかう"
+```json class=config title="MDXで使う"
 {
   "parser": {
     "\\.mdx$": "@markuplint/mdx-parser"
@@ -179,11 +179,11 @@ PHP、Smarty、eRuby、EJS、Mustache、Handlebars、Nunjucks、Liquidでは、�
 }
 ```
 
-詳しくは、 [`parser`](/docs/configuration/properties#parser)と[`specs`](/docs/configuration/properties#specs)の説明をご覧ください。
+詳しくは、[`parser`](/docs/configuration/properties#parser)と[`specs`](/docs/configuration/properties#specs)の説明をご覧ください。
 
 ### なぜスペックプラグインが必要なのですか {#why-need-the-spec-plugins}
 
-例えば、ネイティブのHTML要素には`key`属性は存在しませんが、**React**や**Vue**を使うときにはその固有の属性をつかうことがとても多いです。そこで、`@markuplint/react-spec`や`@markuplint/vue-spec`を指定する必要があります。
+例えば、ネイティブのHTML要素には`key`属性は存在しませんが、ReactやVueではよく使われます。`@markuplint/react-spec`や`@markuplint/vue-spec`などのスペックプラグインは、こうしたフレームワーク固有の属性をMarkuplintに追加します。
 
 ```js
 const Component = ({ list }) => {
@@ -205,14 +205,14 @@ const Component = ({ list }) => {
 </template>
 ```
 
-これ以外にも**スペックプラグイン**は、それぞれが持つ固有の属性やディレクティブを含んでいます。
+スペックプラグインには、これ以外のフレームワーク固有の属性やディレクティブも定義されています。
 
 ## プリテンダー（偽装機能） {#pretenders}
 
-**React**や**Vue**などでは、カスタムコンポーネントをHTML要素として評価ができません。つまり、markuplintのコンテンツモデルルール — [`permitted-contents`](/docs/rules/permitted-contents)など — は、コンポーネントが実際に何をレンダリングするか知る手段がありません。この情報がないと、`<button>`要素をレンダリングする`<Button>`コンポーネントは未知の要素として扱われ、`<a><Button /></a>`（インタラクティブコンテンツの中にインタラクティブコンテンツ）のような不正なネストが検出されません。
+ReactやVueなどのカスタムコンポーネントは、実際に何をレンダリングするかをMarkuplintが判別できないため、HTML要素として評価できません。これは、[`permitted-contents`](/docs/rules/permitted-contents)のようなコンテンツモデルにもとづくルールに影響します。例えば、`<button>`要素をレンダリングする`<Button>`コンポーネントは、未知の要素として扱われます。そのため、`<a><Button /></a>`（インタラクティブコンテンツの中にインタラクティブコンテンツ）のような不正なネストが検出されません。
 
-:::note 適用範囲
-プリテンダーは**カスタムコンポーネントのみ**を対象とします — Web Components、JSX/Vue/Svelte 等の authored component、および HTML パースで spec エントリが存在しない名前です。標準の HTML / SVG / MathML 要素（`<button>`、`<h1>` など）を指定しても何も起きません。これにより、元タグに紐づく deprecation・ARIA・ブラウザサポートルールが暗黙に隠されることを防いでいます。Vue ドキュメントでは、何が標準かは Vue 自身のネイティブタグのリストで決まるため、`<marquee>` や `<search>` は、コンポーネントがインポートまたは登録されていればコンポーネントです。
+:::note[適用範囲]
+プリテンダーの対象は、カスタムコンポーネントだけです。Web Components、JSX・Vue・Svelteなどのコンポーネント、HTMLファイルに書かれた、仕様データにない名前の要素が該当します。標準のHTML要素、SVG要素、MathML要素（`<button>`、`<h1>`など）を指定しても適用されません。適用すると、非推奨、ARIA、ブラウザサポートについてのルールが、警告なしに元のタグを検査しなくなるためです。Vueのドキュメントでは、どのタグが標準かはVue自身のネイティブタグのリストで決まります。そのため、`<marquee>`や`<search>`は、同名のコンポーネントがインポートまたは登録されていればコンポーネントとして扱われます。
 :::
 
 <!-- prettier-ignore -->
@@ -224,11 +224,11 @@ const Component = ({ list }) => {
 </List>
 ```
 
-**プリテンダー**機能は、各コンポーネントが何としてレンダリングされるかをMarkuplintに伝えることでこれを解決します。
+**プリテンダー**は、各コンポーネントがどの要素をレンダリングするかをMarkuplintに指定する機能です。これにより、コンポーネントをHTML要素として評価できます。
 
 ### 手動設定
 
-コンポーネントとマッチする[セレクタ](./selectors)と、コンポーネントが公開する要素を手動で指定できます。
+コンポーネントにマッチする[セレクタ](./selectors)と、コンポーネントがレンダリングする要素を手動で指定できます。
 
 ```json class=config
 {
@@ -254,22 +254,22 @@ const Component = ({ list }) => {
 </List>
 ```
 
-小規模プロジェクトではこの方法で十分ですが、コンポーネントライブラリが大きくなるにつれて手動でリストを管理するのは面倒になります。そこで**動的スキャン**が活躍します。
+小規模なプロジェクトではこの方法で十分ですが、コンポーネントが増えると、リストを手動で管理するのは面倒になります。その場合は[動的スキャン](#pretenders-scan)を使ってください。
 
-必要であれば、設定の[`pretenders`](/docs/configuration/properties#pretenders)プロパティの詳細を参照してください。
+詳しくは、設定の[`pretenders`](/docs/configuration/properties#pretenders)プロパティを参照してください。
 
-コンポーネント間の構造上の関係（たとえば`<Breadcrumbs>`の中に必ず`<BreadcrumbList>`を置くなど）を検証したい場合は、`pretenders`を[`permitted-contents`](/docs/rules/permitted-contents)ルールと組み合わせてください。タグルールのエントリーはコンポーネントのソースレベル名に対して、pretend後のHTMLコンテンツモデルとは別に評価されるため、元のHTMLと併せてコンポーネントレベルの構造を検証できます。
+コンポーネントどうしの構造上の関係（たとえば`<Breadcrumbs>`の中に必ず`<BreadcrumbList>`を置くなど）を検証するには、`pretenders`を[`permitted-contents`](/docs/rules/permitted-contents)ルールと組み合わせてください。このルールに指定したタグの条件は、プリテンダーで指定した要素のコンテンツモデルに加えて、ソースコード上のコンポーネント名に対しても評価されます。そのため、元のHTMLと併せてコンポーネントの構造も検証できます。
 
-### ルールが読むもの {#what-the-rules-read}
+### コンポーネントと条件分岐の扱い {#what-the-rules-read}
 
-ルールは、ソースから分かる範囲で、ソースがレンダリングするページを検査します。
+ルールは、レンダリングされるページを、ソースコードから判別できる範囲で検査します。
 
-- **コンポーネント自身がレンダリングするもの**（プリテンダーが[宣言した](/docs/configuration/properties#pretenders/as-contents)要素とテキスト）は、ページの一部です。見出し、`<main>`、表のセルなどとして数えます。コンポーネントを使う側には書かれていないため、その違反はコンポーネントの位置に報告します。1つのコンポーネントの要素どうしの問題は、原則として、そのコンポーネントのファイルでだけ報告します。
-- **コンポーネントに渡したもの**は、コンポーネントがそれをレンダリングする要素の中にあるものとして読みます。`Card`が`<section><p>{children}</p></section>`をレンダリングするなら、`<Card>`の子要素は`<p>`の子要素として検査します。デフォルト以外のスロットのように、プリテンダーから位置が分からないときは、親との関係を検査しません。
-- **条件の分岐**は、同時にレンダリングされません。`{a ? <main /> : <main />}`の2つの要素や、`v-if`と`v-else`の要素、[テンプレート言語](#branches)の`<% if %>`と`<% else %>`の要素は、重複でも兄弟でもありません。1つのファイルにある2つのコンポーネントも、それぞれが別のページの一部なので同じです。
-- **条件の中の要素**は、レンダリングされるものとして読みます。`{a && <main />}`は、ほかの`<main />`と一緒に数えます。それぞれが条件を持つ2つのブロック（Svelteの`{#if a}…{/if}{#if b}…{/if}`、Vueの2つの`v-if`、EJSの2つの`<% if %>`）の要素も同じです。JSXやAstroの2つの式の要素（`{a && <main />}{b && <main />}`）は、同時にレンダリングされないかもしれないため、重複として報告しません。これはルールが要素を数えるときの読み方です。それぞれに条件が付いた2つの要素が、あなたの書く[セレクタ](/docs/guides/selectors#what-a-template-renders)にとって兄弟かどうかは決められません。
-- **ループの中のもの**は、1回だけレンダリングされるものとして読みます。
-- **ソースから分からないもの**は報告しません。`{children}`のような式や、どのプリテンダーにも解決されなかったコンポーネントは、どのような要素でもレンダリングする可能性があります。
+- コンポーネント自身がレンダリングする要素とテキスト（プリテンダーが[宣言した](/docs/configuration/properties#pretenders/as-contents)もの）は、ページの一部です。見出し、`<main>`、表のセルなどの数に含めます。コンポーネントを使う側には書かれていないため、違反はコンポーネントの位置に報告されます。1つのコンポーネントの中の要素どうしの問題は、原則として、そのコンポーネントのファイルでだけ報告されます。
+- コンポーネントに渡した内容（子要素やスロット）は、コンポーネントがそれをレンダリングする要素の中にあるものとして扱われます。`Card`が`<section><p>{children}</p></section>`をレンダリングするなら、`<Card>`の子要素は`<p>`の子要素として検査されます。デフォルト以外のスロットのように、プリテンダーで位置が指定されていない場合は、親との関係を検査しません。
+- 条件の別々の分岐は、同時にレンダリングされません。`{a ? <main /> : <main />}`の2つの要素や、`v-if`と`v-else`の要素、[テンプレート言語](#branches)の`<% if %>`と`<% else %>`の要素は、重複でも兄弟でもありません。1つのファイルにある2つのコンポーネントも、それぞれが別のページの一部なので同じ扱いです。
+- 条件の中の要素は、レンダリングされるものとして扱われます。`{a && <main />}`は、ほかの`<main />`と合わせて数に含めます。それぞれが条件を持つ2つのブロック（Svelteの`{#if a}…{/if}{#if b}…{/if}`、Vueの2つの`v-if`、EJSの2つの`<% if %>`）の要素も同じです。JSXやAstroの2つの式の要素（`{a && <main />}{b && <main />}`）は、同時にレンダリングされない可能性があるため、重複として報告しません。これは、ルールが要素の数を調べるときの扱いです。設定に書いた[セレクタ](/docs/guides/selectors#what-a-template-renders)では、それぞれに条件が付いた2つの要素が兄弟かどうかは判定できません。
+- ループの中のものは、1回だけレンダリングされるものとして扱われます。
+- ソースコードから判別できないものは報告しません。`{children}`のような式や、対応するプリテンダーのないコンポーネントは、どのような要素でもレンダリングする可能性があります。
 
 すべてのルールがこのすべてに従うわけではありません。ルールごとの違いは、各ルールのページで説明しています。
 
@@ -279,9 +279,9 @@ const Component = ({ list }) => {
 この機能は**実験的**であり、将来のリリースで変更される可能性があります。
 :::
 
-すべてのコンポーネントを手動でリスト化する代わりに、Markuplintにコンポーネントの**ソースファイルをスキャン**させ、プリテンダーマッピングを自動的に発見させることができます。
+コンポーネントを手動で1つずつ列挙する代わりに、Markuplintでコンポーネントのソースファイルをスキャンして、プリテンダーの設定を自動で生成できます。
 
-スキャンには、`markuplint`がインストールしない`@markuplint/pretenders`が必要です。Vue、Svelte、Astroのファイルをスキャンするには、その言語のパーサーパッケージ（`@markuplint/vue-parser`、`@markuplint/svelte-parser`、`@markuplint/astro-parser`）も必要です:
+スキャンには`@markuplint/pretenders`が必要です。`markuplint`と一緒にはインストールされません。Vue、Svelte、Astroのファイルをスキャンするには、その言語のパーサーパッケージ（`@markuplint/vue-parser`、`@markuplint/svelte-parser`、`@markuplint/astro-parser`）も必要です。
 
 ```shell npm2yarn
 npm install -D @markuplint/pretenders
@@ -299,15 +299,15 @@ npm install -D @markuplint/pretenders
 }
 ```
 
-この1つの設定で、数十の手動プリテンダー定義を置き換えることができます。Markuplintは実行時にコンポーネントファイルを解析し、以下を判定します:
+この設定により、コンポーネントごとにプリテンダーを書く必要がなくなります。Markuplintは実行時にコンポーネントのファイルを解析し、次の内容を判定します。
 
-- コンポーネントがルート要素として**レンダリングするHTML要素**
-- コンポーネントが**子要素を受け入れるか**どうか（スロット検出）、子要素を包む要素、およびその周りでコンポーネントがレンダリングするもの
-- ルート要素の**属性**。値が式の属性（Vueの`:type="kind"`など）は、存在するが値は検証しない属性として記録されます
+- コンポーネントがルート要素としてレンダリングするHTML要素
+- コンポーネントが子要素を受け入れるかどうか（スロット検出）、子要素を包む要素、その周りでコンポーネントがレンダリングするもの
+- ルート要素の属性。値が式の属性（Vueの`:type="kind"`など）は、存在するが値は検証しない属性として記録されます
 
 #### 対応ファイルタイプ
 
-ファイル拡張子によって使用するスキャナーが自動的に決定されます:
+使用するスキャナーは、ファイルの拡張子によって決まります。
 
 | 拡張子                       | スキャナー             | フレームワーク         |
 | ---------------------------- | ---------------------- | ---------------------- |
@@ -316,7 +316,7 @@ npm install -D @markuplint/pretenders
 | `.svelte`                    | テンプレートスキャナー | Svelte                 |
 | `.astro`                     | テンプレートスキャナー | Astro                  |
 
-複数のファイルタイプを同時にスキャンできます:
+複数の種類のファイルを同時にスキャンできます。
 
 ```json class=config
 {
@@ -336,7 +336,7 @@ npm install -D @markuplint/pretenders
 
 #### スキャナーが検出するもの
 
-以下のようなReactコンポーネントを例に考えます:
+次のReactコンポーネントを例にします。
 
 ```tsx
 const ProfileCard = ({ children }) => {
@@ -344,7 +344,7 @@ const ProfileCard = ({ children }) => {
 };
 ```
 
-スキャナーは、`ProfileCard`が`<article>`としてレンダリングされ、子要素を受け入れることを自動的に発見します。これは以下の手動定義と同等です:
+スキャナーは、`ProfileCard`が`<article>`をレンダリングし、子要素を受け入れることを検出します。これは次の手動定義と同等です。
 
 ```json
 {
@@ -356,13 +356,13 @@ const ProfileCard = ({ children }) => {
 }
 ```
 
-コンポーネント自身がレンダリングするものも、コードから分かる範囲で[`as.contents`](/docs/configuration/properties#pretenders/as-contents)に記録します。
+コンポーネント自身がレンダリングする要素とテキストも、コードから判別できる範囲で[`as.contents`](/docs/configuration/properties#pretenders/as-contents)に記録されます。
 
-これにより、Markuplintは`<ProfileCard>`が[フローコンテンツ](https://momdo.github.io/html/dom.html#flow-content-2)のみを含むことを正しく検証でき（`<article>`と同様）、`<p>`の中に`<ProfileCard>`をネストすることが不正であると判定できます。
+これにより、`<ProfileCard>`の中身が、`<article>`と同じく[フローコンテンツ](https://momdo.github.io/html/dom.html#flow-content-2)だけかどうかを検証できます。`<p>`の中に`<ProfileCard>`をネストした場合も、不正と判定されます。
 
 #### スキャンと手動定義の併用
 
-`scan`と手動の`data`定義を併用できます。スキャナーが特定のコンポーネントに対して正しいマッピングを判定できない場合や、スキャン結果をオーバーライドしたい場合に便利です:
+`scan`と手動の`data`定義は併用できます。スキャナーが特定のコンポーネントの設定を正しく判定できない場合や、スキャン結果を上書きしたい場合に使います。
 
 ```json class=config
 {
@@ -385,46 +385,55 @@ const ProfileCard = ({ children }) => {
 }
 ```
 
-`fromAttr`は、使用箇所の属性をフレームワークの規則で探します。Vueでは`my-label`と`myLabel`は同じpropです。JSXではpropを完全一致で照合するため、`Label`と`label`は別のpropです。名前は、コンポーネントがpropを宣言している綴りのとおりに書いてください。これはスキャンと同じく実験的です。
+`fromAttr`は、コンポーネントを使う側の属性を、フレームワークの規則に従って検索します。Vueでは`my-label`と`myLabel`は同じpropです。JSXではpropの名前が完全に一致する必要があるため、`Label`と`label`は別のpropです。名前は、コンポーネントがpropを宣言している綴りのとおりに書いてください。これはスキャンと同じく実験的な機能です。
 
-[`pretenders.scan`](/docs/configuration/properties#pretenders/scan)で設定リファレンスの全体を参照してください。
+設定の詳細は[`pretenders.scan`](/docs/configuration/properties#pretenders/scan)を参照してください。
 
 ### `as`属性について
 
-コンポーネントに`as`属性が指定されている場合、その属性の値として指定された要素として評価されます。
+コンポーネントに`as`属性がある場合、その属性で指定した要素として評価されます。
 
 <!-- prettier-ignore -->
 ```html
-<x-ul as="ul"><!-- <ul> として評価される -->
-  <x-li as="li"></x-li><!-- <li> として評価される -->
-  <x-li as="li"></x-li><!-- <li> として評価される -->
-  <x-li as="li"></x-li><!-- <li> として評価される -->
+<x-ul as="ul"><!-- <ul>として評価 -->
+  <x-li as="li"></x-li><!-- <li>として評価 -->
+  <x-li as="li"></x-li><!-- <li>として評価 -->
+  <x-li as="li"></x-li><!-- <li>として評価 -->
 </x-ul>
 ```
 
-`as`は要素を決めるものであり、その要素の属性ではありません。`as`が指す要素に`as`属性はなく、カスタム要素や、属性をそのまま渡すVueの組み込み（`<Transition as="div">`）では、`[as]`や`hasAttribute('as')`に見えません。
+`as`は要素を決めるためのもので、その要素の属性ではありません。カスタム要素や、属性をそのまま渡すVueの組み込みコンポーネント（`<Transition as="div">`）では、`[as]`や`hasAttribute('as')`の対象になりません。
 
-`as`が指す名前は、文書に書かれたタグ名と同じように読みます。HTMLでは小文字に揃え（`as="METER"`は`meter`）、SVG要素の名前は元の大文字小文字に戻します（`<svg>`の中の`as="foreignobject"`は`foreignObject`）。VueはDOM APIで要素を作るため、コンポーネントの名前は大文字小文字を保ち（`as="RouterLink"`）、HTML要素の名前は小文字に揃え、SVG要素の名前はテンプレートに書いたタグと同じく書いたとおりに読みます（`<svg>`の中の`as="clippath"`は`clippath`）。
+`as`で指定した名前は、文書に書かれたタグ名と同じように解釈されます。HTMLでは小文字に変換され（`as="METER"`は`meter`）、SVG要素の名前は本来の大文字・小文字に戻されます（`<svg>`の中の`as="foreignobject"`は`foreignObject`）。
 
-これは、コンポーネントから継承された属性に対しても同様に評価されます。
+VueはDOM APIで要素を生成するため、名前の種類によって扱いが異なります。コンポーネントの名前は大文字・小文字がそのまま残り（`as="RouterLink"`）、HTML要素の名前は小文字に変換されます。SVG要素の名前は、テンプレートに書いたタグと同じく、書かれたとおりに扱われます（`<svg>`の中の`as="clippath"`は`clippath`）。
+
+コンポーネントから継承された属性も、同じように評価されます。
 
 <!-- prettier-ignore -->
 ```html
-<!-- <img src="image.png" alt="image"> として評価される -->
+<!-- <img src="image.png" alt="image">として評価 -->
 <x-img src="image.png" alt="image">
 ```
 
-これはカスタム要素の場合で、カスタム要素は書かれたとおりの要素です。カスタム要素ではないコンポーネント（JSXの`<Text as="p">`やVueの`<Box as="a">`）も`as`が指す要素として評価されますが、分かるのはそれだけです。要素は評価しますが、コンポーネントがpropsをどう扱うかは評価しません。コンポーネントはpropsを渡さずに自分で消費することがあり（Chakra UIは`align`などのスタイル用propsを消費し、styled-componentsは一時的（transient）なpropsと`shouldForwardProp`で除かれるprops以外を渡します）、独自の属性を設定することもあります。そのため、属性の名前や値を要素に照らして判定するルール（`no-obsolete-attr`、`no-unknown-attr`、`no-invalid-attr-value`など）はpropsを判定せず、属性がないことを報告するルール（`require-attr`、`require-accessible-name`）は報告しません。`as`の値が描画されるときまで分からない場合（`as={tag}`）は要素を指さないので、コンポーネントはどのpretenderにも記述されていないものとして評価されます。
+これは、書かれたとおりに出力されるカスタム要素の場合です。カスタム要素ではないコンポーネント（JSXの`<Text as="p">`やVueの`<Box as="a">`）も、`as`で指定した要素として評価されますが、コンポーネントがpropsをどう扱うかは判別できません。コンポーネントは、propsを要素に渡さずに自身で使用することがあります。例えば、Chakra UIは`align`などのスタイル用propsを自身で使用します。styled-componentsは、一時的（transient）なpropsと`shouldForwardProp`で除外されるpropsを除いて、要素に渡します。コンポーネントが独自の属性を設定することもあります。
+
+このようなコンポーネントでは、ルールは次のように動作します。
+
+- 属性の名前や値が要素に対して正しいかを検査するルール（`no-obsolete-attr`、`no-unknown-attr`、`no-invalid-attr-value`など）は、propsを検査しません。
+- 属性がないことを報告するルール（`require-attr`、`require-accessible-name`）は、報告しません。
+
+`as`の値がレンダリング時に決まる場合（`as={tag}`）、コンポーネントは、対応するプリテンダーのないものとして評価されます。
 
 <!-- prettier-ignore -->
 ```jsx
-<Text align="center" as="p">Text</Text>{/* <p>として評価します。`align`は判定しません。 */}
+<Text align="center" as="p">Text</Text>{/* <p>として評価。`align`は検査しない */}
 ```
 
-propsを判定させるには、コンポーネントが何を渡すかを[`pretenders`](/docs/configuration/properties#pretenders)に書きます。`inheritAttrs`は渡すこと、`omitInheritedAttrs`はコンポーネントが自分で消費するprops、`elementFromAttr`は要素を決めるpropを表します。プロジェクトのコンポーネントについては、[`pretenders.auto`](/docs/configuration/properties#pretenders/auto)とスキャナーが書き出します。
+propsを検査の対象にするには、コンポーネントが何を要素に渡すかを[`pretenders`](/docs/configuration/properties#pretenders)で指定します。`inheritAttrs`を指定するとpropsが要素に渡されるものとして扱われます。`omitInheritedAttrs`には、コンポーネント自身が使用し、要素には渡さないpropsを指定します。`elementFromAttr`には、要素を決めるpropの名前を指定します。プロジェクトのコンポーネントについては、[`pretenders.auto`](/docs/configuration/properties#pretenders/auto)とスキャナーがこれらの設定を生成します。
 
 ## 次のステップ
 
-- **[プリセットを使う](/docs/guides/presets)** — フレームワーク別のプリセット（例: `markuplint:recommended-react`）を選ぶ
-- **[ルールを適用する](/docs/guides/applying-rules)** — プロジェクトに合わせてルールをカスタマイズする
-- **[設定プロパティ](/docs/configuration/properties)** — `parser`、`specs`、`pretenders` のリファレンス
+- [プリセットを使う](/docs/guides/presets): フレームワーク別のプリセット（例: `markuplint:recommended-react`）を選ぶ
+- [ルールを適用する](/docs/guides/applying-rules): プロジェクトに合わせてルールをカスタマイズする
+- [設定プロパティ](/docs/configuration/properties): `parser`、`specs`、`pretenders`のリファレンス

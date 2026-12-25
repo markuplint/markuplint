@@ -2,9 +2,9 @@
 
 [![npm version](https://badge.fury.io/js/%40markuplint%2Fmdx-parser.svg)](https://www.npmjs.com/package/@markuplint/mdx-parser)
 
-[**MDX**](https://mdxjs.com/) ファイルで **markuplint** を使用するためのパーサーです。
+[MDX](https://mdxjs.com/)ファイルでMarkuplintを使うためのパーサーです。
 
-JSX 要素、式、import/export を標準的な Markdown コンテンツと併せてパースします。Markdown 構文は対応する HTML 要素に変換され、markuplint のルールで解析できるようになります。[GFM](https://github.github.com/gfm/)（テーブル、取り消し線、オートリンク）および YAML フロントマターをサポートしています。
+JSX要素、式、import/exportを、Markdownの内容とともに解析します。Markdownは対応するHTML要素に変換し、変換した要素をMarkuplintのルールで検査します。[GFM](https://github.github.com/gfm/)（テーブル、取り消し線、オートリンク）とYAMLフロントマターに対応しています。
 
 ## インストール
 
@@ -16,7 +16,7 @@ $ yarn add -D @markuplint/mdx-parser
 
 ## 使い方
 
-[設定ファイル](https://markuplint.dev/configuration/#properties/parser)に `parser` と `specs` オプションを追加してください。
+[設定ファイル](https://markuplint.dev/configuration/#properties/parser)に`parser`と`specs`オプションを追加してください。
 
 ```json
 {
@@ -29,17 +29,17 @@ $ yarn add -D @markuplint/mdx-parser
 }
 ```
 
-使っている React が各要素を書かれた位置にそのまま出力する場合は、代わりに指定するスペックを [`@markuplint/react-spec`](https://www.npmjs.com/package/@markuplint/react-spec) で確認してください。
+使っているバージョンのReactが、要素を書いた位置にそのまま出力する場合は、代わりに指定するスペックを[`@markuplint/react-spec`](https://www.npmjs.com/package/@markuplint/react-spec)で確認してください。
 
 ## 機能
 
-- **JSX 要素**: 自己閉じ（`<Badge />`）とコンテナ（`<Card>...</Card>`）の両方のコンポーネントに対応
-- **IDL 属性変換**: React スタイルの属性（例: `className`、`htmlFor`）を対応する HTML 属性に変換
-- **式**: `{variable}` や `{condition ? a : b}` を動的な値として扱う
-- **ESM import/export**: `import` 文と `export` 文をブロックとして認識
-- **JSX 内の Markdown**: JSX コンテナ内の Markdown コンテンツを再帰的にパース
+- JSX要素: 自己閉じ（`<Badge />`）とコンテナ（`<Card>...</Card>`）の両方のコンポーネントに対応
+- IDL属性の変換: `@markuplint/react-spec`と組み合わせると、Reactの書き方の属性（`className`、`htmlFor`など）を対応するHTML属性に変換
+- 式: `{variable}`や`{condition ? a : b}`を動的な値として扱う
+- ESMのimport/export: `import`文と`export`文をブロックとして認識
+- JSX内のMarkdown: JSXコンテナの中のMarkdownを再帰的に解析
 
 ## 既知の制限事項
 
-- **MDX v2/v3 のみ**: MDX v1 構文はサポートされていません。
-- **合成された属性位置**: Markdown 構文から導出された属性（例: `[テキスト](url)` の `href`）は、属性値の正確な文字位置ではなく、Markdown 構文全体のソース位置を共有します。
+- 対応するのはMDX v2とv3のみ（MDX v1の構文には非対応）
+- Markdown構文から生成した属性（`[テキスト](url)`の`href`など）の位置は、属性値の位置ではなく、Markdown構文全体の位置

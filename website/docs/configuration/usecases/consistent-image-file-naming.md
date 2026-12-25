@@ -1,15 +1,15 @@
 # Consistent image file naming
 
-Case you want to consist file names of an img element and source elements.
+Use this configuration to keep the file names of an img element and its source elements consistent.
 
 ## Rule
 
-Suppose defining the following rule:
+Suppose you define the following rules:
 
-- The file name of an img element is a basis.
-- Set to source element's the file name that added resolution with `@` to the base name.
-- If the file name is `logo.png`, it must add `@2x` prefix to be `logo@2x.png` to the source element.
-- It will disallow the format that `logo-2x.png` etc.
+- The file name of the img element is the base name.
+- The file name of a source element is the base name followed by `@` and the resolution.
+- If the img element has `logo.png`, a source element has a name such as `logo@2x.png`.
+- Other formats, such as `logo-2x.png`, are not allowed.
 
 ```html
 <picture>
@@ -23,14 +23,14 @@ Suppose defining the following rule:
   <!-- ❌ Incorrect: Different name -->
   <source srcset="symbol@2x.png 2x" />
 
-  <!-- It is the basis -->
+  <!-- The base name -->
   <img src="logo.png" alt="logo" />
 </picture>
 ```
 
 ## Configuration
 
-Use [`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value) rule with [`regexSelector`](/docs/configuration/properties#regexselector).
+Use the [`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value) rule with [`regexSelector`](/docs/configuration/properties#regexselector).
 
 <!-- prettier-ignore -->
 ```json class=config
@@ -44,9 +44,9 @@ Use [`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value) rule with [`reg
         "nodeName": "img",
         "attrName": "src",
         "attrValue":
-          // Capture a file name and its extension from img elements while...
+          // Capture the file name and its extension from the img element
           "/^(?<FileName>.+)\\.(?<Exp>png|jpg|webp|gif)$/",
-        // Use together combinator to select preceding-sibling source elements
+        // Combine it with a combinator to select preceding-sibling source elements
         "combination": {
           "combinator": ":has(~)",
           "nodeName": "source"
@@ -59,7 +59,7 @@ Use [`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value) rule with [`reg
               {
                 "name": "srcset",
                 "value": {
-                  // Expand a file name and its extension by Mustache format
+                  // Expand the file name and its extension in the Mustache format
                   "enum": ["{{FileName}}@2x.{{Exp}} 2x", "{{FileName}}@3x.{{Exp}} 3x"]
                 }
               }

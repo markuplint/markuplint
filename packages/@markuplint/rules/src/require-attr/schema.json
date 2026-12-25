@@ -49,8 +49,8 @@
 					"items": {
 						"type": "string"
 					},
-					"description": "Attribute names to exclude from required-attribute checks. Use this when you want to ignore specific required attributes without disabling the entire rule.",
-					"description:ja": "必須属性チェックから除外する属性名のリスト。ルール全体を無効にせずに特定の必須属性を無視したい場合に使用します。"
+					"description": "Specify attribute names to exclude from the check. Use this to ignore specific required attributes without disabling the rule.",
+					"description:ja": "検査から除外する属性名を指定します。ルールを無効にせずに、特定の必須属性を無視したい場合に使います。"
 				}
 			}
 		}

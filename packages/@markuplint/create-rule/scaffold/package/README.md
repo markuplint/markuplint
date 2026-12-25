@@ -25,24 +25,24 @@ npm install --save-dev {{ name }}
 }
 ```
 
-## Rule Details
+## Rule details
 
 👎 Examples of **incorrect** code for this rule
 
 ```html
-<todo>Write incorrect codes</todo>
+<todo>Write incorrect code</todo>
 ```
 
 👍 Examples of **correct** code for this rule
 
 ```html
-<todo>Write correct codes</todo>
+<todo>Write correct code</todo>
 ```
 
 ### Interface
 
 - Type: `string`
-- Default Value: `"__DEFAULT_MAIN_VALUE__"`
+- Default value: `"__DEFAULT_MAIN_VALUE__"`
 
 ### Options
 

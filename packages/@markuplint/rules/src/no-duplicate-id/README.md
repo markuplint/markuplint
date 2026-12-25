@@ -1,23 +1,29 @@
 ---
-description: Warns that id attribute value were duplicated in one tree.
+description: Warns when an id attribute value is duplicated in the same tree.
 id: no-duplicate-id
 ---
 
 # `no-duplicate-id`
 
-Warns that **id** attribute value were duplicated in one tree.
+Warns when an **id** attribute value is duplicated in the same tree.
 
 > When specified on HTML elements, the **id** attribute value must be unique amongst all the IDs in the element's tree and must contain at least one character. The value must not contain any ASCII whitespace.
 
 Cite: [HTML Living Standard 3.2.6 Global attributes](https://html.spec.whatwg.org/multipage/dom.html#global-attributes:~:text=When%20specified%20on%20HTML%20elements%2C%20the%20id%20attribute%20value%20must%20be%20unique%20amongst%20all%20the%20IDs%20in%20the%20element%27s%20tree%20and%20must%20contain%20at%20least%20one%20character.%20The%20value%20must%20not%20contain%20any%20ASCII%20whitespace.)
 
-The document is one tree. The content of a `template` element is a tree of its own, and so is a declarative shadow root (a `template` element with the `shadowrootmode` attribute that is attached to its parent element), so an id may be used again in each of them. A `template` element that a declarative shadow root is attached to is in no tree, and its own id is not counted; nor is that of a `template` element that may have a shadow root (its parent is not in the file or is a component, or `shadowrootmode` is a dynamic value), as markuplint does not count what it cannot tell. The ids are compared after the character references in the markup are resolved: `a&#x62;` is `ab`. Of two `id` attributes of one element, the element has one, which is the one counted: the first in HTML (the HTML parser drops the second), the last in JSX; the other is reported by `no-duplicate-attr`.
+The document is one tree. The content of a `template` element is a separate tree, and so is a declarative shadow root (a `template` element with the `shadowrootmode` attribute that is attached to its parent element). The same id can be used again in each of them. Character references are resolved before the ids are compared: `a&#x62;` is `ab`.
 
-In React and Vue, the children of a `template` element without a directive are in the tree of the document, as these frameworks append them to the element, so they are the same tree.
+These ids are not counted:
 
-Elements in different branches of a condition (`{#if}` and `{:else}` of Svelte, `v-if` and `v-else` of Vue, `a ? … : …` of JSX and Astro, `<% if %>` and `<% else %>` of a [template language](/docs/guides/beyond-html#branches)) are never rendered together, so they are not compared with each other. The same goes for the elements of two components in one file, as each of them is a tree of its own. See [what the rules read](/docs/guides/beyond-html#what-the-rules-read).
+- The id of a `template` element that attaches a declarative shadow root, because the element belongs to no tree.
+- The id of a `template` element that may attach one: its parent is not in the file or is a component, or `shadowrootmode` is a dynamic value.
+- One of the ids of an element that has two `id` attributes, because only the other one takes effect. In HTML the first one is counted (the HTML parser drops the second), and in JSX the last one. `no-duplicate-attr` reports the other.
 
-The elements that a pretender declares in `contents`, and its slot wrappers, are rendered by the component, so their ids count in the tree the component is in, in the order the component renders them (a declared id is compared with the children given to the component in that order). An id of a declared element that is a dynamic value is not counted. These elements are not in the source, so a repeated id is reported on the start tag of the component.
+In React and Vue, the children of a `template` element without a directive belong to the document tree, because these frameworks append them to the element itself.
+
+Elements in different branches of a condition (`{#if}` and `{:else}` in Svelte, `v-if` and `v-else` in Vue, `a ? … : …` in JSX and Astro, `<% if %>` and `<% else %>` in a [template language](/docs/guides/beyond-html#branches)) are never rendered together, so they are not compared with each other. Elements of two components in one file are not compared either, because each component is a separate tree. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
+
+A component also renders the elements that its pretender declares in `contents`, and its slot wrappers. Their ids are counted in the tree that the component is in, in the order the component renders them, together with the children passed to the component. A declared element with a dynamic `id` is not counted. These elements are not in the source, so a duplicate id is reported on the start tag of the component.
 
 ❌ Examples of **incorrect** code for this rule
 

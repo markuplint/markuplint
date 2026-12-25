@@ -50,7 +50,7 @@
 						"^[^/]+/\\*$": {
 							"type": "boolean",
 							"const": false,
-							"description": "Namespace wildcard disable. Disables all virtual rules with this namespace prefix (e.g., 'a11y/*': false)."
+							"description": "Disables all named rules in this namespace (e.g., 'a11y/*': false). Only `false` has an effect."
 						}
 					}
 				}
@@ -60,7 +60,7 @@
 			"type": "object",
 			"additionalProperties": false,
 			"required": ["rules"],
-			"description": "A named rule group that wraps one or more base rules under a namespace, enabling per-check control and spec conformance metadata.",
+			"description": "A named rule group. It puts one or more base rules under a namespace, so that you can control each check separately and classify its spec conformance.",
 			"properties": {
 				"specConformance": {
 					"$ref": "#/definitions/specConformance"
@@ -70,13 +70,13 @@
 				},
 				"rules": {
 					"$ref": "#/definitions/baseRules",
-					"description": "Base rules to wrap. Named rule groups are not accepted here."
+					"description": "The base rules of the group. You can't use a named rule group here."
 				}
 			}
 		},
 		"baseRules": {
 			"$ref": "https://raw.githubusercontent.com/markuplint/markuplint/main/packages/%40markuplint/rules/schema.json#/definitions/rules",
-			"description": "Rules without named rule group support. Used inside nodeRules, childNodeRules, and namedRuleGroup."
+			"description": "Rules, without named rule groups. Used in nodeRules, childNodeRules, and namedRuleGroup."
 		},
 		"custom-rule-value": {
 			"type": ["string", "boolean", "number", "array", "object"]
@@ -180,7 +180,7 @@
 					"type": "string",
 					"enum": ["auto", "document", "fragment"],
 					"default": "auto",
-					"description": "Override how the HTML parser decides between full-document and fragment parsing. 'auto' (default) inspects the source for `<!doctype html>` / `<html>`; 'document' forces full-document parsing (surfaces `missing-doctype` etc.); 'fragment' forces fragment parsing (silences document-level errors for SSR partials)."
+					"description": "Whether the HTML parser parses the source as a full document or as a fragment. 'auto' (default) checks whether the source has `<!doctype html>` or `<html>`. 'document' always parses it as a full document, so errors such as `missing-doctype` are reported. 'fragment' always parses it as a fragment, so document-level errors are not reported (e.g., for SSR partials)."
 				}
 			}
 		},
@@ -213,7 +213,7 @@
 							"name": {
 								"type": "string",
 								"pattern": "^[^/]+/.+$",
-								"description": "Alias name for this nodeRule, creating a virtual rule. Must contain '/' (e.g., 'a11y/img-has-alt')."
+								"description": "The name of this nodeRule, which makes it a named rule. Must contain '/' (e.g., 'a11y/img-has-alt')."
 							},
 							"specConformance": {
 								"$ref": "#/definitions/specConformance"
@@ -234,7 +234,7 @@
 							"name": {
 								"type": "string",
 								"pattern": "^[^/]+/.+$",
-								"description": "Alias name for this nodeRule, creating a virtual rule. Must contain '/' (e.g., 'a11y/img-has-alt')."
+								"description": "The name of this nodeRule, which makes it a named rule. Must contain '/' (e.g., 'a11y/img-has-alt')."
 							},
 							"specConformance": {
 								"$ref": "#/definitions/specConformance"
@@ -262,7 +262,7 @@
 							"name": {
 								"type": "string",
 								"pattern": "^[^/]+/.+$",
-								"description": "Alias name for this childNodeRule, creating a virtual rule. Must contain '/' (e.g., 'a11y/heading-in-section')."
+								"description": "The name of this childNodeRule, which makes it a named rule. Must contain '/' (e.g., 'a11y/heading-in-section')."
 							},
 							"specConformance": {
 								"$ref": "#/definitions/specConformance"
@@ -286,7 +286,7 @@
 							"name": {
 								"type": "string",
 								"pattern": "^[^/]+/.+$",
-								"description": "Alias name for this childNodeRule, creating a virtual rule. Must contain '/' (e.g., 'a11y/heading-in-section')."
+								"description": "The name of this childNodeRule, which makes it a named rule. Must contain '/' (e.g., 'a11y/heading-in-section')."
 							},
 							"specConformance": {
 								"$ref": "#/definitions/specConformance"
@@ -310,7 +310,7 @@
 			"additionalProperties": false,
 			"properties": {
 				"parseError": {
-					"description": "Severity for the built-in `parse-error` channel. Off by default; supply a single severity to enable every code uniformly (parse5 ERR codes, and the codes that a framework parser reports such as `vue-ignored-side-effect-tag`), or supply a `Record<code, severity>` to opt in per code. See https://markuplint.dev/docs/migration/v4-to-v5/rules/parse-error",
+					"description": "Severity for the built-in `parse-error` channel. Off by default. A single severity applies to every code: the parse5 `ERR` codes, and the codes that a framework parser reports, such as `vue-ignored-side-effect-tag`. To set the severity of each code, use a `Record<code, severity>`. See https://markuplint.dev/docs/migration/v4-to-v5/rules/parse-error",
 					"oneOf": [
 						{
 							"$ref": "https://raw.githubusercontent.com/markuplint/markuplint/main/packages/%40markuplint/ml-config/schema.json#/definitions/severity"
@@ -433,11 +433,11 @@
 				},
 				"filePath": {
 					"type": "string",
-					"description": "@experimental Where the component is declared, as `<path>:<line>:<column>`. Written by the pretenders scanner; a lint tells same-selector entries apart by it, which needs `@markuplint/pretenders` (`markuplint` does not install it)."
+					"description": "@experimental Where the component is declared, as `<path>:<line>:<column>`. Written by the pretenders scanner. Markuplint uses it to distinguish entries with the same selector. This needs `@markuplint/pretenders`, which `markuplint` does not install."
 				},
 				"localName": {
 					"type": "string",
-					"description": "@experimental The name the component is declared under in the file of `filePath` (`default` for a default export without a name of its own). Written by the pretenders scanner."
+					"description": "@experimental The name that the component is declared with in the file of `filePath` (`default` for a default export without a name of its own). Written by the pretenders scanner."
 				}
 			}
 		},
@@ -688,7 +688,7 @@
 					}
 				},
 				"auto": {
-					"description": "@experimental Resolve pretenders on demand by scanning the lint target's own import graph. `true` uses the defaults; the object form tunes the walk. Needs `@markuplint/pretenders`, which `markuplint` does not install.",
+					"description": "@experimental Resolve pretenders when they are needed, by scanning the components that the linted file imports. `true` uses the defaults. Use an object to change the options. Needs `@markuplint/pretenders`, which `markuplint` does not install.",
 					"oneOf": [
 						{
 							"type": "boolean"
@@ -698,7 +698,7 @@
 							"additionalProperties": false,
 							"properties": {
 								"depth": {
-									"description": "How many import hops from the linted file are followed. `0` considers only the linted file itself. Defaults to `8`. Passing through a barrel file (`export ... from`) takes a hop too.",
+									"description": "How many levels of imports are followed from the linted file. With `0`, only the linted file itself is scanned. Defaults to `8`. A barrel file (`export ... from`) counts as a level.",
 									"type": "integer",
 									"minimum": 0
 								}

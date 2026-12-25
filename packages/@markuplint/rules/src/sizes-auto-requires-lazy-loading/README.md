@@ -1,11 +1,13 @@
 ---
 id: sizes-auto-requires-lazy-loading
-description: Requires loading="lazy" wherever sizes="auto" is used, the literal form of auto on the img, and sizes="auto" on the img that a source relies on.
+description: Requires loading="lazy" wherever sizes="auto" is used. On an img, auto must be written literally, and the img that a source depends on must also have sizes="auto".
 ---
 
 # `sizes-auto-requires-lazy-loading`
 
-Requires `loading="lazy"` wherever `sizes="auto"` is used on `<img>` and `<source>` elements, per the [HTML Living Standard](https://html.spec.whatwg.org/multipage/embedded-content.html#the-img-element). A `<source>` also needs the following sibling `<img>` to have `sizes="auto"`, because only such an `<img>` allows auto-sizes. Whether an `<img>` allows auto-sizes depends on the literal value of its `sizes`, so an `<img>` whose `sizes` specifies `auto` must have a value that is exactly `auto` or starts with `auto,`, with no whitespace or comments before or directly after `auto` ([sizes attributes](https://html.spec.whatwg.org/multipage/images.html#sizes-attributes)).
+Requires `loading="lazy"` wherever `sizes="auto"` is used on `<img>` and `<source>` elements, per the [HTML Living Standard](https://html.spec.whatwg.org/multipage/embedded-content.html#the-img-element). For a `<source>`, the following sibling `<img>` must also have `sizes="auto"`, because only such an `<img>` allows auto-sizes.
+
+Whether an `<img>` allows auto-sizes depends on the literal value of its `sizes`. When the `sizes` of an `<img>` specifies `auto`, the value must be exactly `auto` or start with `auto,`, with no whitespace or comments before or directly after `auto` ([sizes attributes](https://html.spec.whatwg.org/multipage/images.html#sizes-attributes)).
 
 > An img element allows auto-sizes if: its loading attribute is in the Lazy state, and its sizes attribute's value is "auto" (ASCII case-insensitive), or starts with "auto," (ASCII case-insensitive).
 
@@ -19,12 +21,15 @@ Split out of the former `srcset-sizes-constraint` rule, alongside [`no-unpaired-
 | 2   | `sizes="auto"` on `<source>` requires the following sibling `<img>` to have `loading="lazy"` and `sizes="auto"` | `source` (in `<picture>`) |
 | 3   | `sizes` on `<img>` that specifies `auto` must be exactly `auto` or start with `auto,`                           | `img`                     |
 
-## How It Works
+## How it works
 
-- Only `<img>` and `<source>` elements inside `<picture>` are checked, and only when the element has a `srcset` attribute. On an `<img>` without `srcset`, `sizes` is allowed only as the value `auto` with `loading="lazy"`: [`no-disallowed-attr`](/docs/rules/no-disallowed-attr) reports a `sizes` without `loading="lazy"`, and [`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value) reports a value other than `auto`. A dynamic `sizes` is still reported by `no-disallowed-attr` when the image has no `loading` attribute or a `loading` other than `lazy`; when `loading` is dynamic, whether the image is lazily loaded is not judged.
-- Dynamic attribute values (e.g., Vue `:sizes="x"`, JSX `sizes={x}`) and elements with spread attributes (`{...props}` of JSX, `v-bind="obj"` and `:[key]` of Vue, `&attributes` of Pug, a block of a template language in the place of an attribute such as `<?= $attrs ?>`), or with one of these attributes in a [branch of a condition](/docs/guides/beyond-html#branches) (`<img <?php if ($a): ?> loading="…" <?php endif; ?>>`), are skipped. A literal written as code (`sizes={"auto"}`) is evaluated as the value that the framework renders it to; a literal that the framework does not output (`null`, `false`) or renders in a way that is not known is skipped, as a dynamic value is.
-- `auto` is recognized as the first entry of the list, as the grammar of the value reads it (case-insensitive, with whitespace and comments around it allowed). For example, `sizes="auto, 100vw"` and `sizes=" auto , 100vw"` specify `auto`, but `sizes="auto 100vw"` does not; `auto` after the first entry (`sizes="100vw, auto"`) is a syntax error that [`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value) reports.
-- On a `<source>`, whitespace and comments around `auto` are allowed. On an `<img>`, they are not (constraint 3), and the following sibling `<img>` that a `<source>` relies on allows auto-sizes only when its `sizes` is exactly `auto` or starts with `auto,`.
+- Only `<img>` and `<source>` elements inside `<picture>` are checked, and only when the element has a `srcset` attribute.
+- On an `<img>` without `srcset`, `sizes` is allowed only as the value `auto` with `loading="lazy"`. Other rules check this: [`no-disallowed-attr`](/docs/rules/no-disallowed-attr) reports a `sizes` without `loading="lazy"`, and [`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value) reports a value other than `auto`. `no-disallowed-attr` also reports a dynamic `sizes` when the image has no `loading` attribute or a `loading` other than `lazy`. When `loading` is dynamic, whether the image is lazily loaded is not checked.
+- Dynamic attribute values (e.g., Vue `:sizes="x"`, JSX `sizes={x}`) are skipped.
+- An element with a spread attribute is skipped: `{...props}` in JSX, `v-bind="obj"` and `:[key]` in Vue, `&attributes` in Pug, or a template language block in place of an attribute (`<?= $attrs ?>`). So is an element with one of these attributes in a [branch of a condition](/docs/guides/beyond-html#branches) (`<img <?php if ($a): ?> loading="…" <?php endif; ?>>`).
+- A literal written as code (`sizes={"auto"}`) is evaluated as the value that the framework renders. A literal that the framework doesn't output (`null`, `false`), or whose rendered value is unknown, is skipped like a dynamic value.
+- `auto` is recognized only as the first entry of the list, per the grammar of the value. It is case-insensitive, and whitespace and comments around it are allowed. For example, `sizes="auto, 100vw"` and `sizes=" auto , 100vw"` specify `auto`, but `sizes="auto 100vw"` does not. `auto` after the first entry (`sizes="100vw, auto"`) is a syntax error that [`no-invalid-attr-value`](/docs/rules/no-invalid-attr-value) reports.
+- On a `<source>`, whitespace and comments around `auto` are allowed. On an `<img>`, they are not (constraint 3). The following sibling `<img>` that a `<source>` depends on allows auto-sizes only when its `sizes` is exactly `auto` or starts with `auto,`.
 
 ❌ Examples of **incorrect** code for this rule
 

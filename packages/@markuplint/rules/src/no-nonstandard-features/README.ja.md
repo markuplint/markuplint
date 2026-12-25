@@ -1,14 +1,14 @@
 ---
-description: 非標準とマークされたHTML・SVG・MathMLの要素や属性を使用している場合に警告します。
+description: 非標準とされているHTML・SVG・MathMLの要素や属性を使用している場合に警告します。
 ---
 
 # `no-nonstandard-features`
 
-markuplint にバンドルされた仕様データで**非標準（non-standard）**とマークされた、HTML・SVG・MathMLの要素・属性について警告します。
+Markuplintにバンドルされた仕様データで**非標準（non-standard）**とされている、HTML・SVG・MathMLの要素と属性について警告します。
 
 :::info
 
-旧 `no-unsupported-features` ルールの `checkNonStandard` オプション(#3989)から分割されました。このルールを有効にすることは旧来の `checkNonStandard: true` と等価です。browserslist によるブラウザサポートチェックには[`no-unsupported-browser-features`](../no-unsupported-browser-features/)ルールを、実験的な機能には[`no-experimental-features`](../no-experimental-features/)ルールを使用してください。
+旧`no-unsupported-features`ルールの`checkNonStandard`オプション（#3989）から分割されました。このルールを有効にすると、以前の`checkNonStandard: true`と同じ動作になります。browserslistに基づくブラウザサポートの確認には[`no-unsupported-browser-features`](../no-unsupported-browser-features/)ルールを、実験的な機能には[`no-experimental-features`](../no-experimental-features/)ルールを使ってください。
 
 :::
 
@@ -24,16 +24,20 @@ markuplint にバンドルされた仕様データで**非標準（non-standard�
 | ---------------- | ---------- | ---------- | ------------ |
 | `ignoreFeatures` | `string[]` | `[]`       | 無視する機能 |
 
-### `ignoreFeatures` の形式
+### `ignoreFeatures`の形式 {#ignorefeatures-format}
 
-キーが指すのはノードではなく機能なので、セレクターではありません。要素の名前（`dialog`）か、要素の属性（`input[list]`）を書きます。`input[type=text]`、`.foo`、`a b` のようにセレクターに見える値は機能を指さないため、黙って無視せず、そのファイルのエラーとして報告します。`<input>` の `type` 属性は `input[type=text]` ではなく `input[type]` と書きます。セレクターで選んだノードでルールを無効にするには `nodeRules` を使います。
+セレクタではなく、機能の名前を指定します。要素の名前（`dialog`）か、要素の属性（`input[list]`）です。`<input>`の`type`属性は、`input[type=text]`ではなく`input[type]`と書きます。`input[type=text]`、`.foo`、`a b`のようにセレクタに見える値は機能の名前ではないため、そのファイルのエラーとして報告します。セレクタに一致するノードでルールを無効にするには、`nodeRules`を使います。
 
-完全一致で判定します（グロブやワイルドカードパターンは使用できません。下の属性名のファミリーは例外です）。ただし、英字の大文字・小文字は次のように比較します。要素の部分は、その言語のタグ名と同じ方法で比較します。パーサーがタグ名の大文字・小文字を区別する構文（JSX、Svelte、Astro、MDX）では区別し、それ以外ではASCIIの大文字・小文字を区別しません。属性の部分は、その属性の名前をDOMが比較する方法で比較します（[属性名の大文字・小文字](/docs/rules/no-unknown-attr#attribute-name-case)を参照）。
+名前は完全一致で判定します。属性名の末尾の`-*`（後述）を除いて、グロブやワイルドカードのパターンは使えません。
 
-- `"dialog"` — `<dialog>` 要素を無視します。要素名はドキュメントがタグ名を比較する方法で比較します。HTMLではASCIIの大文字・小文字を区別せず、タグ名の大文字・小文字を区別する構文（JSX、Svelte）では完全一致です（`DIALOG` は `<dialog>` ではありません）
-- `"input[list]"` — `<input>` 要素の `list` 属性を無視します。属性名は、検査中の属性についてDOMが比較する方法で比較します。`LIST` は、HTMLでは同じ属性で、JSXやSvelteのHTML要素でも同じ属性ですが、JSXが設定する `<svg>` 要素では同じ綴りだけが同じ属性です
-- `"p[msg-*]"` — 属性の部分が小文字の接頭辞と `-*` で終わるキーは、HTML標準の `data-*` と同じ書き方で属性名のファミリーを指し、`<p>` のそのファミリーの属性（`msg-name`、`msg-count`）をすべて無視します
-- `"image[fetchpriority]"`、`"mfenced"` — 要素の部分はローカル名で、名前空間は書きません。同じ名前の要素を、HTML・SVG・MathMLのどれでも対象にします。`"a[interestfor]"` は、HTMLの `<a>` とSVGの `<a>` の両方で、その属性を無視します
+要素名の大文字・小文字は、パーサーがタグ名の大文字・小文字を区別する構文（JSX、Svelte、Astro、MDX）では区別します。それ以外では、ASCIIの大文字・小文字を区別しません。属性名は、DOMと同じ方法で比較します（[属性名の大文字・小文字](/docs/rules/no-unknown-attr#attribute-name-case)を参照）。
+
+例:
+
+- `"dialog"`は、`<dialog>`要素を無視します。HTMLでは`DIALOG`も同じ名前ですが、JSXやSvelteでは別の名前です。
+- `"input[list]"`は、`<input>`要素の`list`属性を無視します。`LIST`は、HTMLと、JSXやSvelteのHTML要素では同じ属性です。JSXの`<svg>`要素では、大文字・小文字も一致している必要があります。
+- `"p[msg-*]"`は、`<p>`の属性のうち、名前が`msg-`で始まるもの（`msg-name`、`msg-count`）をすべて無視します。HTML標準の`data-*`と同じ表記です。`-*`の前の接頭辞は小文字で書きます。
+- `"image[fetchpriority]"`や`"mfenced"`のように、要素は名前空間を付けずにローカル名で指定します。HTML・SVG・MathMLの同じ名前の要素すべてが対象になるため、`"a[interestfor]"`は、HTMLの`<a>`とSVGの`<a>`の両方で、その属性を無視します。
 
 ## 使用例
 
@@ -67,9 +71,9 @@ markuplint にバンドルされた仕様データで**非標準（non-standard�
 </svg>
 ```
 
-## `deprecated-element` からの移行
+## `deprecated-element`からの移行 {#migration-from-deprecated-element}
 
-v4.x の `deprecated-element` ルールは非推奨（deprecated）、廃止（obsolete）、非標準（non-standard）の3種類を検出していました。v5.x では非標準の検出はこのルールに移管されました。
+v4.xの`deprecated-element`ルールは、非推奨（deprecated）、廃止（obsolete）、非標準（non-standard）の要素を検出していました。v5.xでは、非標準の要素はこのルールが検出します。
 
 ```json
 {
@@ -79,6 +83,6 @@ v4.x の `deprecated-element` ルールは非推奨（deprecated）、廃止（o
 }
 ```
 
-`recommended` プリセットを使用している場合は、`compat` プリセット経由で自動的に有効になっているため変更は不要です。
+`recommended`プリセットを使っている場合は、`compat`プリセットを通じてすでに有効になっているため、設定を変える必要はありません。
 
 <!-- textlint-enable ja-technical-writing/ja-no-mixed-period -->

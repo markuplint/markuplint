@@ -3,8 +3,8 @@
 	"definitions": {
 		"value": {
 			"type": "boolean",
-			"description": "No start tag or doctype that the parser ignores where it is written.",
-			"description:ja": "書かれた場所のためにパーサーが無視する開始タグとDOCTYPEを禁止します。"
+			"description": "Disallow a start tag or a doctype that the parser ignores because of its position.",
+			"description:ja": "パーサーが位置を理由に無視する開始タグとDOCTYPEを禁止します。"
 		}
 	},
 	"oneOf": [

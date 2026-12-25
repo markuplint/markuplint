@@ -13,7 +13,7 @@
 					"enum": ["1.1", "1.2", "1.3"],
 					"default": "1.3",
 					"description": "Choose the version of WAI-ARIA to evaluate.",
-					"description:ja": "評価する WAI-ARIA のバージョンを指定します。"
+					"description:ja": "評価するWAI-ARIAのバージョンを指定します。"
 				}
 			}
 		}

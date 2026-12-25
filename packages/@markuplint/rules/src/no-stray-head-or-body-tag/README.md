@@ -5,12 +5,12 @@ description: Disallow a stray head end tag or a duplicate body start tag left be
 
 # `no-stray-head-or-body-tag`
 
-Content the [HTML Living Standard](https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inhead) doesn't permit in `<head>` (e.g. `<math>`) implicitly closes `head` and reprocesses the offending token in `<body>`. That closure is not itself a parse error, but if the source still contains a literal `</head>` tag afterward, or a second `<body>` start tag, those tokens now arrive too late:
+Content that the [HTML Living Standard](https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inhead) doesn't permit in `<head>` (e.g. `<math>`) implicitly closes `head`, and the parser reprocesses the offending token in `<body>`. That is not itself a parse error, but a literal `</head>` tag or a second `<body>` start tag after it is:
 
-- Per [§13.2.6.4.7 (the "in body" insertion mode, "Any other end tag")](https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody), an end tag that no longer matches the current open element is a parse error.
-- Per the same section's "A start tag whose tag name is 'body'", a second `<body>` start tag is a parse error.
+- An end tag that no longer matches the current open element is a parse error, per [§13.2.6.4.7 (the "in body" insertion mode, "Any other end tag")](https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody).
+- A second `<body>` start tag is a parse error, per "A start tag whose tag name is 'body'" in the same section.
 
-A second `<body>` is not reported when a block of a template language other than a comment or a tag of a condition or a loop is before it in the same parent, or when the first one is in another [branch](/docs/guides/beyond-html#branches), as the source does not tell which of the two is rendered. The other start tags that the parser ignores are reported by [`no-stray-start-tag-or-doctype`](/docs/rules/no-stray-start-tag-or-doctype).
+A second `<body>` is not reported when it can't be determined from the source which of the two is rendered. That is the case when the first one is in another [branch](/docs/guides/beyond-html#branches), or when a template language block comes before the second one in the same parent (a comment and the tags of a condition or a loop don't count). [`no-stray-start-tag-or-doctype`](/docs/rules/no-stray-start-tag-or-doctype) reports the other start tags that the parser ignores.
 
 ❌ Examples of **incorrect** code for this rule
 

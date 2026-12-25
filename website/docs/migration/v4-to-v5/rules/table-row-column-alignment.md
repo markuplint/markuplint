@@ -5,7 +5,7 @@ title: 'table-row-column-alignment'
 
 # `table-row-column-alignment`
 
-v4 default severity was `warning`. v5 splits into four rules. Alias expands to all four until v6.
+v5 splits this rule into four rules. Until v6, the old name is an alias that expands to all four. The default severity was `warning` in v4.
 
 | New rule                      | Check                                                | Default severity |
 | ----------------------------- | ---------------------------------------------------- | ---------------- |
@@ -14,8 +14,8 @@ v4 default severity was `warning`. v5 splits into four rules. Alias expands to a
 | `no-empty-table-track`        | Row or column with no anchored cell                  | `error`          |
 | `consistent-table-row-length` | Uneven column counts (spec allows growing the table) | `warning`        |
 
-v5 models the grid with [HTML LS §4.9.12.1 Forming a table](https://html.spec.whatwg.org/multipage/tables.html#forming-a-table). New reports include empty tracks and `rowspan` past a row group. A `rowspan` that exactly fills the rows below it is **no longer** reported as an extra column (v4 cell-counting false positive).
+v5 builds the grid as described in [HTML LS §4.9.12.1 Forming a table](https://html.spec.whatwg.org/multipage/tables.html#forming-a-table). It newly reports empty rows and columns, and a `rowspan` that extends past its row group. A `rowspan` that exactly fills the rows below it is no longer reported as an extra column. That was a false positive in v4, which only counted cells.
 
-If overlap is reported, the other three rules skip that table (the grid would be speculative).
+If cells overlap, the other three rules skip that table, because its grid can't be determined.
 
-`markuplint:a11y` enables all four as named groups. Restore v4 warning-level table-model checks by setting those three rules to `"severity": "warning"`.
+`markuplint:a11y` enables all four as named groups. To get warnings as in v4, set the three `error` rules to `"severity": "warning"`.

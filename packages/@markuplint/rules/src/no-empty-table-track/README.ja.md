@@ -1,22 +1,28 @@
 ---
 id: no-empty-table-track
-description: テーブルの行または列にセルがひとつも開始しない場合に警告します。
+description: テーブルの行または列に、そこから始まるセルがひとつもない場合に警告します。
 ---
 
 # `no-empty-table-track`
 
-`<table>`にセルがひとつも開始しない行または列がある場合に警告します。これは[HTML Living Standard §4.9.12.1 _Forming a table_ Step 20](https://momdo.github.io/html/tables.html#forming-a-table)が定めるテーブルモデルエラーです:「列または行にセルがひとつも開始していない場合、それもテーブルモデルエラーとなる」。列は`<tr>`のセルによって、あるいは`<col>`/`<colgroup>`マークアップによって確立されます。どちらの場合も、セルがひとつも開始しない列は報告されます。
+`<table>`に、そこから始まるセルがひとつもない行または列がある場合に警告します。これは[HTML Living Standard §4.9.12.1 _Forming a table_ Step 20](https://momdo.github.io/html/tables.html#forming-a-table)が定めるテーブルモデルエラーです。列は、`<tr>`のセルや`<col>`・`<colgroup>`によって作られます。どちらの場合も、そこから始まるセルがひとつもない列を報告します。
 
-旧`table-row-column-alignment`ルールから、[`no-table-cell-overlap`](/docs/rules/no-table-cell-overlap)、[`no-table-span-overflow`](/docs/rules/no-table-span-overflow)、[`consistent-table-row-length`](/docs/rules/consistent-table-row-length)とともに分割されました。`no-table-cell-overlap`が既に報告しているテーブルに対しては、アンカーの導出が信頼できなくなるため、このルールは何も報告しません。マークアップからセルの`colspan`や`rowspan`(描画されるまで値が分からないもの、`as`属性だけを書いたフレームワークのコンポーネントが自分で受け取る可能性があるもの、スプレッド属性が設定または上書きする可能性があるもの)、または`<col>`/`<colgroup>`に書いた`span`が分からない場合、各セルがどの列で開始するかが分からないため、そのテーブルの列は判定しません。行は引き続き判定します。
+旧`table-row-column-alignment`ルールから、[`no-table-cell-overlap`](/docs/rules/no-table-cell-overlap)、[`no-table-span-overflow`](/docs/rules/no-table-span-overflow)、[`consistent-table-row-length`](/docs/rules/consistent-table-row-length)とともに分割されました。セルが重複していると、テーブルから求めたセルの位置は信頼できません。そのため、`no-table-cell-overlap`が報告したテーブルについて、このルールは何も報告しません。
 
-式や、どの[プリテンダー](/docs/guides/beyond-html#pretenders)にも解決されなかったコンポーネントがセルを描画する場合（`<tr>{cells}</tr>`）と、セルがループや条件の分岐の中にある場合（`{#each}`、`{#if}`）も、行にどのセルがあるかは分かりません。行は、セルを描画しうるものがひとつもないときに報告します。列は、そのようなセルが開始する可能性がないときに報告します。
+セルの`colspan`や`rowspan`、または`<col>`・`<colgroup>`に指定された`span`をソースコードから判別できない場合、各セルがどの列から始まるかが不明なため、そのテーブルの列は検査しません。行は引き続き検査します。次の場合、属性はソースコードから判別できません。
 
-条件の別々の分岐にある行（`<tr v-if>`と`<tr v-else>`、`{a ? <tr>…</tr> : <tr>…</tr>}`）は、同時に描画されません。そのため、複数の列にまたがるセルは、同時に描画される行とだけ照らし合わせます。[ルールが読むもの](/docs/guides/beyond-html#what-the-rules-read)も参照してください。
+- 値がレンダリング時まで確定しない
+- スプレッド属性が設定または上書きする可能性がある
+- `as`属性があり、対応するプリテンダーがないフレームワークのコンポーネントで、コンポーネントがその属性を設定するか、propsとして自身で使用する可能性がある
+
+式（`<tr>{cells}</tr>`）や、対応する[プリテンダー](/docs/guides/beyond-html#pretenders)がないコンポーネントがセルをレンダリングする場合も、行にどのセルがあるかを判別できません。セルがループや条件の分岐（`{#each}`、`{#if}`）の中にある場合も同じです。行は、セルをレンダリングする可能性があるものがひとつもない場合だけ報告します。列は、そのようなセルがそこから始まる可能性がない場合だけ報告します。
+
+条件の別々の分岐にある行（`<tr v-if>`と`<tr v-else>`、`{a ? <tr>…</tr> : <tr>…</tr>}`）は、同時にレンダリングされません。そのため、複数の列にまたがるセルは、同時にレンダリングされる行とだけ比較します。詳しくは[コンポーネントと条件分岐の扱い](/docs/guides/beyond-html#what-the-rules-read)を参照してください。
 
 ❌ 間違ったコード例
 
 ```html
-<!-- 列マークアップが宣言した3列目にセルがひとつも開始しません -->
+<!-- 列のマークアップで宣言した3列目から始まるセルがない -->
 <table>
   <colgroup>
     <col />
@@ -29,7 +35,7 @@ description: テーブルの行または列にセルがひとつも開始しな�
   </tr>
 </table>
 
-<!-- 2行目にセルがひとつも開始しません -->
+<!-- 2行目から始まるセルがない -->
 <table>
   <tr>
     <td></td>

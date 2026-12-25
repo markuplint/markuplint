@@ -1,6 +1,6 @@
-# Creating Custom Rules
+# Creating custom rules
 
-You can create a custom rule by referring to the [**API documentation**](/docs/api/), but the easiest way is to use the scaffolding command:
+You can create a custom rule by referring to the [API documentation](/docs/api/), but the easiest way is to use the scaffolding command:
 
 ```shell
 npx @markuplint/create-rule
@@ -14,11 +14,11 @@ Answer the interactive questions:
   Create the rule and publish it as a package
 ```
 
-Choose either "**Add the rule to this project**" or "**Create the rule and publish it as a package**."
+Choose either "Add the rule to this project" or "Create the rule and publish it as a package."
 
 ## Adding to your project
 
-The command will ask for a **directory name** and a **rule name**. Then choose between **TypeScript** or **JavaScript**, and whether to include **tests**.
+The command asks for a directory name and a rule name. Then choose TypeScript or JavaScript, and whether to include tests.
 
 The following files are created:
 
@@ -34,14 +34,14 @@ The following files are created:
 </FileTree>
 
 :::info
-The **test** code is written in [**Vitest**](https://vitest.dev/) format. Rewrite it as needed for your test runner.
+The test code is written for [Vitest](https://vitest.dev/). Rewrite it as needed for your test runner.
 :::
 
 Then specify it in your configuration to apply it:
 
 ```json class=config
 {
-  "plugins": ["./[dir-name]/index.js"], // Need transpile if the source is TypeScript
+  "plugins": ["./[dir-name]/index.js"], // Transpile it first if the source is TypeScript
   "rules": {
     "[dir-name]/[rule-name]": true
   }
@@ -73,7 +73,7 @@ export default createPlugin({
 
 ## Creating a plugin as an npm package
 
-The command will ask for a **plugin name** and a **rule name**. Then choose between **TypeScript** or **JavaScript**, and whether to include **tests**.
+The command asks for a plugin name and a rule name. Then choose TypeScript or JavaScript, and whether to include tests.
 
 The following files are created:
 
@@ -82,7 +82,7 @@ The following files are created:
 - 📂 `[cwd]`
   - 📄 `README.md`
   - 📄 `package.json`
-  - 📄 `tsconfig.json` # Only when chose TypeScript
+  - 📄 `tsconfig.json` # Only if you chose TypeScript
   - 📂 `src`
     - 📄 `index.ts` # or `index.js`
     - 📂 `rules`
@@ -93,7 +93,7 @@ The following files are created:
 
 ## Basic evaluation
 
-Extract target nodes from the `document` object, evaluate them, and pass violations to the `report` function. The `document` object provides both **Markuplint-specific methods** (like `walkOn`) and native **DOM APIs** (like `querySelector`):
+Get the target nodes from the `document` object, check them, and pass violations to the `report` function. The `document` object has both Markuplint-specific methods (like `walkOn`) and native DOM APIs (like `querySelector`):
 
 ```ts
 createRule({
@@ -120,7 +120,7 @@ createRule({
 });
 ```
 
-There are two ways to report a violation: pass a **node**, or pass the **line**, **column**, and **raw string**:
+There are two ways to report a violation: pass a node, or pass the line, column, and raw string:
 
 ```ts
 report({
@@ -138,7 +138,13 @@ report({
 
 ### Trees
 
-The content of a `<template>` element and a declarative shadow root are trees of their own, as they are in the DOM. `querySelector()`, `querySelectorAll()` and `getElementById()` search the tree of the node they are called on, and `closest()` and the selectors stop at its boundary. To look at every tree, use `deepQuerySelectorAll()` or `walkOn()`, which visits every node. `el.getRootNode()` is the tree an element is in, and `el.treeParentElement` is its parent in that tree. `el.content` is the content of a `<template>` element, and `el.shadowRoot` is a declarative shadow root that is attached to an element with `shadowrootmode="open"`. `parentNode` and `parentElement` do not stop at that boundary, so that of the first element in a `<template>` is the `<template>` element.
+As in the DOM, the content of a `<template>` element and a declarative shadow root are separate trees.
+
+- `querySelector()`, `querySelectorAll()` and `getElementById()` search only the tree of the node they are called on. `closest()` and selectors stop at the boundary of that tree.
+- To search every tree, use `deepQuerySelectorAll()`, or `walkOn()`, which visits every node.
+- `el.getRootNode()` returns the tree that contains the element, and `el.treeParentElement` is the parent of the element in that tree.
+- `el.content` is the content of a `<template>` element. `el.shadowRoot` is the declarative shadow root attached to an element with `shadowrootmode="open"`.
+- `parentNode` and `parentElement` do cross the boundary. For the first element in a `<template>`, they return the `<template>` element.
 
 ## Messages <abbr title="internationalization">i18n</abbr>
 
@@ -171,10 +177,10 @@ Missing the "title" element
 See the [`@markuplint/i18n` API](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/i18n#api) for details.
 
 :::info
-Currently only **Japanese** is available besides English in the [dictionaries](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/i18n/locales). [Contributions](/community/contributing) for other languages are welcome.
+Currently only Japanese is available besides English in the [dictionaries](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/i18n/locales). [Contributions](/community/contributing) for other languages are welcome.
 :::
 
 ## Next steps
 
-- **[API Documentation](/docs/api/)** — Full API reference for rule development
-- **[Applying Rules](/docs/guides/applying-rules)** — How to apply custom rules in your configuration
+- [API documentation](/docs/api/): API reference for rule development
+- [Applying rules](/docs/guides/applying-rules): how to apply custom rules in your configuration

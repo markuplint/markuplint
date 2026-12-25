@@ -5,7 +5,7 @@ description: Validate the body of `<script type="speculationrules">` elements ag
 
 # `valid-speculation-rules`
 
-Validate the body of `<script type="speculationrules">` elements against [HTML Living Standard § 7.6.1 Speculation rules](https://html.spec.whatwg.org/multipage/speculative-loading.html#speculation-rules) (the feature originated as the WICG `nav-speculation` draft, which now redirects to the HTML Standard). `type` attribute matching is ASCII case-insensitive, matching how user agents look up the script's effective MIME type.
+Validate the body of `<script type="speculationrules">` elements against [HTML Living Standard § 7.6.1 Speculation rules](https://html.spec.whatwg.org/multipage/speculative-loading.html#speculation-rules). (The feature originated as the WICG `nav-speculation` draft, which now redirects to the HTML Standard.) The `type` attribute is matched ASCII case-insensitively, in the same way that user agents determine the script's effective MIME type.
 
 Split out of the former `script-content` rule, alongside [`valid-importmap`](/docs/rules/valid-importmap) for `type="importmap"`.
 
@@ -26,7 +26,7 @@ The rule reports the following issues for inline speculation rules:
 - An `and` / `or` predicate is not a JSON array, or is empty
 - An `href_matches` / `selector_matches` pattern is not a string or an array of strings, is empty, or contains an empty-string item
 
-In JSX, the body is the text that the element renders: JSX text, with its white space collapsed as JSX collapses it, and a string literal (`{'{"prefetch":[]}'}`, or a template literal without substitutions) are checked as that text. A body that is code whose value is not known until it is rendered (`{JSON.stringify(rules)}`) is not judged.
+In JSX, the body is the text that the element renders. JSX text (with its white space collapsed as in JSX) and a string literal (`{'{"prefetch":[]}'}`, or a template literal without substitutions) are checked as that text. The body is not checked when it is code whose value is unknown until it is rendered (`{JSON.stringify(rules)}`).
 
 ❌ Examples of **incorrect** code for this rule
 

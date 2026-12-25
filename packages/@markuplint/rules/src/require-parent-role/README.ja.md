@@ -6,9 +6,25 @@ description: 明示的なロールを持つ要素が必須の親コンテキス�
 
 明示的なロールを持つ要素が必須の親コンテキストの外に配置された場合に警告します。
 
-親は、アクセシビリティツリーに沿って探します。`template`要素の内容は書かれた場所では描画されず、マークアップからはどこに挿入されるか分かりません。そのため、内容の先頭にある要素には判断する親がなく、警告しません。宣言的シャドウルート(`<template shadowrootmode>`)の内容の先頭の要素はホストの中に描画されるため、親はホストです。`slot`はアクセシビリティツリーの要素ではありません。`slot`のフォールバックの内容にある要素や、`slot`に割り当てられたライトDOMの子の親は、`slot`の親です。どの`slot`にも割り当てられないライトDOMの子は描画されないため、判断する親がなく、警告しません。フラグメント(JSXの`<>`、Astroの`<Fragment>`)と、フレームワークが描画しない`template`(Vueの`<template v-if>`・`v-else-if`・`v-else`・`v-for`・`v-slot`)もアクセシビリティツリーの要素ではありません。その中にある要素の親は、フラグメントや`template`の親です。Vueが木に残す`template`(ディレクティブのないもの、`v-show`を持つもの)は通常の要素です。割り当てが分からないとき(手動の割り当て、フレームワークのコンポーネントの`slot`)は、親はホストです。aria-owns属性が参照する要素は、DOMの親ではなく、参照する要素の子です。非表示の要素(その要素か祖先に`hidden`、`aria-hidden="true"`、インラインの`display: none`/`visibility: hidden`がある)のaria-owns属性、すべてのユーザーから隠れた要素(`aria-hidden`を除く同じ条件)を参照するaria-owns属性、先のaria-owns属性が挙げた要素を挙げる後のaria-owns属性、循環の一部になる参照は、要素を移しません。[`pretenders`](/docs/guides/beyond-html#pretenders)が`contents`やスロットのラッパーとして宣言した要素は、コンポーネントのツリーに描画されるため、aria-owns属性で参照でき、aria-owns属性をもつこともできます。
+親は、アクセシビリティツリーに基づいて検索します。
 
-要素自身のロールが描画されるまで分からない場合(`<li role={props.role}>`、`<li role="listitem" {...props}>`)は判定しません。描画されるまでロールが分からない先祖(`<div role={props.role}>`、`<div role="group" {...props}>`、`<div {...props}>`)は、そのロールが必要とする親かもしれず、コンテキストを通過させるだけの先祖(`presentation`、`none`、ARIA 1.3 では `generic`)かもしれません。先祖が必要な親を満たしうる間は、その要素を警告しません。必要な親が連鎖(ARIA 1.3 の `menu > group`)である場合も同じで、不明な先祖が `menu` かもしれません。
+- `template`要素の内容は、書かれた場所にはレンダリングされず、どこに挿入されるかをソースコードから判別できません。内容の最上位にある要素には検査する親がないため、報告しません。
+- 宣言的シャドウルート（`<template shadowrootmode>`）の内容はホストの中にレンダリングされるため、内容の最上位にある要素の親はホストです。
+- `slot`はアクセシビリティツリーに含まれません。`slot`のフォールバックコンテンツにある要素と、`slot`に割り当てられたライトDOMの子の親は、`slot`の親です。どの`slot`にも割り当てられないライトDOMの子はレンダリングされず、検査する親がないため、報告しません。割り当てが不明な場合（手動の割り当て、フレームワークのコンポーネントの`slot`）、親はホストです。
+- フラグメント（JSXの`<>`、Astroの`<Fragment>`）と、フレームワークが要素として出力しない`template`（Vueの`<template v-if>`・`v-else-if`・`v-else`・`v-for`・`v-slot`）も、アクセシビリティツリーに含まれません。その中にある要素の親は、フラグメントや`template`の親です。Vueが要素として出力する`template`（ディレクティブのないもの、`v-show`を持つもの）は通常の要素です。
+
+`aria-owns`属性が参照する要素は、DOMの親ではなく、`aria-owns`属性を持つ要素の子とみなします。次の参照は無効とみなします。
+
+- 非表示の要素の`aria-owns`属性（その要素か祖先に、`hidden`、`aria-hidden="true"`、インラインの`display: none`・`visibility: hidden`のいずれかがある場合）
+- すべてのユーザーに対して非表示の要素への参照（`aria-hidden`を除く、上と同じ条件）
+- 先にある`aria-owns`属性がすでに挙げている要素への参照
+- 循環の一部になる参照
+
+[プリテンダー](/docs/guides/beyond-html#pretenders)が`contents`またはスロットのラッパー要素として宣言した要素は、コンポーネントのツリーにレンダリングされます。そのため、`aria-owns`属性で参照でき、その要素自身が`aria-owns`属性を持つこともできます。
+
+要素自身のロールがレンダリングされるまで確定しない場合（`<li role={props.role}>`、`<li role="listitem" {...props}>`）は検査しません。
+
+ロールがレンダリングされるまで確定しない祖先（`<div role={props.role}>`、`<div role="group" {...props}>`、`<div {...props}>`）は、必須の親の可能性も、コンテキストに影響しない祖先（`presentation`、`none`、ARIA 1.3では`generic`）の可能性もあります。祖先が要件を満たす可能性がある限り、その要素は報告しません。必須の親が連鎖（ARIA 1.3の`menu > group`）である場合も、不明な祖先が`menu`の可能性があるため、同じように扱います。
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 

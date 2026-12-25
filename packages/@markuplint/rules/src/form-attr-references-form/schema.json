@@ -3,8 +3,8 @@
 	"definitions": {
 		"value": {
 			"type": "boolean",
-			"description": "Require that a form-associated element's `form` attribute references an actual form element by ID.",
-			"description:ja": "フォーム関連要素の `form` 属性は、実在する form 要素の ID を参照しなければならないことを強制します。"
+			"description": "Requires the `form` attribute of a form-associated element to be the ID of an actual form element.",
+			"description:ja": "フォーム関連要素の`form`属性が、実在する`form`要素のIDを参照しているかを検証します。"
 		}
 	},
 	"oneOf": [

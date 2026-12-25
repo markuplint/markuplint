@@ -59,6 +59,7 @@
 		"bench:xref": "node --experimental-strip-types tests/external/bench/xref-issue.ts",
 		"jsx-baseline": "node --experimental-strip-types scripts/jsx-baseline/cli.ts",
 		"vendored-crates": "node --experimental-strip-types scripts/vendored-crates/cli.ts",
+		"js-analysis-programs": "node --experimental-strip-types scripts/js-analysis/cli.ts",
 		"spec-baseline": "node --experimental-strip-types scripts/spec-baseline/cli.ts",
 		"spec-citations": "node --experimental-strip-types scripts/spec-citations/cli.ts"
 	},
@@ -98,7 +99,7 @@
 		"npm-run-all2": "9.1.0",
 		"oxfmt": "0.83.0",
 		"oxlint": "1.98.0",
-		"renovate": "45.43.1",
+		"renovate": "45.43.2",
 		"semver": "7.8.6",
 		"textlint": "16.2.1",
 		"textlint-filter-rule-comments": "1.3.0",

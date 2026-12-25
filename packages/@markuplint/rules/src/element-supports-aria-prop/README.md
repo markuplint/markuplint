@@ -1,18 +1,18 @@
 ---
 id: element-supports-aria-prop
-description: Warns when an ARIA property or state is disallowed by an element-specific ARIA in HTML restriction.
+description: Warns when an element-specific restriction in ARIA in HTML disallows an ARIA property or state.
 ---
 
 # `element-supports-aria-prop`
 
-Warns when an `aria-*` attribute is disallowed by an element-specific restriction defined by [ARIA in HTML](https://www.w3.org/TR/html-aria/), regardless of the element's computed role:
+Warns when an element-specific restriction in [ARIA in HTML](https://www.w3.org/TR/html-aria/) disallows an `aria-*` attribute, regardless of the element's computed role:
 
-1. **Element-specific prohibitions** — every `aria-*` attribute is forbidden on certain element states (e.g. `<input type="hidden">`), and individual attributes may be forbidden when another attribute is present or when the element sits in a specific parent context (e.g. `aria-expanded` on `<button popovertarget>`, or on `<button commandfor>` whose `command` is `toggle-popover`, `show-popover` or `hide-popover`, because the popover API manages the state automatically; `aria-expanded` and `aria-pressed` on the first `<summary>` inside `<details>` because the expanded state maps to the `open` attribute).
-2. **Element-specific whitelist** — some elements accept only a small set of `aria-*` attributes (e.g. `<br>` and `<wbr>` accept only `aria-hidden`); any attribute outside the whitelist is rejected.
+1. Some elements in certain states forbid every `aria-*` attribute, such as `<input type="hidden">`. Others forbid individual attributes when another attribute is present or when the element is in a specific parent. `aria-expanded` is forbidden on `<button popovertarget>`, and on `<button commandfor>` whose `command` is `toggle-popover`, `show-popover` or `hide-popover`, because the popover API manages the state automatically. `aria-expanded` and `aria-pressed` are forbidden on the first `<summary>` inside `<details>` because the expanded state maps to the `open` attribute.
+2. Some elements accept only a small set of `aria-*` attributes. For example, `<br>` and `<wbr>` accept only `aria-hidden`. Any other `aria-*` attribute is reported.
 
-The names of ARIA attributes are compared as [`no-unknown-attr`](/docs/rules/no-unknown-attr#attribute-name-case) compares names (see its "Attribute name case" section): `ARIA-LABEL` is the same attribute as `aria-label` where the DOM treats attribute names as case-insensitive, such as on an HTML element, and a different one where it does not, such as on an `<svg>` element in JSX.
+ARIA attribute names are compared in the same way as in [`no-unknown-attr`](/docs/rules/no-unknown-attr#attribute-name-case). Where the DOM treats attribute names as case-insensitive, such as on an HTML element, `ARIA-LABEL` is the same attribute as `aria-label`. Where it doesn't, such as on an `<svg>` element in JSX, they are different attributes.
 
-Split out of the former `wai-aria-disallowed-props` rule, alongside [`no-prohibited-naming`](/docs/rules/no-prohibited-naming) and [`role-supports-aria-prop`](/docs/rules/role-supports-aria-prop). The former rule's `disallowSetImplicitProps` option gated this check; disabling this rule entirely is how to opt out now.
+Split out of the former `wai-aria-disallowed-props` rule, alongside [`no-prohibited-naming`](/docs/rules/no-prohibited-naming) and [`role-supports-aria-prop`](/docs/rules/role-supports-aria-prop). The former rule's `disallowSetImplicitProps` option turned this check on and off. To turn it off now, disable this rule.
 
 ❌ Examples of **incorrect** code for this rule
 

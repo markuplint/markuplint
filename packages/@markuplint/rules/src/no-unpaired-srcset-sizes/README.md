@@ -1,11 +1,11 @@
 ---
 id: no-unpaired-srcset-sizes
-description: Enforces the mutual requirement between the srcset width descriptors and the sizes attribute.
+description: Requires sizes when srcset uses width descriptors, and width descriptors when sizes is present.
 ---
 
 # `no-unpaired-srcset-sizes`
 
-Enforces the mutual requirement between `srcset` width descriptors and the `sizes` attribute on `<img>`, `<source>` and `<link>` elements, per the [HTML Living Standard](https://html.spec.whatwg.org/multipage/images.html#srcset-attributes).
+Requires `sizes` when `srcset` uses width descriptors, and width descriptors when `sizes` is present, on `<img>` and `<source>` elements, per the [HTML Living Standard](https://html.spec.whatwg.org/multipage/images.html#srcset-attributes). On a `<link>`, requires `imagesizes` when `imagesrcset` uses width descriptors.
 
 > An img element allows auto-sizes if: its loading attribute is in the Lazy state, and its sizes attribute's value is "auto" (ASCII case-insensitive), or starts with "auto," (ASCII case-insensitive).
 
@@ -24,10 +24,12 @@ Split out of the former `srcset-sizes-constraint` rule, alongside [`no-mixed-src
 | 3   | Same as 2, unless the following sibling `<img>` allows auto-sizes (`loading="lazy"` and `sizes="auto"`) | `source` (in `<picture>`) |
 | 4   | When `imagesrcset` uses width descriptors, `imagesizes` is required                                     | `link` (image preload)    |
 
-## How It Works
+## How it works
 
-- Only `<img>`, `<link>`, and `<source>` elements inside `<picture>` are checked. A `<link>` is checked only where `imagesrcset` may be specified (`rel` has `preload` and `as` is `image`); elsewhere [`no-disallowed-attr`](/docs/rules/no-disallowed-attr) reports the `imagesrcset`. `imagesizes` of a `<link>` may not be `auto`, so there is no exception as for `<source>`.
-- Dynamic attribute values (e.g., Vue `:srcset="x"`, JSX `srcset={x}`) and elements with spread attributes (`{...props}` of JSX, `v-bind="obj"` and `:[key]` of Vue, `&attributes` of Pug, a block of a template language in the place of an attribute such as `<?= $attrs ?>`), or with one of these attributes in a [branch of a condition](/docs/guides/beyond-html#branches) (`<img <?php if ($a): ?> sizes="…" <?php endif; ?>>`), are skipped. A literal written as code (`srcset={"a.png 1x"}`) is evaluated as the value that the framework renders it to; a literal that the framework does not output (`null`, `false`) or renders in a way that is not known is skipped, as a dynamic value is.
+- Only `<img>`, `<link>`, and `<source>` elements inside `<picture>` are checked. A `<link>` is checked only where `imagesrcset` may be specified (`rel` contains `preload` and `as` is `image`). Elsewhere, [`no-disallowed-attr`](/docs/rules/no-disallowed-attr) reports the `imagesrcset`. The `imagesizes` of a `<link>` may not be `auto`, so `<link>` has no exception like the one for `<source>`.
+- Dynamic attribute values (e.g., Vue `:srcset="x"`, JSX `srcset={x}`) are skipped.
+- An element with a spread attribute is skipped: `{...props}` in JSX, `v-bind="obj"` and `:[key]` in Vue, `&attributes` in Pug, or a template language block in place of an attribute (`<?= $attrs ?>`). So is an element with one of these attributes in a [branch of a condition](/docs/guides/beyond-html#branches) (`<img <?php if ($a): ?> sizes="…" <?php endif; ?>>`).
+- A literal written as code (`srcset={"a.png 1x"}`) is evaluated as the value that the framework renders. A literal that the framework doesn't output (`null`, `false`), or whose rendered value is unknown, is skipped like a dynamic value.
 - A descriptor-less image candidate (e.g., `image.png` without `480w` or `2x`) does not count as a width descriptor.
 - The `sizes` of the following `<img>` is `auto` only when its value is `auto` or starts with `auto,` (case-insensitive, not trimmed). `auto 100vw` is not `auto`.
 

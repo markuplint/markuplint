@@ -8,49 +8,49 @@ $ markuplint target.html target2.html
 $ markuplint "**/*.html"
 ```
 
-The CLI takes target HTML files as arguments. Glob patterns are also accepted.
+Pass the target HTML files as arguments. Glob patterns are also accepted.
 
-The `-` operand reads the source from standard input, so it works whether or not the output is piped. It cannot be combined with file paths, `--search`, `--fix`, `--suppress`, `--suppress-rule` or `--prune-suppressions` (there is no file to write the fixed source to or to record suppressions for). It waits for the end of the input (Ctrl-D in a terminal). An empty input is linted as an empty source. To lint a file that is named `-`, write `./-`.
+Pass `-` to read the source from standard input. It works whether or not the output is piped. You can't combine it with file paths, `--search`, `--fix`, `--suppress`, `--suppress-rule` or `--prune-suppressions`, because there is no file to write the fixed source to or to record suppressions for. Markuplint waits for the end of the input (Ctrl-D in a terminal). Empty input is linted as an empty source. To lint a file named `-`, write `./-`.
 
-Without any argument, standard input is read only when the output is a terminal (for example `cat target.html | markuplint`). Use `-` when the output is piped too. The options that `-` rejects (above) are rejected here too.
+Without any arguments, standard input is read only when the output is a terminal (for example, `cat target.html | markuplint`). If the output is piped too, use `-`. The options that can't be combined with `-` can't be used in this case either.
 
 ```shell
 $ cat target.html | markuplint - --format JSON | jq
 ```
 
-It returns exit code `1` when an error is found, or when warnings are found with `--no-allow-warnings` or exceed `--max-warnings`, and `0` otherwise. The exit code is the same whatever `--format` is, `JSON` included.
+The exit code is `1` when an error is found, when warnings are found with `--no-allow-warnings`, or when warnings exceed `--max-warnings`. Otherwise it is `0`. The exit code doesn't depend on `--format`, including `JSON`.
 
-With `--fix`, the exit code reflects the violations **remaining in the fixed output**: it returns `0` when every violation has been fixed. With `--fix-dry-run`, files are not modified, so the exit code reflects the file on disk.
+With `--fix`, the exit code is based on the violations that remain in the fixed output, so it is `0` when every violation has been fixed. With `--fix-dry-run`, files are not modified, so the exit code is based on the file on disk.
 
 ## Options
 
-| Long Option                | Short Option | Argument                                 | Default                        | Description                                                                  |
-| -------------------------- | ------------ | ---------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
-| `--config`                 | `-c`         | File path                                | none                           | A configuration file path. Disables the automatic search.                    |
-| `--fix`                    | none         | none                                     | false                          | Fix target files if the rule supports.                                       |
-| `--fix-dry-run`            | none         | none                                     | false                          | Preview what `--fix` would change without modifying files.                   |
-| `--format`                 | `-f`         | `JSON`, `Simple`, `GitHub` or `Standard` | `Standard`                     | Select output format.                                                        |
-| `--no-search-config`       | none         | none                                     | false                          | Skip automatic configuration file search.                                    |
-| `--ignore-ext`             | none         | none                                     | false                          | Evaluate files regardless of their extension.                                |
-| `--no-import-preset-rules` | none         | none                                     | false                          | Do not import preset rules.                                                  |
-| `--locale`                 | none         | Language code (example: `en`)            | OS setting                     | Locale for violation messages.                                               |
-| `--no-color`               | none         | none                                     | false                          | Disable colored output.                                                      |
-| `--problem-only`           | `-p`         | none                                     | false                          | Output only violations.                                                      |
-| `--allow-warnings`         | none         | none                                     | true                           | Return status code 0 even if there are warnings.                             |
-| `--no-allow-empty-input`   | none         | none                                     | false                          | Return status code 1 even if there are no input files.                       |
-| `--show-config`            | none         | empty, `details`                         | none                           | Output computed configuration of the target file.                            |
-| `--verbose`                | none         | none                                     | false                          | Output with detailed information.                                            |
-| `--include-node-modules`   | none         | none                                     | false                          | Include files in node_modules directory.                                     |
-| `--severity-parse-error`   | none         | `error`, `warning` or `off`              | `error`                        | Specifies the severity level of parse errors.                                |
-| `--max-count`              | none         | Number                                   | `0`                            | Limit the number of violations shown, not the exit code. `0` means no limit. |
-| `--max-warnings`           | none         | Number                                   | `-1`                           | Number of warnings to trigger nonzero exit code. `-1` means no limit.        |
-| `--no-progressive-output`  | none         | none                                     | false                          | Wait until every file is processed before outputting results.                |
-| `--suppress`               | none         | none                                     | false                          | **[Experimental]** Generate/update suppressions file for all current errors. |
-| `--suppress-rule`          | none         | Rule ID                                  | none                           | **[Experimental]** Suppress only the specified rule.                         |
-| `--prune-suppressions`     | none         | none                                     | false                          | **[Experimental]** Remove stale entries from the suppressions file.          |
-| `--suppressions-location`  | none         | File path                                | `markuplint-suppressions.json` | **[Experimental]** Custom path for the suppressions file.                    |
+| Long option                | Short option | Argument                                 | Default                        | Description                                                                      |
+| -------------------------- | ------------ | ---------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------- |
+| `--config`                 | `-c`         | File path                                | none                           | A configuration file path. Disables the automatic search.                        |
+| `--fix`                    | none         | none                                     | false                          | Fix target files if the rule supports it.                                        |
+| `--fix-dry-run`            | none         | none                                     | false                          | Preview what `--fix` would change without modifying files.                       |
+| `--format`                 | `-f`         | `JSON`, `Simple`, `GitHub` or `Standard` | `Standard`                     | Select output format.                                                            |
+| `--no-search-config`       | none         | none                                     | false                          | Skip automatic configuration file search.                                        |
+| `--ignore-ext`             | none         | none                                     | false                          | Evaluate files regardless of their extension.                                    |
+| `--no-import-preset-rules` | none         | none                                     | false                          | Do not import preset rules.                                                      |
+| `--locale`                 | none         | Language code (example: `en`)            | OS setting                     | Locale for violation messages.                                                   |
+| `--no-color`               | none         | none                                     | false                          | Disable colored output.                                                          |
+| `--problem-only`           | `-p`         | none                                     | false                          | Output only violations.                                                          |
+| `--allow-warnings`         | none         | none                                     | true                           | Return status code 0 even if there are warnings.                                 |
+| `--no-allow-empty-input`   | none         | none                                     | false                          | Return status code 1 even if there are no input files.                           |
+| `--show-config`            | none         | empty, `details`                         | none                           | Output the computed configuration of the target file.                            |
+| `--verbose`                | none         | none                                     | false                          | Output with detailed information.                                                |
+| `--include-node-modules`   | none         | none                                     | false                          | Include files in the `node_modules` directory.                                   |
+| `--severity-parse-error`   | none         | `error`, `warning` or `off`              | `error`                        | Specify the severity level of parse errors.                                      |
+| `--max-count`              | none         | Number                                   | `0`                            | Limit the number of violations shown, not the exit code. `0` means no limit.     |
+| `--max-warnings`           | none         | Number                                   | `-1`                           | Maximum number of warnings before the exit code is nonzero. `-1` means no limit. |
+| `--no-progressive-output`  | none         | none                                     | false                          | Wait until every file is processed before outputting results.                    |
+| `--suppress`               | none         | none                                     | false                          | [Experimental] Generate/update suppressions file for all current errors.         |
+| `--suppress-rule`          | none         | Rule ID                                  | none                           | [Experimental] Suppress only the specified rule.                                 |
+| `--prune-suppressions`     | none         | none                                     | false                          | [Experimental] Remove stale entries from the suppressions file.                  |
+| `--suppressions-location`  | none         | File path                                | `markuplint-suppressions.json` | [Experimental] Custom path for the suppressions file.                            |
 
-## Particular run
+## Option details {#particular-run}
 
 ### `--help`
 
@@ -68,11 +68,11 @@ Create a [configuration](/docs/configuration) file and install dependencies inte
 $ npx markuplint --init
 ```
 
-Answer the interactive questions and the required modules will be installed automatically.
+Answer the questions, and the required modules are installed automatically.
 
 ### `--max-count`
 
-Limit the number of violations shown in the output. When the limit is reached, the violations of the remaining files are not shown, and those files are marked as "skipped" in the output. They are still checked, so their violations count toward the exit code. This option is particularly useful when introducing Markuplint to existing projects with many violations, as it helps manage overwhelming output.
+Limit the number of violations shown in the output. When the limit is reached, the violations of the remaining files are not shown, and those files are marked as "skipped" in the output. They are still checked, so their violations count toward the exit code. This option is useful when you introduce Markuplint to an existing project with many violations.
 
 ```shell
 # Show only the first 10 violations
@@ -85,27 +85,24 @@ $ markuplint index.html --max-count=1
 $ markuplint index.html --max-count=0
 ```
 
-**Key features:**
+- When files are skipped, a message at the end of the output shows how many (in the standard and simple formats).
+- The limit works with all output formats (`--format=json`, `--format=simple`, etc.).
+- With `--fix` or `--fix-dry-run`, the limit is ignored so that everything can be fixed.
+- The limit changes what is shown, not the exit code. Every file is still checked, and all violations count, including those that are not shown and those in files marked as "skipped".
+- Violations suppressed by a [suppressions](#suppress) file do not count toward the limit. `--suppress` and `--prune-suppressions` ignore the limit, so the file is updated based on all the violations found in the run.
 
-- **Gradual adoption**: Allows incremental improvement by focusing on a manageable number of issues
-- **Information display**: Shows an informational message when violations are truncated (in standard format only)
-- **Format compatibility**: Works seamlessly with all output formats (`--format=json`, `--format=simple`, etc.)
-- **Fix compatibility**: When used with `--fix` or `--fix-dry-run`, the limit is ignored to ensure complete fixes
-- **Exit code**: The limit decides what the report shows, not the exit code. Every file is still checked, and all its violations count, including the ones the limit hides and those of the files marked as "skipped"
-- **Suppressions compatibility**: Violations that a [suppressions](#suppress) file suppresses do not count toward the limit. `--suppress` and `--prune-suppressions` ignore the limit, so that the file records and prunes what the whole run found
+To fix violations gradually:
 
-**Usage example for gradual improvement:**
+1. Count the current violations with `markuplint "**/*.html" --format JSON | jq length`.
+2. Set a limit in your CI, such as `markuplint "**/*.html" --max-count=50`.
+3. Fix violations and lower the limit over time.
+4. Remove the limit when all violations are fixed.
 
-1. Run with current violations: `markuplint "**/*.html" | wc -l` to count current violations
-2. Set limit: `markuplint "**/*.html" --max-count=50` in your CI
-3. Fix violations gradually and reduce the limit over time
-4. Eventually remove the limit when all violations are fixed
-
-Note: Files whose violations are not shown due to the limit are marked as "skipped" in the output, making it clear which files were not reported. They are still checked and count toward the exit code, so the limit does not make a run with violations pass. To let CI pass with the existing violations, use [`--suppress`](#suppress) or [`--max-warnings`](#--max-warnings).
+The limit does not make a run with violations pass. To let CI pass with the existing violations, use [`--suppress`](#suppress) or [`--max-warnings`](#--max-warnings).
 
 ### `--max-warnings`
 
-Set a limit on the number of warnings. If the number of warnings exceeds the specified limit, Markuplint will exit with a non-zero exit code. This option is particularly useful for gradual adoption of Markuplint in existing projects.
+Set a limit on the number of warnings. If the number of warnings exceeds the limit, Markuplint exits with a non-zero exit code. This option is useful in CI when you adopt Markuplint gradually in an existing project.
 
 ```shell
 # Allow up to 10 warnings
@@ -118,23 +115,19 @@ $ markuplint index.html --max-warnings=0
 $ markuplint index.html --max-warnings=-1
 ```
 
-**Key features:**
+- Warnings are counted across all processed files.
+- Errors always cause a non-zero exit code, regardless of the limit.
 
-- **Gradual adoption**: Allows incremental improvement by setting warning thresholds
-- **Cross-file aggregation**: Counts warnings across all processed files
-- **CI integration**: Perfect for setting warning limits in continuous integration
-- **Error precedence**: Errors always cause non-zero exit code regardless of warning limit
+To reduce warnings gradually:
 
-**Usage example for gradual improvement:**
-
-1. Check current warnings: `markuplint "**/*.html" --allow-warnings` to see all warnings
-2. Set initial limit: `markuplint "**/*.html" --max-warnings=50` in your CI
-3. Gradually reduce warnings and lower the limit over time
-4. Eventually reach zero warnings with `--max-warnings=0`
+1. Check the current warnings with `markuplint "**/*.html" --allow-warnings`.
+2. Set an initial limit in your CI, such as `markuplint "**/*.html" --max-warnings=50`.
+3. Fix warnings and lower the limit over time.
+4. When no warnings are left, set `--max-warnings=0`.
 
 ### `--no-progressive-output`
 
-By default, the CLI outputs results immediately after processing each file instead of waiting for all files to be processed. This improves the user experience when processing large numbers of files by providing real-time feedback and preventing the appearance of the CLI being frozen. Pass `--no-progressive-output` to restore the traditional batch behavior instead.
+By default, the CLI outputs the results of each file as soon as the file is processed, so you can see the progress when there are many files. Pass `--no-progressive-output` to output all the results at once after every file is processed, as earlier versions did.
 
 ```shell
 # Output results progressively as each file is processed (default)
@@ -144,22 +137,18 @@ $ markuplint "**/*.html"
 $ markuplint "**/*.html" --no-progressive-output
 ```
 
-**Key features:**
+- JSON is always output at once, regardless of this setting.
+- When `--max-count` is set, the results are also output at once, because the limit applies to the whole run, not to each file.
+- This option only changes when the results are output. It does not affect performance.
 
-- **Real-time feedback**: See results as soon as each file is processed
-- **Improved UX**: Prevents the appearance of CLI being frozen during large file processing
-- **JSON format exception**: JSON output always uses batch mode regardless of this setting
-- **`--max-count` exception**: When `--max-count` is set, the CLI falls back to batch mode for the whole run, since the limit applies across the whole run rather than per file
-- **Performance**: No performance impact, only changes output timing
+Use `--no-progressive-output` when:
 
-**When to use `--no-progressive-output`:**
-
-- Scripts that parse the traditional batch summary output
-- Reproducing v4 output ordering
+- a script parses the summary that is output at once
+- you need the same output order as v4
 
 ### `--suppress` / `--suppress-rule` {#suppress}
 
-:::caution Experimental
+:::caution[Experimental]
 This feature is experimental and may change in future releases.
 :::
 
@@ -178,7 +167,7 @@ $ markuplint "**/*.html" --suppress --suppressions-location .config/suppressions
 
 ### `--prune-suppressions` {#prune-suppressions}
 
-:::caution Experimental
+:::caution[Experimental]
 This feature is experimental and may change in future releases.
 :::
 
@@ -190,6 +179,6 @@ $ markuplint "**/*.html" --prune-suppressions
 
 ## Next steps
 
-- **[Ignoring Code](/docs/guides/ignoring-code)** — Suppress violations, disable rules for specific elements or files
-- **[Configuration](/docs/configuration)** — Configuration file formats and properties
-- **[FAQ](/docs/guides/faq)** — Common questions and troubleshooting
+- [Ignoring code](/docs/guides/ignoring-code): suppress violations and disable rules for specific elements or files
+- [Configuration](/docs/configuration): configuration file formats and properties
+- [FAQ](/docs/guides/faq): common questions and troubleshooting

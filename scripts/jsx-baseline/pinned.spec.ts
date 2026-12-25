@@ -45,8 +45,10 @@ describe('preparePinned', () => {
 			['yarn', 'install', target],
 			// Nx takes another directory for the root when it is in the environment, or when one above has an `nx.json`
 			['env', `NX_WORKSPACE_ROOT_PATH=${target}`, target],
+			// `yarn build` leaves the native code out, and without it the parser of the commit reads nothing
+			['yarn', 'build:js-native', target],
 		]);
-		expect(calls[3]?.[1].slice(1)).toStrictEqual(['yarn', 'build']);
+		expect(calls[3]?.[1].slice(1)).toStrictEqual(['NX_DAEMON=false', 'yarn', 'build']);
 		expect(calls[0]?.[1]).toContain(PINNED_COMMIT);
 		// The dependencies are those of the commit
 		expect(calls[2]?.[1]).toContain('--immutable');
@@ -76,8 +78,23 @@ describe('preparePinned', () => {
 	});
 
 	test('does not take a build for done that left nothing in the checkout', () => {
-		const { run } = recorded(() => join(directory, 'elsewhere'));
+		const { calls, run } = recorded(() => join(directory, 'elsewhere'));
 		expect(() => preparePinned(join(directory, 'new'), run)).toThrow('was not built');
+		// The native code takes minutes, and would be for nothing
+		expect(calls.flatMap(([, args]) => args)).not.toContain('build:js-native');
+	});
+
+	test('says of a checkout that it did not finish what to do with it', () => {
+		const target = join(directory, 'new');
+		const { run } = recorded();
+		const failing = (...call: Parameters<typeof run>) => {
+			run(...call);
+			if (call[1].includes('build:js-native')) {
+				throw new Error('Command failed');
+			}
+		};
+		expect(() => preparePinned(target, failing)).toThrow('Command failed');
+		expect(() => preparePinned(target, run)).toThrow(`${target}, and did not finish it: delete it first`);
 	});
 
 	test('leaves a directory alone that has something else in it', () => {

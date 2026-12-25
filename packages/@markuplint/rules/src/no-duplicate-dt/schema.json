@@ -4,7 +4,7 @@
 		"value": {
 			"type": "boolean",
 			"description": "No duplicate names in `<dl>`",
-			"description:ja": "`<dl>`内の名前の重複禁止"
+			"description:ja": "`<dl>`内で名前が重複することを禁止します。"
 		}
 	},
 	"oneOf": [

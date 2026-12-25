@@ -7,7 +7,7 @@ sidebar_label: 'textlintプラグイン'
 `@markuplint/textlint-plugin-markup`は、[textlint](https://textlint.org/)のプラグインです。追加すると、textlintでHTMLとJSXのファイルの文章を検査できます。
 
 :::info
-Markuplintの機能でも、Markuplintのプラグインでもありません。textlintに追加して使うもので、実行されるのはtextlintのルールだけです。ファイルを読むためにMarkuplintのパーサーと設定ファイルを使いますが、`markuplint`本体のインストールは不要です。
+Markuplintの機能でも、Markuplintのプラグインでもありません。textlintに追加して使うもので、実行されるのはtextlintのルールだけです。ファイルの解析にMarkuplintのパーサーと設定ファイルを使いますが、`markuplint`本体のインストールは不要です。
 :::
 
 :::caution[実験的機能]
@@ -28,7 +28,7 @@ export const Example = () => (
 
 この例でルールが受け取るのは`ウエブの段落。`です。検出された問題は、元のファイルの位置で報告されます。
 
-属性に書いた言葉もルールに渡します。画像の代替テキストは、画像の位置で文章の一部になります。自分の文字を持たないリンクの`aria-label`も同じです。`title`、`placeholder`、`nav`の名前などは、それぞれ独立した文章として読みます。何をどこに読むかは、[パッケージのREADME](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#alternative-texts-and-descriptions)（英語）を参照してください。
+属性に書いた言葉もルールに渡します。画像の代替テキストは、画像の位置で文章の一部になります。テキストを持たないリンクの`aria-label`も同じです。`title`、`placeholder`、`nav`の名前は、単独で読みます。何をどこで読むかは、[パッケージのREADME](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#alternative-texts-and-descriptions)（英語）を参照してください。
 
 ## インストール
 
@@ -94,9 +94,9 @@ npx textlint "src/**/*.{html,jsx,tsx}"
 
 ## 知っておきたいこと
 
-- **ファイルは自動修正しません。** `textlint --fix`を実行しても、このプラグインが読むファイルは元のままです。
-- **対象は`.html`、`.jsx`、`.tsx`だけです。** Vue、Svelte、Astroやテンプレートエンジンのファイルには対応していません。
-- **段落全体だと分からないテキストでは、何も報告しません。** 途中に名前のない画像や`{name}`がある文章、文になっていない表のセル、文になっていない`title`などです。文全体を見るルールは、そこでは正しく判定できないためです。`prh`のように単語だけを見るルールは、[`partialTextRules`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#partialtextrules)に指定すると、そこでも報告されます。
+- ファイルは自動修正されません。`textlint --fix`を実行しても、このプラグインの対象ファイルは変更されません。
+- 対象は`.html`、`.jsx`、`.tsx`だけです。Vue、Svelte、Astroやテンプレートエンジンのファイルには対応していません。
+- 段落の一部でしかない可能性のあるテキストでは、何も報告しません。途中に名前のない画像や`{name}`がある文章、文になっていない表のセル、文になっていない`title`などが該当します。文全体を検査するルールは、このようなテキストを正しく判定できないためです。`prh`のように単語だけを検査するルールは、[`partialTextRules`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#partialtextrules)に指定すると、このようなテキストでも報告します。
 
 ```json title=".textlintrc.json"
 {

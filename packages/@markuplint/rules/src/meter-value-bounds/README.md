@@ -1,11 +1,11 @@
 ---
 id: meter-value-bounds
-description: Enforce HTML LS inequalities between meter element attributes (min, max, value, low, high, optimum).
+description: Requires the attributes of a meter element (min, max, value, low, high, optimum) to satisfy the inequalities in the HTML Living Standard.
 ---
 
 # `meter-value-bounds`
 
-Enforce the inequalities required by [HTML Living Standard §4.10.14 (the meter element)](https://html.spec.whatwg.org/multipage/form-elements.html#the-meter-element):
+Checks the inequalities required by [HTML Living Standard §4.10.14 (the meter element)](https://html.spec.whatwg.org/multipage/form-elements.html#the-meter-element):
 
 - `min ≤ value ≤ max`
 - `min ≤ low ≤ max` (when `low` is specified)
@@ -13,7 +13,15 @@ Enforce the inequalities required by [HTML Living Standard §4.10.14 (the meter 
 - `min ≤ optimum ≤ max` (when `optimum` is specified)
 - `low ≤ high` (when both are specified)
 
-When `min` is omitted it defaults to `0`; when `max` is omitted it defaults to `1`; when `value` is omitted it defaults to `min`. An omitted attribute that code may set (a spread attribute, or a framework component written with a bare `as` attribute) is not given its default, and a comparison that involves it is not made. An element with an attribute among these whose value the markup does not tell (a value known only when it is rendered, a prop that a framework component written with a bare `as` attribute may take for itself, or one that a spread attribute may override) is not judged. Authored-but-unparsable attribute values are deferred to [`no-invalid-attr-value`](../no-invalid-attr-value/) and skipped here to avoid compounding diagnostics.
+An omitted `min` defaults to `0`, an omitted `max` to `1`, and an omitted `value` to `min`. If a spread attribute may set the omitted attribute, or the element is a framework component that has an `as` attribute but no pretender, the default isn't used, and comparisons that involve the attribute are skipped.
+
+An element is not checked if the value of any of these attributes can't be determined from the source. This happens when:
+
+- the value is dynamic
+- a spread attribute may override it
+- it is a prop of a framework component that has an `as` attribute but no pretender, because the component may use the prop itself
+
+Attribute values that can't be parsed are skipped too. [`no-invalid-attr-value`](../no-invalid-attr-value/) reports them.
 
 ❌ Examples of **incorrect** code for this rule
 

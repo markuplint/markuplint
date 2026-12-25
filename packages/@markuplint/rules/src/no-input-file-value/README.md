@@ -1,6 +1,6 @@
 ---
 id: no-input-file-value
-description: Reports a non-empty value attribute on `<input type="file">`. Superseded by no-disallowed-attr, which reports the attribute whatever its value.
+description: Reports a non-empty value attribute on `<input type="file">`. Superseded by no-disallowed-attr, which reports the attribute regardless of its value.
 ---
 
 # `no-input-file-value`
@@ -8,7 +8,7 @@ description: Reports a non-empty value attribute on `<input type="file">`. Super
 Reports a non-empty `value` attribute on `<input type="file">`.
 
 :::caution
-This rule is superseded by [`no-disallowed-attr`](/docs/rules/no-disallowed-attr). The HTML Living Standard does not allow a `value` attribute on `<input type="file">` at all, an empty one included. `no-disallowed-attr` reports every such attribute, while this rule reports only a non-empty one. The rule stays for configurations that name it and will be removed in v6.
+This rule is superseded by [`no-disallowed-attr`](/docs/rules/no-disallowed-attr). The HTML Living Standard does not allow a `value` attribute on `<input type="file">` at all, not even an empty one. `no-disallowed-attr` reports every such attribute, while this rule reports only a non-empty one. This rule remains for configurations that already use it and will be removed in v6.
 :::
 
 > The element's `value` attribute must be omitted.

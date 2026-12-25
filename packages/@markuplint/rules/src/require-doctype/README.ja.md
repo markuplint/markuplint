@@ -5,9 +5,9 @@ id: require-doctype
 
 # `require-doctype`
 
-ドキュメントにDOCTYPEが含まれていない場合に警告します。要素の断片は対象外です。
+ドキュメントにDOCTYPEが含まれていない場合に警告します。ドキュメントの断片は対象外です。
 
-古い形式のpublic/system識別子を持つDOCTYPEは[`no-obsolete-doctype`](/docs/rules/no-obsolete-doctype)の担当であり、このルールの対象ではありません — 廃止された形式であっても、DOCTYPEが存在すればこのルールは満たされます。
+廃止された形式であっても、DOCTYPEがあれば警告しません。廃止された公開識別子やシステム識別子を持つDOCTYPEは、[`no-obsolete-doctype`](/docs/rules/no-obsolete-doctype)が報告します。
 
 ❌ 間違ったコード例
 

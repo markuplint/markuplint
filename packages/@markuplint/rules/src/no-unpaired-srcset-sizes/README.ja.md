@@ -1,11 +1,11 @@
 ---
 id: no-unpaired-srcset-sizes
-description: srcsetの幅ディスクリプタとsizes属性の相互必須関係をチェックします。
+description: srcsetに幅ディスクリプタがある場合にsizes属性を、sizes属性がある場合に幅ディスクリプタを必須とします。
 ---
 
 # `no-unpaired-srcset-sizes`
 
-[HTML Living Standard](https://momdo.github.io/html/images.html#srcset-attributes) に基づき、`<img>`、`<source>`、`<link>` 要素の `srcset`（`<link>` は `imagesrcset`）の幅ディスクリプタと `sizes` 属性（`<link>` は `imagesizes`）の相互必須関係をチェックします。
+[HTML Living Standard](https://momdo.github.io/html/images.html#srcset-attributes)に基づき、`<img>`、`<source>`、`<link>`要素を検査します。`<img>`と`<source>`では、`srcset`に幅ディスクリプタがある場合は`sizes`属性を、`sizes`属性がある場合は幅ディスクリプタを必須とします。`<link>`では、`imagesrcset`に幅ディスクリプタがある場合に`imagesizes`属性を必須とします。
 
 > img要素は、次の場合に自動サイズを許可する：そのloading属性がLazy状態であり、かつ、そのsizes属性の値が"auto"（ASCII大文字・小文字不区別）である、または"auto,"（ASCII大文字・小文字不区別）で始まる。
 
@@ -17,21 +17,23 @@ description: srcsetの幅ディスクリプタとsizes属性の相互必須関�
 
 旧`srcset-sizes-constraint`ルールから、[`no-mixed-srcset-descriptors`](/docs/rules/no-mixed-srcset-descriptors)、[`sizes-auto-requires-lazy-loading`](/docs/rules/sizes-auto-requires-lazy-loading)、[`no-always-matching-source`](/docs/rules/no-always-matching-source)とともに分割されました。
 
-| #   | 制約                                                                                                    | 対象                       |
-| --- | ------------------------------------------------------------------------------------------------------- | -------------------------- |
-| 1   | `sizes` がある場合、`srcset` は **幅ディスクリプタ**（`w`）のみ使用する                                 | `img`, `source`            |
-| 2   | `srcset` に幅ディスクリプタがある場合、`sizes` が必須                                                   | `img`                      |
-| 3   | 2 と同じ、ただし後続兄弟 `<img>` が auto-sizes を許す（`loading="lazy"` かつ `sizes="auto"`）場合は除外 | `source`（`<picture>` 内） |
-| 4   | `imagesrcset` に幅ディスクリプタがある場合、`imagesizes` が必須                                         | `link`（画像のプリロード） |
+| #   | 制約                                                                                                     | 対象                       |
+| --- | -------------------------------------------------------------------------------------------------------- | -------------------------- |
+| 1   | `sizes`がある場合、`srcset`には**幅ディスクリプタ**（`w`）だけを使う                                     | `img`, `source`            |
+| 2   | `srcset`に幅ディスクリプタがある場合、`sizes`が必須                                                      | `img`                      |
+| 3   | 2と同じ。ただし、後続兄弟の`<img>`が自動サイズを許可する場合（`loading="lazy"`かつ`sizes="auto"`）は除く | `source`（`<picture>`内）  |
+| 4   | `imagesrcset`に幅ディスクリプタがある場合、`imagesizes`が必須                                            | `link`（画像のプリロード） |
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 
 ## 動作
 
-- `<img>`、`<picture>` 内の `<source>`、`<link>` 要素のみチェックします。`<link>` は `imagesrcset` を指定できる場合（`rel` が `preload` を含み、`as` が `image`）だけチェックします。それ以外では [`no-disallowed-attr`](/docs/rules/no-disallowed-attr) が `imagesrcset` を指摘します。`<link>` の `imagesizes` は `auto` にできないため、`<source>` のような例外はありません。
-- 動的な属性値（Vue の `:srcset="x"`、JSX の `srcset={x}` など）やスプレッド属性(JSXの`{...props}`、Vueの`v-bind="obj"`と`:[key]`、Pugの`&attributes`、`<?= $attrs ?>`のように属性の位置にあるテンプレート言語のブロック)を持つ要素と、これらの属性が[条件の分岐](/docs/guides/beyond-html#branches)にある要素(`<img <?php if ($a): ?> sizes="…" <?php endif; ?>>`)はスキップされます。コードとして書かれたリテラル（`srcset={"a.png 1x"}`）は、フレームワークが描画する値として評価されます。フレームワークが出力しないリテラル（`null`、`false`）や、描画結果が分からないリテラルは、動的な値と同じくスキップされます。
-- ディスクリプタなしの画像候補（例: `480w` や `2x` のない `image.png`）は幅ディスクリプタとしてカウントされません。
-- 後続兄弟 `<img>` の `sizes` が auto と扱われるのは、値が `auto` であるか `auto,` で始まる場合のみです（大文字小文字不区別、前後の空白は除去しません）。`auto 100vw` は auto ではありません。
+- `<img>`、`<picture>`内の`<source>`、`<link>`要素だけを検査します。`<link>`は、`imagesrcset`を指定できる場合（`rel`が`preload`を含み、`as`が`image`）だけ検査します。それ以外の場合は、[`no-disallowed-attr`](/docs/rules/no-disallowed-attr)が`imagesrcset`を報告します。`<link>`の`imagesizes`には`auto`を指定できないため、`<source>`のような例外はありません。
+- 動的な属性値（Vueの`:srcset="x"`、JSXの`srcset={x}`など）は検査しません。
+- スプレッド属性を持つ要素は検査しません。JSXの`{...props}`、Vueの`v-bind="obj"`と`:[key]`、Pugの`&attributes`、属性の位置にあるテンプレート言語のブロック（`<?= $attrs ?>`）が該当します。これらの属性が[条件の分岐](/docs/guides/beyond-html#branches)にある要素（`<img <?php if ($a): ?> sizes="…" <?php endif; ?>>`）も検査しません。
+- コードとして書かれたリテラル（`srcset={"a.png 1x"}`）は、フレームワークがレンダリングする値として評価します。フレームワークが出力しないリテラル（`null`、`false`）と、レンダリング結果が不明なリテラルは、動的な値と同じく検査しません。
+- ディスクリプタのない画像候補（例: `480w`や`2x`のない`image.png`）は、幅ディスクリプタに含めません。
+- 後続兄弟の`<img>`の`sizes`を`auto`とみなすのは、値が`auto`であるか`auto,`で始まる場合だけです（大文字・小文字は区別しません。前後の空白は除去しません）。`auto 100vw`は`auto`とみなしません。
 
 ❌ 間違ったコード例
 

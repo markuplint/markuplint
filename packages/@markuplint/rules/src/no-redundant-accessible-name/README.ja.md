@@ -1,29 +1,34 @@
+---
+id: no-redundant-accessible-name
+description: アクセシブルな名前のソースが複数あり、優先度の高いソースが低いソースを上書きしている場合に警告します。
+---
+
 # `no-redundant-accessible-name`
 
-[Accessible Name and Description Computation (AccName)](https://w3c.github.io/accname/) アルゴリズムに基づき、**複数のアクセシブル名ソース**が存在し、高優先度のソースが低優先度のソースを上書きしている要素を検出します。
+[Accessible Name and Description Computation (AccName)](https://w3c.github.io/accname/)のアルゴリズムに基づき、**アクセシブルな名前のソースが複数あり**、優先度の高いソースが低いソースを上書きしている要素を検出します。
 
-1つの要素に複数の命名メカニズムが存在する場合、最も優先度の高いソースのみが使用されます。上書きされたソースはデッドコードとなり、開発者がその要素のアクセシブル名を提供していると誤解する可能性があります。
+1つの要素にアクセシブルな名前のソースが複数ある場合、最も優先度の高いソースだけが使用されます。上書きされたソースは効果がなく、それがアクセシブルな名前になっていると開発者が誤解するおそれがあります。
 
-例えば、`<label>` に「名前」と記載しつつ `aria-labelledby` で別の要素を参照した場合、目の見えるユーザーには「名前」と表示されますが、スクリーンリーダーには別の名前が伝わります。この不一致は [WCAG 2.5.3: Label in Name](https://waic.jp/translations/WCAG22/Understanding/label-in-name.html) 違反となり、支援技術のユーザーに混乱を引き起こします。
+たとえば、`<label>`に「名前」と書かれていて、`aria-labelledby`が別の要素を参照している場合、目の見えるユーザーには「名前」と表示されますが、スクリーンリーダーのユーザーには別の名前が読み上げられます。これは[WCAG 2.5.3: Label in Name](https://waic.jp/translations/WCAG22/Understanding/label-in-name.html)に違反し、支援技術のユーザーを混乱させます。
 
-要素が非表示かどうかはアクセシビリティツリーに沿って判断し、コントロールを囲む `label` はコントロールが属するツリーの中で探します。`template` 要素の内容は書かれた場所では描画されず、マークアップからはどこに挿入されるか分かりません。そのため、`template` 要素の外にある `aria-hidden` や `hidden` はその内容の要素を非表示にせず、外にある `label` はその内容のコントロールの名前のソースではありません(宣言的シャドウルートの `shadowrootreferencetarget` がそのコントロールを指すとき、ホストの `label` はソースです。[whatwg/html#10995](https://github.com/whatwg/html/pull/10995)、提案)。宣言的シャドウルート(`<template shadowrootmode>`)の内容はホストの中に描画されるため、ホストを非表示にするものは内容の要素も非表示にします。
+要素が非表示かどうかは、アクセシビリティツリーに沿って判定します。コントロールを囲む`label`は、コントロールが属するツリーの中で検索します。`template`要素の内容は書かれた場所ではレンダリングされず、どこに挿入されるかもソースコードから判別できません。そのため、`template`要素の外にある`aria-hidden`や`hidden`は、その内容の要素を非表示にしません。`template`要素の外にある`label`も、その内容のコントロールのソースになりません。ただし、宣言的シャドウルートの`shadowrootreferencetarget`がコントロールを参照している場合は、ホストの`label`がソースになります（提案段階の[whatwg/html#10995](https://github.com/whatwg/html/pull/10995)）。宣言的シャドウルート（`<template shadowrootmode>`）の内容はホストの中にレンダリングされるため、ホストが非表示になると、内容の要素も非表示になります。
 
-条件ブロック(Svelteの`{#if}`、Alpine.jsの`<template x-if>`、Vueの`v-if`・`v-else-if`・`v-else`・`v-for`をもつ要素)のどの分岐が描画されるかはマークアップから分からないため、いずれかの分岐にあるテキスト、`legend`、`caption`は、高優先度のソースに上書きされるソースとして扱います。
+条件ブロック（Svelteの`{#if}`、Alpine.jsの`<template x-if>`、Vueの`v-if`・`v-else-if`・`v-else`・`v-for`を持つ要素）のどの分岐がレンダリングされるかは、ソースコードから判別できません。そのため、いずれかの分岐にあるテキスト、`legend`、`caption`は、優先度の高いソースに上書きされるソースとして扱います。
 
-`label` 属性は、[HTML](https://momdo.github.io/html/form-elements.html#the-option-element)が表示するとおり `option` と `optgroup` のソースになります。`label` 属性を持つ `option` の内容は値であってソースではありません。`optgroup` の最初の子である `legend` は、この属性より優先されます。
+`option`と`optgroup`では、`label`属性がソースになります。[HTML](https://momdo.github.io/html/form-elements.html#the-option-element)がこの属性を表示に使うためです。`label`属性を持つ`option`の内容は値であり、ソースではありません。`optgroup`の最初の子の`legend`は、この属性より優先されます。
 
-`label` がソースになるのは、その [labeled control](https://momdo.github.io/html/forms.html#labeled-control) に対してだけで、テキストがあるときだけです。`label` の中の2つ目のコントロール、`for` が別の要素を指す `label` の中のコントロール、空の `label` をもつコントロールには、このソースはありません。
+`label`は、その[labeled control](https://momdo.github.io/html/forms.html#labeled-control)に対してだけ、テキストがある場合に限りソースになります。`label`の中の2つ目のコントロールと、`for`が別の要素を参照する`label`の中のコントロールに対しては、ソースになりません。空の`label`もソースになりません。
 
-ユーザーエージェントが名前を与える要素(内容がフォールバックコンテンツである`install`)のテキストはソースではありません。
+ユーザーエージェントが名前を提供する要素（内容がフォールバックコンテンツである`install`）のテキストは、ソースになりません。
 
 > [!WARNING]
-> デフォルトの重大度は `warning` です。
+> デフォルトの深刻度は`warning`です。
 
 ## 優先順位
 
-AccName アルゴリズムは以下の優先順位でアクセシブル名を解決します:
+AccNameアルゴリズムは、次の優先順位でアクセシブルな名前を決定します。
 
-| 優先度 | ソース             | AccName ステップ                                              | 例                                 |
+| 優先度 | ソース             | AccNameステップ                                               | 例                                 |
 | ------ | ------------------ | ------------------------------------------------------------- | ---------------------------------- |
 | 1      | `aria-labelledby`  | [2B](https://w3c.github.io/accname/#comp_labelledby)          | `<input aria-labelledby="ref">`    |
 | 2      | `aria-label`       | [2D](https://w3c.github.io/accname/#comp_label)               | `<input aria-label="Name">`        |
@@ -36,29 +41,29 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 | 9\*    | `title`            | [2I](https://w3c.github.io/accname/#comp_tooltip)             | `<input title="Hint">`             |
 | 10\*   | `placeholder`      | [2I](https://w3c.github.io/accname/#comp_tooltip)             | `<input placeholder="Hint">`       |
 
-\* 対応するオプションが有効な場合のみチェックされます。
+\* 対応するオプションが有効な場合だけ検査します。
 
-> **注意:** このテーブルは本ルールの検出優先度を示しています。同じ AccName ステップに属するソース（例: `label`、`alt`、`legend`、`caption` はすべて Step 2E）は、典型的な適用範囲に基づいて順序付けされており、アルゴリズムの厳密な優先順位とは異なります。`aria-labelledby` は、参照先の要素のうち、分かっていて空でないテキストを与えるものがあるときだけ命名ソースとして数えます（[テキストを与えない `aria-labelledby`](#テキストを与えない-aria-labelledby)を参照）。
+> **注意:** この表は、このルールが検出に使う優先順位です。同じAccNameステップのソース（例: `label`、`alt`、`legend`、`caption`はすべてStep 2E）は、一般的な適用範囲に基づいて並べており、アルゴリズムの厳密な優先順位とは異なります。`aria-labelledby`は、参照先の要素に、判別できる空でないテキストがある場合だけソースとして扱います（[参照先にテキストがない`aria-labelledby`](#aria-labelledby-that-gives-no-text)を参照）。
 
-`legend`のソースは、実験的な提案である`<toolbar>`にも当てはまります（[explainer](https://open-ui.org/components/toolbar.explainer/#naming)は最初の子`legend`を名前とします）: `<toolbar aria-label="Main"><legend>Main</legend>…</toolbar>`。
+`legend`のソースは、実験的な提案である`<toolbar>`にも適用します。[explainer](https://open-ui.org/components/toolbar.explainer/#naming)では、最初の子の`legend`が名前になります（例: `<toolbar aria-label="Main"><legend>Main</legend>…</toolbar>`）。
 
 ## ルール詳細
 
 ### :x: 不正
 
 ```html
-<!-- aria-labelledby が label を上書き -->
+<!-- aria-labelledbyがlabelを上書き -->
 <label for="name">名前</label>
 <span id="other-label">別の名前</span>
 <input id="name" type="text" aria-labelledby="other-label" />
 
-<!-- aria-label がボタンのテキストコンテンツを上書き -->
+<!-- aria-labelがボタンのテキストコンテンツを上書き -->
 <button aria-label="ダイアログを閉じる"><img src="x.svg" alt="" /> 閉じる</button>
 
-<!-- aria-label が alt を上書き -->
+<!-- aria-labelがaltを上書き -->
 <img alt="夕焼けの写真" aria-label="装飾画像" />
 
-<!-- aria-label が legend を上書き -->
+<!-- aria-labelがlegendを上書き -->
 <fieldset aria-label="上書き">
   <legend>連絡先情報</legend>
 </fieldset>
@@ -67,25 +72,25 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 ### :o: 正しい
 
 ```html
-<!-- 単一ソース: label のみ -->
+<!-- 単一ソース: labelのみ -->
 <label for="name">名前</label>
 <input id="name" type="text" />
 
 <!-- 単一ソース: コンテンツのみ -->
 <button>送信</button>
 
-<!-- 単一ソース: alt のみ -->
+<!-- 単一ソース: altのみ -->
 <img alt="夕焼けの写真" />
 
-<!-- 単一ソース: aria-label のみ（他のソースなし） -->
+<!-- 単一ソース: aria-labelのみ（他のソースなし） -->
 <input type="text" aria-label="検索" />
 ```
 
-## WCAG 2.5.3: Label in Name との関連
+## WCAG 2.5.3: Label in Nameとの関連 {#wcag-253-label-in-name}
 
-`aria-label` が視覚的なラベルと異なる文字列を提供する場合、[WCAG 2.5.3: Label in Name](https://waic.jp/translations/WCAG22/Understanding/label-in-name.html) 違反となる可能性があります。この達成基準では、アクセシブル名に視覚的なラベルテキストを含めることが求められます。不一致する文字列による冗長な上書きはこの要件を破ります。
+`aria-label`が、表示されているテキストと異なる場合、[WCAG 2.5.3: Label in Name](https://waic.jp/translations/WCAG22/Understanding/label-in-name.html)に違反する可能性があります。この達成基準では、表示されているラベルのテキストをアクセシブルな名前に含めることが求められます。
 
-本ルールは上書き自体を検出することで、このような不一致を早期に発見する助けとなります。
+このルールは上書き自体を報告するため、このような不一致を見つけるのに役立ちます。
 
 ## オプション
 
@@ -94,7 +99,7 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 型: `boolean`
 デフォルト: `false`
 
-`true` の場合、`title` 属性を冗長性チェックに含めます。デフォルトでは、`title` は AccName アルゴリズムにおける最終手段のフォールバックであるため無視されます。
+`true`の場合、`title`属性を冗長性の検査に含めます。`title`はAccNameアルゴリズムで最後に使われるフォールバックであるため、デフォルトでは無視します。
 
 ```json
 {
@@ -111,7 +116,7 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 型: `boolean`
 デフォルト: `false`
 
-`true` の場合、`placeholder` 属性を冗長性チェックに含めます。デフォルトでは、`placeholder` は最終手段のフォールバックであるため無視されます。読み取るのは、`textarea` と、`placeholder` が効く型の `input` だけです。
+`true`の場合、`placeholder`属性を冗長性の検査に含めます。`placeholder`は最後に使われるフォールバックであるため、デフォルトでは無視します。検査するのは、`textarea`と、`placeholder`が適用される型の`input`だけです。
 
 ```json
 {
@@ -125,7 +130,7 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 
 ## 特定の要素を除外する
 
-アイコンボタンなど、`aria-label` で意図的に名前を提供する正当なパターンの場合:
+アイコンボタンのように、意図的に`aria-label`で名前を指定している場合は、その要素でルールを無効にします。
 
 ```json
 {
@@ -140,9 +145,9 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 }
 ```
 
-### `aria-labelledby` による意図的な上書き
+### `aria-labelledby`による意図的な上書き {#intentional-override-with-aria-labelledby}
 
-`aria-labelledby` を使って `<label>` に追加コンテキストを組み合わせるパターンはよくある正当な用法です:
+`aria-labelledby`で`<label>`と補足情報を組み合わせることはよくあり、正しい使い方です。
 
 ```html
 <label for="email" id="lbl">メール</label>
@@ -150,7 +155,7 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 <span id="hint">（必須）</span>
 ```
 
-本ルールは `aria-labelledby` が `label` を上書きするため違反として報告します。このパターンの警告を抑制するには:
+このルールは、`aria-labelledby`が`label`を上書きしているため違反として報告します。このパターンの警告を抑制するには、次のように設定します。
 
 ```json
 {
@@ -165,20 +170,20 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 }
 ```
 
-### 自分自身を参照する `aria-labelledby`
+### 自分自身を参照する`aria-labelledby` {#self-referencing-aria-labelledby}
 
-`aria-labelledby` が要素自身の `id` を含む場合、アクセシブルネームの算出ではその要素に対して[ステップ 2B](https://w3c.github.io/accname/#comp_labelledby)をスキップし、要素自身の `aria-label`・ネイティブのソース・コンテンツで名前が決まります。この `aria-labelledby` は、要素自身の名前と参照先の要素を組み合わせるだけなので、本ルールは何かを上書きする命名ソースとは扱いません:
+`aria-labelledby`に要素自身の`id`が含まれる場合、アクセシブルな名前の計算では、その要素の[ステップ2B](https://w3c.github.io/accname/#comp_labelledby)をスキップし、要素自身の`aria-label`、ネイティブのソース、コンテンツから名前を求めます。この`aria-labelledby`は、要素自身の名前とほかの参照先の要素を組み合わせるだけなので、ほかのソースを上書きするものとしては扱いません。
 
 ```html
 <span id="file-name">Documentation.pdf</span>
 <button id="delete-button" aria-label="削除" aria-labelledby="delete-button file-name"></button>
 ```
 
-アクセシブルネームは「削除 Documentation.pdf」になる（仕様の[Example 5](https://w3c.github.io/accname/#comp_label)と同じ形）ため、報告されません。チェック対象から外れるのは `aria-labelledby` だけで、要素のほかのソースは通常どおり優先順位で評価します。上のボタンにテキストコンテンツがあれば、`aria-labelledby` のないボタンと同じく、`aria-label` がそのコンテンツを上書きすると報告されます。
+アクセシブルな名前は`削除 Documentation.pdf`になるため、報告しません（仕様の[Example 5](https://w3c.github.io/accname/#comp_label)と同じ形です）。検査の対象から外れるのは`aria-labelledby`だけで、要素のほかのソースは通常どおりの優先順位で扱います。上のボタンにテキストコンテンツがある場合は、`aria-labelledby`のないボタンと同じく、`aria-label`がそのコンテンツを上書きしていることを報告します。
 
-### テキストを与えない `aria-labelledby`
+### 参照先にテキストがない`aria-labelledby` {#aria-labelledby-that-gives-no-text}
 
-[ステップ 2B](https://w3c.github.io/accname/#comp_labelledby)は、参照先の要素のテキストが空でないときだけそれを返します。空のときは次のステップに進むため、参照先がテキストを与えない `aria-labelledby` は命名ソースではなく、何も上書きしません:
+[ステップ2B](https://w3c.github.io/accname/#comp_labelledby)は、参照先の要素のテキストが空でない場合だけ、それを返します。空の場合は次のステップに進みます。そのため、参照先にテキストがない`aria-labelledby`はソースにならず、何も上書きしません。
 
 > Return the accumulated text if it is not the empty string ("").
 
@@ -188,15 +193,15 @@ AccName アルゴリズムは以下の優先順位でアクセシブル名を解
 <span id="t"></span> <button aria-label="保存" aria-labelledby="t" type="button"></button>
 ```
 
-このボタンのアクセシブルネームは「保存」になるため、報告されません。
+このボタンのアクセシブルな名前は「保存」になるため、報告しません。
 
 ## 既知の制限事項
 
-- **CSS 生成コンテンツ**: `::before` / `::after` 疑似要素からのコンテンツは静的解析では検出できず、名前ソースのチェックに含まれません。
-- **SVG `<title>`**: SVG の `<title>` 子要素は SVG 要素のアクセシブル名を提供しますが、HTML の `title` 属性とは異なり、本ルールでは現在対象外です。
-- **自分自身を参照する埋め込みコントロール**: [ステップ 2C（Embedded Control）](https://w3c.github.io/accname/#comp_embedded_control)はモデル化していないため、`textbox`・`combobox`・`listbox`・range ウィジェットが自分自身を参照する `aria-labelledby` は、ほかの要素と同じ扱いになります。
-- **テキストが分からない要素**: コンポーネント自身が描画する要素の中身がプリテンダーから分からないとき、その要素を参照する `aria-labelledby` が名前を与えるかどうかは分かりません。テキストが描画時に決まる要素（たとえば JSX の `<span id="t">{x}</span>`）も同じです。そのような参照は名前ソースとして数えません。
-- **`aria-describedby`**: 本ルールはアクセシブル「名前」ソースのみをチェックします。アクセシブル「説明」（`aria-describedby`）は別の概念であり、対象外です。
+- CSS生成コンテンツ: `::before`・`::after`疑似要素のコンテンツは、静的解析では検出できないため検査に含めません。
+- SVGの`<title>`: 子要素の`<title>`はSVG要素のアクセシブルな名前になりますが、HTMLの`title`属性とは異なり、現在このルールでは検査しません。
+- 自分自身を参照する埋め込みコントロール: [ステップ2C（Embedded Control）](https://w3c.github.io/accname/#comp_embedded_control)は実装していません。そのため、`textbox`、`combobox`、`listbox`、rangeウィジェットが自分自身を参照する`aria-labelledby`は、ほかの要素の場合と同じように扱います。
+- テキストを判別できない要素: `aria-labelledby`の参照先の要素のテキストをソースコードから判別できない場合、その参照はソースとして扱いません。コンポーネント自身がレンダリングする要素の内容がプリテンダーで指定されていない場合と、テキストがレンダリング時に決まる場合（JSXの`<span id="t">{x}</span>`など）が該当します。
+- `aria-describedby`: このルールは、アクセシブルな「名前」のソースだけを検査します。アクセシブルな「説明」（`aria-describedby`）は別の概念であり、対象外です。
 
 ## 関連
 

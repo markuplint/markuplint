@@ -7,6 +7,6 @@ title: Migration
 
 Guides for upgrading between major versions of Markuplint.
 
-## Available Guides
+## Available guides
 
-- [**v4 to v5**](/docs/migration/v4-to-v5) -- Breaking changes and migration steps for upgrading from v4 to v5
+- [v4 to v5](/docs/migration/v4-to-v5): breaking changes and migration steps

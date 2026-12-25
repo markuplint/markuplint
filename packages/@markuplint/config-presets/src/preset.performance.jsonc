@@ -71,9 +71,9 @@
 		},
 		{
 			/**
-			 * Require loading `<iframe>` lazily
+			 * Load `<iframe>` lazily
 			 *
-			 * Require `loading=lazy` with `<iframe>` to avoid render-blocking that causes loading if its element is out of the viewport.
+			 * Require `loading=lazy` on `<iframe>`, so that one outside the viewport does not slow down the page load.
 			 */
 			"name": "performance/iframe-lazy-loading",
 			"specConformance": "non-normative",
