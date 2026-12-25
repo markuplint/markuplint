@@ -188,6 +188,25 @@ Notes:
 
 ## 6. Push the version commit and tag
 
+Check that every peer on a package of this repository is in the range that names it. Lerna does not rewrite a peer, and one may name the next minor before it is out (`peer-dependencies.spec.ts` in `@markuplint/test-tools`):
+
+```bash
+yarn release:check-peers
+```
+
+When it prints nothing, go on. When it names a peer, do not push. The release is only local, so undo it. `HEAD` has to be the version commit (`git log -1 --format=%s` prints `chore(release): publish`):
+
+```bash
+git tag -d v<VERSION>
+git reset --hard HEAD^
+```
+
+Then, by what the check printed:
+
+- The release is of a lower version than the peer names (`5.11.1` for `^5.12.0`): go back to step 5 with `yarn release minor`.
+- The package of the peer got no version, as it has no change since the last release: no kind of bump gives it one. Correct the range in a pull request into the source branch, and start again from step 1.
+- The release is a prerelease: only a range that names one of the same version has it (`^6.0.0-rc.0`). Ask the user how to go on.
+
 Verify the tag exists locally, then push:
 
 ```bash
