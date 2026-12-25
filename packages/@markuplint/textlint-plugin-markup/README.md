@@ -32,7 +32,7 @@ $ yarn add -D textlint @markuplint/textlint-plugin-markup
 
 It needs Node.js 24 or later, and textlint 16.2.1 or a later 16.x. Install these as well when they apply:
 
-- `@markuplint/jsx-parser`, for `.jsx` and `.tsx`. With Yarn, install `typescript` 6.0 or earlier as well: the parser needs it, and Yarn does not add it by itself as npm and pnpm do
+- `@markuplint/jsx-parser`, for `.jsx` and `.tsx`
 - `@markuplint/pretenders`, when the configuration of markuplint has `pretenders.scan`, `pretenders.auto` or a pretender with a `filePath`. To read components that are not JSX, it needs [the parser of their files](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/pretenders#readme) as well
 - The other packages that the configuration of markuplint names, such as `@markuplint/react-spec`
 
