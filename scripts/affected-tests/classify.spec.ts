@@ -28,6 +28,8 @@ const files: Record<string, string> = {
 	'packages/markuplint/src/api/lint.spec.ts': '',
 	'packages/@markuplint/language-server/src/server/server.spec.ts': '',
 	'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts': '',
+	// Reads the build output of every package with `fs`
+	'packages/@markuplint/test-tools/src/loaded-packages.spec.ts': '',
 	'packages/@markuplint/ml-config/src/config-schema.spec.ts': '',
 	'packages/@markuplint/html-spec/test/structure.spec.mjs': '',
 	'scripts/spec-citations/check.spec.ts': '',
@@ -307,6 +309,26 @@ describe('the locale guard of a package', () => {
 		expect(affected(modified('packages/@markuplint/ml-core/src/a.ts'))).not.toContain(
 			'packages/@markuplint/rules/src/ja-locale-coverage.spec.ts',
 		);
+	});
+});
+
+describe('the guard of the packages that the build output loads', () => {
+	const guard = 'packages/@markuplint/test-tools/src/loaded-packages.spec.ts';
+
+	test.each([
+		'packages/@markuplint/rules/src/attr-order/index.ts',
+		'packages/@markuplint/language-server/src/server/new-file.ts',
+		'packages/markuplint/bin/markuplint.mjs',
+	])('runs for %s', path => {
+		expect(affected(modified(path))).toContain(guard);
+	});
+
+	test.each([
+		'packages/@markuplint/ml-core/src/a.spec.ts',
+		'packages/@markuplint/ml-core/README.md',
+		'scripts/spec-citations/check.ts',
+	])('does not run for %s', path => {
+		expect(affected(modified(path))).not.toContain(guard);
 	});
 });
 
