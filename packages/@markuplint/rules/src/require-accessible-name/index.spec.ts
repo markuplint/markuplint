@@ -2669,3 +2669,36 @@ test('[require-accessible-name-189] the title of an SVG in a component that stan
 		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<svg role="img">' },
 	]);
 });
+
+test('[require-accessible-name-190] the figcaption of a figure that holds nothing but the image names it', async () => {
+	expect(
+		(await mlRuleTest(rule, '<figure><img src="a.png"><figcaption>cap</figcaption></figure>')).violations,
+	).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<figure><img src="a.png"><figcaption></figcaption></figure>')).violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 9, message: 'Require accessible name', raw: '<img src="a.png">' },
+	]);
+	expect(
+		(await mlRuleTest(rule, '<figure><img src="a.png"><p>t</p><figcaption>cap</figcaption></figure>')).violations,
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 9, message: 'Require accessible name', raw: '<img src="a.png">' },
+	]);
+});
+
+test('[require-accessible-name-191] a figcaption whose text is code may name the image', async () => {
+	const violations = async (code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } })).violations;
+	expect(await violations('<figure><img src="a.png" /><figcaption>{caption}</figcaption></figure>')).toStrictEqual(
+		[],
+	);
+	expect(await violations('<figure><img src="a.png" /><figcaption>{t("cap")}</figcaption></figure>')).toStrictEqual(
+		[],
+	);
+	// Other content of the figure is not code, so the figcaption does not name the image
+	expect(
+		await violations('<figure><img src="a.png" /><p /><figcaption>{caption}</figcaption></figure>'),
+	).toStrictEqual([
+		{ severity: 'error', line: 1, col: 9, message: 'Require accessible name', raw: '<img src="a.png" />' },
+	]);
+});
