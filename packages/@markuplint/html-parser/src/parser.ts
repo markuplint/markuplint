@@ -1,4 +1,4 @@
-import type { Node, SourceRange } from './types.js';
+import type { Element, Node, SourceRange } from './types.js';
 import type { ParsedSource } from './implicit-end-tags.js';
 import type { SourceTag } from './source-tags.js';
 import type {
@@ -39,6 +39,8 @@ type State = {
 	ignoredTags: readonly IgnoredTag[];
 	/** The elements of this parse, by the element of parse5 that they are made from */
 	elements: Map<Node, MLASTElement>;
+	/** The first one of those that share an array of attributes in parse5, by that array (see `#visitElementOf`) */
+	firstElements: Map<Element['attrs'], MLASTElement>;
 	/** Whether the source is read as a fragment (set by `tokenize`) */
 	isFragment: boolean;
 	/** The depth of the nodes that have no parent (set by `tokenize`) */
@@ -70,6 +72,7 @@ export class HtmlParser extends Parser<Node, State> {
 				source: null,
 				ignoredTags: [],
 				elements: new Map(),
+				firstElements: new Map(),
 				isFragment: false,
 				rootDepth: 0,
 				afterPosition: {
@@ -320,6 +323,10 @@ export class HtmlParser extends Parser<Node, State> {
 	 * `visitElement`, that also records which element of parse5 the element is made from: a tag that the tree
 	 * construction ignored is in the element that was open there (see `#visitGap`).
 	 *
+	 * parse5 gives all the elements that it makes from one start tag the same array of attributes, an empty one as well,
+	 * and to no other element. The one that has the start tag is the first of them in the tree. A parse5 update that
+	 * copies the array fails the specs in `tree-of-parse5.spec.ts`.
+	 *
 	 * @param originNode - The element of parse5
 	 * @param args - The arguments of `visitElement`
 	 * @returns The element and its descendants
@@ -338,6 +345,14 @@ export class HtmlParser extends Parser<Node, State> {
 			}
 			if (this.state.source?.isCutByBranch(originNode)) {
 				Object.assign(element, { isCutByBranch: true });
+			}
+			if ('attrs' in originNode) {
+				const first = this.state.firstElements.get(originNode.attrs);
+				if (first) {
+					Object.assign(element, { reconstructedFromUuid: first.uuid });
+				} else {
+					this.state.firstElements.set(originNode.attrs, element);
+				}
 			}
 		}
 		return this.#markOrphans(nodes);
@@ -381,7 +396,8 @@ export class HtmlParser extends Parser<Node, State> {
 	 * the `div` closes the `p`, and the `a` is made again inside the `div`), which has the location of the start tag
 	 * that it repeats. It is in the tree that the HTML Standard builds, so it is in the tree here. It has no start tag
 	 * to read, so it has no attributes: the `href` of the repeated `a` is on the first `a` only, and a rule that reads the
-	 * attributes reports the first and not this one, as it would otherwise report each twice. An end tag that closes it
+	 * attributes reports the first and not this one, as it would otherwise report each twice. What needs the attributes
+	 * that it has in the DOM finds the first one by `MLASTElement#reconstructedFromUuid`. An end tag that closes it
 	 * (`</i>` of `<b><i>x</b> y</i>`, where the `</b>` closes the first `i` and the parser makes it again for `y`) is
 	 * its end tag, as parse5 records it.
 	 *

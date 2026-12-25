@@ -176,6 +176,54 @@ describe('the tree of a few of the inputs, written out', () => {
 	});
 });
 
+describe('the attributes of an element that the parser makes again', () => {
+	/** The start tag of each element, in no order: `a href=#x` */
+	const tagsOfParse5 = (node: Parse5Node): readonly string[] =>
+		('childNodes' in node ? node.childNodes : []).flatMap(child =>
+			'tagName' in child
+				? [
+						[child.tagName, ...child.attrs.map(({ name, value }) => `${name}=${value}`)].join(' '),
+						...tagsOfParse5(child),
+					]
+				: [],
+		);
+
+	const tagsOfMarkuplint = (code: string) => {
+		const elements = parser.parse(code).nodeList.filter(node => node.type === 'starttag');
+		return elements.map(({ nodeName, uuid, reconstructedFromUuid }) => {
+			const attributes = elements.find(element => element.uuid === (reconstructedFromUuid ?? uuid))?.attributes;
+			return [
+				nodeName,
+				...(attributes ?? []).map(attr => (attr.type === 'attr' ? `${attr.name.raw}=${attr.value.raw}` : '')),
+			].join(' ');
+		});
+	};
+
+	test.each([
+		'<p><a href="1"><div>x</div></a></p>',
+		'<p><a href="1" title="2"><div>x</div><ul><li>y</li></ul></a></p>',
+		// An end tag before that of an element in it
+		'<b id="1">x<p>y</b>z</p>',
+		'<b id="1"><i id="2">x</b>y</i>z',
+		'<b id="1"><i id="2"><p>x</b>y</i>z</p>',
+		// More than one with the same name
+		'<p><b id="1"><b id="2"><b id="3"><div>x</div></b></b></b></p>',
+		'<b id="1"><b id="2"><p>x</b>y</b>z</p>',
+		'<p><b id="1">x</b><b id="2">y<div>z</div></b></p>',
+		'<p><b id="1"><b><b id="3"><div>x</div></b></b></b></p>',
+		// A link that starts in another one ends that one
+		'<a href="1">x<p>y<a href="2">z</a></p></a>',
+		'<a href="1">x<p><a href="2">y<p>z</a></p></a>',
+		// One in a cell is not made again after the table, and the one around the table is
+		'<p><a href="1">x<table><tr><td><a href="2">y</td></tr></table><div>z</div></a>',
+		'<p><b id="1">x<object><b id="2">y</object><div>z</div></b>',
+		'<table><b id="1">x<tr><td><b id="2">y</td></tr>z</table>v',
+	])('are those of the element that it names: %s', content => {
+		const code = `<!doctype html><body>${content}</body>`;
+		expect(tagsOfMarkuplint(code).toSorted()).toStrictEqual(tagsOfParse5(parse5(code)).toSorted());
+	});
+});
+
 describe('what a `table` puts before itself', () => {
 	// The parent is the one of parse5, and the nodes are in the order of the source
 	test('a text, with an orphaned end tag', () => {
