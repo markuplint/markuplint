@@ -41,12 +41,15 @@
 		}
 	},
 	"dependencies": {
+		"@markuplint/config-presets": "5.11.0",
 		"@markuplint/html-parser": "5.11.0",
+		"@markuplint/html-spec": "5.11.0",
 		"@markuplint/ml-ast": "5.10.0",
 		"@markuplint/ml-config": "5.11.0",
 		"@markuplint/ml-core": "5.11.0",
 		"@markuplint/ml-spec": "5.11.0",
 		"@markuplint/parser-utils": "5.11.0",
+		"@markuplint/rules": "5.11.0",
 		"@markuplint/selector": "5.11.0",
 		"@markuplint/shared": "5.9.0",
 		"cosmiconfig": "^10.0.1",

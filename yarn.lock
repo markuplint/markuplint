@@ -2189,13 +2189,16 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@markuplint/file-resolver@workspace:packages/@markuplint/file-resolver"
   dependencies:
+    "@markuplint/config-presets": "npm:5.11.0"
     "@markuplint/html-parser": "npm:5.11.0"
+    "@markuplint/html-spec": "npm:5.11.0"
     "@markuplint/ml-ast": "npm:5.10.0"
     "@markuplint/ml-config": "npm:5.11.0"
     "@markuplint/ml-core": "npm:5.11.0"
     "@markuplint/ml-spec": "npm:5.11.0"
     "@markuplint/parser-utils": "npm:5.11.0"
     "@markuplint/pretenders": "npm:5.11.0"
+    "@markuplint/rules": "npm:5.11.0"
     "@markuplint/selector": "npm:5.11.0"
     "@markuplint/shared": "npm:5.9.0"
     "@markuplint/test-tools": "npm:5.11.0"
