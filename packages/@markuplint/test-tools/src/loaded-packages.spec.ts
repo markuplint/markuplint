@@ -18,9 +18,9 @@ import { readWorkspaceManifests } from './workspace-manifests.js';
  *
  * A package of this repository is often loaded by a name that no `import` has (`import(name)`, or a function that takes
  * the name), which a linter does not see. So each string of the code that is the name of one, with or without a path
- * after it, counts as well, and so does the start of a name that the code completes (`@markuplint/${name}-parser`). One
- * that is there to be shown or compared only is in {@link NAMED_ONLY}. `markuplint` is not looked for in this way, as it
- * is the name of the product too.
+ * after it, counts as well, and so does the start of a name that the code completes (`@markuplint/${name}-parser`): the
+ * package has to declare every one that starts so. One that is there to be shown or compared only is in
+ * {@link NAMED_ONLY}. `markuplint` is not looked for in this way, as it is the name of the product too.
  *
  * A type that is not found is an error (TS2307) in a project that checks types without `skipLibCheck`. The types of a
  * package that has none of its own are in the one of `@types`.
@@ -28,7 +28,8 @@ import { readWorkspaceManifests } from './workspace-manifests.js';
  * Not seen: a package of others that is loaded by a name in a string (`require.resolve('foo')`), and a peer that a
  * dependency asks for and the package does not pass on.
  *
- * The specs read built output, so `yarn build` must have run.
+ * The specs read built output, so `yarn build` must have run. It leaves the output of a source that is gone, which
+ * counts here as well: delete it.
  */
 
 const packagesDir = path.resolve(import.meta.dirname, '../../..');
@@ -64,6 +65,20 @@ function packageOf(specifier: string) {
 
 /** The packages that have no code. */
 const WITHOUT_CODE: ReadonlySet<string> = new Set(['@markuplint/config-presets']);
+
+/** Whether a package has its code in another form than JavaScript, which loads no package. */
+function isNative(main: string | undefined) {
+	return main !== undefined && /\.(?:node|wasm)$/.test(main);
+}
+
+/** Whether a package is declared, or every one that has the start of the name (`@markuplint/js-native-*`). */
+function isDeclared(name: string, declared: ReadonlySet<string>) {
+	if (!name.endsWith('*')) {
+		return declared.has(name);
+	}
+	const names = [...scoped].filter(pkg => pkg.startsWith(name.slice(0, -1)));
+	return names.length > 0 && names.every(pkg => declared.has(pkg));
+}
 
 /** The packages of the scope of this repository that a string of the code is the name of, or the start of the name. */
 function namedIn(fileName: string, code: string): readonly string[] {
@@ -122,6 +137,7 @@ const published = manifests
 	.filter(pkg => pkg.private !== true)
 	.map(pkg => ({
 		name: pkg.name,
+		main: pkg.main,
 		packages: packagesIn(pkg.name),
 		packagesInTypes: packagesInTypes(pkg.name),
 		declared: new Set([
@@ -145,13 +161,15 @@ describe('the packages that a published package loads', () => {
 	});
 
 	test('are looked for in every package that has code', () => {
-		const unread = published.filter(({ name }) => codeOf(name).length === 0).map(({ name }) => name);
+		const unread = published
+			.filter(({ name, main }) => !isNative(main) && codeOf(name).length === 0)
+			.map(({ name }) => name);
 		expect(unread).toStrictEqual([...WITHOUT_CODE]);
 	});
 
 	test.each(published)('$name declares them', ({ name, packages, declared }) => {
 		const namedOnly = NAMED_ONLY[name] ?? [];
-		expect(packages.filter(pkg => !declared.has(pkg) && !namedOnly.includes(pkg))).toStrictEqual([]);
+		expect(packages.filter(pkg => !isDeclared(pkg, declared) && !namedOnly.includes(pkg))).toStrictEqual([]);
 	});
 
 	test.each(published)('$name declares those that its types import', ({ packagesInTypes, declared }) => {
@@ -161,6 +179,6 @@ describe('the packages that a published package loads', () => {
 	test.each(Object.entries(NAMED_ONLY))('the exceptions for %s are still in use', (name, exceptions) => {
 		const pkg = published.find(pkg => pkg.name === name);
 		expect(pkg?.packages).toStrictEqual(expect.arrayContaining([...exceptions]));
-		expect(exceptions.filter(exception => pkg?.declared.has(exception))).toStrictEqual([]);
+		expect(exceptions.filter(exception => pkg && isDeclared(exception, pkg.declared))).toStrictEqual([]);
 	});
 });
