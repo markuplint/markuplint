@@ -20,7 +20,7 @@ import {
 	getComputedRole,
 	EMBEDDED_CONTROL_ROLES,
 	isAriaTrue,
-	isDatalistElement,
+	isHiddenByMarkup,
 	isExposedAsPresentational,
 	isNativeEmbeddedControl,
 } from '@markuplint/ml-spec';
@@ -335,12 +335,8 @@ function createMLCoreResolver(
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isHidden(target: AccnameElement): boolean {
-			// The options of a `datalist` are hidden with it, so that a walk that does not enter it reads none of them
-			return (
-				isAriaTrue(target.getAttribute('aria-hidden')) ||
-				target.hasAttribute('hidden') ||
-				isDatalistElement(target)
-			);
+			// TODO: Remove cast when isHiddenByMarkup accepts AccnameElement (#3178)
+			return isAriaTrue(target.getAttribute('aria-hidden')) || isHiddenByMarkup(target as Element);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isEmbeddedControl(target: AccnameElement): boolean {

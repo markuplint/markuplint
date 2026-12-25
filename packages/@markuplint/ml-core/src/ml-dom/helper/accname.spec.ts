@@ -58,7 +58,7 @@ test('Invisible element', () => {
 	expect(getAccname(c('<button aria-disabled="true">label</button>'), '1.2')).toBe('label');
 	expect(getAccname(c('<button aria-hidden="true">label</button>'), '1.2')).toBe('');
 	expect(getAccname(c('<button hidden>label</button>'), '1.2')).toBe('');
-	expect(getAccname(c('<button style="display: none">label</button>'), '1.2')).toBe('label'); // Do not support the style attribute yet.
+	expect(getAccname(c('<button style="display: none">label</button>'), '1.2')).toBe(''); // The style attribute hides it
 });
 
 /**
@@ -322,6 +322,27 @@ test.each([
 	// An option of a datalist is a suggestion that the browser shows, and it has its name when it is asked for itself
 	['<datalist><option>y</option></datalist>', 'option', 'y'],
 ])('a datalist is no part of the content of a name: %s', (html, selector, expected) => {
+	const el = createTestDocument(html).querySelector(selector)!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
+});
+
+/**
+ * @see https://w3c.github.io/accname/#computation-steps — step 2A
+ */
+test.each([
+	['<button>x<span style="display:none">y</span></button>', 'button', 'x'],
+	['<button>x<span style="visibility: hidden">y</span></button>', 'button', 'x'],
+	['<button>x<noscript>y</noscript></button>', 'button', 'x'],
+	['<button style="display:none">x</button>', 'button', ''],
+	// What names an element by a reference, or natively, is read though it is hidden
+	['<div><button aria-labelledby="t"></button><p id="t" style="display:none">y</p></div>', 'button', 'y'],
+	[
+		'<div><button aria-labelledby="t"></button><p id="t">x<span style="display:none">y</span></p></div>',
+		'button',
+		'x',
+	],
+	['<div><label for="a" style="display:none">y</label><input id="a"></div>', 'input', 'y'],
+])('what is not shown is no part of the content of a name: %s', (html, selector, expected) => {
 	const el = createTestDocument(html).querySelector(selector)!;
 	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
 });
