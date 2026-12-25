@@ -24,3 +24,7 @@ Add `parser` option to your [configuration](https://markuplint.dev/configuration
   }
 }
 ```
+
+## Platforms
+
+The parser runs native code, and the code for your platform is installed with this package: macOS and Windows on x64 and arm64, and Linux on x64 and arm64 with glibc 2.28 or later, or with musl. If it is not found, or your platform is another one, see [the FAQ](https://markuplint.dev/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code).

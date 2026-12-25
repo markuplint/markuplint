@@ -2255,16 +2255,111 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@markuplint/js-native-darwin-arm64@npm:5.11.0, @markuplint/js-native-darwin-arm64@workspace:packages/@markuplint/js-native-darwin-arm64":
+  version: 0.0.0-use.local
+  resolution: "@markuplint/js-native-darwin-arm64@workspace:packages/@markuplint/js-native-darwin-arm64"
+  languageName: unknown
+  linkType: soft
+
+"@markuplint/js-native-darwin-x64@npm:5.11.0, @markuplint/js-native-darwin-x64@workspace:packages/@markuplint/js-native-darwin-x64":
+  version: 0.0.0-use.local
+  resolution: "@markuplint/js-native-darwin-x64@workspace:packages/@markuplint/js-native-darwin-x64"
+  languageName: unknown
+  linkType: soft
+
+"@markuplint/js-native-linux-arm64-gnu@npm:5.11.0, @markuplint/js-native-linux-arm64-gnu@workspace:packages/@markuplint/js-native-linux-arm64-gnu":
+  version: 0.0.0-use.local
+  resolution: "@markuplint/js-native-linux-arm64-gnu@workspace:packages/@markuplint/js-native-linux-arm64-gnu"
+  languageName: unknown
+  linkType: soft
+
+"@markuplint/js-native-linux-arm64-musl@npm:5.11.0, @markuplint/js-native-linux-arm64-musl@workspace:packages/@markuplint/js-native-linux-arm64-musl":
+  version: 0.0.0-use.local
+  resolution: "@markuplint/js-native-linux-arm64-musl@workspace:packages/@markuplint/js-native-linux-arm64-musl"
+  languageName: unknown
+  linkType: soft
+
+"@markuplint/js-native-linux-x64-gnu@npm:5.11.0, @markuplint/js-native-linux-x64-gnu@workspace:packages/@markuplint/js-native-linux-x64-gnu":
+  version: 0.0.0-use.local
+  resolution: "@markuplint/js-native-linux-x64-gnu@workspace:packages/@markuplint/js-native-linux-x64-gnu"
+  languageName: unknown
+  linkType: soft
+
+"@markuplint/js-native-linux-x64-musl@npm:5.11.0, @markuplint/js-native-linux-x64-musl@workspace:packages/@markuplint/js-native-linux-x64-musl":
+  version: 0.0.0-use.local
+  resolution: "@markuplint/js-native-linux-x64-musl@workspace:packages/@markuplint/js-native-linux-x64-musl"
+  languageName: unknown
+  linkType: soft
+
+"@markuplint/js-native-wasm32@npm:5.11.0, @markuplint/js-native-wasm32@workspace:packages/@markuplint/js-native-wasm32":
+  version: 0.0.0-use.local
+  resolution: "@markuplint/js-native-wasm32@workspace:packages/@markuplint/js-native-wasm32"
+  languageName: unknown
+  linkType: soft
+
+"@markuplint/js-native-win32-arm64-msvc@npm:5.11.0, @markuplint/js-native-win32-arm64-msvc@workspace:packages/@markuplint/js-native-win32-arm64-msvc":
+  version: 0.0.0-use.local
+  resolution: "@markuplint/js-native-win32-arm64-msvc@workspace:packages/@markuplint/js-native-win32-arm64-msvc"
+  languageName: unknown
+  linkType: soft
+
+"@markuplint/js-native-win32-x64-msvc@npm:5.11.0, @markuplint/js-native-win32-x64-msvc@workspace:packages/@markuplint/js-native-win32-x64-msvc":
+  version: 0.0.0-use.local
+  resolution: "@markuplint/js-native-win32-x64-msvc@workspace:packages/@markuplint/js-native-win32-x64-msvc"
+  languageName: unknown
+  linkType: soft
+
+"@markuplint/js-native@npm:5.11.0, @markuplint/js-native@workspace:packages/@markuplint/js-native":
+  version: 0.0.0-use.local
+  resolution: "@markuplint/js-native@workspace:packages/@markuplint/js-native"
+  dependencies:
+    "@markuplint/js-native-darwin-arm64": "npm:5.11.0"
+    "@markuplint/js-native-darwin-x64": "npm:5.11.0"
+    "@markuplint/js-native-linux-arm64-gnu": "npm:5.11.0"
+    "@markuplint/js-native-linux-arm64-musl": "npm:5.11.0"
+    "@markuplint/js-native-linux-x64-gnu": "npm:5.11.0"
+    "@markuplint/js-native-linux-x64-musl": "npm:5.11.0"
+    "@markuplint/js-native-wasm32": "npm:5.11.0"
+    "@markuplint/js-native-win32-arm64-msvc": "npm:5.11.0"
+    "@markuplint/js-native-win32-x64-msvc": "npm:5.11.0"
+  peerDependencies:
+    "@markuplint/js-native-wasm32": ^5.11.0
+  dependenciesMeta:
+    "@markuplint/js-native-darwin-arm64":
+      optional: true
+    "@markuplint/js-native-darwin-x64":
+      optional: true
+    "@markuplint/js-native-linux-arm64-gnu":
+      optional: true
+    "@markuplint/js-native-linux-arm64-musl":
+      optional: true
+    "@markuplint/js-native-linux-x64-gnu":
+      optional: true
+    "@markuplint/js-native-linux-x64-musl":
+      optional: true
+    "@markuplint/js-native-win32-arm64-msvc":
+      optional: true
+    "@markuplint/js-native-win32-x64-msvc":
+      optional: true
+  peerDependenciesMeta:
+    "@markuplint/js-native-wasm32":
+      optional: true
+  languageName: unknown
+  linkType: soft
+
 "@markuplint/jsx-parser@npm:5.11.0, @markuplint/jsx-parser@workspace:packages/@markuplint/jsx-parser":
   version: 0.0.0-use.local
   resolution: "@markuplint/jsx-parser@workspace:packages/@markuplint/jsx-parser"
   dependencies:
-    "@markuplint/html-parser": "npm:5.11.0"
+    "@markuplint/js-native": "npm:5.11.0"
+    "@markuplint/js-native-wasm32": "npm:5.11.0"
     "@markuplint/ml-ast": "npm:5.10.0"
     "@markuplint/parser-utils": "npm:5.11.0"
-    "@markuplint/shared": "npm:5.9.0"
-    "@typescript-eslint/types": "npm:8.76.0"
-    "@typescript-eslint/typescript-estree": "npm:8.76.0"
+  peerDependencies:
+    "@markuplint/js-native-wasm32": ^5.11.0
+  peerDependenciesMeta:
+    "@markuplint/js-native-wasm32":
+      optional: true
   languageName: unknown
   linkType: soft
 
