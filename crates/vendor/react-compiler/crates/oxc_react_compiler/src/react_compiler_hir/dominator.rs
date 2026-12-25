@@ -157,7 +157,9 @@ pub fn compute_forward_dominator_euler_into(
         for i in 1..rpo_len {
             let preds = &scratch.rpo_preds[i];
             let mut new_idom = u32::MAX;
-            for &p in preds {
+            // Not upstream's order: the parts of a `try` that can throw are a chain of blocks that all lead to its `catch`,
+            // and from the last one on, the way up from each is short
+            for &p in preds.iter().rev() {
                 if scratch.idom[p as usize] != u32::MAX {
                     new_idom = if new_idom == u32::MAX {
                         p

@@ -1,75 +1,4 @@
-//! What a function returns, followed through variables, branches and the props it passes on.
-
-use markuplint_js_analysis::{Attribute, Function, Literal, Origin, Tag, Value, for_each_function};
-use oxc_allocator::Allocator;
-use oxc_parser::Source;
-use oxc_semantic::SemanticBuilder;
-use oxc_span::SourceType;
-
-/// Writes the origins of what the first function of `source` returns, one string for each, in the order of the source.
-fn returned(source: &str) -> Vec<String> {
-    let allocator = Allocator::default();
-    let parsed = Source::from_str(source, SourceType::tsx(), &allocator).parse();
-    assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
-    let semantic = SemanticBuilder::new()
-        .with_build_nodes(true)
-        .build(&parsed.program)
-        .semantic;
-    let mut first = None;
-    for_each_function(&semantic, |_, result| {
-        first.get_or_insert_with(|| match result {
-            Ok(function) => function
-                .returned()
-                .iter()
-                .map(|origin| write(function, origin))
-                .collect(),
-            Err(failure) => vec![failure.to_string()],
-        });
-    });
-    first.expect("the source has a function")
-}
-
-fn write_value(function: &Function<'_>, value: Value) -> String {
-    let origins = function.origins(value);
-    origins
-        .iter()
-        .map(|origin| write(function, origin))
-        .collect::<Vec<_>>()
-        .join("|")
-}
-
-fn write_children(function: &Function<'_>, children: &[Value]) -> String {
-    children
-        .iter()
-        .map(|child| ["[", &write_value(function, *child), "]"].concat())
-        .collect()
-}
-
-fn write(function: &Function<'_>, origin: &Origin<'_>) -> String {
-    match origin {
-        Origin::Element(element) => {
-            let tag = match element.tag {
-                Tag::Name(name) => name.to_owned(),
-                Tag::Value(value) => format!("{{{}}}", write_value(function, value)),
-            };
-            let attributes = element.attributes.iter().map(|attribute| match attribute {
-                Attribute::Named { name, value } => format!("{name}={}", write_value(function, *value)),
-                Attribute::Spread(value) => format!("...{}", write_value(function, *value)),
-            });
-            let opening: Vec<_> = std::iter::once(tag).chain(attributes).collect();
-            format!("<{}>{}", opening.join(" "), write_children(function, &element.children))
-        }
-        Origin::Fragment(children) => format!("<>{}", write_children(function, children)),
-        Origin::Param(index) => format!("param{index}"),
-        Origin::Property { object, name } => format!("{}.{name}", write_value(function, *object)),
-        Origin::Rest { object, taken } => {
-            format!("rest({} without {})", write_value(function, *object), taken.join(","))
-        }
-        Origin::Literal(Literal::String(text)) => format!("'{text}'"),
-        Origin::Literal(literal) => format!("{literal:?}").to_lowercase(),
-        Origin::Unknown => "?".to_owned(),
-    }
-}
+use super::{returned, returned_by};
 
 #[test]
 fn follows_a_variable_to_the_element() {
@@ -133,6 +62,32 @@ fn leaves_out_a_branch_that_never_runs() {
         returned("function A() { const on = 1 > 2; if (on) { return <a />; } return <button />; }"),
         ["<button>"]
     );
+    assert_eq!(
+        returned("function A() { let i = 0; i++; if (i === 0) { return <a />; } return <button />; }"),
+        ["<button>"]
+    );
+    assert_eq!(
+        returned("function A(p) { let on; on = false; while (p.f()); if (on) return <a />; return <button />; }"),
+        ["<button>"]
+    );
+}
+
+#[test]
+fn keeps_both_branches_when_a_variable_can_have_two_values() {
+    for (first, second, test) in [
+        ("1", "2", "x === 1"),
+        ("0", "-0", "1 / x > 0"),
+        ("null", "undefined", "x === null"),
+        ("0", "p.b", "x"),
+    ] {
+        assert_eq!(
+            returned(&format!(
+                "function A(p) {{ let x = {first}; if (p.a) x = {second}; if ({test}) return <a />; return <b />; }}"
+            )),
+            ["<a>", "<b>"],
+            "{first}, {second}"
+        );
+    }
 }
 
 #[test]
@@ -181,17 +136,46 @@ fn follows_a_spread_to_the_props() {
         ),
         ["<input ...rest(param0 without label,data-x) title=param0.label>"],
     );
+    assert_eq!(
+        returned("function A({ ...rest }) { return <input {...rest} />; }"),
+        ["<input ...rest(param0 without )>"]
+    );
+    assert_eq!(
+        returned("function A(props) { let a, b, rest; ({ a, x: b, ...rest } = props); return <input {...rest} />; }"),
+        ["<input ...rest(param0 without a,x)>"]
+    );
+}
+
+/// The names are those that the pattern reads when JavaScript runs it.
+#[test]
+fn has_the_name_that_a_key_is() {
+    for (key, name) in [
+        ("label", "label"),
+        ("'a-b'", "a-b"),
+        ("['a-b']", "a-b"),
+        ("1.50", "1.5"),
+        ("0x10", "16"),
+        ("1e21", "1e+21"),
+        ("0.1e-6", "1e-7"),
+        ("100000000000000000000", "100000000000000000000"),
+        ("0x10n", "16"),
+    ] {
+        assert_eq!(
+            returned(&format!("function A({{ {key}: x }}) {{ return x; }}")),
+            [format!("param0.{name}")],
+            "{key}"
+        );
+    }
 }
 
 #[test]
-fn does_not_support_a_computed_key_in_a_pattern() {
+fn does_not_say_what_a_rest_has_after_a_computed_key() {
     for source in [
         "function A({ k }, { [k]: v, ...rest }) { return <input {...rest} />; }",
         "function A(props) { const { [props.k]: v, ...rest } = props; return <input {...rest} />; }",
         "function A(props) { let v, rest; ({ [props.k]: v, ...rest } = props); return <input {...rest} />; }",
     ] {
-        let result = returned(source);
-        assert!(result[0].starts_with("unsupported: "), "{result:?}");
+        assert_eq!(returned(source), ["<input ...?>"], "{source}");
     }
 }
 
@@ -216,48 +200,72 @@ fn follows_a_variable_that_a_pattern_assigns() {
         returned("function A(props) { let x = <i />; ({ x } = props); return x; }"),
         ["param0.x"]
     );
+    assert_eq!(
+        returned("function A(props) { let x = <i />; ({ x = 'a' } = props); return x; }"),
+        ["'a'", "param0.x"]
+    );
+}
+
+#[test]
+fn keeps_the_value_of_a_constant_that_is_assigned() {
+    for assignment in [
+        "x = <b />;",
+        "x++;",
+        "x += 1;",
+        "[x] = [<b />];",
+        "({ x } = { x: <b /> });",
+        "for (x of [<b />]) {}",
+    ] {
+        assert_eq!(
+            returned(&format!(
+                "function A() {{ const x = <a />; try {{ {assignment} }} catch {{}} return x; }}"
+            )),
+            ["<a>"],
+            "{assignment}"
+        );
+    }
+    // The name that a function expression has inside is one too
+    assert_eq!(
+        returned("const A = function B() { try { B = <a />; } catch {} return B; };"),
+        ["?"]
+    );
 }
 
 #[test]
 fn does_not_guess_an_element_of_a_list() {
     assert_eq!(returned("function A({ xs }) { const [x] = xs; return x; }"), ["?"]);
     assert_eq!(returned("function A(...args) { return args; }"), ["?"]);
+    for source in [
+        "function A(...[x = <a />]) { return x; }",
+        "function A({ xs }) { const [, ...[x = <a />]] = xs; return x; }",
+        "function A({ xs }) { let x; [, ...[x = <a />]] = xs; return x; }",
+    ] {
+        assert_eq!(returned(source), ["<a>", "?"], "{source}");
+    }
 }
 
 #[test]
 fn does_not_say_the_value_of_a_number_or_of_half_a_character() {
     assert_eq!(returned("const A = () => <td colSpan={2} />;"), ["<td colSpan=?>"]);
     assert_eq!(returned("const A = () => <p title={'\\uD800'} />;"), ["<p title=?>"]);
-}
-
-#[test]
-fn keeps_every_case_of_a_switch_with_a_constant() {
     assert_eq!(
-        returned("function A() { switch ('a') { case 'a': return <h1 />; default: return <h2 />; } }"),
-        ["<h1>", "<h2>"]
+        returned("const A = () => <p title='&#xD800;'>&#xD800;</p>;"),
+        ["<p title=?>[?]"]
     );
 }
 
 #[test]
-fn visits_the_nested_functions_in_the_order_of_the_source() {
+fn leaves_out_a_case_of_a_switch_that_never_runs() {
+    assert_eq!(
+        returned("function A() { switch ('a') { case 'a': return <h1 />; default: return <h2 />; } }"),
+        ["<h1>"]
+    );
+}
+
+#[test]
+fn analyses_each_function_by_itself() {
     let source =
         "function A() { const B = () => <b />; function C() { return <i />; } return <p />; } const D = () => <a />;";
-    let allocator = Allocator::default();
-    let parsed = Source::from_str(source, SourceType::tsx(), &allocator).parse();
-    let semantic = SemanticBuilder::new()
-        .with_build_nodes(true)
-        .build(&parsed.program)
-        .semantic;
-    let mut visited = vec![];
-    for_each_function(&semantic, |span, result| {
-        let function = result.expect("each function is supported");
-        let origins: Vec<_> = function
-            .returned()
-            .iter()
-            .map(|origin| write(function, origin))
-            .collect();
-        visited.push((span.source_text(source).to_owned(), origins.concat()));
-    });
     let expected = [
         (&source[..source.len() - " const D = () => <a />;".len()], "<p>"),
         ("() => <b />", "<b>"),
@@ -265,8 +273,8 @@ fn visits_the_nested_functions_in_the_order_of_the_source() {
         ("() => <a />", "<a>"),
     ];
     assert_eq!(
-        visited,
-        expected.map(|(text, origin)| (text.to_owned(), origin.to_owned()))
+        returned_by(source, usize::MAX),
+        expected.map(|(text, origin)| (text.to_owned(), vec![origin.to_owned()]))
     );
 }
 
@@ -289,10 +297,10 @@ fn has_the_children_of_a_fragment() {
 }
 
 #[test]
-fn does_not_guess_a_variable_that_a_closure_writes() {
+fn has_the_list_that_is_spread_into_children() {
     assert_eq!(
-        returned("function A() { let x = <i />; const f = () => { x = <b />; }; f(); return x; }"),
-        ["?"]
+        returned("const A = props => <p>a{...props.x}<b /></p>;"),
+        ["<p>['a'][param0.x][<b>]"]
     );
 }
 
@@ -301,9 +309,8 @@ fn does_not_guess_a_property_of_an_object_that_is_written_to() {
     for write in [
         "props.node = <b />;",
         "props['node'] = <b />;",
-        "props[props.k] = <b />;",
         "delete props.node;",
-        "delete props[props.k];",
+        "delete props?.node;",
         "props.node += 'x';",
         "props.node++;",
         "({ a: props.node } = other);",
@@ -312,6 +319,21 @@ fn does_not_guess_a_property_of_an_object_that_is_written_to() {
         "let p = other; if (p.x) { p = props; } p.node = <b />;",
         "const f = () => { props.node = <b />; }; f();",
         "const f = () => () => { const p = props; p.node = <b />; }; f()();",
+        // There can be another way to the object
+        "const a = [props]; a[0].node = <b />;",
+        "props[props.k].node = <b />;",
+        "delete other.node;",
+    ] {
+        assert_eq!(
+            returned(&format!("function A(props) {{ {write} return props.node; }}")),
+            ["?"],
+            "{write}"
+        );
+    }
+    for write in [
+        "props[props.k] = <b />;",
+        "delete props[props.k];",
+        "delete props?.[props.k];",
     ] {
         assert_eq!(
             returned(&format!("function A(props) {{ {write} return props.node; }}")),
@@ -319,6 +341,31 @@ fn does_not_guess_a_property_of_an_object_that_is_written_to() {
             "{write}"
         );
     }
+}
+
+#[test]
+fn does_not_take_a_read_of_an_object_for_a_write_to_it() {
+    for read in [
+        "props.f();",
+        "props?.f();",
+        "props?.f!();",
+        "props.f?.();",
+        "props?.a!.b;",
+        "typeof props?.a;",
+        "delete props.a.b;",
+        "delete props?.a.b;",
+        "const { a } = props;",
+    ] {
+        assert_eq!(
+            returned(&format!("function A(props) {{ {read} return props.node; }}")),
+            ["param0.node"],
+            "{read}"
+        );
+    }
+    assert_eq!(
+        returned("function A(props) { return props?.a!.b; }"),
+        ["param0.a|undefined.b", "undefined"]
+    );
 }
 
 #[test]
@@ -356,8 +403,7 @@ fn does_not_take_a_generator_for_a_function_that_returns_markup() {
         "async function* A() { return <p />; }",
         "function* A() { yield <p />; }",
     ] {
-        let result = returned(source);
-        assert!(result[0].starts_with("unsupported: "), "{result:?}");
+        assert_eq!(returned(source), ["?"], "{source}");
     }
     assert_eq!(returned("async function A() { return <p />; }"), ["<p>"]);
 }
@@ -388,10 +434,4 @@ fn stays_small_when_every_variable_is_a_choice_of_the_one_before() {
         returned(&format!("function A(p) {{ const v0 = <i />; {steps} return v199; }}")),
         ["<i>"]
     );
-}
-
-#[test]
-fn says_what_is_not_supported() {
-    let result = returned("function A() { return <p>{this.x}</p>; }");
-    assert!(result[0].starts_with("unsupported: "), "{result:?}");
 }

@@ -908,6 +908,12 @@ pub enum InstructionValue<'a> {
         declaration: &'a oxc_ast::ast::TSEnumDeclaration<'a>,
         span: Option<Span>,
     },
+    /// Something that is evaluated with `operands`, and whose value is not modelled: a class, `super`, `yield`, …
+    /// Not upstream's, which gives up on such a function.
+    Opaque {
+        operands: ArenaVec<'a, Place>,
+        span: Option<Span>,
+    },
     StartMemoize {
         manual_memo_id: u32,
         deps: Option<ArenaVec<'a, ManualMemoDependency<'a>>>,
@@ -981,6 +987,7 @@ impl<'a> InstructionValue<'a> {
             | InstructionValue::PostfixUpdateContext { span, .. }
             | InstructionValue::Debugger { span, .. }
             | InstructionValue::TSEnumDeclaration { span, .. }
+            | InstructionValue::Opaque { span, .. }
             | InstructionValue::StartMemoize { span, .. }
             | InstructionValue::FinishMemoize { span, .. } => span.as_ref(),
         }
@@ -1223,6 +1230,8 @@ impl ObjectPropertyKey<'_> {
 pub enum ObjectPropertyType {
     Property,
     Method,
+    Getter,
+    Setter,
 }
 
 impl std::fmt::Display for ObjectPropertyType {
@@ -1230,6 +1239,8 @@ impl std::fmt::Display for ObjectPropertyType {
         match self {
             ObjectPropertyType::Property => write!(f, "property"),
             ObjectPropertyType::Method => write!(f, "method"),
+            ObjectPropertyType::Getter => write!(f, "getter"),
+            ObjectPropertyType::Setter => write!(f, "setter"),
         }
     }
 }
@@ -1313,7 +1324,7 @@ pub enum VariableBinding<'a> {
     ImportDefault { name: Ident<'a>, module: Str<'a> },
     ImportSpecifier { name: Ident<'a>, module: Str<'a>, imported: Ident<'a> },
     ImportNamespace { name: Ident<'a>, module: Str<'a> },
-    ModuleLocal { name: Ident<'a> },
+    ModuleLocal { name: Ident<'a>, symbol_id: crate::scope::SymbolId },
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1321,7 +1332,8 @@ pub enum NonLocalBinding<'a> {
     ImportDefault { name: Ident<'a>, module: Str<'a> },
     ImportSpecifier { name: Ident<'a>, module: Str<'a>, imported: Ident<'a> },
     ImportNamespace { name: Ident<'a>, module: Str<'a> },
-    ModuleLocal { name: Ident<'a> },
+    /// The symbol is not upstream's.
+    ModuleLocal { name: Ident<'a>, symbol_id: crate::scope::SymbolId },
     Global { name: Ident<'a> },
 }
 
@@ -2135,6 +2147,10 @@ impl<'a> CloneIn<'a> for InstructionValue<'a> {
                     span: *span,
                 }
             }
+            InstructionValue::Opaque { operands, span } => InstructionValue::Opaque {
+                operands: operands.clone_in_impl(sem, alloc),
+                span: *span,
+            },
             InstructionValue::Destructure { lvalue, value, span } => {
                 InstructionValue::Destructure {
                     lvalue: lvalue.clone_in_impl(sem, alloc),
@@ -2257,6 +2273,7 @@ impl<'a> CloneIn<'a> for InstructionValue<'a> {
             | InstructionValue::TemplateLiteral { quasis, subexprs, .. } => {
                 quasis.clone_in_size(sem) + subexprs.clone_in_size(sem)
             }
+            InstructionValue::Opaque { operands, .. } => operands.clone_in_size(sem),
             InstructionValue::StartMemoize { deps, .. } => deps.clone_in_size(sem),
             InstructionValue::LoadLocal { .. }
             | InstructionValue::LoadContext { .. }

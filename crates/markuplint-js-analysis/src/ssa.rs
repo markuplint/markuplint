@@ -1,195 +1,208 @@
 use oxc_react_compiler::react_compiler_hir::{
-    BlockId, HirFunction, IdentifierId, InstructionValue, ParamPattern, SpreadPattern,
+    HirFunction, IdentifierId, Instruction, InstructionValue, Place,
     environment::Environment,
-    visitors::{each_instruction_lvalue, each_instruction_operand, each_terminal_operand},
+    visitors::{each_instruction_lvalue, each_instruction_operand, each_terminal_operand, each_terminal_successor},
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
-/// A place in the graph: the index of the block, and that of the instruction in it.
-type Position = (usize, usize);
+use crate::graph::{Graph, Position, place_of};
 
-/// Says what breaks the SSA form of `hir`, if anything does: each value has one definition, and each use comes after it on
-/// every path. The upstream passes assert only the first half, for the results of instructions.
+/// Checks the graph of `outermost` and of the functions in it, and says what is wrong with it, if anything is:
 ///
-/// A variable that a closure captures and somebody writes keeps one identity for all its writes, so it is left out.
-pub fn find_ssa_fault(hir: &HirFunction<'_>, env: &Environment<'_>) -> Option<String> {
-    let blocks: Vec<_> = hir.body.blocks.values().collect();
-    let index_of: FxHashMap<BlockId, usize> = blocks
-        .iter()
-        .enumerate()
-        .map(|(index, block)| (block.id, index))
-        .collect();
-    let context = context_variables(hir);
-
-    let mut definitions: FxHashMap<IdentifierId, Position> = FxHashMap::default();
-    let mut twice = None;
-    let mut define = |id: IdentifierId, position: Position| {
-        if !context.contains(&id) && definitions.insert(id, position).is_some() {
-            twice.get_or_insert(id);
+/// - The blocks agree on which one leads to which, and each phi has a value for every block that leads to it.
+/// - In SSA form, each value has one definition, and each use comes after it on every path. For a function in another one,
+///   the path goes on from where that one makes it.
+///
+/// Two kinds of variables have no definition. One of `StoreContext` keeps its identity for all its writes
+/// ([`crate::captures`]). One that is used where it cannot have a value yet (`a; let a;`) keeps the identity that it had
+/// before SSA form.
+pub fn check_ssa(outermost: &HirFunction<'_>, env: &Environment<'_>) -> Result<(), String> {
+    let mut bodies = vec![Body {
+        hir: outermost,
+        graph: Graph::new(outermost),
+        made: None,
+    }];
+    let mut definitions = FxHashMap::default();
+    let mut index = 0;
+    while index < bodies.len() {
+        let Body { hir, graph, .. } = &bodies[index];
+        check_edges(hir)?;
+        let mut define =
+            |place: &Place, position: Position| match definitions.insert(place.identifier, (index, position)) {
+                Some(_) => Err(format!("value {} has two definitions", place.identifier.index())),
+                None => Ok(()),
+            };
+        // The name of a function expression is one of its values too, inside of it
+        for place in hir.self_binding.iter().chain(hir.params.iter().map(place_of)) {
+            define(place, (graph.index(hir.body.entry), 0))?;
         }
-    };
-    for param in &hir.params {
-        let (ParamPattern::Place(place) | ParamPattern::Spread(SpreadPattern { place, .. })) = param;
-        define(place.identifier, (0, 0));
-    }
-    // The name of a function expression, inside of it
-    if let Some(place) = &hir.self_binding {
-        define(place.identifier, (0, 0));
-    }
-    for (block_index, block) in blocks.iter().enumerate() {
-        for phi in &block.phis {
-            define(phi.place.identifier, (block_index, 0));
-        }
-        for (index, id) in block.instructions.iter().enumerate() {
-            for place in each_instruction_lvalue(&hir.instructions[id.index()]) {
-                define(place.identifier, (block_index, index + 1));
+        let mut made = vec![];
+        for block in hir.body.blocks.values() {
+            let block_index = graph.index(block.id);
+            for phi in &block.phis {
+                define(&phi.place, (block_index, 0))?;
+            }
+            for (at, id) in block.instructions.iter().enumerate() {
+                let position = (block_index, at + 1);
+                let instruction = &hir.instructions[id.index()];
+                for place in defined_by(instruction) {
+                    define(&place, position)?;
+                }
+                if let InstructionValue::FunctionExpression { lowered_func, .. }
+                | InstructionValue::ObjectMethod { lowered_func, .. } = &instruction.value
+                {
+                    made.push((lowered_func.func, position));
+                }
             }
         }
+        for (function, position) in made {
+            let hir = &env.functions[function];
+            bodies.push(Body {
+                hir,
+                graph: Graph::new(hir),
+                made: Some((index, position)),
+            });
+        }
+        index += 1;
     }
-    if let Some(id) = twice {
-        return Some(format!("value {} has two definitions", id.index()));
-    }
+    let values = Values {
+        env,
+        bodies,
+        definitions,
+    };
+    (0..values.bodies.len()).try_for_each(|body| values.check_uses_in(body))
+}
 
-    let dominators = dominators(
-        &blocks
-            .iter()
-            .map(|block| {
-                block
-                    .preds
-                    .iter()
-                    .filter_map(|pred| index_of.get(pred).copied())
-                    .collect()
-            })
-            .collect::<Vec<_>>(),
+fn defined_by(instruction: &Instruction<'_>) -> impl Iterator<Item = Place> {
+    let has_context_variable = matches!(
+        instruction.value,
+        InstructionValue::DeclareContext { .. }
+            | InstructionValue::StoreContext { .. }
+            | InstructionValue::PrefixUpdateContext { .. }
+            | InstructionValue::PostfixUpdateContext { .. }
     );
-    let reaches = |id: IdentifierId, (block, index): Position| {
-        if context.contains(&id) {
-            return true;
+    // The result of the instruction comes first
+    each_instruction_lvalue(instruction)
+        .into_iter()
+        .take(if has_context_variable { 1 } else { usize::MAX })
+}
+
+fn check_edges(hir: &HirFunction<'_>) -> Result<(), String> {
+    let blocks = &hir.body.blocks;
+    let mut edges = FxHashSet::default();
+    for block in blocks.values() {
+        for next in each_terminal_successor(&block.terminal) {
+            edges.insert((block.id, next));
         }
-        let Some(&(from, at)) = definitions.get(&id) else {
-            return false;
-        };
-        if from == block {
-            at <= index
-        } else {
-            dominates(&dominators, from, block)
+    }
+    let mut known = 0;
+    for block in blocks.values() {
+        known += block.preds.len();
+        if let Some(pred) = block.preds.iter().find(|pred| !edges.contains(&(**pred, block.id))) {
+            return Err(format!("block {} does not lead to {}", pred.index(), block.id.index()));
         }
-    };
-    for (block_index, block) in blocks.iter().enumerate() {
         for phi in &block.phis {
-            for (pred, operand) in &phi.operands {
-                if !block.preds.contains(pred) {
-                    return Some(format!(
-                        "a phi of block {} has an operand for a block that does not lead to it",
-                        block.id.index()
-                    ));
-                }
-                if !reaches(operand.identifier, (index_of[pred], usize::MAX)) {
-                    return Some(format!("value {} does not reach a phi", operand.identifier.index()));
-                }
-            }
-        }
-        for (index, id) in block.instructions.iter().enumerate() {
-            for operand in each_instruction_operand(&hir.instructions[id.index()], env) {
-                if !reaches(operand.identifier, (block_index, index)) {
-                    return Some(format!(
-                        "value {} is used before its definition",
-                        operand.identifier.index()
-                    ));
-                }
-            }
-        }
-        for operand in each_terminal_operand(&block.terminal) {
-            if !reaches(operand.identifier, (block_index, usize::MAX)) {
-                return Some(format!(
-                    "value {} does not reach the end of a block",
-                    operand.identifier.index()
+            if phi.operands.len() != block.preds.len() || phi.operands.keys().any(|pred| !block.preds.contains(pred)) {
+                return Err(format!(
+                    "a phi of block {} does not have a value for each block that leads to it",
+                    block.id.index()
                 ));
             }
         }
     }
-    None
+    if known == edges.len() {
+        Ok(())
+    } else {
+        Err("a block does not know of one that leads to it".to_owned())
+    }
 }
 
-fn context_variables(hir: &HirFunction<'_>) -> FxHashSet<IdentifierId> {
-    let mut variables: FxHashSet<_> = hir.context.iter().map(|place| place.identifier).collect();
-    for block in hir.body.blocks.values() {
-        for id in &block.instructions {
-            match &hir.instructions[id.index()].value {
-                InstructionValue::DeclareContext { lvalue, .. } | InstructionValue::StoreContext { lvalue, .. } => {
-                    variables.insert(lvalue.place.identifier);
+/// The function that is checked, or one in it.
+struct Body<'h, 'a> {
+    hir: &'h HirFunction<'a>,
+    graph: Graph,
+    /// The function that makes it, by its index, and where.
+    made: Option<(usize, Position)>,
+}
+
+struct Values<'h, 'a> {
+    env: &'h Environment<'a>,
+    bodies: Vec<Body<'h, 'a>>,
+    /// The function in which each value is defined, by its index, and where.
+    definitions: FxHashMap<IdentifierId, (usize, Position)>,
+}
+
+impl Values<'_, '_> {
+    fn check_uses_in(&self, body: usize) -> Result<(), String> {
+        let Body { hir, graph, .. } = &self.bodies[body];
+        for block in hir.body.blocks.values() {
+            let index = graph.index(block.id);
+            for phi in &block.phis {
+                for (pred, operand) in &phi.operands {
+                    self.check_use(operand, body, (graph.index(*pred), usize::MAX))?;
                 }
-                InstructionValue::PrefixUpdateContext { lvalue, .. }
-                | InstructionValue::PostfixUpdateContext { lvalue, .. } => {
-                    variables.insert(lvalue.identifier);
+            }
+            for (at, id) in block.instructions.iter().enumerate() {
+                for operand in each_instruction_operand(&hir.instructions[id.index()], self.env) {
+                    self.check_use(&operand, body, (index, at + 1))?;
                 }
-                _ => {}
+            }
+            for operand in each_terminal_operand(&block.terminal) {
+                self.check_use(&operand, body, (index, usize::MAX))?;
             }
         }
+        Ok(())
     }
-    variables
-}
 
-/// The immediate dominator of each block, by the algorithm of Cooper, Harvey and Kennedy ("A Simple, Fast Dominance
-/// Algorithm"). The blocks are in reverse postorder, as the passes keep them; the first one is the entry.
-fn dominators(preds: &[Vec<usize>]) -> Vec<Option<usize>> {
-    let mut immediate = vec![None; preds.len()];
-    if let Some(entry) = immediate.first_mut() {
-        *entry = Some(0);
-    }
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for block in 1..preds.len() {
-            let new = preds[block]
-                .iter()
-                .copied()
-                .filter(|&pred| immediate[pred].is_some())
-                .reduce(|mut a, mut b| {
-                    while a != b {
-                        while a > b {
-                            a = immediate[a].expect("a block with a dominator has a chain of them up to the entry");
-                        }
-                        while b > a {
-                            b = immediate[b].expect("a block with a dominator has a chain of them up to the entry");
-                        }
-                    }
-                    a
-                });
-            if immediate[block] != new {
-                immediate[block] = new;
-                changed = true;
-            }
+    fn check_use(&self, place: &Place, mut body: usize, mut position: Position) -> Result<(), String> {
+        let id = place.identifier;
+        let Some(&(defined_in, definition)) = self.definitions.get(&id) else {
+            let identifier = &self.env.identifiers[id];
+            let is_variable = identifier.name.is_some() && identifier.declaration_id.index() == id.index();
+            return if is_variable {
+                Ok(())
+            } else {
+                Err(format!("value {} has no definition", id.index()))
+            };
+        };
+        while body != defined_in {
+            (body, position) = self.bodies[body]
+                .made
+                .ok_or_else(|| format!("value {} is one of another function", id.index()))?;
+        }
+        if self.bodies[body].graph.always_after(position, definition) {
+            Ok(())
+        } else {
+            Err(format!("value {} is used before its definition", id.index()))
         }
     }
-    immediate
-}
-
-fn dominates(immediate: &[Option<usize>], dominator: usize, mut block: usize) -> bool {
-    while block > dominator {
-        match immediate[block] {
-            Some(next) => block = next,
-            None => return false,
-        }
-    }
-    block == dominator
 }
 
 #[cfg(test)]
 mod tests {
-    use oxc_react_compiler::react_compiler_hir::{BlockId, HirFunction, Terminal};
+    use oxc_react_compiler::react_compiler_hir::{
+        BlockId, HirFunction, InstructionValue, Terminal, environment::Environment,
+    };
 
-    use super::{dominates, dominators, find_ssa_fault};
-    use crate::function::tests::with_graph;
+    use super::check_ssa;
+    use crate::analysis::tests::with_graph;
 
     const BRANCH: &str = "function A(p) { let x; if (p.a) { x = p.b; } else { x = p.c; } return x; }";
 
     /// The fault of a graph after `change`, without the number of the value or the block.
     fn fault(source: &str, change: impl FnOnce(&mut HirFunction<'_>)) -> Option<String> {
+        fault_with(source, |hir, _| change(hir))
+    }
+
+    fn fault_with(
+        source: &str,
+        change: impl for<'a> FnOnce(&mut HirFunction<'a>, &mut Environment<'a>),
+    ) -> Option<String> {
         with_graph(source, |hir, env| {
-            assert_eq!(find_ssa_fault(hir, env), None);
-            change(hir);
-            find_ssa_fault(hir, env).map(|fault| fault.replace(|c: char| c.is_ascii_digit(), ""))
+            assert_eq!(check_ssa(hir, env), Ok(()));
+            change(hir, env);
+            let fault = check_ssa(hir, env).err()?;
+            Some(fault.replace(|c: char| c.is_ascii_digit(), ""))
         })
     }
 
@@ -197,6 +210,20 @@ mod tests {
     fn branches(hir: &HirFunction<'_>) -> [BlockId; 2] {
         let phi = hir.body.blocks.values().find_map(|block| block.phis.first()).unwrap();
         phi.operands.keys().copied().collect::<Vec<_>>().try_into().unwrap()
+    }
+
+    #[test]
+    fn goes_by_the_edges_and_not_by_the_order_of_the_blocks() {
+        let fault = fault(
+            "function A(p) { if (p.a) { const x = p.b; if (x) return x; } }",
+            |hir| {
+                let blocks: Vec<_> = hir.body.blocks.drain(..).collect();
+                for (id, block) in blocks.into_iter().rev() {
+                    hir.body.blocks.insert(id, block);
+                }
+            },
+        );
+        assert_eq!(fault, None);
     }
 
     #[test]
@@ -218,7 +245,71 @@ mod tests {
     }
 
     #[test]
-    fn finds_a_phi_with_an_operand_for_a_block_that_does_not_lead_to_it() {
+    fn finds_a_value_that_an_unknown_one_is_made_of_before_its_definition() {
+        let fault = fault("function* A(p) { yield p.a; }", |hir| {
+            let opaque = hir
+                .instructions
+                .iter_mut()
+                .find_map(|instruction| match &mut instruction.value {
+                    InstructionValue::Opaque { operands, .. } => Some((instruction.lvalue, operands)),
+                    _ => None,
+                });
+            let (result, operands) = opaque.unwrap();
+            operands[0] = result;
+        });
+        assert_eq!(fault.as_deref(), Some("value  is used before its definition"));
+    }
+
+    #[test]
+    fn finds_a_fault_in_a_function_inside() {
+        let fault = fault_with("function A(p) { return () => p.a; }", |_, env| {
+            let inside = env.functions.iter_mut().next().unwrap();
+            inside.body.blocks.values_mut().next().unwrap().instructions.reverse();
+        });
+        assert_eq!(fault.as_deref(), Some("value  is used before its definition"));
+    }
+
+    #[test]
+    fn finds_a_value_without_a_definition() {
+        let fault = fault(BRANCH, |hir| {
+            hir.body.blocks.values_mut().next().unwrap().instructions.clear();
+        });
+        assert_eq!(fault.as_deref(), Some("value  has no definition"));
+    }
+
+    #[test]
+    fn finds_a_variable_with_its_name_but_without_a_definition() {
+        let fault = fault(BRANCH, |hir| {
+            let block = hir
+                .body
+                .blocks
+                .values_mut()
+                .find(|block| !block.phis.is_empty())
+                .unwrap();
+            block.phis.clear();
+        });
+        assert_eq!(fault.as_deref(), Some("value  has no definition"));
+    }
+
+    #[test]
+    fn finds_an_edge_that_only_one_of_its_blocks_knows() {
+        let after = |change: fn(&mut HirFunction<'_>, BlockId)| {
+            fault(BRANCH, |hir| {
+                let [left, _] = branches(hir);
+                change(hir, left);
+            })
+        };
+        let without = after(|hir, left| hir.body.blocks.get_mut(&left).unwrap().preds.clear());
+        assert_eq!(
+            without.as_deref(),
+            Some("a block does not know of one that leads to it")
+        );
+        let with_another = after(|hir, left| _ = hir.body.blocks.get_mut(&left).unwrap().preds.insert(left));
+        assert_eq!(with_another.as_deref(), Some("block  does not lead to "));
+    }
+
+    #[test]
+    fn finds_a_phi_without_a_value_for_a_block_that_leads_to_it() {
         let fault = fault(BRANCH, |hir| {
             let [left, _] = branches(hir);
             let block = hir
@@ -227,11 +318,13 @@ mod tests {
                 .values_mut()
                 .find(|block| !block.phis.is_empty())
                 .unwrap();
-            block.preds.shift_remove(&left);
+            let value = block.phis[0].operands.shift_remove(&left).unwrap();
+            // The number of values alone does not show it
+            block.phis[0].operands.insert(block.id, value);
         });
         assert_eq!(
             fault.as_deref(),
-            Some("a phi of block  has an operand for a block that does not lead to it")
+            Some("a phi of block  does not have a value for each block that leads to it")
         );
     }
 
@@ -249,7 +342,7 @@ mod tests {
             let value = operands[&left].identifier;
             operands.get_mut(&right).unwrap().identifier = value;
         });
-        assert_eq!(fault.as_deref(), Some("value  does not reach a phi"));
+        assert_eq!(fault.as_deref(), Some("value  is used before its definition"));
     }
 
     #[test]
@@ -268,17 +361,6 @@ mod tests {
             };
             value.identifier = of_a_branch;
         });
-        assert_eq!(fault.as_deref(), Some("value  does not reach the end of a block"));
-    }
-
-    #[test]
-    fn finds_the_dominators_of_a_branch_and_a_loop() {
-        // 0 → 1 → {2, 3} → 4 → 1, 4 → 5
-        let immediate = dominators(&[vec![], vec![0, 4], vec![1], vec![1], vec![2, 3], vec![4]]);
-
-        assert_eq!(immediate, [Some(0), Some(0), Some(1), Some(1), Some(1), Some(4)]);
-        assert!(dominates(&immediate, 1, 5));
-        assert!(!dominates(&immediate, 2, 4));
-        assert!(!dominates(&immediate, 3, 2));
+        assert_eq!(fault.as_deref(), Some("value  is used before its definition"));
     }
 }

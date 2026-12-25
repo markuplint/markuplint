@@ -1,80 +1,11 @@
-use std::fmt;
-
-use oxc_allocator::Allocator;
-use oxc_ast::AstKind;
-use oxc_diagnostics::OxcDiagnostic;
-use oxc_react_compiler::{
-    EnvironmentConfig, ErrorCategory,
-    react_compiler_hir::{
-        HirFunction, IdentifierId, InstructionKind, InstructionValue, JsxAttribute, JsxTag, ObjectPropertyKey,
-        ObjectPropertyOrSpread, ParamPattern, Pattern, PrimitiveValue, PropertyLiteral, ReactFunctionType, Terminal,
-        assert_consistent_identifiers, assert_terminal_preds_exist, assert_terminal_successors_exist,
-        environment::{CompiledEnvironmentTemplate, Environment, EnvironmentBuffers, OutputMode},
-    },
-    react_compiler_lowering::{FunctionNode, lower},
-    react_compiler_optimization::{
-        constant_propagation, merge_consecutive_blocks::merge_consecutive_blocks, prune_maybe_throws,
-    },
-    react_compiler_ssa::{eliminate_redundant_phi, enter_ssa},
-    scope::ScopeResolver,
+use oxc_react_compiler::react_compiler_hir::{
+    FunctionExpressionType, HirFunction, IdentifierId, InstructionKind, InstructionValue, JsxAttribute, JsxTag,
+    NonLocalBinding, ObjectPropertyKey, ObjectPropertyOrSpread, ParamPattern, Pattern, PrimitiveValue, PropertyLiteral,
+    Terminal, environment::Environment,
 };
-use oxc_semantic::Semantic;
-use oxc_span::{GetSpan, Span};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::{
-    origin::{Attribute, Element, Literal, Origin, Tag, Value},
-    ssa::find_ssa_fault,
-};
-
-/// Why a function has no result.
-#[derive(Debug)]
-pub enum Failure {
-    /// The passes do not handle something in it.
-    Unsupported(Vec<OxcDiagnostic>),
-    /// The passes made a graph that breaks its own rules: a fault in them, whatever the source is.
-    Broken(Vec<OxcDiagnostic>),
-}
-
-impl fmt::Display for Failure {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (kind, diagnostics) = match self {
-            Self::Unsupported(diagnostics) => ("unsupported", diagnostics),
-            Self::Broken(diagnostics) => ("broken", diagnostics),
-        };
-        for (index, diagnostic) in diagnostics.iter().enumerate() {
-            write!(
-                f,
-                "{}{diagnostic}",
-                if index == 0 {
-                    format!("{kind}: ")
-                } else {
-                    "; ".to_owned()
-                }
-            )?;
-        }
-        Ok(())
-    }
-}
-
-impl From<Vec<OxcDiagnostic>> for Failure {
-    fn from(diagnostics: Vec<OxcDiagnostic>) -> Self {
-        if diagnostics
-            .iter()
-            .any(|diagnostic| ErrorCategory::Invariant.matches(diagnostic))
-        {
-            Self::Broken(diagnostics)
-        } else {
-            Self::Unsupported(diagnostics)
-        }
-    }
-}
-
-impl From<OxcDiagnostic> for Failure {
-    fn from(diagnostic: OxcDiagnostic) -> Self {
-        vec![diagnostic].into()
-    }
-}
+use crate::origin::{Attribute, Element, Imported, Literal, Origin, Outside, Tag, Value};
 
 /// A function in SSA form: each value has one definition.
 pub struct Function<'a> {
@@ -83,14 +14,16 @@ pub struct Function<'a> {
     written: Written<'a>,
 }
 
-/// The objects that the function writes to, itself or in a function in it. When such a write happens is not followed, so
-/// nothing is said of what the object holds.
-#[derive(Default)]
+/// What the function writes to, itself or in a function in it. When such a write happens is not followed, so nothing is said
+/// of what is there.
 struct Written<'a> {
-    /// What [`Function::origins`] stops at for them.
-    values: FxHashSet<IdentifierId>,
-    /// The names of those that are properties. Each read of one is a value of its own, so they are told by the name alone,
-    /// whatever it is a property of.
+    /// The objects that a property is written of, by what [`Function::origins`] stops at for them.
+    objects: FxHashSet<IdentifierId>,
+    /// Those from outside of the function: each time that one is read, it is another value.
+    outside: FxHashSet<Outside<'a>>,
+    this: bool,
+    /// The names of the properties that are written, and of those that hold such an object: `b` and `a` for `p.a.b = 1`.
+    /// Each property with the name is unknown, whatever it is one of, as there can be another way to the same object.
     properties: FxHashSet<&'a str>,
 }
 
@@ -111,109 +44,23 @@ enum Definition<'a> {
         taken: Vec<&'a str>,
     },
     Undefined,
+    This,
+    /// The object of `super.name`. What is written to a property of it goes to `this`.
+    Super,
+    Outside(Outside<'a>),
 }
 
-/// Analyses each function of a module, the nested ones included, in the order of the source.
+/// Finds what defines each value, and what the function writes to. The functions inside are read too, as they can write to
+/// an object of this one: they use its values, and no two of their own are the same.
 ///
-/// `semantic` has to be built with its nodes (`SemanticBuilder::with_build_nodes`). `visit` gets the span of the function
-/// and what was found: a function does not outlive the call, because the memory of the graph is used again for the next.
-pub fn for_each_function(semantic: &Semantic<'_>, mut visit: impl FnMut(Span, Result<&Function<'_>, Failure>)) {
-    let scope = ScopeResolver::new(semantic);
-    let shared = Allocator::default();
-    let template = CompiledEnvironmentTemplate::for_file(EnvironmentConfig::default(), &shared, false);
-    let mut graph = Allocator::default();
-    for node in semantic.nodes().iter() {
-        let function = match node.kind() {
-            AstKind::Function(function) if function.body.is_some() => FunctionNode::Function(function),
-            AstKind::ArrowFunctionExpression(arrow) => FunctionNode::Arrow(arrow),
-            _ => continue,
-        };
-        match build(&function, &scope, &template, &graph) {
-            Ok(function) => visit(node.kind().span(), Ok(&function)),
-            Err(failure) => visit(node.kind().span(), Err(failure)),
-        }
-        graph.reset();
-    }
-}
-
-fn build<'a>(
-    function: &FunctionNode<'_, 'a>,
-    scope: &ScopeResolver<'_>,
-    template: &'a CompiledEnvironmentTemplate<'_>,
-    allocator: &'a Allocator,
-) -> Result<Function<'a>, Failure> {
-    if matches!(function, FunctionNode::Function(function) if function.generator) {
-        let reason = OxcDiagnostic::error("A call of a generator gives an iterator, and not what it returns");
-        return Err(Failure::Unsupported(vec![reason]));
-    }
-
-    let mut env = Environment::from_template_and_buffers(allocator, template, &mut EnvironmentBuffers::default());
-    env.fn_type = ReactFunctionType::Other;
-    // The mode in which upstream goes on after syntax that it cannot write back
-    env.output_mode = OutputMode::Lint;
-
-    let hir = graph(function, scope, &mut env)?;
-    if let Some(fault) = find_ssa_fault(&hir, &env) {
-        return Err(Failure::Broken(vec![OxcDiagnostic::error(fault)]));
-    }
-    let (definitions, objects) = definitions(&hir, &env);
-    let mut written = Written::default();
-    for id in sources(&definitions, objects) {
-        match definitions.get(&id) {
-            Some(Definition::Property { name, .. }) => written.properties.insert(name),
-            _ => written.values.insert(id),
-        };
-    }
-    Ok(Function {
-        hir,
-        definitions,
-        written,
-    })
-}
-
-/// Runs the passes on a function.
-fn graph<'a>(
-    function: &FunctionNode<'_, 'a>,
-    scope: &ScopeResolver<'_>,
-    env: &mut Environment<'a>,
-) -> Result<HirFunction<'a>, Failure> {
-    let mut hir = lower(function, scope, env)?;
-    if env.has_errors() {
-        return Err(env.take_errors().into_iter().collect::<Vec<_>>().into());
-    }
-    prune_maybe_throws(&mut hir, env)?;
-    merge_consecutive_blocks(&mut hir, &mut env.functions, env.allocator)?;
-    check(&hir, env)?;
-    enter_ssa(&mut hir, env)?;
-    eliminate_redundant_phi(&mut hir, env);
-    check(&hir, env)?;
-    constant_propagation(&mut hir, env)?;
-    check(&hir, env)?;
-    if env.has_errors() {
-        return Err(env.take_errors().into_iter().collect::<Vec<_>>().into());
-    }
-    Ok(hir)
-}
-
-/// Checks what the later passes and [`Function::origins`] rely on, so that a fault in the graph gives no result instead of
-/// a wrong one. That each value has one definition, which comes before its uses, is what `find_ssa_fault` checks.
-fn check(hir: &HirFunction<'_>, env: &Environment<'_>) -> Result<(), OxcDiagnostic> {
-    assert_consistent_identifiers(hir, &env.identifiers)?;
-    assert_terminal_successors_exist(hir)?;
-    assert_terminal_preds_exist(hir)
-}
-
-/// Finds what defines each value, and the objects that a property is set or deleted of. The functions inside are read
-/// too, as they can write to an object of this one: they use its values, and no two of their own are the same.
-///
-/// A value that is not in the result is one that [`Function::origins`] does not follow: a variable that a closure captures
-/// and somebody writes (`StoreContext`) has no single definition even in SSA form.
+/// A value without a definition is one that [`Function::origins`] does not follow.
 fn definitions<'a>(
     outer: &HirFunction<'a>,
     env: &Environment<'a>,
-) -> (FxHashMap<IdentifierId, Definition<'a>>, Vec<IdentifierId>) {
+) -> (FxHashMap<IdentifierId, Definition<'a>>, Written<'a>) {
     let mut definitions = FxHashMap::default();
     let mut objects = vec![];
+    let mut names = FxHashSet::default();
     for (index, param) in outer.params.iter().enumerate() {
         if let ParamPattern::Place(place) = param {
             definitions.insert(place.identifier, Definition::Param(index));
@@ -222,8 +69,11 @@ fn definitions<'a>(
     for (index, instruction) in outer.instructions.iter().enumerate() {
         definitions.insert(instruction.lvalue.identifier, Definition::Instruction(index));
     }
-    let mut pending = vec![outer];
-    while let Some(hir) = pending.pop() {
+    // The values of each variable without SSA form
+    let mut variables: FxHashMap<IdentifierId, Vec<IdentifierId>> = FxHashMap::default();
+    // The functions to read, with whether `this` is that of `outer` in them
+    let mut pending = vec![(outer, true)];
+    while let Some((hir, has_this)) = pending.pop() {
         for block in hir.body.blocks.values() {
             for phi in &block.phis {
                 let operands = phi.operands.values().map(|operand| operand.identifier).collect();
@@ -232,21 +82,39 @@ fn definitions<'a>(
             for id in &block.instructions {
                 let instruction = &hir.instructions[id.index()];
                 let result = instruction.lvalue.identifier;
+                if let Some((object, name)) = written_property(&instruction.value) {
+                    objects.push(object);
+                    names.extend(name);
+                }
                 match &instruction.value {
                     InstructionValue::LoadLocal { place: value, .. }
+                    | InstructionValue::LoadContext { place: value, .. }
                     | InstructionValue::TypeCastExpression { value, .. } => {
                         definitions.insert(result, Definition::Copy(value.identifier));
                     }
                     InstructionValue::StoreLocal { lvalue, value, .. } => {
-                        definitions.insert(result, Definition::Copy(value.identifier));
                         definitions.insert(lvalue.place.identifier, Definition::Copy(value.identifier));
                     }
                     InstructionValue::DeclareLocal { lvalue, .. } if lvalue.kind == InstructionKind::Let => {
                         definitions.insert(lvalue.place.identifier, Definition::Undefined);
                     }
+                    InstructionValue::StoreContext { lvalue, value, .. } => {
+                        variables
+                            .entry(lvalue.place.identifier)
+                            .or_default()
+                            .push(value.identifier);
+                    }
+                    InstructionValue::DeclareContext { lvalue, .. } => {
+                        definitions.insert(result, Definition::Undefined);
+                        variables.entry(lvalue.place.identifier).or_default().push(result);
+                    }
+                    InstructionValue::PrefixUpdateContext { lvalue, .. }
+                    | InstructionValue::PostfixUpdateContext { lvalue, .. } => {
+                        variables.entry(lvalue.identifier).or_default().push(result);
+                    }
                     InstructionValue::Destructure { lvalue, value, .. } => {
                         if let Pattern::Object(pattern) = &lvalue.pattern {
-                            define_properties(&mut definitions, &pattern.properties, value.identifier);
+                            definitions.extend(rest(&pattern.properties, value.identifier));
                         }
                     }
                     InstructionValue::PropertyLoad {
@@ -258,20 +126,93 @@ fn definitions<'a>(
                         let name = name.as_str();
                         definitions.insert(result, Definition::Property { object, name });
                     }
-                    InstructionValue::PropertyStore { object, .. }
-                    | InstructionValue::PropertyDelete { object, .. }
-                    | InstructionValue::ComputedStore { object, .. }
-                    | InstructionValue::ComputedDelete { object, .. } => objects.push(object.identifier),
-                    InstructionValue::FunctionExpression { lowered_func, .. }
-                    | InstructionValue::ObjectMethod { lowered_func, .. } => {
-                        pending.push(&env.functions[lowered_func.func]);
+                    InstructionValue::LoadGlobal { binding, .. } => {
+                        definitions.insert(result, outside(binding));
+                    }
+                    InstructionValue::MetaProperty { meta, .. } if has_this => match meta.as_str() {
+                        "this" => _ = definitions.insert(result, Definition::This),
+                        "super" => _ = definitions.insert(result, Definition::Super),
+                        _ => {}
+                    },
+                    InstructionValue::FunctionExpression {
+                        lowered_func,
+                        expr_type,
+                        ..
+                    } => {
+                        let is_arrow = *expr_type == FunctionExpressionType::ArrowFunctionExpression;
+                        pending.push((&env.functions[lowered_func.func], has_this && is_arrow));
+                    }
+                    InstructionValue::ObjectMethod { lowered_func, .. } => {
+                        pending.push((&env.functions[lowered_func.func], false));
                     }
                     _ => {}
                 }
             }
         }
     }
-    (definitions, objects)
+    definitions.extend(
+        variables
+            .into_iter()
+            .map(|(variable, values)| (variable, Definition::Phi(values))),
+    );
+    let written = written(&definitions, objects, names);
+    (definitions, written)
+}
+
+/// The object that an instruction writes a property of or deletes one of, and the name of that when it is a known one.
+fn written_property<'a>(instruction: &InstructionValue<'a>) -> Option<(IdentifierId, Option<&'a str>)> {
+    match instruction {
+        InstructionValue::PropertyStore { object, property, .. }
+        | InstructionValue::PropertyDelete { object, property, .. } => {
+            let name = match property {
+                PropertyLiteral::String(name) => Some(name.as_str()),
+                PropertyLiteral::Number(_) => None,
+            };
+            Some((object.identifier, name))
+        }
+        InstructionValue::ComputedStore { object, .. } | InstructionValue::ComputedDelete { object, .. } => {
+            Some((object.identifier, None))
+        }
+        _ => None,
+    }
+}
+
+fn written<'a>(
+    definitions: &FxHashMap<IdentifierId, Definition<'a>>,
+    objects: Vec<IdentifierId>,
+    names: FxHashSet<&'a str>,
+) -> Written<'a> {
+    let mut written = Written {
+        objects: FxHashSet::default(),
+        outside: FxHashSet::default(),
+        this: false,
+        properties: names,
+    };
+    for id in sources(definitions, objects) {
+        match definitions.get(&id) {
+            Some(Definition::Property { name, .. }) => _ = written.properties.insert(name),
+            Some(Definition::Outside(outside)) => _ = written.outside.insert(*outside),
+            Some(Definition::This | Definition::Super) => written.this = true,
+            _ => _ = written.objects.insert(id),
+        }
+    }
+    written
+}
+
+fn outside<'a>(binding: &NonLocalBinding<'a>) -> Definition<'a> {
+    let (module, name) = match binding {
+        NonLocalBinding::ImportDefault { module, .. } => (module, Imported::Export("default")),
+        NonLocalBinding::ImportSpecifier { module, imported, .. } => (module, Imported::Export(imported.as_str())),
+        NonLocalBinding::ImportNamespace { module, .. } => (module, Imported::Module),
+        NonLocalBinding::ModuleLocal { symbol_id, .. } => return Definition::Outside(Outside::Variable(*symbol_id)),
+        // Nothing can write to this one
+        NonLocalBinding::Global { name } if name.as_str() == "undefined" => return Definition::Undefined,
+        NonLocalBinding::Global { name } => return Definition::Outside(Outside::Global(name.as_str())),
+    };
+    Definition::Outside(Outside::Import {
+        module: module.as_str(),
+        name,
+    })
 }
 
 /// Follows values back through copies and joined branches, to those that something else makes, in the order of the source
@@ -298,49 +239,43 @@ fn sources(
     sources
 }
 
-fn define_properties<'a>(
-    definitions: &mut FxHashMap<IdentifierId, Definition<'a>>,
-    properties: &[ObjectPropertyOrSpread<'a>],
-    object: IdentifierId,
-) {
-    // What `...rest` leaves out, as long as every key is known: the lowering refuses a computed one so far
-    let mut taken = Some(vec![]);
-    for property in properties {
-        match property {
+/// What defines the `...rest` of an object pattern. The lowering has a pattern for that alone: the items before the rest are
+/// there only to name what it is without.
+fn rest<'a>(items: &[ObjectPropertyOrSpread<'a>], object: IdentifierId) -> Option<(IdentifierId, Definition<'a>)> {
+    let mut taken = vec![];
+    for item in items {
+        match item {
             ObjectPropertyOrSpread::Property(property) => match property.key {
                 ObjectPropertyKey::String { name, .. } | ObjectPropertyKey::Identifier { name, .. } => {
-                    definitions.insert(
-                        property.place.identifier,
-                        Definition::Property {
-                            object,
-                            name: name.as_str(),
-                        },
-                    );
-                    if let Some(taken) = &mut taken {
-                        taken.push(name.as_str());
-                    }
+                    taken.push(name.as_str());
                 }
-                ObjectPropertyKey::Computed { .. } => taken = None,
+                ObjectPropertyKey::Computed { .. } => return None,
             },
             ObjectPropertyOrSpread::Spread(rest) => {
-                if let Some(taken) = &taken {
-                    definitions.insert(
-                        rest.place.identifier,
-                        Definition::Rest {
-                            object,
-                            taken: taken.clone(),
-                        },
-                    );
-                }
+                return Some((rest.place.identifier, Definition::Rest { object, taken }));
             }
         }
     }
+    None
 }
 
 impl<'a> Function<'a> {
-    /// What the function can return: the origins of the value of each `return`, and `undefined` when its end is reached.
-    /// For an `async` function, that is what a renderer gets that waits for it.
+    pub(crate) fn new(hir: HirFunction<'a>, env: &Environment<'a>) -> Self {
+        let (definitions, written) = definitions(&hir, env);
+        Self {
+            hir,
+            definitions,
+            written,
+        }
+    }
+
+    /// What a call of the function can give: the origins of the value of each `return`, and `undefined` when its end is
+    /// reached. For an `async` function, that is what its promise resolves to. There is none when the function always throws.
     pub fn returned(&self) -> Vec<Origin<'a>> {
+        if self.hir.generator {
+            // An iterator, and not what it returns
+            return vec![Origin::Unknown];
+        }
         self.trace(self.hir.body.blocks.values().filter_map(|block| match &block.terminal {
             Terminal::Return { value, .. } => Some(value.identifier),
             _ => None,
@@ -348,24 +283,25 @@ impl<'a> Function<'a> {
     }
 
     /// What can make `value`, in the order of the source as far as the graph keeps it, each origin once.
+    ///
+    /// In a loop, an element can have itself in it (`x = <a>{x}</a>`): what follows the parts has to stop at a value that it
+    /// is following already.
     pub fn origins(&self, value: Value) -> Vec<Origin<'a>> {
         self.trace([value.0])
     }
 
     fn trace(&self, from: impl IntoIterator<Item = IdentifierId>) -> Vec<Origin<'a>> {
-        let mut origins = vec![];
-        for id in sources(&self.definitions, from) {
-            let origin = self.origin(id);
-            if !origins.contains(&origin) {
-                origins.push(origin);
-            }
-        }
-        origins
+        let mut seen = FxHashSet::default();
+        sources(&self.definitions, from)
+            .into_iter()
+            .map(|id| self.origin(id))
+            .filter(|origin| seen.insert(origin.clone()))
+            .collect()
     }
 
     /// What makes a value that is neither a copy nor a choice of others.
     fn origin(&self, id: IdentifierId) -> Origin<'a> {
-        if self.written.values.contains(&id) {
+        if self.written.objects.contains(&id) {
             return Origin::Unknown;
         }
         match self.definitions.get(&id) {
@@ -382,6 +318,8 @@ impl<'a> Function<'a> {
                 taken: taken.clone(),
             },
             Some(Definition::Undefined) => Origin::Literal(Literal::Undefined),
+            Some(Definition::This) if !self.written.this => Origin::This,
+            Some(Definition::Outside(outside)) if !self.written.outside.contains(outside) => Origin::Outside(*outside),
             _ => Origin::Unknown,
         }
     }
@@ -401,9 +339,10 @@ impl<'a> Function<'a> {
             InstructionValue::JSXText { value, .. } => value
                 .as_str()
                 .map_or(Origin::Unknown, |text| Origin::Literal(Literal::String(text))),
-            InstructionValue::JsxFragment { children, .. } => {
-                Origin::Fragment(children.iter().map(|child| Value(child.identifier)).collect())
-            }
+            InstructionValue::JsxFragment { children, .. } => Origin::Fragment {
+                children: children.iter().map(|child| Value(child.identifier)).collect(),
+                span: instruction.span,
+            },
             InstructionValue::JsxExpression {
                 tag, props, children, ..
             } => Origin::Element(Element {
@@ -426,40 +365,5 @@ impl<'a> Function<'a> {
             }),
             _ => Origin::Unknown,
         }
-    }
-}
-
-#[cfg(test)]
-pub mod tests {
-    use oxc_parser::Source;
-    use oxc_semantic::SemanticBuilder;
-    use oxc_span::SourceType;
-
-    use super::*;
-
-    /// Gives `run` the graph of the first function of `source`, to be broken.
-    pub fn with_graph<R>(source: &str, run: impl FnOnce(&mut HirFunction<'_>, &Environment<'_>) -> R) -> R {
-        let allocator = Allocator::default();
-        let parsed = Source::from_str(source, SourceType::tsx(), &allocator).parse();
-        let semantic = SemanticBuilder::new()
-            .with_build_nodes(true)
-            .build(&parsed.program)
-            .semantic;
-        let function = semantic
-            .nodes()
-            .iter()
-            .find_map(|node| match node.kind() {
-                AstKind::Function(function) => Some(FunctionNode::Function(function)),
-                _ => None,
-            })
-            .expect("the source has a function");
-        let shared = Allocator::default();
-        let template = CompiledEnvironmentTemplate::for_file(EnvironmentConfig::default(), &shared, false);
-        let memory = Allocator::default();
-        let mut env = Environment::from_template_and_buffers(&memory, &template, &mut EnvironmentBuffers::default());
-        env.fn_type = ReactFunctionType::Other;
-        env.output_mode = OutputMode::Lint;
-        let mut hir = graph(&function, &ScopeResolver::new(&semantic), &mut env).expect("the function is supported");
-        run(&mut hir, &env)
     }
 }
