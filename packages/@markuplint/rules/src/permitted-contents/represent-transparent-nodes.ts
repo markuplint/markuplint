@@ -46,12 +46,16 @@ export function withoutTransparentMode<R>(evaluate: () => R): R {
 		return evaluate();
 	} finally {
 		clearTransparentMode();
-		for (const node of tracked) {
-			transparentMode.set(node, true);
-		}
-		for (const node of looked) {
-			lookedThrough.add(node);
-		}
+		track(tracked, looked);
+	}
+}
+
+function track(tracked: readonly ChildNode[], looked: readonly ChildNode[]): void {
+	for (const node of tracked) {
+		transparentMode.set(node, true);
+	}
+	for (const node of looked) {
+		lookedThrough.add(node);
 	}
 }
 
@@ -64,6 +68,105 @@ type TransparentNode = {
 	nodes: ChildNode[];
 	errors: Result[];
 };
+
+/**
+ * What {@link getParentErrors} has found for an element, with what decides it besides the element. The tag rules are not
+ * among that: `cachedSpecs` of `content-model.ts` gives one `specs` for each content of the rules. Nor is
+ * `ignoreHasMutableChildren`, which is not read here.
+ */
+type ParentErrors = {
+	readonly mode: Mode;
+	readonly specs: Specs;
+	readonly evaluateConditionalChildNodes: boolean;
+	readonly errors: readonly Result[];
+	/** The nodes that {@link transparentMode} had once the errors were found */
+	readonly tracked: readonly ChildNode[];
+	/** The elements that {@link lookedThrough} had then */
+	readonly looked: readonly ChildNode[];
+};
+
+/**
+ * What is wrong in the elements of a document, for {@link withTransparentCache}. It is for one run of the rule only: the
+ * rules are run twice on a document that has an undecided selector in its configuration, each time with other settings
+ * of its nodes.
+ */
+export type TransparentCache = WeakMap<Element, ParentErrors[]>;
+
+let currentCache: TransparentCache | null = null;
+
+/**
+ * Keeps what is wrong in a parent while `evaluate` runs, and takes it from what was kept before in the same cache.
+ *
+ * Each element takes over the errors of its parent, and so on up to the root. Without the cache they are found again for
+ * every element, and the condition of `a`, `audio`, `canvas` and `video` looks at all descendants (`:has()`), so the time
+ * grows with the cube of the depth.
+ *
+ * `evaluate` is not async: the cache is that of one document, and the evaluation of another one may come between.
+ *
+ * @template R - What `evaluate` returns
+ * @param cache - The cache of the document in this run of the rule
+ * @param evaluate - What evaluates an element of the document
+ * @returns What `evaluate` returns
+ */
+export function withTransparentCache<R>(cache: TransparentCache, evaluate: () => R): R {
+	const previous = currentCache;
+	currentCache = cache;
+	try {
+		return evaluate();
+	} finally {
+		currentCache = previous;
+	}
+}
+
+/**
+ * The errors of the transparent elements from the root to `parentElement`, and of those that they are looked through to.
+ *
+ * They do not depend on which child asks, but on the nodes that are tracked already ({@link transparentMode} and
+ * {@link lookedThrough}), so only what is found while there are none is kept. To find them also tracks nodes, which has
+ * to be done when they are taken from the cache too. Otherwise the elements are looked through again for the child: the
+ * errors of its ancestors are added once more on each level, and are given again where the children are evaluated for
+ * another content model that the element may have (`contentModel`), which takes them for what both models disallow.
+ */
+function getParentErrors(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parentElement: Element,
+	rules: readonly TagRule[],
+	specs: Specs,
+	options: Options,
+	mode: Mode,
+): readonly Result[] {
+	const find = () =>
+		representTransparentNodes([parentElement], rules, specs, options, mode).flatMap(({ errors }) => errors);
+	const { evaluateConditionalChildNodes } = options;
+
+	if (!currentCache || transparentMode.size > 0 || lookedThrough.size > 0) {
+		return find();
+	}
+
+	const entries = currentCache.get(parentElement) ?? [];
+	const known = entries.find(
+		entry =>
+			entry.mode === mode &&
+			entry.specs === specs &&
+			entry.evaluateConditionalChildNodes === evaluateConditionalChildNodes,
+	);
+	if (known) {
+		track(known.tracked, known.looked);
+		return known.errors;
+	}
+
+	const errors = find();
+	entries.push({
+		mode,
+		specs,
+		evaluateConditionalChildNodes,
+		errors,
+		tracked: [...transparentMode.keys()],
+		looked: [...lookedThrough],
+	});
+	currentCache.set(parentElement, entries);
+	return errors;
+}
 
 /**
  * Maximum number of patterns to generate before falling back to a
@@ -106,7 +209,8 @@ const MAX_PATTERNS = 1024;
  * 2. Filters out children that match non-transparent parts of the element's content model.
  * 3. Replaces the transparent element with its remaining (unmatched) children.
  * 4. Validates that each remaining child satisfies the transparent model's condition selector.
- * 5. Recursively resolves parent-level transparent nodes to propagate errors up the tree.
+ * 5. Recursively resolves parent-level transparent nodes to propagate errors up the tree, once for each parent
+ *    ({@link getParentErrors}).
  * 6. Builds patterns incrementally, capping cross-products to avoid exponential blowup.
  *
  * ### Algorithm — incremental pattern building
@@ -152,11 +256,7 @@ export function representTransparentNodes(
 	const [first] = childNodes;
 	const parentElement = (mode === 'pretended' ? first?.treeParentElement : null) ?? first?.parentElement;
 	// Only what is wrong in the parent is taken from it, and that is wrong in every pattern of the children
-	const parentErrors = new Set(
-		parentElement
-			? representTransparentNodes([parentElement], rules, specs, options, mode).flatMap(({ errors }) => errors)
-			: [],
-	);
+	const parentErrors = new Set(parentElement ? getParentErrors(parentElement, rules, specs, options, mode) : []);
 
 	let patterns: (ChildNode | Result)[][] = [[]];
 
