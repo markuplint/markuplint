@@ -9,6 +9,7 @@ import {
 	getChildNodes,
 	isSvgDescriptiveElement,
 	resolveLabel,
+	visitedInside,
 } from './helpers.js';
 import { flattenText, makeResult } from './result.js';
 
@@ -78,6 +79,7 @@ function collectLabelText(
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): string {
+	const inside = visitedInside(label, visited);
 	const parts: string[] = [];
 	for (const child of getChildNodes(label, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
@@ -88,23 +90,16 @@ function collectLabelText(
 				continue;
 			}
 			if (resolver.isEmbeddedControl(childEl)) {
-				parts.push(embeddedControlText(childEl, resolver, visited, computeFn, inLabelledbyTraversal));
+				parts.push(embeddedControlText(childEl, resolver, inside, computeFn, inLabelledbyTraversal));
 				continue;
 			}
-			const result = computeFn(childEl, resolver, inLabelledbyTraversal, visited);
+			const result = computeFn(childEl, resolver, inLabelledbyTraversal, inside);
 			// The same order as `resolveNameFromContent`: the name, then the content, then the tooltip
 			parts.push(
 				descendantText(childEl, result, () =>
 					resolver.isHidden(childEl)
 						? ''
-						: collectLabelText(
-								childEl,
-								labeledElement,
-								resolver,
-								visited,
-								computeFn,
-								inLabelledbyTraversal,
-							),
+						: collectLabelText(childEl, labeledElement, resolver, inside, computeFn, inLabelledbyTraversal),
 				),
 			);
 		}

@@ -52,6 +52,47 @@ test('A tooltip of a descendant of a label gives way to its content', () => {
 	expect(getAccname(el.children[1]!, specs, version)).toBe('c d');
 });
 
+/**
+ * @see https://w3c.github.io/html-aam/#img-element-accessible-name-computation
+ */
+test.each([
+	['<figure><img src="a"><figcaption>cap</figcaption></figure>', 'cap'],
+	['<figure>\n  <img src="a">\n  <!-- c -->\n  <figcaption><em>a</em> b</figcaption>\n</figure>', 'a b'],
+	['<figure><figcaption>cap</figcaption><img src="a"></figure>', 'cap'],
+	// The attributes that are written come first, an empty `title` included
+	['<figure><img src="a" alt=""><figcaption>cap</figcaption></figure>', ''],
+	['<figure><img src="a" alt="b"><figcaption>cap</figcaption></figure>', 'b'],
+	['<figure><img src="a" title=""><figcaption>cap</figcaption></figure>', ''],
+	['<figure><img src="a" role="none"><figcaption>cap</figcaption></figure>', ''],
+	// Other flow content descendants of the figure
+	['<figure><img src="a"><img src="b" alt="b"><figcaption>cap</figcaption></figure>', ''],
+	['<figure><img src="a">text<figcaption>cap</figcaption></figure>', ''],
+	['<figure><a href="#"><img src="a"></a><figcaption>cap</figcaption></figure>', ''],
+	['<figure><picture><img src="a"></picture><figcaption>cap</figcaption></figure>', ''],
+	['<div><img src="a"><figcaption>cap</figcaption></div>', ''],
+	['<figure><img src="a"></figure>', ''],
+])('An image that only its `figcaption` describes: %s', (html, name) => {
+	const root = c(html);
+	const img = root.querySelector('img')!;
+	expect(getAccname(img, specs, version)).toBe(name);
+});
+
+test('The `figcaption` is read once by a name that the `figure` is part of', () => {
+	const figure = '<figure><img src="a"><figcaption>cap</figcaption></figure>';
+	expect(getAccname(c(`<a href="#">${figure}</a>`), specs, version)).toBe('cap');
+	const referring = c(
+		`<div><button aria-labelledby="f"></button><figure id="f"><img src="a"><figcaption>cap</figcaption></figure></div>`,
+	);
+	expect(getAccname(referring.children[0]!, specs, version)).toBe('cap');
+});
+
+test('An image that `aria-labelledby` refers to is named by its `figcaption`', () => {
+	const el = c(
+		'<div><button aria-labelledby="i"></button><figure><img id="i" src="a"><figcaption>cap</figcaption></figure></div>',
+	);
+	expect(getAccname(el.children[0]!, specs, version)).toBe('cap');
+});
+
 test('Host language label of an element exposed as presentational', () => {
 	expect(getAccname(c('<img src="s.svg" alt="Save" role="none">'), specs, version)).toBe('');
 	expect(getAccname(c('<button><img src="s.svg" alt="Save" role="none">Click</button>'), specs, version)).toBe(

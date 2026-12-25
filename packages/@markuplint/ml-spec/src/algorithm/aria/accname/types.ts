@@ -165,6 +165,7 @@ export type AccnameSource =
 	| 'value'
 	| 'legend'
 	| 'caption'
+	| 'figcaption'
 	| 'svg-title'
 	| 'default';
 

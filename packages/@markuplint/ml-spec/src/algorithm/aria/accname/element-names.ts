@@ -10,6 +10,8 @@ import {
 	DEFAULT_RESET_LABEL,
 	DEFAULT_SUBMIT_LABEL,
 } from '../../../const/index.js';
+import { getAccessibilityParentElement } from '../../dom/tree-boundary.js';
+import { findNamingFigcaption } from './figcaption.js';
 import {
 	findChildrenByLocalName,
 	getInputType,
@@ -70,7 +72,7 @@ export function getElementSpecificName(
 			return handleTable(el, resolver, visited, computeFn, inLabelledbyTraversal);
 		}
 		case 'img': {
-			return handleImg(el);
+			return handleImg(el, resolver, visited, computeFn, inLabelledbyTraversal);
 		}
 		case 'area': {
 			return handleArea(el);
@@ -349,11 +351,18 @@ function handleTable(
 
 /**
  * HTML-AAM §3.5.56 (img).
- * Name sources: alt → title (only when alt is not specified).
+ * Name sources: alt → title (only when alt is not specified) → `figcaption` (only when neither is specified,
+ * {@link findNamingFigcaption}).
  * When alt="" (empty), returns empty name with null source (decorative image).
  * @see https://www.w3.org/TR/html-aam/#el-img
  */
-function handleImg(el: AccnameElement): AccnameResult | null {
+function handleImg(
+	el: AccnameElement,
+	resolver: AccnameResolver,
+	visited: AccnameVisited,
+	computeFn: AccnameComputeFn,
+	inLabelledbyTraversal: boolean,
+): AccnameResult | null {
 	if (el.hasAttribute('alt')) {
 		const alt = el.getAttribute('alt') ?? '';
 		return makeResult(alt, hasText(alt) ? 'alt' : null);
@@ -362,6 +371,16 @@ function handleImg(el: AccnameElement): AccnameResult | null {
 	const title = el.getAttribute('title');
 	if (title != null && hasText(title)) {
 		return makeResult(title, 'title');
+	}
+
+	const figcaption = findNamingFigcaption(el, resolver);
+	// A `figure` whose content is being read reads the `figcaption` by itself
+	const figure = getAccessibilityParentElement(el);
+	if (figcaption && figure && !visited.has(figure)) {
+		const content = resolveNameFromContent(figcaption, resolver, visited, computeFn, inLabelledbyTraversal);
+		if (hasText(content)) {
+			return makeResult(content, 'figcaption');
+		}
 	}
 
 	return null;

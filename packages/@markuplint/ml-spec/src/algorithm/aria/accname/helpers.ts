@@ -62,6 +62,7 @@ export function resolveNameFromContent(
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): string {
+	const inside = visitedInside(el, visited);
 	const parts: string[] = [];
 	for (const child of getChildNodes(el, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
@@ -73,12 +74,12 @@ export function resolveNameFromContent(
 			}
 			if (resolver.isEmbeddedControl(childEl)) {
 				// Step 2C: Embedded controls — use value directly, aria-label is ignored
-				parts.push(embeddedControlText(childEl, resolver, visited, computeFn, inLabelledbyTraversal));
+				parts.push(embeddedControlText(childEl, resolver, inside, computeFn, inLabelledbyTraversal));
 			} else {
-				const result = computeFn(childEl, resolver, inLabelledbyTraversal, visited);
+				const result = computeFn(childEl, resolver, inLabelledbyTraversal, inside);
 				parts.push(
 					descendantText(childEl, result, () =>
-						collectTextContent(childEl, resolver, visited, computeFn, inLabelledbyTraversal),
+						collectTextContent(childEl, resolver, inside, computeFn, inLabelledbyTraversal),
 					),
 				);
 			}
@@ -114,6 +115,18 @@ export function descendantText(el: AccnameElement, result: AccnameResult, readCo
 }
 
 /**
+ * The set that what `el` holds is read with. A `figure` whose content is read reads its `figcaption` there, so an
+ * image in it is not named by that `figcaption` as well: each node is consulted only once.
+ *
+ * > Each node in the subtree is consulted only once.
+ *
+ * @see https://w3c.github.io/accname/#comp_name_from_content
+ */
+export function visitedInside(el: AccnameElement, visited: AccnameVisited): AccnameVisited {
+	return el.localName === 'figure' && el.namespaceURI === XHTML_NAMESPACE ? new Set([...visited, el]) : visited;
+}
+
+/**
  * [Implementation-specific extension] Recursively collects text content
  * from an element and its descendants during name-from-content traversal.
  *
@@ -139,6 +152,7 @@ function collectTextContent(
 	if (resolver.isHidden(el)) {
 		return '';
 	}
+	const inside = visitedInside(el, visited);
 	const parts: string[] = [];
 	for (const child of getChildNodes(el, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
@@ -149,12 +163,12 @@ function collectTextContent(
 				continue;
 			}
 			if (resolver.isEmbeddedControl(childEl)) {
-				parts.push(embeddedControlText(childEl, resolver, visited, computeFn, inLabelledbyTraversal));
+				parts.push(embeddedControlText(childEl, resolver, inside, computeFn, inLabelledbyTraversal));
 			} else {
-				const result = computeFn(childEl, resolver, inLabelledbyTraversal, visited);
+				const result = computeFn(childEl, resolver, inLabelledbyTraversal, inside);
 				parts.push(
 					descendantText(childEl, result, () =>
-						collectTextContent(childEl, resolver, visited, computeFn, inLabelledbyTraversal),
+						collectTextContent(childEl, resolver, inside, computeFn, inLabelledbyTraversal),
 					),
 				);
 			}

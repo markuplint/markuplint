@@ -31,7 +31,7 @@ const EMPTY_RESULT: AccnameResult = { name: '', source: null };
  *    labelledby traversal (`inLabelledbyTraversal`) to prevent re-entry.
  * 4. **Step 2D — `aria-label`** — Use the `aria-label` attribute value.
  * 5. **Step 2E — Element-specific name** — Dispatch to HTML-AAM §4.1
- *    element-specific rules (label association, alt, value, legend, caption, SVG title),
+ *    element-specific rules (label association, alt, value, legend, caption, figcaption, SVG title),
  *    skipped for an element the resolver reports as exposed as presentational
  *    (`isExposedAsPresentational`).
  * 6. **Step 2F — Name from content** — If the element's role allows
@@ -71,7 +71,7 @@ export function computeReferencedTextAlternative(el: AccnameElement, resolver: A
  *
  * Tells what an explicit `none` or `presentation` role drops from the name:
  * every source the HTML-AAM rules of Step 2E give (`label`, `alt`, `value`,
- * `placeholder`, `aria-placeholder`, `legend`, `caption`, `svg-title`, and the `default` label of a
+ * `placeholder`, `aria-placeholder`, `legend`, `caption`, `figcaption`, `svg-title`, and the `default` label of a
  * submit, reset or image button or of `install`). The sources that Step 2E shares with other
  * steps (`content`, the `title` attribute) are not dropped by the role, and give
  * `null`.
