@@ -12,11 +12,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use markuplint_js_analysis::{Failure, Origin, for_each_function};
+use markuplint_js_analysis::{Analysis, Failure, Origin, stack_for};
 use oxc_allocator::Allocator;
 use oxc_parser::Source;
 use oxc_semantic::SemanticBuilder;
-use oxc_span::SourceType;
+use oxc_span::{GetSpan, SourceType};
 
 #[derive(Default)]
 struct Total {
@@ -36,16 +36,8 @@ struct Total {
 
 fn main() {
     let root = env::args().nth(1).expect("a directory");
-    let total = thread::Builder::new()
-        .stack_size(16 * 1024 * 1024)
-        .spawn(move || {
-            let mut total = Total::default();
-            visit(Path::new(&root), &mut total);
-            total
-        })
-        .unwrap()
-        .join()
-        .unwrap();
+    let mut total = Total::default();
+    visit(Path::new(&root), &mut total);
 
     println!(
         "files {} ({} KB), not parsed {}",
@@ -97,12 +89,21 @@ fn visit(path: &Path, total: &mut Total) {
     };
     // A project may have JSX in its `.js` files, and `from_path` reads them without it
     let source_type = source_type.with_jsx(source_type.is_jsx() || source_type.is_javascript());
+    thread::scope(|scope| {
+        thread::Builder::new()
+            .stack_size(stack_for(source.len()))
+            .spawn_scoped(scope, || measure(path, source_type, &source, total))
+            .unwrap();
+    });
+}
+
+fn measure(path: &Path, source_type: SourceType, source: &str, total: &mut Total) {
     total.files += 1;
     total.bytes += source.len();
     let allocator = Allocator::default();
 
     let start = Instant::now();
-    let parsed = Source::from_str(&source, source_type, &allocator).parse();
+    let parsed = Source::from_str(source, source_type, &allocator).parse();
     total.parse += start.elapsed();
     if !parsed.diagnostics.is_empty() {
         total.not_parsed += 1;
@@ -117,26 +118,31 @@ fn visit(path: &Path, total: &mut Total) {
     total.semantic += start.elapsed();
 
     let start = Instant::now();
-    for_each_function(&semantic, |span, function| {
-        total.functions += 1;
-        match function {
-            Ok(function) => {
+    let analysis = Analysis::new(&semantic);
+    let mut memory = Allocator::default();
+    for node in semantic.nodes().iter() {
+        match analysis.function(node.id(), &memory) {
+            None => continue,
+            Some(Ok(function)) => {
                 let returned = function.returned();
                 if returned
                     .iter()
-                    .any(|origin| matches!(origin, Origin::Element(_) | Origin::Fragment(_)))
+                    .any(|origin| matches!(origin, Origin::Element(_) | Origin::Fragment { .. }))
                 {
                     total.markup += 1;
                     total.markup_known += usize::from(!returned.contains(&Origin::Unknown));
                 }
             }
-            Err(Failure::Unsupported(diagnostics)) => {
+            Some(Err(Failure::Unsupported(diagnostics))) => {
                 *total.unsupported.entry(diagnostics[0].to_string()).or_default() += 1;
             }
-            Err(failure) => total
-                .broken
-                .push(format!("{}:{}: {failure}", path.display(), span.start)),
+            Some(Err(failure)) => {
+                let start = node.kind().span().start;
+                total.broken.push(format!("{}:{start}: {failure}", path.display()));
+            }
         }
-    });
+        total.functions += 1;
+        memory.reset();
+    }
     total.analysis += start.elapsed();
 }

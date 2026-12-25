@@ -164,14 +164,14 @@ pub fn merge_consecutive_blocks<'a>(
         pred.instructions.extend(block_instr_ids);
         pred.terminal = block_terminal;
 
-        // Record merge and remove block
+        // Record merge. Not upstream's: the blocks are removed together below, as each removal moves those after it
         merged.merge(*block_id, pred_id);
-        func.body.blocks.shift_remove(block_id);
     }
 
     if merged.map.is_empty() {
         return Ok(());
     }
+    func.body.blocks.retain(|block_id, _| !merged.map.contains_key(block_id));
 
     // Update phi operands for merged blocks
     for block in func.body.blocks.values_mut() {
