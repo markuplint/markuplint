@@ -1011,7 +1011,7 @@ export interface MLParser {
  *
  * @see https://html.spec.whatwg.org/multipage/parsing.html#named-character-reference-state
  * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/tokenizer.ts#Tokenizer
- * @see https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/typescript-estree/src/node-utils.ts#unescapeStringLiteralText
+ * @see https://react.github.io/jsx/#sec-HTMLCharacterReference
  * @see https://github.com/syntax-tree/mdast-util-mdx-jsx/blob/main/lib/index.js#exitMdxJsxTagAttributeValueLiteral
  */
 export type AttrValueDecoding = 'html' | 'jsx' | 'mdx' | 'none';
