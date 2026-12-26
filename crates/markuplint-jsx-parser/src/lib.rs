@@ -11,6 +11,7 @@ mod braces;
 pub mod mlast;
 mod parse;
 mod reader;
+mod svg;
 mod syntax_error;
 mod text;
 mod tree;
