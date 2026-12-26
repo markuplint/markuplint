@@ -3161,10 +3161,22 @@ describe('what the markup does not tell to be hidden is not taken as hidden', ()
 		['Svelte', '<b style="visibility:hidden;{a}">y</b>', svelte],
 		['Svelte', '<b hidden style="display:{a}">y</b>', svelte],
 		['Svelte', '<b hidden style:display="block">y</b>', svelte],
+		['Svelte', '<b style="visibility:hidden"><i style:visibility={a}>y</i></b>', svelte],
 		['HTML', '<b hidden style="display:var(--a)">y</b>', {}],
 	])('[require-accessible-name-214] %s: %s', async (_, text, config) => {
 		const code = `<div><button aria-labelledby="t"></button><div id="t">${text}</div></div>`;
 		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		['<div style="display:none; color:{c}"><button></button></div>'],
+		['<div style="visibility:hidden; color:{c}"><button></button></div>'],
+		['<div style="content-visibility:hidden; color:{c}"><button></button></div>'],
+		['<div hidden style:display="none"><button></button></div>'],
+		['<div style:display="none"><button></button></div>'],
+		['<div style:display|important="none"><button></button></div>'],
+	])('[require-accessible-name-220] Svelte, where the hiding part is no code: %s', async code => {
+		expect((await mlRuleTest(rule, code, svelte)).violations).toStrictEqual([]);
 	});
 
 	test.each([
@@ -3211,6 +3223,7 @@ describe('a content that is not known may name an element only where it is rende
 		'<button><b hidden style="display:inline"><Txt/></b></button>',
 		'<label><dialog><Txt/> <input/></dialog></label>',
 		'<><p id="t" hidden><b hidden><Txt/></b></p><button aria-labelledby="t"></button></>',
+		'<><p id="t" style="visibility:hidden"><i style="visibility:visible"></i><b hidden><Txt/></b></p><button aria-labelledby="t"></button></>',
 	])('[require-accessible-name-217] %s', async code => {
 		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
 	});
