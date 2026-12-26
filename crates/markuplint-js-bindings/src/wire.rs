@@ -206,7 +206,7 @@ mod tests {
     use super::*;
 
     /// `packages/@markuplint/jsx-parser/src/nodes.spec.ts` has the same source and the same numbers, and says what the nodes
-    /// of them are: a change here is one there.
+    /// of them are. `scripts/js-native/smoke.mjs`, which only CI runs, has them too. A change here is one in both.
     #[test]
     #[rustfmt::skip]
     fn the_numbers_of_each_kind_of_node() {
