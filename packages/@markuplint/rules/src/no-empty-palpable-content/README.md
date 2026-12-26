@@ -11,7 +11,7 @@ Warn if there is an empty palpable content element.
 
 Cite: [HTML Living Standard 3.2.5.2.8 Palpable content](<https://html.spec.whatwg.org/multipage/dom.html#palpable-content:~:text=Palpable%20content%20makes%20an%20element%20non%2Dempty%20by%20providing%20either%20some%20descendant%20non%2Dempty%20text%2C%20or%20else%20something%20users%20can%20hear%20(audio%20elements)%20or%20view%20(video%2C%20img%2C%20or%20canvas%20elements)%20or%20otherwise%20interact%20with%20(for%20example%2C%20interactive%20form%20controls).>)
 
-What a component renders inside an element counts as its content. An element that contains an expression is not reported, because what the expression renders is unknown at lint time. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
+What a component renders inside an element counts as its content. An element that contains an expression is not reported when what the expression renders is unknown. An expression that is known to render nothing (`{null}`, `{""}`, `{a ? null : ""}`) is not content, and neither is a comment. An element whose content an attribute gives (`v-html`, `v-text`, `set:html`) is not reported either. When the content is in the branches of a condition, the element is reported only if every branch is empty: `<p>{#if a}{:else} {/if}</p>`. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
 
 :::info
 

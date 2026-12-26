@@ -6,11 +6,13 @@ import type { WritableDeep } from 'type-fest';
 import {
 	areRenderedTogether,
 	endsInAnotherFlatBranch,
+	getComputedRole,
 	getDOMValue,
 	hasUnknownContent,
 	isConditionalBlock,
 	mayBeAbsentWith,
 	mayBeRenderedTogether,
+	readValuesOfExpression,
 } from '@markuplint/ml-core';
 import {
 	hasClosedText,
@@ -19,7 +21,7 @@ import {
 	isRoleUnknown as isRoleUnknownBySpecs,
 	labelledbyMayReferToUnknownId,
 } from '@markuplint/ml-spec';
-import { asciiLowerCase, regexParser, trimAsciiWhitespace } from '@markuplint/shared';
+import { asciiLowerCase, regexParser, splitOnAsciiWhitespace, trimAsciiWhitespace } from '@markuplint/shared';
 
 import {
 	areRenderedByOneComponent,
@@ -27,6 +29,7 @@ import {
 	getUnmovedChildrenOfEveryBranch,
 	tellsRenderedChildren,
 } from './rendered-children.js';
+import { HTML_NAMESPACE } from './text-content-elements.js';
 
 export { areRenderedTogether, getDOMValue };
 export { mayMatchContextRole } from '@markuplint/ml-spec';
@@ -369,21 +372,15 @@ export function attrMatches<T extends RuleConfigValue, O extends PlainData>(
 	node: Element<T, O>,
 	condition: Attribute['condition'],
 ) {
-	if (condition == null) {
-		return true;
-	}
-
-	// Multiple condition selectors are OR-ed: joined with ',' as a selector list, any match enables the attribute.
-	const condSelector = typeof condition === 'string' ? condition : condition.join(',');
-
-	return node.renderedMatchState(condSelector) === 'matched';
+	return attrMatchState(node, condition) === 'matched';
 }
 
 /**
  * Whether an attribute is in force on the element, as {@link attrMatches} asks, and whether the markup does not
  * decide it: a condition on a value that is known only when it is rendered, or on an attribute that a spread attribute
- * may set (`MLElement#renderedMatchState`). Such a condition must not be used to report a violation, nor to take the
- * attribute for one that does not apply.
+ * may set (`MLElement#renderedMatchState`), or on what an element at the top of a file that is a part of a page is in
+ * (`ol > li` for the `li` of `const Item = () => <li value={2} />`). Such a condition must not be used to report a
+ * violation, nor to take the attribute for one that does not apply.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -399,7 +396,10 @@ export function attrMatchState<T extends RuleConfigValue, O extends PlainData>(
 	if (condition == null) {
 		return 'matched';
 	}
-	return node.renderedMatchState(typeof condition === 'string' ? condition : condition.join(','));
+	// Multiple condition selectors are OR-ed: joined with ',' as a selector list, any match enables the attribute.
+	return node.renderedMatchState(typeof condition === 'string' ? condition : condition.join(','), {
+		isTopUnknown: true,
+	});
 }
 
 /**
@@ -807,29 +807,32 @@ export function mayRenderUnknownChildren<T extends RuleConfigValue, O extends Pl
 	node: ChildNode<T, O>,
 	components = true,
 ): boolean {
+	return mayRenderUnknown(node, components, mayRenderUnknownChildren);
+}
+
+/** @param ask - What is asked of the nodes that are read in the place of the node */
+function mayRenderUnknown<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode<T, O>,
+	components: boolean,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	ask: (node: ChildNode<T, O>, components: boolean) => boolean,
+): boolean {
+	const askChildren = () => [...node.getPureChildNodes()].some(child => ask(child, components));
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-		return node.isUnread
-			? !isBlankCode(node.raw)
-			: !isConditionalBlock(node) && someChildMayRenderUnknown(node, components);
+		return node.isUnread ? !isBlankCode(node.raw) : !isConditionalBlock(node) && askChildren();
 	}
 	if (!node.is(node.ELEMENT_NODE)) {
 		return false;
 	}
-	if (node.localName === 'slot' || isSlotTemplateOfOtherSlot(node) || (components && node.isUnresolvedComponent())) {
+	if (
+		node.localName === 'slot' ||
+		isSlotTemplateOfOtherSlot(node) ||
+		(components && !node.isFragment && node.isUnresolvedComponent())
+	) {
 		return true;
 	}
-	return (
-		(node.isFragment || (node.isRenderedAway && node.blockBehavior?.type === 'each')) &&
-		someChildMayRenderUnknown(node, components)
-	);
-}
-
-function someChildMayRenderUnknown<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: ChildNode<T, O>,
-	components: boolean,
-): boolean {
-	return [...node.getPureChildNodes()].some(child => mayRenderUnknownChildren(child, components));
+	return (node.isFragment || (node.isRenderedAway && node.blockBehavior?.type === 'each')) && askChildren();
 }
 
 /**
@@ -841,18 +844,25 @@ function someChildMayRenderUnknown<T extends RuleConfigValue, O extends PlainDat
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param node - A child node of the element
+ * @param components - Whether a component whose output is not known counts
  * @returns `true` if an element may be there
  */
 export function mayRenderUnknownElement<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: ChildNode<T, O>,
+	components = true,
 ): boolean {
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.rendersUnknownElement !== undefined) {
-		return node.rendersUnknownElement;
+		// It is `false` when the code adds nothing to what is written in it, which may be a `slot`
+		return (
+			node.rendersUnknownElement ||
+			[...node.getPureChildNodes()].some(child => mayRenderUnknownElement(child, components))
+		);
 	}
-	const rendersKnownText =
-		node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && !!node.renderedText?.every(piece => piece !== null);
-	return !rendersKnownText && mayRenderUnknownChildren(node);
+	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.renderedText) {
+		return node.renderedText.includes(null);
+	}
+	return mayRenderUnknown(node, components, mayRenderUnknownElement);
 }
 
 /**
@@ -895,19 +905,167 @@ export function isSlotTemplateOfOtherSlot<T extends RuleConfigValue, O extends P
 	return el.isRenderedAway && el.slotTarget !== undefined && el.slotTarget !== 'default';
 }
 
+/**
+ * Whether an attribute gives the content of the element, in the place of what the markup writes in it, which is then not
+ * what the element has: a text (`v-text`, `x-text`, `set:text`: `MLAttr#isTextContent`), or markup that may have elements
+ * (`v-html`, `x-html`, `set:html`, `dangerouslySetInnerHTML`: `MLAttr#isInnerHTML`).
+ *
+ * One that is on a fragment in the element (`<Fragment set:html={a} />` of Astro) gives a part of the content, so it counts:
+ * the fragment is among no child nodes.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element
+ * @param what - What the caller asks for: any content, or `'element'` for one that may have elements
+ * @returns `true` if an attribute gives it
+ */
+export function contentIsGivenByAttr<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+	what: 'any' | 'element' = 'any',
+): boolean {
+	return contentIsReplacedByAttr(el, what) || someFragmentIn(el, fragment => contentIsGivenByAttr(fragment, what));
+}
+
+/**
+ * Whether an attribute of the element itself gives its content ({@link contentIsGivenByAttr}): what is written in the element
+ * is not rendered.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element
+ * @param what - What the caller asks for: any content, or `'element'` for one that may have elements
+ * @returns `true` if an attribute of the element gives it
+ */
+export function contentIsReplacedByAttr<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+	what: 'any' | 'element' = 'any',
+): boolean {
+	return el.attributes.some(
+		attr =>
+			!attr.isAbsent &&
+			(attr.isInnerHTML === true || (what === 'any' && attr.isTextContent === true)) &&
+			!givesNoContent(attr),
+	);
+}
+
+/** Whether an attribute that gives the content of its element is known to give none (`v-text="''"`) */
+function givesNoContent(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: Attr<any, any>,
+): boolean {
+	return (
+		(attr.isInnerHTML === true || attr.isTextContent === true) &&
+		GIVES_NOTHING.has(attr.value.replaceAll(/[\s{}]|__html:/g, ''))
+	);
+}
+
+/** The values that are known to be empty, without white space and what wraps them (`{ __html: '' }`) */
+const GIVES_NOTHING: ReadonlySet<string> = new Set(['', '""', "''", '``', 'null', 'undefined']);
+
+/** Whether one of the elements that are written in a node and that the output does not have, up to the elements it has */
+function someFragmentIn<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: Element<T, O> | Block<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	predicate: (fragment: Element<T, O>) => boolean,
+): boolean {
+	return [...node.getPureChildNodes()].some(child =>
+		child.is(child.ELEMENT_NODE)
+			? (child.isFragment || child.isRenderedAway) && predicate(child)
+			: child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && someFragmentIn(child, predicate),
+	);
+}
+
+/**
+ * Whether what gives the element its accessible name may be something that the markup does not tell: an attribute of it or
+ * of what is in it, its content, or those of what labels it.
+ *
+ * The content counts only where it may be the name ({@link contentMayGiveName}): what a `select` has is not known in
+ * `<select>{options}</select>`, but no option of it is its name.
+ *
+ * @param el - The element
+ * @param ariaVersion - The ARIA version
+ * @returns `true` if the markup does not decide the name
+ */
 export function accnameMayBeMutable(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<any, any>,
+	ariaVersion: ARIAVersion,
 ) {
-	if (el.hasMutableAttributes() || el.hasMutableChildren(true, isSlotOfUnknownAssignment)) {
+	const isMutable = contentMayGiveName(el, ariaVersion)
+		? nameSourceMayBeMutable(el)
+		: el.hasMutableAttributes(attr => attr.isInnerHTML === true || attr.isTextContent === true);
+	if (isMutable) {
 		return true;
 	}
 
+	return labelMayBeMutable(el);
+}
+
+/**
+ * The elements that have a name from what is in them by the rules of HTML-AAM, whatever their role is: from the whole
+ * content, or from one child of it (the `legend` of a `fieldset`, the `caption` of a `table`). They are those that
+ * `getElementSpecificName` of `@markuplint/ml-spec` reads the content of.
+ *
+ * @see https://www.w3.org/TR/html-aam/#accessible-name-and-description-computation
+ */
+const ELEMENTS_NAMED_BY_CONTENT: ReadonlySet<string> = new Set([
+	'a',
+	'button',
+	'fieldset',
+	'figure',
+	'optgroup',
+	'option',
+	'summary',
+	'table',
+]);
+
+/**
+ * Whether something in the element may be its accessible name: its role allows a name from the content, or the element
+ * itself has one ({@link ELEMENTS_NAMED_BY_CONTENT}, and the `title` of an SVG element). It is `true` as well when the
+ * element has no role that says so.
+ *
+ * @see https://w3c.github.io/aria/#namefromcontent
+ * @param el - The element
+ * @param ariaVersion - The ARIA version
+ * @returns `false` when no content gives the element a name
+ */
+function contentMayGiveName(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<any, any>,
+	ariaVersion: ARIAVersion,
+): boolean {
+	if (el.namespaceURI !== HTML_NAMESPACE || ELEMENTS_NAMED_BY_CONTENT.has(el.localName)) {
+		return true;
+	}
+	const { role } = getComputedRole(el.ownerMLDocument.specs, el, ariaVersion);
+	return !role || role.accessibleNameFromContent;
+}
+
+/** Whether what labels the element may be something that the markup does not tell */
+function labelMayBeMutable(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<any, any>,
+): boolean {
 	// A `label` that may label the element (`MLElement#getLabels`) may give it a name too, and so may the
 	// `figcaption` that names an image (`MLElement#getNamingFigcaption`)
 	const figcaption = el.getNamingFigcaption();
-	return [...el.getLabels().map(({ label }) => label), ...(figcaption ? [figcaption] : [])].some(
-		source => source.hasMutableAttributes() || source.hasMutableChildren(true, isSlotOfUnknownAssignment),
+	return [...el.getLabels().map(({ label }) => label), ...(figcaption ? [figcaption] : [])].some(source =>
+		nameSourceMayBeMutable(source),
+	);
+}
+
+function nameSourceMayBeMutable(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	source: Element<any, any>,
+): boolean {
+	return (
+		source.hasMutableAttributes(givesNoContent) ||
+		source.hasMutableChildren(true, isSlotOfUnknownAssignment) ||
+		contentIsGivenByAttr(source) ||
+		[...source.querySelectorAll('*')].some(el => contentIsGivenByAttr(el))
 	);
 }
 
@@ -935,7 +1093,7 @@ export function labelledbyTargetGivesKnownText(
 	referrer: Element<any, any>,
 	ariaVersion: ARIAVersion,
 ): boolean {
-	if (target.referencedTextMayBeUnknown(referrer) || accnameMayBeMutable(target)) {
+	if (target.referencedTextMayBeUnknown(referrer) || nameSourceMayBeMutable(target) || labelMayBeMutable(target)) {
 		return false;
 	}
 	return target.getReferencedTextAlternative(ariaVersion, referrer) !== '';
@@ -968,7 +1126,8 @@ function isSlotOfUnknownAssignment(
  * (an element that a pretender declares without what it holds, or one with unknown content), is
  * `labelledbyMayReferToUnknownId` of `@markuplint/ml-spec`, which `MLElement#mayHaveAccessibleName` reads too.
  * It is asked here as well, so that the answer does not depend on the caller having asked
- * `mayHaveAccessibleName` first.
+ * `mayHaveAccessibleName` first. It does not read the code in the element (`<h2 id="a">{title}</h2>`), which is read
+ * here (`nameSourceMayBeMutable`).
  *
  * Not folded into {@link accnameMayBeMutable}: a component with an unknown
  * entry and a static name (`aria-label`, static text) is still decidable and
@@ -976,8 +1135,7 @@ function isSlotOfUnknownAssignment(
  * Call it only once the static name has been computed and found empty.
  *
  * It asks whether the name of `el` may come from what the markup does not tell. `labelledbyTargetGivesKnownText`
- * asks, of one referenced element, whether the text it gives is known and not empty, so it also reads the
- * mutable attributes and children of that element (`accnameMayBeMutable`), which this one does not.
+ * asks, of one referenced element, whether the text it gives is known and not empty.
  */
 export function accnameMayComeFromUnknownContent(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -988,6 +1146,11 @@ export function accnameMayComeFromUnknownContent(
 	}
 
 	if (labelledbyMayReferToUnknownId(el)) {
+		return true;
+	}
+
+	const ids = splitOnAsciiWhitespace(el.getAttribute('aria-labelledby') ?? '');
+	if (ids.map(id => el.getReferencedElement(id)).some(target => target && nameSourceMayBeMutable(target))) {
 		return true;
 	}
 
@@ -1134,6 +1297,66 @@ export function getKnownTextOfCode<T extends RuleConfigValue, O extends PlainDat
 ): string | null {
 	const pieces = code.renderedText;
 	return pieces?.every(piece => piece !== null) ? pieces.map(({ text }) => text).join('') : null;
+}
+
+/**
+ * The text that a text node is, or that code is known to render ({@link getKnownTextOfCode}).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A node
+ * @returns The text, or `null` for any other node, and for code whose text the markup does not tell
+ */
+export function getKnownText<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode<T, O>,
+): string | null {
+	if (node.is(node.TEXT_NODE)) {
+		return node.data;
+	}
+	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) ? getKnownTextOfCode(node) : null;
+}
+
+/**
+ * A text that a node is in every render, for a reader that asks only whether a text is there: the one of
+ * {@link getKnownText}, or the first one of an expression that chooses from texts, none of which is blank
+ * (`{a ? 'x' : 'y'}`).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A node
+ * @returns The text, or `null` when the node may be something else
+ */
+export function getTextOfEveryRender<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode<T, O>,
+): string | null {
+	const text = getKnownText(node);
+	if (text !== null || !node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+		return text;
+	}
+	const values = readValuesOfExpression(node);
+	return values?.every(value => value.text.trim() !== '') ? values[0]!.text : null;
+}
+
+/**
+ * Whether a node is code whose output is not told but is known to be a text alone (`{name}` of Svelte, `<%= name %>`).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A node
+ * @returns `true` for such code
+ */
+export function isUnknownText<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode<T, O>,
+): boolean {
+	return (
+		node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) &&
+		node.isUnread &&
+		getTextOfEveryRender(node) === null &&
+		!mayRenderUnknownElement(node)
+	);
 }
 
 /** `null`/`undefined` items are silently dropped on add. */

@@ -4,8 +4,15 @@ import type { ChildNode, Element, PretenderSlotContent, RuleConfigValue } from '
 
 import { wrapGivenChildren } from '@markuplint/ml-core';
 
-import { mayRenderUnknownChildren } from '../helpers.js';
+import {
+	contentIsGivenByAttr,
+	contentIsReplacedByAttr,
+	mayRenderUnknownChildren,
+	mayRenderUnknownElement,
+} from '../helpers.js';
 import { hasUnknownFragment, withoutMovedToHead } from '../rendered-children.js';
+
+import { acceptsText } from './matches-selector.js';
 
 /**
  * Returns the slot-content description of a pretended component, which exists
@@ -52,7 +59,8 @@ export function getContentOwner<T extends RuleConfigValue, O extends PlainData>(
 /**
  * The children of {@link getContentOwner} to validate: the nodes given at the usage site, with what the
  * pretender declares that the component renders around them there (`wrapGivenChildren` of
- * `@markuplint/ml-core`). What the framework moves to the `<head>` is not a child of `el` in the DOM.
+ * `@markuplint/ml-core`). What the framework moves to the `<head>` is not a child of `el` in the DOM, and neither is any of
+ * them when an attribute gives the content (`v-html`).
  */
 export function expandChildren<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -60,6 +68,9 @@ export function expandChildren<T extends RuleConfigValue, O extends PlainData>(
 	given: readonly ChildNode<T, O>[],
 	mode: Mode,
 ): readonly ChildNode<T, O>[] {
+	if (contentIsReplacedByAttr(el)) {
+		return [];
+	}
 	return withoutMovedToHead(el, mode === 'pretended' ? wrapGivenChildren(el, given) : given);
 }
 
@@ -89,12 +100,19 @@ export function isContentMutable<T extends RuleConfigValue, O extends PlainData>
  * @template O - The rule options type
  * @param el - The element whose children are looked at
  * @param mode - Which identity of `el` the content model is read for
+ * @param query - The query of the content model that asks for the missing child. Code that renders a text alone counts only
+ *   when the query takes a text
  * @returns True if a child may stand for children that are not known
  */
 export function hasMutableChildNodes<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 	mode: Mode,
+	query: string,
 ): boolean {
-	return expandChildren(el, [...el.getPureChildNodes()], mode).some(child => mayRenderUnknownChildren(child, false));
+	const mayRender = acceptsText(query, el.ownerMLDocument.specs) ? mayRenderUnknownChildren : mayRenderUnknownElement;
+	return (
+		contentIsGivenByAttr(el, 'element') ||
+		expandChildren(el, [...el.getPureChildNodes()], mode).some(child => mayRender(child, false))
+	);
 }

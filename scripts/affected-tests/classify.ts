@@ -24,7 +24,7 @@
  *
  * @module
  */
-import { classify as classifyCitation } from '../spec-citations/discover.ts';
+import { classify as classifyCitation } from '../spec-citations/file-kind.ts';
 
 /**
  * How git reports a file against the merge base. A rename is a deletion and an addition (the diff
@@ -37,6 +37,28 @@ export interface Change {
 	readonly status: ChangeStatus;
 	/** Repository-relative, with `/` separators. */
 	readonly path: string;
+}
+
+/**
+ * Reads what git says of the files that differ.
+ *
+ * @param output - What `git diff -z --name-status --no-renames` prints
+ * @returns The files
+ */
+export function parseChanges(output: string): Change[] {
+	const fields = output.split('\0').filter(Boolean);
+	const changes: Change[] = [];
+	for (let index = 0; index + 1 < fields.length; index += 2) {
+		const letter = fields[index]?.[0];
+		const file = fields[index + 1];
+		if (file !== undefined) {
+			// A type change (`T`, a file that became a symlink) or any status that is not an addition or
+			// a deletion is a modification: dropping the file would shrink the plan.
+			const status: ChangeStatus = letter === 'A' || letter === 'D' ? letter : 'M';
+			changes.push({ status, path: file });
+		}
+	}
+	return changes;
 }
 
 /** What the plan reads from the repository, so that a spec can supply a small one. */
@@ -290,11 +312,12 @@ export const ROOT_INPUTS: readonly {
 		specs: probe => ['scripts/release-lines/consistency.spec.ts', ...specsUnder(probe, 'scripts/ci-gate')],
 	},
 	{
-		// Every workflow, read so that none starts Vitest through `npx`, each gets Yarn through the setup-yarn action, one that caches Nx tells Nx where the cache is, and a verdict on the results of the jobs names those that pass (`test.yml` is a full trigger, so the row matters for the others).
+		// Every workflow, read so that none starts Vitest through `npx`, each gets Yarn through the setup-yarn action, one that caches Nx tells Nx where the cache is, a verdict on the results of the jobs names those that pass, and only the listed ones start on `pull_request_target` (`test.yml` is a full trigger, so the row matters for the others).
 		pattern: /^\.github\/workflows\/[^/]+\.ya?ml$/,
 		specs: () => [
 			'packages/@markuplint/test-tools/src/workflow-job-results.spec.ts',
 			'packages/@markuplint/test-tools/src/workflow-nx-cache.spec.ts',
+			'packages/@markuplint/test-tools/src/workflow-pull-request-target.spec.ts',
 			'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts',
 			'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts',
 		],
@@ -395,7 +418,7 @@ export function plan(changes: readonly Change[], probe: Probe): Plan {
 		}
 
 		// The citation checks read the sources of every package, the rule READMEs, the spec data and the website docs
-		// (`scripts/spec-citations/discover.ts`), so a change to any of them can add or break a citation.
+		// (`scripts/spec-citations/file-kind.ts`), so a change to any of them can add or break a citation.
 		if (classifyCitation(path) !== null) {
 			add(specsUnder(probe, 'scripts/spec-citations'));
 		}
@@ -532,6 +555,18 @@ export function plan(changes: readonly Change[], probe: Probe): Plan {
 	);
 
 	return { mode: 'affected', targets: [...targets].toSorted() };
+}
+
+/**
+ * Tells whether a change runs the whole suite, without a list of the specs: that depends on the changes alone, as no rule
+ * asks the probe before it answers `full`.
+ *
+ * @param changes - The files that differ from the merge base
+ * @returns Why it does, or `null` for a selection
+ */
+export function wholeSuiteReason(changes: readonly Change[]): string | null {
+	const result = plan(changes, { specs: [], exists: () => false, read: () => '' });
+	return result.mode === 'full' ? result.reason : null;
 }
 
 /**

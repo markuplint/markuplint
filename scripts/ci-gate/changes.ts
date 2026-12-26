@@ -1,6 +1,6 @@
 /**
- * Which of the Rust workflows a change has to run: the decision of the `changes` job of
- * `.github/workflows/test.yml`.
+ * Which of the Rust workflows a change has to run: a decision of the `changes` job of
+ * `.github/workflows/test.yml`, whose other one is `scripts/affected-tests/shards.ts`.
  *
  * A job that this decision skips reports success, and `ci-ok` passes on it, so a path missing here
  * is a Rust gate that silently does not run. The paths are therefore the `paths:` of the `push`

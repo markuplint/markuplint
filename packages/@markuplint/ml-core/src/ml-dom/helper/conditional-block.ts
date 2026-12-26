@@ -454,6 +454,30 @@ export function isUnreadExpression<T extends RuleConfigValue, O extends PlainDat
 }
 
 /**
+ * Whether the node is an expression that renders all of the nodes that are written in it, once, or nothing
+ * (`{a && <td />}`), as an `if` without an `else` does. An expression that calls a function is not one, as the
+ * function may be a loop (`{a && xs.map(x => <td />)}`). The code after the nodes is a block of its own in Astro, which tells what it renders.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - The node to ask about
+ * @returns `true` if the expression is such a condition
+ */
+export function isConditionInExpression<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+): node is MLBlock<T, O> {
+	return (
+		isUnreadExpression(node) &&
+		!node.blockBehavior &&
+		node.rendersChildNodes === 'together' &&
+		!node.rendersUnknownElement &&
+		!node.renderedText?.length &&
+		!CALL.test(getCodeAroundNodes(node))
+	);
+}
+
+/**
  * Whether the code of a block is an expression in braces (`{xs.map(x => <a />)}` of JSX and Astro, which is a loop), as
  * against a block with a syntax of its own (`{#each}` of Svelte).
  */

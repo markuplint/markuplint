@@ -47,6 +47,7 @@ const SOURCE_REPOS: ReadonlySet<string> = new Set([
 const FRAMEWORK_DOCS: ReadonlySet<string> = new Set([
 	'alpinejs.dev',
 	'docs.astro.build',
+	'ejs.co',
 	'htmx.org',
 	'pugjs.org',
 	'react.dev',

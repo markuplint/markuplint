@@ -69,7 +69,7 @@ function readParts(
 			renders = combine(renders, part.isExhaustive ? choices : [...choices, []]);
 			continue;
 		}
-		const item = readItem(part.node, part.isAlwaysRendered);
+		const item = 'node' in part ? readItem(part.node, part.isAlwaysRendered) : null;
 		if (item) {
 			for (const items of renders) {
 				items.push(item);

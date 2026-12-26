@@ -52,3 +52,16 @@ export function readStatements(code: string): readonly StatementEvent[] {
 	const loop = ELSE_OF_LOOP[name];
 	return loop ? [{ kind: 'next', type: 'else', name: loop }] : [{ kind: 'open', name, mayHaveNoEnd: true }];
 }
+
+/**
+ * Whether a tag renders nothing: one that sets a variable (`{$a = 1}`, `{assign var="a" value=1}`), or that brings in
+ * settings or a template to extend.
+ *
+ * @param code - The code between `{` and `}`
+ * @returns `true` when nothing comes from the tag
+ */
+export function rendersNothing(code: string): boolean {
+	return /^(?:\$\w+(?:(?:\.\$?|->)\w+|\[(?:[^[\]]|\[[^[\]]*\])*\])*\s*=(?![=>])|(?:assign|append|config_load|extends)\s)/.test(
+		code,
+	);
+}

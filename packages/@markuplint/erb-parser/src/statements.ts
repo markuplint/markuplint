@@ -367,3 +367,62 @@ function findEndOfInterpolation(code: string, start: number): number | null {
 	}
 	return null;
 }
+
+/** A statement that sets a variable, or that gives a text to another place */
+const RENDERS_NOTHING =
+	/^(?:(?:@{0,2}|\$)[a-z_][\w.]*(?:\[[^\]]*\])*(?:\s*,\s*@{0,2}[a-z_]\w*)*\s*(?:\|\||&&|[-+*/])?=(?![=~>])|(?:provide|content_for)[ (]+:\w+\s*,)/i;
+
+/**
+ * Whether a code of Ruby renders nothing: every statement of it sets a variable (`<% a = 1 %>`), or gives a text to another
+ * place (`<% provide :title, 'a' %>`, `<% content_for :title, 'a' %>`). Any other method may write to the output, as
+ * `concat` does.
+ *
+ * @param code - The code between the delimiters of the block
+ * @returns `true` when nothing comes from the code
+ */
+export function rendersNothing(code: string): boolean {
+	const statements = splitStatements(code.replaceAll(/^-|-$/g, ' '));
+	return (
+		!!statements &&
+		statements.length > 0 &&
+		statements.every(statement => RENDERS_NOTHING.test(statement)) &&
+		!/\b(?:concat|safe_concat|output_buffer|_erbout|puts|print|yield)\b/.test(code) &&
+		readStatements(code).length === 0
+	);
+}
+
+/** @returns The source of each statement, or `null` when they are not told */
+function splitStatements(code: string): readonly string[] | null {
+	const { tokens, isComplete } = tokenize(code);
+	if (!isComplete) {
+		return null;
+	}
+	const starts: number[] = [];
+	let depth = 0;
+	let isAtStart = true;
+	for (const [index, { kind, text, start }] of tokens.entries()) {
+		if (kind === 'newline') {
+			const previous = tokens[index - 1];
+			const next = tokens[index + 1];
+			// The statement goes on after an operator, and before a method that is called on what is before it
+			const goesOn =
+				text !== ';' &&
+				((previous?.kind === 'mark' && !(previous.text in OPEN_OF)) ||
+					(next?.kind === 'value' && /^&?\./.test(next.text)));
+			isAtStart ||= depth === 0 && !goesOn;
+			continue;
+		}
+		// `a = b or c` sets a variable and then calls `c`
+		if (kind === 'word' && (text === 'and' || text === 'or')) {
+			return null;
+		}
+		if (isAtStart) {
+			starts.push(start);
+			isAtStart = false;
+		}
+		if (kind === 'mark') {
+			depth += text in CLOSE_OF ? 1 : text in OPEN_OF ? -1 : 0;
+		}
+	}
+	return starts.map((start, index) => code.slice(start, starts[index + 1]).trim());
+}

@@ -4,14 +4,15 @@ name: Nightly
 # with Node.js 24 and 26 (a pull request runs the specs that its change can affect, on Node.js 26
 # only), the path-sensitive specs on macOS and Windows (`vitest.cross-os.config.ts`), the
 # isolated-env sandboxes with three package managers, the whole suite on Bun and Deno, the native
-# code on every platform that it is published for (`js-native.yml`, which a pull request that touches
-# the code runs too), and the build of the `Dockerfile`. When it fails it opens an Issue (or comments
-# on the open one), because nobody reads the run of a schedule; the next run that passes closes the
-# Issue. The Issue is for a person to look at: Bun, Deno and pnpm are `latest` here, so a failure can
-# come from a release of theirs and not from a commit; see `test/isolated-env/CLAUDE.md` for how to
-# tell. GitHub may also have no runner for a job, which then ran nothing. The images of the Docker
-# build, Rust and the images of the runners change without a commit too, which the comments of the
-# jobs `docker` and `js-native` explain.
+# code on every platform that it is published for (`js-native.yml`, of which a pull request that
+# touches the code runs a part, and the merge queue all but the run on macOS on arm64), and the build
+# of the `Dockerfile`. When it fails it opens an Issue (or comments on the open one), because nobody
+# reads the run of a schedule; the next run that passes closes the Issue. The Issue is for a person to
+# look at: Bun, Deno and pnpm are `latest` here, so a failure can come from a release of theirs and
+# not from a commit; see `test/isolated-env/CLAUDE.md` for how to tell. GitHub may also have no runner
+# for a job, which then ran nothing. The images of the Docker build, Rust and the images of the
+# runners change without a commit too, which the comments of the jobs `docker` and `js-native`
+# explain.
 #
 # A day on which `dev` has not moved since a run that passed is skipped: `prepare` finds that
 # commit in the history of this workflow's own runs, so no state is kept elsewhere. A skipped run

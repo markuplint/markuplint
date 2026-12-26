@@ -1,7 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 
-import { isTopHeading, mayBeHeadingOfUnknownName } from '../heading-level.js';
+import { isTopHeading, mayBeHeadingOfUnknownName, mayRenderUnknownHeading } from '../heading-level.js';
 import meta from './meta.js';
 
 /**
@@ -23,6 +23,9 @@ export interface Options {
  * current HTML-AAM an offset `h1` still exposes level 1, so it still satisfies
  * this rule (the HTML↔a11y mismatch is `heading-levels-match-aria`). So does an element that may be an `h1` by the name that
  * a template language gives it (`<h<%= level %>>`). One that a component renders by itself is one of the document.
+ *
+ * A document in which something may render a heading that the markup does not tell (`<body><%= yield %></body>`) is not
+ * reported: the heading may be there.
  *
  * @see https://www.w3.org/WAI/WCAG22/Techniques/html/H42
  * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level
@@ -54,7 +57,10 @@ export default createRule<boolean, Options>({
 						isTopHeading(el, document.specs, ariaVersion) !== false) ||
 					mayBeHeadingOfUnknownName(el, 1),
 			);
-		if (!hasTop) {
+		if (
+			!hasTop &&
+			!document.nodeList.some(node => node.getRootNode() === document && mayRenderUnknownHeading(node))
+		) {
 			const message = t('Require {0}', t('a heading of level {0*}', '1'));
 			report({
 				message,

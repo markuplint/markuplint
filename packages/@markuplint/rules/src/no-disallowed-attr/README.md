@@ -8,7 +8,7 @@ description: Warns if an attribute is defined by the specification but not allow
 Warns if an attribute is defined by the specification but not allowed in this context:
 
 - The attribute is explicitly marked as not for use on this element (`noUse`).
-- The condition of a conditional attribute isn't met.
+- The condition of a conditional attribute isn't met. A condition on the parent or an ancestor isn't checked when the file doesn't show that element: at the top of a component, a partial or the content of a `template` element (`<li value="2">` in a file of its own), or in a component without a matching [pretender](/docs/guides/beyond-html#pretenders).
 - The `is` attribute is specified on an autonomous custom element.
 
 This rule is based on the [HTML Living Standard](https://html.spec.whatwg.org/). The settings are in [`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src).

@@ -1,4 +1,4 @@
-import type { Element as _Element, ChildNode as _ChildNode } from '@markuplint/ml-core';
+import type { Element as _Element, ChildNode as _ChildNode, Document as _Document } from '@markuplint/ml-core';
 import type { ContentModel, MLMLSpec } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
@@ -6,6 +6,11 @@ import type { ReadonlyDeep } from 'type-fest';
  * An element node parameterized with the permitted-contents rule's TagRule and Options.
  */
 export type Element = _Element<TagRule[], Options>;
+
+/**
+ * A document parameterized with the permitted-contents rule's TagRule and Options.
+ */
+export type Document = _Document<TagRule[], Options>;
 
 /**
  * A child node parameterized with the permitted-contents rule's TagRule and Options.

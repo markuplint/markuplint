@@ -126,6 +126,14 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	/**
+	 * Whether the block defines what other code renders (`{@render a()}` for `{#snippet a()}` of Svelte), so that nothing
+	 * of it is rendered where it is written in an element. One that is written in a component is given to it.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	readonly isDefinition: boolean;
+
+	/**
 	 * Whether what the block renders is not known from the markup: a value (`{name}`), an `include`, an expression that
 	 * may give what is written in it or not (`{a && <br />}`), or a marker of a language whose blocks the syntax tree does
 	 * not nest and whose statement is not understood (`<% if (a) { %>` without an end).
@@ -169,6 +177,7 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 		this.#rendersUnknownElement = astNode.rendersUnknownElement;
 		this.rendersChildNodes = astNode.rendersChildNodes;
 		this.slotTarget = astNode.slotTarget;
+		this.isDefinition = ['#ps:snippet', '#ps:/snippet'].includes(astNode.nodeName);
 		this.#rendersNothing =
 			!!astNode.rendersNothing ||
 			['#ps:front-matter', '#ps:/key'].includes(astNode.nodeName) ||

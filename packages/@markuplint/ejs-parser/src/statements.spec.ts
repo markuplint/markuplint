@@ -103,3 +103,18 @@ test('the tags of a statement in the content render nothing, unlike the other bl
 		['<% } %>', true],
 	]);
 });
+
+test.each([
+	['<% const a = 1; %>', true],
+	['<%_ let a = b(c) -%>', true],
+	['<% xs.push(1) %>', true],
+	['<% item() %>', false],
+	['<% a = 1; item(a) %>', false],
+	['<% include a %>', false],
+	['<%- a %>', false],
+])('whether a code renders nothing: %s', (code, expected) => {
+	const block = parser.parse(code).nodeList[0];
+	expect(
+		block?.type === 'psblock' && [block.rendersNothing ?? false, block.renderedText?.length === 0],
+	).toStrictEqual([expected, expected]);
+});

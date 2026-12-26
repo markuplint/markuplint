@@ -51,7 +51,7 @@ After you write code:
 
 - Format and lint it with `yarn lint`.
 - Check that `yarn build` succeeds. The native code has its own command, `yarn build:js-native`. Run it before the first test, and again whenever something in `crates/` changes.
-- Test it with `yarn test`, which also type-checks the spec files. CI tests a pull request on Linux and Node.js 26 only (and the native code on every platform, if you changed it). macOS, Windows, Node.js 24, Bun, Deno, the package-manager sandboxes and the Docker image build are tested on `dev` once a day by `.github/workflows/nightly.yml`, so check them yourself if your change affects them.
+- Test it with `yarn test`, which also type-checks the spec files. CI tests a pull request on Linux and Node.js 26 only. If you changed the native code, that code is tested on Linux x64 and as WebAssembly on the pull request, and on the other platforms in the merge queue (it runs on macOS on arm64 only after the merge). macOS, Windows, Node.js 24, Bun, Deno, the package-manager sandboxes and the Docker image build are tested on `dev` once a day by `.github/workflows/nightly.yml`, so check them yourself if your change affects them.
 - Push your topic branch and open a pull request against `dev` (against `v6` when the issue has only the `v6` label) with the body described in [What the pull request body must contain](#what-the-pull-request-body-must-contain). Reviewers are assigned automatically.
 
 ### nu-validator compatibility benchmark

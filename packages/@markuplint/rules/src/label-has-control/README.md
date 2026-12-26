@@ -11,7 +11,7 @@ Warns if the label element has no control. Use this rule to find labels that are
 
 Extra controls after the first one are checked by [`label-no-multiple-controls`](/docs/rules/label-no-multiple-controls), not by this rule. That rule also covers the case where `for` references an external labelable element.
 
-An element rendered by one branch of a conditional block counts as a descendant of the label, just like a direct child. Any element counts, not only a labelable control. The block itself isn't an element. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
+An element rendered by one branch of a conditional block counts as a descendant of the label, just like a direct child. Any element counts, not only a labelable control. The block itself isn't an element. The rule reports nothing when an element in the label can't be determined from the source: one that an expression, a slot, or an attribute such as `v-html` may render. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
 
 :::
 

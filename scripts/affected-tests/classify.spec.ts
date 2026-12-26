@@ -158,6 +158,7 @@ const WORKFLOW_INVOCATION_SPEC = 'packages/@markuplint/test-tools/src/workflow-v
 const WORKFLOW_YARN_SETUP_SPEC = 'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts';
 const WORKFLOW_NX_CACHE_SPEC = 'packages/@markuplint/test-tools/src/workflow-nx-cache.spec.ts';
 const WORKFLOW_JOB_RESULTS_SPEC = 'packages/@markuplint/test-tools/src/workflow-job-results.spec.ts';
+const WORKFLOW_PULL_REQUEST_TARGET_SPEC = 'packages/@markuplint/test-tools/src/workflow-pull-request-target.spec.ts';
 
 /** The spec that checks the sandboxes' manifests and the step of `nightly.yml` that writes their pnpm overrides. */
 const ISOLATED_ENV_MANIFESTS_SPEC = 'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts';
@@ -171,6 +172,7 @@ const RELEASE_LINES_SPEC = 'scripts/release-lines/consistency.spec.ts';
 const EVERY_WORKFLOW = [
 	WORKFLOW_JOB_RESULTS_SPEC,
 	WORKFLOW_NX_CACHE_SPEC,
+	WORKFLOW_PULL_REQUEST_TARGET_SPEC,
 	WORKFLOW_INVOCATION_SPEC,
 	WORKFLOW_YARN_SETUP_SPEC,
 	RELEASE_LINES_SPEC,
@@ -218,6 +220,7 @@ describe('a file that more than one row of the root inputs names', () => {
 		expect(affected(modified('.github/workflows/spec-citation-watch.yml')).toSorted()).toStrictEqual([
 			WORKFLOW_JOB_RESULTS_SPEC,
 			WORKFLOW_NX_CACHE_SPEC,
+			WORKFLOW_PULL_REQUEST_TARGET_SPEC,
 			WORKFLOW_INVOCATION_SPEC,
 			WORKFLOW_YARN_SETUP_SPEC,
 			'scripts/release-lines/consistency.spec.ts',
@@ -252,6 +255,13 @@ describe('a workflow', () => {
 		'%s selects the spec that holds a verdict on the results of the jobs to naming those that pass',
 		path => {
 			expect(affected(modified(path))).toContain(WORKFLOW_JOB_RESULTS_SPEC);
+		},
+	);
+
+	test.each(['.github/workflows/publish.yml', '.github/workflows/new.yaml'])(
+		'%s selects the spec that holds the workflows that start on pull_request_target to a list',
+		path => {
+			expect(affected(modified(path))).toContain(WORKFLOW_PULL_REQUEST_TARGET_SPEC);
 		},
 	);
 

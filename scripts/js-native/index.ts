@@ -6,6 +6,7 @@
  * yarn build:js-native --target wasm32-unknown-unknown    # for the targets of `targets.ts`
  * yarn build:js-native --target <target> --built          # takes the library that cargo has built already, in a container
  * yarn build:js-native --from <directory>                 # builds nothing: takes what `js-native.yml` has built
+ * yarn build:js-native --from <directory> --partial       # the same, and leaves out a package of which nothing was built
  * yarn build:js-native --check                            # builds nothing: fails unless every package has its code
  * ```
  *
@@ -37,6 +38,7 @@ const { values } = parseArgs({
 		target: { type: 'string', multiple: true, default: [] },
 		built: { type: 'boolean', default: false },
 		from: { type: 'string' },
+		partial: { type: 'boolean', default: false },
 		check: { type: 'boolean', default: false },
 	},
 });
@@ -48,6 +50,10 @@ const asked = [
 ];
 if (asked.length > 1) {
 	throw new Error(`Give one of them at a time: ${asked.join(', ')}`);
+}
+
+if (values.partial && values.from === undefined) {
+	throw new Error('`--partial` is for `--from`');
 }
 
 if (values.check) {
@@ -63,7 +69,7 @@ if (values.check) {
 		build(target);
 	}
 } else {
-	take(path.resolve(values.from), ROOT);
+	take(path.resolve(values.from), ROOT, { partial: values.partial });
 }
 
 function build(target: Target) {

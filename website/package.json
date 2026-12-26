@@ -8,7 +8,7 @@
 		"site:build": "yarn site:prebuild && docusaurus build",
 		"site:prebuild": "tsx scripts/prebuild/index.mts && oxfmt --write \"./src/**/*{ts,tsx,json,rc,md,mdx,css,scss}\"",
 		"site:lint": "oxfmt --write \"./**/*{js,ts,tsx,mdx}\" \"./*{json,rc,js}\" \"!./build/**/*\" \"!./.docusaurus/**/*\" && eslint --fix \"./{community,docs,i18n,scripts,src}/**/*.{js,ts,tsx}\" \"./*.{js,ts}\" && stylelint \"./src/**/*.css\" && textlint --fix \"./website/i18n/ja\" && cd ../ && yarn cli \"./website/**/*.tsx\"",
-		"site:screenshot": "playwright test tests/screenshot.spec.ts",
+		"site:screenshot": "playwright test --tsconfig tests/tsconfig.json tests/screenshot.spec.ts",
 		"site:up": "yarn upgrade-interactive --latest"
 	},
 	"author": "Yusuke Hirao",

@@ -305,13 +305,12 @@ describe('1.3', () => {
 			['tr', 'row'],
 			['td', 'cell'],
 		]);
-		// TODO: https://github.com/markuplint/markuplint/issues/1265
 		// <td> gets null because its implicit role condition requires
 		// table:is(:not([role]), [role=table]), which doesn't match role="none".
 		expect(tree('<table role="none"><tr><td>foo</td></tr></table>', '1.3')).toStrictEqual([
 			['table', 'none'],
 			['tbody', null, 'NO_OWNER'],
-			['tr', 'row'],
+			['tr', null, 'NO_OWNER'],
 			['td', null /* NOT MATCHING THE CONDITIONS */],
 		]);
 		expect(
@@ -351,6 +350,16 @@ describe('1.3', () => {
 		);
 		expect(c('<h1 role="presentation" aria-level="2"> Sample Content </h1>', '1.3').role?.name).toBe(
 			'presentation',
+		);
+	});
+
+	test('a role that an element has by its name is lost with that of the element above, one that is written is not', () => {
+		expect(c('<table role="none"><thead><tr></tr></thead></table>', '1.3', 'tr').role).toBe(null);
+		expect(c('<table role="none"><tbody role="rowgroup"><tr></tr></tbody></table>', '1.3', 'tr').role?.name).toBe(
+			'row',
+		);
+		expect(c('<div><div role="rowgroup"><div role="row" id="a"></div></div></div>', '1.3', '#a').role?.name).toBe(
+			'row',
 		);
 	});
 
@@ -509,5 +518,23 @@ describe('a role that requires a parent that the markup does not tell', () => {
 			'option',
 			'NO_OWNER',
 		]);
+	});
+});
+
+describe.each(['1.1', '1.2', '1.3'] as const)('the role `none` that is inherited (%s)', version => {
+	test.each([
+		['<div role="grid"><table role="none"><tbody><tr><td></td></tr></tbody></table></div>', 'tr', undefined],
+		['<div role="grid"><table role="none"><tbody><tr><td></td></tr></tbody></table></div>', 'td', undefined],
+		['<div role="list"><ul role="none"><li></li></ul></div>', 'li', undefined],
+		// It has a role of its own
+		['<div role="list"><ul role="none"><li role="listitem"></li></ul></div>', 'li', 'listitem'],
+		// A focusable element does not have the role `none`
+		['<ul role="none" tabindex="0"><li></li></ul>', 'li', 'listitem'],
+		['<ul role="none" aria-label="a"><li></li></ul>', 'li', 'listitem'],
+		['<ul role="none" tabindex="0"><li role="listitem"></li></ul>', 'li', 'listitem'],
+		['<table role="none" tabindex="0"><tbody><tr><td></td></tr></tbody></table>', 'td', 'cell'],
+		['<table role="none" tabindex="0"><tr><th scope="row"></th></tr></table>', 'th', 'rowheader'],
+	])('%s: %s', (html, selector, expected) => {
+		expect(c(html, version, selector).role?.name).toBe(expected);
 	});
 });

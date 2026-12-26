@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 const TARGET_PAGES = [
 	'/',
@@ -9,14 +9,30 @@ const TARGET_PAGES = [
 	'/community',
 ];
 
+/** What changes without a change of the website, so that every comparison would report it. */
+const CHANGES_BY_ITSELF = [
+	// The status of the last deploy
+	'.footer img[src^="https://api.netlify.com/"]',
+	// The year
+	'.footer__copyright',
+	// The list from the GitHub API
+	'[data-testid="contributors"]',
+];
+
 for (const pagePath of TARGET_PAGES) {
 	test(`screenshot ${pagePath}`, async ({ page }) => {
-		await page.goto(pagePath);
-		// hide images in order to avoid flaky screenshot
+		const response = await page.goto(pagePath);
+		expect(response?.ok()).toBe(true);
 		await page.addStyleTag({
 			content: /* css */ `
+				/* Images that may not be loaded yet */
 				img[loading="lazy"] {
 					visibility: hidden;
+				}
+
+				/* Not only hidden: they change the size of what is around them */
+				${CHANGES_BY_ITSELF.join(', ')} {
+					display: none !important;
 				}
 			`,
 		});
@@ -27,3 +43,11 @@ for (const pagePath of TARGET_PAGES) {
 		});
 	});
 }
+
+// A selector that matches nothing any more would only make the screenshots unstable.
+test('what the screenshots leave out is on the page', async ({ page }) => {
+	await page.goto('/community');
+	for (const selector of CHANGES_BY_ITSELF) {
+		await expect(page.locator(selector)).toHaveCount(1);
+	}
+});

@@ -40,6 +40,10 @@ A `slot` of that shadow root adds the light DOM children assigned to it by name 
 
 It can't be determined from the source which branch of a conditional block is rendered (`{#if}` in Svelte, `<template x-if>` in Alpine.js, and an element with `v-if`, `v-else-if`, `v-else` or `v-for` in Vue). A name in any branch is therefore treated as a name. Unknown content in a branch, such as a component or an expression, is handled in the same way as outside the block. The rule reports the element when no branch gives it a name.
 
+An attribute that handles an event (`onClick={a}`, `@click`), a `key`, a `ref`, and an attribute for styling (`class`, `style`) don't give a name, so an element without a name is reported even if it has such an attribute. Any other attribute whose value is unknown still prevents the report.
+
+Unknown content is ignored where the content can't give the name: `<select>{options}</select>` is reported when nothing else names it.
+
 An `aria-labelledby` whose value is unknown until it is rendered (`aria-labelledby={id}` in JSX) is not reported, because the element it refers to is unknown. An ID in `aria-labelledby` that matches no element in the same tree is not reported either if the tree contains an element that may have it: one whose `id` can't be determined from the source (`<h2 id={x}>`, `<h2 {...props}>`), a component without a matching [pretender](/docs/guides/beyond-html#pretenders), or unknown content. See [`no-refer-to-non-existent-id`](/docs/rules/no-refer-to-non-existent-id) for the full list. A value that contains only white space is treated as an empty one.
 
 When `aria-labelledby` refers to an element that a component itself renders, the name is the text that the pretender declares for that element. If the pretender doesn't declare what the element contains, the name is unknown and the rule reports nothing.

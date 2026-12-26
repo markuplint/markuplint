@@ -1,4 +1,9 @@
 name: 'Pull Request Labeler'
+
+# `pull_request_target`, because the token of `pull_request` cannot write labels for a fork. GitHub
+# starts it only while the Actions policy of the repository (Settings → Actions → Policies) allows
+# the event for this path: change the policy when this file is renamed. What it may run is held by
+# packages/@markuplint/test-tools/src/workflow-pull-request-target.spec.ts.
 on:
     - pull_request_target
 

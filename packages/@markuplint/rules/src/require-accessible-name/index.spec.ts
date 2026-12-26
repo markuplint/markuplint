@@ -2742,6 +2742,360 @@ test('[require-accessible-name-194] the text of what is not shown is no name', a
 });
 
 test.each([
+	['jsx', '<button type="button">{""}</button>', 1],
+	['jsx', '<button type="button">{null}</button>', 1],
+	['jsx', '<button type="button"><b>{" "}</b></button>', 1],
+	['svelte', '<button type="button">{null}</button>', 1],
+	['vue', '<template><button type="button">{{ "" }}</button></template>', 11],
+])(
+	'[require-accessible-name-198] code that is known to render nothing gives no name (%s: %s)',
+	async (language, code, col) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: 'Require accessible name', raw: '<button type="button">' },
+		]);
+	},
+);
+
+test.each([
+	['jsx', '<button type="button">{"a"}</button>'],
+	['jsx', '<button type="button">{a}</button>'],
+	['jsx', '<button type="button">{a || ""}</button>'],
+	['svelte', '<button type="button">{"a"}</button>'],
+	['vue', '<template><button type="button">{{ "a" }}</button></template>'],
+])('[require-accessible-name-199] a text of code gives a name (%s: %s)', async (language, code) => {
+	const parser = { '.*': `@markuplint/${language}-parser` };
+	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+});
+
+test.each([
+	['alpine', '<button type="button" x-text="a"></button>'],
+	['alpine', '<button type="button"><span x-text="a"></span></button>'],
+	['alpine', '<label for="x" x-text="a"></label><input type="text" id="x">'],
+	['svelte', '<button type="button" contenteditable bind:innerHTML={a}></button>'],
+	['astro', '<button type="button"><span set:text={a} /></button>'],
+])(
+	'[require-accessible-name-200] the content that an attribute gives may be a name (%s: %s)',
+	async (language, code) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+			...(language === 'alpine' ? { specs: { '.*': '@markuplint/alpine-spec' } } : {}),
+			...(language === 'svelte' ? { specs: { '.*': '@markuplint/svelte-spec' } } : {}),
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+describe('attributes that give no name', () => {
+	const configOf = (language: string) => ({
+		parser: { '.*': `@markuplint/${language}-parser` },
+		specs: { '.*': `@markuplint/${language === 'jsx' ? 'react' : language}-spec` },
+	});
+
+	test.each([
+		['jsx', '<button onClick={a}></button>', 1, '<button onClick={a}>'],
+		['jsx', '<button type="button"><b onClick={a} /></button>', 1, '<button type="button">'],
+		['vue', '<template><button @click="a"></button></template>', 11, '<button @click="a">'],
+		['vue', '<template><button v-on:click.prevent="a"></button></template>', 11, '<button v-on:click.prevent="a">'],
+		['svelte', '<button onclick={a}></button>', 1, '<button onclick={a}>'],
+		['svelte', '<button on:click={a}></button>', 1, '<button on:click={a}>'],
+		['alpine', '<button @click="a"></button>', 1, '<button @click="a">'],
+		['alpine', '<button x-on:click="a"></button>', 1, '<button x-on:click="a">'],
+	])('[require-accessible-name-201] an event gives no name (%s: %s)', async (language, code, col, raw) => {
+		expect((await mlRuleTest(rule, code, configOf(language))).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: 'Require accessible name', raw },
+		]);
+	});
+
+	test.each([
+		['<a href="/"><span aria-hidden="true">a</span><span v-if="a" aria-hidden="true">a</span></a>', '<a href="/">'],
+		['<a href="/"><b v-for="a in b"></b></a>', '<a href="/">'],
+		['<button v-if="a"></button>', '<button v-if="a">'],
+	])('[require-accessible-name-202] a condition or a loop of Vue gives no name: %s', async (code, raw) => {
+		const { violations } = await mlRuleTest(rule, `<template>${code}</template>`, configOf('vue'));
+		expect(violations).toStrictEqual([
+			{ severity: 'error', line: 1, col: 11, message: 'Require accessible name', raw },
+		]);
+	});
+
+	test.each([
+		['jsx', '<button {...a} onClick={b}></button>'],
+		['jsx', '<button aria-label={a} onClick={b}></button>'],
+		['vue', '<template><button :aria-label="a" @click="b"></button></template>'],
+		['vue', '<template><button v-bind="a" @click="b"></button></template>'],
+		['vue', '<template><button><b v-if="a">b</b></button></template>'],
+		['vue', '<template><button v-foo="a"></button></template>'],
+	])('[require-accessible-name-203] another attribute of code may give one (%s: %s)', async (language, code) => {
+		expect((await mlRuleTest(rule, code, configOf(language))).violations).toStrictEqual([]);
+	});
+});
+
+describe('content that is no name of the element', () => {
+	const specs: Record<string, string> = { jsx: 'react-spec', vue: 'vue-spec' };
+	const lint = async (language: string, code: string) =>
+		(
+			await mlRuleTest(rule, code, {
+				parser: { '.*': `@markuplint/${language}-parser` },
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+
+	test.each([
+		['jsx', '<select>{options}</select>', 1, '<select>'],
+		['jsx', '<textarea>{a}</textarea>', 1, '<textarea>'],
+		['jsx', '<div role="img">{a}</div>', 1, '<div role="img">'],
+		['astro', '<input set:html={a} />', 1, '<input set:html={a} />'],
+		['vue', '<template><textarea v-text="a"></textarea></template>', 11, '<textarea v-text="a">'],
+	])(
+		'[require-accessible-name-204] does not keep it from being reported (%s: %s)',
+		async (language, code, col, raw) => {
+			expect(await lint(language, code)).toStrictEqual([
+				{ severity: 'error', line: 1, col, message: 'Require accessible name', raw },
+			]);
+		},
+	);
+
+	test.each([
+		['jsx', '<label>{a}<select>{options}</select></label>'],
+		['jsx', '<select {...a}>{options}</select>'],
+		['jsx', '<button type="button">{a}</button>'],
+		['jsx', '<svg role="img">{a}</svg>'],
+		['jsx', '<h1>{a}</h1>'],
+		// What an `aria-labelledby` refers to
+		['svelte', '<div role="region" aria-labelledby="t"><h2 id="t">{title}</h2></div>'],
+		['vue', '<template><div role="img" aria-labelledby="t"><p id="t">{{ title }}</p></div></template>'],
+		['jsx', '<div role="tree" aria-labelledby="t"><p id="t"><Foo /></p></div>'],
+		['svelte', '<h2 id="t">{title}</h2><div role="region" aria-labelledby="t">a</div>'],
+	])(
+		'[require-accessible-name-205] another source that is not known may give one (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+});
+
+describe('content that is known in part', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['jsx', '<button children="a" />'],
+		['jsx', '<button><my-icon only={a}></my-icon></button>'],
+		['jsx', '<button>{a ? "x" : null}</button>'],
+		['jsx', '<button>{a ? <Foo/> : null}</button>'],
+		['jsx', '<button>{a && <i>x</i>}</button>'],
+		['svelte', '<button {...a}></button>'],
+		['svelte', '<button {title}></button>'],
+		['vue', '<template><button :title="a"></button></template>'],
+		['pug', 'button= "a"'],
+		['svelte', '<fieldset role="img">{@html a}</fieldset>'],
+		['svelte', '<figure role="img">{@html a}</figure>'],
+		['svelte', '<table role="img">{@html a}</table>'],
+		['svelte', '<optgroup role="img">{@html a}</optgroup>'],
+		['svelte', '<option role="img">{@html a}</option>'],
+		['svelte', '<summary role="img">{@html a}</summary>'],
+		['svelte', '<a role="img">{@html a}</a>'],
+		['svelte', '<button role="img">{@html a}</button>'],
+	])(
+		'[require-accessible-name-206] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'jsx',
+			'<button onClick={a}></button>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button onClick={a}>' }],
+		],
+		[
+			'vue',
+			'<template><button v-text="\'\'"></button></template>',
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 11,
+					message: 'Require accessible name',
+					raw: '<button v-text="\'\'">',
+				},
+			],
+		],
+		[
+			'jsx',
+			'<button>{a ? <i/> : null}</button>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button>' }],
+		],
+		[
+			'jsx',
+			'<button>{a ? "" : null}</button>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button>' }],
+		],
+		[
+			'svelte',
+			'<button {onclick}></button>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button {onclick}>' }],
+		],
+		[
+			'astro',
+			'<button {onclick}></button>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button {onclick}>' }],
+		],
+		[
+			'vue',
+			'<template><button :onclick="a"></button></template>',
+			[{ severity: 'error', line: 1, col: 11, message: 'Require accessible name', raw: '<button :onclick="a">' }],
+		],
+		[
+			'vue',
+			'<template><button v-show="a"></button></template>',
+			[{ severity: 'error', line: 1, col: 11, message: 'Require accessible name', raw: '<button v-show="a">' }],
+		],
+		[
+			'jsx',
+			'<button key={a}></button>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button key={a}>' }],
+		],
+		[
+			'vue',
+			'<template><button :key="a"></button></template>',
+			[{ severity: 'error', line: 1, col: 11, message: 'Require accessible name', raw: '<button :key="a">' }],
+		],
+		[
+			'jsx',
+			'<button ref={a}><i className={b}/></button>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button ref={a}>' }],
+		],
+		[
+			'svelte',
+			'<button bind:this={a}></button>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button bind:this={a}>' }],
+		],
+		[
+			'vue',
+			'<template><button :class="a"></button></template>',
+			[{ severity: 'error', line: 1, col: 11, message: 'Require accessible name', raw: '<button :class="a">' }],
+		],
+		[
+			'pug',
+			'button= ""',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: 'button' }],
+		],
+		[
+			'pug',
+			'button #{""}',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: 'button' }],
+		],
+		[
+			'svelte',
+			'<fieldset role="img"></fieldset>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<fieldset role="img">' }],
+		],
+		[
+			'svelte',
+			'<figure role="img"></figure>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<figure role="img">' }],
+		],
+		[
+			'svelte',
+			'<table role="img"></table>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<table role="img">' }],
+		],
+		[
+			'svelte',
+			'<optgroup role="img"></optgroup>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<optgroup role="img">' }],
+		],
+		[
+			'svelte',
+			'<option role="img"></option>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<option role="img">' }],
+		],
+		[
+			'svelte',
+			'<summary role="img"></summary>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<summary role="img">' }],
+		],
+		[
+			'svelte',
+			'<a role="img"></a>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<a role="img">' }],
+		],
+		[
+			'svelte',
+			'<button role="img"></button>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button role="img">' }],
+		],
+	])(
+		'[require-accessible-name-207] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
+});
+
+describe('content that code or a slot may render', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['ejs', '<button><% xs.forEach(item) %></button>'],
+		['jsx', '<button type="button" children={x} />'],
+	])(
+		'[require-accessible-name-208] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'jsx',
+			'<button type="button" children={x}><i /></button>',
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 1,
+					message: 'Require accessible name',
+					raw: '<button type="button" children={x}>',
+				},
+			],
+		],
+	])(
+		'[require-accessible-name-209] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
+});
+
+test.each([
 	'<a href="/"><dialog>y</dialog></a>',
 	'<a href="/"><div popover>y</div></a>',
 	'<a href="/"><details>y</details></a>',

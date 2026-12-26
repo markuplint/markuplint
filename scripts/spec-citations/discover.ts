@@ -1,3 +1,4 @@
+import type { FileKind } from './file-kind.ts';
 import type { CollectResult } from './types.ts';
 
 import { execFileSync } from 'node:child_process';
@@ -6,11 +7,10 @@ import { join } from 'node:path';
 
 import { collectAriaCitations, GENERATED_DATA } from './aria.ts';
 import { collectFromMarkdown, collectFromSource, collectFromText } from './collect.ts';
-import { elementSourcePath, SPEC_DATA } from './definition.ts';
+import { elementSourcePath } from './definition.ts';
 import { collectElementCitations } from './elements.ts';
+import { classify } from './file-kind.ts';
 import { collectIndexCitations, INDEX_SOURCE } from './indices.ts';
-
-export type FileKind = 'readme' | 'source' | 'data' | 'doc';
 
 const DOCS = ['website/docs', 'website/i18n/ja/docusaurus-plugin-content-docs'];
 /**
@@ -23,41 +23,6 @@ const DOCS = ['website/docs', 'website/i18n/ja/docusaurus-plugin-content-docs'];
  * rules.
  */
 const PACKAGES = ['packages/@markuplint', 'packages/markuplint'];
-
-/**
- * Which files hold citations, and how they are read.
- *
- * `*.spec.ts` is left out: a test's title is part of the contract that
- * `.claude/rules/spec-files.md` forbids renaming, so a section number in one
- * cannot be fixed even when the check says it is stale.
- */
-export function classify(path: string): FileKind | null {
-	if (/^packages\/@markuplint\/rules\/src\/[^/]+\/README(?:\.ja)?\.md$/.test(path)) {
-		return 'readme';
-	}
-	if (/^packages\/@markuplint\/rules\/src\/[^/]+\/schema\.json$/.test(path)) {
-		return 'data';
-	}
-	if (
-		/^packages\/(?:@markuplint\/[^/]+|markuplint)\/src\/.+\.ts$/.test(path) &&
-		!path.endsWith('.spec.ts') &&
-		!path.endsWith('.d.ts')
-	) {
-		return 'source';
-	}
-	// The spec data sits directly in the directory.
-	if (
-		path.startsWith(`${SPEC_DATA}/`) &&
-		path.endsWith('.jsonc') &&
-		!path.slice(SPEC_DATA.length + 1).includes('/')
-	) {
-		return 'source';
-	}
-	if (/^website\/(?:docs|i18n\/ja\/docusaurus-plugin-content-docs)\/.+\.mdx?$/.test(path)) {
-		return 'doc';
-	}
-	return null;
-}
 
 /**
  * Lists the tracked files that hold citations. `git ls-files` rather than a

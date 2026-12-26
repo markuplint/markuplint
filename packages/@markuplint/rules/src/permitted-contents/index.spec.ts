@@ -6316,7 +6316,8 @@ test.each([
 		'figure',
 	],
 	['svelte', '<figure><figcaption>b</figcaption>{a}<figcaption>d</figcaption></figure>', 38, 'figcaption', 'figure'],
-	['svelte', '<details>{a}b<summary>c</summary></details>', 14, 'summary', 'details'],
+	// The text before the `summary` takes its place, as in `<details>b<summary>`
+	['svelte', '<details>{a}b<summary>c</summary></details>', 1, 'details', null],
 	['ejs', '<table><%- a %><tbody></tbody><thead></thead></table>', 31, 'thead', 'table'],
 ])(
 	'[permitted-contents-403] an element that has no place whatever the code before it renders is not allowed (%s: %s)',
@@ -6327,7 +6328,9 @@ test.each([
 				severity: 'error',
 				line: 1,
 				col,
-				message: `The "${name}" element is not allowed in the "${parent}" element in this context`,
+				message: parent
+					? `The "${name}" element is not allowed in the "${parent}" element in this context`
+					: 'Require an element. (Need "summary")',
 				raw: `<${name}>`,
 			},
 		]);
@@ -6518,4 +6521,386 @@ describe('an element whose content model is not known, in a transparent element'
 	])('[permitted-contents-412] what one of its models allows is not reported: %s', async code => {
 		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
 	});
+});
+
+describe('code whose text is known', () => {
+	const notAllowed = (raw: string, col: number, owner: string) => [
+		{
+			severity: 'error' as const,
+			line: 1,
+			col,
+			raw,
+			message: `The text node is not allowed in the "${owner}" element in this context`,
+		},
+	];
+
+	test.each([
+		['jsx', '<ul>{"a"}<li>b</li></ul>', 5, '{"a"}', 'ul'],
+		['jsx', '<ul><li>b</li>{"a"}</ul>', 15, '{"a"}', 'ul'],
+		['svelte', '<ul>{"a"}<li>b</li></ul>', 5, '{"a"}', 'ul'],
+		['astro', '<ul>{"a"}<li>b</li></ul>', 5, '{"a"}', 'ul'],
+		['vue', '<template><ul>{{ "a" }}<li>b</li></ul></template>', 15, '{{ "a" }}', 'ul'],
+	])(
+		'[permitted-contents-417] is a text that the element may not allow (%s: %s)',
+		async (language, code, col, raw, owner) => {
+			const parser = { '.*': `@markuplint/${language}-parser` };
+			expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(notAllowed(raw, col, owner));
+		},
+	);
+
+	test.each([
+		['jsx', '<ul>{" "}<li>b</li></ul>'],
+		['jsx', '<ul>{null}<li>b</li>{""}</ul>'],
+		['jsx', '<ul>{a}<li>b</li></ul>'],
+		['jsx', '<p>{"a"}<b>b</b></p>'],
+		['jsx', '<title>{"a"}</title>'],
+		['svelte', '<ul>{" "}<li>b</li></ul>'],
+		['vue', '<template><ul>{{ " " }}<li>b</li></ul></template>'],
+	])(
+		'[permitted-contents-418] is not reported where a text is allowed, or when it is blank (%s: %s)',
+		async (language, code) => {
+			const parser = { '.*': `@markuplint/${language}-parser` };
+			expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+		},
+	);
+});
+
+describe('a child that is not allowed in every branch', () => {
+	const lint = async (language: string, code: string) =>
+		(await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } })).violations;
+
+	test.each([
+		['svelte', '<ul>{#if a}<p>a</p>{:else}<p>b</p>{/if}</ul>', [12, 27]],
+		['svelte', '<ul>{#if a}<p>a</p>{:else if b}<p>b</p>{:else}<p>c</p>{/if}</ul>', [12, 32, 47]],
+		['svelte', '<ul>{#await a}<p>a</p>{:then b}<p>b</p>{:catch c}<p>c</p>{/await}</ul>', [15, 32, 50]],
+		// Whatever the others render
+		['svelte', '<ul>{#if a}<p>a</p>{:else}<p>b</p>{/if}<Foo />{@render c()}</ul>', [12, 27]],
+		[
+			'vue',
+			'<template><ul><template v-if="a"><p>a</p></template><template v-else><p>b</p></template></ul></template>',
+			[34, 70],
+		],
+	])('[permitted-contents-419] is reported in each: %s: %s', async (language, code, cols) => {
+		expect(await lint(language, code)).toStrictEqual(
+			cols.map(col => ({
+				severity: 'error',
+				line: 1,
+				col,
+				message: 'The "p" element is not allowed in the "ul" element in this context',
+				raw: '<p>',
+			})),
+		);
+	});
+
+	test.each([
+		['<p><ins>{#if a}<div>a</div>{:else}<div>b</div>{/if}</ins></p>', [16, 35]],
+		['<p><ins><del>{#if a}<div>a</div>{:else}<div>b</div>{/if}</del></ins></p>', [21, 40]],
+		['<p><video>{#if a}<div>a</div>{:else}<div>b</div>{/if}</video></p>', [18, 37]],
+	])('[permitted-contents-420] is reported in a transparent element: %s', async (code, cols) => {
+		expect(await lint('svelte', code)).toStrictEqual(
+			cols.map(col => ({
+				severity: 'error',
+				line: 1,
+				col,
+				message:
+					'The "div" element is not allowed in the "p" element through the transparent model in this context',
+				raw: '<div>',
+			})),
+		);
+	});
+
+	test('[permitted-contents-421] is reported when a transparent element disallows it', async () => {
+		const code = '<div><a href="/">{#if a}<button>b</button>{:else}<button>c</button>{/if}</a></div>';
+		expect(await lint('svelte', code)).toStrictEqual(
+			[25, 50].map(col => ({
+				severity: 'error',
+				line: 1,
+				col,
+				message:
+					'The "a" element is a transparent model but also disallows the "button" element in this context',
+				raw: '<button>',
+			})),
+		);
+	});
+
+	test.each([
+		'<ul>{#if a}<p>a</p>{/if}</ul>',
+		'<ul>{#if a}<p>a</p>{:else}<li>b</li>{/if}</ul>',
+		'<ul>{#if a}<p>a</p>{:else}<Foo />{/if}</ul>',
+		'<ul>{#if a}<p>a</p>{:else}{b}{/if}</ul>',
+		'<p><ins>{#if a}<div>a</div>{:else}<b>b</b>{/if}</ins></p>',
+		'<div><ins>{#if a}<div>a</div>{:else}<div>b</div>{/if}</ins></div>',
+		'<p><Foo>{#if a}<div>a</div>{:else}<div>b</div>{/if}</Foo></p>',
+		'<div><video>{#if a}<source src="a">{:else}<track src="b">{/if}</video></div>',
+		'<div><a href="/">{#if a}<button>b</button>{:else}c{/if}</a></div>',
+		'<div><a href="/">{#if a}<Foo />{:else}<button>c</button>{/if}</a></div>',
+	])('[permitted-contents-422] is not reported when a branch is right, or may be: %s', async code => {
+		expect(await lint('svelte', code)).toStrictEqual([]);
+	});
+});
+
+describe('content that is known in part', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['vue', '<template><details v-html="a"></details></template>'],
+		['vue', '<template><dl><div v-html="a"></div></dl></template>'],
+		['vue', '<template><ruby v-html="a"></ruby></template>'],
+		['jsx', '<html dangerouslySetInnerHTML={{__html:a}} />'],
+		['alpine', '<details x-html="a"></details>'],
+		['vue', '<template><ul v-html="a"><p>b</p></ul></template>'],
+		['vue', '<template><option v-text="a"></option></template>'],
+		['astro', '<details><Fragment set:html={b} /></details>'],
+		['svelte', '<svelte:head><title>{a}</title></svelte:head>'],
+		['svelte', '<details>{a}<summary>b</summary></details>'],
+		['svelte', '<ruby>{a}<rt>b</rt></ruby>'],
+		['pug', 'title= a'],
+		['svelte', '<select><option>{a}</option></select>'],
+		['jsx', '<details>{a}</details>'],
+		['ejs', '<head><title><%= a %></title></head>'],
+		['jsx', '<ul>{a ? "x" : ""}</ul>'],
+	])(
+		'[permitted-contents-423] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'vue',
+			'<template><details v-text="a"></details></template>',
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 11,
+					message: 'Require an element. (Need "summary")',
+					raw: '<details v-text="a">',
+				},
+			],
+		],
+		[
+			'jsx',
+			'<details>{"a"}<summary>b</summary></details>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require an element. (Need "summary")', raw: '<details>' }],
+		],
+		[
+			'jsx',
+			'<picture>{"a"}<img src="a"/></picture>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require an element. (Need "img")', raw: '<picture>' }],
+		],
+		[
+			'jsx',
+			'<ruby>{"a"}</ruby>',
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 1,
+					message: 'Require one or more elements. (Need "rt")',
+					raw: '<ruby>',
+				},
+			],
+		],
+		[
+			'vue',
+			'<template><details>{{ a }}</details></template>',
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 11,
+					message: 'Require an element. (Need "summary")',
+					raw: '<details>',
+				},
+			],
+		],
+		[
+			'svelte',
+			'<details>{a}</details>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require an element. (Need "summary")', raw: '<details>' }],
+		],
+		[
+			'ejs',
+			'<details><%= a %></details>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require an element. (Need "summary")', raw: '<details>' }],
+		],
+		[
+			'pug',
+			'details= a',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require an element. (Need "summary")', raw: 'details' }],
+		],
+		[
+			'jsx',
+			'<ul>{a ? "x" : "y"}</ul>',
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 5,
+					message: 'The text node is not allowed in the "ul" element in this context',
+					raw: '{a ? "x" : "y"}',
+				},
+			],
+		],
+		[
+			'astro',
+			'<ul>{a ? "x" : "y"}</ul>',
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 5,
+					message: 'The text node is not allowed in the "ul" element in this context',
+					raw: '{a ? "x" : "y"}',
+				},
+			],
+		],
+		[
+			'svelte',
+			'<ul>{#if a}<p/>{:else if b}<p/>{:else if c}<p/>{:else if d}<p/>{:else if e}<p/>{:else if f}<p/>{:else}<p/>{/if}</ul>',
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 12,
+					message: 'The "p" element is not allowed in the "ul" element in this context',
+					raw: '<p/>',
+				},
+				{
+					severity: 'error',
+					line: 1,
+					col: 28,
+					message: 'The "p" element is not allowed in the "ul" element in this context',
+					raw: '<p/>',
+				},
+				{
+					severity: 'error',
+					line: 1,
+					col: 44,
+					message: 'The "p" element is not allowed in the "ul" element in this context',
+					raw: '<p/>',
+				},
+				{
+					severity: 'error',
+					line: 1,
+					col: 60,
+					message: 'The "p" element is not allowed in the "ul" element in this context',
+					raw: '<p/>',
+				},
+				{
+					severity: 'error',
+					line: 1,
+					col: 76,
+					message: 'The "p" element is not allowed in the "ul" element in this context',
+					raw: '<p/>',
+				},
+				{
+					severity: 'error',
+					line: 1,
+					col: 92,
+					message: 'The "p" element is not allowed in the "ul" element in this context',
+					raw: '<p/>',
+				},
+				{
+					severity: 'error',
+					line: 1,
+					col: 103,
+					message: 'The "p" element is not allowed in the "ul" element in this context',
+					raw: '<p/>',
+				},
+			],
+		],
+		[
+			'pug',
+			'ul= "a"',
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 3,
+					message: 'The text node is not allowed in the "ul" element in this context',
+					raw: '= "a"',
+				},
+			],
+		],
+	])(
+		'[permitted-contents-424] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
+});
+
+describe('content that code or a slot may render', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['jsx', '<details children={x} />'],
+		['jsx', '<details children={x}>\n</details>'],
+		['astro', '<details>{a && <slot/>}</details>'],
+		['jsx', '<details>{a && <slot/>}</details>'],
+		['astro', '<details>{xs.map(x => <slot/>)}</details>'],
+		['svelte', '<details><svelte:boundary><slot/></svelte:boundary></details>'],
+		['svelte', '<details>{#if a}<slot/>{/if}</details>'],
+		['svelte', '<details>{#each a as b}<slot/>{/each}</details>'],
+	])(
+		'[permitted-contents-425] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'jsx',
+			'<ul children={x}><div>a</div></ul>',
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 18,
+					message: 'The "div" element is not allowed in the "ul" element in this context',
+					raw: '<div>',
+				},
+			],
+		],
+		[
+			'jsx',
+			'<details>{a && <b/>}</details>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Require an element. (Need "summary")', raw: '<details>' }],
+		],
+	])(
+		'[permitted-contents-426] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
 });

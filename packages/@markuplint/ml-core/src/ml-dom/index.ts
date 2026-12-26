@@ -28,6 +28,7 @@ export {
 	mayBeRenderedTogether,
 	mayBeRepeatedWith,
 	mayRepeat,
+	isConditionInExpression,
 } from './helper/conditional-block.js';
 
 export type { FlatBranch, FlatPart } from './helper/flat-branches.js';
@@ -41,6 +42,8 @@ export {
 export { closeByEndTag } from './helper/open-elements.js';
 export { findPossiblePrecedingElements, getPossiblePrecedingElements } from './helper/preceding-elements.js';
 export { getMarkupPiece } from './helper/markup-piece.js';
+export type { ValueOfExpression } from './helper/values-of-expression.js';
+export { readValuesOfExpression } from './helper/values-of-expression.js';
 export { isUnknownWrapper } from './helper/slot-content.js';
 export type { RenderedChoice, RenderedPart } from './helper/rendered-children.js';
 export {

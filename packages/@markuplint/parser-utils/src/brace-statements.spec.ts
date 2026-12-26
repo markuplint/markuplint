@@ -2,7 +2,7 @@ import type { StatementEvent } from './types.js';
 
 import { describe, expect, test } from 'vitest';
 
-import { readBraceStatements } from './brace-statements.js';
+import { braceCodeRendersNothing, mayCallFunctionOfTemplate, readBraceStatements } from './brace-statements.js';
 
 /** The events in short: `+if(a) {` opens, `>else {` goes on, `-{` ends, `break` leaves, and `?` is not known */
 function short(events: readonly StatementEvent[]) {
@@ -218,4 +218,71 @@ describe('php: a code that may render something beside the statement', () => {
 test('a long code is read in a short time', { timeout: 5000 }, () => {
 	const code = 'if (a) { b("c") } else { d(`e`) }\n'.repeat(20_000);
 	expect(readBraceStatements(code, 'js').length).toBe(0);
+});
+
+describe('braceCodeRendersNothing', () => {
+	test.each([
+		['js', 'const a = 1'],
+		['js', 'a = b ? 1 : 2;'],
+		['js', '// a'],
+		['php', '$a = 1;'],
+		['php', '/* a */'],
+	] as const)('%s: nothing comes from `%s`', (language, code) => {
+		expect(braceCodeRendersNothing(code, language)).toBe(true);
+	});
+
+	test.each([
+		['js', 'if (a) {'],
+		['js', '}'],
+		['php', 'the_title();'],
+		['php', 'echo $a;'],
+		['php', 'if ($a):'],
+		['php', 'endif;'],
+	] as const)('%s: something may come from `%s`, or it is part of a statement', (language, code) => {
+		expect(braceCodeRendersNothing(code, language)).toBe(false);
+	});
+});
+
+describe('mayCallFunctionOfTemplate', () => {
+	test.each([
+		['js', 'item()'],
+		['js', 'a && item(b)'],
+		['js', 'await item()'],
+		['js', 'xs.forEach(item)'],
+		['js', 'xs.forEach(x => item(x))'],
+		['js', '_.each(xs, item)'],
+		['js', 'item.call(this, a)'],
+		['js', 'items["a"]()'],
+		['js', 'item?.()'],
+		['js', '(a || b)()'],
+		['js', 'if (a == item()) b = 1'],
+		['php', 'the_title()'],
+		['php', '$f("a")'],
+		['php', '$this->a["b"]()'],
+		['php', '($this->a)()'],
+		['php', 'if (show()) $a = 1;'],
+		['php', '$a = get()'],
+	] as const)('%s: `%s` may', (language, code) => {
+		expect(mayCallFunctionOfTemplate(code, language)).toBe(true);
+	});
+
+	test.each([
+		['js', 'const a = 1'],
+		['js', 'let a = b(c)'],
+		['js', 'const a = await b(c)'],
+		['js', 'const a = b.c(d)[0].filter(e)'],
+		['js', 'function item(a) {'],
+		['js', 'xs.push(a)'],
+		['js', 'xs.forEach(x => { b += x; })'],
+		['js', 'xs.slice(1)'],
+		['js', 'if (a) (b)'],
+		['js', 'new Item(a)'],
+		['js', 'String(a)'],
+		['js', '"item()"'],
+		['php', '$a = (int) ($b);'],
+		['php', 'if (isset($a)) $b = 1;'],
+		['php', 'function item($a) {'],
+	] as const)('%s: `%s` does not', (language, code) => {
+		expect(mayCallFunctionOfTemplate(code, language)).toBe(false);
+	});
 });

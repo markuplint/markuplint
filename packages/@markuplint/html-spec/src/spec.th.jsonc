@@ -70,30 +70,31 @@
 	},
 	"aria": {
 		// No corresponding role if the ancestor table element is not exposed as a role=table, grid or treegrid.
+		// `:role(table)` is a table that keeps its role although `role` says another, as one that is focusable (`role=none tabindex=0`)
 		"implicitRole": false,
 		// No role if the ancestor table element has role=table, grid, or treegrid; otherwise any role.
 		"permittedRoles": true,
 		// role=columnheader, rowheader or cell if the ancestor table element is exposed as a role=table.
 		// role=columnheader, rowheader or gridcell if the ancestor table element is exposed as a role=grid or treegrid.
 		"conditions": {
-			"table:is(:not([role]), [role=table]) > :is(thead, tfoot, tbody) > tr > th, table:is(:not([role]), [role=table]) > tr > th": {
+			"table:is(:not([role]), [role=table], :role(table)) > :is(thead, tfoot, tbody) > tr > th, table:is(:not([role]), [role=table], :role(table)) > tr > th": {
 				"implicitRole": "cell"
 			},
 			"table:is([role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > th, table:is([role=grid], [role=treegrid]) > tr > th": {
 				"implicitRole": "gridcell"
 			},
-			"table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > thead > tr > th:not([scope])": {
+			"table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > thead > tr > th:not([scope])": {
 				"implicitRole": "columnheader"
 			},
-			"table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > :is(tfoot, tbody) > tr > th:not([scope]), table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > tr > th:not([scope])": {
+			"table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > :is(tfoot, tbody) > tr > th:not([scope]), table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > tr > th:not([scope])": {
 				"implicitRole": "rowheader"
 			},
 			// https://w3c.github.io/aria/#columnheader Base Concept: HTML th[scope="col"]
-			"table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > th[scope=col], table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > tr > th[scope=col]": {
+			"table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > th[scope=col], table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > tr > th[scope=col]": {
 				"implicitRole": "columnheader"
 			},
 			// https://w3c.github.io/aria/#rowheader Base Concept: HTML th[scope="row"]
-			"table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > th[scope=row], table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > tr > th[scope=row]": {
+			"table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > th[scope=row], table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > tr > th[scope=row]": {
 				"implicitRole": "rowheader"
 			},
 			"table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > th, table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > tr > th": {

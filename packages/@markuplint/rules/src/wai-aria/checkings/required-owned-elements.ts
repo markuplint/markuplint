@@ -2,7 +2,7 @@ import type { Options } from '../types.js';
 import type { Element, ElementChecker, Block, ChildNode } from '@markuplint/ml-core';
 import type { ARIARole, ARIAVersion } from '@markuplint/ml-spec';
 
-import { getFlatBranchesIn, rendersUnknownNode } from '@markuplint/ml-core';
+import { expandConditionalBlocks, getFlatBranchesIn, rendersUnknownNode } from '@markuplint/ml-core';
 import {
 	ARIA_RECOMMENDED_VERSION,
 	getComposedParentElement,
@@ -13,8 +13,8 @@ import {
 } from '@markuplint/ml-spec';
 import { hasText } from '@markuplint/shared';
 
-import { getKnownTextOfCode, isRoleUnknown } from '../../helpers.js';
-import { getUnmovedChildren, hasUnknownFragment } from '../../rendered-children.js';
+import { contentIsGivenByAttr, isRoleUnknown, mayRenderUnknownElement } from '../../helpers.js';
+import { getUnmovedChildren, getUnmovedChildrenOfEveryBranch, hasUnknownFragment } from '../../rendered-children.js';
 import { noTranslate } from '../../no-translate.js';
 
 /**
@@ -24,7 +24,7 @@ import { noTranslate } from '../../no-translate.js';
  * - `BUSY`: the child has `aria-busy="true"`, indicating content is still loading.
  * - `OTHER`: the child is an element but does not satisfy any required owned role.
  * - `PB`: the child is a preprocessor block (template syntax), which may produce required elements. One that is known to
- *   render a text or nothing is `NO_ELEMENT`.
+ *   render no element is `NO_ELEMENT`, and a condition is not one: what its branches have is classified in its place.
  * - `UNKNOWN`: an element whose rendered children cannot be known, such as a pretended component that renders
  *   something its pretender does not tell.
  * - `NO_ELEMENT`: the child is not an element node (e.g., text or comment).
@@ -156,30 +156,18 @@ function mayOwnRequired(
 		return true;
 	}
 
-	/**
-	 * Has mutable children
-	 *
-	 * Ex:
-	 *
-	 * ```jsx
-	 * <table>
-	 *   <tbody>
-	 *     {list.map((item) => <tr><td>{item}</td></tr>)}
-	 *   </tbody>
-	 * </table>
-	 * ```
-	 */
-	return isOwnedContentMutable(el);
+	return isOwnedContentMutable(el, version);
 }
 
 /**
  * Determines whether the owned child nodes may not yet exist (e.g., empty or
  * containing only `<script>` / `<template>` elements that could dynamically create content).
  *
- * @param childNodes - The child nodes the element owns (see `getOwnedChildNodes`).
- * @returns `true` if the nodes are empty or only contain script/template elements.
+ * @param ownedChildNodes - The child nodes the element owns (see `getOwnedChildNodes`).
+ * @returns `true` if the nodes, those in a branch included, are empty or only contain script/template elements.
  */
-function mayBeBeforeCreated(childNodes: readonly ChildNode<boolean, Options>[]) {
+function mayBeBeforeCreated(ownedChildNodes: readonly ChildNode<boolean, Options>[]) {
+	const childNodes = expandConditionalBlocks(ownedChildNodes);
 	if (childNodes.every(child => child.is(child.TEXT_NODE) && !hasText(child.textContent))) {
 		return true;
 	}
@@ -201,8 +189,9 @@ function mayBeBeforeCreated(childNodes: readonly ChildNode<boolean, Options>[]) 
  * whose owned elements are all in a loop is therefore satisfied, though it owns none when the loop has no
  * items. This is the limit of a static check, which reports only what is a problem whatever the loop renders,
  * as it reports nothing when a `{#if}` branch may hold the owned element. Reading the body as unknown would
- * not report more, and would stop reporting a body that is not the required role. A language whose tags are beside the
- * content (`<% for (…) { %>…<% } %>`) is read in the same way.
+ * not report more, and would stop reporting a body that is not the required role. The branches of a condition are read as
+ * well, as if each were rendered: when no branch has the owned element, no render has it. A language whose tags are beside
+ * the content (`<% for (…) { %>…<% } %>`) is read in the same way.
  *
  * A role that is expected with what it owns (`rowgroup > row`) is there with a child that owns it as the parent does its
  * own (`mayOwnRequired`): in a component, a branch or an element that is transparent for ownership too.
@@ -229,10 +218,6 @@ function classifyChildren(
 			continue;
 		}
 		if (child.is(child.ELEMENT_NODE)) {
-			if (getFlatBranchesIn(child, el).some(({ type }) => type !== 'each')) {
-				result.push([child, 'UNKNOWN']);
-				continue;
-			}
 			if (child.isRenderedAway) {
 				result.push(...classifyRenderedAway(child, el, expected, version));
 				continue;
@@ -281,11 +266,9 @@ function classifyChildren(
 				continue;
 			}
 			result.push([child, 'OTHER']);
-		} else if (
-			child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) &&
-			!child.rendersNothing &&
-			getKnownTextOfCode(child) === null
-		) {
+		} else if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && !child.isUnread) {
+			result.push(...classifyChildren(el, [...child.childNodes], expected, version));
+		} else if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && mayRenderUnknownElement(child)) {
 			result.push([child, 'PB']);
 		} else {
 			result.push([null, 'NO_ELEMENT']);
@@ -300,10 +283,10 @@ function classifyChildren(
  * is written in it is owned by what is above it, as if it were written there. A component that stands for a fragment is
  * met only in such an element: `getUnmovedChildren` gives what it renders in its place.
  *
- * Which of the branches of `v-if` and `v-else` is rendered is not known, as for a block of template syntax:
- * `UNKNOWN`. A `v-for` is not looked at here: `MLNode#childNodes` flattens its body into the parent, as it does
- * the body of an `each` block, so the body is owned as it is written. A `v-slot` of a name other than the default one, or of a
- * dynamic name, is rendered where the component places that slot, which is not known from the markup either.
+ * Which of the branches of `v-if` and `v-else` is rendered is not known, so what each of them has is classified, as for a
+ * block of template syntax. A `v-for` is not looked at here: `MLNode#childNodes` flattens its body into the parent, as it
+ * does the body of an `each` block, so the body is owned as it is written. A `v-slot` of a name other than the default one,
+ * or of a dynamic name, is rendered where the component places that slot, which is not known from the markup: `UNKNOWN`.
  * What is passed to the default slot is what the component renders for its children.
  *
  * @param template - The element that is rendered away
@@ -320,7 +303,7 @@ function classifyRenderedAway(
 	expected: readonly string[],
 	version: ARIAVersion,
 ): OwnedElement[] {
-	if (template.blockBehavior || (template.slotTarget !== undefined && template.slotTarget !== 'default')) {
+	if (template.slotTarget !== undefined && template.slotTarget !== 'default') {
 		return [[template, 'UNKNOWN']];
 	}
 	return classifyChildren(owner, getUnmovedChildren(template), expected, version);
@@ -364,7 +347,7 @@ function classifySlot(
 	const mutable = assigned.some(
 		node =>
 			node.is(node.ELEMENT_NODE) &&
-			(node.hasMutableAttributes() || node.hasMutableChildren(true, isFlattenedSlot)),
+			(node.hasMutableAttributes() || node.hasMutableChildren(true, isFlattenedSlot, mayRenderUnknownElement)),
 	);
 	if (mutable) {
 		return [[slot, 'UNKNOWN']];
@@ -476,29 +459,54 @@ function isFlattenedSlot(
 }
 
 /**
- * Whether the nodes `el` owns may be rendered by something the markup does not show:
- * template syntax, a mutable attribute or a component that no pretender resolved among them
- * (`hasMutableChildren`), or a pretender whose `contents` are unknown ({@link mayOwnUnknownNode}).
- * For a shadow host they are read in the shadow root, as that is what it owns: a light
- * child that no `slot` places is not rendered, mutable or not.
+ * Whether an element that `el` owns may be rendered by something that `classifyChildren` does not meet, as it reads
+ * `childNodes`: code that is flattened out of them and may render an element, a `slot` of a framework
+ * (`isFlattenedSlot`), a `template` element that may be a shadow root (a `shadowrootmode` that is not known, or one
+ * in a framework that does not make it the shadow root as the parser of HTML does), what an attribute gives (`v-html`), or
+ * what a pretender does not tell ({@link mayOwnUnknownNode}). For a shadow host they are read in the shadow root, as that
+ * is what it owns: a light child that no `slot` places is not rendered.
  *
- * A `slot` is not counted here unless it is flattened out of the child nodes (`isFlattenedSlot`):
- * `classifySlot` reads what it renders where the owned elements are looked for through it, and a slot
- * that is not reached places nothing as an owned element.
+ * It goes as deep as `el` owns: through the elements that are transparent for ownership. What any other element holds is
+ * owned by that one, whatever it is (`{b}` of `<ul><p>{b}</p></ul>`).
  *
  * @param el - The element, or a virtual slot wrapper, which has the nodes given to the component.
+ * @param version - The WAI-ARIA version, which decides the roles that are transparent
  * @returns `true` when the owned nodes may differ from the markup.
  */
 function isOwnedContentMutable(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<boolean, Options>,
+	version: ARIAVersion,
 ): boolean {
 	const template = getShadowRootTemplate(el);
 	if (template === 'unknown') {
 		return true;
 	}
 	const scope = template ?? el;
-	return scope.hasMutableChildren(true, isFlattenedSlot) || mayOwnUnknownNode(scope);
+	return (
+		contentIsGivenByAttr(scope, 'element') ||
+		mayOwnUnknownNode(scope) ||
+		getUnmovedChildrenOfEveryBranch(scope).some(child => {
+			if (!child.is(child.ELEMENT_NODE)) {
+				return mayRenderUnknownElement(child);
+			}
+			if (isFlattenedSlot(child) || child.isUnresolvedComponent()) {
+				return true;
+			}
+			if (child.localName === 'template' && !child.isRenderedAway) {
+				return (
+					child.hasMutableAttributes() ||
+					(child.hasAttribute('shadowrootmode') && isOwnedContentMutable(child, version))
+				);
+			}
+			const { specs } = child.ownerMLDocument;
+			return (
+				(child.isRenderedAway ||
+					isTransparentForOwnership(getComputedRole(specs, child, version).role?.name, version)) &&
+				isOwnedContentMutable(child, version)
+			);
+		})
+	);
 }
 
 /**

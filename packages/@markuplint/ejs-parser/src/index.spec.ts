@@ -285,3 +285,13 @@ test.each([
 ])('a block that the file ends in: %s', (code, expected) => {
 	expect(parse(code).nodeList.map(({ type, offset, raw }) => [type, offset, raw])).toStrictEqual(expected);
 });
+
+test.each([
+	['<p><%= a %></p>', false],
+	['<%= a %>', false],
+	['<p><%- a %></p>', undefined],
+	['<p><% a %></p>', undefined],
+])('an output that is escaped renders no element: %s', (code, expected) => {
+	const block = parser.parse(code).nodeList.find(node => node.type === 'psblock');
+	expect(block?.type === 'psblock' && block.rendersUnknownElement).toBe(expected);
+});

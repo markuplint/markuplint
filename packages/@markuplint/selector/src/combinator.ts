@@ -14,6 +14,9 @@
  *   resolves has a parent, and which one it is the markup does not tell: neither is the result of `>` known, whether the
  *   selector is about what the parent is (`dl > div`) or what it is not (`:not(ul) > li`), unless it is the component
  *   that is named (`Card > p`).
+ * - An element at the top of a file that is a part of a page, or of the content of a `<template>`, has no parent: a
+ *   selector that a user writes is about the markup that there is. A caller whose selector is about the page asks for
+ *   what is above it to be not known ({@link withUnknownTop}).
  *
  * A selector may be about what is written instead, and says so by naming it. A compound selector that names an element
  * ({@link Step#names}) finds one that is rendered away, or a component, where it is written: `template > li`,
@@ -99,10 +102,10 @@ export function findByCombinator<R extends Outcome>(
 ): Found<R> {
 	switch (combinator) {
 		case ' ': {
-			return findFirst(reachAncestors(el, scope), step);
+			return orUnknownTop(findFirst(reachAncestors(el, scope), step), el, true, step);
 		}
 		case '>': {
-			return findFirst(reachParents(el, scope), step, isNotToldAsParent);
+			return orUnknownTop(findFirst(reachParents(el, scope), step, isNotToldAsParent), el, false, step);
 		}
 		case '+':
 		case ':has(+)': {
@@ -126,6 +129,65 @@ export function findByCombinator<R extends Outcome>(
 			);
 		}
 	}
+}
+
+/**
+ * Whether what is above the top of a piece of a page is not known in the match that is made ({@link withUnknownTop}). It
+ * is module-level for the reason of {@link currentAnchor}.
+ */
+let isTopUnknown = false;
+
+/**
+ * Matches a selector that is about the page an element gets into, such as a condition of a specification
+ * (`picture > source`), and not about the markup: what a file that is a part of a page, or the content of a `<template>`,
+ * is put in is not told, so neither is the result of a combinator that goes above its top
+ * ({@link SelectorUnmatchedResult#unknown}).
+ *
+ * @template R - What `match` returns
+ * @param match - Matches the selector, which must not be asynchronous
+ * @returns What `match` returns
+ */
+export function withUnknownTop<R>(match: () => R): R {
+	const outer = isTopUnknown;
+	isTopUnknown = true;
+	try {
+		return match();
+	} finally {
+		isTopUnknown = outer;
+	}
+}
+
+/** Whether the match that is made is one of {@link withUnknownTop}, whose results are not those of another match */
+export function isMatchOfUnknownTop(): boolean {
+	return isTopUnknown;
+}
+
+/**
+ * @param found - What a combinator finds among the elements that the markup tells
+ * @param el - The element that it goes from
+ * @param isDeep - Whether it goes to every ancestor, or to the parent alone
+ * @param step - What is before the combinator. The scoping root is an element of the markup, never one above it
+ * @returns `found`, or that it is not known when the combinator finds none and goes above the top
+ */
+function orUnknownTop<R extends Outcome>(
+	found: Found<R>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	isDeep: boolean,
+	step: Step<R>,
+): Found<R> {
+	if (!isTopUnknown || found.match || found.unknown || step.names === 'scope') {
+		return found;
+	}
+	let top = el;
+	for (let parent = getParentElement(top); parent; parent = getParentElement(top)) {
+		if (!isDeep) {
+			return found;
+		}
+		top = parent;
+	}
+	const root = top.getRootNode?.();
+	return root?.isFragment || root?.isTemplateContent ? { match: null, unknown: true } : found;
 }
 
 /**

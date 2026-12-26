@@ -1,3 +1,4 @@
+export { withUnknownTop } from './combinator.js';
 export { compareSpecificity } from './compare-specificity.js';
 export {
 	contentModelFirstChildBase,

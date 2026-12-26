@@ -2,6 +2,7 @@
 
 import type { LabelOfControl } from '../helper/labels.js';
 import type { DeclarativeShadowRootAttachment } from '../helper/tree-scope.js';
+import type { MLBlock } from './block.js';
 import type { MLChildNode } from './child-node.js';
 import type { MLDocument } from './document.js';
 import type { MLNamedNodeMap } from './named-node-map.js';
@@ -32,7 +33,13 @@ import { getLabelableState, getSpecByTagName, labelledbyMayReferToUnknownId, mem
 import { pretenderNamespaceToURI } from '@markuplint/ml-config';
 import { ConfigParserError, getChildNamespace, inferFragmentNamespace } from '@markuplint/parser-utils';
 import type { SelectorMatches } from '@markuplint/selector';
-import { InvalidSelectorError, createSelector, matchSelector, typeNameMatches } from '@markuplint/selector';
+import {
+	InvalidSelectorError,
+	createSelector,
+	matchSelector,
+	typeNameMatches,
+	withUnknownTop,
+} from '@markuplint/selector';
 
 import {
 	getAccnameOfEveryBranch,
@@ -57,7 +64,9 @@ import {
 	getFlatTreeSlot,
 	getFlattenedSlottables,
 } from '../helper/slot-assignment.js';
+import { isConditionInExpression } from '../helper/conditional-block.js';
 import { getTreeChildren, getTreeSiblings } from '../helper/rendered-children.js';
+import { readValuesOfExpression } from '../helper/values-of-expression.js';
 import { createSlotContent, getSlotWrapper, isUnknownWrapper, UNKNOWN_ELEMENT } from '../helper/slot-content.js';
 import {
 	getDeclarativeShadowRootAttachment,
@@ -4538,17 +4547,29 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * Checks whether this element has any mutable attributes, such as spread
 	 * attributes, attributes with dynamic values from template expressions, or attributes that only some renders have
 	 * ({@link MLAttr.isConditional}).
+	 * An attribute that tells of no property of the element is not one, whatever the code of it is: a condition or a loop
+	 * (`v-if`, `v-for`), which decides whether the element is rendered, an event (`onClick={a}`, `@click`), a `key` or a `ref`,
+	 * and what styles the element (`class`, `style`).
 	 * It is true as well for a component that its `as` attribute makes stand for an element, which may set
 	 * attributes of its own (`PretenderContextPretender#fromAsAttribute`).
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @param isIrrelevant - Tells the attributes that do not count, for a caller that asks about a part of the element that
+	 * they do not decide
 	 * @returns True if any attribute is dynamic, conditional, or lacks a name node (spread)
 	 */
-	hasMutableAttributes() {
+	hasMutableAttributes(isIrrelevant?: (attr: MLAttr<T, O>) => boolean) {
 		if (this.#isMadeOfAsAttribute) {
 			return true;
 		}
 		for (const attr of this.attributes) {
+			if (
+				attr.nameNode &&
+				!attr.isSpread &&
+				(attr.isOverriddenByChildren || tellsNoProperty(attr) || isIrrelevant?.(attr))
+			) {
+				continue;
+			}
 			if (!attr.nameNode || attr.isConditional) {
 				return true;
 			}
@@ -4723,7 +4744,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * `conditionalChildNodes()`, but what is written in a branch is as unknown as what is written
 	 * outside of it: the walk goes into the branches (`{#if a}{label}{/if}` and `{#if a}<Comp />{/if}`
 	 * are mutable as `{label}` and `<Comp />` are). A block that is not read (`MLBlock#isUnread`, e.g. expression
-	 * output like `{value}`) can produce arbitrary content, so the children are considered mutable.
+	 * output like `{value}`) can produce arbitrary content, so the children are considered mutable, unless its code tells
+	 * the text that it renders (`{"a"}`), or that it renders none (`{null}`).
 	 *
 	 * A component that no pretender resolved renders something that is not known, however its
 	 * attributes are written (`size={size}`, `size={16}` and `size="16"` tell the same): a rule that
@@ -4740,15 +4762,22 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * know it. A rule that reads what a slot of a shadow root renders by `MLElement#getAssignedNodes` says
 	 * which slots are with `isMutableSlot`.
 	 *
+	 * A rule that asks about elements alone says with `isMutableCode` that code which renders no element of its own
+	 * (`{name}` of Svelte, `MLBlock#rendersUnknownElement`) is not mutable. What is written in the code is read all the same.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @param attr - When true, also considers children with mutable attributes, and components that no
 	 * pretender resolved, as mutable
 	 * @param isMutableSlot - Whether a `slot` among the descendants may render what is not known
+	 * @param isMutableCode - Whether a block that is not read may render what the caller asks about
 	 * @returns True if this element has potentially mutable children
 	 */
-	hasMutableChildren(attr = false, isMutableSlot: (slot: MLElement<T, O>) => boolean = () => true): boolean {
-		return hasMutableNodes(this.getPureChildNodes(), attr, isMutableSlot);
+	hasMutableChildren(
+		attr = false,
+		isMutableSlot: (slot: MLElement<T, O>) => boolean = () => true,
+		isMutableCode: (code: MLBlock<T, O>) => boolean = () => true,
+	): boolean {
+		return hasMutableNodes(this.getPureChildNodes(), attr, isMutableSlot, isMutableCode);
 	}
 
 	/**
@@ -4953,12 +4982,15 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @param selector - The CSS selector
+	 * @param options - How to read what is above the markup
+	 * @param options.isTopUnknown - Whether what is above an element at the top of a file that is a part of a page, or of
+	 *   the content of a `template` element, is not known: `ol > li` is then `'unknown'` for a `li` there. Without it such
+	 *   an element is in nothing, and the condition is `'unmatched'`
 	 * @returns `'matched'`, `'unmatched'`, or `'unknown'`
 	 */
-	renderedMatchState(selector: string): MatchState {
-		return this.readAsRendered(() =>
-			toMatchState(matchSelector(this, selector, undefined, this.ownerMLDocument.specs)),
-		);
+	renderedMatchState(selector: string, options?: { readonly isTopUnknown?: boolean }): MatchState {
+		const match = () => toMatchState(matchSelector(this, selector, undefined, this.ownerMLDocument.specs));
+		return this.readAsRendered(() => (options?.isTopUnknown ? withUnknownTop(match) : match()));
 	}
 
 	/**
@@ -6017,6 +6049,34 @@ function toMatchState(result: SelectorMatches): MatchState {
 }
 
 /**
+ * The attributes that say nothing of what the element is or has, by the name that is written:
+ *
+ * - The conditions and the loops of Vue, and `v-show`, which shows the element or not
+ * - The events (`onClick` of React, `@click` and `v-on` of Vue and Alpine, `on:click` of Svelte)
+ * - What tells the framework which element it is (`key`, `ref`, `bind:this`)
+ * - What styles it (`class`, `className`, `class:a`, `style:color`)
+ */
+const TELLS_NO_PROPERTY =
+	/^(?:v-(?:if|else-if|else|for|show)$|[Oo][Nn][:A-Z]|@|v-on(?:[.:]|$)|x-(?:on:|show$)|bind:this$|(?:class|style):)/;
+
+/** The same, by the name of the attribute that is meant: `class` of `:class`, `onclick` of `{onclick}` */
+const NAMES_OF_NO_PROPERTY: ReadonlySet<string> = new Set(['key', 'ref', 'class', 'classname', 'style']);
+
+/** Whether an attribute tells of no property of the element. The names of the events in lower case are those of the spec */
+function tellsNoProperty<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: MLAttr<T, O>,
+): boolean {
+	const name = asciiLowerCase(attr.name);
+	return (
+		TELLS_NO_PROPERTY.test(attr.nameNode?.raw ?? '') ||
+		TELLS_NO_PROPERTY.test(attr.name) ||
+		NAMES_OF_NO_PROPERTY.has(name) ||
+		name in (attr.ownerMLDocument.specs.def['#globalAttrs']['#GlobalEventAttrs'] ?? {})
+	);
+}
+
+/**
  * The walk of {@link MLElement.hasMutableChildren}. A block that is read (`MLBlock#isUnread`) is not
  * mutable itself, but what is written in its branches is as unknown as what is written outside
  * of it, so the walk goes into it.
@@ -6027,10 +6087,17 @@ function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
 	attr: boolean,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	isMutableSlot: (slot: MLElement<T, O>) => boolean,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	isMutableCode: (code: MLBlock<T, O>) => boolean,
 ): boolean {
 	for (const child of nodes) {
 		if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-			if (child.isUnread || hasMutableNodes(child.getPureChildNodes(), attr, isMutableSlot)) {
+			// Code whose text is told (`{"a"}`, `{null}`) is read as that text
+			const isUnread = child.isUnread && child.textContent === null && !rendersOnlyItsNodes(child);
+			if (
+				(isUnread && isMutableCode(child)) ||
+				hasMutableNodes(child.getPureChildNodes(), attr, isMutableSlot, isMutableCode)
+			) {
 				return true;
 			}
 			continue;
@@ -6042,7 +6109,7 @@ function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
 			if (attr && child.isUnresolvedComponent()) {
 				return true;
 			}
-			if (child.hasMutableChildren(attr, isMutableSlot)) {
+			if (child.hasMutableChildren(attr, isMutableSlot, isMutableCode)) {
 				return true;
 			}
 			if (child.localName === 'slot' && isMutableSlot(child)) {
@@ -6051,6 +6118,16 @@ function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
 		}
 	}
 	return false;
+}
+
+/** Whether an expression renders what is written in it or nothing: `{a && <i />}`, `{a ? <i /> : null}` */
+function rendersOnlyItsNodes(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	code: MLBlock<any, any>,
+): boolean {
+	return isConditionInExpression(code)
+		? [...code.getPureChildNodes()].length > 0
+		: !!readValuesOfExpression(code)?.every(({ text }) => text.trim() === '');
 }
 
 /**

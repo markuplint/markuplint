@@ -50,13 +50,16 @@ export function fits(
 		}
 		const { model, max } = normalizeModel(entry);
 		// An entry that takes none of the nodes may have taken one that is not told
-		let taken = from;
-		for (let i = 0; i < max; i++) {
-			const next = new Set([...taken, ...(isModel(model) ? readOne(model, taken) : readSequence(model, taken))]);
-			if (next.size === taken.size) {
-				break;
+		const taken = new Set(from);
+		// Only what the last repetition added is read on from: the rest has been, and reading it again makes the cost the
+		// square of the number of nodes
+		let added = from;
+		for (let i = 0; i < max && added.size > 0; i++) {
+			const next = isModel(model) ? readOne(model, added) : readSequence(model, added);
+			added = new Set([...next].filter(index => !taken.has(index)));
+			for (const index of added) {
+				taken.add(index);
 			}
-			taken = next;
 		}
 		return taken;
 	}
