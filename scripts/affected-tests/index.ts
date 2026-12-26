@@ -18,14 +18,14 @@
  * `vitest related` is given the files, not the specs, because a spec that was never named could
  * still import one of them; the specs the plan names are in the list as well and run themselves.
  */
-import type { Change, ChangeStatus, Plan } from './classify.ts';
+import type { Change, Plan } from './classify.ts';
 
 import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { plan } from './classify.ts';
+import { parseChanges, plan } from './classify.ts';
 import { createProbe, root } from './probe.ts';
 
 /**
@@ -45,19 +45,7 @@ function readChanges(base: string, head: string): Change[] | null {
 	if (diff.status !== 0) {
 		return null;
 	}
-	const fields = diff.stdout.split('\0').filter(Boolean);
-	const changes: Change[] = [];
-	for (let index = 0; index + 1 < fields.length; index += 2) {
-		const letter = fields[index]?.[0];
-		const file = fields[index + 1];
-		if (file !== undefined) {
-			// A type change (`T`, a file that became a symlink) or any status that is not an addition or
-			// a deletion is a modification: dropping the file would shrink the plan.
-			const status: ChangeStatus = letter === 'A' || letter === 'D' ? letter : 'M';
-			changes.push({ status, path: file });
-		}
-	}
-	return changes;
+	return parseChanges(diff.stdout);
 }
 
 function write(line: string): void {
