@@ -40,14 +40,18 @@ describe('JSX that is nested deeply', { timeout: 60_000 }, () => {
 	});
 
 	test('goes through `permitted-contents` when only the innermost element has the rule', async () => {
-		// What an `<a>` can contain is what its parent can, so the rule goes through all the ancestors. If every element had it,
-		// what is wrong in the parent of each would be known already
 		const [result] = await lintJSX([nested('a', DEEPEST)], {
 			nodeRules: [{ selector: '.innermost', rules: { 'permitted-contents': true } }],
 		});
-		// Each `<a>` in another one
+		// Each of the others disallows an `<a>` in it, and has no rule
+		expect(result?.violations).toHaveLength(0);
+		expect(new Set(result?.violations.map(({ ruleId }) => ruleId))).toStrictEqual(new Set());
+	});
+
+	test('goes through `permitted-contents` when each element disallows what is nested in it', async () => {
+		// Each `<a>` is asked for all that is in it (`:has()`)
+		const [result] = await lintJSX([nested('a', DEEPEST)], { rules: { 'permitted-contents': true } });
 		expect(result?.violations).toHaveLength(DEEPEST - 2);
-		expect(new Set(result?.violations.map(({ ruleId }) => ruleId))).toStrictEqual(new Set(['permitted-contents']));
 	});
 
 	test('is an error of its file alone when it is deeper', async () => {

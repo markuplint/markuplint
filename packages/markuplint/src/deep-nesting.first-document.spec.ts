@@ -13,7 +13,6 @@ import { lint } from './api/lint.js';
 const OTHERS = 698;
 
 test('JSX that is nested deeply can be the first document of a run', { timeout: 60_000 }, async () => {
-	// For the innermost `<a>`, `permitted-contents` goes through all the ancestors, and through all that is in each (`:has()`)
 	const sourceCode = `${'<a>'.repeat(OTHERS)}<a className="innermost">a</a>${'</a>'.repeat(OTHERS)}`;
 	const [result] = await lint([{ sourceCode, name: '0.jsx' }], {
 		noSearchConfig: true,
@@ -23,6 +22,6 @@ test('JSX that is nested deeply can be the first document of a run', { timeout: 
 			nodeRules: [{ selector: '.innermost', rules: { 'permitted-contents': true } }],
 		},
 	});
-	// Each `<a>` in another one
-	expect(result?.violations).toHaveLength(OTHERS);
+	// Each of the others disallows an `<a>` in it, and has no rule
+	expect(result?.violations).toHaveLength(0);
 });
