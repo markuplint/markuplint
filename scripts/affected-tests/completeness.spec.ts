@@ -176,6 +176,8 @@ describe('a spec that names a file that the plan takes as unread', () => {
 				spec !== 'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts' &&
 				// Reads every workflow for how it caches Nx: `ROOT_INPUTS` in `classify.ts`.
 				spec !== 'packages/@markuplint/test-tools/src/workflow-nx-cache.spec.ts' &&
+				// Reads every workflow for the event it starts on: `ROOT_INPUTS` in `classify.ts`.
+				spec !== 'packages/@markuplint/test-tools/src/workflow-pull-request-target.spec.ts' &&
 				// Reads every workflow for how it gets Yarn: `ROOT_INPUTS` in `classify.ts`.
 				spec !== 'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts' &&
 				probe
