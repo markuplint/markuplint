@@ -7,14 +7,28 @@ export type SvelteNode = AST.Text | AST.Comment | AST.Tag | AST.ElementLike | AS
 
 export type SvelteAwaitBlock = AST.AwaitBlock;
 
+/** What `<svelte:options namespace="…">` gives */
+export type SvelteNamespace = 'html' | 'svg' | 'mathml';
+
+type ParsedComponent = {
+	readonly nodes: SvelteNode[];
+	/** The offsets in the source where a top-level `<style>` starts */
+	readonly topLevelStyleStarts: ReadonlySet<number>;
+	readonly namespace?: SvelteNamespace;
+};
+
 /**
  * The `modern: true` option opts into Svelte 5's modern AST format,
  * which is required to receive Svelte 5 node types such as
  * `SnippetBlock`, `RenderTag`, and `SvelteBoundary`.
  */
 export function svelteParse(template: string): SvelteNode[] {
+	return readFragment(template).nodes;
+}
+
+function readFragment(template: string): Pick<ParsedComponent, 'nodes' | 'namespace'> {
 	const ast = parse(template, { modern: true });
-	return ast.fragment.nodes ?? [];
+	return { nodes: ast.fragment.nodes ?? [], namespace: ast.options?.namespace };
 }
 
 /**
@@ -116,13 +130,7 @@ function styleBlockAroundIndex(
  * @param error - The error from the first `parse` of `template`
  * @returns The nodes when masking one block is enough, otherwise `null`
  */
-function svelteParseComponentAfterCssError(
-	template: string,
-	error: unknown,
-): {
-	readonly nodes: SvelteNode[];
-	readonly topLevelStyleStarts: ReadonlySet<number>;
-} | null {
+function svelteParseComponentAfterCssError(template: string, error: unknown): ParsedComponent | null {
 	if (!isSvelteCssParseError(error) || !('start' in (error as object))) {
 		return null;
 	}
@@ -140,7 +148,7 @@ function svelteParseComponentAfterCssError(
 		return null;
 	}
 	return {
-		nodes: parsed.nodes,
+		...parsed,
 		topLevelStyleStarts: new Set([...parsed.topLevelStyleStarts, block.start]),
 	};
 }
@@ -152,10 +160,7 @@ function svelteParseComponentAfterCssError(
  * @param ast - The component root from `svelte/compiler` `parse`
  * @returns The fragment nodes and top-level style offsets in the source
  */
-function nodesFromParsedComponent(ast: ReturnType<typeof parse>): {
-	readonly nodes: SvelteNode[];
-	readonly topLevelStyleStarts: ReadonlySet<number>;
-} {
+function nodesFromParsedComponent(ast: ReturnType<typeof parse>): ParsedComponent {
 	const topLevelStyleStarts = new Set<number>();
 	let nodes = ast.fragment.nodes ?? [];
 	if (ast.css) {
@@ -173,7 +178,7 @@ function nodesFromParsedComponent(ast: ReturnType<typeof parse>): {
 			nodes = [...nodes.slice(0, index), styleNode, ...nodes.slice(index)];
 		}
 	}
-	return { nodes, topLevelStyleStarts };
+	return { nodes, topLevelStyleStarts, namespace: ast.options?.namespace };
 }
 
 /**
@@ -182,10 +187,7 @@ function nodesFromParsedComponent(ast: ReturnType<typeof parse>): {
  * @param template - The source of the component
  * @returns The nodes and offsets, or `null` when `parse` fails and the failure is not fatal
  */
-function svelteParseComponentDirect(template: string): {
-	readonly nodes: SvelteNode[];
-	readonly topLevelStyleStarts: ReadonlySet<number>;
-} | null {
+function svelteParseComponentDirect(template: string): ParsedComponent | null {
 	try {
 		return nodesFromParsedComponent(parse(template, { modern: true }));
 	} catch (error) {
@@ -219,10 +221,7 @@ function svelteParseComponentDirect(template: string): {
  * @returns The nodes, and the offsets in `template` where a top-level `<style>` starts: the nodes have
  * a comment (`Comment`) there, and the positions of every node are positions in `template`
  */
-export function svelteParseComponent(template: string): {
-	readonly nodes: SvelteNode[];
-	readonly topLevelStyleStarts: ReadonlySet<number>;
-} {
+export function svelteParseComponent(template: string): ParsedComponent {
 	let caught: unknown;
 	try {
 		return nodesFromParsedComponent(parse(template, { modern: true }));
@@ -245,26 +244,26 @@ export function svelteParseComponent(template: string): {
 	});
 
 	if (blocks.length === 0) {
-		return { nodes: svelteParse(template), topLevelStyleStarts: new Set() };
+		return { ...readFragment(template), topLevelStyleStarts: new Set() };
 	}
 
 	const topLevelStyleStarts = new Set<number>();
-	const nodesOfEveryMasked = svelteParse(everyStyleMasked);
-	for (const node of nodesOfEveryMasked) {
+	const everyMasked = readFragment(everyStyleMasked);
+	for (const node of everyMasked.nodes) {
 		if (node.type === 'Comment' && blocks.some(block => block.start === node.start && block.end === node.end)) {
 			topLevelStyleStarts.add(node.start);
 		}
 	}
 
 	if (topLevelStyleStarts.size === blocks.length) {
-		return { nodes: nodesOfEveryMasked, topLevelStyleStarts };
+		return { ...everyMasked, topLevelStyleStarts };
 	}
 
 	const onlyTopLevelMasked = replaceStyleBlocks(template, (block, offset) =>
 		topLevelStyleStarts.has(offset) ? maskStyleBlock(block) : block,
 	);
 
-	return { nodes: svelteParse(onlyTopLevelMasked), topLevelStyleStarts };
+	return { ...readFragment(onlyTopLevelMasked), topLevelStyleStarts };
 }
 
 export type SvelteDirective = Directive | AST.Attribute | AST.SpreadAttribute;
