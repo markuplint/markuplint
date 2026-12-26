@@ -3865,6 +3865,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	/**
 	 * The nodes this `slot` places, in tree order, or with `flatten` what it renders in the flat tree. It
 	 * is empty when the assignment is not known; use {@link MLElement.getAssignedNodes} to tell the two apart.
+	 * The text that an expression of JSX writes (`{"OK"}`) is among them as the block that it is, which has it in
+	 * `textContent`.
 	 *
 	 * @implements DOM API: `HTMLSlotElement`
 	 * @see https://html.spec.whatwg.org/multipage/scripting.html#dom-slot-assignednodes

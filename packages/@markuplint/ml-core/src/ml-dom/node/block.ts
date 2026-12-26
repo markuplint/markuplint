@@ -4,6 +4,7 @@ import type { MarkuplintPreprocessorBlockType } from './types.js';
 import type { MLASTPreprocessorSpecificBlock, MLASTBlockBehavior } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { getAssignedSlot, getFlatTreeSlot } from '../helper/slot-assignment.js';
 import { after, before, remove, replaceWith } from '../manipulations/child-node-methods.js';
 
 import { MLNode } from './node.js';
@@ -67,6 +68,25 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 		const pieces = this.renderedText;
 		const holdsNodes = [...this.getPureChildNodes()].some(child => !child.is(child.COMMENT_NODE));
 		return holdsNodes || !pieces?.every(piece => piece !== null) ? null : pieces.map(({ text }) => text).join('');
+	}
+
+	/**
+	 * The slot of an open declarative shadow root that the block is assigned to, or `null`. Only an expression of JSX
+	 * that tells its text (`{"OK"}`) is assigned, as the text that it writes is.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	get assignedSlot(): HTMLSlotElement | null {
+		return getAssignedSlot(this) as HTMLSlotElement | null;
+	}
+
+	/**
+	 * The slot that places the block in the flat tree. See {@link MLElement.getFlatTreeSlot}.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	getFlatTreeSlot(): MLElement<T, O> | null | undefined {
+		return getFlatTreeSlot(this);
 	}
 
 	/**

@@ -1,3 +1,4 @@
+import type { MLBlock } from './block.js';
 import type { MLElement } from './element.js';
 import type { MLParser } from '@markuplint/ml-ast';
 import type { PretenderContent } from '@markuplint/ml-config';
@@ -215,6 +216,16 @@ describe('MLElement#getAssignedNodes', () => {
 				.assignedNodes({ flatten: true })
 				.map(n => n.textContent),
 		).toStrictEqual(['a']);
+	});
+
+	test('the text of an expression of JSX knows the slot that takes it', async () => {
+		const [slot] = slots(
+			'<div><template shadowrootmode="open"><slot></slot></template>{"a"}</div>',
+			await jsxParser(),
+		);
+		const [node] = must(must(slot).getAssignedNodes()) as readonly MLBlock<any, any>[];
+		expect(must(node).assignedSlot).toBe(slot);
+		expect(must(node).getFlatTreeSlot()).toBe(slot);
 	});
 
 	test('the nodes in a fragment are candidates', async () => {

@@ -24,12 +24,14 @@ import { rendersUnknownNode } from './unknown-content.js';
  *
  * The slot assignment of a declarative shadow root: which nodes a `slot` places.
  *
- * The DOM assigns each slottable (an element or a text node that is a child of the shadow host; an expression of
- * JSX that tells its text, `{"OK"}`, is a text node) to the
+ * The DOM assigns each slottable (an element or a text node that is a child of the shadow host) to the
  * first `slot` of the shadow root, in tree order, whose `name` is the `slot` attribute of the slottable
  * (`''` for a text node and for an element that has none), and what a `slot` renders is the slottables
  * assigned to it, or its own children when it has none. Only a slot of a shadow root places the light
  * children of that root's host, and the `slot` of a nested shadow root belongs to the inner one.
+ *
+ * An expression of JSX that tells its text (`{"OK"}`) is assigned as the text node that it writes is. It stays the
+ * block that it is, so what reads the assigned nodes finds the text in `textContent`, and not by the node type.
  *
  * > If slot's root is not a shadow root, then return result.
  *

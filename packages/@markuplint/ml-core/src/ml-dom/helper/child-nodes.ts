@@ -27,7 +27,7 @@ export function isFlattened<T extends RuleConfigValue, O extends PlainData>(
 /**
  * The nodes of `MLNode#childNodes`, with each block that writes a text which is told (`{"OK"}` of JSX,
  * `MLBlock#textContent`) kept where it is written: `childNodes` does not list a block that is a fragment. What reads the
- * text of a node reads these nodes.
+ * text of a node reads these nodes. The tags of a loop, which `childNodes` leaves out as well, are no fragments.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -39,7 +39,8 @@ export function getChildNodesWithText<T extends RuleConfigValue, O extends Plain
 	node: MLNode<T, O>,
 ): MLChildNode<T, O>[] {
 	return [...node.getPureChildNodes()].flatMap(child =>
-		isFlattened(child) && !(child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.textContent !== null)
+		isFlattened(child) &&
+		!(child.isFragment && child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.textContent !== null)
 			? getChildNodesWithText(child)
 			: [child],
 	);

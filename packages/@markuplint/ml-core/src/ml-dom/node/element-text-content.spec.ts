@@ -56,3 +56,11 @@ describe('Element#textContent with code in braces', () => {
 		expect(p?.isEmpty()).toBe(expected);
 	});
 });
+
+test.each([
+	['astro', astroParser, '<ul>{list.map(x => <></>)}</ul>'],
+	['svelte', svelteParser, '<ul>{#each xs as x}{/each}</ul>'],
+])('MLElement#isEmpty: an element with a loop that has nothing in it (%s)', (_, parser, code) => {
+	const ul = createTestDocument(code, { parser }).querySelector('ul');
+	expect(ul?.isEmpty()).toBe(true);
+});
