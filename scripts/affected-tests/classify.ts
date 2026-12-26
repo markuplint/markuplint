@@ -290,11 +290,12 @@ export const ROOT_INPUTS: readonly {
 		specs: probe => ['scripts/release-lines/consistency.spec.ts', ...specsUnder(probe, 'scripts/ci-gate')],
 	},
 	{
-		// Every workflow, read so that none starts Vitest through `npx`, each gets Yarn through the setup-yarn action, one that caches Nx tells Nx where the cache is, and a verdict on the results of the jobs names those that pass (`test.yml` is a full trigger, so the row matters for the others).
+		// Every workflow, read so that none starts Vitest through `npx`, each gets Yarn through the setup-yarn action, one that caches Nx tells Nx where the cache is, a verdict on the results of the jobs names those that pass, and only the listed ones start on `pull_request_target` (`test.yml` is a full trigger, so the row matters for the others).
 		pattern: /^\.github\/workflows\/[^/]+\.ya?ml$/,
 		specs: () => [
 			'packages/@markuplint/test-tools/src/workflow-job-results.spec.ts',
 			'packages/@markuplint/test-tools/src/workflow-nx-cache.spec.ts',
+			'packages/@markuplint/test-tools/src/workflow-pull-request-target.spec.ts',
 			'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts',
 			'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts',
 		],

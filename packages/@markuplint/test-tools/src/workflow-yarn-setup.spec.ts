@@ -21,10 +21,6 @@ import { describe, test, expect } from 'vitest';
  * step; `cache: yarn` of `actions/setup-node` runs yarn, so it counts as yarn
  * that runs before the action.
  *
- * The action may come from another checkout of the repository
- * (`./<dir>/.github/actions/setup-yarn`), as in `website-vrt.yml`, whose
- * `pull_request_target` runs on the head of a pull request.
- *
  * A job is the block under `jobs:` that starts at a key indented by four
  * spaces, the indentation every workflow here uses, and each workflow is
  * required to have one. Lines that start with `#` and step names are skipped.
@@ -33,7 +29,7 @@ import { describe, test, expect } from 'vitest';
 const rootDir = path.resolve(import.meta.dirname, '../../../..');
 const workflowsDir = path.join(rootDir, '.github/workflows');
 
-const SETUP_YARN = /^\s*(?:-\s+)?uses:\s+\.\/(?:[\w.-]+\/)?\.github\/actions\/setup-yarn\s*$/;
+const SETUP_YARN = /^\s*(?:-\s+)?uses:\s+\.\/\.github\/actions\/setup-yarn\s*$/;
 const SETUP_NODE = /^\s*(?:-\s+)?uses:\s+actions\/setup-node@/;
 const RUNS_YARN = /(?:^|[\s|;&(])yarn(?:\s|$)/;
 const COREPACK_ENABLE = /\bcorepack\s+enable\b/;
@@ -124,11 +120,6 @@ describe('workflows get Yarn through the setup-yarn action', () => {
 			'              with:',
 			'                  cache: yarn',
 			'            - uses: ./.github/actions/setup-yarn',
-			'    based:',
-			'        steps:',
-			'            - uses: actions/setup-node@v1',
-			'            - uses: ./.base/.github/actions/setup-yarn',
-			'            - run: yarn install',
 			'    good: # a trailing comment',
 			'        steps:',
 			'            - name: Set up yarn',
@@ -143,7 +134,6 @@ describe('workflows get Yarn through the setup-yarn action', () => {
 			early: ['10: runs the setup-yarn action before actions/setup-node'],
 			nonode: ['15: runs the setup-yarn action before actions/setup-node'],
 			cached: ['20: runs yarn before the setup-yarn action'],
-			based: [],
 			good: [],
 		});
 	});

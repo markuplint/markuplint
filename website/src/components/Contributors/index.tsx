@@ -13,7 +13,9 @@ const contributorList = contributors as Contributor[];
 
 export default function Contributors() {
 	return (
-		<>
+		// The list comes from the GitHub API, so it changes without a change of the website:
+		// tests/screenshot.spec.ts leaves it out by this id.
+		<div data-testid="contributors" style={{ display: 'contents' }}>
 			{contributorList.map(contributor => (
 				<Profile
 					key={contributor.login}
@@ -23,6 +25,6 @@ export default function Contributors() {
 					github={contributor.html_url}
 				/>
 			))}
-		</>
+		</div>
 	);
 }
