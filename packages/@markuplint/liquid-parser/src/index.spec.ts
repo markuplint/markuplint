@@ -16,7 +16,7 @@ describe('Tags', () => {
 
 test.each([
 	['{{ a }}', [null]],
-	['{% assign a = 1 %}', [null]],
+	['{% assign a = 1 %}', []],
 	['{% if a %}{% else %}{% endif %}', [], [], []],
 	['{% form a %}{% endform %}', undefined, undefined],
 	['{% raw %}{% if a %}{% endraw %}', undefined, undefined, undefined],
