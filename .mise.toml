@@ -3,3 +3,6 @@ node = "26"
 yarn = "4.19.0"
 
 [settings]
+# As `npmMinimalAgeGate` in `.yarnrc.yml`: the lock file maintenance of Renovate leaves the choice of a version to mise,
+# whose own default is 24 hours
+minimum_release_age = "7d"

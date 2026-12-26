@@ -13,6 +13,7 @@
  */
 export const RUST_GATES = {
 	rust: [
+		'.cargo/**',
 		'crates/**',
 		'.github/workflows/rust.yml',
 		// What `crates/markuplint-jsx-parser/tests/records.rs` reads
@@ -20,8 +21,15 @@ export const RUST_GATES = {
 		'scripts/jsx-baseline/fixtures/**',
 		'test/fixture/jsx/**',
 	],
-	cargo_deny: ['crates/**', 'deny.toml', 'scripts/vendored-crates/**', '.github/workflows/cargo-deny.yml'],
+	cargo_deny: [
+		'.cargo/**',
+		'crates/**',
+		'deny.toml',
+		'scripts/vendored-crates/**',
+		'.github/workflows/cargo-deny.yml',
+	],
 	js_native: [
+		'.cargo/**',
 		'crates/**',
 		'packages/@markuplint/js-native**',
 		'scripts/js-native/**',
