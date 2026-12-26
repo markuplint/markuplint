@@ -3,6 +3,7 @@ import type { CustomParser, QuoteSet, ValueType } from './types.js';
 import { CharQueue } from './char-queue.js';
 import { defaultSpaces } from './const.js';
 import { AttrState } from './enums.js';
+import { findClosingBrace } from './find-closing-brace.js';
 import { safeScriptParser } from './script-parser.js';
 
 const defaultQuoteSet: ReadonlyArray<QuoteSet> = [
@@ -164,10 +165,31 @@ export function attrTokenizer(
 
 				if (valueType === 'script') {
 					chars.unshift(char);
-					const raw = chars.rest();
-					const { validScript } = safeScriptParser(raw, parser);
-					attrValue += validScript;
-					chars.skip([...validScript].length);
+					const rest = chars.rest();
+					const { validScript } = safeScriptParser(rest, parser);
+					if (validScript !== '') {
+						attrValue += validScript;
+						chars.skip([...validScript].length);
+						break;
+					}
+
+					// The parser reads no further, as of TypeScript, and reading on from the same place would never end
+					const quote = quoteSet[quoteTypeIndex];
+					if (!quote) {
+						// Nothing but the characters that end a value without quotes ends it
+						chars.skip(1);
+						attrValue += char;
+						break;
+					}
+					const value = `${quote.start}${attrValue}${rest}`;
+					const end = quote.start === '{' && quote.end === '}' ? findClosingBrace(value) : -1;
+					if (end === -1) {
+						throw new SyntaxError(`Unclosed attribute value: ${raw}`);
+					}
+					attrValue = value.slice(quote.start.length, end);
+					quoteEnd = quote.end;
+					chars.replaceRest(value.slice(end + quote.end.length));
+					state = AttrState.AfterValue;
 					break;
 				}
 

@@ -2,6 +2,7 @@ export * from './brace-statements.js';
 export * from './debugger.js';
 export * from './decision.js';
 export * from './enums.js';
+export * from './find-matching-brace.js';
 export * from './get-namespace.js';
 export * from './idl-attributes.js';
 export * from './is-braced-expression.js';
