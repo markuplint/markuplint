@@ -168,7 +168,8 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 
 	/**
 	 * Whether the compiler of Vue leaves the white space of the text as it is written: it is in a `pre`, or in an element
-	 * whose content the tokenizer reads as RCDATA.
+	 * whose content the tokenizer reads as RCDATA. The compiler goes by the tag: `<component is="pre">` is no `pre` to it, and
+	 * neither is a component that a pretender makes one.
 	 *
 	 * @see https://github.com/vuejs/core/blob/main/packages/compiler-dom/src/parserOptions.ts
 	 */
@@ -177,11 +178,11 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 		if (!parent) {
 			return false;
 		}
-		if (parent.elementType === 'html' && (parent.localName === 'textarea' || parent.localName === 'title')) {
+		if (parent.elementType === 'html' && (parent.rawName === 'textarea' || parent.rawName === 'title')) {
 			return true;
 		}
 		for (let element: MLElement<T, O> | null = parent; element; element = element.parentElement) {
-			if (element.elementType === 'html' && element.localName === 'pre') {
+			if (element.elementType === 'html' && element.rawName === 'pre') {
 				return true;
 			}
 		}
@@ -190,13 +191,14 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 
 	/**
 	 * Whether the compiler of Svelte leaves the white space of the text as it is written: it is in a `pre` or a
-	 * `textarea`, or the component has `<svelte:options preserveWhitespace />`.
+	 * `textarea`, or the component has `<svelte:options preserveWhitespace />`. The compiler goes by the tag:
+	 * `<svelte:element this="pre">` is no `pre` to it, and neither is a component that a pretender makes one.
 	 *
 	 * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/compiler/phases/3-transform/server/visitors/RegularElement.js
 	 */
 	#isKeptBySvelte() {
 		for (let element = this.parentElement; element; element = element.parentElement) {
-			if (element.elementType === 'html' && (element.localName === 'pre' || element.localName === 'textarea')) {
+			if (element.elementType === 'html' && (element.rawName === 'pre' || element.rawName === 'textarea')) {
 				return true;
 			}
 		}

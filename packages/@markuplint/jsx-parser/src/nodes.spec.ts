@@ -13,7 +13,7 @@ const NUMBERS: readonly (readonly number[])[] = [
 	// the comment in the start tag
 	[1, 30, 37],
 	// `<A>`, which has 5 attributes and ends at the node 9
-	[0, 0, 38, 0, 0, 0, 1, 2, 0, 0, 9, 1, 5],
+	[0, 0, 38, 0, 0, 0, 1, 2, 0, 1, 0, 9, 1, 5],
 	// `b`
 	[1, 3, 4, 3, 4],
 	// `c="d"`
@@ -25,7 +25,7 @@ const NUMBERS: readonly (readonly number[])[] = [
 	// `{...i}`
 	[0, 24, 30],
 	// `<h/>`, which is the root of a tree of its own
-	[0, 19, 23, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0],
+	[0, 19, 23, 0, 0, 1, 2, 0, 0, 2, 0, 0, 0, 0],
 	// `/* j */`
 	[3, 30, 37, 0, 0],
 	// `&lt;k`
@@ -33,7 +33,7 @@ const NUMBERS: readonly (readonly number[])[] = [
 	// `{l.map()}`, which renders all of its child nodes in each turn, or none
 	[4, 43, 63, 1, 1, 1, 0, 2, 0],
 	// `<n:o/>`, which is in the node 5
-	[0, 55, 61, 5, 2, 2, 5, 0, 0, 0, 0, 0, 0],
+	[0, 55, 61, 5, 2, 2, 5, 0, 0, 2, 0, 0, 0, 0],
 	// `{...p}`
 	[5, 63, 69, 1, 1],
 	// `{`q\n${r}`}`, which renders `q`, a line break and something else

@@ -1,6 +1,7 @@
 export * from './brace-statements.js';
 export * from './debugger.js';
 export * from './decision.js';
+export { isMathMLElement } from './element-names.js';
 export * from './enums.js';
 export * from './find-matching-brace.js';
 export * from './get-namespace.js';

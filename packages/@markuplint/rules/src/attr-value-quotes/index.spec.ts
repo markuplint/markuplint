@@ -295,3 +295,33 @@ test.each(['<a title=`a`>b</a>', '<a title=`a "b" ${c}` class="d">b</a>', '<a cl
 		expect(fixedCode).toBe(code);
 	},
 );
+
+test.each([
+	[
+		'vue',
+		"<template><component is='p'>a</component></template>",
+		'<template><component is="p">a</component></template>',
+	],
+	[
+		'vue',
+		'<template><component is=p>a</component></template>',
+		'<template><component is="p">a</component></template>',
+	],
+	['svelte', "<svelte:element this='p'>a</svelte:element>", '<svelte:element this="p">a</svelte:element>'],
+])('[attr-value-quotes-020] %s: a string that names the element: %s', async (language, code, expected) => {
+	const config = { parser: { '.*': `@markuplint/${language}-parser` } };
+	expect((await mlRuleTest(rule, code, config)).violations).toHaveLength(1);
+	expect((await mlRuleTest(rule, code, config, true)).fixedCode).toBe(expected);
+});
+
+test.each([
+	['vue', `<template><component :is="'p'">a</component></template>`],
+	['vue', `<template><component :is='"p"'>a</component></template>`],
+	['svelte', "<svelte:element this={'p'}>a</svelte:element>"],
+])('[attr-value-quotes-021] %s: code that names the element: %s', async (language, code) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		parser: { '.*': `@markuplint/${language}-parser` },
+		specs: { '.*': `@markuplint/${language}-spec` },
+	});
+	expect(violations).toStrictEqual([]);
+});

@@ -329,7 +329,7 @@ test('namespace of a component named like svg or math', () => {
 	expect(doc.nodeList[1].nodeName).toBe('Svg');
 	expect(doc.nodeList[1].namespace).toBe('http://www.w3.org/1999/xhtml');
 	expect(doc.nodeList[2].nodeName).toBe('g');
-	expect(doc.nodeList[2].namespace).toBe('http://www.w3.org/1999/xhtml');
+	expect(doc.nodeList[2].namespace).toBe('http://www.w3.org/2000/svg');
 });
 
 test('frontmatter', () => {

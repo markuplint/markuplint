@@ -159,7 +159,7 @@ describe('pretender namespace', () => {
 		expect(doc.querySelector('p')?.namespaceURI).toBe(HTML);
 	});
 
-	test('a component given to a component whose slots give different namespaces keeps its namespace', async () => {
+	test('a component given to a component whose slots give different namespaces has the one that its name tells', async () => {
 		const doc = createTestDocument('<Chart><Path /></Chart>', {
 			...(await jsx()),
 			pretenders: [
@@ -170,7 +170,7 @@ describe('pretender namespace', () => {
 				{ selector: 'Path', as: 'path' },
 			],
 		});
-		expect(pretendedNamespace(doc.querySelector('Path'))).toBe(HTML);
+		expect(pretendedNamespace(doc.querySelector('Path'))).toBe(SVG);
 	});
 
 	test('children take the namespace all the slots give', async () => {
@@ -198,7 +198,7 @@ describe('pretender namespace', () => {
 	test('a component named like a foreign element is an HTML element without a pretender', async () => {
 		const doc = createTestDocument('<div><Svg><g /></Svg><Math><b /></Math></div>', await jsx());
 		expect(doc.querySelector('Svg')?.namespaceURI).toBe(HTML);
-		expect(doc.querySelector('g')?.namespaceURI).toBe(HTML);
+		expect(doc.querySelector('g')?.namespaceURI).toBe(SVG);
 		expect(doc.querySelector('Math')?.namespaceURI).toBe(HTML);
 		expect(doc.querySelector('b')?.namespaceURI).toBe(HTML);
 	});
@@ -307,5 +307,99 @@ describe('pretender namespace', () => {
 			pretenders: [{ selector: 'Math', as: 'span' }],
 		});
 		expect(pretendedNamespace(el)).toBe(HTML);
+	});
+});
+
+describe('a pretender without a namespace, where nothing around the component tells one', () => {
+	const pretenders = [
+		{ selector: 'Path', as: 'path' },
+		{ selector: 'Title', as: 'title' },
+		{ selector: 'Link', as: 'a' },
+		{ selector: 'Box', as: 'div' },
+		{ selector: 'Group', as: 'g' },
+		{ selector: 'Icon', as: 'svg' },
+		{ selector: 'Other', as: 'RouterLink' },
+	];
+
+	describe.each([
+		['jsx', (code: string) => `<>${code}</>`],
+		['vue', (code: string) => `<template>${code}</template>`],
+		['svelte', (code: string) => code],
+		['astro', (code: string) => code],
+	])('%s', (language, wrap) => {
+		test.each([
+			// The name of the element that it renders tells
+			['<Path />', 'Path', SVG],
+			['<Title />', 'Title', HTML],
+			['<Unknown><Path /></Unknown>', 'Path', SVG],
+			['<div><Unknown><Path /></Unknown></div>', 'Path', SVG],
+			['<Other><Path /></Other>', 'Path', SVG],
+			// The ones beside it tell
+			['<g /><Title />', 'Title', SVG],
+			['<div></div><Path />', 'Path', HTML],
+			['<Unknown><g /><Title /></Unknown>', 'Title', SVG],
+			// What is in it tells
+			['<Link><path /></Link>', 'Link', SVG],
+			['<Link><a><path /></a></Link>', 'Link', SVG],
+			['<Link>a</Link>', 'Link', HTML],
+			['<Link><b></b></Link>', 'Link', HTML],
+			// An element around it tells
+			['<div><Path /></div>', 'Path', HTML],
+			['<Box><Path /></Box>', 'Path', HTML],
+			['<Box><Unknown><Path /></Unknown></Box>', 'Path', SVG],
+			['<Group><Title /></Group>', 'Title', SVG],
+			['<Icon><Unknown><Title /></Unknown></Icon>', 'Title', SVG],
+			['<svg><foreignObject><Path /></foreignObject></svg>', 'Path', HTML],
+		])('%s', async (code, name, expected) => {
+			const doc = createTestDocument(wrap(code), {
+				parser: await import(`@markuplint/${language}-parser`),
+				pretenders,
+			});
+			expect(pretendedNamespace(doc.querySelector(name))).toBe(expected);
+		});
+
+		test.each([
+			['<Link><path /></Link>', SVG],
+			['<Group><path /></Group>', SVG],
+			['<Other><path /></Other>', SVG],
+			['<Unknown><path /></Unknown>', SVG],
+			['<Box><path /></Box>', HTML],
+		])('what is in the component: %s', async (code, expected) => {
+			const doc = createTestDocument(wrap(code), {
+				parser: await import(`@markuplint/${language}-parser`),
+				pretenders,
+			});
+			expect(doc.querySelector('path')?.namespaceURI).toBe(expected);
+		});
+	});
+
+	test.each([
+		['<><><Path /></></>', SVG],
+		['<React.Fragment><Path /></React.Fragment>', SVG],
+		['<Box><><Path /></></Box>', HTML],
+		['<div><><Path /></></div>', HTML],
+		['<><div /><>{a && <Path />}</></>', SVG],
+	])('in a fragment of JSX: %s', async (code, expected) => {
+		const doc = createTestDocument(code, { ...(await jsx()), pretenders });
+		expect(pretendedNamespace(doc.querySelector('Path'))).toBe(expected);
+	});
+
+	test.each([
+		'<Link><template v-if="x"><path /></template></Link>',
+		'<Link><template v-for="x in y"><a><path /></a></template></Link>',
+		'<Link><component is="a"><path /></component></Link>',
+		'<Link><path v-if="x" /></Link>',
+		'<Link><slot><path /></slot></Link>',
+	])('what is in an `a` of Vue: %s', async code => {
+		const doc = createTestDocument(`<template>${code}</template>`, {
+			parser: await import('@markuplint/vue-parser'),
+			pretenders,
+		});
+		expect(pretendedNamespace(doc.querySelector('Link'))).toBe(SVG);
+	});
+
+	test('nothing is inferred in HTML', () => {
+		const doc = createTestDocument('<x-path></x-path>', { pretenders: [{ selector: 'x-path', as: 'path' }] });
+		expect(pretendedNamespace(doc.querySelector('x-path'))).toBe(HTML);
 	});
 });

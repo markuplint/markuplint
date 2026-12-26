@@ -32,7 +32,12 @@ export default createRule<Type>({
 				'Attribute value',
 				attr.rule.value === 'double' ? 'double quotation marks' : 'single quotation marks',
 			);
-			if (attr.isExpressionValue || attr.isDirective || !attr.equal || attr.equal?.raw === '') {
+			if (
+				attr.isExpressionValue ||
+				(attr.isDirective && !attr.namesElement) ||
+				!attr.equal ||
+				attr.equal?.raw === ''
+			) {
 				return;
 			}
 			const quote = attr.startQuote?.raw;

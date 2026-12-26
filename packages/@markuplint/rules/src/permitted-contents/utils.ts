@@ -22,6 +22,20 @@ import { bgGreen, green, bgRed, bgBlue, blue, bgMagenta, cyan } from './debug.js
 import { transparentMode } from './represent-transparent-nodes.js';
 
 /**
+ * The name that the source gives an element, whatever a pretender says of it: that of the tag, or the string that names the
+ * element (`p` of `<component is="p">`).
+ *
+ * @param el - The element
+ * @returns The name
+ */
+export function getWrittenName(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): string {
+	return el.isNamedByValue ? el.readAsWritten(() => el.localName) : el.rawName;
+}
+
+/**
  * Whether a child node is a comment, or code that renders nothing (`<%# comment %>`, `<% } else { %>`, the end of an
  * expression), which a content model does not see.
  * Without this, a comment is matched like an element and takes the place of

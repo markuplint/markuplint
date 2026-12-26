@@ -2,6 +2,8 @@ import type { IntegrationPoints, MLASTParentNode, NamespaceURI } from '@markupli
 
 import { asciiLowerCase, decodeAttrValue } from '@markuplint/shared';
 
+import { isSVGElement } from './decision.js';
+
 /**
  * Determines the namespace URI for a node based on its tag name and parent node context.
  * Handles namespace transitions between HTML, SVG, and MathML
@@ -241,6 +243,49 @@ export function getEncoding(node: MLASTParentNode | null): string | null {
 		}
 	}
 	return null;
+}
+
+/**
+ * The names that do not tell the namespace of the elements beside them: those that HTML and SVG both have, and the two
+ * that enter a namespace of their own wherever they are. `NAMES_IN_ANY_FRAGMENT` of `crates/markuplint-jsx-parser/src/svg.rs`
+ * is the same for JSX, but for `a`, which is looked into there.
+ */
+export const NAMES_IN_ANY_FRAGMENT: ReadonlySet<string> = new Set([
+	'a',
+	'font',
+	'math',
+	'script',
+	'style',
+	'svg',
+	'title',
+]);
+
+/**
+ * Infers the namespace of elements that are written side by side where the source does not tell what is around them, such
+ * as the roots of a component.
+ *
+ * The HTML parser would make `<g>` an HTML element there. But a component is used where its author means it to be, and an
+ * element that only SVG has does nothing outside of an `svg`. So the elements are SVG when one of them is of SVG only and
+ * none is of HTML only. A custom element is of HTML. An `a` is of what is in it, so a parser gives the names of that
+ * in its place.
+ *
+ * `Names` of `crates/markuplint-jsx-parser/src/mlast.rs` is the same rule for JSX: a change here is one there.
+ *
+ * @param names - The names of the elements, as they are written. A component is left out, as it does not tell
+ * @returns The namespace, or `null` when the names do not tell
+ */
+export function inferFragmentNamespace(names: Iterable<string>): NamespaceURI | null {
+	let namespace: NamespaceURI | null = null;
+	for (const name of names) {
+		if (NAMES_IN_ANY_FRAGMENT.has(name)) {
+			continue;
+		}
+		if (!isSVGElement(name)) {
+			return 'http://www.w3.org/1999/xhtml';
+		}
+		namespace = 'http://www.w3.org/2000/svg';
+	}
+	return namespace;
 }
 
 function getParentNamespace(parentNode: MLASTParentNode | null): NamespaceURI {
