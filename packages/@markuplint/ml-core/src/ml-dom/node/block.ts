@@ -161,6 +161,16 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	/**
+	 * The name that the parser gave the block (`#ps:ExpressionTag` of Svelte), which tells what a block of a language is.
+	 * {@link MLBlock.nodeName} is the same for every block.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	get parserNodeName(): string {
+		return this._astToken.nodeName;
+	}
+
+	/**
 	 * Returns a number appropriate for the type of `MLBlock`
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLBlock`

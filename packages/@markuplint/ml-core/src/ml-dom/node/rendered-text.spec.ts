@@ -1,7 +1,10 @@
 import type { MLParser } from '@markuplint/ml-ast';
 
+import { parser as astroParser } from '@markuplint/astro-parser';
 import { parser as jsxParser } from '@markuplint/jsx-parser';
 import { parser as markdownParser } from '@markuplint/markdown-parser';
+import { parser as svelteParser } from '@markuplint/svelte-parser';
+import { parser as vueParser } from '@markuplint/vue-parser';
 import { describe, expect, test } from 'vitest';
 
 import { createTestDocument } from '../../test/index.js';
@@ -10,6 +13,13 @@ function textsOf(source: string, parser?: MLParser) {
 	const document = createTestDocument(source, parser && { parser });
 	return document.nodeList.filter(node => node.is(node.TEXT_NODE));
 }
+
+/** What each text renders, in the order of the source */
+function renderedOf(source: string, parser: MLParser) {
+	return textsOf(source, parser).map(node => node.renderedText.map(piece => piece.text).join(''));
+}
+
+const vueOf = (template: string) => renderedOf(`<template>${template}</template>`, vueParser);
 
 function blocksOf(source: string) {
 	const document = createTestDocument(source, { parser: jsxParser });
@@ -69,6 +79,196 @@ describe('MLText#renderedText', () => {
 	])('of %j of Markdown is the data that the parser gives', (source, data, pieces) => {
 		const text = textsOf(source, markdownParser).find(node => node.data === data);
 		expect(text?.renderedText).toStrictEqual(pieces);
+	});
+});
+
+describe('MLText#renderedText of Vue', () => {
+	test('has each run of white space in one space, which keeps the offsets of the source', () => {
+		const [text] = textsOf('<template><p>a \n\t b&#10;&#32;c</p></template>', vueParser);
+		expect(text?.renderedText).toStrictEqual([
+			{ text: 'a', start: 0, end: 1 },
+			{ text: ' ', start: 1, end: 5 },
+			{ text: 'b', start: 5, end: 6 },
+			{ text: ' ', start: 6, end: 16 },
+			{ text: 'c', start: 16, end: 17 },
+		]);
+	});
+
+	test('keeps the offsets of a text with a CRLF, which the data has as an LF', () => {
+		const [text] = textsOf('<template><p>&amp;\r\nb\r\nc</p></template>', vueParser);
+		expect(text?.renderedText).toStrictEqual([
+			{ text: '&', start: 0, end: 5 },
+			{ text: ' ', start: 5, end: 7 },
+			{ text: 'b', start: 7, end: 8 },
+			{ text: ' ', start: 8, end: 10 },
+			{ text: 'c', start: 10, end: 11 },
+		]);
+	});
+
+	test('has an LF for a CRLF in an element that keeps the white space', () => {
+		const [text] = textsOf('<template><pre>&amp;\r\nb</pre></template>', vueParser);
+		expect(text?.renderedText).toStrictEqual([
+			{ text: '&', start: 0, end: 5 },
+			{ text: '\n', start: 5, end: 7 },
+			{ text: 'b', start: 7, end: 8 },
+		]);
+	});
+
+	test('keeps the characters that HTML does not take for white space', () => {
+		expect(vueOf('<p>a\u3000\u00A0&nbsp;b</p>')).toStrictEqual(['a\u3000\u00A0\u00A0b']);
+	});
+
+	test.each([
+		['<div>\n<b>a</b>\n</div>', ['', 'a', '']],
+		['<div><b>a</b>\n<b>b</b></div>', ['a', '', 'b']],
+		['<div><b>a</b> <b>b</b></div>', ['a', ' ', 'b']],
+		// The build for production has no comment, so what is on both sides of one is beside each other
+		['<div><b>a</b> <!-- c --><b>b</b></div>', ['a', ' ', 'b']],
+		['<div><b>a</b><!-- c --> <b>b</b></div>', ['a', ' ', 'b']],
+		['<div><b>a</b> <!-- c --> <b>b</b></div>', ['a', ' ', '', 'b']],
+		['<div><b>a</b>\n<!-- c --> <b>b</b></div>', ['a', '', '', 'b']],
+		['<div><!-- c --> <!-- d --><b>b</b></div>', ['', 'b']],
+		['<div>x <!-- c --> <b>b</b></div>', ['x ', '', 'b']],
+		['<div><b>a</b> <!-- c --> y</div>', ['a', ' ', 'y']],
+		['<div> <!-- c -->\ny</div>', [' ', 'y']],
+		['<div><b>a</b>\n{{ x }}\n<b>b</b></div>', ['a', ' ', ' ', 'b']],
+		['<div>x\n<b>a</b></div>', ['x ', 'a']],
+		['<p><span> </span></p>', ['']],
+	])('drops the white space of %j where the compiler does', (template, texts) => {
+		expect(vueOf(template)).toStrictEqual(texts);
+	});
+
+	test.each([
+		['<pre>a\n  <b>b</b>\n  c</pre>', ['a\n  ', 'b', '\n  c']],
+		['<textarea>a\n  b</textarea>', ['a\n  b']],
+		['<title>a\n  b</title>', ['a\n  b']],
+	])('keeps the white space of %j', (template, texts) => {
+		expect(vueOf(template)).toStrictEqual(texts);
+	});
+
+	test('takes <Pre> for a component, whose text is condensed', () => {
+		expect(vueOf('<Pre>a\n  b</Pre>')).toStrictEqual(['a b']);
+	});
+});
+
+describe('MLText#renderedText of Astro', () => {
+	test('has its lines put together as JSX, with the character references of HTML', () => {
+		const [text] = textsOf('<p>\n\ta&lt;\n\tb&#10;\n</p>', astroParser);
+		expect(text?.renderedText).toStrictEqual([
+			{ text: 'a', start: 2, end: 3 },
+			{ text: '<', start: 3, end: 7 },
+			{ text: ' ', start: 7, end: 9 },
+			{ text: 'b', start: 9, end: 10 },
+			{ text: '\n', start: 10, end: 15 },
+		]);
+	});
+
+	test.each([
+		['<div>\n  <b>a</b>\n  <b>b</b>\n</div>', ['', 'a', '', 'b', '']],
+		['<p>\n  a\n</p>', ['a']],
+		['<p> <b>a</b> </p>', [' ', 'a', ' ']],
+		['<p>a<!-- c -->\nb</p>', ['a', 'b']],
+		['<>\n  a\n</>', ['a']],
+		['<slot>\n  a\n</slot>', ['a']],
+		['<foo>\n  a\n</foo>', ['a']],
+		['<svg><text>\n  a\n</text></svg>', ['a']],
+		['<p>a\tb</p>', ['a b']],
+		['<p>a \t\tb</p>', ['a   b']],
+		['<p>a&#9;b</p>', ['a\tb']],
+		['<motion.div><b>\n  a\n</b></motion.div>', ['a']],
+		['<p>{<b></b> x}</p>', [' x']],
+		['<Card>{<b />\n x\n}</Card>', ['x']],
+	])('drops the line breaks of %j', (source, texts) => {
+		expect(renderedOf(source, astroParser)).toStrictEqual(texts);
+	});
+
+	// What the compiler of Astro 7 leaves as it is written
+	test.each([
+		'<pre>\n  a\n</pre>',
+		'<pre><b>\n  a\n</b></pre>',
+		'<textarea>\n  a\n</textarea>',
+		'<listing>\n  a\n</listing>',
+		'<xmp>\n  a\n</xmp>',
+		'<math><mi>\n  a\n</mi></math>',
+		'<div is:raw>\n  a\n</div>',
+		'<Card>\n  a\n</Card>',
+		'<my-card>\n  a\n</my-card>',
+		'<Fragment>\n  a\n</Fragment>',
+		'<motion.div>\n  a\n</motion.div>',
+		'<iframe>\n  a\n</iframe>',
+		'<noembed>\n  a\n</noembed>',
+		'<noframes>\n  a\n</noframes>',
+	])('keeps the line breaks of %j', source => {
+		expect(renderedOf(source, astroParser)).toStrictEqual(['\n  a\n']);
+	});
+
+	test('drops them in an element that a component is given', () => {
+		expect(renderedOf('<Card>\n  <p>\n    a\n  </p>\n</Card>', astroParser)).toStrictEqual(['\n  ', 'a', '\n']);
+	});
+});
+
+describe('MLText#renderedText of Svelte', () => {
+	const svelteOf = (source: string) => renderedOf(source, svelteParser);
+
+	// The expected texts are what the compiler of Svelte writes
+	test.each([
+		['<p>\n  a\n  b\n</p>', ['a\n  b']],
+		['<p><span>web </span>site</p>', ['web', 'site']],
+		['<p>\n  a\n  <span>b</span>\n</p>', ['a ', 'b', '']],
+		['<p>a <!-- c --> b</p>', ['a ', 'b']],
+		['<p>web\n<b>x</b>\nsite {y}\n</p>', ['web ', 'x', ' site ', '']],
+		['<p>{y}\n <b> x </b> \n{y}</p>', [' ', 'x', ' ']],
+		['<p>{a} <!-- c --> {b}</p>', [' ', '']],
+		// The compiler looks at what it made of the text before, which has no white space when it came after some
+		['a {#snippet s()}{/snippet}\n<!-- c -->\n{@html x}', ['a ', '', ' ']],
+		// The end of the file is cut off with all that JavaScript takes for white space
+		['<b></b> c\u3000 ', [' c']],
+		['<b></b> c&#32;', [' c']],
+		['{x}\t{@html x}', [' ']],
+		['<p> a {#if y} b {:else} c {/if} d </p>', ['a ', 'b', 'c', ' d']],
+		['<div>\n  {#if y}\n    <p> a </p>\n  {/if}\n</div>', ['', '', 'a', '', '']],
+		['<p>a <Foo> b </Foo> c</p>', ['a ', 'b', ' c']],
+		['<p> a </p>\n<script></script>\n<style></style>', ['a', '', '']],
+		['{#each a as b}\n  {@const c = b}\n  <p></p>\n{/each}', ['', '', '']],
+		['<table>\n  <tr></tr>\n  <tr></tr>\n</table>', ['', '', '']],
+		['<p>a\u3000\u00A0</p>', ['a\u3000\u00A0']],
+		['<svelte:options preserveWhitespace={false} />\n<p> a </p>', ['', 'a']],
+	])('of %j is without the white space that the compiler removes', (source, texts) => {
+		expect(svelteOf(source)).toStrictEqual(texts);
+	});
+
+	test.each([
+		['<pre>  a  </pre>', ['  a  ']],
+		['<pre><b>  a  </b></pre>', ['  a  ']],
+		['<textarea>  a  </textarea>', ['  a  ']],
+		['<svelte:options preserveWhitespace />\n<p> a </p>', ['\n', ' a ']],
+		['<svelte:options preserveWhitespace={true} />\n<p> a </p>', ['\n', ' a ']],
+	])('keeps the white space of %j', (source, texts) => {
+		expect(svelteOf(source)).toStrictEqual(texts);
+	});
+
+	// What the compiler of Svelte writes of SVG
+	test.each([
+		['<svg><g></g> <g></g></svg>', ['']],
+		['<svg><a></a> <a></a></svg>', ['']],
+		['<svg><g><text>a</text> <text>b</text></g></svg>', ['a', '', 'b']],
+		['<g></g> <g></g>', ['']],
+		['{#if x}<g></g> <g></g>{/if}', ['']],
+		['<svg><text><tspan>a</tspan> <tspan>b</tspan></text></svg>', ['a', ' ', 'b']],
+		['<svg><foreignObject><p></p> <p></p></foreignObject></svg>', [' ']],
+		['<a></a> <a></a>', [' ']],
+		['<g></g> <div></div>', [' ']],
+		['<math><mi></mi> <mi></mi></math>', [' ']],
+	])('has no text for white space alone in SVG: %j', (source, texts) => {
+		expect(svelteOf(source)).toStrictEqual(texts);
+	});
+
+	test('has for each character the place where it is written', () => {
+		const [text] = textsOf('<p>\n  web\n  <b>x</b></p>', svelteParser);
+		expect(text?.renderedText).toStrictEqual([
+			{ text: 'web', start: 3, end: 6 },
+			{ text: ' ', start: 6, end: 9 },
+		]);
 	});
 });
 

@@ -3,11 +3,19 @@ import type { PretenderContextPretended, TextNodeType } from './types.js';
 import type { MLASTInvalid, MLASTText, MLASTTextPiece } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { preservesWhiteSpaceOfSvelte, readAsSvelteRenders, readAsVueRenders } from '../helper/compiler-white-space.js';
 import { getAssignedSlot, getFlatTreeSlot } from '../helper/slot-assignment.js';
 
 import { MLCharacterData } from './character-data.js';
 import { hasNoCharacterReference } from '@markuplint/ml-spec';
-import { UnexpectedCallError, decodeEntities, hasText, readText } from '@markuplint/shared';
+import {
+	UnexpectedCallError,
+	decodeEntities,
+	hasText,
+	keepsWhiteSpaceOfAstro,
+	normalizeNewlines,
+	readText,
+} from '@markuplint/shared';
 
 /**
  * Raw text elements
@@ -91,8 +99,8 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * What the text renders, piece by piece, each with the part of `raw` that gives it, so that a character can be found
 	 * again in the source. The white space that a style sheet collapses is in it.
 	 *
-	 * The pieces have the characters of {@link MLText.data}, but for a text of JSX: the compiler joins its lines
-	 * (`TextReading`), so that the indentation, which `data` has, is not in the DOM.
+	 * The pieces have the characters of {@link MLText.data}, but for a text of a language whose compiler takes white space
+	 * away (`TextReading`: JSX, Astro, Vue and Svelte), so that the indentation, which `data` has, is not in the DOM.
 	 *
 	 * Where the parser hands over the data and it is not what HTML would make of the source (a backslash escape of
 	 * Markdown), the only thing known is that the whole source gives the whole data: it is one piece.
@@ -107,20 +115,92 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 	#renderedText: readonly MLASTTextPiece[] | undefined;
 
 	#readRenderedText(): readonly MLASTTextPiece[] {
-		const { data, raw } = this;
-		if (this.ownerMLDocument.textReading === 'jsx' && !this.pretenderContext) {
-			return readText(raw, 'jsx');
+		// The text that a component renders is in no source that a language reads
+		const reading = this.pretenderContext ? 'html' : this.ownerMLDocument.textReading;
+		if (reading === 'jsx' || (reading === 'astro' && !this.#isKeptByAstro())) {
+			return readText(this.raw, reading);
 		}
+		if (reading === 'vue' && !this.#isKeptByVue()) {
+			return readAsVueRenders(this, this.#readAsHTML());
+		}
+		if (reading === 'svelte' && !this.#isKeptBySvelte()) {
+			return readAsSvelteRenders(this, this.#readAsHTML());
+		}
+		return this.#readAsHTML();
+	}
+
+	#readAsHTML(): readonly MLASTTextPiece[] {
+		const { data, raw } = this;
 		if (data === '') {
 			return [];
 		}
 		if (data !== raw) {
-			const pieces = this.#hasCDATASection() ? readForeignText(raw) : readText(raw);
+			let pieces = this.#hasCDATASection() ? readForeignText(raw) : readText(raw);
+			// A parser can hand over the data with its newlines normalized (Vue)
+			if (textOf(pieces) !== data) {
+				pieces = normalizeNewlines(pieces);
+			}
 			if (textOf(pieces) === data) {
 				return pieces;
 			}
 		}
 		return [{ text: data, start: 0, end: raw.length }];
+	}
+
+	/**
+	 * Whether the compiler of Astro leaves the white space of the text as it is written, by an element around it
+	 * ({@link keepsWhiteSpaceOfAstro})
+	 */
+	#isKeptByAstro() {
+		// A text in the braces of an expression is not directly in the element around them
+		const parent = this.syntacticalParentNode;
+		for (let element = this.parentElement; element; element = element.parentElement) {
+			// The name as written, which a pretender does not change for the compiler
+			const { elementType, rawName: name } = element;
+			if (
+				keepsWhiteSpaceOfAstro({ elementType, name, isRaw: element.hasAttribute('is:raw') }, element === parent)
+			) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether the compiler of Vue leaves the white space of the text as it is written: it is in a `pre`, or in an element
+	 * whose content the tokenizer reads as RCDATA.
+	 *
+	 * @see https://github.com/vuejs/core/blob/main/packages/compiler-dom/src/parserOptions.ts
+	 */
+	#isKeptByVue() {
+		const parent = this.parentElement;
+		if (!parent) {
+			return false;
+		}
+		if (parent.elementType === 'html' && (parent.localName === 'textarea' || parent.localName === 'title')) {
+			return true;
+		}
+		for (let element: MLElement<T, O> | null = parent; element; element = element.parentElement) {
+			if (element.elementType === 'html' && element.localName === 'pre') {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether the compiler of Svelte leaves the white space of the text as it is written: it is in a `pre` or a
+	 * `textarea`, or the component has `<svelte:options preserveWhitespace />`.
+	 *
+	 * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/compiler/phases/3-transform/server/visitors/RegularElement.js
+	 */
+	#isKeptBySvelte() {
+		for (let element = this.parentElement; element; element = element.parentElement) {
+			if (element.elementType === 'html' && (element.localName === 'pre' || element.localName === 'textarea')) {
+				return true;
+			}
+		}
+		return preservesWhiteSpaceOfSvelte(this.ownerMLDocument);
 	}
 
 	#hasCDATASection() {
