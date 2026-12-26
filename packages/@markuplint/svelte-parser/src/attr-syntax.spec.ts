@@ -157,3 +157,44 @@ describe('a comment between the attributes is not one of them', () => {
 		expect(attrsOf(code).map(attr => [attr.offset, attr.raw])).toStrictEqual(attrs);
 	});
 });
+
+describe('a value with the types of TypeScript', () => {
+	// Svelte takes them when the script is of TypeScript
+	test.each([['(l: string) => l'], ['x.filter((line): line is string => Boolean(line))']])('%s', value => {
+		const attrs = attrsOf(`<script lang="ts"></script><a b={${value}} c={d}>e</a>`);
+		expect(attrs.map(attr => [attr.name.raw, attr.value.raw])).toStrictEqual([
+			['b', value],
+			['c', 'd'],
+		]);
+	});
+});
+
+describe('the text that an expression renders', () => {
+	const textsOf = (code: string, script = '') =>
+		parser
+			.parse(`${script}<p>一${code}三</p>`)
+			.nodeList.find(node => node.nodeName === '#ps:ExpressionTag')
+			.renderedText?.map(piece => piece && piece.text);
+
+	test.each([
+		['{"二"}', ['二']],
+		["{'二' + '三'}", ['二', '三']],
+		['{`二`}', ['二']],
+		['{`二${2}`}', ['二', '2']],
+		['{true}', ['true']],
+		['{false}', ['false']],
+		['{null}', []],
+		['{undefined}', []],
+		['{ok && "二"}', [null, '二', null]],
+	])('%s renders %j', (code, texts) => {
+		expect(textsOf(code)).toStrictEqual(texts);
+	});
+
+	test('reads what a type assertion of TypeScript holds', () => {
+		expect(textsOf('{"二" as string}', '<script lang="ts"></script>')).toStrictEqual(['二']);
+	});
+
+	test.each([['{value}'], ['{["二"]}']])('%s tells no text', code => {
+		expect(textsOf(code)).toBeUndefined();
+	});
+});
