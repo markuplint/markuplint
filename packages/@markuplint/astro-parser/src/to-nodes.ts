@@ -4,9 +4,12 @@ import type { ParseTemplateResult } from 'astro-eslint-parser';
 import { rendersChildNodes, rendersOnlyElements } from '@markuplint/parser-utils';
 
 /**
- * The root `astro-eslint-parser` produces for a template.
+ * The root `astro-eslint-parser` produces for a template. It has the comments of JavaScript of the whole source, which
+ * its type does not say.
  */
-export type AstroRoot = ParseTemplateResult['result']['ast'];
+export type AstroRoot = ParseTemplateResult['result']['ast'] & {
+	readonly comments?: readonly { readonly start: number; readonly end: number }[];
+};
 
 type TemplateNode = AstroRoot['body'][number];
 type JsxElement = Extract<TemplateNode, { readonly type: 'JSXElement' }>;
@@ -24,7 +27,14 @@ type JsxChild = JsxElement['children'][number];
 export type Node =
 	| (Range & { readonly type: 'frontmatter' })
 	| (Range & { readonly type: 'doctype'; readonly value: string })
-	| (Range & { readonly type: 'text' })
+	| (Range & {
+			readonly type: 'text';
+			/**
+			 * Whether it is a text of the page that is written in an expression (`{<b /> x}`), not the code around its
+			 * elements
+			 */
+			readonly isMarkup?: true;
+	  })
 	| (Range & { readonly type: 'comment' })
 	| (Range & SlotTarget & { readonly type: 'element'; readonly children: readonly Node[] })
 	| (Range &
@@ -123,13 +133,13 @@ function convert(node: ConvertibleNode): readonly Node[] {
 		case 'JSXFragment': {
 			const children = node.children.flatMap(child => convert(child));
 			return isImplicitFragment(node)
-				? children.filter(child => child.type !== 'text')
+				? children.map(child => (child.type === 'text' ? { ...child, isMarkup: true } : child))
 				: [{ type: 'element', start, end, children }];
 		}
 		case 'JSXExpressionContainer': {
 			const rendered = rendersChildNodes(node.expression);
 			const jsxNodes = collectJsx(node.expression).toSorted((a, b) => a.start - b.start);
-			return [
+			const converted: Node[] = [
 				{
 					type: 'expression',
 					start,
@@ -140,6 +150,8 @@ function convert(node: ConvertibleNode): readonly Node[] {
 					children: expressionChildren(node, jsxNodes),
 				},
 			];
+			EXPRESSIONS.set(converted[0]!, node.expression);
+			return converted;
 		}
 		default: {
 			// Exhaustive: a node type that `astro-eslint-parser` adds fails the build here
@@ -150,6 +162,17 @@ function convert(node: ConvertibleNode): readonly Node[] {
 	}
 }
 
+/** The code in the braces of each expression node, as a node of ESTree, which the nodes do not have */
+const EXPRESSIONS = new WeakMap<Node, unknown>();
+
+/**
+ * @param node - A node that {@link toNodes} gives
+ * @returns The code in the braces of an expression node, as a node of ESTree
+ */
+export function expressionOf(node: Node): unknown {
+	return EXPRESSIONS.get(node);
+}
+
 /**
  * The children of an expression container: the outermost JSX nodes of its expression, with
  * the (non-empty) code between them as `text`. The braces are not part of any child.
@@ -157,8 +180,9 @@ function convert(node: ConvertibleNode): readonly Node[] {
  * Empty gaps produce no `text`: an expression that ends with an element
  * (`{a && <b />}`) has no `text` for its closing part, which is the brace alone.
  *
- * What is between two nodes that are written side by side is white space and comments of JavaScript, as the compiler
- * takes no other text there.
+ * The nodes of an expression that starts with an element are read by the compiler as those of a template: what is between
+ * and after them is a text that it writes to the page (`{<b /> x}` writes `x`, and a comment of JavaScript there as it
+ * is). That text is not code.
  */
 function expressionChildren(
 	container: Extract<JsxChild, { readonly type: 'JSXExpressionContainer' }>,

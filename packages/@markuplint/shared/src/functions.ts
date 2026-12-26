@@ -210,10 +210,56 @@ export function decodeAttrValue(raw: string, decoding: AttrValueDecoding = 'html
 
 /**
  * How a text between the tags is read (`TextReading` of `@markuplint/ml-ast`, which this package does not depend on,
- * says which language does which): `html` as the HTML tokenizer reads one in the data state, and `jsx` as JSX reads a
- * `JSXText`.
+ * says which language does which): `html` as the HTML tokenizer reads one in the data state, `jsx` as JSX reads a
+ * `JSXText`, `astro` as the compiler of Astro 7 does (the references of HTML, and the lines of JSX), `vue` as the
+ * compiler of Vue does (the references of HTML, and each run of white space is one space), and `svelte` as the compiler
+ * of Svelte does (as HTML; what it removes depends on what is beside the text).
  */
-export type TextReading = 'html' | 'jsx';
+export type TextReading = 'html' | 'jsx' | 'astro' | 'vue' | 'svelte';
+
+/**
+ * The elements of HTML and MathML whose white space the compiler of Astro 7 leaves as it is written, with all that is in
+ * them, `script` and `style` included, which it does not compress.
+ *
+ * The list is what `@astrojs/compiler-rs` does with `compressHTML: 'jsx'`, which no document says.
+ */
+const ELEMENTS_KEPT_BY_ASTRO: ReadonlySet<string> = new Set([
+	'iframe',
+	'listing',
+	'math',
+	'noembed',
+	'noframes',
+	'plaintext',
+	'pre',
+	'script',
+	'style',
+	'textarea',
+	'title',
+	'xmp',
+]);
+
+/**
+ * Whether an element around a text is why the compiler of Astro 7 leaves the white space of the text as it is written:
+ * the element shows it, has `is:raw`, or is a component with the text directly in it. A custom element and `<Fragment>`
+ * are components to the compiler, and so is any name with a `-` or a `.`, though markuplint may take one for an element
+ * of the language: a reserved name of SVG and MathML (`font-face`), or a name that the `authoredElementName` of the user
+ * does not have.
+ *
+ * @param element - The element as it is written
+ * @param isParent - Whether the text is directly in it
+ */
+export function keepsWhiteSpaceOfAstro(
+	element: { readonly elementType: string; readonly name: string; readonly isRaw: boolean },
+	isParent: boolean,
+): boolean {
+	const { elementType, name, isRaw } = element;
+	// `<>`, which markuplint names `#jsx-fragment`, is no component
+	const isNamedAsComponent = !name.startsWith('#') && /[-.]/.test(name);
+	if (isParent && (elementType !== 'html' || isNamedAsComponent)) {
+		return true;
+	}
+	return isRaw || (elementType === 'html' && ELEMENTS_KEPT_BY_ASTRO.has(name));
+}
 
 /**
  * A part of a text, and the part of its source that gives it (`MLASTTextPiece` of `@markuplint/ml-ast` has the same
@@ -236,9 +282,17 @@ export interface TextPiece {
  * JSX puts the lines of a text together: the spaces and the tabs beside a line break are dropped with it, an empty line
  * is dropped, and the others are joined by a space. The compilers do not agree on the other white space beside a line
  * break: TypeScript and esbuild drop U+3000 and U+00A0, which Babel keeps, and Babel drops the space of `&#32;`, which
- * they keep. Only what all of them drop is dropped here.
+ * they keep. Only what all of them drop is dropped here. The compiler of Astro 7 (`compressHTML: 'jsx'`) joins the lines
+ * in the same way, but writes a tab as a space, and leaves the references for the browser, so that `&#10;` is a line feed
+ * of the text.
+ *
+ * The compiler of Vue (`whitespace: 'condense'`) puts each run of white space in one space, after it has decoded the
+ * references. What it removes as a whole text depends on what is beside the text, which is not told here. The same is so
+ * for the compiler of Svelte, which is read as HTML here.
  *
  * @see https://html.spec.whatwg.org/multipage/parsing.html#data-state
+ * @see https://docs.astro.build/en/reference/configuration-reference/#compresshtml
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/parser.ts#condenseWhitespace
  * @see https://github.com/babel/babel/blob/main/packages/babel-types/src/utils/react/cleanJSXElementLiteralChild.ts#cleanJSXElementLiteralChild
  * @see https://github.com/microsoft/TypeScript/blob/main/src/compiler/transformers/jsx.ts#fixupWhitespaceAndDecodeEntities
  * @param raw - The text as written
@@ -248,19 +302,129 @@ export interface TextPiece {
  */
 export function readText(raw: string, reading: TextReading = 'html'): readonly TextPiece[] {
 	const pieces: TextPiece[] = [];
-	if (reading === 'html') {
-		readCharacters(raw, 0, reading, pieces);
-		return pieces;
+	const decoding = reading === 'jsx' ? 'jsx' : 'html';
+	if (reading !== 'jsx' && reading !== 'astro') {
+		readCharacters(raw, 0, decoding, pieces);
+		return reading === 'vue' ? condenseWhiteSpace(pieces) : pieces;
 	}
 	let previousEnd: number | null = null;
 	for (const [start, end] of linesOfJSXText(raw)) {
 		if (previousEnd !== null) {
 			pieces.push({ text: ' ', start: previousEnd, end: start });
 		}
-		readCharacters(raw.slice(start, end), start, reading, pieces);
+		readCharacters(raw.slice(start, end), start, decoding, pieces);
 		previousEnd = end;
 	}
-	return pieces;
+	return reading === 'astro' ? pieces.map(piece => writeTabsAsSpaces(piece)) : pieces;
+}
+
+/** A tab that is written in the source is a space. What a character reference gives stays. */
+function writeTabsAsSpaces(piece: TextPiece): TextPiece {
+	const { text, start, end } = piece;
+	return end - start === text.length && text.includes('\t')
+		? { text: text.replaceAll('\t', ' '), start, end }
+		: piece;
+}
+
+/**
+ * Puts `replacement` where the white space is that a text starts or ends with. White space is what the compiler of Svelte
+ * takes for it: a space, a tab, a CR and an LF.
+ *
+ * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/compiler/phases/patterns.js
+ * @param pieces - The pieces of a text, as {@link readText} gives them
+ * @param edge - Which end of the text
+ * @param replacement - `''` to remove the white space, or `' '` to put one space in its place
+ * @returns The pieces. A space says the part of the source that the white space is written in
+ */
+export function replaceWhiteSpaceAt(
+	pieces: readonly TextPiece[],
+	edge: 'start' | 'end',
+	replacement: '' | ' ',
+): readonly TextPiece[] {
+	const parts = pieces.flatMap(partsKeptAtWhiteSpace);
+	const isWhiteSpace = (part: TextPiece | undefined) => !!part && /^[\t\n\r ]+$/.test(part.text);
+	let count = 0;
+	while (isWhiteSpace(parts.at(edge === 'start' ? count : -1 - count))) {
+		count++;
+	}
+	if (count === 0) {
+		return pieces;
+	}
+	const run = edge === 'start' ? parts.slice(0, count) : parts.slice(-count);
+	const written = replacement ? [{ text: replacement, start: run[0]!.start, end: run.at(-1)!.end }] : [];
+	return edge === 'start' ? [...written, ...parts.slice(count)] : [...parts.slice(0, -count), ...written];
+}
+
+/** The parts of a piece that are white space, and the parts between them, each with its own characters. */
+function partsKeptAtWhiteSpace(piece: TextPiece): readonly TextPiece[] {
+	const { text, start, end } = piece;
+	// Characters that are not where they are written cannot be told apart in the source
+	if (end - start !== text.length) {
+		return [piece];
+	}
+	return [...text.matchAll(/[\t\n\r ]+|[^\t\n\r ]+/g)].map(({ 0: part, index }) => ({
+		text: part,
+		start: start + index,
+		end: start + index + part.length,
+	}));
+}
+
+/**
+ * The pieces with one LF for each CR and LF, and for each CR alone, as the input stream of HTML has them before it is
+ * tokenized. A parser can hand over the text of a node in that form, which what is read from the source has to be equal
+ * to. What a character reference gives is not changed.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#preprocessing-the-input-stream
+ * @param pieces - The pieces that {@link readText} gives
+ * @returns The pieces, divided where a line ends with a CR
+ */
+export function normalizeNewlines(pieces: readonly TextPiece[]): readonly TextPiece[] {
+	return pieces.flatMap(piece => {
+		const { text, start, end } = piece;
+		// Characters that are not where they are written are what a reference gives
+		if (end - start !== text.length || !text.includes('\r')) {
+			return [piece];
+		}
+		return [...text.matchAll(/(\r\n?)|[^\r]+/g)].map(({ 0: part, 1: newline, index }) => ({
+			text: newline === undefined ? part : '\n',
+			start: start + index,
+			end: start + index + part.length,
+		}));
+	});
+}
+
+/**
+ * Puts each run of the white space of HTML in one space, as the compiler of Vue does. A run can go on through several
+ * pieces: a character reference is a part of it.
+ *
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/parser.ts#condense
+ * @param pieces - The pieces of a text, as HTML reads it
+ * @returns The pieces with the runs in one space each. A space says the part of the source that the run is written in
+ */
+export function condenseWhiteSpace(pieces: readonly TextPiece[]): readonly TextPiece[] {
+	const result: TextPiece[] = [];
+	for (const piece of pieces.flatMap(partsAtWhiteSpace)) {
+		const last = result.at(-1);
+		if (piece.text === ' ' && last?.text === ' ') {
+			result[result.length - 1] = { text: ' ', start: last.start, end: piece.end };
+		} else {
+			result.push(piece);
+		}
+	}
+	return result;
+}
+
+/** The parts of a piece that are white space, each of which is one space, and the parts between them. */
+function partsAtWhiteSpace({ text, start, end }: TextPiece): readonly TextPiece[] {
+	// Characters that are not where they are written cannot be told apart in the source
+	if (end - start !== text.length) {
+		return [{ text: text.replaceAll(/[\t\n\f\r ]+/g, ' '), start, end }];
+	}
+	return [...text.matchAll(/([\t\n\f\r ]+)|[^\t\n\f\r ]+/g)].map(({ 0: part, 1: whiteSpace, index }) => ({
+		text: whiteSpace === undefined ? part : ' ',
+		start: start + index,
+		end: start + index + part.length,
+	}));
 }
 
 /**
@@ -299,7 +463,7 @@ function* linesOfJSXText(raw: string): Generator<readonly [start: number, end: n
 function readCharacters(
 	raw: string,
 	offset: number,
-	decoding: TextReading,
+	decoding: AttrValueDecoding,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	pieces: TextPiece[],
 ) {

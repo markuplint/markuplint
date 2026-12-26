@@ -1,6 +1,10 @@
+import { parser as astroParser } from '@markuplint/astro-parser';
+import { parser as ejsParser } from '@markuplint/ejs-parser';
 import { parser } from '@markuplint/html-parser';
 import { parser as jsxParser } from '@markuplint/jsx-parser';
 import { ARIA_RECOMMENDED_VERSION, getComputedRole } from '@markuplint/ml-spec';
+import { parser as svelteParser } from '@markuplint/svelte-parser';
+import { parser as vueParser } from '@markuplint/vue-parser';
 import { test, expect } from 'vitest';
 
 import { convertRuleset } from '../../index.js';
@@ -8,7 +12,7 @@ import { createTestDocument, dummySchemas } from '../../test/index.js';
 import { MLDocument } from '../node/document.js';
 import type { MLElement } from '../node/element.js';
 
-import { getAccname, getAccnameVisits, getHostLanguageLabelSource } from './accname.js';
+import { getAccname, getAccnameOfEveryBranch, getAccnameVisits, getHostLanguageLabelSource } from './accname.js';
 import { createNode } from './create-node.js';
 
 function c(sourceCode: string) {
@@ -371,4 +375,77 @@ test.each([
 ])('a name leaves out only what is not visible: %s', (html, selector, expected) => {
 	const el = createTestDocument(html).querySelector(selector)!;
 	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
+});
+
+// What the code in braces writes is text of the page, which a browser puts together with the text beside it
+test.each([
+	['<button>{"a"}</button>', 'button', 'a'],
+	['<button>b{"a"}</button>', 'button', 'ba'],
+	['<button>{"a"}{"b"}c</button>', 'button', 'abc'],
+	['<button>a{/* c */}b</button>', 'button', 'ab'],
+	['<button>a{" "}b</button>', 'button', 'a b'],
+	['<button>{null}</button>', 'button', ''],
+	['<a href="/"><b>{"a"}</b></a>', 'a', 'a'],
+	['<svg><title>{"a"}</title></svg>', 'svg', 'a'],
+	['<p><button aria-labelledby="t"></button><span id="t">b{"a"}</span></p>', 'button', 'ba'],
+	['<div><label for="i">{"a"}</label><input id="i"/></div>', 'input', 'a'],
+	// What the code does not tell is no part of the name
+	['<button>{x}</button>', 'button', ''],
+	['<button>b{ok && "a"}</button>', 'button', 'b'],
+])('a name has the strings of the code in braces: %s', (code, selector, expected) => {
+	const el = createTestDocument(`const x = ${code};`, { parser: jsxParser }).querySelector(selector)!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
+});
+
+test('a name has the strings of the code in braces of a component that a pretender tells', () => {
+	const document = createTestDocument('const x = <Button>O{"K"}</Button>;', {
+		parser: jsxParser,
+		pretenders: [{ selector: 'Button', as: 'button' }],
+	});
+	expect(document.querySelector('button')!.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe('OK');
+});
+
+test.each([
+	['svelte', svelteParser, '<button>b{"a"}</button>'],
+	['astro', astroParser, '<button>b{"a"}</button>'],
+	['vue', vueParser, '<template><button>b{{ "a" }}</button></template>'],
+])('a name has the strings of the expressions of %s', (_, componentParser, code) => {
+	const el = createTestDocument(code, { parser: componentParser }).querySelector('button')!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe('ba');
+});
+
+// The tags of a statement of a template language are where its branches end, so what is on both sides is not one text
+test.each([
+	['<button><% if (a) { %>Yes<% } else { %>No<% } %></button>', 'Yes No'],
+	['<button>a<% if (x) { %>b<% } %>c</button>', 'a b c'],
+	['<button>O<%# c %>K</button>', 'OK'],
+])('a name of a template language does not join the text of different branches: %s', (code, expected) => {
+	const el = createTestDocument(code, { parser: ejsParser }).querySelector('button')!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
+});
+
+test.each(['O{"K"}', '{"OK"}'])('a component that renders what it is given is named by the strings: %s', inner => {
+	const document = createTestDocument(`const x = <Button>${inner}</Button>;`, {
+		parser: jsxParser,
+		pretenders: [{ selector: 'Button', as: { element: 'button', slots: true, contents: [{ slot: true }] } }],
+	});
+	expect(document.querySelector('button')!.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe('OK');
+});
+
+test('the name that every branch gives has the strings of the expressions', () => {
+	const document = createTestDocument('<button>{list.filter(x => <>{"a"}</>)}</button>', { parser: astroParser });
+	expect(getAccnameOfEveryBranch(document.querySelector('button')!, ARIA_RECOMMENDED_VERSION)).toBe('a');
+});
+
+test('an element of SVG with a title of a string in braces is one that is named', () => {
+	const document = createTestDocument('const x = <svg><g><title>{"a"}</title></g></svg>;', { parser: jsxParser });
+	const g = document.querySelector('g')!;
+	expect(getComputedRole(document.specs, g, ARIA_RECOMMENDED_VERSION).role?.name).toBe('group');
+});
+
+test.each(['OK', 'O{"K"}', '{"OK"}'])('a button with a slot is named by the text given to it: %s', inner => {
+	const code = `const x = <div><template shadowrootmode="open"><button><slot>x</slot></button></template>${inner}</div>;`;
+	const document = createTestDocument(code, { parser: jsxParser });
+	const button = document.querySelector('div')!.declarativeShadowRoot!.querySelector('button')!;
+	expect((button as MLElement<any, any>).getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe('OK');
 });

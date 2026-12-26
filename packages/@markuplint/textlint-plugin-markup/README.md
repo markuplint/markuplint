@@ -2,7 +2,7 @@
 
 [![npm version](https://badge.fury.io/js/%40markuplint%2Ftextlint-plugin-markup.svg)](https://www.npmjs.com/package/@markuplint/textlint-plugin-markup)
 
-A [textlint](https://textlint.org/) plugin that checks the text in HTML and JSX. It extracts the text with the parsers and the configuration of [markuplint](https://markuplint.dev/), and passes it to the textlint rules without the markup.
+A [textlint](https://textlint.org/) plugin that checks the text in HTML, JSX, Vue, Svelte and Astro. It extracts the text with the parsers and the configuration of [markuplint](https://markuplint.dev/), and passes it to the textlint rules without the markup.
 
 > [!WARNING]
 > This package is experimental. Its options, and the text and nodes that it passes to the rules, may change in a minor release.
@@ -33,6 +33,8 @@ $ yarn add -D textlint @markuplint/textlint-plugin-markup
 It requires Node.js 24 or later, and textlint 16.2.1 or a later 16.x. Depending on your configuration, you also need these packages. The parsers and `@markuplint/pretenders` must be version 5.12.0 or later:
 
 - `@markuplint/jsx-parser`, for `.jsx` and `.tsx`
+- `@markuplint/vue-parser`, `@markuplint/svelte-parser` and `@markuplint/astro-parser`, for the files of those languages
+- `@markuplint/vue-spec`, for `.vue`
 - `@markuplint/pretenders`, if your markuplint configuration has `pretenders.scan`, `pretenders.auto` or a pretender with a `filePath`. For components that are not JSX, also install [the parser for their files](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/pretenders#readme)
 - Any other package named in your markuplint configuration, such as `@markuplint/react-spec`
 
@@ -53,12 +55,18 @@ Add the plugin to the textlint configuration, `.textlintrc.json`. `@markuplint/m
 }
 ```
 
-The plugin parses files according to the markuplint configuration. For JSX, set the parser in `.markuplintrc.json`:
+The plugin parses files according to the markuplint configuration. For every language but HTML, set its parser in `.markuplintrc.json`. For Vue, also name `@markuplint/vue-spec`: it tells what `v-text`, `v-html` and `v-show` do, and without it the text that they replace is reported.
 
 ```json
 {
   "parser": {
-    "\\.[jt]sx$": "@markuplint/jsx-parser"
+    "\\.[jt]sx$": "@markuplint/jsx-parser",
+    "\\.vue$": "@markuplint/vue-parser",
+    "\\.svelte$": "@markuplint/svelte-parser",
+    "\\.astro$": "@markuplint/astro-parser"
+  },
+  "specs": {
+    "\\.vue$": "@markuplint/vue-spec"
   }
 }
 ```
@@ -76,7 +84,7 @@ rules:
 Then run textlint:
 
 ```console
-$ npx textlint "src/**/*.{html,jsx,tsx}"
+$ npx textlint "src/**/*.{html,jsx,tsx,vue,svelte,astro}"
 
 /path/to/src/example.tsx
   3:5  error  ウエブ => ウェブ  prh
@@ -89,7 +97,12 @@ The rules get the text as a reader sees it:
 - A paragraph is a `p`, or a run of text in an element that can contain paragraphs (`div`, `li`, `td`).
 - The tags of elements that only style words (`span`, `b`, `small`) are removed, and so are `<wbr>` and the reading in a `ruby`. A comment is removed from the sentence around it (see [Comments](#comments)).
 - White space is collapsed into one space, as in a browser. In HTML, a line break between two Japanese or Chinese characters is removed, as in Firefox. In JSX, it becomes a space, because the compiler puts one there: `一、` and `二。` on two lines are `一、 二。`.
-- Strings in JSX expressions are included: `{' '}`, `{"text"}`, and both strings in `{isNew ? 'Add' : 'Edit'}`.
+- Vue, Svelte and Astro files are read as their compilers write the page:
+  - Svelte removes the white space at the start and the end of what an element or a block (`{#if}`) contains. The rest is read as in HTML.
+  - Vue removes a run of white space alone at the start or the end of what an element contains, and one between two elements that has a line break. Every other run becomes one space.
+  - Astro is read as Astro 7 compiles it by default (`compressHTML: 'jsx'`), as JSX. The text directly in a component or a custom element is left as written, and read as in HTML.
+  - The content of a `pre`, a `textarea` and the like stays as written.
+- Strings in expressions are included: `{' '}` and `{"text"}` in JSX, Svelte and Astro, `{{ 'text' }}` in Vue, and both strings in `{isNew ? 'Add' : 'Edit'}`.
 - A `<br>` is a line break within the paragraph. It does not end the paragraph.
 - `sub` and `sup` are part of the text around them (`CO<sub>2</sub>` is `CO2`), except for a `sup` that refers to a note. That is a `sup` after the end of a sentence on the same line (`文です。<sup>1</sup>`), one that contains only a link, or one that starts with `※` or `注`. Its text is checked separately, after the paragraph, and the paragraph around it is still a whole one.
 - A `q` gets the quotation marks that a browser adds for the surrounding `lang`. If there is no `lang`, text with kana is treated as Japanese (`「」`), and any other text gets `“”`.
@@ -116,7 +129,7 @@ If such a text has no sentence in it, only the rules in [`partialTextRules`](#pa
 
 A name is not read in these cases:
 
-- it can't be determined from the source (`alt={label}`, a spread attribute that may replace it, `aria.name` in a `pretenders` setting)
+- it can't be determined from the source (`alt={label}`, `:alt="label"` in Vue, `alt="{count} items"` in Svelte, a spread attribute that may replace it, `aria.name` in a `pretenders` setting)
 - the element can't have a name (`aria-label` on a `span`)
 - it is a default of the browser (the label of a submit button without a `value`)
 
@@ -148,7 +161,7 @@ As in Markdown, a word that is partly in another node (`ウ<em>エブ</em>`) is 
 
 ### Comments
 
-The directives of [`textlint-filter-rule-comments`](https://github.com/textlint/textlint-filter-rule-comments) work in HTML comments. In JSX files, they work in JavaScript comments, both inside an element (`{/* textlint-disable prh */}`) and outside (`// textlint-disable prh`). They apply to everything after them in the file, until a `textlint-enable`:
+The directives of [`textlint-filter-rule-comments`](https://github.com/textlint/textlint-filter-rule-comments) work in HTML comments. In JSX and Astro files, they work in JavaScript comments in an expression (`{/* textlint-disable prh */}`). In JSX files, they also work outside the markup (`// textlint-disable prh`). They apply to everything after them in the file, until a `textlint-enable`:
 
 ```html
 <!-- textlint-disable prh -->
@@ -158,7 +171,7 @@ The directives of [`textlint-filter-rule-comments`](https://github.com/textlint/
 
 Use the rule name that textlint prints after a message. For a rule in a preset, use the full name, such as `ja-technical-writing/ja-no-weak-phrase`.
 
-Comments in `<script>` and `<style>` are ignored. Comments are used only for these directives, and no rule reports anything about a comment itself.
+Comments in `<script>` and `<style>` are ignored. In Astro files, so are the JavaScript comments in the front matter and in the braces of a tag or an attribute. Comments are used only for these directives, and no rule reports anything about a comment itself.
 
 ## Partial paragraphs
 
@@ -183,7 +196,7 @@ This includes every text in a paragraph, a heading, a list item or a quotation t
 - an image without a name, a control or a custom element
 - a link whose address is unknown (`href={url}`, `{...props}`, or a component whose pretender does not define the `href`)
 - an empty element (`<span id="total"></span>`, `<i class="icon"></i>`), because a script, a style sheet or an attribute may put something there
-- an element that can be hidden (`hidden`, `popover`, `x-show`)
+- an element that can be hidden (`hidden`, `popover`, and `v-show` or `x-show` when `specs` in the markuplint configuration has `@markuplint/vue-spec` or `@markuplint/alpine-spec`)
 - an expression whose value is unknown (`{name}さん、…`), or that has more than one possible value (`{isNew ? 'Add' : 'Edit'}`)
 - a component that may render something other than its children (see [Components](#components))
 
@@ -233,7 +246,9 @@ Versions of textlint before 16.2.1 would replace the file with the extracted tex
 
 What is checked:
 
-- Only `.html`, `.jsx` and `.tsx` files are supported. There is no option for other extensions.
+- Only `.html`, `.jsx`, `.tsx`, `.vue`, `.svelte` and `.astro` files are supported. There is no option for other extensions.
+- Of a `.vue` file, only the `<template>` in the file is read: not a custom block (`<i18n>`), nor a template that `src` names. A template in Pug (`<template lang="pug">`) is not read either. None of these is an error.
+- With an Astro before 7, or a project whose `compressHTML` is not `'jsx'`, the page keeps white space that the plugin does not. A line break between a text and a tag, or between two tags, is a space in such a page and none here, so two English words are read as one. A line break between two Japanese characters is removed in such a page, and is a space here.
 - Style sheets are ignored. An element is treated according to its meaning in HTML, whatever its `display` and `white-space` are.
 - `excludeFiles` in the markuplint configuration has no effect. List the files in `.textlintignore` instead.
 - Rules for images, tables or `hr` report nothing, because there are no nodes for them.

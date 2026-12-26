@@ -541,3 +541,54 @@ describe('Issues', () => {
 		});
 	});
 });
+
+describe('a value of code that the JavaScript parser cannot read to the end', () => {
+	const quoteSet = [
+		{ start: '"', end: '"', type: 'string' },
+		{ start: "'", end: "'", type: 'string' },
+		{ start: '{', end: '}', type: 'script' },
+	] as const;
+
+	test.each([
+		['(l: string) => l'],
+		['x.filter((l): l is string => Boolean(l))'],
+		['(a: { b: string }) => `${a.b}}`'],
+		['(l: string) => /}/.test(l)'],
+		['(l: string) => "}"'],
+		['(n: number) => n / 2'],
+		['(x: T) => x! / 2'],
+		["(s: string) => <b>it's {s}</b>"],
+	])('%s: is read to the brace that closes it', value => {
+		const { attrName, attrValue, quoteStart, quoteEnd, leftover } = attrTokenizer(` b={${value}} c={d}`, [
+			...quoteSet,
+		]);
+		expect({ attrName, attrValue, quoteStart, quoteEnd, leftover }).toStrictEqual({
+			attrName: 'b',
+			attrValue: value,
+			quoteStart: '{',
+			quoteEnd: '}',
+			leftover: ' c={d}',
+		});
+	});
+
+	test.each([['b={(l: string) => l'], ['b={(l: string) => "}'], ['b={(x: T) => { x }']])(
+		'%s: one without the brace that closes it is an error',
+		raw => {
+			expect(() => attrTokenizer(raw, [...quoteSet])).toThrowError('Unclosed attribute value');
+		},
+	);
+
+	test.each([
+		['a=@ c', '@', ' c'],
+		['a=@>', '@', '>'],
+		['a=@@ b', '@@', ' b'],
+	])('%j: a value without quotes is ended by what ends one', (raw, value, rest) => {
+		const { attrValue, leftover } = attrTokenizer(raw, undefined, undefined, 'script');
+		expect([attrValue, leftover]).toStrictEqual([value, rest]);
+	});
+
+	test('the code units of characters that take two of them are counted as one character', () => {
+		const { attrValue, leftover } = attrTokenizer('b={(l: string) => "𠮷"} c', [...quoteSet]);
+		expect([attrValue, leftover]).toStrictEqual(['(l: string) => "𠮷"', ' c']);
+	});
+});

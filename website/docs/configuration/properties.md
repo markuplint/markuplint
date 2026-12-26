@@ -1361,7 +1361,7 @@ A scan (`scan` or `auto`) sets this field for you. For how a relative path that 
 
 To match an entry that has a `filePath` to the file that the linted file imports, you need `@markuplint/pretenders`, which `markuplint` does not install. This applies to entries that you write, entries from a scan, and entries in the data of `files` and `imports` (which `npx @markuplint/pretenders` generates). Install the package as described in [`scan`](#pretenders/scan). Without it, Markuplint fails with a message that says so.
 
-If you commit the data that `npx @markuplint/pretenders` generates, run the command again after you update the package. The data contains what the scanners of that release could analyze, and rules treat it as what the component renders.
+If you commit the data that `npx @markuplint/pretenders` generates, run the command again after you update the package. The data contains what the scanners of that release could analyze, and rules treat it as what the component renders. For an `.astro` component, the text and the names follow the Astro 7 compiler: a line break next to a tag isn't text, and a member of a variable (`<motion.div>`) is a component.
 
 #### `scan` {#pretenders/scan}
 

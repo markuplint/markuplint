@@ -48,6 +48,7 @@ import { literalToExpression } from '../helper/literal-values.js';
 import type { PretenderFinder } from '../helper/pretender-finder.js';
 import type { DeclaredElement } from '../helper/slot-content.js';
 import { elementsAsWritten, isSettled } from '../helper/as-written.js';
+import { getChildNodesWithText } from '../helper/child-nodes.js';
 import { getReferencedElement } from '../helper/id-reference.js';
 import { markPretendedAttr } from '../helper/pretended-attrs.js';
 import {
@@ -3796,7 +3797,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see https://dom.spec.whatwg.org/#dom-node-textcontent
 	 */
 	get textContent(): string {
-		return [...this.childNodes]
+		return getChildNodesWithText(this)
 			.filter(child => !child.is(child.COMMENT_NODE))
 			.map(child => child.textContent ?? '')
 			.join('');
@@ -3864,6 +3865,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	/**
 	 * The nodes this `slot` places, in tree order, or with `flatten` what it renders in the flat tree. It
 	 * is empty when the assignment is not known; use {@link MLElement.getAssignedNodes} to tell the two apart.
+	 * The text that an expression of JSX writes (`{"OK"}`) is among them as the block that it is, which has it in
+	 * `textContent`.
 	 *
 	 * @implements DOM API: `HTMLSlotElement`
 	 * @see https://html.spec.whatwg.org/multipage/scripting.html#dom-slot-assignednodes
@@ -4813,7 +4816,14 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns True if the element has no child content other than ASCII white space
 	 */
 	isEmpty() {
-		for (const childNode of this.childNodes) {
+		for (const childNode of getChildNodesWithText(this)) {
+			// An expression of JSX or Astro is judged by the text that it writes
+			if (childNode.is(childNode.MARKUPLINT_PREPROCESSOR_BLOCK) && childNode.isFragment) {
+				if (hasText(childNode.textContent)) {
+					return false;
+				}
+				continue;
+			}
 			if (!(childNode.is(childNode.TEXT_NODE) && !hasText(childNode.textContent))) {
 				return false;
 			}

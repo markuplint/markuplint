@@ -25,6 +25,28 @@ export function isFlattened<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
+ * The nodes of `MLNode#childNodes`, with each block that writes a text which is told (`{"OK"}` of JSX,
+ * `MLBlock#textContent`) kept where it is written: `childNodes` does not list a block that is a fragment. What reads the
+ * text of a node reads these nodes. The tags of a loop, which `childNodes` leaves out as well, are no fragments.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A node
+ * @returns The nodes, in the order that they are written in
+ */
+export function getChildNodesWithText<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+): MLChildNode<T, O>[] {
+	return [...node.getPureChildNodes()].flatMap(child =>
+		isFlattened(child) &&
+		!(child.isFragment && child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.textContent !== null)
+			? getChildNodesWithText(child)
+			: [child],
+	);
+}
+
+/**
  * The nodes of `MLNode#childNodes`, with those that are not among them though they may render something else than the
  * nodes that they hold, which are after them:
  *

@@ -500,3 +500,14 @@ test('[require-datetime-037] the text that a component renders by itself, and wh
 	expect(await violations('<Time>2024-01-01</Time>', wrapped)).toStrictEqual([]);
 	expect(await violations('<Time>a</Time>', wrapped)).toStrictEqual(needsDatetime('<Time>'));
 });
+
+test.each([
+	['astro', '<time>{"a"}</time>', 1],
+	['svelte', '<time>{"a"}</time>', 1],
+	['vue', '<template><time>{{ "a" }}</time></template>', 11],
+])('[require-datetime-038] a string in an expression is read (%s: %s)', async (language, code, col) => {
+	const parser = { '.*': `@markuplint/${language}-parser` };
+	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col, message: 'Need the "datetime" attribute', raw: '<time>' },
+	]);
+});

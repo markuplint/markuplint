@@ -15,7 +15,11 @@ import {
 	isValidFloatingPointNumber,
 	parseDimensionValue,
 	parseFloatingPointNumberValue,
+	condenseWhiteSpace,
 	readText,
+	normalizeNewlines,
+	replaceWhiteSpaceAt,
+	keepsWhiteSpaceOfAstro,
 } from './functions.js';
 
 test('toArrayFromStringOrArray', () => {
@@ -434,6 +438,109 @@ describe('readText', () => {
 	});
 });
 
+describe('readText of the other languages', () => {
+	const textOf = (pieces: ReturnType<typeof readText>) => pieces.map(({ text }) => text).join('');
+
+	test.each([
+		['\n  a &lt;\n  b\n', 'a < b'],
+		['a &nbsp;\n b', 'a \u00A0 b'],
+		['a&#32;\nb', 'a  b'],
+		['a\u3000\n\u3000b', 'a\u3000 \u3000b'],
+		['a  b', 'a  b'],
+		['\n\n', ''],
+		['  ', '  '],
+	])('of Astro puts the lines of %j together as %j', (raw, text) => {
+		expect(textOf(readText(raw, 'astro'))).toBe(text);
+	});
+
+	test.each([
+		['\n  a\n  b\n', ' a b '],
+		['a\r\n\f\tb', 'a b'],
+		['a&#10; &#32;b', 'a b'],
+		['a&nbsp; \u3000b', 'a\u00A0 \u3000b'],
+		['', ''],
+	])('of Vue puts each run of white space of %j in one space: %j', (raw, text) => {
+		expect(textOf(readText(raw, 'vue'))).toBe(text);
+	});
+
+	test('of Vue says where each part is written', () => {
+		expect(readText('a &#32;\nb', 'vue')).toStrictEqual([
+			{ text: 'a', start: 0, end: 1 },
+			{ text: ' ', start: 1, end: 8 },
+			{ text: 'b', start: 8, end: 9 },
+		]);
+	});
+});
+
+test('readText of Astro writes a tab that is written as a space', () => {
+	expect(
+		readText('a\tb&#9;c', 'astro')
+			.map(({ text }) => text)
+			.join(''),
+	).toBe('a b\tc');
+});
+
+test.each([
+	['html', 'div', false, [false, false]],
+	['html', 'pre', false, [true, true]],
+	['html', 'div', true, [true, true]],
+	['authored', 'Card', false, [true, false]],
+	['authored', 'pre', false, [true, false]],
+	['web-component', 'my-card', false, [true, false]],
+	['html', 'motion.div', false, [true, false]],
+	['html', 'font-face', false, [true, false]],
+	['html', '#jsx-fragment', false, [false, false]],
+])('keepsWhiteSpaceOfAstro of <%s %s> (is:raw: %s): as parent and further out %j', (elementType, name, isRaw, kept) => {
+	const element = { elementType, name, isRaw };
+	expect([keepsWhiteSpaceOfAstro(element, true), keepsWhiteSpaceOfAstro(element, false)]).toStrictEqual(kept);
+});
+
+describe('replaceWhiteSpaceAt', () => {
+	const pieces = [{ text: '\n a \t', start: 10, end: 15 }];
+
+	test('removes the white space at the start', () => {
+		expect(replaceWhiteSpaceAt(pieces, 'start', '')).toStrictEqual([
+			{ text: 'a', start: 12, end: 13 },
+			{ text: ' \t', start: 13, end: 15 },
+		]);
+	});
+
+	test('puts one space for the white space at the end, which says where that is written', () => {
+		expect(replaceWhiteSpaceAt(pieces, 'end', ' ')).toStrictEqual([
+			{ text: '\n ', start: 10, end: 12 },
+			{ text: 'a', start: 12, end: 13 },
+			{ text: ' ', start: 13, end: 15 },
+		]);
+	});
+
+	test('takes the white space of several pieces as one run', () => {
+		// The second is a character reference (`&#32;`)
+		const run = [
+			{ text: ' ', start: 0, end: 1 },
+			{ text: ' ', start: 1, end: 6 },
+			{ text: 'a', start: 6, end: 7 },
+		];
+		expect(replaceWhiteSpaceAt(run, 'start', ' ')).toStrictEqual([
+			{ text: ' ', start: 0, end: 6 },
+			{ text: 'a', start: 6, end: 7 },
+		]);
+	});
+
+	test('takes no other white space than that of the compiler of Svelte', () => {
+		const other = [{ text: '\u3000a\f', start: 0, end: 3 }];
+		expect(replaceWhiteSpaceAt(other, 'start', '')).toBe(other);
+		expect(replaceWhiteSpaceAt(other, 'end', '')).toBe(other);
+	});
+});
+
+describe('condenseWhiteSpace', () => {
+	test('leaves the offsets of a piece that is not where it is written', () => {
+		expect(condenseWhiteSpace([{ text: 'a\n\nb', start: 0, end: 9 }])).toStrictEqual([
+			{ text: 'a b', start: 0, end: 9 },
+		]);
+	});
+});
+
 describe('parseFloatingPointNumberValue', () => {
 	test.each([
 		['2', 2],
@@ -462,5 +569,41 @@ describe('parseDimensionValue', () => {
 		['', null],
 	])('reads %j as %j', (value, expected) => {
 		expect(parseDimensionValue(value)).toStrictEqual(expected);
+	});
+});
+
+describe('normalizeNewlines', () => {
+	test.each([
+		[
+			'a\r\nb',
+			['a', '\n', 'b'],
+			[
+				[0, 1],
+				[1, 3],
+				[3, 4],
+			],
+		],
+		[
+			'a\rb\nc',
+			['a', '\n', 'b\nc'],
+			[
+				[0, 1],
+				[1, 2],
+				[2, 5],
+			],
+		],
+		[
+			'a&#13;\nb',
+			['a', '\r', '\nb'],
+			[
+				[0, 1],
+				[1, 6],
+				[6, 8],
+			],
+		],
+	])('has one LF for each newline of %j, and keeps what a reference gives', (raw, texts, ranges) => {
+		const pieces = normalizeNewlines(readText(raw));
+		expect(pieces.map(({ text }) => text)).toStrictEqual(texts);
+		expect(pieces.map(({ start, end }) => [start, end])).toStrictEqual(ranges);
 	});
 });

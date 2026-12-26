@@ -3,13 +3,13 @@ import type { MarkupElement, MarkupNode } from './markup.js';
 import type { RenderedText } from './white-space.js';
 import type { ARIAVersion } from '@markuplint/ml-spec';
 
-import { getComputedRole } from '@markuplint/ml-core';
+import { getComputedRole, getFlatBranchesIn } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION, isHiddenByMarkup, labelledbyMayReferToUnknownId } from '@markuplint/ml-spec';
 import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { hasWord } from './sentence.js';
 import { getElementWithAttributes, getShownContent, isOfComponent } from './shown-content.js';
-import { readAttribute } from './structure.js';
+import { holdsExpression, readAttribute } from './structure.js';
 import { hasCharacter } from './white-space.js';
 
 /**
@@ -360,7 +360,30 @@ function readLabelledby(element: MarkupElement, version: ARIAVersion): readonly 
 
 function mayBeUnknownWhereReferred(element: MarkupElement): boolean {
 	const ids = splitOnAsciiWhitespace(element.getAttribute('aria-labelledby') ?? '');
-	return ids.some(id => element.ownerMLDocument.getElementById(id)?.referencedTextMayBeUnknown());
+	return ids.some(id => {
+		const referred = element.ownerMLDocument.getElementById(id);
+		return !!referred && (referred.referencedTextMayBeUnknown() || holdsExpressionInName(referred));
+	});
+}
+
+/** Whether an attribute that the name of the element can be computed from has a value that code writes a part of. */
+function holdsExpressionInName(element: MarkupElement): boolean {
+	return (
+		[...NAMING_ATTRIBUTES, 'value'].some(name => holdsExpression(element, name)) ||
+		holdsExpressionInNameOfSome(getShownContent(element).nodes)
+	);
+}
+
+/** As {@link holdsExpressionInName}, of the elements among the nodes, those in blocks (`{#each}`) included. */
+function holdsExpressionInNameOfSome(nodes: readonly MarkupNode[]): boolean {
+	return nodes.some(node => {
+		if (node.is(node.ELEMENT_NODE)) {
+			return holdsExpressionInName(node);
+		}
+		return (
+			node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && holdsExpressionInNameOfSome([...node.getPureChildNodes()])
+		);
+	});
 }
 
 /** The text of the first `title` or `desc` child of an `svg`, or `null` when it has none that is told. */
@@ -372,9 +395,24 @@ function readSvgText(element: MarkupElement, localName: 'desc' | 'title'): reado
 	if (!child) {
 		return null;
 	}
+	const { nodes } = getShownContent(child);
+	// What is in the branches of the statements of a template language (`<% if (a) { %>`) is no one text
+	if (nodes.some(node => getFlatBranchesIn(node, child).length > 0)) {
+		return null;
+	}
 	const texts: RenderedText[] = [];
-	for (const node of getShownContent(child).nodes) {
+	for (const node of nodes) {
 		if (node.is(node.COMMENT_NODE)) {
+			continue;
+		}
+		// What the code in braces renders is read when all of it is told, as in the content of an element
+		if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+			const pieces = node.renderedText;
+			const holdsNodes = [...node.getPureChildNodes()].some(child => !child.is(child.COMMENT_NODE));
+			if (holdsNodes || !pieces?.every(piece => piece !== null)) {
+				return null;
+			}
+			texts.push(...pieces.map(piece => ({ node, ...piece })));
 			continue;
 		}
 		if (!node.is(node.TEXT_NODE)) {

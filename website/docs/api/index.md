@@ -92,7 +92,7 @@ console.log(result.violations);
 
 ### For other tools
 
-This package is neither a feature nor a plugin of Markuplint. You add it to textlint. See [textlint plugin for HTML and JSX](/docs/related-tools/textlint-plugin-markup).
+This package is neither a feature nor a plugin of Markuplint. You add it to textlint. See [textlint plugin for HTML and component files](/docs/related-tools/textlint-plugin-markup).
 
 | Package                                                                                                                                | NPM                                                                                                                                                    |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

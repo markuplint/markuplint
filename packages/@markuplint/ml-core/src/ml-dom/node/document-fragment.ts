@@ -3,6 +3,8 @@ import type { DocumentFragmentNodeType } from './types.js';
 import type { MLASTNode } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { getChildNodesWithText } from '../helper/child-nodes.js';
+
 import { MLParentNode } from './parent-node.js';
 
 /**
@@ -43,7 +45,7 @@ export class MLDocumentFragment<T extends RuleConfigValue, O extends PlainData =
 	 * @see https://dom.spec.whatwg.org/#dom-node-textcontent
 	 */
 	get textContent(): string {
-		return [...this.childNodes]
+		return getChildNodesWithText(this)
 			.filter(child => !child.is(child.COMMENT_NODE))
 			.map(child => child.textContent ?? '')
 			.join('');

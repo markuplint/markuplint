@@ -7,7 +7,8 @@ import type {
 	MLASTParseError,
 } from '@markuplint/ml-ast';
 
-import { Parser, isPotentialCustomElementName, isSVGElement } from '@markuplint/parser-utils';
+import type { RenderedValues } from '@markuplint/parser-utils';
+import { Parser, isPotentialCustomElementName, isSVGElement, readRenderedText } from '@markuplint/parser-utils';
 import { decodeEntities } from '@markuplint/shared';
 import { isHTMLTag, isMathMLTag, isSVGTag, isVoidTag } from '@vue/shared';
 
@@ -18,6 +19,18 @@ type State = {
 	comments: readonly ASTComment[];
 	/** The offsets where the root `<template>` starts and ends */
 	templateRange: readonly [number, number];
+};
+
+/**
+ * What `toDisplayString` of Vue shows: a boolean as a word, nothing for `null` and `undefined`, and a list as JSON,
+ * which is not what its items are. The compiler decodes the character references before it reads the code.
+ *
+ * @see https://github.com/vuejs/core/blob/main/packages/shared/src/toDisplayString.ts
+ */
+const RENDERED_VALUES: RenderedValues = {
+	shownBooleans: [true, false],
+	rendersItems: false,
+	decodesReferences: true,
 };
 
 /**
@@ -247,6 +260,7 @@ class VueParser extends Parser<ASTNode, State> {
 				slotElement: 'framework',
 				// A `template` element without a directive is created in the tree, as `@markuplint/vue-spec` says
 				templateContent: 'in-place',
+				textReading: 'vue',
 			},
 			{
 				comments: [],
@@ -311,13 +325,18 @@ class VueParser extends Parser<ASTNode, State> {
 			}
 			case 'VExpressionContainer': {
 				// Template expressions (`{{ ... }}`) are treated as opaque
-				// pseudo-blocks; their JavaScript content is intentionally not parsed.
+				// pseudo-blocks: of their code only the strings that are the result are read.
+				const { expression } = originNode;
+				const renderedText = expression
+					? readRenderedText(expression, this.rawCode, originNode.range[0], RENDERED_VALUES)
+					: undefined;
 				return this.visitPsBlock({
 					...token,
 					depth,
 					parentNode,
 					nodeName: 'vue-expression-container',
 					isFragment: false,
+					...(renderedText ? { renderedText } : {}),
 				});
 			}
 			default: {

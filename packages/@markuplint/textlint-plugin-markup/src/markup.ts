@@ -38,6 +38,19 @@ export type MarkupSlotContent = PretenderSlotContent<MarkupElement, any, any>;
 /** What the configuration of markuplint says that a file is read with. */
 export type MarkupSettings = Pick<MLCoreParams, 'filename' | 'parser' | 'parserOptions' | 'pretenders' | 'schemas'>;
 
+/**
+ * What the configuration of markuplint needs for the parser of each language that the plugin reads other than HTML, which
+ * markuplint reads by itself, by the extension of its files. The extensions of this table and `.html` are those of the
+ * plugin.
+ */
+export const PARSER_SETTINGS: Readonly<Record<string, string>> = {
+	'.jsx': '"\\\\.[jt]sx$": "@markuplint/jsx-parser"',
+	'.tsx': '"\\\\.[jt]sx$": "@markuplint/jsx-parser"',
+	'.vue': '"\\\\.vue$": "@markuplint/vue-parser"',
+	'.svelte': '"\\\\.svelte$": "@markuplint/svelte-parser"',
+	'.astro': '"\\\\.astro$": "@markuplint/astro-parser"',
+};
+
 /** All that is kept from one file to the next. Nothing of a file is: neither its document nor its text */
 const components = createPretenderStore();
 
@@ -58,8 +71,8 @@ const components = createPretenderStore();
  * @param filePath - The path of the file, which need not exist
  * @returns What {@link parseMarkup} takes
  * @throws An error that says what to do when the configuration has no parser for the file: read as HTML, which
- *   markuplint does in that case, JSX would give words that are not in it. The error of the configuration when it
- *   cannot be loaded, or when a pretender in it has a selector that is not one
+ *   markuplint does in that case, a file of another language would give words that are not in it. The error of the
+ *   configuration when it cannot be loaded, or when a pretender in it has a selector that is not one
  */
 export async function resolveSettings(source: string, filePath: string): Promise<MarkupSettings> {
 	// One content gives one file
@@ -83,10 +96,11 @@ export async function resolveSettings(source: string, filePath: string): Promise
 
 	const { parser, parserOptions, matched } = await resolveParser(file, config.parser, config.parserOptions);
 	if (!matched) {
+		const setting = PARSER_SETTINGS[path.extname(file.path).toLowerCase()];
 		throw new Error(
 			`markuplint has no parser for ${path.basename(file.path)}. ` +
-				'Install the parser of the language, and name it in the configuration of markuplint. ' +
-				'For JSX: { "parser": { "\\\\.[jt]sx$": "@markuplint/jsx-parser" } }',
+				'Install the parser of the language, and name it in the configuration of markuplint' +
+				(setting ? `: { "parser": { ${setting} } }` : '.'),
 		);
 	}
 

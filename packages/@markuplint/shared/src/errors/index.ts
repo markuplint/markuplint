@@ -52,10 +52,11 @@
  * the import of `@markuplint/pretenders` to clear its caches (`invalidatePretenderResolutionCaches`
  * in `@markuplint/file-resolver`, whose `catch` wraps that `import()` alone and goes on, logging a
  * failure other than the package being absent, as a module the package needs runs as it loads),
- * the literal reader of an expression and the check of a braced expression
- * (`parse-literal-expression.ts` and `is-braced-expression.ts` in `@markuplint/parser-utils`,
- * whose `catch` wraps espree's reading of the author's own code alone, and takes its
- * `SyntaxError` for "not a literal" and "not one expression"),
+ * the literal reader of an expression, the check of a braced expression and the search for the
+ * brace that closes a value (`parse-literal-expression.ts`, `is-braced-expression.ts` and
+ * `find-closing-brace.ts` in `@markuplint/parser-utils`, whose `catch` wraps espree's reading of
+ * the author's own code alone, and takes its `SyntaxError` for "not a literal", "not one
+ * expression" and "not closed here"),
  * the compiled pattern regular expression check (`Pattern` in `defs.ts` of `@markuplint/types`,
  * whose `catch` wraps the two `new RegExp` calls on the author's `pattern` value alone — the
  * author's input, not markuplint's code — and takes their `SyntaxError` for "no compiled pattern

@@ -20,6 +20,8 @@ export type ShownContent = {
 	 * - When an attribute replaces them (`x-html` and `x-text` of Alpine.js).
 	 */
 	readonly isTold: boolean;
+	/** Whether an attribute puts something in the place of the nodes (`v-html`, `set:text`) */
+	readonly isReplaced: boolean;
 	/** Whether something that is not told stands beside the nodes, or between them */
 	readonly hasMore: boolean;
 	/** The nodes that are given to a component and are not in what it renders */
@@ -36,10 +38,10 @@ export function getShownContent(element: MarkupElement): ShownContent {
 	const content = getContent(element);
 	const { attributes } = getElementWithAttributes(element);
 	const isReplaced = attributes.some(({ isInnerHTML, isTextContent }) => isInnerHTML || isTextContent);
-	return { ...content, isTold: !isReplaced && !showNothing(content.nodes) };
+	return { ...content, isReplaced, isTold: !isReplaced && !showNothing(content.nodes) };
 }
 
-function getContent(element: MarkupElement): Omit<ShownContent, 'isTold'> {
+function getContent(element: MarkupElement): Omit<ShownContent, 'isTold' | 'isReplaced'> {
 	const written = [...element.getPureChildNodes()];
 	const context = element.pretenderContext;
 	if (!context) {

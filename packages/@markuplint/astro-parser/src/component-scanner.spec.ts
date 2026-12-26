@@ -18,6 +18,11 @@ describe('componentScanner (Astro)', () => {
 			expect(result!.hasSlots).toBe(false);
 		});
 
+		test('takes a <slot> in an element with is:raw for an element of HTML, not for a slot', () => {
+			const result = componentScanner.scanComponent('<div is:raw><slot></slot></div>');
+			expect(result?.hasSlots).toBe(false);
+		});
+
 		test('detects <slot /> usage', () => {
 			const source = `---
 ---

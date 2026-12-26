@@ -58,7 +58,7 @@ export function mergeConfig(a: Config, b?: Config): OptimizedConfig {
 		}),
 		parser: mergeObject(a.parser, b.parser),
 		parserOptions: mergeObject(a.parserOptions, b.parserOptions),
-		specs: mergeObject(a.specs, b.specs),
+		specs: mergeObject(toSpecPatterns(a.specs), toSpecPatterns(b.specs)),
 		excludeFiles: concatArray(a.excludeFiles, b.excludeFiles, true),
 		severity: mergeObject(a.severity, b.severity),
 		pretenders: mergePretenders(a.pretenders, b.pretenders),
@@ -233,6 +233,23 @@ function mergeObject<T>(a: Nullable<T>, b: Nullable<T>): T | undefined {
 	const res = { ...a, ...b } as T;
 	deleteUndefProp(res);
 	return res;
+}
+
+/**
+ * The specs of a configuration as patterns. A name and a list of names, which are deprecated but read, are for every
+ * file: each gets a pattern that matches every name of a file and is told from those of the other specs by the name of
+ * its own, so that the specs of two configurations are merged without one taking the place of another.
+ */
+function toSpecPatterns(specs: Config['specs']): Config['specs'] {
+	const written = specs as Config['specs'] | string | readonly string[];
+	if (typeof written !== 'string' && !Array.isArray(written)) {
+		return specs;
+	}
+	return Object.fromEntries(
+		[written as string | readonly string[]]
+			.flat()
+			.map(spec => [`/^|${spec.replaceAll(/[$()*+./?[\\\]^{|}]/g, '\\$&')}/`, spec]),
+	);
 }
 
 function concatArray<T>(

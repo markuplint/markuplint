@@ -5,12 +5,20 @@ import type {
 	MLASTPreprocessorSpecificBlock,
 	MLASTBlockBehavior,
 } from '@markuplint/ml-ast';
-import type { ChildToken, ParseOptions, Token } from '@markuplint/parser-utils';
+import type { ChildToken, ParseOptions, RenderedValues, Token } from '@markuplint/parser-utils';
 
-import { ParserError, Parser, AttrState, isBracedExpression } from '@markuplint/parser-utils';
+import { ParserError, Parser, AttrState, isBracedExpression, readRenderedText } from '@markuplint/parser-utils';
 
 import { readBlockTags } from './block-tags.js';
 import { svelteParseComponent } from './svelte-parser/index.js';
+
+/**
+ * What Svelte shows of a value: it writes `value + ''`, and nothing for `null` and `undefined`, so that a boolean is a
+ * word and a list is its items with commas between them, which is not what the items are.
+ *
+ * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/internal/client/render.js#set_text
+ */
+const RENDERED_VALUES: RenderedValues = { shownBooleans: [true, false], rendersItems: false };
 
 /**
  * The opening of an attachment (`{@attach expr}`), up to the keyword, with the braces and spaces as
@@ -50,6 +58,8 @@ export class SvelteParser extends Parser<SvelteNode> {
 			// of a shadow tree
 			// @see https://svelte.dev/docs/svelte/legacy-slots
 			slotElement: 'framework',
+			// The compiler removes white space from the texts
+			textReading: 'svelte',
 			// No `ignoreTags`:
 			// - The script tag needs to be passed with the lang attribute to the parser, so instead of
 			//   masking it, it is converted to PSBlock in visitText.
@@ -129,12 +139,19 @@ export class SvelteParser extends Parser<SvelteNode> {
 				});
 			}
 			case 'ExpressionTag': {
+				const renderedText = readRenderedText(
+					originNode.expression,
+					this.rawCode,
+					originNode.start,
+					RENDERED_VALUES,
+				);
 				return this.visitPsBlock({
 					...token,
 					depth,
 					parentNode,
 					nodeName: 'ExpressionTag',
 					isFragment: false,
+					...(renderedText ? { renderedText } : {}),
 				});
 			}
 			case 'Component':

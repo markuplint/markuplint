@@ -1393,8 +1393,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * its tests are the most sensitive regression signal.
 	 *
 	 * @param token - The child token containing the code fragment to re-parse
-	 * @param options - Whether nameless fragments (JSX `<>`) are recognized, and whether the fragment is the content of
-	 *   a text that the language has already placed (`inPlacedText`)
+	 * @param options - Whether nameless fragments (JSX `<>`) are recognized, whether the fragment is the content of
+	 *   a text that the language has already placed (`inPlacedText`), and which elements of the language have a raw text
+	 *   besides those of `rawTextElements` (`isRawText`)
 	 * @returns An array of tag and text AST nodes discovered in the code fragment. This method never gives up on
 	 *   what it is given: a tag that cannot be read (a value that is not closed, for which `visitAttr` throws a
 	 *   `ParserError`) is text, and what follows it is read again; a character after a solidus in a tag starts an
@@ -1412,6 +1413,11 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			 * nodes after it to an ancestor.
 			 */
 			readonly inPlacedText?: boolean;
+			/**
+			 * Whether what an element has is text up to its end tag, because the language writes it to the page as it is
+			 * (`is:raw` of Astro), so that a `<` in it starts no tag that takes the end tag in.
+			 */
+			readonly isRawText?: (tag: MLASTElement) => boolean;
 		},
 	) {
 		const nodes: (MLASTTag | MLASTText)[] = [];
@@ -1587,7 +1593,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			 * @see https://html.spec.whatwg.org/multipage/syntax.html#cdata-rcdata-restrictions
 			 * @see https://github.com/markuplint/markuplint/issues/3825
 			 */
-			if (tag.type === 'starttag' && !isSelfClose && this.#isRawTextElement(tag)) {
+			if (tag.type === 'starttag' && !isSelfClose && (this.#isRawTextElement(tag) || options?.isRawText?.(tag))) {
 				const closeTagPattern = this.#getRawTextCloseTagPattern(tag.nodeName);
 				const match = closeTagPattern.exec(raw);
 				if (match) {

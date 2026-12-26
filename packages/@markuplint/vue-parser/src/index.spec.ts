@@ -728,3 +728,31 @@ describe('a leading BOM', () => {
 		]);
 	});
 });
+
+describe('the text that an interpolation renders', () => {
+	const textsOf = (code: string) =>
+		parse(`<template><p>一${code}三</p></template>`)
+			.nodeList.find(node => node.nodeName === '#ps:vue-expression-container')
+			.renderedText?.map(piece => piece && piece.text);
+
+	test.each([
+		['{{ "二" }}', ['二']],
+		["{{ '二' + '三' }}", ['二', '三']],
+		['{{ `二` }}', ['二']],
+		['{{ 2 }}', ['2']],
+		['{{ true }}', ['true']],
+		['{{ false }}', ['false']],
+		['{{ null }}', []],
+		['{{ "a&amp;b" }}', ['a', '&', 'b']],
+		['{{ ok ? "二" : "三" }}', [null, '二', null, '三', null]],
+	])('%s renders %j', (code, texts) => {
+		expect(textsOf(code)).toStrictEqual(texts);
+	});
+
+	test.each([['{{ value }}'], ['{{ ["二"] }}'], ['{{ value | filter }}'], ['{{ a b }}'], ['{{ }}']])(
+		'%s tells no text',
+		code => {
+			expect(textsOf(code)).toBeUndefined();
+		},
+	);
+});

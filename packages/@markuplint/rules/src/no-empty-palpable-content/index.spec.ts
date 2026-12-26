@@ -337,3 +337,25 @@ test.each([
 		);
 	},
 );
+
+test.each([
+	['astro', '<p>{false}</p>', 1],
+	['astro', '<p>{" "}</p>', 1],
+	['svelte', '<p>{null}</p>', 1],
+	['vue', '<template><p>{{ null }}</p></template>', 11],
+])(
+	'[no-empty-palpable-content-024] an expression that is known to render nothing is nothing (%s: %s)',
+	async (language, code, col) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(empty('<p>', col));
+	},
+);
+
+test.each([
+	['astro', '<p>{true}</p>'],
+	['svelte', '<p>{false}</p>'],
+	['vue', '<template><p>{{ false }}</p></template>'],
+])('[no-empty-palpable-content-025] a boolean that the language shows is content (%s: %s)', async (language, code) => {
+	const parser = { '.*': `@markuplint/${language}-parser` };
+	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+});

@@ -102,27 +102,27 @@ describe('expressions that contain elements', () => {
 	});
 
 	test.each([
-		['{a ? <b /> : 0}'],
-		['{a ? <b /> : true}'],
-		["{a ? <b /> : 'c'}"],
-		['{a ? <b /> : c ? name : <i />}'],
-		['{[<b />, name]}'],
-		['{a.map(c => (c ? <b /> : c.name))}'],
-		['{a.map(c => { if (c) { return <b />; } return name; })}'],
-		['{a.map(async c => (<b />))}'],
-		['{render(<b />)}'],
-		['{a.filter(c => (<b />))}'],
-	])('the closing MustacheTag of %s may render something', code => {
+		['{a ? <b /> : 0}', [null, '0', null]],
+		['{a ? <b /> : true}', [null, 'true', null]],
+		["{a ? <b /> : 'c'}", [null, 'c', null]],
+		['{a ? <b /> : c ? name : <i />}', [null]],
+		['{[<b />, name]}', [null]],
+		['{a.map(c => (c ? <b /> : c.name))}', [null]],
+		['{a.map(c => { if (c) { return <b />; } return name; })}', [null]],
+		['{a.map(async c => (<b />))}', [null]],
+		['{render(<b />)}', [null]],
+		['{a.filter(c => (<b />))}', [null]],
+	])('the closing MustacheTag of %s may render something', (code, texts) => {
 		const closing = parser.parse(`<p>${code}</p>`).nodeList.findLast(node => node.type === 'psblock');
-		expect(closing?.renderedText).toStrictEqual([null]);
+		expect(closing?.renderedText?.map(piece => piece && piece.text)).toStrictEqual(texts);
 	});
 
 	test.each([
 		['<p>{a && (<b></b><i></i>)}</p>', ['p', '{a && (', 'b', '/b', 'i', '/i', ')}', '/p']],
 		['<p>{\n<b></b>\n<i></i>\n}</p>', ['p', '{\n', 'b', '/b', '\n', 'i', '/i', '\n}', '/p']],
 		['<p>{ <b></b> }</p>', ['p', '{ ', 'b', '/b', ' }', '/p']],
-		['<p>{ <b></b> /* c */ }</p>', ['p', '{ ', 'b', '/b', ' /* c */ }', '/p']],
-		['<p>{<b></b>/* c */}</p>', ['p', '{', 'b', '/b', '/* c */}', '/p']],
+		['<p>{ <b></b> /* c */ }</p>', ['p', '{ ', 'b', '/b', ' /* c */ ', '}', '/p']],
+		['<p>{<b></b>/* c */}</p>', ['p', '{', 'b', '/b', '/* c */', '}', '/p']],
 		['<p>{a ? (<b></b><i></i>) : <u></u>}</p>', ['p', '{a ? (', 'b', '/b', 'i', '/i', 'u', '/u', '}', '/p']],
 	])(
 		'nodes side by side, and a node with a comment, are not in a fragment that the source does not have: %j',
@@ -140,6 +140,18 @@ describe('expressions that contain elements', () => {
 			);
 		},
 	);
+
+	test.each([
+		['<p>{<b></b> x}</p>', [' x']],
+		['<p>{<b></b> x <i></i> y}</p>', [' x ', ' y']],
+		['<p>{<b></b>, x}</p>', [', x']],
+		['<p>{a && (<b></b> <i></i>)}</p>', [' ']],
+		['<p>{a.map(x => <b></b> <i></i>)}</p>', [' ']],
+		['<p>{<b></b> x {y} }</p>', [' x ']],
+	])('what is written after an element of the expression is a text of the page: %j', (code, texts) => {
+		const { nodeList } = parser.parse(code);
+		expect(nodeList.flatMap(node => (node.type === 'text' ? [node.raw] : []))).toStrictEqual(texts);
+	});
 
 	test('fragment shorthand is a nameless fragment element', () => {
 		expect(map('<><b></b></>')).toEqual([
@@ -161,5 +173,93 @@ describe('expressions that contain elements', () => {
 
 	test('a self-closing script produces no text node', () => {
 		expect(map('<script />')).toEqual(['[1:1]>[1:11](0,10)script: <script␣/>']);
+	});
+});
+
+/**
+ * The JavaScript parser that reads a value in braces cannot read the types of TypeScript, and the value ends at the
+ * brace that closes it.
+ */
+describe('a value with the types of TypeScript', () => {
+	test.each([
+		['(l: string) => l'],
+		['x.filter((line): line is string => Boolean(line))'],
+		['(l: string) => `${l}}`'],
+	])('%s', value => {
+		const element = parser.parse(`<a b={${value}} c={d}>e</a>`).nodeList.find(node => node.type === 'starttag');
+		expect(
+			element?.type === 'starttag' &&
+				element.attributes.map(attr => (attr.type === 'attr' ? [attr.name.raw, attr.value.raw] : null)),
+		).toStrictEqual([
+			['b', value],
+			['c', 'd'],
+		]);
+	});
+});
+
+describe('the text that an expression renders', () => {
+	/** The texts of each block of the expressions in a paragraph, and `undefined` for one that tells none */
+	const textsOf = (code: string) =>
+		parser
+			.parse(`<p>一${code}三</p>`)
+			.nodeList.filter(node => node.type === 'psblock')
+			.map(node => node.renderedText?.map(piece => piece && piece.text));
+
+	test.each([
+		['{"二"}', ['二']],
+		["{'二' + '三'}", ['二', '三']],
+		['{`二${2}`}', ['二', '2']],
+		['{true}', ['true']],
+		['{false}', []],
+		['{null}', []],
+		['{["二", "三"]}', [null, '二', null, '三', null]],
+		['{"二" as string}', ['二']],
+		['{"a&amp;b"}', ['a&amp;b']],
+	])('%s renders %j', (code, texts) => {
+		expect(textsOf(code)).toStrictEqual([texts]);
+	});
+
+	test('tells no text of code', () => {
+		expect(textsOf('{value}')).toStrictEqual([undefined]);
+	});
+
+	test('reads a string that is beside an element in the part of the expression that has it', () => {
+		expect(textsOf('{ok ? <b /> : "二"}')).toStrictEqual([undefined, [null, '二', null]]);
+		expect(textsOf('{ok ? "二" : <b />}')).toStrictEqual([[null, '二', null], [null]]);
+	});
+
+	test('says where the characters are written in the block', () => {
+		const block = parser.parse('<p>{ "二" }</p>').nodeList.find(node => node.type === 'psblock');
+		expect(block?.type === 'psblock' && block.renderedText).toStrictEqual([{ text: '二', start: 3, end: 4 }]);
+	});
+});
+
+/** As in JSX, a comment of JavaScript in an expression is a comment node in the block of the expression */
+describe('the comments of an expression', () => {
+	test.each([
+		['<p>{/* c */}</p>', ['/* c */']],
+		['<p>{ // c\n}</p>', ['// c']],
+		['<p>{x /* c */}</p>', ['/* c */']],
+		['<p>{/* c */ /* d */}</p>', ['/* c */', '/* d */']],
+		['<p>{/* textlint-disable */}a</p>', ['/* textlint-disable */']],
+		// Those of the front matter, of an attribute and of a script are of the code there
+		['---\n// c\n---\n<p a={/* d */ 1}></p><script>/* e */</script>', []],
+		// After an element, it is text: the compiler of Astro writes it to the page
+		['<p>{<b></b>/* c */}</p>', []],
+		['<p>{a && (/* c */ <b></b>)}</p>', ['/* c */']],
+		['<p>{a && (<b>{/* c */}</b>)}</p>', ['/* c */']],
+		['<p>{a && (<b a={/* d */ 1}></b>)}</p>', []],
+	])('%j', (source, comments) => {
+		const { nodeList } = parser.parse(source);
+		const found = nodeList.filter(node => node.type === 'comment');
+		expect(found.map(node => node.raw)).toStrictEqual(comments);
+		expect(found.map(node => node.type === 'comment' && node.isBogus)).toStrictEqual(comments.map(() => false));
+		expect(found.map(node => source.slice(node.offset, node.offset + node.raw.length))).toStrictEqual(comments);
+	});
+
+	test('are of no element and of no block, so that the text goes on past them', () => {
+		const { nodeList } = parser.parse('<p>a{/* c */}b</p>');
+		const comment = nodeList.find(node => node.type === 'comment');
+		expect(comment?.parentNodeUuid).toBeNull();
 	});
 });

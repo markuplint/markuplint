@@ -1023,13 +1023,25 @@ export type AttrValueDecoding = 'html' | 'jsx' | 'mdx' | 'none';
  *   changed. A language that decodes them otherwise says what it gives with {@link MLASTText.data}.
  * - `"jsx"`: As JSX: the references of the XHTML set are decoded, and the lines are put together. The white space at a
  *   line break is dropped, and one space is put between two lines that have something else.
+ * - `"astro"`: As the compiler of Astro 7 (`compressHTML: 'jsx'`): the references of HTML, the lines put together as
+ *   JSX, and a tab as a space. It leaves as written what is directly in a component, and what is in an element such as
+ *   `pre` or one that has `is:raw`.
+ * - `"vue"`: As the compiler of Vue (`whitespace: 'condense'`, without comments as in production): the references of
+ *   HTML, and each run of white space as one space. A text that is white space alone is removed at the ends of what
+ *   holds it, and between two elements when it has a line break. A `pre`, a `textarea` and a `title` keep theirs.
+ * - `"svelte"`: As the compiler of Svelte: the references of HTML, no white space at the ends of what holds the text,
+ *   and one space for that next to anything but a text or an expression (`{…}`). The white space between two words is
+ *   as written. A `pre` and a `textarea` keep theirs, as does a file with `<svelte:options preserveWhitespace />`.
  *
  * `TextReading` of `@markuplint/shared`, which reads, has the same values.
  *
  * @see https://html.spec.whatwg.org/multipage/parsing.html#data-state
  * @see https://react.github.io/jsx/#prod-JSXText
+ * @see https://docs.astro.build/en/reference/configuration-reference/#compresshtml
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/parser.ts#condenseWhitespace
+ * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/compiler/phases/3-transform/utils.js#clean_nodes
  */
-export type TextReading = 'html' | 'jsx';
+export type TextReading = 'html' | 'jsx' | 'astro' | 'vue' | 'svelte';
 
 /**
  * Which elements of SVG and MathML put what is in them in the HTML namespace.

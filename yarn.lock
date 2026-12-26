@@ -138,7 +138,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@astrojs/compiler-rs@npm:^0.4.0 || ^0.5.0":
+"@astrojs/compiler-rs@npm:0.5.3, @astrojs/compiler-rs@npm:^0.4.0 || ^0.5.0":
   version: 0.5.3
   resolution: "@astrojs/compiler-rs@npm:0.5.3"
   dependencies:
@@ -2120,8 +2120,11 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@markuplint/astro-parser@workspace:packages/@markuplint/astro-parser"
   dependencies:
+    "@astrojs/compiler-rs": "npm:0.5.3"
+    "@markuplint/html-parser": "npm:5.11.0"
     "@markuplint/ml-ast": "npm:5.10.0"
     "@markuplint/parser-utils": "npm:5.11.0"
+    "@markuplint/shared": "npm:5.9.0"
     astro-eslint-parser: "npm:^3.2.0"
   languageName: unknown
   linkType: soft

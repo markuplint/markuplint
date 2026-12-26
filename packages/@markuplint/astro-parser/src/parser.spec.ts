@@ -1076,7 +1076,7 @@ describe('Directives', () => {
 		]);
 	});
 
-	test('is:raw treats child content as raw text (not parsed HTML)', () => {
+	test('is:raw treats the braces of the child content as characters, and its tags as tags', () => {
 		const ast = parse('<div is:raw><span>{text}</span></div>');
 		const map = nodeListToDebugMaps(ast.nodeList, true);
 		expect(map).toEqual([
@@ -1092,7 +1092,9 @@ describe('Directives', () => {
 			'  [1:12]>[1:12](11,11)eQ: ',
 			'  isDirective: true',
 			'  isDynamicValue: false',
-			'[1:13]>[1:32](12,31)#text: <span>{text}</span>',
+			'[1:13]>[1:19](12,18)span: <span>',
+			'[1:19]>[1:25](18,24)#text: {text}',
+			'[1:25]>[1:32](24,31)span: </span>',
 			'[1:32]>[1:38](31,37)div: </div>',
 		]);
 	});
@@ -1266,4 +1268,203 @@ test.each([
 	const [el] = parse(code).nodeList;
 	expect(el.attributes.map(attr => attr.raw)).toStrictEqual(attrs);
 	expect(el.raw).toBe(raw);
+});
+
+/**
+ * Astro writes what an element with `is:raw` has as it is, so that the browser reads it as HTML
+ *
+ * @see https://docs.astro.build/en/reference/directives-reference/#israw
+ */
+describe('the content of an element with is:raw', () => {
+	const nodesOf = (source: string) => parse(source).nodeList.map(node => [node.type, node.raw]);
+
+	const find = (source: string, name: string) =>
+		parse(source).nodeList.find(node => node.type === 'starttag' && node.nodeName === name);
+
+	test('has the elements, and the braces as characters', () => {
+		const source = '<div is:raw><b title={x}>{y}<br></b></div>';
+		expect(nodesOf(source)).toStrictEqual([
+			['starttag', '<div is:raw>'],
+			['starttag', '<b title={x}>'],
+			['text', '{y}'],
+			['starttag', '<br>'],
+			['endtag', '</b>'],
+			['endtag', '</div>'],
+		]);
+		const [attr] = find(source, 'b')?.attributes ?? [];
+		expect([attr?.value?.raw, attr?.startQuote?.raw, attr?.isDynamicValue]).toStrictEqual(['{x}', '', undefined]);
+	});
+
+	test('is read as HTML reads it: an end tag that HTML implies, and a tag in a code', () => {
+		expect(nodesOf('<ul is:raw><li>a<li>b</ul>')).toStrictEqual([
+			['starttag', '<ul is:raw>'],
+			['starttag', '<li>'],
+			['text', 'a'],
+			['starttag', '<li>'],
+			['text', 'b'],
+			['endtag', '</ul>'],
+		]);
+		expect(nodesOf('<pre is:raw><code>if (a<b) {}</code></pre>').map(([, raw]) => raw)).toStrictEqual([
+			'<pre is:raw>',
+			'<code>',
+			'if (a',
+			'<b) {}</code>',
+			'</pre>',
+		]);
+	});
+
+	test.each([
+		['<div is:raw><p>a</p></div>', 'p', 'div'],
+		['<table is:raw><tr><td>a</td></tr></table>', 'tr', 'tbody'],
+		['<p is:raw><div>a</div></p>', 'div', 'p'],
+		['<Card is:raw><p>a</p></Card>', 'p', 'Card'],
+		['<p>{a && <div is:raw><b>c</b></div>}</p>', 'b', 'div'],
+	])('%j: %s is in %s, as it is written', (source, child, parent) => {
+		const { nodeList } = parse(source);
+		const node = nodeList.find(n => n.type === 'starttag' && n.nodeName === child);
+		const of = nodeList.find(n => n.uuid === node?.parentNodeUuid);
+		expect(of?.type === 'starttag' && of.nodeName).toBe(parent);
+		expect(of?.type === 'starttag' && of.childNodes.includes(node)).toBe(true);
+	});
+
+	test('has the positions of the source', () => {
+		const source = '---\n---\n<div is:raw>\n  <p>a</p>\n</div>\n';
+		const { nodeList } = parse(source);
+		for (const node of nodeList) {
+			expect(source.slice(node.offset, node.offset + node.raw.length)).toBe(node.raw);
+		}
+		expect(find(source, 'p')).toMatchObject({ line: 4, col: 3 });
+	});
+
+	test('of a component name and of a slot is an element of HTML', () => {
+		const source = '<div is:raw><Card /><slot></slot></div>';
+		expect(find(source, 'card')).toMatchObject({ elementType: 'html' });
+		expect(find(source, 'slot')).toMatchObject({ isFragment: false });
+	});
+
+	test('is in the namespace of SVG in an element of SVG', () => {
+		const circle = find('<svg is:raw><circle r={1} /></svg>', 'circle');
+		expect(circle).toMatchObject({ namespace: 'http://www.w3.org/2000/svg' });
+	});
+
+	test.each([
+		['<math><mtext is:raw><b>x</b></mtext></math>', 'b', 'mtext', 'http://www.w3.org/1999/xhtml'],
+		['<svg><title is:raw><span>x</span></title></svg>', 'span', 'title', 'http://www.w3.org/1999/xhtml'],
+		[
+			'<svg><foreignObject is:raw><p>x</p></foreignObject></svg>',
+			'p',
+			'foreignObject',
+			'http://www.w3.org/1999/xhtml',
+		],
+		[
+			'<math><annotation-xml encoding="text/html" is:raw><p>x</p></annotation-xml></math>',
+			'p',
+			'annotation-xml',
+			'http://www.w3.org/1999/xhtml',
+		],
+		['<math is:raw><mi>x</mi></math>', 'mi', 'math', 'http://www.w3.org/1998/Math/MathML'],
+		['<svg><g is:raw><circle /></g></svg>', 'circle', 'g', 'http://www.w3.org/2000/svg'],
+		['<svg><style is:raw><title>x</title></style></svg>', 'title', 'style', 'http://www.w3.org/2000/svg'],
+		// The HTML parser ends the SVG before these, and they stay where the template has them
+		['<svg><g is:raw><p>x</p></g></svg>', 'p', 'g', 'http://www.w3.org/1999/xhtml'],
+		['<svg is:raw><p>x</p></svg>', 'p', 'svg', 'http://www.w3.org/1999/xhtml'],
+	])('%j: %s is a child of %s', (source, child, parent, namespace) => {
+		const { nodeList } = parse(source);
+		const node = nodeList.find(n => n.type === 'starttag' && n.nodeName === child);
+		const of = nodeList.find(n => n.uuid === node?.parentNodeUuid);
+		expect([of?.type === 'starttag' && of.nodeName, node?.type === 'starttag' && node.namespace]).toStrictEqual([
+			parent,
+			namespace,
+		]);
+		expect(node?.depth).toBe((of?.depth ?? 0) + 1);
+		expect(nodeList.filter(n => n.type === 'invalid')).toStrictEqual([]);
+	});
+
+	test.each([
+		'<svg><g\nis:raw><text>a</text>\n<text>b</text></g></svg>',
+		'<math><mi\n\nis:raw><b>a</b></mi></math>',
+		'<div\nis:raw><b>a</b></div>',
+		'<svg><g is:raw><!-- not closed</g></svg>',
+	])('%j: every node is at its place in the source', source => {
+		const { nodeList } = parse(source);
+		for (const node of nodeList) {
+			const before = source.slice(0, node.offset).split('\n');
+			expect([source.slice(node.offset, node.offset + node.raw.length), node.line, node.col]).toStrictEqual([
+				node.raw,
+				before.length,
+				(before.at(-1) ?? '').length + 1,
+			]);
+		}
+	});
+
+	test('has the names that HTML, which tells no case, gives', () => {
+		const { nodeList } = parse(
+			'<div is:raw><UL><Li>a</li></UL><SVG><FOREIGNOBJECT><P>b</P></FOREIGNOBJECT></SVG></div>',
+		);
+		const names = nodeList.flatMap(node =>
+			node.type === 'starttag' || node.type === 'endtag' ? [node.nodeName] : [],
+		);
+		expect(names).toStrictEqual([
+			'div',
+			'ul',
+			'li',
+			'li',
+			'ul',
+			'svg',
+			'foreignObject',
+			'p',
+			'p',
+			'foreignObject',
+			'svg',
+			'div',
+		]);
+	});
+
+	test.each([
+		['<table is:raw><td>a</td></table>', ['table', 'tbody', 'tr', 'td']],
+		['<table is:raw><col></table>', ['table', 'colgroup', 'col']],
+		['<thead is:raw><th>a</th></thead>', ['thead', 'tr', 'th']],
+		['<tbody is:raw><td>a</td></tbody>', ['tbody', 'tr', 'td']],
+		['<tfoot is:raw><tr><td>a</td></tr></tfoot>', ['tfoot', 'tr', 'td']],
+		['<tr is:raw><td>a</td></tr>', ['tr', 'td']],
+		['<colgroup is:raw><col></colgroup>', ['colgroup', 'col']],
+	])('%j has the elements that a table implies: %j', (source, chain) => {
+		const { nodeList } = parse(source);
+		const names: string[] = [];
+		let node = nodeList.find(n => n.type === 'starttag' && n.nodeName === chain.at(-1));
+		while (node?.type === 'starttag') {
+			names.unshift(node.nodeName);
+			const { parentNodeUuid } = node;
+			node = nodeList.find(n => n.uuid === parentNodeUuid);
+		}
+		expect(names).toStrictEqual(chain);
+	});
+
+	test.each([
+		['<div is:raw><p </div>', '<p ', '</div>'],
+		['<ul is:raw><li </ul>', '<li ', '</ul>'],
+		['<div is:raw>a<b </div>x', '<b ', '</div>'],
+	])('%j ends the element at its end tag, and the tag in it is left open', (source, open, end) => {
+		const nodes = nodesOf(source);
+		expect(nodes.filter(([type]) => type === 'invalid' || type === 'endtag')).toStrictEqual([
+			['invalid', open],
+			['endtag', end],
+		]);
+		expect(parse(source).parseErrors?.map(error => error.code)).toStrictEqual(['eof-in-tag']);
+	});
+
+	test('reports no error of what is written for the parser to read the content in', () => {
+		const source = '<math><annotation-xml is:raw encoding="a&amp;#1;"><mi>a</mi></annotation-xml></math>';
+		expect(parse(source).parseErrors ?? []).toStrictEqual([]);
+	});
+
+	test.each([
+		['<textarea is:raw><b></textarea>', '<b>'],
+		['<div is:raw>{a}</div>', '{a}'],
+		['<div is:raw>  </div>', '  '],
+		['<title is:raw><b></title>', '<b>'],
+	])('%j is one text, as it has no elements', (source, text) => {
+		expect(nodesOf(source).filter(([type]) => type === 'text')).toStrictEqual([['text', text]]);
+		expect(parse(source).nodeList.filter(node => node.type === 'starttag')).toHaveLength(1);
+	});
 });

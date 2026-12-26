@@ -21,7 +21,7 @@ const caches = new Map<string, MLMLSpec | ExtendedSpec>();
  * }
  * ```
  *
- * The below ways are deprecated.
+ * The below ways are deprecated. Each spec that they name is for every file.
  *
  * ```json
  * {
@@ -38,14 +38,16 @@ const caches = new Map<string, MLMLSpec | ExtendedSpec>();
  * @param specConfig - The `specs` property from the config, mapping file patterns to spec module names
  * @returns An object containing the base HTML spec and any matched extended specs as a schemas tuple
  */
-export async function resolveSpecs(filePath: string, specConfig?: SpecConfig) {
+export async function resolveSpecs(filePath: string, specConfig?: SpecConfig | string | readonly string[]) {
 	const htmlSpec = await importSpecs<MLMLSpec>('@markuplint/html-spec');
 	const extendedSpecs: ExtendedSpec[] = [];
 
 	if (specConfig) {
-		if (typeof specConfig === 'string') {
-			const spec = await importSpecs<ExtendedSpec>(specConfig);
-			extendedSpecs.push(spec);
+		if (typeof specConfig === 'string' || isList(specConfig)) {
+			for (const specModName of [specConfig].flat()) {
+				const spec = await importSpecs<ExtendedSpec>(specModName);
+				extendedSpecs.push(spec);
+			}
 		} else {
 			for (const pattern of Object.keys(specConfig)) {
 				// eslint-disable-next-line unicorn/prefer-regexp-test
@@ -66,6 +68,10 @@ export async function resolveSpecs(filePath: string, specConfig?: SpecConfig) {
 	return {
 		schemas,
 	};
+}
+
+function isList(specConfig: SpecConfig | readonly string[]): specConfig is readonly string[] {
+	return Array.isArray(specConfig);
 }
 
 async function importSpecs<T>(specModName: string) {

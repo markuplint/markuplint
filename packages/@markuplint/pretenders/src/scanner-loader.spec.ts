@@ -25,7 +25,7 @@ describe('loadComponentNameRule', () => {
 		]);
 
 		expect(getLoadedComponentNameRule('.astro')?.('_Layout')).toBe(false);
-		expect(getLoadedComponentNameRule('.astro')?.('ui.Item')).toBe(false);
+		expect(getLoadedComponentNameRule('.astro')?.('ui.Item')).toBe(true);
 		expect(getLoadedComponentNameRule('.svelte')?.('ui.Item')).toBe(true);
 		expect(getLoadedComponentNameRule('.vue')?.('fooBar')).toBe(true);
 	});

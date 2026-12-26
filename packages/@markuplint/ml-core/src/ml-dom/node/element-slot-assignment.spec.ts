@@ -1,3 +1,4 @@
+import type { MLBlock } from './block.js';
 import type { MLElement } from './element.js';
 import type { MLParser } from '@markuplint/ml-ast';
 import type { PretenderContent } from '@markuplint/ml-config';
@@ -179,6 +180,52 @@ describe('MLElement#getAssignedNodes', () => {
 			await jsxParser(),
 		);
 		expect(must(slot).getAssignedNodes()).toBeNull();
+	});
+
+	test('the text that an expression of JSX tells is a text of the host', async () => {
+		const [slot] = slots(
+			'<div><template shadowrootmode="open"><slot></slot></template>a{"b"}{/* c */}{null}</div>',
+			await jsxParser(),
+		);
+		expect(must(must(slot).getAssignedNodes()).map(n => n.textContent)).toStrictEqual(['a', 'b']);
+	});
+
+	test('an expression of JSX that writes nothing leaves the slot without a node', async () => {
+		const [slot] = slots(
+			'<div><template shadowrootmode="open"><slot></slot></template>{null}</div>',
+			await jsxParser(),
+		);
+		expect(must(slot).getAssignedNodes()).toStrictEqual([]);
+	});
+
+	test('an expression of JSX whose output is not told leaves the assignment unknown', async () => {
+		const [slot] = slots(
+			'<div><template shadowrootmode="open"><slot></slot></template>{x}</div>',
+			await jsxParser(),
+		);
+		expect(must(slot).getAssignedNodes()).toBeNull();
+	});
+
+	test('the text of an expression of JSX is among the flattened children of a slot with none assigned', async () => {
+		const [slot] = slots(
+			'<div><template shadowrootmode="open"><slot>{"a"}</slot></template></div>',
+			await jsxParser(),
+		);
+		expect(
+			must(slot)
+				.assignedNodes({ flatten: true })
+				.map(n => n.textContent),
+		).toStrictEqual(['a']);
+	});
+
+	test('the text of an expression of JSX knows the slot that takes it', async () => {
+		const [slot] = slots(
+			'<div><template shadowrootmode="open"><slot></slot></template>{"a"}</div>',
+			await jsxParser(),
+		);
+		const [node] = must(must(slot).getAssignedNodes()) as readonly MLBlock<any, any>[];
+		expect(must(node).assignedSlot).toBe(slot);
+		expect(must(node).getFlatTreeSlot()).toBe(slot);
 	});
 
 	test('the nodes in a fragment are candidates', async () => {

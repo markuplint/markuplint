@@ -447,3 +447,15 @@ test.each<[string, readonly (readonly [col: number, raw: string])[]]>([
 		expect(violations).toStrictEqual(expected.flatMap(([col, raw]) => consecutive(col, raw)));
 	},
 );
+
+test.each([
+	['astro', '<p>a<br />{" "}<br /></p>', 16, '<br />'],
+	['svelte', '<p>a<br>{""}<br></p>', 13, '<br>'],
+	['vue', '<template><p>a<br>{{ " " }}<br></p></template>', 28, '<br>'],
+])(
+	'[no-consecutive-br-026] white space that an expression renders is between two (%s: %s)',
+	async (language, code, col, raw) => {
+		const parser = { '.*': `@markuplint/${language}-parser` };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(consecutive(col, raw));
+	},
+);

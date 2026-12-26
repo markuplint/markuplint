@@ -358,6 +358,31 @@ describe('mergeConfig', () => {
 	});
 });
 
+describe('mergeConfig specs', () => {
+	test('gives a name or a list of names, which are deprecated, a pattern for every file each', () => {
+		expect(mergeConfig({ specs: ['@markuplint/vue-spec', './a.json'] as never }).specs).toStrictEqual({
+			'/^|@markuplint\\/vue-spec/': '@markuplint/vue-spec',
+			'/^|\\.\\/a\\.json/': './a.json',
+		});
+		expect(mergeConfig({ specs: '@markuplint/vue-spec' as never }).specs).toStrictEqual({
+			'/^|@markuplint\\/vue-spec/': '@markuplint/vue-spec',
+		});
+	});
+
+	test('merges them with patterns and lists, none taking the place of another', () => {
+		const merged = mergeConfig(
+			{ specs: { '/\\.vue$/': '@markuplint/vue-spec' } },
+			{ specs: ['@markuplint/svelte-spec'] as never },
+		);
+		const all = mergeConfig(merged, { specs: ['@markuplint/react-spec'] as never });
+		expect(Object.values(all.specs ?? {})).toStrictEqual([
+			'@markuplint/vue-spec',
+			'@markuplint/svelte-spec',
+			'@markuplint/react-spec',
+		]);
+	});
+});
+
 describe('mergeRule', () => {
 	// A rule that is off is turned on by a setting without `value`: it takes the default value of the rule
 	test.each([

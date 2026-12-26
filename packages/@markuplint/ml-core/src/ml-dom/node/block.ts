@@ -4,6 +4,7 @@ import type { MarkuplintPreprocessorBlockType } from './types.js';
 import type { MLASTPreprocessorSpecificBlock, MLASTBlockBehavior } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { getAssignedSlot, getFlatTreeSlot } from '../helper/slot-assignment.js';
 import { after, before, remove, replaceWith } from '../manipulations/child-node-methods.js';
 
 import { MLNode } from './node.js';
@@ -55,6 +56,37 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	 */
 	get renderedText(): MLASTPreprocessorSpecificBlock['renderedText'] {
 		return this.#isInCutElement ? [null] : this.#renderedText;
+	}
+
+	/**
+	 * The text that the code writes where it is (`{"OK"}` of JSX), which is empty for code that writes nothing. `null`
+	 * when not all of it is told ({@link MLBlock.renderedText}), and for a block that holds nodes, whose texts are theirs.
+	 *
+	 * @implements DOM API: `Node`
+	 */
+	get textContent(): string | null {
+		const pieces = this.renderedText;
+		const holdsNodes = [...this.getPureChildNodes()].some(child => !child.is(child.COMMENT_NODE));
+		return holdsNodes || !pieces?.every(piece => piece !== null) ? null : pieces.map(({ text }) => text).join('');
+	}
+
+	/**
+	 * The slot of an open declarative shadow root that the block is assigned to, or `null`. Only an expression of JSX
+	 * that tells its text (`{"OK"}`) is assigned, as the text that it writes is.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	get assignedSlot(): HTMLSlotElement | null {
+		return getAssignedSlot(this) as HTMLSlotElement | null;
+	}
+
+	/**
+	 * The slot that places the block in the flat tree. See {@link MLElement.getFlatTreeSlot}.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	getFlatTreeSlot(): MLElement<T, O> | null | undefined {
+		return getFlatTreeSlot(this);
 	}
 
 	/**
@@ -158,6 +190,16 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	 */
 	get nodeName() {
 		return '#ml-block' as const;
+	}
+
+	/**
+	 * The name that the parser gave the block (`#ps:ExpressionTag` of Svelte), which tells what a block of a language is.
+	 * {@link MLBlock.nodeName} is the same for every block.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	get parserNodeName(): string {
+		return this._astToken.nodeName;
 	}
 
 	/**

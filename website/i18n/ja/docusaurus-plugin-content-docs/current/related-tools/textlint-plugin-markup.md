@@ -2,9 +2,9 @@
 sidebar_label: 'textlintプラグイン'
 ---
 
-# HTMLとJSXのためのtextlintプラグイン
+# HTMLとコンポーネントファイルのためのtextlintプラグイン
 
-`@markuplint/textlint-plugin-markup`は、[textlint](https://textlint.org/)のプラグインです。追加すると、textlintでHTMLとJSXのファイルの文章を検査できます。
+`@markuplint/textlint-plugin-markup`は、[textlint](https://textlint.org/)のプラグインです。追加すると、textlintでHTML、JSX、Vue、Svelte、Astroのファイルの文章を検査できます。
 
 :::info
 Markuplintの機能でも、Markuplintのプラグインでもありません。textlintに追加して使うもので、実行されるのはtextlintのルールだけです。ファイルの解析にMarkuplintのパーサーと設定ファイルを使いますが、`markuplint`本体のインストールは不要です。
@@ -36,11 +36,13 @@ export const Example = () => (
 npm install -D textlint @markuplint/textlint-plugin-markup
 ```
 
-JSXを検査する場合は、パーサーもインストールします。
+HTML以外の言語を検査する場合は、その言語のパーサーもインストールします。たとえばJSXの場合は次のとおりです。
 
 ```shell npm2yarn
 npm install -D @markuplint/jsx-parser
 ```
+
+ほかの言語のパーサーは、`@markuplint/vue-parser`、`@markuplint/svelte-parser`、`@markuplint/astro-parser`です。Vueの場合は`@markuplint/vue-spec`もインストールしてください。入れないと、`v-text`や`v-html`で置き換えられるテキストも報告されます。
 
 必要なNode.jsとtextlintのバージョンや、設定によって必要になるほかのパッケージは、[パッケージのREADME](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#install)（英語）を参照してください。
 
@@ -67,12 +69,18 @@ rules:
       - ウエブ
 ```
 
-HTMLであれば、設定はこれだけです。JSXの場合は、プラグインが読み込むMarkuplintの設定ファイルでパーサーを指定します。
+HTMLであれば、設定はこれだけです。ほかの言語の場合は、プラグインが読み込むMarkuplintの設定ファイルでパーサーを指定します。使うものだけを残してください。
 
 ```json class=config title=".markuplintrc.json"
 {
   "parser": {
-    "\\.[jt]sx$": "@markuplint/jsx-parser"
+    "\\.[jt]sx$": "@markuplint/jsx-parser",
+    "\\.vue$": "@markuplint/vue-parser",
+    "\\.svelte$": "@markuplint/svelte-parser",
+    "\\.astro$": "@markuplint/astro-parser"
+  },
+  "specs": {
+    "\\.vue$": "@markuplint/vue-spec"
   }
 }
 ```
@@ -84,7 +92,7 @@ HTMLであれば、設定はこれだけです。JSXの場合は、プラグイ�
 textlintを実行します。
 
 ```shell
-npx textlint "src/**/*.{html,jsx,tsx}"
+npx textlint "src/**/*.{html,jsx,tsx,vue,svelte,astro}"
 ```
 
 ```
@@ -95,7 +103,7 @@ npx textlint "src/**/*.{html,jsx,tsx}"
 ## 知っておきたいこと
 
 - ファイルは自動修正されません。`textlint --fix`を実行しても、このプラグインの対象ファイルは変更されません。
-- 対象は`.html`、`.jsx`、`.tsx`だけです。Vue、Svelte、Astroやテンプレートエンジンのファイルには対応していません。
+- 対象は`.html`、`.jsx`、`.tsx`、`.vue`、`.svelte`、`.astro`だけです。テンプレートエンジンのファイルと、Pugで書いたVueのテンプレートには対応していません。`.vue`ファイルで読むのは、ファイル内の`<template>`だけです。
 - 段落の一部でしかない可能性のあるテキストでは、何も報告しません。途中に名前のない画像や`{name}`がある文章、文になっていない表のセル、文になっていない`title`などが該当します。文全体を検査するルールは、このようなテキストを正しく判定できないためです。`prh`のように単語だけを検査するルールは、[`partialTextRules`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#partialtextrules)に指定すると、このようなテキストでも報告します。
 
 ```json title=".textlintrc.json"

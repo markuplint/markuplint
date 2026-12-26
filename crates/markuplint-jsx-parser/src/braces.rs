@@ -1,8 +1,9 @@
 //! What the code in the braces of `{a}` tells of what it renders, without being run.
 //!
 //! The scan of components reads the same of the syntax tree of TypeScript (`src/jsx/get-contents.ts` of
-//! `@markuplint/pretenders`), and other parsers read [`Braces::renders_child_nodes`] of that of `ESTree`
-//! (`renders-child-nodes.ts` of `@markuplint/parser-utils`), so a change of what counts as rendered is one there.
+//! `@markuplint/pretenders`), and other parsers read [`Braces::renders_child_nodes`] and [`Braces::text`] of that of
+//! `ESTree` (`renders-child-nodes.ts` and `rendered-text.ts` of `@markuplint/parser-utils`), so a change of what counts
+//! as rendered is one there.
 
 use oxc_ast::ast::{
     ArrayExpressionElement, ArrowFunctionBody, ArrowFunctionExpression, BinaryExpression, CallExpression, ChainElement,

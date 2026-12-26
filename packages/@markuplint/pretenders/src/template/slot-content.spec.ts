@@ -19,11 +19,12 @@ const img = {
 	],
 };
 
-// Vue falls the attributes through to the root of a template that has one root, and removes a line break between two tags
+// Vue falls the attributes through to the root of a template that has one root. It and Astro remove a line break between
+// two tags
 const frameworks = [
 	['vue', { inheritAttrs: true }, []],
 	['svelte', {}, [{ text: ' ' }]],
-	['astro', {}, [{ text: ' ' }]],
+	['astro', {}, []],
 ] as const;
 
 describe.each(frameworks)('templateScanner slot content: %s', (ext, fallthrough, lineBreak) => {
