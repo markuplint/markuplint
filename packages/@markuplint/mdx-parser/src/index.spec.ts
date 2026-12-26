@@ -1082,9 +1082,9 @@ describe('a leading BOM', () => {
 		]);
 	});
 
-	test('a syntax error that has no position stays without one', () => {
-		expect(() => parse('<div>')).toThrow(expect.objectContaining({ line: 0, col: 0 }));
-		expect(() => parse('\uFEFF<div>')).toThrow(expect.objectContaining({ line: 0, col: 0, raw: '\uFEFF<div>' }));
+	test('is counted in the position of a tag that is not closed', () => {
+		expect(() => parse('<div>')).toThrow(expect.objectContaining({ line: 1, col: 1 }));
+		expect(() => parse('\uFEFF<div>')).toThrow(expect.objectContaining({ line: 1, col: 2, raw: '\uFEFF<div>' }));
 	});
 });
 
