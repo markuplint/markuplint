@@ -104,35 +104,115 @@ describe('MAX_PATTERNS cap', () => {
 	});
 });
 
+const options = { ignoreHasMutableChildren: true, evaluateConditionalChildNodes: false };
+
+/** The element and its descendants, in the order in which the rule evaluates them */
+function inOrder(el: Element): Element[] {
+	return [el, ...[...el.children].flatMap(child => inOrder(child))];
+}
+
+/** What is found for the children of an element, with the nodes that are tracked then */
+function evaluate(
+	el: Element,
+	cache: TransparentCache | null,
+	{ rules = [], mode = 'pretended', ...overrides }: Partial<Options> & { rules?: TagRule[]; mode?: Mode } = {},
+) {
+	const find = () =>
+		representTransparentNodes(
+			[...el.childNodes],
+			rules,
+			cachedSpecs(specs, rules),
+			{ ...options, ...overrides },
+			mode,
+		).flatMap(({ errors }) => errors);
+	clearTransparentMode();
+	const errors = cache ? withTransparentCache(cache, find) : find();
+	const tracked = [...transparentMode.keys()];
+	clearTransparentMode();
+	return { errors, tracked };
+}
+
+describe('the errors of the ancestors', () => {
+	const typesIn = (el: Element, selector: string, overrides?: Parameters<typeof evaluate>[2]) =>
+		evaluate(el.querySelector(selector)!, new WeakMap(), overrides).errors.map(({ type }) => type);
+
+	test('include those of the elements around a `template`, for what is in it', () => {
+		const el = createTestElement('<video><video><template><b>a</b></template></video></video>');
+		expect(typesIn(el, 'template')).toStrictEqual(['TRANSPARENT_MODEL_DISALLOWS']);
+	});
+
+	test.each([
+		['X', '<p><X><audio></audio></X></p>'],
+		['ins', '<p><X><ins><audio></audio></ins></X></p>'],
+	])(
+		'include those of the element that a component renders its children in, unless the mode is `origin` (%s)',
+		(selector, code) => {
+			const el = createTestElement(code, {
+				parser: svelteParser,
+				pretenders: [
+					{
+						selector: 'X',
+						as: { element: 'div', contents: [{ element: 'video', contents: [{ slot: true }] }] },
+					},
+				],
+			});
+			expect(typesIn(el, selector)).toStrictEqual(['TRANSPARENT_MODEL_DISALLOWS']);
+			expect(typesIn(el, selector, { mode: 'origin' })).toStrictEqual([]);
+		},
+	);
+
+	test('include those of every branch', () => {
+		const el = createTestElement('<video>{#if a}a{:else}<video></video>{/if}<b>c</b></video>', {
+			parser: svelteParser,
+		});
+		expect(typesIn(el, 'b', { evaluateConditionalChildNodes: true })).toStrictEqual([
+			'TRANSPARENT_MODEL_DISALLOWS',
+		]);
+	});
+
+	test('are given once, however many branches are between', () => {
+		// A `div` is not transparent, so each `ins` in one is looked through on its own, and gives a pattern for each branch
+		const nest = (depth: number) =>
+			`<video><video>${'<div><ins>{#if a}'.repeat(depth)}<b>c</b>${'{:else}d{/if}</ins></div>'.repeat(depth)}</video></video>`;
+		const typesAt = (depth: number) =>
+			typesIn(createTestElement(nest(depth), { parser: svelteParser }), 'b', {
+				evaluateConditionalChildNodes: true,
+			});
+		expect(typesAt(1)).toStrictEqual(['TRANSPARENT_MODEL_DISALLOWS']);
+		expect(typesAt(6)).toStrictEqual(['TRANSPARENT_MODEL_DISALLOWS']);
+	});
+
+	test.each<[string, () => TransparentCache | null]>([
+		['with an empty cache', () => new WeakMap()],
+		['without a cache', () => null],
+	])('are found one after the other, not each in the call for its child, %s', (_, createCache) => {
+		/** The most calls that are open at once while an element is looked through, for the children of the innermost one */
+		const countCalls = (depth: number) => {
+			// A `<video>` cannot be in another one, so that none is looked through from the one around it
+			const elements = inOrder(createTestElement(`${'<video>'.repeat(depth)}a${'</video>'.repeat(depth)}`));
+			const calls: number[] = [];
+			for (const el of elements) {
+				const patterns = el.alternativeChildNodes();
+				vi.spyOn(el, 'alternativeChildNodes').mockImplementation(() => {
+					calls.push(new Error('a').stack!.split('\n').length);
+					return patterns;
+				});
+			}
+			const { stackTraceLimit } = Error;
+			Error.stackTraceLimit = 1000;
+			try {
+				evaluate(elements.at(-1)!, createCache());
+			} finally {
+				Error.stackTraceLimit = stackTraceLimit;
+			}
+			expect(calls).toHaveLength(depth);
+			return Math.max(...calls);
+		};
+		expect(countCalls(40)).toBe(countCalls(20));
+	});
+});
+
 describe('withTransparentCache', () => {
-	const options = { ignoreHasMutableChildren: true, evaluateConditionalChildNodes: false };
-
-	/** The element and its descendants, in the order in which the rule evaluates them */
-	function inOrder(el: Element): Element[] {
-		return [el, ...[...el.children].flatMap(child => inOrder(child))];
-	}
-
-	/** What is found for the children of an element, with the nodes that are tracked then */
-	function evaluate(
-		el: Element,
-		cache: TransparentCache | null,
-		{ rules = [], mode = 'pretended', ...overrides }: Partial<Options> & { rules?: TagRule[]; mode?: Mode } = {},
-	) {
-		const find = () =>
-			representTransparentNodes(
-				[...el.childNodes],
-				rules,
-				cachedSpecs(specs, rules),
-				{ ...options, ...overrides },
-				mode,
-			).flatMap(({ errors }) => errors);
-		clearTransparentMode();
-		const errors = cache ? withTransparentCache(cache, find) : find();
-		const tracked = [...transparentMode.keys()];
-		clearTransparentMode();
-		return { errors, tracked };
-	}
-
 	const VIDEO_IN_EACH = '<ins><video><audio></audio></video>';
 
 	test.each([
@@ -196,6 +276,27 @@ describe('withTransparentCache', () => {
 		const types = (mode: Mode) => evaluate(el, cache, { mode }).errors.map(({ type }) => type);
 		expect(types('pretended')).toStrictEqual(['TRANSPARENT_MODEL_DISALLOWS']);
 		expect(types('origin')).toStrictEqual([]);
+	});
+
+	test('keeps it for each of the ancestors', () => {
+		const [outermost, middle, innermost] = inOrder(
+			createTestElement('<video><ins><ins>a</ins><b>b</b></ins></video>'),
+		);
+		const cache: TransparentCache = new WeakMap();
+		evaluate(innermost!, cache);
+		const looks = [outermost!, middle!].map(el => vi.spyOn(el, 'alternativeChildNodes'));
+		evaluate(middle!, cache);
+		expect(looks.map(look => look.mock.calls.length)).toStrictEqual([0, 0]);
+	});
+
+	test('keeps it for one mode when it is found for the other', () => {
+		const [outer, inner] = inOrder(createTestElement('<video><ins>a</ins></video>'));
+		const cache: TransparentCache = new WeakMap();
+		evaluate(inner!, cache, { mode: 'pretended' });
+		evaluate(inner!, cache, { mode: 'origin' });
+		const looks = [outer!, inner!].map(el => vi.spyOn(el, 'alternativeChildNodes'));
+		evaluate(inner!, cache, { mode: 'pretended' });
+		expect(looks.map(look => look.mock.calls.length)).toStrictEqual([0, 0]);
 	});
 
 	test.each([
