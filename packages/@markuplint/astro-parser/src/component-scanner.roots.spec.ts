@@ -128,11 +128,44 @@ describe('elements and texts', () => {
 
 	test('a character reference is decoded, and white space is condensed', () => {
 		expect(contents('\n&amp;  a\n<b />\n<i />\n')).toStrictEqual([
-			{ text: ' & a ' },
+			{ text: '& a' },
 			{ element: 'b' },
-			{ text: ' ' },
 			{ element: 'i' },
 		]);
+	});
+});
+
+describe('the lines of a text', () => {
+	test('are put together as the compiler of Astro does', () => {
+		expect(contents('\n  a\n  b\n  <b />\n  c\n')).toStrictEqual([
+			{ text: 'a b' },
+			{ element: 'b' },
+			{ text: 'c' },
+		]);
+		expect(roots('<p>a\n<b />\n</p>')).toStrictEqual([
+			{ element: 'p', contents: [{ text: 'a' }, { element: 'b' }] },
+		]);
+	});
+
+	test('are put together in the braces of an expression, in a component too', () => {
+		expect(roots('<Card>{<b />\n x\n}</Card>')).toStrictEqual([
+			{
+				element: 'Card',
+				isComponent: true,
+				contents: [{ code: ['', ''], nodes: [[{ element: 'b' }, { text: 'x' }]] }],
+			},
+		]);
+	});
+
+	test.each([
+		['<Card>\n  a\n  <b />\n</Card>', 'Card', ' a '],
+		['<my-card>\n  a\n  <b />\n</my-card>', 'my-card', ' a '],
+		['<div is:raw>\n  a\n</div>', 'div', ' a '],
+		['<title>\n  a\n</title>', 'title', ' a '],
+	])('are white space where the compiler leaves it: %j', (source, element, text) => {
+		const [root] = roots(source) ?? [];
+		expect(root).toHaveProperty('element', element);
+		expect(root).toHaveProperty(['contents', 0], { text });
 	});
 });
 

@@ -32,8 +32,13 @@
 		"clean": "tsc --build --clean tsconfig.build.json"
 	},
 	"dependencies": {
+		"@markuplint/html-parser": "5.11.0",
 		"@markuplint/ml-ast": "5.10.0",
 		"@markuplint/parser-utils": "5.11.0",
+		"@markuplint/shared": "5.9.0",
 		"astro-eslint-parser": "^3.2.0"
+	},
+	"devDependencies": {
+		"@astrojs/compiler-rs": "0.5.3"
 	}
 }

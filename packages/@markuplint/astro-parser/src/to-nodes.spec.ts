@@ -185,7 +185,7 @@ describe('toNodes', () => {
 			]);
 		});
 
-		test('elements next to each other are children of the expression with the code between them, and one in a fragment is not', () => {
+		test('elements next to each other are children of the expression with the code and the text between them, and one in a fragment is not', () => {
 			expect(nodes('<p>{a ? <b></b> <i></i> : <><u></u></>}</p>')).toStrictEqual([
 				{
 					type: 'element',
@@ -200,7 +200,7 @@ describe('toNodes', () => {
 							children: [
 								{ type: 'text', start: 4, end: 8 },
 								{ type: 'element', start: 8, end: 15, children: [] },
-								{ type: 'text', start: 15, end: 16 },
+								{ type: 'text', start: 15, end: 16, isMarkup: true },
 								{ type: 'element', start: 16, end: 23, children: [] },
 								{ type: 'text', start: 23, end: 26 },
 								{

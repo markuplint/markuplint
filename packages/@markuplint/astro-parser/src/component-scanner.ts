@@ -1,7 +1,15 @@
-import type { MLASTChildNode, MLASTDocument, MLASTElement, NamespaceURI } from '@markuplint/ml-ast';
+import type {
+	MLASTChildNode,
+	MLASTDocument,
+	MLASTElement,
+	MLASTNode,
+	MLASTText,
+	NamespaceURI,
+} from '@markuplint/ml-ast';
 
 import type { NamespaceSubject, TemplateLanguage, TemplateNode } from '@markuplint/parser-utils';
 import { getEncoding, getNamespaceBelow, hasNamedRoot, readTemplate } from '@markuplint/parser-utils';
+import { keepsWhiteSpaceOfAstro, readText } from '@markuplint/shared';
 
 import { parser } from './parser.js';
 
@@ -107,8 +115,9 @@ function extractSpreads(el: MLASTElement): string[] {
 	});
 }
 
+/** The `<slot>` of Astro renders no element (`isFragment`). One in an element with `is:raw` is an element of HTML. */
 function isSlotNode(n: MLASTChildNode): boolean {
-	return n.type === 'starttag' && n.nodeName === 'slot';
+	return n.type === 'starttag' && n.nodeName === 'slot' && n.isFragment;
 }
 
 function detectSlots(doc: MLASTDocument): boolean {
@@ -351,6 +360,25 @@ function toUnnamedInfo(doc: MLASTDocument, roots: readonly TemplateNode[]): Retu
 	return first && hasNamedRoot(roots) ? { rootElement: null, attrs: [], line: first.line, col: first.col } : null;
 }
 
+/** Whether the compiler leaves the white space of a text as it is written, by an element around it */
+function isKeptAsWritten({ parentNodeUuid }: MLASTText, nodes: ReadonlyMap<string, MLASTNode>): boolean {
+	let isDirectParent = true;
+	for (let uuid = parentNodeUuid; uuid;) {
+		const node = nodes.get(uuid);
+		if (node?.type === 'starttag') {
+			const { elementType, nodeName: name } = node;
+			const isRaw = node.attributes.some(attr => attr.type === 'attr' && attr.nodeName === 'is:raw');
+			if (keepsWhiteSpaceOfAstro({ elementType, name, isRaw }, isDirectParent)) {
+				return true;
+			}
+		}
+		// A text in the braces of an expression is not directly in the element around them
+		isDirectParent = false;
+		uuid = node && 'parentNodeUuid' in node ? node.parentNodeUuid : null;
+	}
+	return false;
+}
+
 /**
  * How Astro writes what a component renders.
  */
@@ -366,6 +394,12 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 		getAttrs: extractAttrs,
 		getSpreads: extractSpreads,
 		isComponent: el => el.elementType === 'authored',
+		readsText: node =>
+			isKeptAsWritten(node, nodes)
+				? undefined
+				: readText(node.raw, 'astro')
+						.map(({ text }) => text)
+						.join(''),
 		replacesContents: el =>
 			el.attributes.some(attr => attr.type === 'attr' && (attr.isInnerHTML || attr.isTextContent)),
 		readNode(node, next, read) {

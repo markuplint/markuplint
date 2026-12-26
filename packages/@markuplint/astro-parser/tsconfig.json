@@ -5,10 +5,16 @@
 	},
 	"references": [
 		{
+			"path": "../html-parser"
+		},
+		{
 			"path": "../ml-ast"
 		},
 		{
 			"path": "../parser-utils"
+		},
+		{
+			"path": "../shared"
 		}
 	]
 }

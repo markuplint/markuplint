@@ -1,14 +1,72 @@
-import type { Node } from './to-nodes.js';
-import type { MLASTElement, MLASTNodeTreeItem, MLASTParentNode } from '@markuplint/ml-ast';
-import type { ChildToken, Token } from '@markuplint/parser-utils';
+import type { RawContent } from './raw-content-parser.js';
+import type { AstroRoot, Node } from './to-nodes.js';
+import type {
+	MLASTChildNode,
+	MLASTElement,
+	MLASTNodeTreeItem,
+	MLASTParentNode,
+	MLASTPreprocessorSpecificBlock,
+	MLASTTextPiece,
+} from '@markuplint/ml-ast';
+import type { ChildToken, ParseOptions, RenderedValues, Token } from '@markuplint/parser-utils';
 
-import { AttrState, Parser, ParserError, isPotentialCustomElementName } from '@markuplint/parser-utils';
+import { AttrState, Parser, ParserError, readRenderedText } from '@markuplint/parser-utils';
 
 import { astroParse } from './astro-parser.js';
 import { detectBlockBehavior } from './detect-block-behavior.js';
 import { ASTRO_LITERAL_VALUES } from './literal-values.js';
+import { RawContentParser, hasRawHtml, isRawElement } from './raw-content-parser.js';
 import { extractSpreadAttribute, splitTemplateLiteralAttribute } from './spread-attr.js';
-import { toNodes } from './to-nodes.js';
+import { expressionOf, toNodes } from './to-nodes.js';
+
+/**
+ * What Astro renders of a value (`renderChild` of its runtime): each item of a list, and nothing for a value that is
+ * false, but for `0`. So `true` is a word, and `false` is nothing.
+ *
+ * @see https://github.com/withastro/astro/blob/main/packages/runtime/src/internal/server/render/any.ts
+ */
+const RENDERED_VALUES: RenderedValues = { shownBooleans: [true], rendersItems: true };
+
+/** A name of a member of a variable, which the compiler takes for a component when it starts with an ASCII letter */
+const MEMBER_EXPRESSION = /^[A-Za-z][$\p{ID_Continue}]*(?:\.[$_\p{ID_Start}][$\p{ID_Continue}]*)+$/u;
+
+/**
+ * The text that a part of an expression renders: the pieces that are written in it, with something that is not told
+ * on each side, as the rest of the expression is in another block.
+ *
+ * @param pieces - What the whole expression renders, with the positions of the source
+ * @param start - Where the part starts
+ * @param end - Where it ends
+ * @returns The pieces counted from `start`, or `undefined` when the part has none
+ */
+function readPartOf(
+	pieces: MLASTPreprocessorSpecificBlock['renderedText'],
+	start: number,
+	end: number,
+): MLASTPreprocessorSpecificBlock['renderedText'] {
+	const inPart = pieces?.flatMap(piece => (piece && piece.start >= start && piece.end <= end ? [piece] : []));
+	return inPart?.length ? [null, ...inPart.map(piece => shift(piece, start)), null] : undefined;
+}
+
+/**
+ * Whether the code in the braces is an element itself, or the elements and texts that are written side by side
+ * (`{<b /> x}`), which is read as those of the template
+ *
+ * @param expression - The code, as a node of ESTree
+ */
+function isMarkup(expression: unknown) {
+	const { type } = expression as { readonly type?: string };
+	return type === 'JSXElement' || type === 'JSXFragment';
+}
+
+/** Whether the node is a part of the code of an expression */
+function isCode(node: Node) {
+	return node.type === 'text' && !node.isMarkup;
+}
+
+function shift({ text, start, end }: MLASTTextPiece, offset: number): MLASTTextPiece {
+	return { text, start: start - offset, end: end - offset };
+}
 
 /**
  * Parser implementation for Astro component templates.
@@ -47,14 +105,60 @@ class AstroParser extends Parser<Node> {
 			// not the HTML `slot` element of a shadow tree
 			// @see https://docs.astro.build/en/basics/astro-components/#slots
 			slotElement: 'framework',
+			// `compressHTML: 'jsx'`, the default of Astro 7. Whatever a project of its own tells, the parser reads a file
+			// by it
+			// @see https://docs.astro.build/en/reference/configuration-reference/#compresshtml
+			textReading: 'astro',
 		});
 	}
 
+	/** The comments of JavaScript of the source, those of the front matter and of the attributes included */
+	#comments: NonNullable<AstroRoot['comments']> = [];
+
+	/** The nodes of the comments that the expressions have, which `afterParse` adds to the list */
+	#commentNodes: MLASTNodeTreeItem[] = [];
+
+	/** Reads what the elements with `is:raw` have */
+	readonly #rawContentParser = new RawContentParser();
+
+	/** The elements with `is:raw` that have `<` in their content, whose nodes `afterParse` adds to the list */
+	#rawContents: RawContent[] = [];
+
 	tokenize() {
+		const root = astroParse(this.rawCode);
+		// The parser object is reused, so this is set again by every `tokenize`
+		this.#comments = root.comments ?? [];
+		this.#commentNodes = [];
+		this.#rawContents = [];
 		return {
-			ast: toNodes(astroParse(this.rawCode)),
+			ast: toNodes(root),
 			isFragment: true,
 		};
+	}
+
+	/**
+	 * Keeps the nodes of the comments of an expression, except those in an element of it, which are of its tags and of
+	 * its own content. As in JSX, a comment is a node of the document and not of the block, so that the text that the
+	 * block stands in goes on past it.
+	 */
+	#readCommentsOf(expression: Extract<Node, { readonly type: 'expression' }>, offset: number, endOffset: number) {
+		const comments = this.#comments
+			.filter(
+				({ start, end }) =>
+					start >= offset &&
+					end <= endOffset &&
+					// The text between the elements of the code is not one of them
+					!expression.children.some(
+						child => child.type === 'element' && child.start <= start && end <= child.end,
+					),
+			)
+			.flatMap(({ start, end }) =>
+				this.visitComment(
+					{ ...this.sliceFragment(start, end), depth: 0, parentNode: null },
+					{ isBogus: false },
+				),
+			);
+		this.#commentNodes.push(...comments);
 	}
 
 	/**
@@ -99,7 +203,8 @@ class AstroParser extends Parser<Node> {
 				});
 			}
 			case 'text': {
-				if (parentNode?.type === 'psblock') {
+				// The code around the elements of an expression is no text
+				if (parentNode?.type === 'psblock' && !originNode.isMarkup) {
 					return [];
 				}
 				return this.visitText({
@@ -140,7 +245,7 @@ class AstroParser extends Parser<Node> {
 
 				if (firstChild && lastChild && firstChild !== lastChild) {
 					// The code before the first element is a text, unless it is `{` alone. So is the code after the last one.
-					const startExpressionEndOffset = firstChild.type === 'text' ? firstChild.end : firstChild.start;
+					const startExpressionEndOffset = isCode(firstChild) ? firstChild.end : firstChild.start;
 					const startExpressionLocation = this.sliceFragment(offset, startExpressionEndOffset);
 
 					startExpressionRaw = startExpressionLocation.raw;
@@ -148,13 +253,30 @@ class AstroParser extends Parser<Node> {
 					startExpressionStartCol = startExpressionLocation.col;
 
 					closeExpressionLocation = this.sliceFragment(
-						lastChild.type === 'text' ? lastChild.start : lastChild.end,
+						isCode(lastChild) ? lastChild.start : lastChild.end,
 						endOffset,
 					);
 				}
 
 				const blockBehavior = detectBlockBehavior(startExpressionRaw);
 				const slotTarget = getSlotTarget(originNode, parentNode);
+				const expression = expressionOf(originNode);
+				// The positions are those of the source
+				const pieces = readRenderedText(expression, this.rawCode, 0, RENDERED_VALUES);
+				// The code around the elements of the expression is in two blocks, each of which has the strings in its
+				// part. What is markup itself renders what is written in it and no string of the code
+				const openingText = isMarkup(expression)
+					? []
+					: closeExpressionLocation
+						? readPartOf(pieces, offset, offset + startExpressionRaw.length)
+						: pieces?.map(piece => piece && shift(piece, offset));
+				const closingText =
+					closeExpressionLocation &&
+					readPartOf(
+						pieces,
+						closeExpressionLocation.offset,
+						closeExpressionLocation.offset + closeExpressionLocation.raw.length,
+					);
 
 				nodes.push(
 					...this.visitPsBlock(
@@ -168,6 +290,7 @@ class AstroParser extends Parser<Node> {
 							nodeName: 'MustacheTag',
 							isFragment: true,
 							rendersChildNodes: originNode.rendersChildNodes,
+							...(openingText ? { renderedText: openingText } : {}),
 							...slotTarget,
 						},
 						originNode.children,
@@ -182,7 +305,7 @@ class AstroParser extends Parser<Node> {
 									nodeName: 'MustacheTag',
 									isFragment: false,
 									// What is after an element of the expression may be a text (`{a ? <b /> : name}`)
-									renderedText: originNode.rendersOnlyElements ? [] : [null],
+									renderedText: closingText || (originNode.rendersOnlyElements ? [] : [null]),
 									...slotTarget,
 								},
 								[],
@@ -195,6 +318,7 @@ class AstroParser extends Parser<Node> {
 							)
 						: []),
 				);
+				this.#readCommentsOf(originNode, offset, endOffset);
 
 				return nodes;
 			}
@@ -208,6 +332,29 @@ class AstroParser extends Parser<Node> {
 		return super.afterFlattenNodes(nodeList, {
 			exposeInvalidNode: false,
 		});
+	}
+
+	afterParse(nodeList: readonly MLASTNodeTreeItem[], options?: ParseOptions) {
+		// The comment nodes and the nodes of `is:raw` are in the source that a block or an element has, so that nothing
+		// before this step may see them: the gaps between nodes are read for white space, and a text is trimmed where the
+		// next node starts
+		// The content of an element with `is:raw` is one text so far, which its nodes of HTML take the place of
+		const replaced = new Set<string>();
+		for (const { element, nodes } of this.#rawContents) {
+			for (const child of element.childNodes) {
+				replaced.add(child.uuid);
+			}
+			Object.assign(element, {
+				childNodes: nodes.filter(
+					(node): node is MLASTChildNode => node.type !== 'endtag' && node.parentNodeUuid === element.uuid,
+				),
+			});
+		}
+		const added = [...this.#commentNodes, ...this.#rawContents.flatMap(({ nodes }) => nodes)];
+		return super.afterParse(
+			[...nodeList.filter(node => !replaced.has(node.uuid)), ...added].toSorted((a, b) => a.offset - b.offset),
+			options,
+		);
 	}
 
 	/**
@@ -240,6 +387,8 @@ class AstroParser extends Parser<Node> {
 		const parsedNodes = this.parseCodeFragment(token, {
 			// https://docs.astro.build/en/basics/astro-syntax/#fragments
 			namelessFragment: true,
+			// The compiler ends what `is:raw` has at the first end tag of the element
+			isRawText: isRawElement,
 		});
 
 		const startTagNode = parsedNodes.at(0);
@@ -248,7 +397,7 @@ class AstroParser extends Parser<Node> {
 			throw new ParserError('Not found start tag', startTagNode ?? token);
 		}
 
-		return super.visitElement({ ...startTagNode, parentNode: startTagNode.parentNode ?? null }, childNodes, {
+		const nodes = super.visitElement({ ...startTagNode, parentNode: startTagNode.parentNode ?? null }, childNodes, {
 			// https://docs.astro.build/en/basics/astro-syntax/#fragments
 			namelessFragment: true,
 			// Astro renders no element for `<Fragment>`, and `<slot>` is replaced with what is passed to it
@@ -272,6 +421,32 @@ class AstroParser extends Parser<Node> {
 				return { ...endTagNode, parentNode: endTagNode.parentNode ?? null };
 			},
 		});
+
+		const element = nodes.find(node => node.type === 'starttag' && node.offset === startTagNode.offset);
+		const endTag = parsedNodes.at(-1);
+		if (element?.type === 'starttag' && endTag?.type === 'endtag') {
+			this.#readRawContent(element, endTag.offset);
+		}
+
+		return nodes;
+	}
+
+	/**
+	 * Keeps what an element with `is:raw` has as nodes of HTML (see {@link RawContentParser}). An element that has no
+	 * `<` in it has nothing to read.
+	 */
+	#readRawContent(element: MLASTElement, end: number) {
+		if (!hasRawHtml(element)) {
+			return;
+		}
+		const start = element.offset + element.raw.length;
+		const content = this.rawCode.slice(start, end);
+		if (!content.includes('<')) {
+			return;
+		}
+		const { nodes, parseErrors } = this.#rawContentParser.read(element, content, this.sliceFragment(start, end));
+		this.accumulateParseErrors(parseErrors);
+		this.#rawContents.push({ element, nodes });
 	}
 
 	/**
@@ -455,28 +630,26 @@ class AstroParser extends Parser<Node> {
 		};
 	}
 
+	detectElementType(nodeName: string) {
+		return super.detectElementType(nodeName, (name: string) => this.isComponentName(name));
+	}
+
 	/**
+	 * A variable used as a tag must be capitalized in Astro, or be a member of one (`<motion.div>`, `<ui.Item>`), as the
+	 * compiler of Astro takes them. It writes a name with a `-` to the page as a tag, capitalized or not.
+	 *
 	 * > Variable names must be capitalized. For example, use `Element`, not `element`.
 	 * > Otherwise, Astro will try to render your variable name as a literal HTML tag.
 	 *
 	 * @see https://docs.astro.build/en/reference/astro-syntax/#dynamic-tags
-	 * @param nodeName
-	 * @param defaultPattern
-	 */
-	detectElementType(nodeName: string) {
-		return super.detectElementType(nodeName, /^[A-Z]/);
-	}
-
-	/**
-	 * A variable used as a tag must be capitalized in Astro, as `detectElementType` takes it. Unlike the
-	 * default of the base class, a `.` alone does not make a name a component: `<ui.Item>` is an
-	 * HTML element there.
-	 *
 	 * @param name - A tag name as written, case kept
 	 * @returns Whether the name is a component's
 	 */
 	isComponentName(name: string): boolean {
-		return /^[A-Z]/.test(name) && !isPotentialCustomElementName(name);
+		if (name.includes('-')) {
+			return false;
+		}
+		return name.includes('.') ? MEMBER_EXPRESSION.test(name) : /^[A-Z]/.test(name);
 	}
 }
 
