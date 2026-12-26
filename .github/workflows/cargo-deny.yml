@@ -10,6 +10,7 @@ on:
         branches:
             - dev
         paths:
+            - '.cargo/**'
             - '.github/workflows/cargo-deny.yml'
             - 'crates/**'
             - 'deny.toml'

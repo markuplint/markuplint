@@ -1,0 +1,8 @@
+# In the root and not in `crates/`: Cargo reads the configuration of the directory that it runs in and of those above it,
+# not that of the manifest, and Renovate runs `cargo update --manifest-path crates/...` here.
+
+# The equivalent of `npmMinimalAgeGate` in `.yarnrc.yml`. The `minimumReleaseAge` of Renovate covers only the crate that a
+# manifest names, not the ones that an update of it brings into `Cargo.lock`. Cargo before 1.100 ignores the key.
+# A vulnerability fix of Renovate does not wait (`toolSettings` in `.github/renovate.json`).
+[registry]
+global-min-publish-age = "7 days"

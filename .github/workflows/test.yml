@@ -326,7 +326,7 @@ jobs:
                   BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
               run: |
                   files=$(git diff --name-only "$BASE...HEAD")
-                  if grep -qE '^(Dockerfile|\.dockerignore|package\.json|yarn\.lock|\.yarnrc\.yml|\.gitattributes|packages/markuplint/bin/markuplint\.mjs|\.github/workflows/test\.yml|scripts/docker-smoke\.sh|scripts/js-native/.*|crates/\.cargo/config\.toml|crates/(.*/)?(Cargo\.(toml|lock)|build\.rs))$' <<< "$files"; then
+                  if grep -qE '^(Dockerfile|\.dockerignore|package\.json|yarn\.lock|\.yarnrc\.yml|\.gitattributes|packages/markuplint/bin/markuplint\.mjs|\.github/workflows/test\.yml|scripts/docker-smoke\.sh|scripts/js-native/.*|(crates/)?\.cargo/config\.toml|crates/(.*/)?(Cargo\.(toml|lock)|build\.rs))$' <<< "$files"; then
                       echo 'build=true' >> "$GITHUB_OUTPUT"
                   else
                       echo 'build=false' >> "$GITHUB_OUTPUT"

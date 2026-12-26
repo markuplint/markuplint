@@ -29,10 +29,10 @@ cargo test --locked
 
 The root `CLAUDE.md` names three defences for npm: the lockfile, the package manager's publish-age gate, and Renovate's `minimumReleaseAge`. For crates the picture is:
 
-- `Cargo.lock` is committed, and the cargo steps in CI run `--locked`, so a crate version changes only through a reviewed diff.
-- Renovate opens per-crate update PRs, with its 7-day `minimumReleaseAge`, for the crates that our own manifests name. Lock file maintenance is off for cargo there, for the reason given in that rule's `description` (`.github/renovate.json`).
+- `Cargo.lock` is committed, and the cargo steps in CI run `--locked`, so a crate version changes only through a committed diff that CI has checked.
+- Renovate opens per-crate update PRs, with its 7-day `minimumReleaseAge`, for the crates that our own manifests name. The crates that such an update brings into `Cargo.lock` are as old by `global-min-publish-age` in the root `.cargo/config.toml`. An update that keeps the major version merges without a review: the manifests and `Cargo.lock` have no owner in `.github/CODEOWNERS`. Lock file maintenance is off for cargo there, for the reason given in that rule's `description` (`.github/renovate.json`).
 - The crates of Oxc are left out of that: they move together with the source in `vendor/`, by hand (module JSDoc of `scripts/vendored-crates/vendored.ts`).
-- Most crates in `Cargo.lock` are there only for Oxc, for `napi` and for the source in `vendor/`, and nothing updates those by itself: no manifest of ours names them, and the preset that Renovate extends ignores `**/vendor/**`, which is also what keeps it from editing the vendored manifest. They move with Oxc, or by hand (`cargo update -p <crate>`) when the scheduled run of `cargo-deny.yml` fails for an advisory on one. That goes for those of `napi` too: an update of `napi` moves one only when it asks for a newer version.
+- Most crates in `Cargo.lock` are there only for Oxc, for `napi` and for the source in `vendor/`, and nothing updates those by itself: no manifest of ours names them, and the preset that Renovate extends ignores `**/vendor/**`, which is also what keeps it from editing the vendored manifest. They move with Oxc, or by hand (`cargo update -p <crate>`) when the scheduled run of `cargo-deny.yml` fails for an advisory on one. Cargo passes over a fix that is younger than 7 days: take it with `--precise <version> --config 'resolver.incompatible-publish-age="allow"'`. That goes for those of `napi` too: an update of `napi` moves one only when it asks for a newer version.
 
 ## Commit scope and order
 

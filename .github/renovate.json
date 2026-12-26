@@ -24,6 +24,9 @@
 		"enabled": true,
 		"minimumReleaseAge": null
 	},
+	"toolSettings": {
+		"minimumReleaseAgeExcludeSecurityUpdates": true
+	},
 	"autoApprove": true,
 	"labels": ["Dependencies", "Renovate"],
 	"customManagers": [
@@ -145,7 +148,7 @@
 			"prHourlyLimit": 0
 		},
 		{
-			"description": "Lock file maintenance delegates resolution to the package manager, so its updates carry no release timestamp; under Renovate 42's default minimumReleaseAgeBehaviour=timestamp-required, the repository-wide minimumReleaseAge keeps renovate/stability-days pending forever and the PR never automerges. The cooldown for yarn.lock is enforced by npmMinimalAgeGate in .yarnrc.yml on every base branch instead (https://docs.renovatebot.com/key-concepts/minimum-release-age/#lockfilemaintenance-updates)",
+			"description": "Lock file maintenance delegates resolution to the package manager, so its updates carry no release timestamp; under Renovate 42's default minimumReleaseAgeBehaviour=timestamp-required, the repository-wide minimumReleaseAge keeps renovate/stability-days pending forever and the PR never automerges. The cooldown for yarn.lock is enforced by npmMinimalAgeGate in .yarnrc.yml on every base branch instead, and that for mise.lock by minimum_release_age in .mise.toml (https://docs.renovatebot.com/key-concepts/minimum-release-age/#lockfilemaintenance-updates)",
 			"matchUpdateTypes": ["lockFileMaintenance"],
 			"minimumReleaseAge": null
 		},

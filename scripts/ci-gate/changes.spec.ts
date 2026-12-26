@@ -18,6 +18,8 @@ describe('touchedGates', () => {
 	test.each([
 		{ files: ['crates/markuplint-js-analysis/src/lib.rs'], gates: ['rust', 'cargo_deny', 'js_native'] },
 		{ files: ['crates/Cargo.lock'], gates: ['rust', 'cargo_deny', 'js_native'] },
+		// Cargo reads the configuration of every directory above the one it runs in
+		{ files: ['.cargo/config.toml'], gates: ['rust', 'cargo_deny', 'js_native'] },
 		// The policy of the licence check, wherever the file lives (it is `crates/deny.toml` now).
 		{ files: ['deny.toml'], gates: ['cargo_deny'] },
 		{ files: ['.github/workflows/rust.yml'], gates: ['rust'] },

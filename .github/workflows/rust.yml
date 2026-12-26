@@ -14,6 +14,7 @@ on:
         branches:
             - dev
         paths:
+            - '.cargo/**'
             - '.github/workflows/rust.yml'
             - 'crates/**'
             - 'packages/@markuplint/pretenders/test/fixtures/**'
