@@ -17,7 +17,7 @@ export type CreateRuleCreatorParams = {
 	readonly core?: CreateRuleCreatorCoreParams;
 };
 
-/** Metadata of a rule generated for core (`category` goes to `meta.ts`, `severity` to `schema.json`). */
+/** Metadata of a rule generated for core (`category` goes to `meta.ts`, `severity` to `index.ts` and `schema.json`). */
 export type CreateRuleCreatorCoreParams = {
 	readonly description: string;
 	readonly category: string;

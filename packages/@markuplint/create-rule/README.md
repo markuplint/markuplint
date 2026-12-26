@@ -46,7 +46,7 @@ $ npx @markuplint/create-rule -p project -n my-plugin -r no-empty-alt --json
 | `--no-test`            |       | Skip test file generation                |                                  |
 | `--description <text>` | `-d`  | Rule description                         | _(required for core)_            |
 | `--category <cat>`     | `-c`  | Category (see below)                     | _(required for core)_            |
-| `--severity <level>`   | `-s`  | Severity: `error` or `warning`           | _(required for core)_            |
+| `--severity <level>`   | `-s`  | Severity: `error`, `warning` or `info`   | _(required for core)_            |
 | `--json`               |       | Output result as JSON                    | `false`                          |
 | `--help`               | `-h`  | Show help message                        |                                  |
 
@@ -74,7 +74,7 @@ The CLI asks questions in the following order:
 4. Core mode only:
    - Description
    - Category (`syntax`, `structure`, `attributes`, `references`, `forms`, `a11y`, `style`, `maintainability`, `compat`)
-   - Severity (`error` or `warning`)
+   - Severity (`error`, `warning` or `info`)
 5. Language: TypeScript or JavaScript (core mode always uses TypeScript)
 6. Tests: whether to generate test files (core mode always generates them)
 

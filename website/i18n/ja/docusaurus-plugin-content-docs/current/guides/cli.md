@@ -18,37 +18,38 @@ $ markuplint "**/*.html"
 $ cat target.html | markuplint - --format JSON | jq
 ```
 
-エラーがあった場合、`--no-allow-warnings`の指定時に警告があった場合、警告数が`--max-warnings`を超えた場合は、終了コード`1`を返します。それ以外の場合は`0`を返します。`--format`に何を指定しても（`JSON`でも）、終了コードは変わりません。
+エラーがあった場合、`--no-allow-warnings`の指定時に警告があった場合、警告数が`--max-warnings`を超えた場合は、終了コード`1`を返します。それ以外の場合は`0`を返します。深刻度が`info`の違反は終了コードに影響しません。`--format`に何を指定しても（`JSON`でも）、終了コードは変わりません。
 
 `--fix`を指定した場合、終了コードは修正後の出力に残っている違反で決まります。すべての違反が修正された場合は`0`です。`--fix-dry-run`はファイルを変更しないため、終了コードはディスク上のファイルの違反で決まります。
 
 ## オプション
 
-| 正規形オプション           | 省略形オプション | 引数                                         | デフォルト値                   | 解説                                                           |
-| -------------------------- | ---------------- | -------------------------------------------- | ------------------------------ | -------------------------------------------------------------- |
-| `--config`                 | `-c`             | ファイルパス                                 | なし                           | 設定ファイルのパス。自動検索は無効になります                   |
-| `--fix`                    | なし             | なし                                         | false                          | ルールが対応していれば対象ファイルを修正します                 |
-| `--fix-dry-run`            | なし             | なし                                         | false                          | `--fix`による変更を、ファイルを変更せずに表示します            |
-| `--format`                 | `-f`             | `JSON`、`Simple`、`GitHub`もしくは`Standard` | `Standard`                     | 出力形式                                                       |
-| `--no-search-config`       | なし             | なし                                         | false                          | 設定ファイルを自動で検索しません                               |
-| `--ignore-ext`             | なし             | なし                                         | false                          | 拡張子の種類に関わらずファイルを評価します                     |
-| `--no-import-preset-rules` | なし             | なし                                         | false                          | プリセットルールを読み込みません                               |
-| `--locale`                 | なし             | 言語コード（例: `ja`）                       | OS設定による                   | メッセージの言語                                               |
-| `--no-color`               | なし             | なし                                         | false                          | 出力に色を付けません                                           |
-| `--problem-only`           | `-p`             | なし                                         | false                          | 違反のみを出力します                                           |
-| `--allow-warnings`         | なし             | なし                                         | true                           | 警告があってもステータスコード`0`を返します                    |
-| `--no-allow-empty-input`   | なし             | なし                                         | false                          | 入力ファイルがない場合にステータスコード`1`を返します          |
-| `--show-config`            | なし             | 値なし、`details`                            | なし                           | 対象ファイルに適用される設定を出力します                       |
-| `--verbose`                | なし             | なし                                         | false                          | 詳細な情報も出力します                                         |
-| `--include-node-modules`   | なし             | なし                                         | false                          | `node_modules`ディレクトリ内のファイルを含めて評価します       |
-| `--severity-parse-error`   | なし             | `error`、`warning`もしくは`off`              | `error`                        | パースエラーの深刻度を指定します                               |
-| `--max-count`              | なし             | 数値                                         | `0`                            | 表示する違反数を制限します（終了コードは対象外）。`0`で無制限  |
-| `--max-warnings`           | なし             | 数値                                         | `-1`                           | 警告数の上限を設定します。`-1`で無制限                         |
-| `--no-progressive-output`  | なし             | なし                                         | false                          | すべてのファイルを処理してから結果をまとめて出力します         |
-| `--suppress`               | なし             | なし                                         | false                          | 現在のエラーをすべてsuppressionsファイルに記録します（実験的） |
-| `--suppress-rule`          | なし             | ルールID                                     | なし                           | 指定したルールの違反だけを記録します（実験的）                 |
-| `--prune-suppressions`     | なし             | なし                                         | false                          | suppressionsファイルから不要なエントリを削除します（実験的）   |
-| `--suppressions-location`  | なし             | ファイルパス                                 | `markuplint-suppressions.json` | suppressionsファイルのパスを指定します（実験的）               |
+| 正規形オプション           | 省略形オプション | 引数                                         | デフォルト値                   | 解説                                                                                                                                                                     |
+| -------------------------- | ---------------- | -------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--config`                 | `-c`             | ファイルパス                                 | なし                           | 設定ファイルのパス。自動検索は無効になります                                                                                                                             |
+| `--fix`                    | なし             | なし                                         | false                          | ルールが対応していれば対象ファイルを修正します                                                                                                                           |
+| `--fix-dry-run`            | なし             | なし                                         | false                          | `--fix`による変更を、ファイルを変更せずに表示します                                                                                                                      |
+| `--format`                 | `-f`             | `JSON`、`Simple`、`GitHub`もしくは`Standard` | `Standard`                     | 出力形式                                                                                                                                                                 |
+| `--no-search-config`       | なし             | なし                                         | false                          | 設定ファイルを自動で検索しません                                                                                                                                         |
+| `--ignore-ext`             | なし             | なし                                         | false                          | 拡張子の種類に関わらずファイルを評価します                                                                                                                               |
+| `--no-import-preset-rules` | なし             | なし                                         | false                          | プリセットルールを読み込みません                                                                                                                                         |
+| `--locale`                 | なし             | 言語コード（例: `ja`）                       | OS設定による                   | メッセージの言語                                                                                                                                                         |
+| `--no-color`               | なし             | なし                                         | false                          | 出力に色を付けません                                                                                                                                                     |
+| `--problem-only`           | `-p`             | なし                                         | false                          | 違反のみを出力します                                                                                                                                                     |
+| `--allow-warnings`         | なし             | なし                                         | true                           | 警告があってもステータスコード`0`を返します                                                                                                                              |
+| `--no-allow-empty-input`   | なし             | なし                                         | false                          | 入力ファイルがない場合にステータスコード`1`を返します                                                                                                                    |
+| `--show-config`            | なし             | 値なし、`details`                            | なし                           | 対象ファイルに適用される設定を出力します                                                                                                                                 |
+| `--verbose`                | なし             | なし                                         | false                          | 詳細な情報も出力します                                                                                                                                                   |
+| `--include-node-modules`   | なし             | なし                                         | false                          | `node_modules`ディレクトリ内のファイルを含めて評価します                                                                                                                 |
+| `--severity-parse-error`   | なし             | `error`、`warning`、`info`もしくは`off`      | なし                           | パースエラーの深刻度を指定します。指定しない場合、致命的なエラーは`error`になり、それ以外は出力されません（[`severity`](/docs/configuration/properties#severity)を参照） |
+| `--severity-deprecation`   | なし             | `error`、`warning`、`info`もしくは`off`      | `warning`                      | 非推奨のルール名に関する通知の深刻度を指定します（[`severity`](/docs/configuration/properties#severity)を参照）                                                          |
+| `--max-count`              | なし             | 数値                                         | `0`                            | 表示する違反数を制限します（終了コードは対象外）。`0`で無制限                                                                                                            |
+| `--max-warnings`           | なし             | 数値                                         | `-1`                           | 警告数の上限を設定します。`-1`で無制限                                                                                                                                   |
+| `--no-progressive-output`  | なし             | なし                                         | false                          | すべてのファイルを処理してから結果をまとめて出力します                                                                                                                   |
+| `--suppress`               | なし             | なし                                         | false                          | 現在のエラーをすべてsuppressionsファイルに記録します（実験的）                                                                                                           |
+| `--suppress-rule`          | なし             | ルールID                                     | なし                           | 指定したルールの違反だけを記録します（実験的）                                                                                                                           |
+| `--prune-suppressions`     | なし             | なし                                         | false                          | suppressionsファイルから不要なエントリを削除します（実験的）                                                                                                             |
+| `--suppressions-location`  | なし             | ファイルパス                                 | `markuplint-suppressions.json` | suppressionsファイルのパスを指定します（実験的）                                                                                                                         |
 
 ## オプションの詳細 {#particular-run}
 
