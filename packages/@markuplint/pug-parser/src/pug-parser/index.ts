@@ -213,6 +213,12 @@ function optimizeAST(
 	}
 
 	for (const node of originalAST.nodes) {
+		if (node.type === 'Block') {
+			const block = optimizeAST(node, source);
+			nodes.push(...block.nodes);
+			continue;
+		}
+
 		const line = node.line;
 		const column = node.column ?? 0;
 		const offset = source.offsetOf(line, column);
@@ -221,11 +227,6 @@ function optimizeAST(
 		const raw = source.code.slice(offset, endOffset);
 
 		switch (node.type) {
-			case 'Block': {
-				const block = optimizeAST(node, source);
-				nodes.push(...block.nodes);
-				continue;
-			}
 			case 'Tag': {
 				const attrs = getAttrs(node.attrs, source);
 

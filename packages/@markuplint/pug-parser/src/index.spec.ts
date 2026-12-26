@@ -284,6 +284,31 @@ else
 		]);
 	});
 
+	test('HTML in a tag interpolation (Issue #5506)', () => {
+		const doc1 = parse('p a #[<b>c</b>] d');
+		expect(doc1.unknownParseError).toBeUndefined();
+		expect(nodeListToDebugMaps(doc1.nodeList)).toStrictEqual([
+			'[1:1]>[1:2](0,1)p: p',
+			'[1:3]>[1:5](2,4)#text: a␣',
+			'[1:7]>[1:10](6,9)b: <b>',
+			'[1:10]>[1:11](9,10)#text: c',
+			'[1:11]>[1:15](10,14)b: </b>',
+			'[1:16]>[1:18](15,17)#text: ␣d',
+		]);
+
+		const doc2 = parse('p #[<br>]');
+		expect(doc2.unknownParseError).toBeUndefined();
+		expect(nodeListToDebugMaps(doc2.nodeList)).toStrictEqual(['[1:1]>[1:2](0,1)p: p', '[1:5]>[1:9](4,8)br: <br>']);
+
+		const doc3 = parse('p a #[<!-- c -->]');
+		expect(doc3.unknownParseError).toBeUndefined();
+		expect(nodeListToDebugMaps(doc3.nodeList)).toStrictEqual([
+			'[1:1]>[1:2](0,1)p: p',
+			'[1:3]>[1:5](2,4)#text: a␣',
+			'[1:7]>[1:17](6,16)#comment: <!--␣c␣-->',
+		]);
+	});
+
 	test('block-in-tag div', () => {
 		const doc = parse(`div.
 	<span>text</span>`);
