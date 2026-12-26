@@ -81,3 +81,18 @@ test('the tags of a statement render nothing, unless their code renders somethin
 		['<?php endif; ?>', true],
 	]);
 });
+
+test.each([
+	['<?php $a = 1; ?>', true],
+	['<? $a = 1; $b = [1, 2]; ?>', true],
+	['<?php // a ?>', true],
+	['<?php the_title(); ?>', false],
+	['<?php $a = 1; echo $a; ?>', false],
+	["<?php require 'a.php'; ?>", false],
+	['<?php exit; ?>', false],
+])('whether a code renders nothing: %s', (code, expected) => {
+	const block = parser.parse(code).nodeList[0];
+	expect(
+		block?.type === 'psblock' && [block.rendersNothing ?? false, block.renderedText?.length === 0],
+	).toStrictEqual([expected, expected]);
+});

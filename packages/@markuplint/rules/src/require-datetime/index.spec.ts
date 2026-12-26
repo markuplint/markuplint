@@ -452,6 +452,7 @@ const needsDatetime = (raw: string, message = 'Need the "datetime" attribute') =
 test.each([
 	['jsx', '<time>{"a"}</time>'],
 	['erb', '<time>a<%# b %></time>'],
+	['jsx', '<time>{a ? "a" : "b"}</time>'],
 ])('[require-datetime-035] code whose text is known is read (%s: %s)', async (language, code) => {
 	const parser = { '.*': `@markuplint/${language}-parser` };
 	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(needsDatetime('<time>'));
@@ -460,7 +461,7 @@ test.each([
 test.each([
 	['jsx', '<time>{"2024-01-01"}</time>'],
 	['jsx', '<time>a{b}</time>'],
-	['jsx', '<time>{a ? "a" : "b"}</time>'],
+	['jsx', '<time>{a ? "2024" : b}</time>'],
 	['erb', '<time><%= b %></time>'],
 	['svelte', '<time>{#if a}2024-01-01{:else}{b}{/if}</time>'],
 	['svelte', '<time>{#each as as a}b{/each}</time>'],
@@ -510,4 +511,94 @@ test.each([
 	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([
 		{ severity: 'error', line: 1, col, message: 'Need the "datetime" attribute', raw: '<time>' },
 	]);
+});
+
+test.each([
+	['vue', '<template><time v-text="a"></time></template>'],
+	['vue', '<template><time v-html="a"></time></template>'],
+	['vue', '<template><time><b v-text="a"></b></time></template>'],
+	['svelte', '<time contenteditable bind:textContent={a}></time>'],
+	['astro', '<time set:text={a} />'],
+	['astro', '<time><b set:html={a} /></time>'],
+])('[require-datetime-039] the text that an attribute gives is not known (%s: %s)', async (language, code) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		parser: { '.*': `@markuplint/${language}-parser` },
+		...(language === 'astro' ? {} : { specs: { '.*': `@markuplint/${language}-spec` } }),
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test.each(['jsx', 'astro'])(
+	'[require-datetime-040] the text that an expression renders or not is read (%s)',
+	async language => {
+		const lint = async (code: string) =>
+			(await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } })).violations;
+		expect(await lint('<time>{a && <b>x</b>}</time>')).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message: 'Need the "datetime" attribute', raw: '<time>' },
+		]);
+		expect(await lint('<time>{a && <b>2020</b>}</time>')).toStrictEqual([]);
+		expect(await lint('<time>{a && <b>{b}</b>}</time>')).toStrictEqual([]);
+	},
+);
+
+describe('content that is known in part', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['jsx', '<time>{a && <b>2020-01-01</b>}{!a && <i>2021-01-01</i>}</time>'],
+		['jsx', '<time>{a && <b>2020</b>}{b && <b>-01</b>}</time>'],
+		['jsx', '<time>{a ? <b>2020</b> : "2021"}</time>'],
+		['astro', '<time><Fragment set:html={b} /></time>'],
+		['vue', '<template><time :textContent="a"></time></template>'],
+		['jsx', '<time children={a} />'],
+	])(
+		'[require-datetime-041] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'svelte',
+			'<time>{#if a}2020-01-01{:else}yesterday{/if}</time>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Need the "datetime" attribute', raw: '<time>' }],
+		],
+		[
+			'jsx',
+			'<time>{a ? <b>x</b> : <b>y</b>}</time>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Need the "datetime" attribute', raw: '<time>' }],
+		],
+		[
+			'jsx',
+			'<time>{a ? "x" : "y"}</time>',
+			[{ severity: 'error', line: 1, col: 1, message: 'Need the "datetime" attribute', raw: '<time>' }],
+		],
+	])(
+		'[require-datetime-042] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
+});
+
+test('[require-datetime-043] a condition that is not met counts too', async () => {
+	const parser = { '.*': '@markuplint/svelte-parser' };
+	const lint = async (code: string) => (await mlRuleTest(rule, code, { parser })).violations;
+	expect(await lint('<time>{#if a}2024-{/if}05</time>')).toStrictEqual(needsDatetime('<time>'));
+	expect(await lint('<time>2024{#if a}-05{/if}</time>')).toStrictEqual([]);
+	expect(await lint('<time>{#if a}2024{/if}{#if b}-05{/if}</time>')).toStrictEqual([]);
 });

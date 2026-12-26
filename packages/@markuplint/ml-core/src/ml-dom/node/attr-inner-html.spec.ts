@@ -67,3 +67,20 @@ describe('MLAttr#isInnerHTML', () => {
 		expect(innerHTML(document.querySelector('p'))).toStrictEqual([{ name: 'v-html', isInnerHTML: undefined }]);
 	});
 });
+
+test.each([
+	['<ul children={x} />', true],
+	['<ul children={x}></ul>', true],
+	['<ul children={x}>\n</ul>', true],
+	['<ul children={x}>{/* a */}</ul>', true],
+	['<ul children={x}><li /></ul>', undefined],
+	['<ul children={x}>a</ul>', undefined],
+	['<ul children={x}>{a}</ul>', undefined],
+	['<ul dangerouslySetInnerHTML={x}><li /></ul>', true],
+])('the children that are written win over `children` of React: %s', async (source, expected) => {
+	const document = createTestDocument(source, {
+		parser: (await import('@markuplint/jsx-parser')).parser,
+		specs: await specs('react-spec'),
+	});
+	expect(document.querySelector('ul')?.attributes[0]?.isInnerHTML).toBe(expected);
+});

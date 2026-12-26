@@ -41,6 +41,107 @@ const NO_CALLS: ReadonlySet<string> = new Set([
 	'throw',
 ]);
 
+/** The words of JavaScript that brackets are after and that call nothing, or nothing of the template */
+const NO_CALLS_OF_JS: ReadonlySet<string> = new Set([
+	'if',
+	'for',
+	'while',
+	'switch',
+	'catch',
+	'with',
+	'function',
+	'async',
+	'await',
+	'return',
+	'throw',
+	'typeof',
+	'void',
+	'delete',
+	'in',
+	'of',
+	'instanceof',
+	'case',
+	'yield',
+	'new',
+	'import',
+	'super',
+	'Array',
+	'BigInt',
+	'Boolean',
+	'Date',
+	'Number',
+	'Object',
+	'String',
+	'Symbol',
+	'decodeURI',
+	'decodeURIComponent',
+	'encodeURI',
+	'encodeURIComponent',
+	'isFinite',
+	'isNaN',
+	'parseFloat',
+	'parseInt',
+	'require',
+]);
+
+/** The methods of the objects of JavaScript that do not call what is given to them */
+const METHODS_THAT_CALL_NOTHING: ReadonlySet<string> = new Set([
+	'add',
+	'assign',
+	'at',
+	'concat',
+	'delete',
+	'endsWith',
+	'entries',
+	'error',
+	'exec',
+	'fill',
+	'freeze',
+	'get',
+	'has',
+	'includes',
+	'indexOf',
+	'info',
+	'isArray',
+	'join',
+	'keys',
+	'lastIndexOf',
+	'log',
+	'match',
+	'max',
+	'min',
+	'parse',
+	'push',
+	'repeat',
+	'round',
+	'set',
+	'slice',
+	'splice',
+	'split',
+	'startsWith',
+	'stringify',
+	'test',
+	'unshift',
+	'values',
+	'warn',
+]);
+
+/** What an argument is that is no name of a function */
+const NO_FUNCTION = /^(?:\d.*|true|false|null|undefined|this)$/;
+
+/** The types of PHP that a value is changed to: `(int) ($a)` */
+const CASTS: ReadonlySet<string> = new Set([
+	'int',
+	'integer',
+	'float',
+	'double',
+	'string',
+	'bool',
+	'boolean',
+	'array',
+	'object',
+]);
+
 /** The words of PHP that render something, as the call of a function may */
 const OUTPUTS: ReadonlySet<string> = new Set(['echo', 'print', 'include', 'include_once', 'require', 'require_once']);
 
@@ -85,6 +186,124 @@ const BEFORE_OPERAND: ReadonlySet<string> = new Set([
  * @see https://www.php.net/manual/en/control-structures.alternative-syntax.php
  */
 export function readBraceStatements(code: string, language: Language): readonly StatementEvent[] {
+	return readBraces(code, language).events;
+}
+
+/**
+ * Whether a code of JavaScript or PHP renders nothing and has no part in a statement around it: `$a = 1;`. A function that
+ * it calls may render something ({@link mayCallFunctionOfTemplate}).
+ *
+ * @param code - The code between the delimiters of the block
+ * @param language - The language of the code
+ * @returns `true` when nothing comes from the code
+ */
+export function braceCodeRendersNothing(code: string, language: Language): boolean {
+	const { events, mayOutput } = readBraces(code, language);
+	return events.length === 0 && !mayOutput && !mayCallFunctionOfTemplate(code, language);
+}
+
+/**
+ * Whether a code calls a function that may render something in its place. In PHP any function may (`the_title()`). In
+ * JavaScript it is one that the template defines around markup (`<% function item() { %><li></li><% } %>` of EJS,
+ * `- function item()` with a block of Pug). Its name is one of the template, so it is not the method of an object
+ * (`xs.push(a)`), but it may be given to one, which calls it (`xs.forEach(item)`), or be kept in an object or an array
+ * (`items["a"]()`).
+ *
+ * @param code - The code between the delimiters of the block
+ * @param language - The language of the code
+ * @returns `true` when something may come from a function that is called
+ */
+export function mayCallFunctionOfTemplate(code: string, language: Language): boolean {
+	const { tokens } = tokenize(code, language);
+	const closeOf = pairBrackets(tokens);
+	const openOf = new Map([...closeOf].map(([open, close]) => [close, open]));
+	return tokens.some(({ kind, text }, index) => {
+		const callee = tokens[index - 1];
+		if (kind !== 'mark' || text !== '(' || !callee) {
+			return false;
+		}
+		if (callee.kind === 'mark') {
+			return callee.text === '?.' || (callee.text in OPEN_OF && !isBeforeOperand(index - 1));
+		}
+		const before = tokens[index - 2];
+		if (before?.kind === 'word' && before.text === 'function') {
+			return false;
+		}
+		if (language === 'php') {
+			return !(callee.kind === 'word' && NO_CALLS.has(callee.text));
+		}
+		if (isAssigned(index - 1)) {
+			return false;
+		}
+		if (callee.kind === 'word') {
+			return !NO_CALLS_OF_JS.has(callee.text) && !(before?.kind === 'word' && before.text === 'new');
+		}
+		return (
+			['call', 'apply', 'bind'].includes(callee.text) ||
+			(!METHODS_THAT_CALL_NOTHING.has(callee.text) && isGivenName(index))
+		);
+	});
+
+	/** Whether a variable gets what the call returns (`a = b.c(d)`): a function around markup returns nothing */
+	function isAssigned(calleeIndex: number) {
+		let first = calleeIndex;
+		while (isMarkOf(tokens[first - 1], ['.', '?.'])) {
+			first -= 2;
+			// `a(b).c`, `a[b].c`, `a(b)[c].d`
+			for (let open = openOf.get(first); open !== undefined; open = openOf.get(first)) {
+				first = tokens[open - 1] && !isMarkOf(tokens[open - 1], ['=']) ? open - 1 : open;
+			}
+		}
+		if (tokens[first - 1]?.kind === 'word' && tokens[first - 1]!.text === 'await') {
+			first--;
+		}
+		return isMarkOf(tokens[first - 1], ['=']) && !isMarkOf(tokens[first - 2], ['=', '!', '<', '>']);
+	}
+
+	/** Whether the bracket ends the head of a statement (`if (a) (b)`), or a cast of PHP (`(int) ($a)`) */
+	function isBeforeOperand(closeIndex: number) {
+		const openIndex = openOf.get(closeIndex);
+		if (openIndex === undefined || tokens[closeIndex]!.text !== ')') {
+			return false;
+		}
+		const head = tokens[openIndex - 1];
+		return (
+			(head?.kind === 'word' && ['if', 'elseif', 'for', 'foreach', 'while', 'switch'].includes(head.text)) ||
+			(language === 'php' && closeIndex === openIndex + 2 && CASTS.has(tokens[openIndex + 1]!.text))
+		);
+	}
+
+	/** Whether one of the arguments is a name alone */
+	function isGivenName(openIndex: number) {
+		const closeIndex = closeOf.get(openIndex) ?? tokens.length;
+		for (let index = openIndex + 1; index < closeIndex; index++) {
+			const { kind, text } = tokens[index]!;
+			if (kind === 'mark' && text in CLOSE_OF) {
+				index = closeOf.get(index) ?? closeIndex;
+				continue;
+			}
+			const next = tokens[index + 1];
+			if (
+				kind === 'word' &&
+				!NO_FUNCTION.test(text) &&
+				isMarkOf(tokens[index - 1], ['(', ',']) &&
+				(!next || isMarkOf(next, [')', ',']))
+			) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+function isMarkOf(token: CodeToken | undefined, marks: readonly string[]) {
+	return token?.kind === 'mark' && marks.includes(token.text);
+}
+
+function readBraces(
+	code: string,
+	language: Language,
+): { readonly events: readonly StatementEvent[]; readonly mayOutput: boolean } {
 	const { tokens, isComplete } = tokenize(code, language);
 	const events: StatementEvent[] = [];
 	/** What is open in the code: a bracket, or a statement of PHP with a colon (`name` is `if`) */
@@ -260,7 +479,7 @@ export function readBraceStatements(code: string, language: Language): readonly 
 	if (!isComplete) {
 		events.push({ kind: 'unknown' });
 	}
-	return events;
+	return { events, mayOutput };
 
 	/**
 	 * Whether a word starts a statement that is on no condition of its own, as against `if (a) break;`, `else break;` and

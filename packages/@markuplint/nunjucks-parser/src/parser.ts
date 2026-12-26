@@ -1,6 +1,6 @@
 import { HtmlParser } from '@markuplint/html-parser';
 
-import { readStatements } from './statements.js';
+import { readStatements, rendersNothing } from './statements.js';
 
 /**
  * Parser for Nunjucks templates that extends the standard HTML parser.
@@ -25,6 +25,7 @@ class NunjucksParser extends HtmlParser {
 					start: '{%',
 					end: '%}',
 					readStatements,
+					rendersNothing,
 				},
 				{
 					type: 'nunjucks-output',

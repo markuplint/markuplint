@@ -12,9 +12,10 @@ import type { RenderedWith } from '@markuplint/selector';
 import { branchesToPatterns, UnexpectedCallError } from '@markuplint/shared';
 
 import { isSettled } from '../helper/as-written.js';
-import { isFlattened } from '../helper/child-nodes.js';
+import { getChildNodesWithText, isFlattened, writesToldText } from '../helper/child-nodes.js';
 import { combineChoices } from '../helper/combine-choices.js';
 import { getValuesOfExpression, isRenderedWith, isUnreadExpression } from '../helper/conditional-block.js';
+import { readValuesOfExpression } from '../helper/values-of-expression.js';
 import { getFlatBranches, getFlatPatterns } from '../helper/flat-branches.js';
 import { getHolder } from '../helper/rendered-children.js';
 import { getNodesOfComponent, isRenderedByComponent } from '../helper/slot-content.js';
@@ -768,7 +769,7 @@ export abstract class MLNode<
 	 * A chain is `if` followed by any number of `if:elseif` and `if:else`; the next `if` starts another,
 	 * even when the `end` of a block or whitespace is between.
 	 *
-	 * Note: NodeList doesn't include whitespace nodes.
+	 * Note: NodeList doesn't include whitespace nodes, nor code, except code that writes a text that is told (`{"a"}`).
 	 *
 	 * For `if`/`switch` groups that do not end with `else` or `default`, a `null` sentinel is appended
 	 * to each branch group to represent the case where no branch renders at all, so that
@@ -809,7 +810,8 @@ export abstract class MLNode<
 	 * What reads the children as the markup writes them takes it, since the elements of a chain are not
 	 * siblings that are rendered together. ASCII white space text nodes stay in the patterns, which
 	 * {@link MLNode.conditionalChildNodes} drops: a caller that ignores them filters them itself. A chain of
-	 * more patterns than a limit is read as written (see `MAX_ALTERNATIVE_PATTERNS`).
+	 * more patterns than a limit is read as written (see `MAX_ALTERNATIVE_PATTERNS`). Code that writes a text that is told
+	 * (`{"a"}` of JSX) is in them, though it is not in {@link MLNode.childNodes}, as it is a text among the children.
 	 *
 	 * @returns An array of NodeLists, one for each combination of the elements of the chains.
 	 *
@@ -819,9 +821,9 @@ export abstract class MLNode<
 	 */
 	alternativeChildNodes(): NodeListOf<MLChildNode<T, O>>[] {
 		if (this.#alternativeChildNodes === undefined) {
-			const childNodes = this.childNodes;
+			const childNodes = this.#childNodesWithToldText();
 			// Most elements have no chain: their children are the one pattern, as written
-			const hasChain = [...childNodes].some(
+			const hasChain = childNodes.some(
 				child =>
 					child.is(child.ELEMENT_NODE) &&
 					!isRenderedAwayElement(child) &&
@@ -837,12 +839,19 @@ export abstract class MLNode<
 	}
 
 	/**
+	 * @returns {@link MLNode.childNodes}, with each expression of JSX and Astro that is a text (`{"a"}`), which it leaves out
+	 */
+	#childNodesWithToldText(): MLChildNode<T, O>[] {
+		return getChildNodesWithText(this).filter(node => !isFlattened(node) || writesToldText(node));
+	}
+
+	/**
 	 * @param canRenderNone - Whether to add the way in which a conditional without an `else` renders nothing
 	 * @returns The child nodes in each way that the statements whose tags are beside their content are rendered, without the
 	 *   tags. With `canRenderNone`, white space is left out as well, so that a branch that has nothing else is the same as none
 	 */
 	#flatPatterns(canRenderNone: boolean): MLChildNode<T, O>[][] {
-		const childNodes = [...this.childNodes];
+		const childNodes = this.#childNodesWithToldText();
 		if (!this.ownerMLDocument.flatBranches) {
 			return [childNodes];
 		}
@@ -856,7 +865,7 @@ export abstract class MLNode<
 
 	/**
 	 * @returns The child nodes in each way that the values of the expressions among them are given, or `null` when no
-	 *   expression has more than one: the languages that have them have no chain and no block with a behavior
+	 *   expression has more than one, but for one that is a text whichever it has: the languages that have them have no chain and no block with a behavior
 	 */
 	#valuePatterns(): MLChildNode<T, O>[][] | null {
 		const nodes = [...this.getPureChildNodes()];
@@ -864,7 +873,7 @@ export abstract class MLNode<
 			return null;
 		}
 		const patterns = getValuePatterns(nodes);
-		return patterns.length > 1 ? patterns : null;
+		return patterns.length > 1 || patterns[0]?.some(node => isOneOfTexts(node)) ? patterns : null;
 	}
 
 	/**
@@ -932,7 +941,7 @@ export abstract class MLNode<
 					: undefined;
 			const isExpandable =
 				expandBlocks &&
-				(child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) ||
+				((child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && !writesToldText(child)) ||
 					(!!behaviorType && child.is(child.ELEMENT_NODE) && isRenderedAwayElement(child)));
 			const isChained =
 				!isExpandable &&
@@ -1459,7 +1468,7 @@ function getValuePatterns<T extends RuleConfigValue, O extends PlainData>(
 ): MLChildNode<T, O>[][] {
 	const parts: MLChildNode<T, O>[][][] = [];
 	for (const node of nodes) {
-		if (!isFlattened(node)) {
+		if (!isFlattened(node) || writesToldText(node) || isOneOfTexts(node)) {
 			parts.push([[node]]);
 			continue;
 		}
@@ -1470,4 +1479,15 @@ function getValuePatterns<T extends RuleConfigValue, O extends PlainData>(
 		}
 	}
 	return combineChoices(parts, MAX_ALTERNATIVE_PATTERNS);
+}
+
+/** Whether a node is an expression that writes a text whichever value it has: `{a ? 'x' : 'y'}` */
+function isOneOfTexts<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLChildNode<T, O>,
+): boolean {
+	return (
+		node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) &&
+		!!readValuesOfExpression(node)?.every(({ text }) => text.trim() !== '')
+	);
 }

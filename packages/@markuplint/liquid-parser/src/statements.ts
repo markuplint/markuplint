@@ -49,3 +49,13 @@ export function readStatements(code: string): readonly StatementEvent[] {
 		? [{ kind: 'close', name: name.slice('end'.length) }]
 		: [{ kind: 'open', name, mayHaveNoEnd: true, isRaw: RAW.has(name) }];
 }
+
+/**
+ * Whether a tag renders nothing: `{% assign a = 1 %}`, `{% layout 'a' %}` and `{% # a comment %}`.
+ *
+ * @param code - The code between `{%` and `%}`
+ * @returns `true` when nothing comes from the tag
+ */
+export function rendersNothing(code: string): boolean {
+	return /^-?\s*(?:#|(?:assign|layout)\s)/.test(code);
+}

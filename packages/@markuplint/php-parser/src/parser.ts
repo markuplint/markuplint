@@ -1,11 +1,17 @@
 import { HtmlParser } from '@markuplint/html-parser';
-import { readBraceStatements } from '@markuplint/parser-utils';
+import { braceCodeRendersNothing, readBraceStatements } from '@markuplint/parser-utils';
 
 /**
  * @param code - The code between `<?php` and `?>`
  * @returns What the code does to the statements of the template
  */
 const readStatements = (code: string) => readBraceStatements(code, 'php');
+
+/**
+ * @param code - The code between `<?php` and `?>`
+ * @returns `true` when nothing comes from the code: `$a = 1;`
+ */
+const rendersNothing = (code: string) => braceCodeRendersNothing(code, 'php');
 
 /**
  * Parser for PHP templates that extends the standard HTML parser.
@@ -33,6 +39,7 @@ class PHPParser extends HtmlParser {
 					start: '<?php',
 					end: /\?>|$/,
 					readStatements,
+					rendersNothing,
 				},
 				{
 					type: 'php-echo',
@@ -47,6 +54,7 @@ class PHPParser extends HtmlParser {
 					start: '<?',
 					end: /\?>|$/,
 					readStatements,
+					rendersNothing,
 				},
 			],
 		});

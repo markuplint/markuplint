@@ -1,6 +1,6 @@
 import { HtmlParser } from '@markuplint/html-parser';
 
-import { readStatements } from './statements.js';
+import { readStatements, rendersNothing } from './statements.js';
 
 /**
  * Parser for ERB (Embedded Ruby) templates that extends the standard HTML parser.
@@ -43,6 +43,7 @@ class ERubyParser extends HtmlParser {
 					start: /<%(?!%)/,
 					end: '%>',
 					readStatements,
+					rendersNothing,
 				},
 				// TODO: If it use trim_mode.
 				// If you need it: https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Features%3A+Proposal&projects=&template=feature.md&title=Supporting+trim_mode+for+erb-parser

@@ -61,6 +61,12 @@ const HTML_BY_ITSELF: ReadonlySet<string> = new Set(['a', 'script', 'style', 'ti
 const FRAGMENTS: ReadonlySet<string> = new Set(['#ps:SlotElement', '#ps:SvelteFragment', '#ps:snippet']);
 
 /**
+ * The nodes that render something that is not written in them: `{@html}`, `{@render}`, and a `slot`. The others render what
+ * is written in them (`<svelte:head>`), or nothing (`{@const}`, `{@debug}`).
+ */
+const RENDERS_WHAT_IS_NOT_WRITTEN: ReadonlySet<string> = new Set(['HtmlTag', 'RenderTag', 'SlotElement']);
+
+/**
  * Parser implementation for Svelte component templates.
  * Extends the base Parser to handle Svelte elements, text, comments,
  * expression tags, control flow blocks (`{#if}`, `{#each}`, `{#await}`,
@@ -166,6 +172,12 @@ export class SvelteParser extends Parser<SvelteNode> {
 					parentNode,
 				});
 			}
+			/**
+			 * It renders a text and never an element.
+			 *
+			 * @see https://svelte.dev/docs/svelte/basic-markup#Text-expressions
+			 * > The expression will be stringified and escaped to prevent code injections.
+			 */
 			case 'ExpressionTag': {
 				const renderedText = readRenderedText(
 					originNode.expression,
@@ -179,6 +191,7 @@ export class SvelteParser extends Parser<SvelteNode> {
 					parentNode,
 					nodeName: 'ExpressionTag',
 					isFragment: false,
+					rendersUnknownElement: false,
 					...(renderedText ? { renderedText } : {}),
 				});
 			}
@@ -268,7 +281,9 @@ export class SvelteParser extends Parser<SvelteNode> {
 							isFragment: originNode.type === 'KeyBlock',
 							...(originNode.type === 'KeyBlock' ? { rendersChildNodes: 'always' } : {}),
 							// `{@render}` renders it, which may be in another component
-							...(originNode.type === 'SnippetBlock' ? { rendersChildNodes: 'together' } : {}),
+							...(originNode.type === 'SnippetBlock'
+								? { rendersChildNodes: 'together', rendersUnknownElement: false }
+								: {}),
 							...slotTarget,
 						},
 						tag.nodes,
@@ -288,6 +303,10 @@ export class SvelteParser extends Parser<SvelteNode> {
 						isFragment: true,
 						// What is in a `slot` is rendered when nothing is passed to it
 						rendersChildNodes: originNode.type === 'SlotElement' ? 'together' : 'always',
+						...(RENDERS_WHAT_IS_NOT_WRITTEN.has(originNode.type) ? {} : { rendersUnknownElement: false }),
+						...(originNode.type === 'ConstTag' || originNode.type === 'DebugTag'
+							? { renderedText: [] }
+							: {}),
 						...getSlotTarget(originNode, parentNode),
 					},
 					childNodes,
@@ -422,6 +441,7 @@ export class SvelteParser extends Parser<SvelteNode> {
 			readonly nodeName: string;
 			readonly isFragment: boolean;
 			readonly renderedText?: MLASTPreprocessorSpecificBlock['renderedText'];
+			readonly rendersUnknownElement?: MLASTPreprocessorSpecificBlock['rendersUnknownElement'];
 			readonly rendersChildNodes?: MLASTPreprocessorSpecificBlock['rendersChildNodes'];
 			readonly slotTarget?: MLASTPreprocessorSpecificBlock['slotTarget'];
 		},

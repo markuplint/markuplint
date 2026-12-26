@@ -121,3 +121,32 @@ describe('A block in the first column', () => {
 		]);
 	});
 });
+
+test.each([
+	['p= a', false],
+	['p #{a}', false],
+	['div\n  - a.push(b)', false],
+	['div\n  - a()', undefined],
+	['p!= a', undefined],
+	['p !{a}', undefined],
+])('code renders an element that is not written only when it is not escaped: %j', (code, expected) => {
+	const block = parser.parse(code).nodeList.find(node => node.type === 'psblock');
+	expect(block?.type === 'psblock' && block.rendersUnknownElement).toBe(expected);
+});
+
+test.each([
+	['div\n  - a.push(b)', []],
+	['p= ""', []],
+	['p= "a"', [{ text: 'a', start: 3, end: 4 }]],
+	["p #{'a'}", [{ text: 'a', start: 3, end: 4 }]],
+	['p!= "a"', [{ text: 'a', start: 4, end: 5 }]],
+	['p!= "<b>"', undefined],
+	['p= "a\\n"', undefined],
+	['p= a', undefined],
+	// The template may define the function, with a block
+	['div\n  - a()', undefined],
+	['div\n  - a.forEach(b)', undefined],
+])('the text that code renders is known when the code tells it: %j', (code, expected) => {
+	const block = parser.parse(code).nodeList.find(node => node.type === 'psblock');
+	expect(block?.type === 'psblock' ? block.renderedText : null).toStrictEqual(expected);
+});

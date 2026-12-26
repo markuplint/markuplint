@@ -60,3 +60,17 @@ describe('what is not read', () => {
 		expect(read(source)).toStrictEqual(expected);
 	});
 });
+
+test.each([
+	['{% assign a = 1 %}', true],
+	['{%- assign a = 1 -%}', true],
+	["{% layout 'a' %}", true],
+	['{% # a %}', true],
+	["{% render 'a' %}", false],
+	['{% increment a %}', false],
+])('whether a code renders nothing: %s', (code, expected) => {
+	const block = parser.parse(code).nodeList[0];
+	expect(
+		block?.type === 'psblock' && [block.rendersNothing ?? false, block.renderedText?.length === 0],
+	).toStrictEqual([expected, expected]);
+});

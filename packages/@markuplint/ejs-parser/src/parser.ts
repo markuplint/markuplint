@@ -1,6 +1,6 @@
 import { HtmlParser } from '@markuplint/html-parser';
 
-import { readStatements } from './statements.js';
+import { readStatements, rendersNothing } from './statements.js';
 
 /**
  * Parser for EJS (Embedded JavaScript) templates that extends the standard HTML parser.
@@ -28,12 +28,21 @@ class EJSParser extends HtmlParser {
 					start: '<%_',
 					end: '%>',
 					readStatements,
+					rendersNothing,
 				},
+				/**
+				 * It renders a text and never an element. The `escape` option of EJS may set another function, which
+				 * is for an output that is not HTML.
+				 *
+				 * @see https://ejs.co/docs/#escaped-vs-unescaped-output
+				 * > `<%=` escapes HTML so user-supplied values can't inject markup.
+				 */
 				{
 					type: 'ejs-output-value',
 					start: '<%=',
 					end: '%>',
 					renderedText: [null],
+					rendersUnknownElement: false,
 				},
 				{
 					type: 'ejs-output-unescaped',
@@ -54,6 +63,7 @@ class EJSParser extends HtmlParser {
 					start: /<%(?!%)/,
 					end: '%>',
 					readStatements,
+					rendersNothing,
 				},
 			],
 		});

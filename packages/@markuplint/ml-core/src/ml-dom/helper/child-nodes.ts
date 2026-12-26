@@ -47,6 +47,22 @@ export function getChildNodesWithText<T extends RuleConfigValue, O extends Plain
 }
 
 /**
+ * Whether a node is code that writes a text that is told (`{"OK"}` of JSX, `MLBlock#textContent`), which is a text among
+ * the children as a text node is.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A child node
+ * @returns `true` if the code writes a text, and `false` for code that writes nothing
+ */
+export function writesToldText<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLChildNode<T, O>,
+): boolean {
+	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && !!node.textContent;
+}
+
+/**
  * The nodes of `MLNode#childNodes`, with those that are not among them though they may render something else than the
  * nodes that they hold, which are after them:
  *

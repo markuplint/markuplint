@@ -1,12 +1,12 @@
 import type { CellType } from './types.js';
 import type { Row, RowGroup, RowRender } from './row-group.js';
-import type { Element } from '@markuplint/ml-core';
+import type { Element, RenderedPart } from '@markuplint/ml-core';
 
-import { mayBeRenderedTogether } from '@markuplint/ml-core';
+import { getRenderedParts, mayBeRenderedTogether } from '@markuplint/ml-core';
 
 import { areRenderedTogether } from '../helpers.js';
 
-import { findChildren, hasKnownChildren, mayHaveUnknownChildren } from './find-children.js';
+import { findChildren, mayHaveUnknownChildren } from './find-children.js';
 import { parseColspan } from './parse-span.js';
 import { processRowGroup, readRowGroups, ROW_GROUPS } from './row-group.js';
 
@@ -15,6 +15,9 @@ import { processRowGroup, readRowGroups, ROW_GROUPS } from './row-group.js';
  * ({@link Grid.getColumnsWithoutAnchor}). Each reads the whole table.
  */
 const MAX_GRIDS_OF_ELEMENTS = 64;
+
+/** In how many ways the column markup of a table is read ({@link readColumnMarkup}). Each reads the whole table. */
+const MAX_WAYS_OF_COLUMNS = 16;
 
 /** Kept by the element, weakly, for the reason that `findChildren` tells. */
 const grids = new WeakMap<Element<boolean>, Grid>();
@@ -88,8 +91,8 @@ class Grid {
 	/** The number of slot columns in the table (spec: xwidth). */
 	readonly xwidth: number;
 
-	/** Whether the markup tells which elements establish the columns, and every row of the table. */
-	readonly #tellsRowsAndColumnMarkup: boolean;
+	/** Whether the markup tells every row of the table. */
+	readonly #tellsRows: boolean;
 
 	readonly #table: Element<boolean>;
 
@@ -104,15 +107,17 @@ class Grid {
 	 *
 	 * @param table - The table element to model.
 	 * @param element - An element in it, to model only what may be rendered together with that element.
+	 * @param columnMarkup - What establishes the columns, when the table is modelled in one of the ways that a render has it.
 	 */
 	constructor(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		table: Element<boolean>,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		element?: Element<boolean>,
+		columnMarkup = collectColumnMarkup(table),
 	) {
 		this.#table = table;
-		this.columnMarkup = collectColumnMarkup(table);
+		this.columnMarkup = columnMarkup;
 
 		// Column markup establishes the initial xwidth (spec: the *processing column groups* step).
 		let xwidth = this.columnMarkup.at(-1)?.right ?? 0;
@@ -131,15 +136,8 @@ class Grid {
 		this.rowGroups = rowGroups;
 		this.xwidth = xwidth;
 
-		const [firstColumn, ...columns] = findChildren(table, 'colgroup, col');
-		this.#tellsRowsAndColumnMarkup =
+		this.#tellsRows =
 			!mayHaveUnknownChildren(table) &&
-			columns.every(
-				column =>
-					column.isRenderedWith(firstColumn!) === 'always' &&
-					firstColumn!.isRenderedWith(column) === 'always',
-			) &&
-			findChildren(table, 'colgroup').every(group => hasKnownChildren(group, 'col')) &&
 			findChildren(table, ROW_GROUPS).every(group => !mayHaveUnknownChildren(group));
 	}
 
@@ -183,13 +181,28 @@ class Grid {
 	 * it, and the slots of every row have to be told in one that does ({@link Row.renderedWith}). An element is answerable
 	 * when no such render has a cell that begins in the column. Of those that one render may have, the first is.
 	 *
+	 * Which column an element of the column markup establishes depends on those before it, so the table is read with the
+	 * markup of each render, and such an element is answerable for the columns of it that have no cell in any of them.
+	 *
 	 * @returns The offending ranges, in column order.
 	 */
-	getColumnsWithoutAnchor() {
-		if (!this.#tellsRowsAndColumnMarkup) {
+	getColumnsWithoutAnchor(): readonly ColumnRange[] {
+		const ways = this.#tellsRows ? readColumnMarkup(this.#table) : null;
+		if (!ways) {
 			return [];
 		}
+		if (ways.length === 1) {
+			return this.#findColumnsWithoutAnchor();
+		}
+		return joinColumnsWithoutAnchor(
+			ways.map(columnMarkup => ({
+				columnMarkup,
+				ranges: new Grid(this.#table, undefined, columnMarkup).#findColumnsWithoutAnchor(),
+			})),
+		);
+	}
 
+	#findColumnsWithoutAnchor(): readonly ColumnRange[] {
 		const ranges: ColumnRange[] = [];
 		const rows = this.getRows();
 		const known = getAnchoredColumns(
@@ -260,7 +273,7 @@ class Grid {
 			if (this.#gridsOfElements.size >= MAX_GRIDS_OF_ELEMENTS) {
 				return true;
 			}
-			grid = new Grid(this.#table, el);
+			grid = new Grid(this.#table, el, this.columnMarkup);
 			this.#gridsOfElements.set(el, grid);
 		}
 		return !grid.#getColumnSources(x).includes(el) || grid.#mayHaveCellWith(el, x);
@@ -334,11 +347,7 @@ export function getIndexes(slots: readonly CellType[]) {
 }
 
 /**
- * Collects the column ranges that `<col>` and `<colgroup>` establish.
- *
- * A `<colgroup>` contributes its own `span` only when it has no `<col>` children,
- * mirroring HTML LS §4.9.3: the `span` attribute of a `<colgroup>` "must not be
- * specified if the element contains one or more `col` elements".
+ * Collects the column ranges that `<col>` and `<colgroup>` establish, those of every branch of a condition included.
  *
  * @param table - The table element.
  * @returns The ranges in document order.
@@ -347,36 +356,138 @@ function collectColumnMarkup(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	table: Element<boolean>,
 ) {
+	return toRanges(
+		findChildren(table, 'colgroup, col').flatMap(child =>
+			child.localName === 'col' ? [child] : colsOrGroup(child, findChildren(child, 'col')),
+		),
+	);
+}
+
+/**
+ * Reads the column ranges that `<col>` and `<colgroup>` establish in each way that a render has them.
+ *
+ * @param table - The table element.
+ * @returns The ranges of each way, or `null` when the markup does not tell them: a loop renders any number of them, a
+ *   component one that is not known, or there are too many conditions.
+ */
+function readColumnMarkup(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	table: Element<boolean>,
+): readonly (readonly ColumnRange[])[] | null {
+	const ways = readWays(getRenderedParts(table), 'colgroup, col', child =>
+		child.localName === 'col'
+			? [[child]]
+			: mayHaveUnknownChildren(child)
+				? null
+				: (readWays(getRenderedParts(child), 'col', col => [[col]])?.map(cols => colsOrGroup(child, cols)) ??
+					null),
+	);
+	return ways?.map(sources => toRanges(sources)) ?? null;
+}
+
+function readWays(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parts: readonly RenderedPart<boolean>[],
+	selector: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	readElement: (el: Element<boolean>) => readonly (readonly Element<boolean>[])[] | null,
+): readonly (readonly Element<boolean>[])[] | null {
+	let ways: readonly (readonly Element<boolean>[])[] = [[]];
+	for (const part of parts) {
+		let choices: readonly (readonly Element<boolean>[])[] | null;
+		if ('branches' in part) {
+			const written: (readonly Element<boolean>[])[] = [];
+			for (const branch of part.branches) {
+				const waysOfBranch = readWays(branch, selector, readElement);
+				if (!waysOfBranch) {
+					return null;
+				}
+				written.push(...waysOfBranch);
+			}
+			const all = part.isExhaustive ? written : [...written, []];
+			// A condition that has none of them is not a choice between them
+			choices = all.every(sources => sources.length === 0) ? [[]] : all;
+		} else if ('node' in part && part.node.is(part.node.ELEMENT_NODE) && part.node.matches(selector)) {
+			choices = part.isAlwaysRendered ? readElement(part.node) : null;
+		} else {
+			continue;
+		}
+		if (!choices || ways.length * choices.length > MAX_WAYS_OF_COLUMNS) {
+			return null;
+		}
+		const found = choices;
+		ways = ways.flatMap(way => found.map(sources => [...way, ...sources]));
+	}
+	return ways;
+}
+
+/**
+ * A `<colgroup>` contributes its own `span` only when it has no `<col>` children.
+ *
+ * > If the colgroup element contains no col elements, then the element may have a span content attribute specified
+ *
+ * @see https://html.spec.whatwg.org/multipage/tables.html#the-colgroup-element
+ */
+function colsOrGroup(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	group: Element<boolean>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	cols: readonly Element<boolean>[],
+): readonly Element<boolean>[] {
+	return cols.length > 0 ? cols : [group];
+}
+
+function toRanges(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	sources: readonly Element<boolean>[],
+): readonly ColumnRange[] {
 	const ranges: ColumnRange[] = [];
 	let left = 0;
+	for (const source of sources) {
+		const right = left + parseColspan(source.getAttribute('span'));
+		ranges.push({ source, left, right });
+		left = right;
+	}
+	return ranges;
+}
 
-	const append = (
-		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		source: Element<boolean>,
-	) => {
-		const span = parseColspan(source.getAttribute('span'));
-		ranges.push({ source, left, right: left + span });
-		left += span;
-	};
-
-	for (const child of findChildren(table, 'colgroup, col')) {
-		if (child.localName === 'col') {
-			append(child);
-			continue;
-		}
-
-		const cols = findChildren(child, 'col');
-		if (cols.length === 0) {
-			append(child);
-			continue;
-		}
-
-		for (const col of cols) {
-			append(col);
+/**
+ * Joins the columns without a cell that a table has in each way that a render has its column markup: those of an element
+ * that are in every way that has the element. The columns of the column markup are counted from the first one of the
+ * element, as another way may have others before it, and those of a cell as they are.
+ */
+function joinColumnsWithoutAnchor(
+	ways: readonly { readonly columnMarkup: readonly ColumnRange[]; readonly ranges: readonly ColumnRange[] }[],
+): readonly ColumnRange[] {
+	const joined: ColumnRange[] = [];
+	for (const source of new Set(ways.flatMap(({ ranges }) => ranges.map(range => range.source)))) {
+		const isColumnMarkup = ways.some(({ columnMarkup }) => columnMarkup.some(range => range.source === source));
+		const columnsOfWays = ways.flatMap(({ columnMarkup, ranges }) => {
+			const own = columnMarkup.find(range => range.source === source);
+			if (isColumnMarkup && !own) {
+				return [];
+			}
+			const start = own?.left ?? 0;
+			return [
+				new Set(
+					ranges
+						.filter(range => range.source === source)
+						.flatMap(({ left, right }) => Array.from({ length: right - left }, (_, i) => left + i - start)),
+				),
+			];
+		});
+		const [first, ...others] = columnsOfWays;
+		const common = [...(first ?? [])].filter(column => others.every(columns => columns.has(column)));
+		for (const column of common.toSorted((one, other) => one - other)) {
+			const last = joined.at(-1);
+			if (last?.source === source && last.right === column) {
+				joined[joined.length - 1] = { ...last, right: column + 1 };
+			} else {
+				joined.push({ source, left: column, right: column + 1 });
+			}
 		}
 	}
-
-	return ranges;
+	return joined;
 }
 
 /**

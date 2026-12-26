@@ -1,0 +1,17 @@
+{
+	// For `site:screenshot` (`--tsconfig`). Playwright cannot read ../tsconfig.json: it takes the
+	// `"baseUrl": null` there, by which TypeScript drops an inherited value, for a path and throws.
+	// So this one does not extend it. Playwright only transpiles with it: the type-check of the
+	// website covers these files with ../tsconfig.json. Delete it when Playwright accepts `null`.
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["ESNext", "DOM"],
+		"module": "esnext",
+		"moduleResolution": "bundler",
+		"types": ["node"],
+		"strict": true,
+		"noEmit": true,
+		"skipLibCheck": true
+	},
+	"include": ["./**/*", "../playwright.config.ts"]
+}

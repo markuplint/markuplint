@@ -1,6 +1,6 @@
 import { HtmlParser } from '@markuplint/html-parser';
 
-import { readStatements } from './statements.js';
+import { readStatements, rendersNothing } from './statements.js';
 
 /**
  * Parser for Liquid templates that extends the standard HTML parser.
@@ -24,6 +24,7 @@ class LiquidParser extends HtmlParser {
 					start: '{%',
 					end: '%}',
 					readStatements,
+					rendersNothing,
 				},
 				{
 					type: 'liquid-output',

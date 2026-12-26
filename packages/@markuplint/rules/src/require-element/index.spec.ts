@@ -425,12 +425,14 @@ describe('A component that no pretender resolved', () => {
 describe('an expression or a branch that may render the required element', () => {
 	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
 
-	test('[require-element-026] an expression in a branch of a conditional block may render the required element', async () => {
+	test('[require-element-026] an expression in a branch of a conditional block renders a text, not the required element', async () => {
 		const { violations } = await mlRuleTest(rule, '<main>{#if a}{content}{/if}</main>', {
 			...svelte,
 			rule: ['h1'],
 		});
-		expect(violations).toStrictEqual([]);
+		expect(violations).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, raw: '<', message: 'Require the "h1" element' },
+		]);
 	});
 
 	test('[require-element-027] a branch that renders only static content leaves the required element missing', async () => {
@@ -500,20 +502,30 @@ describe('the required child of an element and the branches of a conditional blo
 	const vue = { parser: { '.*': '@markuplint/vue-parser' } };
 	const pug = { parser: { '.*': '@markuplint/pug-parser' } };
 	const nodeRule = [{ selector: 'main', rule: ['h1'] }];
+	const requiresH1 = {
+		severity: 'error',
+		message: 'Require the "h1" element',
+		line: 1,
+		col: 1,
+		raw: '<main>',
+	};
 
 	test.each([
-		['<main>{#if a}<h1>a</h1>{:else}<h1>b</h1>{/if}</main>', svelte],
-		['<main>{#if a}{#if b}<h1>a</h1>{/if}{/if}</main>', svelte],
-		['<main>{#if a}{content}{/if}</main>', svelte],
-		['<main>{#each a as b}<h1>a</h1>{/each}</main>', svelte],
-		['<main>{#each a as b}{#if b}{@render c()}{/if}{/each}</main>', svelte],
-		['main\n  case a\n    when 1\n      p a\n    default\n      h1 b', pug],
-		['main\n  case a\n    when 1\n      p a\n    default\n      include b', pug],
-		['<template><main><template v-if="a"><h1>a</h1></template></main></template>', vue],
-	])('[require-element-032] a branch may render it: %s', async (code, config) => {
-		const { violations } = await mlRuleTest(rule, code, { ...config, nodeRule });
-		expect(violations).toStrictEqual([]);
-	});
+		['<main>{#if a}<h1>a</h1>{:else}<h1>b</h1>{/if}</main>', svelte, []],
+		['<main>{#if a}{#if b}<h1>a</h1>{/if}{/if}</main>', svelte, []],
+		['<main>{#if a}{content}{/if}</main>', svelte, [requiresH1]],
+		['<main>{#each a as b}<h1>a</h1>{/each}</main>', svelte, []],
+		['<main>{#each a as b}{#if b}{@render c()}{/if}{/each}</main>', svelte, []],
+		['main\n  case a\n    when 1\n      p a\n    default\n      h1 b', pug, []],
+		['main\n  case a\n    when 1\n      p a\n    default\n      include b', pug, []],
+		['<template><main><template v-if="a"><h1>a</h1></template></main></template>', vue, []],
+	])(
+		'[require-element-032] what a branch may render is not missing, and a text that it renders is no element: %s',
+		async (code, config, expected) => {
+			const { violations } = await mlRuleTest(rule, code, { ...config, nodeRule });
+			expect(violations).toStrictEqual(expected);
+		},
+	);
 
 	test.each([
 		['<main>{#if a}<p>a</p>{/if}</main>', svelte, 1, '<main>'],
@@ -671,5 +683,42 @@ describe('an expression that holds elements', () => {
 		expect(violations).toStrictEqual([
 			{ severity: 'error', line: 1, col: 1, message: 'Require the "meta[charset]" element', raw: '<head>' },
 		]);
+	});
+});
+
+describe('what may be the required element, in the whole document or in an element', () => {
+	const optionsOf = (language: string) => ({
+		parser: { '.*': `@markuplint/${language}-parser` },
+		...(language === 'vue' ? { specs: { '.*': '@markuplint/vue-spec' } } : {}),
+	});
+
+	test.each([
+		['svelte', '<main>{content}</main>', '<main>'],
+		['ejs', '<main><%= content %></main>', '<main>'],
+		['ejs', '<main><% const a = 1; %></main>', '<main>'],
+	])('[require-element-043] is no code that renders only a text or nothing (%s: %s)', async (language, code, raw) => {
+		const violation = { severity: 'error', line: 1, col: 1, message: 'Require the "h1" element' };
+		const inDocument = await mlRuleTest(rule, code, { ...optionsOf(language), rule: ['h1'] });
+		expect(inDocument.violations).toStrictEqual([{ ...violation, raw: '<' }]);
+		const inElement = await mlRuleTest(rule, code, {
+			...optionsOf(language),
+			nodeRule: [{ selector: 'main', rule: ['h1'] }],
+		});
+		expect(inElement.violations).toStrictEqual([{ ...violation, raw }]);
+	});
+
+	test.each([
+		['svelte', '<main>{@html content}</main>'],
+		['ejs', '<main><%- content %></main>'],
+		['vue', '<template><main v-html="content"></main></template>'],
+		['astro', '<main><Fragment set:html={content} /></main>'],
+	])('[require-element-044] is code that may render an element (%s: %s)', async (language, code) => {
+		const inDocument = await mlRuleTest(rule, code, { ...optionsOf(language), rule: ['h1'] });
+		expect(inDocument.violations).toStrictEqual([]);
+		const inElement = await mlRuleTest(rule, code, {
+			...optionsOf(language),
+			nodeRule: [{ selector: 'main', rule: ['h1'] }],
+		});
+		expect(inElement.violations).toStrictEqual([]);
 	});
 });

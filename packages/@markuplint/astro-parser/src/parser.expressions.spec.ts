@@ -263,3 +263,13 @@ describe('the comments of an expression', () => {
 		expect(comment?.parentNodeUuid).toBeNull();
 	});
 });
+
+test.each([
+	['<p>{a && <b />}</p>', false],
+	['<p>{a ? <b /> : null}</p>', false],
+	['<p>{a ? <b /> : c}</p>', undefined],
+	['<p>{a}</p>', undefined],
+])('tells of an expression that renders no element but those that are written in it: %s', (code, expected) => {
+	const block = parser.parse(code).nodeList.find(node => node.type === 'psblock');
+	expect(block?.type === 'psblock' && block.rendersUnknownElement).toBe(expected);
+});

@@ -2,10 +2,9 @@ import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
 import { rendersUnknownElement } from '../dom/tree-boundary.js';
 import { getOwningParentElement } from './aria-owns.js';
+import { getRoleAsAncestor, getRoleAsWritten } from './get-non-presentational-ancestor.js';
 import { isTransparentForOwnership } from './is-presentational.js';
 import { isRoleUnknown } from './is-role-unknown.js';
-
-import { getComputedRole } from './get-computed-role.js';
 
 /**
  * Implements the ARIA "Required Accessibility Parent Role" (called "Required
@@ -116,7 +115,10 @@ function matchesChain(
 				return answer;
 			}
 
-			const role = getComputedRole(specs, current, version, true).role;
+			const own = getRoleAsWritten(current, specs, version);
+			// An element that has lost its role with that of the element above passes the context through, as one with `none`
+			const isLost = !getRoleAsAncestor(current, specs, version);
+			const role = isLost ? null : own.role;
 
 			/**
 			 * ARIA 1.3 (Required Accessibility Parent Role): to determine whether an
@@ -138,7 +140,7 @@ function matchesChain(
 			 *
 			 * @see https://w3c.github.io/aria/#scope
 			 */
-			if (!isTransparentForOwnership(role?.name, version)) {
+			if (!isLost && !isTransparentForOwnership(role?.name, version)) {
 				if (chain[index] !== role?.name) {
 					return false;
 				}

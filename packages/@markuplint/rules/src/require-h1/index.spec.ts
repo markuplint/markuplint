@@ -1,5 +1,5 @@
 import { mlRuleTest } from 'markuplint';
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 
 import rule from './index.js';
 
@@ -201,4 +201,82 @@ test('[require-h1-018] an h1 that a component renders by itself satisfies the do
 	expect((await mlRuleTest(rule, page, hero('h2'))).violations).toStrictEqual([
 		{ severity: 'warning', message: 'Require a heading of level 1', line: 1, col: 1, raw: '<' },
 	]);
+});
+
+describe('a heading that the markup does not tell', () => {
+	const lint = async (language: string, body: string, head = '') =>
+		(
+			await mlRuleTest(rule, `<!doctype html><html><head>${head}</head><body>${body}</body></html>`, {
+				parser: { '.*': `@markuplint/${language}-parser` },
+				rule: { options: { 'in-document-fragment': true } },
+			})
+		).violations;
+
+	test.each([
+		['erb', '<%= yield %>'],
+		['erb', '<main><%= yield %></main>'],
+		['astro', '<Hero />'],
+		['astro', '<main><slot /></main>'],
+	])('[require-h1-019] may be the one: %s: %s', async (language, body) => {
+		expect(await lint(language, body)).toStrictEqual([]);
+	});
+
+	test.each([
+		['erb', '<p><%= a %></p>', '<title><%= b %></title><%= c %>'],
+		['erb', '<template><%= a %></template>', ''],
+		['astro', '<p set:html={a} />', ''],
+		['astro', '{a && <h2>b</h2>}', ''],
+		['html', '<my-el></my-el>', ''],
+	])('[require-h1-020] is not in the document: %s: %s', async (language, body, head) => {
+		expect(await lint(language, body, head)).toStrictEqual([
+			{ severity: 'warning', message: 'Require a heading of level 1', line: 1, col: 1, raw: '<' },
+		]);
+	});
+});
+
+describe('content that is known in part', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([['php', '<html><body><?php the_content(); ?></body></html>']])(
+		'[require-h1-021] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'html',
+			'<!doctype html><html><body><slot></slot></body></html>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'Require a heading of level 1', raw: '<' }],
+		],
+		[
+			'erb',
+			'<html><body><% x = 1 %><p>a</p></body></html>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'Require a heading of level 1', raw: '<' }],
+		],
+		[
+			'php',
+			'<html><body><?php $b = 1; ?></body></html>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'Require a heading of level 1', raw: '<' }],
+		],
+	])(
+		'[require-h1-022] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
 });

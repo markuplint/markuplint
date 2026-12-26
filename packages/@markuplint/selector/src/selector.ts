@@ -17,6 +17,7 @@ import parser from 'postcss-selector-parser';
 import {
 	findByCombinator,
 	isFirstChild,
+	isMatchOfUnknownTop,
 	isUnknown,
 	matchReached,
 	reachAncestors,
@@ -450,6 +451,8 @@ class SelectorTarget {
 	readonly #pseudo: ({ readonly node: ReadonlyDeep<parser.Pseudo> } & CompiledPseudo)[] = [];
 	/** What it gives for each element, as far as {@link #mayKeep} allows */
 	readonly #results = new WeakMap<SelectorElement, SelectorResult>();
+	/** Those of the matches in which what is above the top is not known (`withUnknownTop`) */
+	readonly #resultsOfUnknownTop = new WeakMap<SelectorElement, SelectorResult>();
 	#specificity: Specificity = [0, 0, 0];
 	tag: ((ReadonlyDeep<parser.Tag> | ReadonlyDeep<parser.Universal>) & { _namespace?: string }) | null = null;
 
@@ -609,9 +612,10 @@ class SelectorTarget {
 			match: node => {
 				if (isElement(node)) {
 					const kept = this.#mayKeep && !logEnabled && node.isSettled;
-					const result = (kept && this.#results.get(node)) || this.match(node, scope, count, logEnabled);
+					const results = isMatchOfUnknownTop() ? this.#resultsOfUnknownTop : this.#results;
+					const result = (kept && results.get(node)) || this.match(node, scope, count, logEnabled);
 					if (kept) {
-						this.#results.set(node, result);
+						results.set(node, result);
 					}
 					return result;
 				}
