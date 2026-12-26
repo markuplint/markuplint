@@ -1,4 +1,4 @@
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -118,6 +118,34 @@ describe.runIf(isNode)('the command', () => {
 	test('prints nothing when it has fixed nothing, and exits with 1 for what is left', async () => {
 		const { stdout, stderr, exitCode } = await textlint('--config', 'fixable.json', '--fix', 'wrong.tsx');
 		expect([stdout, stderr, exitCode]).toStrictEqual(['', '', 1]);
+	});
+
+	test.each([
+		['a.vue', '<template>\n<p>ウ<span>エブ</span>。</p>\n</template>\n', 2],
+		['a.svelte', '<p>ウ<span>エブ</span>。</p>\n', 1],
+		['a.astro', '<p>ウ<span>エブ</span>。</p>\n', 1],
+	])('reads the component %s, and --fix leaves it as it is', async (name, content, line) => {
+		// A directory with its own configuration of markuplint
+		await mkdir(path.join(project, 'component'));
+		await writeFile(
+			path.join(project, 'component', '.markuplintrc.json'),
+			JSON.stringify({
+				parser: {
+					'\\.vue$': '@markuplint/vue-parser',
+					'\\.svelte$': '@markuplint/svelte-parser',
+					'\\.astro$': '@markuplint/astro-parser',
+				},
+			}),
+		);
+		const file = path.join(project, 'component', name);
+		await writeFile(file, content);
+
+		const { stdout, exitCode } = await textlint('--config', 'fixable.json', '--format', 'json', file);
+		expect(JSON.parse(stdout)).toMatchObject([{ messages: [{ ruleId: 'prh', line, column: 4 }] }]);
+		expect(exitCode).toBe(1);
+
+		await textlint('--config', 'fixable.json', '--fix', file);
+		expect(await readFile(file, 'utf8')).toBe(content);
 	});
 
 	test('fixes no file of a run that has one with an error of syntax', async () => {

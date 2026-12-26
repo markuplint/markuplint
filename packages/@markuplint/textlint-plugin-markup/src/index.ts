@@ -1,5 +1,5 @@
 /**
- * textlint plugin that checks the text of HTML and JSX as markuplint reads it.
+ * textlint plugin that checks the text of HTML, JSX, Vue, Svelte and Astro as markuplint reads it.
  *
  * A source becomes a document of markuplint, the document becomes blocks of text, and the blocks become the text and
  * the AST that textlint checks. The comments of the document are nodes beside the blocks there, for the rules that read

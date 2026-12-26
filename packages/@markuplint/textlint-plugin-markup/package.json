@@ -1,7 +1,7 @@
 {
 	"name": "@markuplint/textlint-plugin-markup",
 	"version": "5.11.0",
-	"description": "textlint plugin that checks the text of HTML and JSX as markuplint reads it",
+	"description": "textlint plugin that checks the text of HTML, JSX, Vue, Svelte and Astro as markuplint reads it",
 	"keywords": [
 		"textlintplugin"
 	],

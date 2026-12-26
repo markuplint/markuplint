@@ -10,7 +10,7 @@ import type {
 import { readComments } from './comments.js';
 import { getCallingKernelVersion, isCalledToFix } from './kernel-version.js';
 import { LineIndex } from './line-index.js';
-import { parseMarkup, resolveSettings } from './markup.js';
+import { PARSER_SETTINGS, parseMarkup, resolveSettings } from './markup.js';
 import { project } from './projection.js';
 import { readProse } from './prose.js';
 import { restoreMessages } from './restore.js';
@@ -70,7 +70,7 @@ export class MarkupProcessor implements TextlintPluginProcessor {
 	 * @returns The extensions of the files that the plugin reads
 	 */
 	availableExtensions(): string[] {
-		return ['.html', '.jsx', '.tsx'];
+		return ['.html', ...Object.keys(PARSER_SETTINGS)];
 	}
 
 	/**

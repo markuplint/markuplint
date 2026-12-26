@@ -131,10 +131,16 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 		}
 		const branches = branchesOf(block).values();
 		let branch = branches.next();
+		// What a block renders all of, where it is, goes on in the text around it (`{<b />}` of JSX, `{#key}` of Svelte)
+		const isInFlow = block.rendersChildNodes === 'always' && !block.blockBehavior;
 		const readBranchesBefore = (offset: number) => {
 			while (!branch.done && branch.value[0]!.startOffset < offset) {
 				const nodes = branch.value;
-				readApart(place, () => readNodes(nodes, place));
+				if (isInFlow) {
+					readNodes(nodes, place);
+				} else {
+					readApart(place, () => readNodes(nodes, place));
+				}
 				branch = branches.next();
 			}
 		};
@@ -171,7 +177,9 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 	const readElement = (element: MarkupElement, outer: Place) => {
 		const content = getShownContent(element);
 		const { localName } = element;
-		if (element.isFragment || localName === '#fragment') {
+		// What is no element of the page shows its content in its place, but for a `<slot>`, which shows what the component
+		// is given, and for what an attribute replaces the content of (`<Fragment set:html={…}>`)
+		if (localName === '#fragment' || (element.isFragment && localName !== 'slot' && !content.isReplaced)) {
 			readContent(content, outer);
 			return;
 		}
@@ -425,6 +433,10 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 		if (isInCode) {
 			const place = { ...TOP_LEVEL };
 			readApart(place, () => readNodes([node], place));
+			continue;
+		}
+		// A comment of an expression of Astro has no parent, wherever it is: it is in what is read already
+		if (node.is(node.COMMENT_NODE) && node.startOffset < offset) {
 			continue;
 		}
 		if (node.startOffset !== offset) {

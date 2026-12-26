@@ -43,8 +43,15 @@ const message = {
 	loc: { start: { line: 1, column: 1 }, end: { line: 1, column: 2 } },
 } as const satisfies TextlintMessage;
 
-test('reads HTML and JSX', () => {
-	expect(new MarkupProcessor().availableExtensions()).toStrictEqual(['.html', '.jsx', '.tsx']);
+test('reads HTML, JSX, Vue, Svelte and Astro', () => {
+	expect(new MarkupProcessor().availableExtensions()).toStrictEqual([
+		'.html',
+		'.jsx',
+		'.tsx',
+		'.vue',
+		'.svelte',
+		'.astro',
+	]);
 });
 
 test('tells textlint that it supports no fix', () => {

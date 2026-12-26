@@ -145,6 +145,16 @@ describe('what cannot be read', () => {
 	});
 
 	test.each([
+		['a.jsx', '"\\\\.[jt]sx$": "@markuplint/jsx-parser"'],
+		['a.vue', '"\\\\.vue$": "@markuplint/vue-parser"'],
+		['a.svelte', '"\\\\.svelte$": "@markuplint/svelte-parser"'],
+		['a.astro', '"\\\\.astro$": "@markuplint/astro-parser"'],
+	])('%s: the error has the setting of the parser of its language', async (name, setting) => {
+		await useConfig({});
+		await expect(read('<p>a</p>', name)).rejects.toThrow(`{ "parser": { ${setting} } }`);
+	});
+
+	test.each([
 		['cannot be loaded', '{', /\.markuplintrc\.json/],
 		['extends one that does not exist', '{ "extends": "./nothing.json" }', /nothing\.json/],
 	])('a file whose configuration %s', async (_, config, message) => {
