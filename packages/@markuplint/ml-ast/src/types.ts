@@ -155,6 +155,22 @@ export interface MLASTElement extends MLASTAbstractNode {
 	 * is is not known. `undefined` when the source has the name.
 	 */
 	readonly partialName?: string;
+	/**
+	 * What the source has in the place of the name, when a string of the code gives the name: `svelte:element` of
+	 * `<svelte:element this="p">`, `component` of `<component is="p">`, and `#{"p"}` of Pug. `nodeName` is the name that
+	 * the string gives (`p`), and {@link elementType} is of that name. `undefined` when `nodeName` is what is written.
+	 */
+	readonly writtenName?: string;
+	/**
+	 * What the names of the elements beside this one tell of the namespace, where nothing around them tells it: at the top of a
+	 * component, or in what is given to another one. `null` when they tell nothing (`<Foo />` alone), and {@link namespace}
+	 * is then that of where the component is written. `undefined` where an element around tells it, and in a language that
+	 * has no components of its own.
+	 *
+	 * The parser does not know what a component renders. What knows it (a pretender) asks this, as the name of the element
+	 * that the component renders may tell more.
+	 */
+	readonly fragmentNamespace?: NamespaceURI | null;
 	/** Whether this element acts as a fragment (no actual DOM node, e.g. a JSX fragment `<>` or a Vue `<template>` wrapper) */
 	readonly isFragment: boolean;
 	/** Attributes on this element */
@@ -296,6 +312,8 @@ export interface MLASTElementCloseTag extends MLASTAbstractNode {
 	 * `<% if (a) { %><div><% } else { %><section><div><% } %>…</div></section>`.
 	 */
 	readonly isOrphanedInBranch?: boolean;
+	/** What the source has in the place of the name, as {@link MLASTElement.writtenName} of the start tag */
+	readonly writtenName?: string;
 	/** The characters that open this tag (usually `"</"`) */
 	readonly tagOpenChar: string;
 	/** The characters that close this tag (usually `">"`) */
@@ -535,6 +553,11 @@ export interface MLASTHTMLAttr extends MLASTToken {
 	readonly isDynamicValue?: true;
 	/** Whether the attribute is a framework directive (e.g. `v-if`, `@click`) */
 	readonly isDirective?: true;
+	/**
+	 * Whether the value is the name of the element, as a string of the code (`is` of `<component is="p">`). The framework
+	 * does not render the attribute. See {@link MLASTElement.writtenName}.
+	 */
+	readonly namesElement?: true;
 	/**
 	 * The resolved attribute name when the actual name is a framework-specific directive (e.g. Vue's `:class` resolves to `class`, `@click` to `onclick`),
 	 * or a name that the language writes in another way (Pug's `'data-value'`, see {@link MLASTHTMLAttr.isValueOfPotentialName}).

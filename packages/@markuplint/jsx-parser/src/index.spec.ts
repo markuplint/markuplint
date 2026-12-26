@@ -615,7 +615,7 @@ key
 		expect(svg.nodeList[1].nodeName).toBe('Svg');
 		expect(svg.nodeList[1].namespace).toBe('http://www.w3.org/1999/xhtml');
 		expect(svg.nodeList[2].nodeName).toBe('g');
-		expect(svg.nodeList[2].namespace).toBe('http://www.w3.org/1999/xhtml');
+		expect(svg.nodeList[2].namespace).toBe('http://www.w3.org/2000/svg');
 	});
 
 	test('a component takes the namespace of where it is written', () => {

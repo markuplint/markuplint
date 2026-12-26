@@ -961,6 +961,8 @@ Specify `"html"`, `"svg"`, or `"math"`. Optional.
 
 If you omit it, the element is in the same namespace as an element of that name written where the component is used. `svg` and `math` enter their own namespaces, and other elements take the namespace of their parent (HTML inside `foreignObject`). Children passed to the component take the namespace of the element that the component renders them in.
 
+At the root of a component file, or in a component that has no pretender, an element that only SVG has (`g`, `path`) is an SVG element unless an HTML element is beside it, [as when it is written there](/docs/guides/beyond-html#svg-root). Specify `"svg"` for an element that HTML has too, such as `title`.
+
 Elements in the [`slots`](#pretenders/as-slots) array are assumed to be directly inside the outermost element. If one is not, such as an element inside `foreignObject` in an `svg`, specify its namespace.
 
 #### `as.inheritAttrs`

@@ -1,10 +1,11 @@
 # crates/ — the Rust workspace
 
-`yarn test`, `yarn lint` and lint-staged do not touch this directory, except for three specs:
+`yarn test`, `yarn lint` and lint-staged do not touch this directory, except for four specs:
 
 - `scripts/vendored-crates/vendored.spec.ts` compares `vendor/` with `vendor/upstream.lock`. The job `vendored-sources` of `.github/workflows/cargo-deny.yml` compares that file with upstream.
 - `scripts/js-native/packages.spec.ts` compares the targets of `deny.toml` with the packages.
 - `scripts/js-analysis/programs.spec.ts` makes the programs again that `markuplint-js-analysis/tests/returned/programs.rs` reads, and compares them with the committed ones.
+- `packages/@markuplint/parser-utils/src/svg-element-list.spec.ts` compares the list in `markuplint-jsx-parser/src/svg.rs` with that of the package.
 
 ## Verification gate
 

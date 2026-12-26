@@ -123,6 +123,10 @@ There are two limitations:
 - Apart from the case above, conditions are not compared with each other. `<?php if ($a): ?>…<?php endif; ?><?php if (!$a): ?>…<?php endif; ?>` are treated as two statements that may both be rendered. Write a single statement with `else` instead. The exception is the pair of Mustache sections `{{#a}}…{{/a}}{{^a}}…{{/a}}`, which is how that language writes `else`.
 - A statement is recognized only when all of its tags are in the file and Markuplint knows each of them. For any other statement (a tag or a helper of your project, a function that takes a template), Markuplint cannot tell whether the content is rendered, so the content is handled like [the content of an expression](#what-the-rules-read) in JSX. A Handlebars helper is treated as a statement with branches when it has an `{{else}}`.
 
+### SVG at the root of a component {#svg-root}
+
+A component file does not tell where the component is used. In JSX, Vue, Svelte and Astro, elements that only SVG has (`g`, `path`) are read as SVG at the root of a component, so their attributes are checked in the same way as inside `<svg>`. If an HTML element is beside them, they are read as HTML.
+
 ## Applying plugins
 
 Specify the plugin in the `parser` property of your [configuration file](/docs/configuration). If the syntax has a spec plugin, add it to the `specs` property as well. Use a regular expression as the key to match target file names.

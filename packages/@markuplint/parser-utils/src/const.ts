@@ -1,6 +1,8 @@
 export const MASK_CHAR = '\uE000';
 
 /**
+ * `crates/markuplint-jsx-parser/src/svg.rs` has the same list, for JSX.
+ *
  * @see https://developer.mozilla.org/en-US/docs/Web/SVG/Element
  */
 export const svgElementList = [

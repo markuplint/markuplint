@@ -54,6 +54,13 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	readonly isDirective?: true;
 
 	/**
+	 * Whether the value is the name of the element, as a string of the code (`is` of `<component is="p">`). It is a
+	 * directive too ({@link isDirective}), but one whose value is a string and not code, unless
+	 * {@link isExpressionValue} says so.
+	 */
+	readonly namesElement: boolean = false;
+
+	/**
 	 * Whether this attribute gives the element attributes that the markup does not show: a spread of the
 	 * syntax tree (`{...props}`), or a directive that the spec says is one (`v-bind="obj"`,
 	 * `DirectivePattern#isSpread`). `MLElement#hasSpreadAttr` is whether an element has one.
@@ -209,6 +216,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 
 		this.spacesBeforeName = new MLToken(this._astToken.spacesBeforeName);
 		this.nameNode = new MLToken(this._astToken.name);
+		this.namesElement = this._astToken.namesElement === true;
 		this.spacesBeforeEqual = new MLToken(this._astToken.spacesBeforeEqual);
 		this.equal = new MLToken(this._astToken.equal);
 		this.spacesAfterEqual = new MLToken(this._astToken.spacesAfterEqual);
@@ -238,7 +246,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 				this.#declaredDuplicateKeyFolds = resolution.duplicateKeyFolds === true;
 				this.#potentialName = resolution.potentialName ?? this.nameNode?.raw ?? '';
 				this.isExpressionValue = resolution.isDynamicValue;
-				this.isDirective = resolution.isDirective;
+				this.isDirective = resolution.isDirective || this._astToken.namesElement;
 				this.isSpread = resolution.isSpread;
 				this.spreadOverridesWritten = resolution.spreadOverridesWritten;
 				this.isInnerHTML = resolution.isInnerHTML;
@@ -252,7 +260,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			} else {
 				this.#potentialName = this.nameNode?.raw ?? '';
 				this.isExpressionValue = this._astToken.isDynamicValue;
-				this.isDirective = this._astToken.isDirective;
+				this.isDirective = this._astToken.isDirective || this._astToken.namesElement;
 				this.isDuplicatable = this._astToken.isDuplicatable;
 				this.isInnerHTML = this._astToken.isInnerHTML;
 				this.isTextContent = this._astToken.isTextContent;
@@ -277,7 +285,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			// parser says that it is (a name that the language writes in another way, `'data-value'="x"` of Pug).
 			this.#potentialName = this._astToken.potentialName;
 			this.isExpressionValue = this._astToken.isDynamicValue;
-			this.isDirective = this._astToken.isDirective;
+			this.isDirective = this._astToken.isDirective || this._astToken.namesElement;
 			this.isDuplicatable = this._astToken.isDuplicatable;
 			this.isInnerHTML = this._astToken.isInnerHTML;
 			this.isTextContent = this._astToken.isTextContent;

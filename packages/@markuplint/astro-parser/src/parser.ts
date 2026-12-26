@@ -1,6 +1,7 @@
 import type { RawContent } from './raw-content-parser.js';
 import type { AstroRoot, Node } from './to-nodes.js';
 import type {
+	NamespaceURI,
 	MLASTChildNode,
 	MLASTElement,
 	MLASTNodeTreeItem,
@@ -10,7 +11,14 @@ import type {
 } from '@markuplint/ml-ast';
 import type { ChildToken, ParseOptions, RenderedValues, Token } from '@markuplint/parser-utils';
 
-import { AttrState, Parser, ParserError, readRenderedText } from '@markuplint/parser-utils';
+import {
+	AttrState,
+	Parser,
+	ParserError,
+	getNamespace,
+	inferFragmentNamespace,
+	readRenderedText,
+} from '@markuplint/parser-utils';
 
 import { astroParse } from './astro-parser.js';
 import { detectBlockBehavior } from './detect-block-behavior.js';
@@ -62,6 +70,10 @@ function isMarkup(expression: unknown) {
 /** Whether the node is a part of the code of an expression */
 function isCode(node: Node) {
 	return node.type === 'text' && !node.isMarkup;
+}
+
+function isFragmentName(name: string) {
+	return name === 'Fragment' || name === 'slot';
 }
 
 function shift({ text, start, end }: MLASTTextPiece, offset: number): MLASTTextPiece {
@@ -228,7 +240,13 @@ class AstroParser extends Parser<Node> {
 						parentNode,
 					},
 					originNode.children,
-					{ overwriteProps: getSlotTarget(originNode, parentNode) },
+					{
+						overwriteProps: {
+							...getSlotTarget(originNode, parentNode),
+							// What is beside it does not tell what it is
+							...(originNode.isBundled ? { namespace: getNamespace(null, parentNode) } : {}),
+						},
+					},
 				);
 			}
 			case 'expression': {
@@ -328,6 +346,38 @@ class AstroParser extends Parser<Node> {
 		}
 	}
 
+	/**
+	 * Astro writes HTML, and what a component renders is written where it is used, so its own source tells no more of the
+	 * namespace than the names in it.
+	 */
+	detectFragmentNamespace(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		nodes: readonly Node[],
+	): NamespaceURI | null {
+		return inferFragmentNamespace(this.#getElementNames(nodes));
+	}
+
+	/** The names of the elements that are rendered side by side, without the components */
+	*#getElementNames(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		nodes: readonly Node[],
+	): Generator<string, void> {
+		for (const node of nodes) {
+			if (node.type === 'expression') {
+				yield* this.#getElementNames(node.children);
+			}
+			if (node.type !== 'element' || node.isBundled) {
+				continue;
+			}
+			// An `a` is of HTML or of SVG as what is in it is
+			if (node.name === undefined || node.name === 'a' || isFragmentName(node.name)) {
+				yield* this.#getElementNames(node.children);
+			} else if (this.detectElementType(node.name) !== 'authored') {
+				yield node.name;
+			}
+		}
+	}
+
 	afterFlattenNodes(nodeList: readonly MLASTNodeTreeItem[]) {
 		return super.afterFlattenNodes(nodeList, {
 			exposeInvalidNode: false,
@@ -397,14 +447,14 @@ class AstroParser extends Parser<Node> {
 			throw new ParserError('Not found start tag', startTagNode ?? token);
 		}
 
-		const nodes = super.visitElement({ ...startTagNode, parentNode: startTagNode.parentNode ?? null }, childNodes, {
+		const nodes = super.visitElement({ ...startTagNode, parentNode: token.parentNode }, childNodes, {
 			// https://docs.astro.build/en/basics/astro-syntax/#fragments
 			namelessFragment: true,
 			// Astro renders no element for `<Fragment>`, and `<slot>` is replaced with what is passed to it
 			// @see https://docs.astro.build/en/basics/astro-syntax/#fragments
 			// @see https://docs.astro.build/en/basics/astro-components/#slots
 			overwriteProps: {
-				...(/^(?:Fragment|slot)$/.test(startTagNode.nodeName) ? { isFragment: true } : {}),
+				...(isFragmentName(startTagNode.nodeName) ? { isFragment: true } : {}),
 				...options?.overwriteProps,
 			},
 			createEndTagToken: () => {

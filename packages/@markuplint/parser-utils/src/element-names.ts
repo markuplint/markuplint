@@ -19,8 +19,11 @@ const MATHML_ELEMENTS = [
 	'mprescripts mroot mrow ms mspace msqrt mstyle msub msubsup msup mtable mtd mtext mtr munder munderover semantics',
 ];
 
+const MATHML_NAMES: ReadonlySet<string> = new Set(MATHML_ELEMENTS.flatMap(names => names.split(' ')));
+
 const NAMES: ReadonlySet<string> = new Set([
-	...[...HTML_ELEMENTS, ...MATHML_ELEMENTS].flatMap(names => names.split(' ')),
+	...HTML_ELEMENTS.flatMap(names => names.split(' ')),
+	...MATHML_NAMES,
 	...svgElementList.map(name => name.toLowerCase()),
 	// Of SVG 1.1, and a name that a custom element cannot have
 	'color-profile',
@@ -36,4 +39,14 @@ const NAMES: ReadonlySet<string> = new Set([
  */
 export function isElementName(name: string): boolean {
 	return NAMES.has(name.toLowerCase()) || (isPotentialCustomElementName(name.toLowerCase()) && !/[-.]$/.test(name));
+}
+
+/**
+ * Whether a name is that of an element of MathML, `math` included. The case of it counts, as it does in `isSVGElement`.
+ *
+ * @param nodeName - The name as it is written
+ * @returns `true` for the name of an element of MathML
+ */
+export function isMathMLElement(nodeName: string): boolean {
+	return MATHML_NAMES.has(nodeName);
 }

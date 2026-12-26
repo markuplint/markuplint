@@ -2,6 +2,7 @@ import type {
 	AttrNameRoute,
 	AttrValueDecoding,
 	DuplicateAttrPrecedence,
+	ElementType,
 	EndTagType,
 	IntegrationPoints,
 	ExpressionLanguage,
@@ -276,3 +277,16 @@ export type CustomParser = (code: string) => void;
  * plain string values and script/expression values.
  */
 export type ValueType = 'string' | 'script';
+
+/**
+ * The name of an element that is not the one of its tag but a string that the code gives, as in `<component is="p">` of Vue
+ * and `<svelte:element this="p">` of Svelte.
+ */
+export type ValueName = {
+	/** The name that the string gives, in the case of the string */
+	readonly name: string;
+	/** The type of an element of that name */
+	readonly elementType: ElementType;
+	/** Tells the attribute that gives the name, by its own ({@link MLASTHTMLAttr.namesElement}) */
+	readonly attrName?: RegExp;
+};

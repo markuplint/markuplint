@@ -22,7 +22,8 @@ type JsxChild = JsxElement['children'][number];
  *
  * Attributes are deliberately absent: the parser re-tokenizes the start tag from the
  * source text, so no attribute information is read from the Astro AST, but the name of
- * the slot, which an expression has as well.
+ * the slot, which an expression has as well, and what is to be known of an element before
+ * the ones beside it are read.
  */
 export type Node =
 	| (Range & { readonly type: 'frontmatter' })
@@ -36,7 +37,15 @@ export type Node =
 			readonly isMarkup?: true;
 	  })
 	| (Range & { readonly type: 'comment' })
-	| (Range & SlotTarget & { readonly type: 'element'; readonly children: readonly Node[] })
+	| (Range &
+			SlotTarget & {
+				readonly type: 'element';
+				/** The name of the tag, which `<>` does not have */
+				readonly name?: string;
+				/** Whether the element is no part of what the component renders ({@link isBundled}) */
+				readonly isBundled?: true;
+				readonly children: readonly Node[];
+			})
 	| (Range &
 			SlotTarget & {
 				readonly type: 'expression';
@@ -117,6 +126,8 @@ function convert(node: ConvertibleNode): readonly Node[] {
 					type: 'element',
 					start,
 					end,
+					name: getName(node.openingElement.name),
+					...(isBundledElement(node.openingElement) ? { isBundled: true } : {}),
 					...toSlotTarget(getSlotName(node)),
 					children: node.children.flatMap(child => {
 						if (child.type !== 'AstroScript') {
@@ -227,6 +238,45 @@ function collectJsx(value: unknown): (JsxElement | JsxFragment)[] {
 		return [value as JsxElement | JsxFragment];
 	}
 	return Object.entries(value).flatMap(([key, child]) => (key === 'parent' ? [] : collectJsx(child)));
+}
+
+type JsxName = JsxElement['openingElement']['name'];
+
+function getName(name: JsxName): string {
+	switch (name.type) {
+		case 'JSXMemberExpression': {
+			return `${getName(name.object)}.${name.property.name}`;
+		}
+		case 'JSXNamespacedName': {
+			return `${name.namespace.name}:${name.name.name}`;
+		}
+		default: {
+			return name.name;
+		}
+	}
+}
+
+/**
+ * Whether Astro bundles an element with those of other components, so that it is no part of what the component renders
+ * where it is used: a style sheet, and a script that has no other attribute than `src`.
+ *
+ * @see https://docs.astro.build/en/reference/directives-reference/#isinline
+ * @see https://docs.astro.build/en/guides/client-side-scripts/#script-processing
+ * @param name - The name of the tag
+ * @param attrNames - The names of its attributes, with `null` for what is spread
+ * @returns `true` for one that is bundled
+ */
+export function isBundled(name: string, attrNames: readonly (string | null)[]): boolean {
+	return name === 'style'
+		? !attrNames.includes('is:inline')
+		: name === 'script' && attrNames.every(attrName => attrName === 'src');
+}
+
+function isBundledElement({ name, attributes }: JsxElement['openingElement']): boolean {
+	return isBundled(
+		getName(name),
+		attributes.map(attr => (attr.type === 'JSXSpreadAttribute' ? null : getName(attr.name))),
+	);
 }
 
 /** Whether a node is the `JSXFragment` that stands for nodes written side by side, which the source does not have */

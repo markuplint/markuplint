@@ -14,7 +14,7 @@ import type {
 import type { ChildToken, ParseOptions, StatementEvent, Token } from '@markuplint/parser-utils';
 
 import { HtmlParser } from '@markuplint/html-parser';
-import { ParserError, Parser, AttrState, getNamespace } from '@markuplint/parser-utils';
+import { ParserError, Parser, AttrState, getNamespace, parseLiteralExpression } from '@markuplint/parser-utils';
 import { decodeEntities } from '@markuplint/shared';
 
 import { CompiledHtml, getHoleDelimiters } from './compiled-html.js';
@@ -179,11 +179,11 @@ class PugParser extends Parser<ASTNode, State> {
 	}
 
 	parseError(error: any) {
-		if (error instanceof Error && 'msg' in error && 'line' in error && 'column' in error && 'src' in error) {
+		if (error instanceof Error && 'msg' in error && 'line' in error && 'column' in error) {
 			return new ParserError(error.msg as string, {
 				line: error.line as number,
 				col: error.column as number,
-				raw: error.src as string,
+				raw: 'src' in error ? (error.src as string) : this.rawCode,
 			});
 		}
 		return super.parseError(error);
@@ -248,6 +248,11 @@ class PugParser extends Parser<ASTNode, State> {
 			}
 			case 'InterpolatedTag': {
 				const nodeName = `#{${originNode.expr}}`;
+				const name = parseLiteralExpression(originNode.expr)?.value;
+				if (typeof name === 'string' && /^[a-z][^\s/>]*$/i.test(name)) {
+					const props = { elementType: this.detectElementType(name), writtenName: nodeName };
+					return this.#visitTag(originNode, { ...token, depth, parentNode, nodeName: name }, props);
+				}
 				// It may be a heading (`#{'h' + level}`)
 				const props = { elementType: 'authored', partialName: '' } as const;
 				return this.#visitTag(originNode, { ...token, depth, parentNode, nodeName }, props);
@@ -292,7 +297,7 @@ class PugParser extends Parser<ASTNode, State> {
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		originNode: ASTTag | ASTInterpolatedTag | ASTMixin,
 		token: ChildToken & { readonly nodeName: string },
-		props?: Pick<MLASTElement, 'elementType' | 'partialName'>,
+		props?: Pick<MLASTElement, 'elementType' | 'partialName' | 'writtenName'>,
 	) {
 		const attrs = originNode.attrs.map(attr => {
 			// eslint-disable-next-line prefer-const
@@ -609,7 +614,7 @@ class PugParser extends Parser<ASTNode, State> {
 		childNodes: readonly ASTNode[],
 		options: {
 			readonly overwriteProps: Pick<MLASTElement, 'attributes'> &
-				Partial<Pick<MLASTElement, 'elementType' | 'partialName'>>;
+				Partial<Pick<MLASTElement, 'elementType' | 'partialName' | 'writtenName'>>;
 		},
 	) {
 		const elementType = options.overwriteProps.elementType ?? this.detectElementType(token.nodeName);
