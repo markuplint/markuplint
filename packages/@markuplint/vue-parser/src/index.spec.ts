@@ -714,6 +714,10 @@ h3 {
 	});
 });
 
+test('a document that ends in the name of a tag has a syntax error where the tag starts', () => {
+	expect(() => parse('<template>\n\t<div')).toThrow(expect.objectContaining({ line: 2, col: 2, raw: '<div' }));
+});
+
 describe('a leading BOM', () => {
 	// The BOM is before the `<template>` block, so the tokenizer does not take it for content
 	test('does not move the positions beyond counting the BOM as one character', () => {
