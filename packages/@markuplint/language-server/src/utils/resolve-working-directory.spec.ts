@@ -131,6 +131,26 @@ describe('resolveWorkingDirectory', () => {
 		});
 	});
 
+	describe('the deprecated "!cwd"', () => {
+		it.each<{ readonly entry: WorkingDirectoryEntry; readonly directory: string }>([
+			{
+				entry: { directory: './packages/ui', '!cwd': true },
+				directory: path.resolve('/workspace/monorepo', './packages/ui'),
+			},
+			{
+				entry: { directory: './packages/ui', '!cwd': false },
+				directory: path.resolve('/workspace/monorepo', './packages/ui'),
+			},
+			{ entry: { pattern: './packages/*/', '!cwd': true }, directory: '/workspace/monorepo/packages/ui' },
+			{ entry: { pattern: './packages/*/', '!cwd': false }, directory: '/workspace/monorepo/packages/ui' },
+		])('has no effect on the entry $entry', ({ entry, directory }) => {
+			const result = resolveWorkingDirectory('/workspace/monorepo/packages/ui/src/index.html', workspaceFolders, [
+				entry,
+			]);
+			expect(result).toEqual({ directory });
+		});
+	});
+
 	describe('mode: "location"', () => {
 		it('returns workspace folder when no config file is found', () => {
 			existsSyncMock.mockReturnValue(false);

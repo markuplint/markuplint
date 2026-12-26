@@ -10,7 +10,7 @@ test('[__ruleName__-001] It is test', async () => {
 	expect(violations.length).toBe(1);
 	// expect(violations).toStrictEqual([
 	// 	{
-	// 		severity: 'error',
+	// 		severity: '__severity__',
 	// 		line: 1,
 	// 		col: 1,
 	// 		raw: '',

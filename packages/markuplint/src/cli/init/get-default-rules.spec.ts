@@ -463,3 +463,23 @@ test('default-rules', () => {
 		},
 	});
 });
+
+test('only the rules whose severity is an error are on by default', () => {
+	const createRule = (defaultSeverity?: 'error' | 'warning' | 'info') => ({
+		meta: { category: 'style' } as const,
+		defaultSeverity,
+		verify() {},
+	});
+	const defaultRules = getDefaultRules({
+		unset: createRule(),
+		error: createRule('error'),
+		warning: createRule('warning'),
+		info: createRule('info'),
+	});
+	expect(defaultRules).toStrictEqual({
+		unset: { category: 'style', defaultValue: true },
+		error: { category: 'style', defaultValue: true },
+		warning: { category: 'style', defaultValue: false },
+		info: { category: 'style', defaultValue: false },
+	});
+});

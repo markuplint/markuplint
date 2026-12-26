@@ -5,3 +5,6 @@ src/**/*
 .eslintrc
 .gitignore
 tsconfig*
+scripts/**
+test/**
+CLAUDE.md

@@ -4,6 +4,7 @@ import meta from './meta.js';
 
 export default createRule<boolean, null>({
 	meta: meta,
+	defaultSeverity: '__severity__',
 	defaultValue: true,
 	defaultOptions: null,
 	async verify({ document, report, t }) {

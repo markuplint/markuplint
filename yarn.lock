@@ -2311,6 +2311,7 @@ __metadata:
   dependencies:
     "@markuplint/cli-utils": "npm:5.3.0"
     "@markuplint/ml-core": "npm:5.11.0"
+    "@markuplint/test-tools": "npm:5.11.0"
     "@types/fs-extra": "npm:11.0.4"
     fs-extra: "npm:11.4.1"
     glob: "npm:^15.0.9"

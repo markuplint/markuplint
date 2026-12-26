@@ -126,20 +126,23 @@ export type SpecConfig = {
  */
 export type SeverityOptions = {
 	/**
-	 * Severity for non-fatal parser conformance errors surfaced via the
-	 * built-in `parse-error` channel.
+	 * Severity for the errors of a parser surfaced via the built-in
+	 * `parse-error` channel: the fatal ones, and the non-fatal conformance
+	 * errors, which have a code.
 	 *
 	 * Accepts either of:
 	 *
 	 * - A single severity (`'error' | 'warning' | 'info' | 'off' | boolean`)
-	 *   applied uniformly to **every** parser error code.
+	 *   applied uniformly to fatal errors and **every** parser error code.
 	 * - A {@link Partial} record keyed by {@link MLASTParseErrorCode}; codes
-	 *   not present in the record fall through to `'off'`.
+	 *   not present in the record fall through to `'off'`, and fatal errors
+	 *   stay `'error'`.
 	 *
-	 * **Default**: all codes off. The channel emits nothing until the user
-	 * either flips this option to a single severity or opts specific codes in
-	 * via the record form. This preserves backwards compatibility for users
-	 * upgrading from versions where the channel did not exist.
+	 * **Default**: fatal errors are `'error'`, all codes are off. The channel
+	 * emits no non-fatal error until the user either flips this option to a
+	 * single severity or opts specific codes in via the record form. This
+	 * preserves backwards compatibility for users upgrading from versions
+	 * where the channel did not exist.
 	 *
 	 * @example single severity (legacy form)
 	 * ```jsonc

@@ -92,3 +92,28 @@ test('the behavior test of a new rule carries the first ID of the rule', async (
 		vi.mocked(searchCoreRepository).mockReset();
 	}
 });
+
+test.each(['error', 'warning', 'info'])(
+	'the severity %s is the default of the new rule, in the code and in the schema',
+	async severity => {
+		const ruleName = `__severity-${severity}`;
+		vi.mocked(searchCoreRepository).mockResolvedValue(sandboxRoot);
+		try {
+			await createRuleToCore({
+				pluginName: '',
+				ruleName,
+				lang: 'TYPESCRIPT',
+				needTest: true,
+				core: { description: 'Desc', category: 'cat', severity },
+			});
+			const ruleDir = path.resolve(sandboxRoot, 'packages', '@markuplint', 'rules', 'src', ruleName);
+			const index = await readFile(path.resolve(ruleDir, 'index.ts'), { encoding: 'utf8' });
+			// The output is formatted by Prettier, which picks the quote
+			expect(index).toMatch(new RegExp(`defaultSeverity: ["']${severity}["'],`));
+			const schema = await readFile(path.resolve(ruleDir, 'schema.json'), { encoding: 'utf8' });
+			expect(schema).toContain(`"default": "${severity}"`);
+		} finally {
+			vi.mocked(searchCoreRepository).mockReset();
+		}
+	},
+);

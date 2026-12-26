@@ -9,6 +9,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
 import { ConfigProvider, resolveFiles } from '@markuplint/file-resolver';
+import { isSeverity } from '@markuplint/ml-config';
 import { ViolationCollector } from '@markuplint/ml-core';
 
 import { MLEngine } from '../api/index.js';
@@ -35,13 +36,13 @@ import { output, outputSummary } from './output.js';
  * accept, shared so adding another such flag doesn't mean copy-pasting this
  * check again.
  *
- * @returns the validated value, or `undefined` if unset or not one of
- * `"error"`, `"warning"`, `"off"`.
+ * @returns the validated value, or `undefined` if unset or neither a
+ * `Severity` nor `"off"`.
  */
 function parseSeverityFlag(value: string | undefined): Severity | 'off' | undefined {
 	const normalized = value?.toLowerCase();
-	if (normalized != null && ['error', 'warning', 'off'].includes(normalized)) {
-		return normalized as Severity | 'off';
+	if (normalized != null && (normalized === 'off' || isSeverity(normalized))) {
+		return normalized;
 	}
 	return undefined;
 }
