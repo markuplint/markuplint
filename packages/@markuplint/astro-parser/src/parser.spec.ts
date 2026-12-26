@@ -332,6 +332,60 @@ test('namespace of a component named like svg or math', () => {
 	expect(doc.nodeList[2].namespace).toBe('http://www.w3.org/1999/xhtml');
 });
 
+test.each([
+	['single root <g>', '<g foo="1" fill="nope"></g>', [['g', 'svg']]],
+	[
+		'frontmatter and bundled style/script ignored',
+		'---\nconst x = 1;\n---\n<g><path d="M0 0" /></g>\n<style>g { fill: red; }</style>\n<script>console.log(1);</script>',
+		[
+			['g', 'svg'],
+			['path', 'svg'],
+			['style', 'xhtml'],
+			['script', 'xhtml'],
+		],
+	],
+	[
+		'Fragment wrapper with SVG-only children',
+		'<Fragment><g /><circle cx="1" cy="1" r="1" /></Fragment>',
+		[
+			['Fragment', 'svg'],
+			['g', 'svg'],
+			['circle', 'svg'],
+		],
+	],
+	[
+		'foreignObject switches back to HTML',
+		'<g><foreignObject><div></div></foreignObject></g>',
+		[
+			['g', 'svg'],
+			['foreignObject', 'svg'],
+			['div', 'xhtml'],
+		],
+	],
+	[
+		'mixed SVG and HTML roots stay HTML',
+		'<g /><div />',
+		[
+			['g', 'xhtml'],
+			['div', 'xhtml'],
+		],
+	],
+	['shared element <a> stays HTML', '<a href="/"></a>', [['a', 'xhtml']]],
+	[
+		'inline style is not ignored and keeps HTML',
+		'<g /><style is:inline>g {}</style>',
+		[
+			['g', 'xhtml'],
+			['style', 'xhtml'],
+		],
+	],
+])('root namespace: %s', (_, code, expected) => {
+	const tags = parse(code)
+		.nodeList.filter(node => node.type === 'starttag')
+		.map(node => [node.nodeName, node.namespace.split('/').at(-1)]);
+	expect(tags).toStrictEqual(expected);
+});
+
 test('frontmatter', () => {
 	const ast = parse(`---
 // Example: <SomeComponent greeting="(Optional) Hello" name="Required Name" />

@@ -203,4 +203,59 @@ describe('the parser', () => {
 		};
 		expect(() => parser.parse('', { authoredElementName })).toThrow(expect.objectContaining({ message: 'b' }));
 	});
+
+	test('resolves SVG-only root elements and follows foreignObject-only integration points', () => {
+		const startTag = (
+			start: number,
+			end: number,
+			parent: number,
+			depth: number,
+			nameStart: number,
+			nameEnd: number,
+			isFragment = 0,
+			namespace = 0,
+		) => [0, start, end, parent, depth, nameStart, nameEnd, 0, namespace, isFragment, 0, 0, 0];
+
+		const run = (source: string, text: string, rows: readonly (readonly number[])[]) =>
+			parserOf(() => ({ numbers: new Uint32Array([0, ...rows.flat()]), text }))
+				.parse(source)
+				.nodeList.filter(node => node.type === 'starttag')
+				.map(node => [node.nodeName, node.namespace.split('/').at(-1)]);
+
+		// <><g><foreignObject><div /></foreignObject><desc><p /></desc></g></>
+		expect(
+			run('<><g><foreignObject><div /></foreignObject><desc><p /></desc></g></>', 'gforeignObjectdivdescp', [
+				startTag(0, 2, 0, 0, 0, 0, 1),
+				startTag(2, 5, 1, 1, 0, 1),
+				startTag(5, 20, 2, 2, 1, 14),
+				startTag(20, 27, 3, 3, 14, 17),
+				startTag(43, 49, 2, 2, 17, 21),
+				startTag(49, 54, 5, 3, 21, 22),
+			]),
+		).toStrictEqual([
+			['#jsx-fragment', 'svg'],
+			['g', 'svg'],
+			['foreignObject', 'svg'],
+			['div', 'xhtml'],
+			['desc', 'svg'],
+			['p', 'svg'],
+		]);
+
+		// <g /><div /> stays HTML
+		expect(run('<g /><div />', 'gdiv', [startTag(0, 5, 0, 0, 0, 1), startTag(5, 12, 0, 0, 1, 4)])).toStrictEqual([
+			['g', 'xhtml'],
+			['div', 'xhtml'],
+		]);
+
+		// <a /> stays HTML
+		expect(run('<a />', 'a', [startTag(0, 5, 0, 0, 0, 1)])).toStrictEqual([['a', 'xhtml']]);
+
+		// <svg><b /></svg> with separate root <b> prop stays HTML on root <b> and SVG on <svg>
+		expect(
+			run('<svg /><b />', 'svgb', [startTag(0, 7, 0, 0, 0, 3, 0, 1), startTag(7, 12, 0, 0, 3, 4)]),
+		).toStrictEqual([
+			['svg', 'svg'],
+			['b', 'xhtml'],
+		]);
+	});
 });

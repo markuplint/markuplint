@@ -853,6 +853,88 @@ https://svelte.dev/e/expected_token
 		expect(doc.nodeList[2].namespace).toBe('http://www.w3.org/1999/xhtml');
 	});
 
+	test.each([
+		['single root <g>', '<g foo="1" fill="nope"></g>', [['g', 'svg']]],
+		[
+			'multiple SVG-only roots',
+			'<g><path d="M0 0" /></g><circle cx="1" cy="1" r="1" />',
+			[
+				['g', 'svg'],
+				['path', 'svg'],
+				['circle', 'svg'],
+			],
+		],
+		[
+			'foreignObject switches back to HTML',
+			'<g><foreignObject><div></div></foreignObject></g>',
+			[
+				['g', 'svg'],
+				['foreignObject', 'svg'],
+				['div', 'xhtml'],
+			],
+		],
+		[
+			'ignores top-level script, style, and svelte:head',
+			'<script>let x = 1;</script><svelte:head><meta name="description" content="d" /></svelte:head><g foo="1"></g><style>g {}</style>',
+			[
+				['meta', 'xhtml'],
+				['g', 'svg'],
+			],
+		],
+		[
+			'control flow blocks with SVG-only roots',
+			'{#if show}<g />{:else}<path />{/if}',
+			[
+				['g', 'svg'],
+				['path', 'svg'],
+			],
+		],
+		[
+			'mixed SVG and HTML roots stay HTML',
+			'<g /><div />',
+			[
+				['g', 'xhtml'],
+				['div', 'xhtml'],
+			],
+		],
+		['shared element <a> stays HTML', '<a href="/"></a>', [['a', 'xhtml']]],
+		[
+			'SVG-only root with shared <title> stays HTML',
+			'<g /><title></title>',
+			[
+				['g', 'xhtml'],
+				['title', 'xhtml'],
+			],
+		],
+		[
+			'svelte:options namespace="svg"',
+			'<svelte:options namespace="svg" /><a href="/"></a><g><foreignObject><div></div></foreignObject></g>',
+			[
+				['a', 'svg'],
+				['g', 'svg'],
+				['foreignObject', 'svg'],
+				['div', 'xhtml'],
+			],
+		],
+		['svelte:options namespace={"svg"}', '<svelte:options namespace={"svg"} /><title></title>', [['title', 'svg']]],
+		[
+			'svelte:options namespace="svg" with SCSS style block',
+			'<svelte:options namespace="svg" /><g /><style lang="scss">$c: red;</style>',
+			[['g', 'svg']],
+		],
+		[
+			'svelte:options namespace="html" overrides SVG-only inference',
+			'<svelte:options namespace="html" /><g />',
+			[['g', 'xhtml']],
+		],
+		['svelte:options namespace="mathml"', '<svelte:options namespace="mathml" /><mi>x</mi>', [['mi', 'MathML']]],
+	])('root namespace: %s', (_, code, expected) => {
+		const tags = parse(code)
+			.nodeList.filter(node => node.type === 'starttag')
+			.map(node => [node.nodeName, node.namespace.split('/').at(-1)]);
+		expect(tags).toStrictEqual(expected);
+	});
+
 	test('CRLF', () => {
 		const r = parse(
 			`<div

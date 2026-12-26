@@ -2,7 +2,13 @@ import type { Node } from './to-nodes.js';
 import type { MLASTElement, MLASTNodeTreeItem, MLASTParentNode } from '@markuplint/ml-ast';
 import type { ChildToken, Token } from '@markuplint/parser-utils';
 
-import { AttrState, Parser, ParserError, isPotentialCustomElementName } from '@markuplint/parser-utils';
+import {
+	AttrState,
+	Parser,
+	ParserError,
+	applyRootNamespace,
+	isPotentialCustomElementName,
+} from '@markuplint/parser-utils';
 
 import { astroParse } from './astro-parser.js';
 import { detectBlockBehavior } from './detect-block-behavior.js';
@@ -205,9 +211,13 @@ class AstroParser extends Parser<Node> {
 	}
 
 	afterFlattenNodes(nodeList: readonly MLASTNodeTreeItem[]) {
-		return super.afterFlattenNodes(nodeList, {
+		const result = super.afterFlattenNodes(nodeList, {
 			exposeInvalidNode: false,
 		});
+		applyRootNamespace(result, {
+			isIgnoredRootElement: isBundled,
+		});
+		return result;
 	}
 
 	/**
@@ -494,6 +504,20 @@ function getSlotTarget(
 			? parentNode.slotTarget !== undefined
 			: parentNode?.elementType === 'authored' && !parentNode.isFragment;
 	return isInComponent && slotTarget !== undefined ? { slotTarget } : {};
+}
+
+/**
+ * Whether Astro bundles an element with those of other components, so that it is no part of what the component renders
+ * where it is used: a style sheet, and a script that has no other attribute than `src`.
+ *
+ * @see https://docs.astro.build/en/reference/directives-reference/#isinline
+ * @see https://docs.astro.build/en/guides/client-side-scripts/#script-processing
+ */
+export function isBundled({ nodeName, attributes }: MLASTElement): boolean {
+	const names = attributes.map(attr => (attr.type === 'attr' ? attr.nodeName : null));
+	return nodeName === 'style'
+		? !names.includes('is:inline')
+		: nodeName === 'script' && names.every(name => name === 'src');
 }
 
 export const parser = new AstroParser();

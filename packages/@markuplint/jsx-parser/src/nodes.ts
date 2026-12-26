@@ -22,7 +22,7 @@ import type { JsxNodes } from '@markuplint/js-native';
 import type { Token } from '@markuplint/parser-utils';
 
 import { NativeCodeError } from '@markuplint/js-native';
-import { ParserError, PositionFinder } from '@markuplint/parser-utils';
+import { ParserError, PositionFinder, applyRootNamespace } from '@markuplint/parser-utils';
 
 /**
  * How many levels of nodes a source can have. An element with a text in it has two.
@@ -313,6 +313,7 @@ export function toNodeList(
 			}
 		}
 	}
+	applyRootNamespace(nodeList, { integrationPoints: 'foreign-object' });
 	return nodeList;
 }
 

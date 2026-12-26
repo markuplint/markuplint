@@ -386,6 +386,77 @@ describe('parser', () => {
 		expect(doc.nodeList[2].namespace).toBe('http://www.w3.org/1999/xhtml');
 	});
 
+	test.each([
+		['single root <g>', '<template><g foo="1" fill="nope"></g></template>', [['g', 'svg']]],
+		[
+			'script and style outside template ignored',
+			'<script setup>const x = 1;</script><template><g><path d="M0 0" /></g></template><style scoped>g {}</style>',
+			[
+				['g', 'svg'],
+				['path', 'svg'],
+			],
+		],
+		[
+			'camelCase SVG-only root preserved',
+			'<template><clipPath id="c"><rect /></clipPath></template>',
+			[
+				['clipPath', 'svg'],
+				['rect', 'svg'],
+			],
+		],
+		[
+			'foreignObject switches back to HTML',
+			'<template><g><foreignObject><div></div></foreignObject></g></template>',
+			[
+				['g', 'svg'],
+				['foreignObject', 'svg'],
+				['div', 'xhtml'],
+			],
+		],
+		[
+			'rendered-away <template v-if> looks through to SVG roots',
+			'<template><template v-if="ok"><g /></template><template v-else><path /></template></template>',
+			[
+				['template', 'svg'],
+				['g', 'svg'],
+				['template', 'svg'],
+				['path', 'svg'],
+			],
+		],
+		[
+			'rendered-away <template v-if> with mixed roots stays HTML',
+			'<template><template v-if="ok"><g /></template><template v-else><div /></template></template>',
+			[
+				['template', 'xhtml'],
+				['g', 'xhtml'],
+				['template', 'xhtml'],
+				['div', 'xhtml'],
+			],
+		],
+		[
+			'plain <template> without directive stays HTML',
+			'<template><template><g /></template></template>',
+			[
+				['template', 'xhtml'],
+				['g', 'xhtml'],
+			],
+		],
+		[
+			'mixed SVG and HTML roots stay HTML',
+			'<template><g /><div /></template>',
+			[
+				['g', 'xhtml'],
+				['div', 'xhtml'],
+			],
+		],
+		['shared element <a> stays HTML', '<template><a href="/"></a></template>', [['a', 'xhtml']]],
+	])('root namespace: %s', (_, code, expected) => {
+		const tags = parse(code)
+			.nodeList.filter(node => node.type === 'starttag')
+			.map(node => [node.nodeName, node.namespace.split('/').at(-1)]);
+		expect(tags).toStrictEqual(expected);
+	});
+
 	test('elementType', () => {
 		expect(parse('<template><div/></template>').nodeList[0].elementType).toBe('html');
 		expect(parse('<template><Div/></template>').nodeList[0].elementType).toBe('authored');

@@ -1,13 +1,14 @@
-import type { SvelteNode } from './svelte-parser/index.js';
+import type { SvelteNamespaceOption, SvelteNode } from './svelte-parser/index.js';
 import type {
 	MLASTNodeTreeItem,
 	MLASTParentNode,
 	MLASTPreprocessorSpecificBlock,
 	MLASTBlockBehavior,
+	NamespaceURI,
 } from '@markuplint/ml-ast';
 import type { ChildToken, ParseOptions, Token } from '@markuplint/parser-utils';
 
-import { ParserError, Parser, AttrState, isBracedExpression } from '@markuplint/parser-utils';
+import { ParserError, Parser, AttrState, applyRootNamespace, isBracedExpression } from '@markuplint/parser-utils';
 
 import { readBlockTags } from './block-tags.js';
 import { svelteParseComponent } from './svelte-parser/index.js';
@@ -17,6 +18,23 @@ import { svelteParseComponent } from './svelte-parser/index.js';
  * Svelte allows. A shorthand (`{attach}`) is not one: the keyword is followed by a space.
  */
 const ATTACHMENT = /^(\s*\{\s*)@attach(?=\s)/;
+
+const SVELTE_OPTION_NAMESPACES: Readonly<Record<SvelteNamespaceOption, NamespaceURI>> = {
+	html: 'http://www.w3.org/1999/xhtml',
+	svg: 'http://www.w3.org/2000/svg',
+	mathml: 'http://www.w3.org/1998/Math/MathML',
+};
+
+/**
+ * Svelte special elements whose children are outside the component's root namespace
+ * (for example, `<svelte:head>` always renders into the HTML `<head>`).
+ */
+const SVELTE_NON_ROOT_BLOCKS: ReadonlySet<string> = new Set([
+	'#ps:SvelteHead',
+	'#ps:SvelteWindow',
+	'#ps:SvelteDocument',
+	'#ps:SvelteBody',
+]);
 
 /**
  * Replaces the keyword of an attachment with spaces of the same length.
@@ -66,13 +84,30 @@ export class SvelteParser extends Parser<SvelteNode> {
 	 */
 	#topLevelStyleStarts: ReadonlySet<number> = new Set();
 
+	/**
+	 * The namespace declared by `<svelte:options namespace="..." />` in the current component,
+	 * reset on every `tokenize`.
+	 */
+	#namespaceOption: NamespaceURI | null = null;
+
 	tokenize() {
-		const { nodes, topLevelStyleStarts } = svelteParseComponent(this.rawCode);
+		this.#namespaceOption = null;
+		const { nodes, topLevelStyleStarts, namespace } = svelteParseComponent(this.rawCode);
 		this.#topLevelStyleStarts = topLevelStyleStarts;
+		this.#namespaceOption = namespace ? SVELTE_OPTION_NAMESPACES[namespace] : null;
 		return {
 			ast: nodes,
 			isFragment: true,
 		};
+	}
+
+	afterFlattenNodes(nodeList: readonly MLASTNodeTreeItem[]) {
+		const result = super.afterFlattenNodes(nodeList);
+		applyRootNamespace(result, {
+			namespace: this.#namespaceOption,
+			isIgnoredBlock: block => SVELTE_NON_ROOT_BLOCKS.has(block.nodeName),
+		});
+		return result;
 	}
 
 	parse(raw: string, options?: ParseOptions) {

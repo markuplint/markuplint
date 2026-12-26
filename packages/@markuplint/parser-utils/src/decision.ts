@@ -6,6 +6,25 @@ export function isSVGElement(nodeName: string) {
 	return svgElementList.includes(nodeName);
 }
 
+/**
+ * Element names defined in both HTML and SVG. Their presence at the root of a
+ * component does not determine which namespace the component renders in.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#foreign-elements
+ * @see https://svgwg.org/svg2-draft/eltindex.html
+ */
+const SHARED_SVG_HTML_ELEMENTS: ReadonlySet<string> = new Set(['a', 'script', 'style', 'title']);
+
+/**
+ * Whether `nodeName` is an SVG element that has no HTML element of the same name.
+ *
+ * @param nodeName - The tag name as written (case-sensitive, matching {@link isSVGElement})
+ * @returns `true` if the element is SVG-only (excluding `a`, `script`, `style`, and `title`)
+ */
+export function isSVGOnlyElement(nodeName: string): boolean {
+	return isSVGElement(nodeName) && !SHARED_SVG_HTML_ELEMENTS.has(nodeName);
+}
+
 const isCEN = isCustomElementName();
 export function isPotentialCustomElementName(tagName: string) {
 	return isCEN(tagName);

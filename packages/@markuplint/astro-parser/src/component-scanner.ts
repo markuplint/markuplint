@@ -3,7 +3,7 @@ import type { MLASTChildNode, MLASTDocument, MLASTElement, NamespaceURI } from '
 import type { NamespaceSubject, TemplateLanguage, TemplateNode } from '@markuplint/parser-utils';
 import { getEncoding, getNamespaceBelow, hasNamedRoot, readTemplate } from '@markuplint/parser-utils';
 
-import { parser } from './parser.js';
+import { isBundled, parser } from './parser.js';
 
 /**
  * Result of scanning a single component file for its root element information.
@@ -119,20 +119,6 @@ function findRoot(doc: MLASTDocument): MLASTElement | undefined {
 	return doc.nodeList.find(
 		(n): n is MLASTElement => n.type === 'starttag' && n.depth === 0 && !n.isFragment && !isBundled(n),
 	);
-}
-
-/**
- * Whether Astro bundles an element with those of other components, so that it is no part of what the component renders
- * where it is used: a style sheet, and a script that has no other attribute than `src`.
- *
- * @see https://docs.astro.build/en/reference/directives-reference/#isinline
- * @see https://docs.astro.build/en/guides/client-side-scripts/#script-processing
- */
-function isBundled({ nodeName, attributes }: MLASTElement): boolean {
-	const names = attributes.map(attr => (attr.type === 'attr' ? attr.nodeName : null));
-	return nodeName === 'style'
-		? !names.includes('is:inline')
-		: nodeName === 'script' && names.every(name => name === 'src');
 }
 
 function isElement(n: MLASTChildNode): n is MLASTElement {

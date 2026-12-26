@@ -1,6 +1,15 @@
-import type { IntegrationPoints, MLASTParentNode, NamespaceURI } from '@markuplint/ml-ast';
+import type {
+	IntegrationPoints,
+	MLASTElement,
+	MLASTNodeTreeItem,
+	MLASTParentNode,
+	MLASTPreprocessorSpecificBlock,
+	NamespaceURI,
+} from '@markuplint/ml-ast';
 
 import { asciiLowerCase, decodeAttrValue } from '@markuplint/shared';
+
+import { isSVGOnlyElement } from './decision.js';
 
 /**
  * Determines the namespace URI for a node based on its tag name and parent node context.
@@ -258,4 +267,172 @@ function getParentNamespace(parentNode: MLASTParentNode | null): NamespaceURI {
 					: 'http://www.w3.org/1999/xhtml';
 	}
 	return getParentNamespace(parentNode.parentNode ?? null);
+}
+
+/**
+ * Options controlling how {@link applyRootNamespace} determines and applies the
+ * namespace URI of a component document's root elements and their descendants.
+ */
+export interface RootNamespaceOptions {
+	/**
+	 * Explicit root namespace (for example, from Svelte's `<svelte:options namespace="..." />`).
+	 * When set, root-element inference is skipped.
+	 */
+	readonly namespace?: NamespaceURI | null;
+	/** Which integration points the language follows (see {@link getChildNamespace}). */
+	readonly integrationPoints?: IntegrationPoints;
+	/**
+	 * Returns whether a root-level element is excluded from the rendered root tree
+	 * (for example, Astro's bundled `<style>` and `<script>` blocks).
+	 */
+	readonly isIgnoredRootElement?: (node: MLASTElement) => boolean;
+	/**
+	 * Returns whether a preprocessor block (and everything inside it) is outside the
+	 * rendered root tree (for example, Svelte's `<svelte:head>`).
+	 */
+	readonly isIgnoredBlock?: (node: MLASTPreprocessorSpecificBlock) => boolean;
+	/**
+	 * Returns whether an element is a transparent wrapper whose children act as root
+	 * elements (defaults to `node.isFragment`; Vue also includes `renderedAway` `<template>`).
+	 */
+	readonly isTransparentElement?: (node: MLASTElement) => boolean;
+}
+
+const HTML_NAMESPACE: NamespaceURI = 'http://www.w3.org/1999/xhtml';
+const SVG_NAMESPACE: NamespaceURI = 'http://www.w3.org/2000/svg';
+
+/**
+ * Resolves the root namespace of a component's flattened node list and updates element
+ * namespaces in place when the root is not HTML.
+ *
+ * A component file has no enclosing element in its own source, so {@link getNamespace}
+ * starts every root element in HTML. When an explicit namespace is not given and every
+ * rendered root element is SVG-only ({@link isSVGOnlyElement}), the component is treated
+ * as rendering in SVG so attributes on elements such as `<g>` and `<path>` are checked
+ * as inside `<svg>`, and descendants follow {@link getChildNamespace} from that root.
+ *
+ * @param nodeList - The flattened AST node list of a component document (updated in place)
+ * @param options - Language-specific rules for explicit namespaces, transparent wrappers, and ignored nodes
+ * @returns The resolved root namespace URI
+ */
+export function applyRootNamespace(
+	nodeList: readonly MLASTNodeTreeItem[],
+	options: RootNamespaceOptions = {},
+): NamespaceURI {
+	const integrationPoints = options.integrationPoints ?? 'html';
+	const isTransparentElement = options.isTransparentElement ?? ((node: MLASTElement) => node.isFragment);
+
+	const byUuid = new Map<string, MLASTNodeTreeItem>();
+	for (const node of nodeList) {
+		byUuid.set(node.uuid, node);
+	}
+
+	const isUnderIgnoredNode = (node: MLASTNodeTreeItem): boolean => {
+		let current: MLASTNodeTreeItem | undefined = node;
+		while (current) {
+			if (current.type === 'psblock' && options.isIgnoredBlock?.(current)) {
+				return true;
+			}
+			current =
+				'parentNodeUuid' in current && current.parentNodeUuid ? byUuid.get(current.parentNodeUuid) : undefined;
+		}
+		return false;
+	};
+
+	const findEnclosingElement = (node: MLASTNodeTreeItem): MLASTElement | null => {
+		let uuid = 'parentNodeUuid' in node ? node.parentNodeUuid : null;
+		while (uuid) {
+			const parent = byUuid.get(uuid);
+			if (!parent) {
+				return null;
+			}
+			if (parent.type === 'starttag') {
+				return parent;
+			}
+			uuid = 'parentNodeUuid' in parent ? parent.parentNodeUuid : null;
+		}
+		return null;
+	};
+
+	const isAtRootLevel = (el: MLASTElement): boolean => {
+		let holder = findEnclosingElement(el);
+		while (holder) {
+			if (!isTransparentElement(holder)) {
+				return false;
+			}
+			holder = findEnclosingElement(holder);
+		}
+		return true;
+	};
+
+	let targetNamespace: NamespaceURI;
+	if (options.namespace) {
+		targetNamespace = options.namespace;
+	} else {
+		let hasRootElement = false;
+		let allSvgOnly = true;
+		for (const node of nodeList) {
+			if (node.type !== 'starttag' || isUnderIgnoredNode(node) || !isAtRootLevel(node)) {
+				continue;
+			}
+			if (isTransparentElement(node) || options.isIgnoredRootElement?.(node)) {
+				continue;
+			}
+			hasRootElement = true;
+			if (node.elementType === 'authored' || !isSVGOnlyElement(node.nodeName)) {
+				allSvgOnly = false;
+				break;
+			}
+		}
+		targetNamespace = hasRootElement && allSvgOnly ? SVG_NAMESPACE : HTML_NAMESPACE;
+	}
+
+	if (targetNamespace === HTML_NAMESPACE) {
+		return HTML_NAMESPACE;
+	}
+
+	const isInsideIgnoredRootElement = (el: MLASTElement): boolean => {
+		if (!options.isIgnoredRootElement) {
+			return false;
+		}
+		let current: MLASTElement | null = el;
+		while (current) {
+			if (isAtRootLevel(current) && !isTransparentElement(current) && options.isIgnoredRootElement(current)) {
+				return true;
+			}
+			current = findEnclosingElement(current);
+		}
+		return false;
+	};
+
+	const resolved = new Map<string, NamespaceURI>();
+	const resolveElement = (el: MLASTElement): NamespaceURI => {
+		const cached = resolved.get(el.uuid);
+		if (cached) {
+			return cached;
+		}
+		const holder = findEnclosingElement(el);
+		const namespace = holder
+			? getChildNamespace(
+					el.elementType === 'authored' ? null : el.nodeName,
+					resolveElement(holder),
+					holder.elementType === 'authored' ? null : holder.nodeName,
+					getEncoding(holder),
+					integrationPoints,
+				)
+			: el.elementType === 'authored' || isTransparentElement(el)
+				? targetNamespace
+				: getChildNamespace(el.nodeName, targetNamespace, null, null, integrationPoints);
+		resolved.set(el.uuid, namespace);
+		return namespace;
+	};
+
+	for (const node of nodeList) {
+		if (node.type !== 'starttag' || isUnderIgnoredNode(node) || isInsideIgnoredRootElement(node)) {
+			continue;
+		}
+		Object.assign(node, { namespace: resolveElement(node) });
+	}
+
+	return targetNamespace;
 }

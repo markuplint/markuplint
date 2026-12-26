@@ -7,7 +7,7 @@ import type {
 	MLASTParseError,
 } from '@markuplint/ml-ast';
 
-import { Parser, isPotentialCustomElementName, isSVGElement } from '@markuplint/parser-utils';
+import { Parser, applyRootNamespace, isPotentialCustomElementName, isSVGElement } from '@markuplint/parser-utils';
 import { decodeEntities } from '@markuplint/shared';
 import { isHTMLTag, isMathMLTag, isSVGTag, isVoidTag } from '@vue/shared';
 
@@ -440,11 +440,15 @@ class VueParser extends Parser<ASTNode, State> {
 	afterFlattenNodes(nodeList: readonly MLASTNodeTreeItem[]) {
 		// All base post-processing is disabled because Vue's template parser
 		// handles whitespace and node validity differently from raw HTML parsing.
-		return super.afterFlattenNodes(nodeList, {
+		const result = super.afterFlattenNodes(nodeList, {
 			exposeInvalidNode: false,
 			exposeWhiteSpace: false,
 			concatText: false,
 		});
+		applyRootNamespace(result, {
+			isTransparentElement: node => node.isFragment || node.renderedAway === true,
+		});
+		return result;
 	}
 
 	/**

@@ -1,8 +1,8 @@
 import { describe, test, expect } from 'vitest';
 
-import type { MLASTElement, MLASTPreprocessorSpecificBlock } from '@markuplint/ml-ast';
+import type { MLASTElement, MLASTNodeTreeItem, MLASTPreprocessorSpecificBlock } from '@markuplint/ml-ast';
 
-import { getChildNamespace, getNamespace, getNamespaceBelow } from './get-namespace.js';
+import { applyRootNamespace, getChildNamespace, getNamespace, getNamespaceBelow } from './get-namespace.js';
 
 const HTML = 'http://www.w3.org/1999/xhtml';
 const SVG = 'http://www.w3.org/2000/svg';
@@ -203,5 +203,98 @@ describe('a language that follows `foreignObject` only', () => {
 		expect(getNamespaceBelow('desc', ['div'], 'foreign-object')).toBeNull();
 		expect(getNamespaceBelow('mi', ['span'], 'foreign-object')).toBeNull();
 		expect(getNamespaceBelow('svg', ['desc', 'span'], 'foreign-object')).toBe(SVG);
+	});
+});
+
+describe('applyRootNamespace', () => {
+	const el = (
+		uuid: string,
+		nodeName: string,
+		parentNodeUuid: string | null = null,
+		opts: Partial<MLASTElement> = {},
+	): MLASTElement =>
+		({
+			uuid,
+			type: 'starttag',
+			nodeName,
+			elementType: 'html',
+			namespace: HTML,
+			attributes: [],
+			isFragment: false,
+			parentNodeUuid,
+			...opts,
+		}) as unknown as MLASTElement;
+
+	const block = (
+		uuid: string,
+		nodeName: string,
+		parentNodeUuid: string | null = null,
+	): MLASTPreprocessorSpecificBlock =>
+		({
+			uuid,
+			type: 'psblock',
+			nodeName,
+			parentNodeUuid,
+		}) as unknown as MLASTPreprocessorSpecificBlock;
+
+	test('switches all-SVG-only root elements and their descendants to SVG', () => {
+		const nodes: MLASTNodeTreeItem[] = [
+			el('1', 'g'),
+			el('2', 'path', '1'),
+			el('3', 'foreignObject', '1'),
+			el('4', 'div', '3'),
+		];
+		expect(applyRootNamespace(nodes)).toBe(SVG);
+		expect(nodes.map(n => (n as MLASTElement).namespace)).toStrictEqual([SVG, SVG, SVG, HTML]);
+	});
+
+	test('keeps HTML when root elements are mixed, shared, authored, or absent', () => {
+		expect(applyRootNamespace([el('1', 'g'), el('2', 'div')])).toBe(HTML);
+		expect(applyRootNamespace([el('1', 'a')])).toBe(HTML);
+		expect(applyRootNamespace([el('1', 'g'), el('2', 'title')])).toBe(HTML);
+		expect(applyRootNamespace([el('1', 'g'), el('2', 'Icon', null, { elementType: 'authored' })])).toBe(HTML);
+		expect(applyRootNamespace([])).toBe(HTML);
+	});
+
+	test('looks through transparent fragments and preprocessor blocks', () => {
+		const nodes: MLASTNodeTreeItem[] = [
+			block('b1', '#ps:IfBlock'),
+			el('f1', '#jsx-fragment', 'b1', { isFragment: true }),
+			el('1', 'g', 'f1'),
+			el('2', 'circle', 'f1'),
+		];
+		expect(applyRootNamespace(nodes)).toBe(SVG);
+		expect((nodes[1] as MLASTElement).namespace).toBe(SVG);
+		expect((nodes[2] as MLASTElement).namespace).toBe(SVG);
+		expect((nodes[3] as MLASTElement).namespace).toBe(SVG);
+	});
+
+	test('respects explicit namespace, ignored blocks, ignored root elements, and integrationPoints', () => {
+		const nodes: MLASTNodeTreeItem[] = [
+			block('head', '#ps:SvelteHead'),
+			el('t', 'title', 'head'),
+			el('a1', 'a'),
+			el('desc', 'desc', 'a1'),
+			el('p', 'p', 'desc'),
+		];
+		expect(
+			applyRootNamespace(nodes, {
+				namespace: SVG,
+				integrationPoints: 'foreign-object',
+				isIgnoredBlock: b => b.nodeName === '#ps:SvelteHead',
+			}),
+		).toBe(SVG);
+		expect((nodes[1] as MLASTElement).namespace).toBe(HTML);
+		expect((nodes[2] as MLASTElement).namespace).toBe(SVG);
+		expect((nodes[3] as MLASTElement).namespace).toBe(SVG);
+		expect((nodes[4] as MLASTElement).namespace).toBe(SVG);
+
+		const htmlOverride: MLASTNodeTreeItem[] = [el('1', 'g')];
+		expect(applyRootNamespace(htmlOverride, { namespace: HTML })).toBe(HTML);
+		expect((htmlOverride[0] as MLASTElement).namespace).toBe(HTML);
+
+		const mathmlOverride: MLASTNodeTreeItem[] = [el('1', 'mi')];
+		expect(applyRootNamespace(mathmlOverride, { namespace: MATHML })).toBe(MATHML);
+		expect((mathmlOverride[0] as MLASTElement).namespace).toBe(MATHML);
 	});
 });
