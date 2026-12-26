@@ -1,58 +1,77 @@
 name: Website Visual Regression Test
 
+# Compares screenshots of the website with those of the run on `dev` that the pull request is based
+# on. The run on `dev` makes those images, so both start on the same paths.
+#
+# A difference does not fail the check, as it may be what the pull request is for: it is in the
+# summary of the run and in a comment. A pull request from a fork gets the summary only. When a
+# later push takes the last file of these paths out of a pull request, the workflow does not start
+# any more, and the comment stays as it is.
+#
+# `pull_request` runs the code of a pull request, also from a fork, without secrets and, from a
+# fork, with a token that only reads: no label or approval of ours has to guard it. Not
+# `pull_request_target`, which GitHub blocks in public repositories (see
+# packages/@markuplint/test-tools/src/workflow-pull-request-target.spec.ts).
 on:
-    pull_request_target:
+    pull_request:
         branches:
             - dev
-        paths:
+        paths: &paths
             - 'website/**'
-        types: [opened, labeled]
+            - '.github/workflows/website-vrt.yml'
+            - '.github/actions/setup-yarn/**'
+            - '.yarnrc.yml'
+            # What `site:prebuild` makes pages from (website/scripts/prebuild/): two pages of the
+            # community, whose titles are in its sidebar, and the pages of the rules.
+            - 'CONTRIBUTING.md'
+            - 'CODE_OF_CONDUCT.md'
+            - 'packages/@markuplint/rules/src/*/README.md'
+            - 'packages/@markuplint/rules/src/*/meta.ts'
+            - 'packages/@markuplint/rules/src/*/schema.json'
+    push:
+        branches:
+            - dev
+        paths: *paths
+
+# As in test.yml: a new push to a pull request replaces the run of the last one, and a run on `dev`
+# has a group of its own, so that GitHub does not drop it while it waits.
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
 
 env:
     NODE_BUILD_VERSION: 26
 
 jobs:
-    visual-regression-test:
-        # Security: only run on push or when explicitly labeled
-        # https://securitylab.github.com/research/github-actions-preventing-pwn-requests/
-        if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'pull_request_target ok')
+    # Runs the code of the pull request, so it gets nothing but the right to read the repository.
+    capture:
         runs-on: ubuntu-latest
-        # A healthy run completes in ~1-2 minutes on a cache hit (checkout +
-        # install + a handful of screenshots); a cold cache (yarn.lock or
-        # Playwright version bump) can push that out by several minutes for
-        # `yarn install`/`apt-get`/browser download. 30 minutes leaves ample
-        # room above either case while still cutting off the platform
-        # default of 360 minutes, which is exactly what let a hung
-        # `playwright install` step burn 6 hours per run instead of failing
-        # fast — see #4000.
+        permissions:
+            contents: read
+        # A run takes some minutes, most of them for the installs when no cache is hit. The limit is
+        # there for an install of the browser that hangs, which has happened: without it, each run
+        # goes on for the 360 minutes of the platform.
         timeout-minutes: 30
         steps:
+            # For a pull request this is its merge commit, so it holds what `dev` had then, and
+            # `compare` looks for the images of that state of `dev`.
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                  persist-credentials: false
 
             - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
-            # `pull_request_target` runs the workflow of `dev` on the head of the pull request, which
-            # may predate the setup-yarn action, and an action read from that checkout would be the
-            # code of the pull request: the action comes from the base commit instead. It reads the
-            # `packageManager` of the head as JSON only.
-            - name: Check out the actions of the base commit
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  ref: ${{ github.sha }}
-                  path: .base
-                  sparse-checkout: .github/actions
-                  persist-credentials: false
-
             - name: Set up Yarn
-              uses: ./.base/.github/actions/setup-yarn
+              uses: ./.github/actions/setup-yarn
 
-            - name: Cache Restore website dependencies
-              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            # Saves too: a pull request can read what `dev` saved, not what another one saved.
+            - name: Cache website dependencies
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: 'website/node_modules'
                   key: website-depends-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('website/yarn.lock') }}
@@ -67,44 +86,165 @@ jobs:
                   key: playwright-${{ runner.os }}-${{ hashFiles('website/yarn.lock') }}
 
             - name: Install Playwright Browsers
-              # Step-level timeout, tighter than the job's, so a hang here
-              # specifically (the observed failure mode in #4000) is
-              # attributed to this step rather than surfacing as a generic
-              # job timeout.
+              # Tighter than the limit of the job, so that a hang is reported as one of this step.
               timeout-minutes: 10
               run: cd website && npx playwright install --with-deps chromium
 
             - name: Capture screenshots
               run: cd website && yarn site:screenshot
 
-            - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-              id: get-target-hash
-              if: github.event_name == 'pull_request_target'
+            - name: Keep the report of a failed capture
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              if: failure()
               with:
-                  github-token: ${{ secrets.GITHUB_TOKEN }}
-                  result-encoding: string
+                  name: website-screenshots-report
+                  path: |
+                      website/playwright-report
+                      website/test-results
+                  if-no-files-found: ignore
+                  retention-days: 7
+
+            # Kept for some days, so that `compare` can be run again by itself.
+            - name: Hand the screenshots to the next job
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: website-screenshots
+                  path: website/__screenshots__
+                  if-no-files-found: error
+                  retention-days: 7
+
+    # Has a token that can comment, so it takes only the images from the job above: no checkout, and
+    # nothing of the pull request is run.
+    compare:
+        needs: capture
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read # the commits
+            actions: read # the runs and their artifacts
+            pull-requests: write # the comment
+        # More than the 20 minutes that the search below waits at most.
+        timeout-minutes: 30
+        steps:
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: website-screenshots
+                  path: screenshots
+
+            # The state of `dev` in the screenshots is the first parent of the merge commit. Every
+            # push to `dev` that changes the website has a run, so the newest run on an ancestor of
+            # that parent has the images of this state. No other run will do: a newer one has
+            # changes that the pull request lacks, and an older one lacks some that it has, and
+            # both would be reported as changes of the pull request. So this waits for the run
+            # when it is not finished, and gives nothing to compare with when it left no images.
+            #
+            # reg-actions takes only the commit, and finds the run by its first 7 characters.
+            - name: Find the images to compare with
+              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+              id: baseline
+              if: github.event_name == 'pull_request'
+              with:
                   script: |
-                      const runs = await github.rest.actions.listWorkflowRuns({
-                          owner: context.repo.owner,
-                          repo: context.repo.repo,
+                      const { actions, repos } = github.rest;
+                      const summary = text =>
+                          core.summary.addHeading('Screenshots of the website', 2).addRaw(text, true).write();
+                      const nothing = async reason => {
+                          core.warning(reason);
+                          await summary(`Nothing was compared. ${reason}`);
+                      };
+
+                      const merge = await repos.getCommit({ ...context.repo, ref: context.sha });
+                      const base = merge.data.parents[0].sha;
+
+                      const runs = await actions.listWorkflowRuns({
+                          ...context.repo,
                           workflow_id: 'website-vrt.yml',
+                          event: 'push',
                           branch: context.payload.pull_request.base.ref,
+                          per_page: 100,
                       });
-                      if (runs.data.workflow_runs.length === 0) {
-                          return context.payload.pull_request.base.sha;
-                      } else {
-                          return runs.data.workflow_runs[0].head_sha;
+                      let run;
+                      for (const candidate of runs.data.workflow_runs) {
+                          const { data } = await repos.compareCommitsWithBasehead({
+                              ...context.repo,
+                              basehead: `${candidate.head_sha}...${base}`,
+                              per_page: 1,
+                          });
+                          if (data.status === 'identical' || data.status === 'ahead') {
+                              run = candidate;
+                              break;
+                          }
+                      }
+                      if (!run) {
+                          return nothing('The base branch has no run that this pull request is based on.');
                       }
 
-            - uses: reg-viz/reg-actions@cdaf9c9d2409528a2f16db4637466a08b11fc21d # v4.0.1
-              if: github.event_name == 'pull_request_target'
-              with:
-                  github-token: '${{ secrets.GITHUB_TOKEN }}'
-                  image-directory-path: './website/__screenshots__'
-                  target-hash: '${{ steps.get-target-hash.outputs.result }}'
+                      const deadline = Date.now() + 20 * 60 * 1000;
+                      while (run.status !== 'completed' && Date.now() < deadline) {
+                          core.info(`Wait for ${run.html_url} (${run.status})`);
+                          await new Promise(resolve => setTimeout(resolve, 30 * 1000));
+                          run = (await actions.getWorkflowRun({ ...context.repo, run_id: run.id })).data;
+                      }
 
+                      const { data } = await actions.listWorkflowRunArtifacts({
+                          ...context.repo,
+                          run_id: run.id,
+                          name: 'reg',
+                      });
+                      if (run.conclusion !== 'success' || !data.artifacts.some(({ expired }) => !expired)) {
+                          return nothing(`The run on the base branch has no images: ${run.html_url}`);
+                      }
+                      core.setOutput('sha', run.head_sha);
+                      await summary(`Compared with ${run.head_sha}: ${run.html_url}`);
+
+            # `comment-mode`: the token of a fork cannot comment. Without images to compare with,
+            # reg-actions takes every page as new and adds one more comment on each run (`update`
+            # has no effect then).
+            # `disable-branch`: the images stay in the artifact, so the job needs no right to push.
             - uses: reg-viz/reg-actions@cdaf9c9d2409528a2f16db4637466a08b11fc21d # v4.0.1
-              if: github.event_name != 'pull_request_target'
               with:
                   github-token: '${{ secrets.GITHUB_TOKEN }}'
-                  image-directory-path: './website/__screenshots__'
+                  image-directory-path: './screenshots'
+                  target-hash: '${{ steps.baseline.outputs.sha }}'
+                  disable-branch: true
+                  outdated-comment-action: update
+                  comment-mode: ${{ steps.baseline.outputs.sha != '' && github.event.pull_request.head.repo.full_name == github.repository && 'changes' || 'never' }}
+
+            # reg-actions writes a summary of its own only when it comments. When it cannot read
+            # the images to compare with, it goes on and takes every page as new.
+            - name: Write the result to the summary
+              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+              if: steps.baseline.outputs.sha != ''
+              with:
+                  script: |
+                      const { readFileSync } = require('node:fs');
+                      const result = JSON.parse(readFileSync('__reg__/reg.json', 'utf8'));
+                      const same = result.passedItems.length;
+                      const changed = result.failedItems.length;
+                      const added = result.newItems.length;
+                      const deleted = result.deletedItems.length;
+                      await core.summary
+                          .addTable([
+                              ['Same', 'Changed', 'New', 'Deleted'].map(data => ({ data, header: true })),
+                              [same, changed, added, deleted].map(String),
+                          ])
+                          .addRaw('The images are in the artifact `reg` of this run.', true)
+                          .write();
+                      if (same + changed + deleted === 0) {
+                          core.setFailed('The images to compare with could not be read.');
+                      }
+
+            # reg-actions goes on when the upload fails, and the pull requests after it would have
+            # nothing to compare with.
+            - name: Check that the images were kept
+              uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+              if: github.event_name == 'push'
+              with:
+                  script: |
+                      const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+                          ...context.repo,
+                          run_id: context.runId,
+                          name: 'reg',
+                      });
+                      if (!data.artifacts.some(({ expired }) => !expired)) {
+                          core.setFailed('This run has no `reg` artifact.');
+                      }
