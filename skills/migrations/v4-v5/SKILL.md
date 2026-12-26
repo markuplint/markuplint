@@ -86,7 +86,7 @@ Ask only if the config uses the feature:
 - `invalid-attr` `{ type: X }` wrapper removed; route options per the guide
 - htmx: `@markuplint/htmx-parser` → `@markuplint/htmx-spec` (drop `parser` entry)
 - Alpine: keep parser; spec `@markuplint/alpine-parser/spec` → `@markuplint/alpine-spec`
-- `@markuplint/rule-textlint` removed → run textlint by itself, with `@markuplint/textlint-plugin-markup` (experimental) for the text of HTML and JSX
+- `@markuplint/rule-textlint` removed → run textlint by itself, with `@markuplint/textlint-plugin-markup` (experimental) for the text of HTML, JSX, Vue, Svelte and Astro
 - pretenders on standard HTML/SVG tags are ignored
 - `:closest()` → `:is(… *)` (removed in v6)
 - Non-fatal HTML parse errors: opt in via `severity.parseError` (see `rules/parse-error.md`). Off by default.

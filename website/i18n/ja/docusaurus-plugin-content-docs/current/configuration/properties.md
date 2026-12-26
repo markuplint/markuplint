@@ -22,7 +22,7 @@
   "plugins": {},
   "parser": {},
   "parserOptions": {},
-  "specs": [],
+  "specs": {},
   "excludeFiles": [],
   "severity": {},
   "rules": {},

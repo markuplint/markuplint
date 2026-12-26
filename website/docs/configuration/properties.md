@@ -22,7 +22,7 @@ Most projects only need a few properties. Here's what to use based on what you w
   "plugins": {},
   "parser": {},
   "parserOptions": {},
-  "specs": [],
+  "specs": {},
   "excludeFiles": [],
   "severity": {},
   "rules": {},

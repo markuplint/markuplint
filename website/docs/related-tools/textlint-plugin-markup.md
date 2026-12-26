@@ -2,9 +2,9 @@
 sidebar_label: 'textlint plugin'
 ---
 
-# textlint plugin for HTML and JSX
+# textlint plugin for HTML and component files
 
-`@markuplint/textlint-plugin-markup` is a plugin of [textlint](https://textlint.org/). With it, textlint checks the text in your HTML and JSX files.
+`@markuplint/textlint-plugin-markup` is a plugin of [textlint](https://textlint.org/). With it, textlint checks the text in your HTML, JSX, Vue, Svelte and Astro files.
 
 :::info
 This is neither a feature nor a plugin of Markuplint. You add it to textlint, and no rule of Markuplint runs. It uses the parsers and the configuration file of Markuplint to read your files, but you don't need to install `markuplint` itself.
@@ -34,11 +34,13 @@ A rule gets `Written in Javascript.` here, and what it reports has the position 
 npm install -D textlint @markuplint/textlint-plugin-markup
 ```
 
-To check JSX, install the parser as well:
+For a language other than HTML, install its parser as well. For example, for JSX:
 
 ```shell npm2yarn
 npm install -D @markuplint/jsx-parser
 ```
+
+The parsers for the others are `@markuplint/vue-parser`, `@markuplint/svelte-parser` and `@markuplint/astro-parser`. For Vue, install `@markuplint/vue-spec` too: without it, the text that `v-text` and `v-html` replace is reported.
 
 The [README of the package](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#install) has the versions of Node.js and textlint that it needs, and the other packages that some configurations need.
 
@@ -65,12 +67,18 @@ rules:
       - Javascript
 ```
 
-HTML needs nothing more. For JSX, set the parser in the configuration file of Markuplint, which the plugin reads:
+HTML needs nothing more. For the other languages, set the parsers in the configuration file of Markuplint, which the plugin reads. Keep only the ones that you use:
 
 ```json class=config title=".markuplintrc.json"
 {
   "parser": {
-    "\\.[jt]sx$": "@markuplint/jsx-parser"
+    "\\.[jt]sx$": "@markuplint/jsx-parser",
+    "\\.vue$": "@markuplint/vue-parser",
+    "\\.svelte$": "@markuplint/svelte-parser",
+    "\\.astro$": "@markuplint/astro-parser"
+  },
+  "specs": {
+    "\\.vue$": "@markuplint/vue-spec"
   }
 }
 ```
@@ -82,7 +90,7 @@ If your components stand for HTML elements, the plugin also follows the [`preten
 Run textlint:
 
 ```shell
-npx textlint "src/**/*.{html,jsx,tsx}"
+npx textlint "src/**/*.{html,jsx,tsx,vue,svelte,astro}"
 ```
 
 ```
@@ -93,7 +101,7 @@ npx textlint "src/**/*.{html,jsx,tsx}"
 ## Things to know
 
 - **It doesn't fix files.** `textlint --fix` leaves the files that this plugin reads as they are.
-- **It reads `.html`, `.jsx` and `.tsx` only.** Vue, Svelte, Astro and template engines are not supported.
+- **It reads `.html`, `.jsx`, `.tsx`, `.vue`, `.svelte` and `.astro` only.** Template engines are not supported, nor is a Vue template written in Pug. Of a `.vue` file, only the `<template>` in the file is read.
 - **It reports nothing in a text that may be only a part of a paragraph**, such as one with an image or `{name}` in it, or a table cell without a full sentence. A rule that judges a whole sentence would be wrong there. For a rule that judges single words, such as `prh`, name it in [`partialTextRules`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#partialtextrules) to get its reports there too:
 
 ```json title=".textlintrc.json"
