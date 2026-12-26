@@ -368,7 +368,7 @@ export function resolverOfReferenced(referenced: AccnameElement, resolver: Accna
  * @param resolver - The resolver of the computation
  * @returns `true` when it is invisible or closed
  */
-function hidesOwnText(el: AccnameElement, resolver: AccnameResolver): boolean {
+export function hidesOwnText(el: AccnameElement, resolver: AccnameResolver): boolean {
 	return !!resolver.hidesText?.(el) || !!resolver.hasClosedText?.(el);
 }
 

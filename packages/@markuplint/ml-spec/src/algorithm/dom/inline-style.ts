@@ -70,25 +70,57 @@ function getMarkupValue(
 	el: Element,
 	property: 'display' | 'visibility' | 'content-visibility',
 ): string | null {
-	// The style directive of Svelte, which wins over the `style` attribute
-	if (el.hasAttribute(`style:${property}`)) {
-		return UNKNOWN_VALUE;
-	}
 	const value =
+		getDirectiveValue(el, property) ??
 		getDeclaredValue(el, property) ??
 		(property === 'content-visibility' ? null : getPresentationAttribute(el, property));
 	return value === 'revert' || value === 'revert-layer' ? null : value;
 }
 
 /**
- * Whether code gives the element a style, beside a `style` that is written too (`style="…" :style="a"`), or shows and
- * hides it. It looks at every attribute, so it is asked last: `isExposed` asks every ancestor of every element.
+ * The value of the style directive of Svelte (`style:display="none"`), which wins over the `style` attribute.
+ *
+ * @see https://svelte.dev/docs/svelte/style
+ */
+function getDirectiveValue(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	property: string,
+): string | null {
+	const name = [`style:${property}|important`, `style:${property}`].find(directive => el.hasAttribute(directive));
+	if (!name) {
+		return null;
+	}
+	const attr = el.getAttributeNode(name) as MLAttrLike | null;
+	// Without a value it is that of the variable of the name
+	return (!attr?.isDynamicValue && attr?.value.trim().toLowerCase()) || UNKNOWN_VALUE;
+}
+
+/**
+ * Whether code may give the element a `display`: with a style beside a `style` that is written (`style="…" :style="a"`),
+ * with a `style` that is not made of declarations alone (`style={a}`, `style="{{ a }}"`), or by showing and hiding it. It
+ * looks at every attribute, so it is asked last: `isExposed` asks every ancestor of every element.
  */
 function mayDisplayBeSetByCode(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): boolean {
-	return hasDynamicAttr(el, 'style') || attrsOf(el).some(attr => attr.togglesDisplay);
+	return (
+		hasStyleOfCodeBeside(el) ||
+		(hasDynamicAttr(el, 'style') &&
+			splitDeclarations(el.getAttribute('style') ?? '').some(
+				({ name, value }) => name === null || value === null,
+			)) ||
+		attrsOf(el).some(attr => attr.togglesDisplay)
+	);
+}
+
+function hasStyleOfCodeBeside(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): boolean {
+	const written = el.getAttributeNode('style');
+	return attrsOf(el).some(attr => attr !== written && isDynamicAttrOf(attr, 'style'));
 }
 
 /**
@@ -137,7 +169,7 @@ export function hasVisibleDescendantByStyle(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): boolean {
-	return [...el.querySelectorAll('[style], [visibility]')].some(child => getVisibility(child) === 'visible');
+	return [...el.querySelectorAll('*')].some(child => getVisibility(child) === 'visible');
 }
 
 /**
@@ -170,7 +202,8 @@ function getVisibility(
 
 /**
  * The value that the `style` attribute declares for a property, in lower case: the last one, or the last important one.
- * {@link UNKNOWN_VALUE} when code gives the element a style as well (`style="…" :style="a"`), which may undo it.
+ * {@link UNKNOWN_VALUE} when code comes after it (`display:none;{a}`) or gives the element a style as well
+ * (`style="…" :style="a"`), which may undo it.
  *
  * Known limitation: a semicolon in a string or in `url()` is read as the end of a declaration.
  */
@@ -186,22 +219,16 @@ function getDeclaredValue(
 	}
 	let declared: string | null = null;
 	let isImportant = false;
-	for (const declaration of style.replaceAll(/\/\*.*?\*\//gs, ' ').split(';')) {
-		const colon = declaration.indexOf(':');
-		const name = declaration.slice(0, colon === -1 ? undefined : colon).trim();
-		if (/[^\w-]/.test(name)) {
+	for (const declaration of splitDeclarations(style)) {
+		if (declaration.name === null) {
 			// Code (`display:none;{a}`), which may declare the property again
 			declared &&= UNKNOWN_VALUE;
 			continue;
 		}
-		if (colon === -1 || name.toLowerCase() !== property) {
+		if (declaration.name !== property) {
 			continue;
 		}
-		const [value = '', important] = declaration
-			.slice(colon + 1)
-			.toLowerCase()
-			.split('!')
-			.map(part => part.trim());
+		const [value = '', important] = (declaration.value ?? '').split('!').map(part => part.trim());
 		const isValid =
 			value !== '' && (important === undefined || important === 'important') && !isInvalid(property, value);
 		if (isValid && (important === 'important' || !isImportant)) {
@@ -209,7 +236,27 @@ function getDeclaredValue(
 			isImportant = important === 'important';
 		}
 	}
-	return declared !== null && hasDynamicAttr(el, 'style') ? UNKNOWN_VALUE : declared;
+	return declared !== null && hasStyleOfCodeBeside(el) ? UNKNOWN_VALUE : declared;
+}
+
+/**
+ * The declarations of a `style`, in lower case. The name is null for what cannot be one, which is code, and the value is
+ * null for what has none.
+ */
+function splitDeclarations(style: string): readonly { readonly name: string | null; readonly value: string | null }[] {
+	return style
+		.replaceAll(/\/\*.*?\*\//gs, ' ')
+		.toLowerCase()
+		.split(';')
+		.filter(declaration => declaration.trim() !== '')
+		.map(declaration => {
+			const colon = declaration.indexOf(':');
+			const name = declaration.slice(0, colon === -1 ? undefined : colon).trim();
+			return {
+				name: /[^\w-]/.test(name) ? null : name,
+				value: colon === -1 ? null : declaration.slice(colon + 1),
+			};
+		});
 }
 
 /**
@@ -263,9 +310,15 @@ export function hasDynamicAttr(
 	el: Element,
 	name: string,
 ): boolean {
-	return attrsOf(el).some(
-		attr => attr.isDynamicValue && !attr.isAbsent && (attr.isNamedBy?.(name) ?? attr.localName === name),
-	);
+	return attrsOf(el).some(attr => isDynamicAttrOf(attr, name));
+}
+
+function isDynamicAttrOf(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: MLAttrLike,
+	name: string,
+): boolean {
+	return !!attr.isDynamicValue && !attr.isAbsent && (attr.isNamedBy?.(name) ?? attr.localName === name);
 }
 
 function attrsOf(

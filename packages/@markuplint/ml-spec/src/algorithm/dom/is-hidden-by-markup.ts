@@ -132,14 +132,16 @@ function isNeverRendered(
  *
  * > For use elements, the elements and text in their associated shadow tree MUST be processed as if it was child content of the use element
  *
- * @see https://w3c.github.io/svg-aam/#mapping_additional_nd
+ * @see https://w3c.github.io/svg-aam/#include_elements
  */
 function isRenderedByUse(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): boolean {
-	const ids = new Set([el, ...el.querySelectorAll('[id]')].map(target => target.id).filter(Boolean));
-	if (ids.size === 0) {
+	const targets = [el, ...el.querySelectorAll('*')];
+	const ids = new Set(targets.map(target => target.id).filter(Boolean));
+	const mayHaveAnyId = targets.some(target => isAttrUnknown(target, 'id'));
+	if (ids.size === 0 && !mayHaveAnyId) {
 		return false;
 	}
 	let scope = el;
@@ -148,6 +150,8 @@ function isRenderedByUse(
 	}
 	return [...scope.querySelectorAll('use')].some(use => {
 		const name = use.hasAttribute('href') ? 'href' : 'xlink:href';
-		return isAttrUnknown(use, name) || ids.has(use.getAttribute(name)?.trim().replace(/^#/, '') ?? '');
+		return (
+			mayHaveAnyId || isAttrUnknown(use, name) || ids.has(use.getAttribute(name)?.trim().replace(/^#/, '') ?? '')
+		);
 	});
 }

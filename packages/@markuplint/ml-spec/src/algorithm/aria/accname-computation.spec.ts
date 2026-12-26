@@ -533,6 +533,7 @@ describe.each([
 		['<div><details><summary></summary><label>x<input></label></details></div>', 'input', 'x'],
 		// Not in the summary, which is shown while the rest is closed
 		['<div><label>x<details><summary><input></summary><b>y</b></details></label></div>', 'input', 'x'],
+		['<div><label>x<details><summary></summary>y</details><input></label></div>', 'input', 'x'],
 	])('what is closed is no part of a name, unless the named element is in it: %s', (html, selector, expected) => {
 		const el = c(`<main>${html}</main>`).querySelector(selector)!;
 		vi.stubGlobal('getComputedStyle', getComputedStyle);
