@@ -88,3 +88,28 @@ describe('what is not read', () => {
 		expect(read(source)).toStrictEqual(expected);
 	});
 });
+
+test.each([
+	['<% a = 1 %>', true],
+	['<%- @a ||= [1, 2] -%>', true],
+	["<% provide :title, 'a' %>", true],
+	["<% content_for(:title, 'a') %>", true],
+	['<% content_for :title %>', false],
+	["<% concat 'a' %>", false],
+	['<% a = 1; concat a %>', false],
+	['<% a = 1; b = 2 %>', true],
+	['<% a = 1\nb = 2 %>', true],
+	['<% a = [\n1,\n2\n] %>', true],
+	['<% a = b +\nc %>', true],
+	['<% a = b\n.c %>', true],
+	["<% a = 'b; c' %>", true],
+	['<% a = 1; render_x a %>', false],
+	['<% a = 1\nrender_x a %>', false],
+	['<% a = b or render_x a %>', false],
+	['<% a == 1 %>', false],
+])('whether a code renders nothing: %s', (code, expected) => {
+	const block = parser.parse(code).nodeList[0];
+	expect(
+		block?.type === 'psblock' && [block.rendersNothing ?? false, block.renderedText?.length === 0],
+	).toStrictEqual([expected, expected]);
+});
