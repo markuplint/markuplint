@@ -2809,7 +2809,7 @@ __metadata:
     "@markuplint/ml-ast": "npm:5.10.0"
     "@markuplint/parser-utils": "npm:5.11.0"
     "@markuplint/shared": "npm:5.9.0"
-    svelte: "npm:^5.61.1"
+    svelte: "npm:^5.62.0"
   languageName: unknown
   linkType: soft
 
@@ -7194,13 +7194,6 @@ __metadata:
   version: 1.0.4
   resolution: "clone@npm:1.0.4"
   checksum: 10c0/2176952b3649293473999a95d7bebfc9dc96410f6cbd3d2595cf12fd401f63a4bf41a7adbfd3ab2ff09ed60cb9870c58c6acdd18b87767366fabfc163700f13b
-  languageName: node
-  linkType: hard
-
-"clsx@npm:^2.1.1":
-  version: 2.1.1
-  resolution: "clsx@npm:2.1.1"
-  checksum: 10c0/c4c8eb865f8c82baab07e71bfa8897c73454881c4f99d6bc81585aecd7c441746c1399d08363dc096c550cceaf97bd4ce1e8854e1771e9998d9f94c4fe075839
   languageName: node
   linkType: hard
 
@@ -16043,9 +16036,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"svelte@npm:^5.61.1":
-  version: 5.61.1
-  resolution: "svelte@npm:5.61.1"
+"svelte@npm:^5.62.0":
+  version: 5.62.0
+  resolution: "svelte@npm:5.62.0"
   dependencies:
     "@jridgewell/remapping": "npm:^2.3.5"
     "@jridgewell/sourcemap-codec": "npm:^1.6.0"
@@ -16054,7 +16047,6 @@ __metadata:
     acorn: "npm:^8.18.0"
     aria-query: "npm:5.3.1"
     axobject-query: "npm:^4.1.0"
-    clsx: "npm:^2.1.1"
     devalue: "npm:^6.0.4"
     esm-env: "npm:^1.2.1"
     esrap: "npm:^2.4.2"
@@ -16062,7 +16054,7 @@ __metadata:
     locate-character: "npm:^3.0.0"
     magic-string: "npm:^0.30.11"
     zimmerframe: "npm:^1.1.2"
-  checksum: 10c0/f96550719feb17142e2a870d12cb9963b428bbc2333685f0c66299a06da3a5700bc5a202904a33acd8d32518bf19805747b4223e0dc39ed73064e781aa59c1a1
+  checksum: 10c0/45a61809ed9b27c84d0b518b6d0cf261ec4e9b46f90e2669b352a525690c2d160e0ddb59e8439309e39869f79e2a1e4a431274c417be7559c17ce5fe7c8cec80
   languageName: node
   linkType: hard
 
