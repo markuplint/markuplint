@@ -33,6 +33,9 @@
  *   merges `experimental` can resolve a shared transitive dependency to a version `stable` does not
  *   have.
  *
+ * An update that automerges still waits for the owner on `dev`, which requires the review of a code
+ * owner, when it changes a file that has one in `.github/CODEOWNERS` (a workflow, the `Dockerfile`, `.mise.toml`).
+ *
  * The per-rule reasons of the Renovate configuration are in the `description` fields of
  * `.github/renovate.json`; the user-facing statement of this policy is
  * `website/community/support-policy.mdx`.

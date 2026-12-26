@@ -11,7 +11,14 @@ website/**/*.md @YusukeHirao
 website/**/*.mdx @YusukeHirao
 
 # Renovate
+# No owner, so that its pull requests that automerge do not wait for a review of a code owner. What it updates in other
+# files (workflows, the Dockerfile, .mise.toml) does wait for one, on purpose
 package.json
 yarn.lock
+mise.lock
 website/package.json
 website/yarn.lock
+crates/Cargo.lock
+crates/**/Cargo.toml
+# Renovate leaves the vendored sources alone
+crates/vendor/ @YusukeHirao
