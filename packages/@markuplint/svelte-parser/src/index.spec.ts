@@ -1525,6 +1525,10 @@ describe('a <style> in the component', () => {
 	});
 });
 
+test('a tag without a name is a syntax error where the tag starts', () => {
+	expect(() => parse('<div></div>\n\t<!a/>')).toThrow(expect.objectContaining({ line: 2, col: 2, raw: '<!a/>' }));
+});
+
 describe('a leading BOM', () => {
 	test('the BOM is skipped and the offsets count it as one character', () => {
 		const doc = parse('\uFEFF<div><p>x</p></div>');
