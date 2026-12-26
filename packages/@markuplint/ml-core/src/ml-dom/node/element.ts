@@ -430,7 +430,6 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	#labels: readonly LabelOfControl<MLElement<any, any>>[] | undefined;
 	#normalizedAttrs: Map<MLAttr<T, O>[], MLNamedNodeMap<T, O>> = new Map();
 	#normalizedString: string | null = null;
-	#referencedTextMayBeUnknown: boolean | undefined;
 
 	readonly ontouchcancel?:
 		| ((
@@ -4218,14 +4217,17 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @param version - The ARIA specification version to use for computation
 	 * @param asReferenced - Computes it as a node referenced by `aria-labelledby`
 	 *   or `aria-describedby` instead of as this element's accessible name
+	 * @param referrer - The element that refers to it then ({@link getReferencedTextAlternative})
 	 * @returns The reached elements and their visits
 	 */
 	getAccessibleNameVisits(
 		version: ARIAVersion,
 		asReferenced = false,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		referrer?: MLElement<any, any>,
 	): ReadonlyMap<MLElement<any, any>, readonly AccnameVisit[]> {
-		return this.#answerOfName(`name-visits:${version}:${asReferenced}`, () =>
-			getAccnameVisits(this, version, asReferenced),
+		return this.#answerOfName(`name-visits:${version}:${asReferenced}:${referrer?.uuid ?? ''}`, () =>
+			getAccnameVisits(this, version, asReferenced, referrer),
 		);
 	}
 
@@ -4236,10 +4238,18 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @param version - The ARIA specification version to use for computation
+	 * @param referrer - The element that refers to this one. The `dialog`, `popover` or `details` that it is in is open
+	 *   when it is rendered, so an element in the same one is not hidden, and what is hidden in it is not read
 	 * @returns The text alternative (may be empty)
 	 */
-	getReferencedTextAlternative(version: ARIAVersion): string {
-		return this.#answerOfName(`referenced-text:${version}`, () => getReferencedTextAlternative(this, version));
+	getReferencedTextAlternative(
+		version: ARIAVersion,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		referrer?: MLElement<any, any>,
+	): string {
+		return this.#answerOfName(`referenced-text:${version}${referrer ? `:${referrer.uuid}` : ''}`, () =>
+			getReferencedTextAlternative(this, version, referrer),
+		);
 	}
 
 	/**
@@ -4760,14 +4770,19 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * `labelledbyMayReferToUnknownId` of `@markuplint/ml-spec` reads it, so `mayHaveAccessibleName`, `:aria()` and
 	 * the rules follow one criterion.
 	 *
-	 * Computed once, as the tree does not change while it is linted, and every element that refers to this one asks it.
+	 * Computed once per referrer, as the tree does not change while it is linted.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @param referrer - The element that refers to this one ({@link getReferencedTextAlternative})
 	 * @returns True if the text it gives is not known
 	 */
-	referencedTextMayBeUnknown(): boolean {
-		this.#referencedTextMayBeUnknown ??= referencedTextMayBeUnknown(this);
-		return this.#referencedTextMayBeUnknown;
+	referencedTextMayBeUnknown(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		referrer?: MLElement<any, any>,
+	): boolean {
+		return this.#answerOfName(`referenced-text-unknown:${referrer?.uuid ?? ''}`, () =>
+			referencedTextMayBeUnknown(this, referrer),
+		);
 	}
 
 	/**

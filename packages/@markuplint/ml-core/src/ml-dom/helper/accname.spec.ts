@@ -1,10 +1,14 @@
+import type { MLMLSpec } from '@markuplint/ml-spec';
+
 import { parser as astroParser } from '@markuplint/astro-parser';
 import { parser as ejsParser } from '@markuplint/ejs-parser';
 import { parser } from '@markuplint/html-parser';
+import htmlSpec from '@markuplint/html-spec';
 import { parser as jsxParser } from '@markuplint/jsx-parser';
-import { ARIA_RECOMMENDED_VERSION, getComputedRole } from '@markuplint/ml-spec';
+import { ARIA_RECOMMENDED_VERSION, getComputedRole, schemaToSpec } from '@markuplint/ml-spec';
 import { parser as svelteParser } from '@markuplint/svelte-parser';
 import { parser as vueParser } from '@markuplint/vue-parser';
+import vueSpec from '@markuplint/vue-spec';
 import { test, expect } from 'vitest';
 
 import { convertRuleset } from '../../index.js';
@@ -448,4 +452,193 @@ test.each(['OK', 'O{"K"}', '{"OK"}'])('a button with a slot is named by the text
 	const document = createTestDocument(code, { parser: jsxParser });
 	const button = document.querySelector('div')!.declarativeShadowRoot!.querySelector('button')!;
 	expect((button as MLElement<any, any>).getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe('OK');
+});
+
+/**
+ * What the markup says is not rendered is no text of a name. The resolver of `@markuplint/ml-spec` has to agree: a row of
+ * the first two tables belongs in `accname-computation.spec.ts` there too.
+ *
+ * @see https://w3c.github.io/accname/#computation-steps — step 2A
+ * > Nodes with CSS properties display:none, visibility:hidden, visibility:collapse or content-visibility:hidden: They are considered hidden, as they match the guidelines "not perceivable" and "explicitly hidden".
+ * @see https://w3c.github.io/svgwg/svg2-draft/render.html#Rendered-vs-NonRendered
+ * @see https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+ */
+test.each([
+	// SVG: `display` and `visibility` are presentation attributes, whose value is that of the CSS property
+	['<button>x<svg><g display="none"><text>y</text></g></svg></button>', 'button', 'x'],
+	['<button>x<svg display=" NONE "><text>y</text></svg></button>', 'button', 'x'],
+	['<button>x<svg><g display="none"><foreignObject><p>y</p></foreignObject></g></svg></button>', 'button', 'x'],
+	['<button>x<svg><text visibility="hidden">y</text></svg></button>', 'button', 'x'],
+	['<button>x<svg><text visibility="collapse">y</text></svg></button>', 'button', 'x'],
+	['<button><svg><g visibility="hidden"><text visibility="visible">x</text></g></svg></button>', 'button', 'x'],
+	// `!important` makes the value of the attribute invalid, and a `style` wins over the attribute
+	['<button><svg><text display="none !important">x</text></svg></button>', 'button', 'x'],
+	['<button><svg><text display="none" style="display:inline">x</text></svg></button>', 'button', 'x'],
+	['<button><svg><text visibility="hidden" style="visibility:visible">x</text></svg></button>', 'button', 'x'],
+	// Only elements of SVG have them
+	['<button><b display="none">x</b></button>', 'button', 'x'],
+	['<button><b visibility="hidden">x</b></button>', 'button', 'x'],
+	// What SVG never renders
+	['<button>x<svg><defs><style>.y{}</style><text>y</text></defs></svg></button>', 'button', 'x'],
+	['<button>x<svg><style>.y{}</style><symbol><text>y</text></symbol></svg></button>', 'button', 'x'],
+	['<button>x<svg><metadata>y</metadata><clipPath><text>y</text></clipPath></svg></button>', 'button', 'x'],
+	['<button><ruby>x<rp>(</rp><rt></rt><rp>)</rp></ruby></button>', 'button', 'x'],
+	['<button>x<noembed>y</noembed><noframes>y</noframes></button>', 'button', 'x'],
+	['<button>x<script>y</script></button>', 'button', 'x'],
+	['<button>x<style>y</style></button>', 'button', 'x'],
+	['<button><ruby>x<rp style="display:inline">(</rp></ruby></button>', 'button', 'x ('],
+	...['linearGradient', 'marker', 'mask', 'pattern', 'radialGradient', 'script', 'filter'].map(name => [
+		`<button>x<svg><${name} id="a"><title>y</title></${name}></svg></button>`,
+		'button',
+		'x',
+	]),
+	// What a `use` renders is text of the element that it is in
+	['<button><svg><symbol id="s"><title>x</title></symbol><use href="#s"/></svg></button>', 'button', 'x'],
+	['<button><svg><defs><text id="s">x</text></defs></svg><svg><use xlink:href="#s"/></svg></button>', 'button', 'x'],
+	['<button>x<svg><symbol id="s"><title>y</title></symbol><use href="#t"/></svg></button>', 'button', 'x'],
+	['<button>x<svg><g visibility="hidden"><text visibility="inherit">y</text></g></svg></button>', 'button', 'x'],
+	['<button>x<svg><g visibility="hidden"><text visibility="foo">y</text></g></svg></button>', 'button', 'x'],
+	['<button>x<b style="visibility:hidden;visibility:foo">y</b></button>', 'button', 'x'],
+	['<button><b style="display:inline;display:none !foo">x</b></button>', 'button', 'x'],
+	['<button><b hidden="until-found" style="content-visibility:visible">x</b></button>', 'button', 'x'],
+	['<button><b hidden style="display:var(--a)">x</b></button>', 'button', 'x'],
+	// The declaration that wins is read
+	['<button>x<b style="visibility:collapse">y</b></button>', 'button', 'x'],
+	['<button>x<b style="display:none !important;display:inline">y</b></button>', 'button', 'x'],
+	['<button><b style="display:none;display:inline">x</b></button>', 'button', 'x'],
+	// What is rolled back to the style of the user agent
+	['<button>x<b hidden style="display:revert">y</b></button>', 'button', 'x'],
+	['<button>x<b hidden style="display:revert-layer">y</b></button>', 'button', 'x'],
+	['<button>x<b style="visibility:hidden"><i style="visibility:revert">y</i></b></button>', 'button', 'x'],
+	['<button><b style="/* a; */ display : block; --a: display:none">x</b></button>', 'button', 'x'],
+	['<button><b hidden style="display:inline">x</b></button>', 'button', 'x'],
+	['<button>x<b hidden="until-found">y</b></button>', 'button', 'x'],
+])('what CSS and SVG do not render is no part of a name: %s', (html, selector, expected) => {
+	const el = createTestDocument(html).querySelector(selector)!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
+});
+
+test.each([
+	// dialog
+	['<button>x<dialog>y</dialog></button>', 'button', 'x'],
+	['<button><dialog open>x</dialog></button>', 'button', 'x'],
+	['<button><dialog style="display:block">x</dialog></button>', 'button', 'x'],
+	// The element that is named is shown when it has a name, and so is what it is in
+	['<div><dialog aria-label="x">y</dialog></div>', 'dialog', 'x'],
+	['<div><dialog><button>x</button></dialog></div>', 'button', 'x'],
+	['<div><label><dialog>x <input></dialog></label></div>', 'input', 'x'],
+	// What refers to it from outside reads all of it, as it reads any hidden element
+	['<div><button aria-labelledby="d"></button><dialog id="d">x<b hidden>y</b></dialog></div>', 'button', 'x y'],
+	['<div><dialog id="d">x<b hidden>y</b><button aria-labelledby="d"></button></dialog></div>', 'button', 'x'],
+	// popover
+	['<button>x<dialog style="display:revert">y</dialog></button>', 'button', 'x'],
+	['<button>x<b popover>y</b></button>', 'button', 'x'],
+	['<button>x<b popover="manual">y</b></button>', 'button', 'x'],
+	['<button><dialog popover open>x</dialog></button>', 'button', 'x'],
+	['<button><b popover style="display:block">x</b></button>', 'button', 'x'],
+	['<button><svg><text popover>x</text></svg></button>', 'button', 'x'],
+	['<div><div popover><button>x</button></div></div>', 'button', 'x'],
+	// details: what is in it but its summary
+	['<button><details><summary>x</summary><p>y</p>y</details></button>', 'button', 'x'],
+	['<button><details><summary>x</summary><p style="display:block">y</p></details></button>', 'button', 'x'],
+	['<button><details open><summary>x</summary><p>z</p></details></button>', 'button', 'x z'],
+	['<button>x<details>y</details></button>', 'button', 'x'],
+	['<div><button aria-labelledby="d"></button><details id="d"><summary>x</summary>y</details></div>', 'button', 'x'],
+	[
+		'<div><button aria-labelledby="t"></button><details><p id="t">x<b hidden>y</b></p></details></div>',
+		'button',
+		'x y',
+	],
+	[
+		'<div><button aria-labelledby="d"></button><details id="d" hidden><summary>x</summary>y</details></div>',
+		'button',
+		'x y',
+	],
+	// The named element is in the slot that would be closed, and what is beside it is shown with it
+	['<div><label><details><summary></summary><b>x</b> <input></details></label></div>', 'input', 'x'],
+	[
+		'<div><details><summary></summary><label for="q">x<b hidden>y</b></label><input id="q"></details></div>',
+		'input',
+		'x',
+	],
+	['<div><details><summary></summary><label>x<input></label></details></div>', 'input', 'x'],
+	// Not in the summary, which is shown while the rest is closed
+	['<div><label>x<details><summary><input></summary><b>y</b></details></label></div>', 'input', 'x'],
+	[
+		'<label><x-h><template shadowrootmode="open"><dialog>x <slot></slot></dialog></template><input></x-h></label>',
+		'input',
+		'x',
+	],
+])('what is closed is no part of a name, unless the named element is in it: %s', (html, selector, expected) => {
+	const el = createTestDocument(html).querySelector(selector)!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION).replaceAll(/\s+/g, ' ').trim()).toBe(expected);
+});
+
+const vueSpecs = schemaToSpec([htmlSpec as unknown as MLMLSpec, vueSpec]);
+const documentOf = {
+	jsx: (code: string) => createTestDocument(`const x = ${code};`, { parser: jsxParser }),
+	vue: (code: string) => createTestDocument(`<template>${code}</template>`, { parser: vueParser, specs: vueSpecs }),
+};
+
+test('a text that a reference gives is read as the element that refers to it is rendered', () => {
+	const doc = createTestDocument(
+		'<dialog><b id="t" hidden>a</b><div id="d"><b hidden>b</b></div></dialog><dialog id="e"><b hidden>c</b><i></i></dialog>',
+	);
+	const text = (selector: string, referrer?: string) =>
+		doc
+			.querySelector(selector)!
+			.getReferencedTextAlternative(
+				ARIA_RECOMMENDED_VERSION,
+				referrer === undefined ? undefined : doc.querySelector(referrer)!,
+			);
+	expect(text('#t')).toBe('a');
+	expect(text('#d')).toBe('');
+	expect(text('#e')).toBe('c');
+	// It is open when the element in it is asked for its name
+	expect(text('#e', 'i')).toBe('');
+	expect(text('#e', '#d')).toBe('c');
+});
+
+test.each([
+	['jsx', '<button><dialog open={x}>y</dialog></button>', 'y'],
+	['jsx', '<button><dialog {...x}>y</dialog></button>', 'y'],
+	['jsx', '<button><dialog style={x}>y</dialog></button>', 'y'],
+	['jsx', '<button><dialog open={false}>y</dialog></button>', ''],
+	['jsx', '<button><b popover={x}>y</b></button>', 'y'],
+	['jsx', '<button><b popover={undefined}>y</b></button>', 'y'],
+	['jsx', '<button><details open={x}><p>y</p>z</details></button>', 'y z'],
+	['jsx', '<button><details>{a ? <summary>y</summary> : <summary>z</summary>}</details></button>', 'y z'],
+	['jsx', '<button><details><Summary>y</Summary></details></button>', 'y'],
+	['jsx', '<button><svg><text display={x}>y</text></svg></button>', 'y'],
+	['jsx', '<button><svg><text display="none" {...x}>y</text></svg></button>', ''],
+	['jsx', '<button><svg><text hidden display={x}>y</text></svg></button>', 'y'],
+	['jsx', '<button><svg><g visibility="hidden"><text visibility={x}>y</text></g></svg></button>', 'y'],
+	['vue', '<button><details><template v-if="a"><summary>y</summary></template><p>z</p></details></button>', 'y'],
+	['vue', '<button><details><template v-if="a"><p>y</p>z</template></details></button>', ''],
+	['vue', '<button><b style="display:none" :style="x">y</b></button>', 'y'],
+	['vue', '<button><b style="visibility:hidden" :style="x">y</b></button>', 'y'],
+	['vue', '<button><b style="content-visibility:hidden" :style="x">y</b></button>', 'y'],
+	['vue', '<button><b :hidden="x">y</b></button>', 'y'],
+	['jsx', '<button><b hidden={x}>y</b></button>', 'y'],
+	['jsx', '<button><b hidden={true}>y</b></button>', ''],
+	['jsx', '<button><b hidden {...x}>y</b></button>', ''],
+	['vue', '<button><b style="display:none" v-show="x">y</b></button>', 'y'],
+	['vue', '<button><dialog :open="x">y</dialog></button>', 'y'],
+	['vue', '<button><details><Transition><summary>y</summary></Transition><p>z</p></details></button>', 'y'],
+	['vue', '<button><details><Transition><p>y</p>z</Transition></details></button>', ''],
+	['vue', '<button><b :popover="x">y</b></button>', 'y'],
+] as const)(
+	'only what the markup tells to be closed or hidden is no part of a name (%s): %s',
+	(language, code, expected) => {
+		const el = documentOf[language](code).querySelector('button')!;
+		expect(getAccnameOfEveryBranch(el, ARIA_RECOMMENDED_VERSION).replaceAll(/\s+/g, ' ').trim()).toBe(expected);
+	},
+);
+
+test.each([
+	'<label>x<details><template v-if="a"><summary><input></summary></template><b>y</b></details></label>',
+	'<label>x<details><Transition><summary><input></summary></Transition><b>y</b></details></label>',
+])('the summary of a closed details is found through what is no element of the output: %s', code => {
+	const el = documentOf.vue(code).querySelector('input')!;
+	expect(getAccnameOfEveryBranch(el, ARIA_RECOMMENDED_VERSION).trim()).toBe('x');
 });

@@ -19,9 +19,9 @@ import {
 	computeReferencedTextAlternative,
 	findNamingFigcaption,
 	getComputedRole,
+	hasClosedText,
 	EMBEDDED_CONTROL_ROLES,
-	isAriaTrue,
-	isHiddenByMarkup,
+	isHiddenFromName,
 	isInvisibleByStyle,
 	isExposedAsPresentational,
 	isNativeEmbeddedControl,
@@ -140,17 +140,20 @@ function computeNameWithoutThrowing(
  * @param version - The ARIA version
  * @param asReferenced - Computes it as a node referenced by `aria-labelledby` or
  *   `aria-describedby` instead of its accessible name
+ * @param referrer - The element that refers to it then ({@link getReferencedTextAlternative})
  */
 export function getAccnameVisits(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<any, any>,
 	version: ARIAVersion,
 	asReferenced: boolean,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	referrer: MLElement<any, any> | null = null,
 ): ReadonlyMap<MLElement<any, any>, readonly AccnameVisit[]> {
 	const visits = new Map<MLElement<any, any>, AccnameVisit[]>();
 	try {
 		const resolver: AccnameResolver = {
-			...createMLCoreResolver(el, version),
+			...createMLCoreResolver(el, version, false, asReferenced ? referrer : el),
 			onVisit(target, visit) {
 				// TODO: Remove cast when AccnameResolver is generic (#3178)
 				const targetEl = target as MLElement<any, any>;
@@ -174,14 +177,22 @@ export function getAccnameVisits(
 /**
  * The text alternative of the element as a node referenced by `aria-labelledby`
  * or `aria-describedby`. Errors are handled as in {@link getAccname}.
+ *
+ * @param el - The element that is referred to
+ * @param version - The ARIA version
+ * @param referrer - The element that refers to it, which is rendered then: what has to be open for that is
+ *   (`isHiddenFromName` of `@markuplint/ml-spec`)
+ * @returns The text alternative (may be empty)
  */
 export function getReferencedTextAlternative(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<any, any>,
 	version: ARIAVersion,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	referrer: MLElement<any, any> | null = null,
 ): string {
 	try {
-		return computeReferencedTextAlternative(el, createMLCoreResolver(el, version)).name;
+		return computeReferencedTextAlternative(el, createMLCoreResolver(el, version, false, referrer)).name;
 	} catch (error) {
 		logFailure(el, error);
 		return '';
@@ -339,11 +350,16 @@ const lookups: Pick<AccnameResolver, 'getElementById' | 'getLabelsForId' | 'getL
 	getLabels: (target: AccnameElement) => (target as MLElement<any, any>).getLabels().map(({ label }) => label),
 };
 
+/**
+ * @param rendered - The element that is taken as rendered: the one whose name is asked for, or the one that refers to it
+ */
 function createMLCoreResolver(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<any, any>,
 	version: ARIAVersion,
 	everyBranch = false,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	rendered: MLElement<any, any> | null = el,
 ): AccnameResolver {
 	const doc = el.ownerMLDocument;
 	return {
@@ -367,9 +383,12 @@ function createMLCoreResolver(
 			return isInvisibleByStyle(target as Element);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		hasClosedText(target: AccnameElement): boolean {
+			return hasClosedText(target as Element, rendered);
+		},
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isHidden(target: AccnameElement): boolean {
-			// TODO: Remove cast when isHiddenByMarkup accepts AccnameElement (#3178)
-			return isAriaTrue(target.getAttribute('aria-hidden')) || isHiddenByMarkup(target as Element);
+			return isHiddenFromName(target as Element, rendered);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isEmbeddedControl(target: AccnameElement): boolean {
