@@ -95,7 +95,7 @@
 									},
 									"!cwd": {
 										"type": "boolean",
-										"description": "If true, does not change the process working directory."
+										"deprecationMessage": "This property has no effect and will be removed in v6. Delete it: Markuplint does not change the working directory of its process."
 									}
 								},
 								"required": [
@@ -112,7 +112,7 @@
 									},
 									"!cwd": {
 										"type": "boolean",
-										"description": "If true, does not change the process working directory."
+										"deprecationMessage": "This property has no effect and will be removed in v6. Delete it: Markuplint does not change the working directory of its process."
 									}
 								},
 								"required": [
