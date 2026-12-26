@@ -1357,7 +1357,7 @@ A scan (`scan`, `auto`) writes it for you. The base of a relative path you write
 
 An entry that has a `filePath` — one you write, one a scan writes, or one in the data of `files` and `imports` (what `npx @markuplint/pretenders` writes) — is matched to the file that the linted file imports by `@markuplint/pretenders`, which `markuplint` does not install. Install it as described in [`scan`](#pretenders/scan); without it, markuplint fails with a message that says so.
 
-When you commit the data that `npx @markuplint/pretenders` writes, run the command again after you update the package. The data tells what the scanners of the release that wrote it could read, and the rules take it for what the component renders.
+When you commit the data that `npx @markuplint/pretenders` writes, run the command again after you update the package. The data tells what the scanners of the release that wrote it could read, and the rules take it for what the component renders. For an `.astro` component, the text and the names follow the compiler of Astro 7: a line break next to a tag is not text, and a member of a variable (`<motion.div>`) is a component.
 
 #### `scan` {#pretenders/scan}
 
