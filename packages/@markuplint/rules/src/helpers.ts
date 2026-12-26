@@ -195,8 +195,8 @@ export function isSelfClosed<T extends RuleConfigValue, O extends PlainData>(
  * text. An element without a close tag has no content in the source.
  *
  * A component that a pretender makes a raw-text element is not one to the parser: its children are the nodes of
- * the language, not the source between the tags. Its text is theirs when every child is text; an element or an
- * expression (a Vue mustache) is code whose text is not known.
+ * the language, not the source between the tags. Its text is theirs when every child is a text, or code that tells its
+ * text (`MLBlock#textContent`: `{'{}'}` of Astro); an element, or code that does not tell it, leaves the text unknown.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -217,7 +217,12 @@ export function getRawTextContent<T extends RuleConfigValue, O extends PlainData
 		return renderedRawText;
 	}
 	if (el.pretenderContext?.type === 'pretender') {
-		return [...el.childNodes].every(node => node.is(node.TEXT_NODE)) ? el.textContent : null;
+		// As they are written: `childNodes` does not list an expression that is a fragment
+		const isTold = [...el.getPureChildNodes()].every(
+			node =>
+				node.is(node.TEXT_NODE) || (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.textContent !== null),
+		);
+		return isTold ? el.textContent : null;
 	}
 	return el.closeTag ? sourceCode.slice(el.endOffset, el.closeTag.startOffset) : null;
 }

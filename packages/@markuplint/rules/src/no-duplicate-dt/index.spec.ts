@@ -299,3 +299,10 @@ test('[no-duplicate-dt-016] the names in the list that a component renders its c
 		duplicated(7),
 	);
 });
+
+test('[no-duplicate-dt-017] a string in braces is the name that a `dt` of JSX has', async () => {
+	const { violations } = await mlRuleTest(rule, 'const a = <dl><dt>{"a"}</dt><dd>b</dd><dt>a</dt><dd>c</dd></dl>;', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations.map(({ message }) => message)).toStrictEqual(['The name duplicated']);
+});

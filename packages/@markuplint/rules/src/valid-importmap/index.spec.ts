@@ -638,3 +638,22 @@ test('[valid-importmap-046] the text of a Vue component that a pretender makes a
 		},
 	]);
 });
+
+test.each(['{"{"}{rest}', '{rest}'])(
+	'[valid-importmap-047] the content of a component of Astro that has code of an unknown text is not judged: %s',
+	async children => {
+		const { violations } = await mlRuleTest(rule, `<MyScript type="importmap">${children}</MyScript>`, {
+			parser: { '.*': '@markuplint/astro-parser' },
+			pretenders: [{ selector: 'MyScript', as: { element: 'script', inheritAttrs: true } }],
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[valid-importmap-048] the content of a component of Astro whose code tells its text is judged', async () => {
+	const { violations } = await mlRuleTest(rule, `<MyScript type="importmap">{'not json'}</MyScript>`, {
+		parser: { '.*': '@markuplint/astro-parser' },
+		pretenders: [{ selector: 'MyScript', as: { element: 'script', inheritAttrs: true } }],
+	});
+	expect(violations.map(({ message }) => message)).toStrictEqual(['Import map must be valid JSON']);
+});
