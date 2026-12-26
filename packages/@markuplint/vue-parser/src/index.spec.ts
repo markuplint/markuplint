@@ -760,3 +760,10 @@ describe('the text that an interpolation renders', () => {
 		},
 	);
 });
+
+test('a mustache renders no element', () => {
+	const node = parse('<template><p>{{ a }}</p></template>').nodeList.find(
+		node => node.nodeName === '#ps:vue-expression-container',
+	);
+	expect(node.rendersUnknownElement).toBe(false);
+});
