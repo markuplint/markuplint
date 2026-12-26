@@ -99,7 +99,7 @@
 		"npm-run-all2": "9.1.0",
 		"oxfmt": "0.83.0",
 		"oxlint": "1.98.0",
-		"renovate": "45.43.4",
+		"renovate": "45.43.5",
 		"semver": "7.8.6",
 		"textlint": "16.2.1",
 		"textlint-filter-rule-comments": "1.3.0",
