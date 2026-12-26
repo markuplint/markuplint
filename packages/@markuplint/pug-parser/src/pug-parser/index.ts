@@ -1,9 +1,10 @@
-import lexer from 'pug-lexer';
+import type lexer from 'pug-lexer';
 // @ts-ignore
 import { Parser } from 'pug-parser';
 
 import { getOffsetFromLineAndCol } from '../utils/get-offset-from-line-and-col.js';
 import { PugSource } from './pug-source.js';
+import { readTokens, runParser } from './syntax-error.js';
 import { getTextPieces } from './text-pieces.js';
 import { TokenQueue } from './token-queue.js';
 import type { TextPiece } from './text-pieces.js';
@@ -60,7 +61,7 @@ export function pugParse(pug: string, useOffset = false) {
  * @returns The AST and the texts
  */
 export function parsePug(pug: string, useOffset = false): ParsedPug {
-	let lexOrigin = lexer(pug);
+	let lexOrigin = readTokens(pug);
 
 	/**
 	 * Exclude indent and outdent tokens when offset is received to avoid indentation errors:
@@ -96,10 +97,15 @@ export function parsePug(pug: string, useOffset = false): ParsedPug {
  */
 function parseTokens(tokens: readonly lexer.Token[]): PugAST.Block {
 	const parser = new Parser(tokens);
-	parser.tokens = new TokenQueue(tokens);
+	const queue = new TokenQueue(tokens);
+	parser.tokens = queue;
+	const ast = runParser(
+		() => parser.parse(),
+		() => queue.last ?? queue.peek(),
+	);
 	// The keys whose value is `undefined` (`filename`) are to be dropped
 	// eslint-disable-next-line unicorn/prefer-structured-clone
-	return JSON.parse(JSON.stringify(parser.parse()));
+	return JSON.parse(JSON.stringify(ast));
 }
 
 /**
@@ -213,6 +219,12 @@ function optimizeAST(
 	}
 
 	for (const node of originalAST.nodes) {
+		// That of HTML in `#[…]` has no column, and there is no token where it is
+		if (node.type === 'Block') {
+			nodes.push(...optimizeAST(node, source).nodes);
+			continue;
+		}
+
 		const line = node.line;
 		const column = node.column ?? 0;
 		const offset = source.offsetOf(line, column);
@@ -221,11 +233,6 @@ function optimizeAST(
 		const raw = source.code.slice(offset, endOffset);
 
 		switch (node.type) {
-			case 'Block': {
-				const block = optimizeAST(node, source);
-				nodes.push(...block.nodes);
-				continue;
-			}
 			case 'Tag': {
 				const attrs = getAttrs(node.attrs, source);
 
