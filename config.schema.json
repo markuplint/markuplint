@@ -310,7 +310,7 @@
 			"additionalProperties": false,
 			"properties": {
 				"parseError": {
-					"description": "Severity for the built-in `parse-error` channel. Off by default. A single severity applies to every code: the parse5 `ERR` codes, and the codes that a framework parser reports, such as `vue-ignored-side-effect-tag`. To set the severity of each code, use a `Record<code, severity>`. See https://markuplint.dev/docs/migration/v4-to-v5/rules/parse-error",
+					"description": "Severity for the built-in `parse-error` channel. By default, fatal errors are `error` and non-fatal errors are off. A single severity applies to every code: the parse5 `ERR` codes, and the codes that a framework parser reports, such as `vue-ignored-side-effect-tag`. To set the severity of each code, use a `Record<code, severity>`. See https://markuplint.dev/docs/migration/v4-to-v5/rules/parse-error",
 					"oneOf": [
 						{
 							"$ref": "https://raw.githubusercontent.com/markuplint/markuplint/main/packages/%40markuplint/ml-config/schema.json#/definitions/severity"

@@ -1,7 +1,11 @@
+import type { Severity } from './types.js';
+
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { describe, test, expect } from 'vitest';
+
+import { isSeverity } from './utils.js';
 
 type SchemaObject = {
 	readonly properties?: Readonly<Record<string, unknown>>;
@@ -96,5 +100,27 @@ describe('config.schema.json', () => {
 
 		expect(pretender.additionalProperties).toBe(false);
 		expect(Object.keys(pretender.properties ?? {})).toStrictEqual(['selector', 'as', 'filePath', 'localName']);
+	});
+});
+
+describe('ml-config/schema.json', () => {
+	const { definitions } = JSON.parse(
+		readFileSync(fileURLToPath(new URL('../schema.json', import.meta.url)), 'utf8'),
+	) as { readonly definitions: { readonly severity: { readonly enum: readonly string[] } } };
+
+	// `config.schema.json` and the schema of each rule refer to this list by its URL. A type has no values at run
+	// time: the type checker requires every member of `Severity` here.
+	const severities: Readonly<Record<Severity, true>> = { error: true, warning: true, info: true };
+
+	test('the severity of the schema has every value of the type `Severity`', () => {
+		expect(definitions.severity.enum.toSorted()).toStrictEqual(Object.keys(severities).toSorted());
+	});
+
+	test('isSeverity takes every severity of the schema', () => {
+		expect(definitions.severity.enum.filter(value => !isSeverity(value))).toStrictEqual([]);
+	});
+
+	test.each(['', 'INFO', 'notice', 'off'])('isSeverity does not take "%s"', value => {
+		expect(isSeverity(value)).toBe(false);
 	});
 });

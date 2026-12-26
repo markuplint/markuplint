@@ -3,7 +3,7 @@
 	"definitions": {
 		"severity": {
 			"type": "string",
-			"enum": ["error", "warning"]
+			"enum": ["error", "warning", "info"]
 		}
 	}
 }
