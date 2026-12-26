@@ -89,7 +89,7 @@ Settings applied through a selector take priority over those in `rules`. When se
 
 A violation follows the setting of the element it is reported on, even if the rule found it while checking another element. For example, `no-duplicate-dt` checks a `<dl>` and reports a `<dt>`. If you set `"no-duplicate-dt": false` for the `<dt>`, that `<dt>` is not reported. Text and comments use the setting of the element that contains them, unless the `childNodeRules` of that element apply a different setting to them.
 
-There are two exceptions. [`permitted-contents`](/docs/rules/permitted-contents) is set for the element whose contents are checked, so disable it for the parent (e.g., `ul`), not for the reported child. Violations reported on the document itself (`require-doctype`, `no-obsolete-doctype`, `require-h1`, and `require-element` in `rules`) follow the settings in `rules`.
+There are two exceptions. [`permitted-contents`](/docs/rules/permitted-contents) is set for the element whose contents are checked, so disable it for the parent (e.g., `ul`), not for the reported child. If the reported element is one that `<a>` or `<video>` disallows at any depth, disable it for that `<a>` or `<video>`. Violations reported on the document itself (`require-doctype`, `no-obsolete-doctype`, `require-h1`, and `require-element` in `rules`) follow the settings in `rules`.
 
 You can use base rule names (e.g., `"no-unknown-role"`) and namespace wildcards (e.g., `"a11y/*": false`) in both `nodeRules` and `childNodeRules`. They also apply to the named rules defined by presets. See the [nodeRules reference](/docs/configuration/properties#noderules) for details.
 
