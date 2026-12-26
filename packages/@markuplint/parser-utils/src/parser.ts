@@ -63,6 +63,7 @@ import { findFlatStatements } from './flat-statements.js';
 import { ignoreFrontMatter } from './ignore-front-matter.js';
 import { ParserError } from './parser-error.js';
 import { PositionFinder } from './position-finder.js';
+import { readErrorPosition } from './read-error-position.js';
 import { shiftPositions } from './shift-leading-bom.js';
 import { sortNodes } from './sort-nodes.js';
 import { getChildNamespace, getEncoding, getNamespace } from './get-namespace.js';
@@ -703,16 +704,20 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	}
 
 	/**
-	 * Wraps an arbitrary error into a ParserError with source location information.
-	 * Extracts line and column numbers from common error formats.
+	 * Makes a {@link ParserError} from whatever was thrown while a document was parsed.
 	 *
-	 * @param error - The original error to wrap
-	 * @returns A ParserError containing the original error's message and location data
+	 * The position is what a library, or a parser of markuplint, has written on the error: the line as `line` or
+	 * `lineNumber`, the column as `col` or `column`. A number that is not known is `0`. Override this method for a library
+	 * that counts columns from 0, that uses other names, or that writes the line or the column alone: on Bun, and in Safari
+	 * and Firefox, the other number may be one in the JavaScript code then.
+	 *
+	 * @param error - What was thrown. It may be something other than an error
+	 * @returns A ParserError with the stack and the position of the error. Its message starts with the name of the error
+	 *   (`RangeError: …`)
 	 */
 	parseError(error: any): ParserError {
 		return new ParserError(error, {
-			line: error?.line ?? error?.lineNumber ?? 0,
-			col: error?.col ?? error?.column ?? 0,
+			...readErrorPosition(error),
 			raw: error?.raw ?? this.rawCode,
 			stack: error?.stack,
 		});
