@@ -1,0 +1,38 @@
+# What gives JavaScript an array in memory of an addon. `markuplint-js-bindings/src/addon.rs` says why none is, and what to
+# use. `napi` has more of these with its features `napi6` and `compat-mode`, which no crate turns on
+disallowed-types = [
+    "napi::bindgen_prelude::Buffer",
+    "napi::bindgen_prelude::Float32Array",
+    "napi::bindgen_prelude::Float64Array",
+    "napi::bindgen_prelude::Int16Array",
+    "napi::bindgen_prelude::Int32Array",
+    "napi::bindgen_prelude::Int8Array",
+    "napi::bindgen_prelude::Uint16Array",
+    "napi::bindgen_prelude::Uint32Array",
+    "napi::bindgen_prelude::Uint8Array",
+    "napi::bindgen_prelude::Uint8ClampedArray",
+]
+disallowed-methods = [
+    "napi::bindgen_prelude::ArrayBuffer::from_data",
+    "napi::bindgen_prelude::ArrayBuffer::from_external",
+    "napi::bindgen_prelude::BufferSlice::from_data",
+    "napi::bindgen_prelude::BufferSlice::from_external",
+    "napi::bindgen_prelude::Float32ArraySlice::from_data",
+    "napi::bindgen_prelude::Float32ArraySlice::from_external",
+    "napi::bindgen_prelude::Float64ArraySlice::from_data",
+    "napi::bindgen_prelude::Float64ArraySlice::from_external",
+    "napi::bindgen_prelude::Int16ArraySlice::from_data",
+    "napi::bindgen_prelude::Int16ArraySlice::from_external",
+    "napi::bindgen_prelude::Int32ArraySlice::from_data",
+    "napi::bindgen_prelude::Int32ArraySlice::from_external",
+    "napi::bindgen_prelude::Int8ArraySlice::from_data",
+    "napi::bindgen_prelude::Int8ArraySlice::from_external",
+    "napi::bindgen_prelude::Uint16ArraySlice::from_data",
+    "napi::bindgen_prelude::Uint16ArraySlice::from_external",
+    "napi::bindgen_prelude::Uint32ArraySlice::from_data",
+    "napi::bindgen_prelude::Uint32ArraySlice::from_external",
+    "napi::bindgen_prelude::Uint8ArraySlice::from_data",
+    "napi::bindgen_prelude::Uint8ArraySlice::from_external",
+    "napi::bindgen_prelude::Uint8ClampedSlice::from_data",
+    "napi::bindgen_prelude::Uint8ClampedSlice::from_external",
+]

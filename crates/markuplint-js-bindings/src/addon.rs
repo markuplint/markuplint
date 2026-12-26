@@ -1,4 +1,10 @@
 //! The N-API addon, for Node.js, Bun and Deno.
+//!
+//! No function gives JavaScript an array in memory of this library. Each is a copy in memory that the JavaScript engine
+//! allocates, which is what `copy_from` of `Uint32ArraySlice` and its like make. `clippy.toml` of the workspace refuses what
+//! `napi` has for the others. Node.js frees an array of this library when a thread of V8 asks for it, which can be at any
+//! time. While Node.js is ending, that can abort the process on Windows (`Assertion failed: !(handle->flags &
+//! UV_HANDLE_CLOSING)`). It is a bug of Node.js, which <https://github.com/nodejs/node/pull/67417> corrects.
 
 use std::{cell::RefCell, mem::ManuallyDrop};
 
@@ -8,7 +14,7 @@ use markuplint_jsx_parser::{
 };
 use napi::{
     Either, Env,
-    bindgen_prelude::{Function, Result, Uint32Array, Utf16String},
+    bindgen_prelude::{Function, Result, Uint32ArraySlice, Utf16String},
 };
 use napi_derive::napi;
 
@@ -40,8 +46,8 @@ fn read(env: Env, source: &[u16]) -> Result<std::result::Result<Parsed<'_>, Synt
 
 /// The nodes of a source, in the form that `wire.rs` describes.
 #[napi(object)]
-pub struct JsxNodes {
-    pub numbers: Uint32Array,
+pub struct JsxNodes<'env> {
+    pub numbers: Uint32ArraySlice<'env>,
     pub text: Utf16String,
 }
 
@@ -61,12 +67,12 @@ pub struct JsxSyntaxError {
 /// a Rust error. A syntax error is returned.
 #[napi(catch_unwind)]
 #[allow(clippy::needless_pass_by_value)]
-pub fn parse_jsx(
-    env: Env,
+pub fn parse_jsx<'env>(
+    env: &'env Env,
     source: Utf16String,
     element_type: Function<String, u32>,
-) -> Result<Either<JsxNodes, JsxSyntaxError>> {
-    let parsed = match read(env, &source)? {
+) -> Result<Either<JsxNodes<'env>, JsxSyntaxError>> {
+    let parsed = match read(*env, &source)? {
         Ok(parsed) => parsed,
         Err(error) => {
             return Ok(Either::B(JsxSyntaxError {
@@ -93,7 +99,7 @@ pub fn parse_jsx(
     }
     let wire = Wire::new(&nodes);
     Ok(Either::A(JsxNodes {
-        numbers: wire.numbers.into(),
+        numbers: Uint32ArraySlice::copy_from(env, wire.numbers)?,
         text: wire.text.into(),
     }))
 }

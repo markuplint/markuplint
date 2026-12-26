@@ -31,9 +31,10 @@ jobs:
         # transformation) with no platform-dependent I/O, path handling, or
         # system calls. Cross-platform concerns (file paths, line endings,
         # Unicode normalization) are handled by the Node.js/TS layer.
-        # Two things are the system's: how large a stack a thread can have (`with_stack_for` of
-        # `markuplint-jsx-parser`), and how the thread of the addon ends when Node.js unloads it
-        # (`read` in `addon.rs` of `markuplint-js-bindings`). `js-native.yml` runs both on every platform.
+        # Three things are the system's: how large a stack a thread can have (`with_stack_for` of
+        # `markuplint-jsx-parser`), how the thread of the addon ends when Node.js unloads it (`read` in
+        # `addon.rs` of `markuplint-js-bindings`), and what happens when an array of the addon is freed
+        # while Node.js is ending (the start of the same file). `js-native.yml` runs them on every platform.
         # `markuplint-js-analysis` asks for a large stack too (`stack_for`), and is not in the addon.
         runs-on: ubuntu-latest
         steps:
