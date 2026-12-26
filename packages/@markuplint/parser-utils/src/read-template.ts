@@ -103,6 +103,11 @@ export type TemplateLanguage = {
 	readonly isRepeated?: (element: MLASTElement) => boolean;
 	/** The code of a node that declares names for what is in it, and for its attributes */
 	readonly getScope?: (node: MLASTElement | Block) => string | undefined;
+	/**
+	 * The characters of a text, where the language reads one otherwise than HTML does. Its white space is then condensed as
+	 * that of the other texts is. `undefined` for a text that is read as HTML reads it
+	 */
+	readonly readsText?: (node: MLASTText) => string | undefined;
 	/** Whether the language removes a text of white space between two nodes. That at an end of a list is not asked. */
 	readonly removesWhiteSpace?: (raw: string, previous: MLASTChildNode, next: MLASTChildNode) => boolean;
 	/** Whether the language removes the white space at the ends of a list from a text that has something else too */
@@ -358,11 +363,12 @@ function passTo(
 }
 
 function readText(
-	{ raw, data }: MLASTText,
+	node: MLASTText,
 	previous: MLASTChildNode | undefined,
 	next: MLASTChildNode | undefined,
-	{ isPreformatted, removesWhiteSpace }: Context,
+	{ isPreformatted, removesWhiteSpace, readsText }: Context,
 ): string {
+	const { raw, data } = node;
 	const text = data ?? decodeEntities(raw);
 	if (isPreformatted) {
 		return text;
@@ -370,7 +376,7 @@ function readText(
 	if (previous && next && ONLY_WHITE_SPACE.test(raw) && removesWhiteSpace?.(raw, previous, next)) {
 		return '';
 	}
-	return text.replaceAll(WHITE_SPACES, ' ');
+	return (readsText?.(node) ?? text).replaceAll(WHITE_SPACES, ' ');
 }
 
 function isEmptyText(node: TemplateNode): boolean {
