@@ -677,7 +677,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				Object.assign(parserError, {
 					...(parserError.line === 1 && parserError.col > 0 ? { col: parserError.col + BOM.length } : {}),
 					// The source an error quotes by default is the one without the BOM
-					...(parserError.raw === this.rawCode ? { raw: rawCode } : {}),
+					...(parserError.raw === this.rawCode && (error as any)?.raw == null ? { raw: rawCode } : {}),
 				});
 			}
 			throw parserError;
@@ -1049,6 +1049,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * @param options - Controls end tag creation, fragment handling, and property overrides
 	 *   (`createEndTagToken` is called for a ghost element too)
 	 * @returns An array of AST nodes including the start tag, optional end tag, and any sibling nodes
+	 * @throws {ParserError} When the tag, or an attribute of it, cannot be read. Its position is where that starts
 	 */
 	visitElement(
 		token: ChildToken & {
@@ -2450,11 +2451,17 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 							throw error;
 						}
 
-						({ offset, line, col } = this.#getEndLocation(attr));
-
+						// An override of `visitAttr` that reads nothing would get the same text again without end. That is a
+						// defect of the parser, not of the document, so a fatal error is thrown, in `failSafe` too.
 						if (leftover === attr.__rightText) {
-							throw new SyntaxError(`Invalid attribute syntax: ${leftover}`);
+							throw Object.assign(new SyntaxError(`Invalid attribute syntax: ${leftover}`), {
+								line,
+								col,
+								raw: leftover,
+							});
 						}
+
+						({ offset, line, col } = this.#getEndLocation(attr));
 
 						leftover = attr.__rightText == null ? '' : `${attr.__rightText}`;
 
@@ -2521,12 +2528,15 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 
 		const leftover = chars.rest();
 
-		if (!failSafe && !leftover && state === TagState.TagName) {
-			throw new SyntaxError(`Invalid tag syntax: "${raw}"`);
-		}
+		const endsInName = !leftover && state === TagState.TagName;
 
-		if (!failSafe && !namelessFragment && tagName === '') {
-			throw new SyntaxError(`No tag name: "${raw}"`);
+		if (!failSafe && (endsInName || (!namelessFragment && tagName === ''))) {
+			const tag = raw.slice(tagStartOffset - initialOffset);
+			throw new ParserError(`${endsInName ? 'Invalid tag syntax' : 'No tag name'}: "${tag}"`, {
+				line: tagStartLine,
+				col: tagStartCol,
+				raw: tag,
+			});
 		}
 
 		const rawCodeFragment = raw.slice(beforeOpenTagChars.length, raw.length - leftover.length);
