@@ -4,10 +4,10 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 import { getFlatBranchesIn, isConditionalBlock, mayRepeat, rendersOneOf } from '@markuplint/ml-core';
 
 /**
- * How many conditional nodes the children are read with at most. The conditionals of a parent multiply (`n` blocks of
- * `{#if}` without an `{:else}` make `2^n` patterns), and nothing limits the blocks in `MLNode#conditionalChildNodes`.
+ * In how many ways the children are read at most. The conditionals of a parent multiply (`n` blocks of `{#if}` without an
+ * `{:else}` make `2^n` patterns), and nothing limits the blocks in `MLNode#conditionalChildNodes`.
  */
-const MAX_CONDITIONAL_NODES = 6;
+const MAX_RENDER_PATTERNS = 64;
 
 /**
  * The children in each way that the conditionals among them are rendered (`MLNode#conditionalChildNodes`), for a rule
@@ -22,7 +22,7 @@ export function getRenderPatterns<T extends RuleConfigValue, O extends PlainData
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	parent: ChildNode<T, O>,
 ): (readonly ChildNode<T, O>[])[] | null {
-	return countConditionalNodes(parent) > MAX_CONDITIONAL_NODES
+	return countRenderPatterns(parent) > MAX_RENDER_PATTERNS
 		? null
 		: parent.conditionalChildNodes().map(children => [...children]);
 }
@@ -56,16 +56,19 @@ export function hasFlatConditional<T extends RuleConfigValue, O extends PlainDat
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	parent: ChildNode<T, O>,
 ): boolean {
-	return getFlatConditionalBranches(parent).size > 0;
+	return getFlatConditionalStatements(parent).size > 0;
 }
 
-function getFlatConditionalBranches<T extends RuleConfigValue, O extends PlainData>(
+/** The statements whose tags are beside the children, each as its branches */
+function getFlatConditionalStatements<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	parent: ChildNode<T, O>,
-): ReadonlySet<object> {
+): ReadonlySet<FlatBranch['statement']> {
 	return new Set(
 		[...parent.childNodes].flatMap(child =>
-			getFlatBranchesIn(child, parent).filter(branch => isConditionalBranch(branch)),
+			getFlatBranchesIn(child, parent)
+				.filter(branch => isConditionalBranch(branch))
+				.map(({ statement }) => statement),
 		),
 	);
 }
@@ -217,17 +220,36 @@ export function getNodesOfLoops<T extends RuleConfigValue, O extends PlainData>(
 	});
 }
 
-function countConditionalNodes<T extends RuleConfigValue, O extends PlainData>(
+/**
+ * In how many ways the conditionals among the children are rendered at most: each chain has one of its branches or none, and
+ * the chains multiply.
+ */
+function countRenderPatterns<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	parent: ChildNode<T, O>,
 ): number {
-	let count = getFlatConditionalBranches(parent).size;
+	let count = 1;
+	for (const { length } of getFlatConditionalStatements(parent)) {
+		count *= length + 1;
+	}
+	let family = '';
+	let ofChain = 0;
 	for (const node of parent.childNodes) {
-		if (standsForBranch(node)) {
-			count += 1 + countConditionalNodes(node);
-		} else if (node.is(node.ELEMENT_NODE) && node.blockBehavior && node.blockBehavior.type !== 'each') {
-			count++;
+		const type =
+			node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) || node.is(node.ELEMENT_NODE)
+				? node.blockBehavior?.type
+				: undefined;
+		if (!type || type === 'each' || type === 'end') {
+			continue;
+		}
+		const ofBranch = standsForBranch(node) ? countRenderPatterns(node) : 1;
+		if (family !== '' && type.startsWith(`${family}:`)) {
+			ofChain += ofBranch;
+		} else {
+			count *= ofChain + 1;
+			family = type.split(':')[0]!;
+			ofChain = ofBranch;
 		}
 	}
-	return count;
+	return count * (ofChain + 1);
 }

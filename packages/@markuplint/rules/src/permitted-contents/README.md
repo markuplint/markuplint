@@ -248,13 +248,15 @@ If there is a tag rule for the element, the components are checked by the names 
 
 ### Conditional child nodes
 
-By default, the branches of a template language block (`{#if}` in Svelte, `if` and `case` in Pug) and the content of a `<template v-if>` are treated as one unknown child. Set `evaluateConditionalChildNodes` to `true` to check each way that they can be rendered. The nodes of a branch are rendered together. A chain that ends with `else` (or `default`) renders one of its branches, and the next `if` starts another chain. Vue's `<template v-for>` is not a branch. Its body is a child of the element above it, like the body of an `{#each}` block.
+By default, a violation in the branches of a template language block (`{#if}` in Svelte, `if` and `case` in Pug) and in the content of a `<template v-if>` is reported only when no way of rendering them avoids it. Set `evaluateConditionalChildNodes` to `true` to check each way that they can be rendered. The nodes of a branch are rendered together. A chain that ends with `else` (or `default`) renders one of its branches, and the next `if` starts another chain. Vue's `<template v-for>` is not a branch. Its body is a child of the element above it, like the body of an `{#each}` block.
 
 Content that an element doesn't allow at any depth is not allowed in any branch. It is therefore reported in a `<template v-if>` even when the option is off: `<button><template v-if="a"><a href="/">b</a></template></button>`.
 
 The option doesn't affect template languages whose tags are written alongside the content (`<% if (a) { %>` in EJS, `<?php if ($a): ?>`). The rule always checks [the branches of their conditions](/docs/guides/beyond-html#branches) and reports a child that is not allowed in one of them.
 
-With the option off, a missing required child is reported only when it is missing whichever branch is rendered. (With more than six conditions among the children, it is reported only when no branch has it.) With the option on, it is reported when it is missing in at least one of the ways that the branches can be rendered. A loop may render a different branch in each iteration, so a child in any of its branches is not treated as missing: `{xs.map(x => (x.a ? <dt /> : <dd />))}` has both.
+With the option off, a child in a branch of a block or in a `<template v-if>` that is not allowed is reported only when every way of rendering the branches has such a child: both `<p>` of `<ul>{#if a}<p>a</p>{:else}<p>b</p>{/if}</ul>` are reported. Nothing is reported when one of the ways is right, or when the branches among the children can be rendered in more than 64 ways.
+
+In the same way, a missing required child is reported only when it is missing whichever branch is rendered. (When the branches can be rendered in more than 64 ways, it is reported only when no branch has it.) With the option on, it is reported when it is missing in at least one of the ways that the branches can be rendered. A loop may render a different branch in each iteration, so a child in any of its branches is not treated as missing: `{xs.map(x => (x.a ? <dt /> : <dd />))}` has both.
 
 What a template language outputs in an element that allows only text (`title`, `textarea`) is text. It is combined with the text next to it: `<title>{page} - Site</title>` has one piece of content.
 

@@ -1,4 +1,4 @@
-import type { Pretender } from '@markuplint/ml-config';
+import type { Config, Pretender } from '@markuplint/ml-config';
 
 import { mlRuleTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
@@ -850,10 +850,19 @@ describe('a slot among the descendants of a host', () => {
 		expect(violations).toStrictEqual([reported()]);
 	});
 
-	test('[require-owned-elements-077] a light child that a slot takes and that has a mutable attribute may be the owned element', async () => {
+	test('[require-owned-elements-077] a light child that a slot takes is no owned element for a class that code gives', async () => {
 		const { violations } = await mlRuleTest(
 			rule,
 			'<div role="list"><template shadowrootmode="open"><slot></slot></template><p className={name}>y</p></div>',
+			jsx,
+		);
+		expect(violations).toStrictEqual([reported()]);
+	});
+
+	test('[require-owned-elements-130] a light child that a slot takes and that has a mutable attribute may be the owned element', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<div role="list"><template shadowrootmode="open"><slot></slot></template><p role={role}>y</p></div>',
 			jsx,
 		);
 		expect(violations).toStrictEqual([]);
@@ -906,9 +915,17 @@ describe('a slot among the descendants of a host', () => {
 describe('a branch of a conditional block', () => {
 	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
 
-	test('[require-owned-elements-083] an expression in a branch of a conditional block may render the owned element', async () => {
+	test('[require-owned-elements-083] an expression of Svelte in a branch of a conditional block renders a text, not the owned element', async () => {
 		const { violations } = await mlRuleTest(rule, '<div role="list">{#if a}{item}{/if}</div>', svelte);
-		expect(violations).toStrictEqual([]);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'The child element requires the "listitem" role. Or, require aria-busy="true"',
+				raw: '<div role="list">',
+			},
+		]);
 	});
 
 	test('[require-owned-elements-084] a component in a branch of a conditional block may render the owned element', async () => {
@@ -925,9 +942,17 @@ describe('a branch of a conditional block', () => {
 		expect(violations).toStrictEqual([]);
 	});
 
-	test('[require-owned-elements-086] an expression in a loop block may render the owned element', async () => {
+	test('[require-owned-elements-086] an expression of Svelte in a loop block renders a text, not the owned element', async () => {
 		const { violations } = await mlRuleTest(rule, '<div role="list">{#each xs as x}{x}{/each}</div>', svelte);
-		expect(violations).toStrictEqual([]);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'The child element requires the "listitem" role. Or, require aria-busy="true"',
+				raw: '<div role="list">',
+			},
+		]);
 	});
 });
 
@@ -959,14 +984,26 @@ describe('a template that Vue renders away', () => {
 		});
 
 		test.each([
-			['a template of v-if', '<ul><template v-if="x"><p>a</p></template></ul>'],
-			['a named slot', '<List><template #item><p>a</p></template></List>'],
-			['a dynamic slot', '<List><template #[name]><p>a</p></template></List>'],
+			[
+				'a template of v-if is rendered in its place',
+				'<ul><template v-if="x"><p>a</p></template></ul>',
+				[
+					{
+						severity: 'error' as const,
+						line: 1,
+						col: 11,
+						message: 'The "list" role expects the "listitem" role',
+						raw: '<ul>',
+					},
+				],
+			],
+			['a named slot may be rendered anywhere', '<List><template #item><p>a</p></template></List>', []],
+			['a dynamic slot may be rendered anywhere', '<List><template #[name]><p>a</p></template></List>', []],
 		])(
-			'[require-owned-elements-088] %s may be rendered anywhere, or not at all, so what is in it is not judged',
-			async (_, code) => {
+			'[require-owned-elements-088] what is in a template that is rendered away is judged when its place is known: %s',
+			async (_, code, expected) => {
 				const { violations } = await mlRuleTest(rule, `<template>${code}</template>`, config);
-				expect(violations).toStrictEqual([]);
+				expect(violations).toStrictEqual(expected);
 			},
 		);
 
@@ -1514,11 +1551,26 @@ test.each([
 test.each([
 	['<ul>{a.map(b => <li>{b}</li>)}</ul>'],
 	['<ul>{a.map(b => (b ? <p>{b}</p> : c))}</ul>'],
-	['<ul>{a && <p>{b}</p>}</ul>'],
-])('[require-owned-elements-120] an expression of Astro may render what the element has to own: %s', async code => {
-	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/astro-parser' } });
-	expect(violations).toStrictEqual([]);
-});
+	[
+		'<ul>{a && <p>{b}</p>}</ul>',
+		// What is in the `p` is owned by it, whatever it is
+		[
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'The "list" role expects the "listitem" role',
+				raw: '<ul>',
+			},
+		],
+	],
+])(
+	'[require-owned-elements-120] an expression of Astro may render what the element has to own, unless another element owns it: %s',
+	async (code, expected = []) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/astro-parser' } });
+		expect(violations).toStrictEqual(expected);
+	},
+);
 
 test.each([
 	['jsx', '<tr><td>a</td></tr>'],
@@ -1549,4 +1601,229 @@ test.each([
 			raw: '<tr>',
 		},
 	]);
+});
+
+describe('a table that is presentational', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
+
+	test.each<[string, Pick<Config, 'parser' | 'specs'>]>([
+		['<table role="none"><tr><td>a</td></tr></table>', {}],
+		['<table role="presentation"><thead><tr><th>a</th></tr></thead><tbody><tr><td>a</td></tr></tbody></table>', {}],
+		['<table role="presentation"><tbody><tr><td>a</td></tr></tbody></table>', jsx],
+		['<ul role="none"><li>a</li></ul>', {}],
+	])('[require-owned-elements-123] its rows are none, so they own no cell: %s', async (code, config) => {
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+	});
+
+	test('[require-owned-elements-124] a row of a table that is not is still asked for its cells', async () => {
+		expect((await mlRuleTest(rule, '<table><tr></tr></table>')).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 8,
+				message:
+					'The child element requires the roles: "cell", "columnheader", "gridcell", "rowheader". Or, require aria-busy="true"',
+				raw: '<tr>',
+			},
+		]);
+	});
+});
+
+describe('the branches of a condition', () => {
+	const parserOf = (language: string) => ({ parser: { '.*': `@markuplint/${language}-parser` } });
+	const listExpectsItem = (col: number, raw: string) => ({
+		severity: 'error',
+		line: 1,
+		col,
+		message: 'The "list" role expects the "listitem" role',
+		raw,
+	});
+
+	test.each([
+		['jsx', '<ul>{a && <p>a</p>}</ul>', 1, '<ul>'],
+		['jsx', '<ul>{a ? <p>a</p> : <b>b</b>}</ul>', 1, '<ul>'],
+		['svelte', '<ul>{#if a}<p>a</p>{/if}</ul>', 1, '<ul>'],
+		['svelte', '<ul>{#if a}<p>a</p>{:else}<p>b</p>{/if}</ul>', 1, '<ul>'],
+		['svelte', '<ul>{#if a}{#if b}<p>a</p>{/if}{/if}</ul>', 1, '<ul>'],
+		['svelte', '<ul>{#key a}<p>a</p>{/key}</ul>', 1, '<ul>'],
+		['vue', '<template><ul><p v-if="a">a</p><p v-else>b</p></ul></template>', 11, '<ul>'],
+		['pug', 'ul\n  case a\n    when 1\n      p a\n    default\n      p b', 1, 'ul'],
+		['erb', '<ul><% if a %><p>a</p><% end %></ul>', 1, '<ul>'],
+	])('[require-owned-elements-125] none of them has the owned element (%s: %s)', async (language, code, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code, parserOf(language));
+		expect(violations).toStrictEqual([listExpectsItem(col, raw)]);
+	});
+
+	test.each([
+		['jsx', '<ul>{a && <li>a</li>}</ul>'],
+		['jsx', '<ul>{a ? <p>a</p> : b}</ul>'],
+		['jsx', '<ul>{a && <>{b}</>}</ul>'],
+		['svelte', '<ul>{#if a}<p>a</p>{:else}<li>b</li>{/if}</ul>'],
+		['svelte', '<ul>{#if a}<p>a</p>{:else}{@render b()}{/if}</ul>'],
+		['svelte', '<ul>{#if a}<p>a</p>{:else}{@html b}{/if}</ul>'],
+		['vue', '<template><ul><p v-if="a">a</p><li v-else>b</li></ul></template>'],
+		['vue', '<template><ul><template v-if="a"><p>a</p></template><Item v-else /></ul></template>'],
+		['pug', 'ul\n  case a\n    when 1\n      p a\n    default\n      li b'],
+		['pug', 'ul\n  if a\n    include b'],
+		['erb', '<ul><% if a %><p>a</p><% else %><%= b %><% end %></ul>'],
+	])('[require-owned-elements-126] one of them may have the owned element (%s: %s)', async (language, code) => {
+		expect((await mlRuleTest(rule, code, parserOf(language))).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		['jsx', '<ul onClick={a}><p>a</p></ul>', [listExpectsItem(1, '<ul onClick={a}>')]],
+		['jsx', '<ul><p onClick={a}>a</p></ul>', [listExpectsItem(1, '<ul>')]],
+		['vue', '<template><ul><p @click="a">a</p></ul></template>', [listExpectsItem(11, '<ul>')]],
+		['jsx', '<ul><p role={a}>a</p></ul>', []],
+	])('[require-owned-elements-127] an event gives an element no role (%s: %s)', async (language, code, expected) => {
+		expect((await mlRuleTest(rule, code, parserOf(language))).violations).toStrictEqual(expected);
+	});
+});
+
+describe('what the element owns', () => {
+	const lint = async (language: string, code: string) =>
+		(
+			await mlRuleTest(rule, code, {
+				parser: { '.*': `@markuplint/${language}-parser` },
+				...(language === 'vue' ? { specs: { '.*': '@markuplint/vue-spec' } } : {}),
+				...(language === 'jsx' ? { specs: { '.*': '@markuplint/react-spec' } } : {}),
+			})
+		).violations;
+
+	test.each([
+		['jsx', '<ul><p>{b}</p></ul>', 1],
+		['jsx', '<ul><p><X /></p></ul>', 1],
+		['jsx', '<ul><p className={a}>b</p></ul>', 1],
+		['vue', '<template><ul><p :class="a">b</p></ul></template>', 11],
+		['svelte', '<ul><p>{@render a()}</p></ul>', 1],
+		['ejs', '<ul><p><%- a %></p></ul>', 1],
+	])(
+		'[require-owned-elements-128] is not what another element owns, though it is not told (%s: %s)',
+		async (language, code, col) => {
+			expect(await lint(language, code)).toStrictEqual([
+				{
+					severity: 'error',
+					line: 1,
+					col,
+					message: 'The "list" role expects the "listitem" role',
+					raw: '<ul>',
+				},
+			]);
+		},
+	);
+
+	test.each([
+		['jsx', '<ul><div>{b}</div></ul>'],
+		['jsx', '<ul><div><div><X /></div></div></ul>'],
+		['jsx', '<ul><p role={a}>b</p></ul>'],
+		['jsx', '<ul><p {...a}>b</p></ul>'],
+		['vue', '<template><ul><div><slot /></div></ul></template>'],
+		// An attribute gives the content
+		['vue', '<template><ul v-html="a"></ul></template>'],
+		['vue', '<template><ul><p>a</p><div v-html="b"></div></ul></template>'],
+		['jsx', '<ul dangerouslySetInnerHTML={a} />'],
+		['astro', '<div role="list"><h2>1</h2><Fragment set:html={a} /></div>'],
+		['astro', '<ul><p>1</p>{a && <Fragment set:html={b} />}</ul>'],
+	])('[require-owned-elements-129] may be what is not told (%s: %s)', async (language, code) => {
+		expect(await lint(language, code)).toStrictEqual([]);
+	});
+});
+
+describe('content that is known in part', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['astro', '<ul><Fragment set:html={b} /></ul>'],
+		['vue', '<template><ul :innerHTML="a"></ul></template>'],
+		['jsx', '<ul children={a} />'],
+	])(
+		'[require-owned-elements-131] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'html',
+			'<div role="list"><ul role="none"><li>x</li></ul></div>',
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 1,
+					message: 'The "list" role expects the "listitem" role',
+					raw: '<div role="list">',
+				},
+			],
+		],
+		[
+			'html',
+			'<div role="grid"><table role="none"><tr><td>a</td></tr></table></div>',
+			[
+				{
+					severity: 'error',
+					line: 1,
+					col: 1,
+					message: 'The "grid" role expects the roles: "caption", "row", "rowgroup > row"',
+					raw: '<div role="grid">',
+				},
+			],
+		],
+	])(
+		'[require-owned-elements-132] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
+});
+
+describe('content that code or a slot may render', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['ejs', '<% function item(x) { %><li>a</li><% } %><ul><% xs.forEach(item) %></ul>'],
+		['pug', '- function item(x)\n  li a\nul\n  - item(1)'],
+	])(
+		'[require-owned-elements-133] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+});
+
+test.each([
+	['<ul role="none" tabindex="0"><li>a</li></ul>'],
+	['<ul role="none" tabindex="0"><li role="listitem">a</li></ul>'],
+	['<ul role="none" aria-label="a"><li role="listitem">a</li></ul>'],
+	['<table role="none" tabindex="0"><tr><td>a</td></tr></table>'],
+	['<table role="none" tabindex="0"><tr role="row"><td role="cell">a</td></tr></table>'],
+])('[require-owned-elements-134] an element keeps its role when its `none` is ignored: %s', async code => {
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
 });

@@ -1,12 +1,7 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { isPretenderAttrsUnknown } from '../helpers.js';
-import {
-	getUnmovedChildrenOfEveryBranch,
-	getReportedNode,
-	selectContentOwners,
-	tellsRenderedChildren,
-} from '../rendered-children.js';
+import { contentIsGivenByAttr, isPretenderAttrsUnknown, mayHoldUnknownElement } from '../helpers.js';
+import { getUnmovedChildrenOfEveryBranch, getReportedNode, selectContentOwners } from '../rendered-children.js';
 
 import meta from './meta.js';
 
@@ -30,6 +25,10 @@ import meta from './meta.js';
  * check that the element is labelable. For a component the children are the ones that it
  * renders, so one that it is given and does not render is not enough.
  *
+ * A `label` whose content the markup does not tell may have a control in it (`<label>{children}</label>`,
+ * `<label v-html="a">`), and is not reported. Code that renders a text or nothing (`{'a'}`, `{{ a }}` of Vue) brings
+ * none ({@link mayHoldUnknownElement}).
+ *
  * A block that is not a fragment and has no `blockBehavior` is neither
  * flattened nor a branch, so an element that exists only inside it is not
  * counted. A Svelte `{#snippet}` is that kind of block: its body is a
@@ -52,7 +51,7 @@ export default createRule({
 			if (label.hasAttribute('for') || label.attributeMayBeSetByCode('for')) {
 				continue;
 			}
-			if (!tellsRenderedChildren(label)) {
+			if (contentIsGivenByAttr(label, 'element') || mayHoldUnknownElement(label)) {
 				continue;
 			}
 			const hasElementInSomeBranch = getUnmovedChildrenOfEveryBranch(label).some(node =>

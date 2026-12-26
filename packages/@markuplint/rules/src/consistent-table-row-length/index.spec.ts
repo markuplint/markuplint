@@ -1395,3 +1395,89 @@ test('[consistent-table-row-length-043] rows that are children of the table, and
 		{ severity: 'warning', message: 'One missing column in a row', line: 1, col: 63, raw: '<tr>' },
 	]);
 });
+
+describe('an expression that renders the cells in it or nothing', () => {
+	const three = '<tr><td>1</td><td>2</td><td>3</td></tr>';
+	const lint = async (language: string, row: string) =>
+		(
+			await mlRuleTest(rule, `<table><tbody>${three}${row}</tbody></table>`, {
+				parser: { '.*': `@markuplint/${language}-parser` },
+			})
+		).violations;
+
+	test.each([
+		['jsx', '<tr>{a && <td>4</td>}<td>5</td></tr>'],
+		['jsx', '<tr>{a && b && <td>4</td>}<td>5</td></tr>'],
+		['jsx', '<tr>{a ? <td>4</td> : null}<td>5</td></tr>'],
+		['astro', '<tr>{a && <td>4</td>}<td>5</td></tr>'],
+		['svelte', '<tr>{#if a}<td>4</td>{/if}<td>5</td></tr>'],
+	])('[consistent-table-row-length-054] the row is too short with the cells: %s: %s', async (language, row) => {
+		expect(await lint(language, row)).toStrictEqual([
+			{ severity: 'warning', message: 'One missing column in a row', line: 1, col: 54, raw: '<tr>' },
+		]);
+	});
+
+	test.each([
+		['jsx', '<tr>{a && <><td>4</td><td>5</td></>}<td>6</td></tr>'],
+		['jsx', '<tr>{a && [<td>4</td>, <td>5</td>]}<td>6</td></tr>'],
+		['jsx', '<tr>{a && xs.map(x => <td>4</td>)}<td>5</td></tr>'],
+		['jsx', '<tr>{a && [<td>4</td>, cells]}<td>5</td></tr>'],
+		['astro', '<tr>{a && <><td>4</td><td>5</td></>}<td>6</td></tr>'],
+		['astro', '<tr>{a && [<td>4</td>, cells]}<td>5</td></tr>'],
+	])(
+		'[consistent-table-row-length-055] the row may have the right length with them: %s: %s',
+		async (language, row) => {
+			expect(await lint(language, row)).toStrictEqual([]);
+		},
+	);
+});
+
+describe('content that is known in part', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['vue', '<template><table><tr v-html="a"></tr><tr><td></td></tr></table></template>'],
+		['jsx', '<table><tr>{a ? <td colSpan="2">a</td> : <><td/><td/></>}</tr><tr><td>c</td><td>d</td></tr></table>'],
+	])(
+		'[consistent-table-row-length-056] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'jsx',
+			'<table><tr>{a ? <td>a</td> : <td>b</td>}</tr><tr><td>c</td><td>d</td></tr></table>',
+			[{ severity: 'warning', line: 1, col: 60, message: 'One extra column in a row', raw: '<td>' }],
+		],
+		[
+			'jsx',
+			'<table><tr>{a ? <td colSpan="3">a</td> : <><td/><td/><td/></>}</tr><tr><td>c</td><td>d</td></tr></table>',
+			[{ severity: 'warning', line: 1, col: 68, message: 'One missing column in a row', raw: '<tr>' }],
+		],
+		[
+			'astro',
+			'<table><tr>{a ? <td>a</td> : <td>b</td>}</tr><tr><td>c</td><td>d</td></tr></table>',
+			[{ severity: 'warning', line: 1, col: 60, message: 'One extra column in a row', raw: '<td>' }],
+		],
+	])(
+		'[consistent-table-row-length-057] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
+});

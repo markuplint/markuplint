@@ -838,3 +838,158 @@ test('[no-skipped-heading-level-056] every branch of a `case` of Pug has a headi
 	]);
 	expect((await mlRuleTest(rule, after('p'), { parser })).violations).toStrictEqual([]);
 });
+
+describe('a heading that the markup does not tell', () => {
+	const lint = async (language: string, code: string) =>
+		(
+			await mlRuleTest(rule, code, {
+				parser: { '.*': `@markuplint/${language}-parser` },
+				...(language === 'vue' ? { specs: { '.*': '@markuplint/vue-spec' } } : {}),
+			})
+		).violations;
+
+	test.each([
+		['jsx', '<><h1>a</h1>{x}<h3>b</h3></>'],
+		['jsx', '<><h1>a</h1><X /><h3>b</h3></>'],
+		['jsx', '<><h1>a</h1><ul>{x}</ul><h3>b</h3></>'],
+		['erb', '<h1>a</h1><%= b %><h3>c</h3>'],
+		['ejs', '<h1>a</h1><%- b %><h3>c</h3>'],
+		['php', '<h1>a</h1><?php b(); ?><h3>c</h3>'],
+		['nunjucks', "<h1>a</h1>{% include 'b' %}<h3>c</h3>"],
+		['astro', '<h1>a</h1><Fragment set:html={b} /><h3>c</h3>'],
+		['svelte', '<h1>a</h1>{@html b}<h3>c</h3>'],
+		['vue', '<template><h1>a</h1><slot /><h3>b</h3></template>'],
+		['vue', '<template><h1>a</h1><div v-html="b"></div><h3>c</h3></template>'],
+		// The component may render it after what it is given, or before
+		['jsx', '<><X><h1>a</h1></X><h3>b</h3></>'],
+		['jsx', '<><h1>a</h1><X><h3>b</h3></X></>'],
+		['svelte', '{#if a}<h1>a</h1>{:else}<h1>b</h1><X />{/if}<h3>c</h3>'],
+	])('[no-skipped-heading-level-057] may come between: %s: %s', async (language, code) => {
+		expect(await lint(language, code)).toStrictEqual([]);
+	});
+
+	test.each([
+		// It is not between them
+		['jsx', '<><X /><h1>a</h1><h3>b</h3><X /></>', 18],
+		['jsx', '<X><h1>a</h1><h3>b</h3></X>', 14],
+		['svelte', '{#if a}<h1>a</h1>{:else}<X /><h1>b</h1>{/if}<h3>c</h3>', 45],
+		['svelte', '<h1>a</h1>{#if a}<X />{:else}<h3>c</h3>{/if}', 30],
+		// The element that it is in has no heading
+		['jsx', '<><h1>{a}<X /></h1><h3>b</h3></>', 20],
+		['jsx', '<><h1>a</h1><p>{b}</p><h3>c</h3></>', 23],
+		// It renders no element that is not written
+		['jsx', '<><h1>a</h1>{"b"}<h3>c</h3></>', 18],
+		['jsx', '<><h1>a</h1>{a && <p>b</p>}<h3>c</h3></>', 28],
+		['svelte', '<h1>a</h1>{b}<h3>c</h3>', 14],
+		['svelte', '<h1>a</h1>{@debug b}<h3>c</h3>', 21],
+		['ejs', '<h1>a</h1><%= b %><h3>c</h3>', 19],
+		// It renders nothing
+		['ejs', '<h1>a</h1><% const b = 1; %><h3>c</h3>', 29],
+		['php', '<h1>a</h1><?php $b = 1; ?><h3>c</h3>', 27],
+		['nunjucks', '<h1>a</h1>{% set b = 1 %}<h3>c</h3>', 26],
+		['vue', '<template><h1>a</h1>{{ b }}<h3>c</h3></template>', 28],
+		['vue', '<template><h1>a</h1><div v-text="b"></div><h3>c</h3></template>', 43],
+		['html', '<h1>a</h1><my-el></my-el><h3>c</h3>', 26],
+	])('[no-skipped-heading-level-058] does not come between: %s: %s', async (language, code, col) => {
+		expect(await lint(language, code)).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: 'Heading levels must not be skipped', raw: '<h3>' },
+		]);
+	});
+});
+
+describe('content that is known in part', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['vue', '<template><h1>a</h1><div :innerHTML="a"/><h3>b</h3></template>'],
+		['jsx', '<><h1>a</h1><div children={x}/><h3>b</h3></>'],
+		['svelte', '<h1>a</h1><svg>{@html y}</svg><h3>c</h3>'],
+		['html', '<h1>a</h1><slot></slot><h3>c</h3>'],
+	])(
+		'[no-skipped-heading-level-059] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'erb',
+			'<h1>a</h1><% x = 1 %><h3>c</h3>',
+			[{ severity: 'error', line: 1, col: 22, message: 'Heading levels must not be skipped', raw: '<h3>' }],
+		],
+		[
+			'ejs',
+			'<h1>a</h1><% const x = 1 %><h3>c</h3>',
+			[{ severity: 'error', line: 1, col: 28, message: 'Heading levels must not be skipped', raw: '<h3>' }],
+		],
+		[
+			'svelte',
+			'<h1>a</h1>{#each a as b}{b}{/each}<h3>c</h3>',
+			[{ severity: 'error', line: 1, col: 35, message: 'Heading levels must not be skipped', raw: '<h3>' }],
+		],
+		[
+			'svelte',
+			'<h1>a</h1>{#key a}{b}{/key}<h3>c</h3>',
+			[{ severity: 'error', line: 1, col: 28, message: 'Heading levels must not be skipped', raw: '<h3>' }],
+		],
+		[
+			'vue',
+			'<template><h1>a</h1><template v-for="a in b">{{ a }}</template><h3>c</h3></template>',
+			[{ severity: 'error', line: 1, col: 64, message: 'Heading levels must not be skipped', raw: '<h3>' }],
+		],
+		[
+			'pug',
+			'h1 a\neach b in c\n  = b\nh3 c',
+			[{ severity: 'error', line: 4, col: 1, message: 'Heading levels must not be skipped', raw: 'h3' }],
+		],
+		[
+			'svelte',
+			'<h1>a</h1><iframe title="a">{x}</iframe><h3>c</h3>',
+			[{ severity: 'error', line: 1, col: 41, message: 'Heading levels must not be skipped', raw: '<h3>' }],
+		],
+		[
+			'svelte',
+			'<h1>a</h1><select><option>{x}</option></select><h3>c</h3>',
+			[{ severity: 'error', line: 1, col: 48, message: 'Heading levels must not be skipped', raw: '<h3>' }],
+		],
+		[
+			'astro',
+			'<h1>a</h1><Fragment set:text={b} /><h3>c</h3>',
+			[{ severity: 'error', line: 1, col: 36, message: 'Heading levels must not be skipped', raw: '<h3>' }],
+		],
+		[
+			'html',
+			'<!doctype html><html><body><h1>a</h1><slot></slot><h3>c</h3></body></html>',
+			[{ severity: 'error', line: 1, col: 51, message: 'Heading levels must not be skipped', raw: '<h3>' }],
+		],
+		[
+			'svelte',
+			'<h1>a</h1><svg>{y}</svg><h3>c</h3>',
+			[{ severity: 'error', line: 1, col: 25, message: 'Heading levels must not be skipped', raw: '<h3>' }],
+		],
+		[
+			'svelte',
+			'<h1>a</h1><math>{y}</math><h3>c</h3>',
+			[{ severity: 'error', line: 1, col: 27, message: 'Heading levels must not be skipped', raw: '<h3>' }],
+		],
+	])(
+		'[no-skipped-heading-level-060] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
+});

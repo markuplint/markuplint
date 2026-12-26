@@ -1,11 +1,17 @@
-import type { ChildNode, ContentModelResult, Element, Mode, Options, Specs, TagRule } from './types.js';
+import type { ChildNode, ContentModelResult, Document, Element, Mode, Options, Specs, TagRule } from './types.js';
 import type { ContentModel } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
 import { isUnknownWrapper } from '@markuplint/ml-core';
 import { isInterElementWhitespace } from '@markuplint/selector';
 
-import { getKnownTextOfCode, mayRenderUnknownChildren } from '../helpers.js';
+import {
+	contentIsReplacedByAttr,
+	getTextOfEveryRender,
+	mayRenderUnknownChildren,
+	isUnknownText,
+	mayRenderUnknownElement,
+} from '../helpers.js';
 import {
 	getKnownParts,
 	getNodesOfLoops,
@@ -16,12 +22,13 @@ import {
 	standsForBranch,
 } from '../render-patterns.js';
 
+import { resolveContentModel } from './content-model.js';
 import { fits } from './fits.js';
-import { isExcluded, matchesSelector } from './matches-selector.js';
+import { acceptsText, isExcluded, matchesSelector } from './matches-selector.js';
 import { order } from './order.js';
-import { representTransparentNodes, withoutTransparentMode } from './represent-transparent-nodes.js';
-import { expandChildren } from './slot-content.js';
-import { getQueries, isNotRendered, isTextOnly } from './utils.js';
+import { representTransparentNodes, transparentMode, withoutTransparentMode } from './represent-transparent-nodes.js';
+import { expandChildren, getSlotContent } from './slot-content.js';
+import { getQueries, isNotRendered, isTextOnly, isTransparent, matches } from './utils.js';
 
 /**
  * Entry point for validating an element's child nodes against a content model definition.
@@ -37,7 +44,8 @@ import { getQueries, isNotRendered, isTextOnly } from './utils.js';
  * that no branch has: a missing child is reported when, and only when, it is missing whichever branch is rendered. A loop
  * may render another branch each time it repeats, so what one of its branches has is not missing. Nor is a child missing
  * in an element that a branch cuts (`MLElement#isCutByBranch`), as what else it has is in the element of the other
- * branch. In the same way, a child that the model has no place for is kept only when a render has one ({@link fits}).
+ * branch. In the same way, a child that the model has no place for is kept only when a render has one ({@link fits}), and
+ * one that is in an opaque block is reported when every render has such a child.
  *
  * A component that no pretender resolved (`MLElement#isUnresolvedComponent`) renders something that is
  * not known: it may be the element that the content model asks for, or stand for several. With
@@ -83,6 +91,13 @@ export function start(
 	let nodesOfLoops: readonly ChildNode[] | null = null;
 	let queries: readonly string[] | null = null;
 
+	if (contentIsReplacedByAttr(el)) {
+		// An attribute gives other content in the place of the children: markup that is not known, or a text
+		return contentIsReplacedByAttr(el, 'element') && options.ignoreHasMutableChildren
+			? []
+			: evaluatePatterns([[]], options).filter(result => !isMissing(result) || !acceptsText(result.query, specs));
+	}
+
 	let found = evaluatePatterns(givenPatterns, options).filter(
 		result => !(el.isCutByBranch && isMissing(result)) && !mayBeApart(result.scope, el),
 	);
@@ -93,9 +108,13 @@ export function start(
 		const isMissingInEveryBranch = readEveryBranch();
 		return found.filter(result => !isMissing(result) || isMissingInEveryBranch(result));
 	}
-	if (hasOpaqueBranches && !el.isCutByBranch && found.every(result => isMatched(result))) {
-		const missing = findMissingInEveryBranch();
-		return missing ? [missing] : found;
+	if (!options.evaluateConditionalChildNodes && !el.isCutByBranch && found.every(result => isMatched(result))) {
+		const missing = hasOpaqueBranches ? findMissingInEveryBranch() : null;
+		if (missing) {
+			return [missing];
+		}
+		const extra = findExtraInEveryBranch();
+		return extra.length > 0 ? extra : found;
 	}
 	return found;
 
@@ -121,12 +140,46 @@ export function start(
 			child =>
 				!isNotRendered(child) &&
 				!isIgnoredComponent(child) &&
-				!child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) &&
-				!(child.is(child.TEXT_NODE) && isInterElementWhitespace(child.data)),
+				!(child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && getTextOfEveryRender(child) === null) &&
+				!isBlankText(child),
 		);
-		return representTransparentNodes(nodes, rules, specs, options, mode).every(represented =>
-			fits(contents, represented.nodes, specs, mode),
+		return (
+			representTransparentNodes(nodes, rules, specs, options, mode).every(represented =>
+				fits(contents, represented.nodes, specs, mode),
+			) && !nodes.some(child => getRendersWithExtraNode(contents, child).length > 0)
 		);
+	}
+
+	/**
+	 * What a transparent element puts in `el` in each way that the branches in it are rendered, when the content model has no
+	 * place for all of it in any of them: the two `div` of `<p><ins>{#if a}<div />{:else}<div />{/if}</ins></p>`.
+	 *
+	 * @returns The children in each of the ways, or none when one of them may be right
+	 */
+	function getRendersWithExtraNode(
+		contents: Exclude<ReadonlyDeep<ContentModel['contents']>, boolean>,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		child: ChildNode,
+	): readonly (readonly ChildNode[])[] {
+		if (!child.is(child.ELEMENT_NODE) || getSlotContent(child, mode)) {
+			return [];
+		}
+		const models = resolveContentModel(child, rules, specs, mode);
+		if (!models || typeof models === 'boolean' || !models.some(model => isTransparent(model))) {
+			return [];
+		}
+		const patterns = getRenderPatterns(child);
+		if (!patterns) {
+			return [];
+		}
+		// The element takes these itself: the `source` of a `video`
+		const ownQueries = getQueries(models.filter(model => !isTransparent(model)));
+		const renders = patterns.map(pattern =>
+			pattern.filter(
+				node => !ownQueries.some(query => matchesSelector(query, node, specs, 0, mode).matched.includes(node)),
+			),
+		);
+		return renders.some(nodes => hasPlaceForAll(contents, nodes)) ? [] : renders;
 	}
 
 	/**
@@ -137,14 +190,14 @@ export function start(
 	 */
 	function readEveryBranch(): (result: ContentModelResult) => boolean {
 		const nodes = getPureNodesOfBranches(el);
-		if (nodes.some(child => mayRenderUnknownChildren(child))) {
+		if (nodes.some(child => mayRenderUnknownElement(child))) {
 			return () => false;
 		}
 		if (!getRenderPatterns(el)) {
 			return result => !nodes.some(node => mayHaveMissingChild(node, result));
 		}
 		const isMissingInAll = findMissingInEveryBranch() !== null;
-		return () => isMissingInAll;
+		return result => isMissingInAll && !nodes.some(node => mayRenderMissingText(node, result));
 	}
 
 	/**
@@ -153,7 +206,8 @@ export function start(
 	 */
 	function findMissingInEveryBranch(): ContentModelResult | null {
 		const patterns = getRenderPatterns(el);
-		if (!patterns || getPureNodesOfBranches(el).some(child => mayRenderUnknownChildren(child))) {
+		const nodes = getPureNodesOfBranches(el);
+		if (!patterns || nodes.some(child => mayRenderUnknownElement(child))) {
 			return null;
 		}
 		return withoutTransparentMode(() => {
@@ -167,7 +221,7 @@ export function start(
 					hasPlaceForAll(contents, pattern)
 						? results.find(result => isExtra(result))
 						: undefined);
-				if (!missing) {
+				if (!missing || nodes.some(node => mayRenderMissingText(node, missing))) {
 					return null;
 				}
 				first ??= missing;
@@ -176,13 +230,96 @@ export function start(
 		});
 	}
 
+	/**
+	 * The children that are not allowed, when each of the ways in which the branches are rendered has one, whatever the code
+	 * renders whose output is not known: those that the content model has no place for (the two `p` of
+	 * `<ul>{#if a}<p />{:else}<p />{/if}</ul>`), and those that a transparent element disallows (a `button` in an `a`).
+	 */
+	function findExtraInEveryBranch(): ContentModelResult[] {
+		if (typeof contents === 'boolean' || !hasConditionalNode(el.ownerMLDocument)) {
+			return [];
+		}
+		const patterns = getRenderPatterns(el)?.map(pattern => ({
+			pattern,
+			disallowed: getDisallowed(contents, pattern),
+		}));
+		if (
+			!patterns ||
+			withoutTransparentMode(() =>
+				patterns.some(
+					({ pattern, disallowed }) => disallowed.length === 0 && hasPlaceForAll(contents, pattern),
+				),
+			)
+		) {
+			return [];
+		}
+		const found = patterns.flatMap(({ pattern, disallowed }) => [...disallowed, ...getExtra(contents, pattern)]);
+		const nodes = found.map(result => result.hint.not ?? result.scope);
+		return found.filter((_, i) => nodes.indexOf(nodes[i]!) === i);
+	}
+
+	/** What a pattern of the children of a transparent element has that the element disallows */
+	function getDisallowed(
+		contents: Exclude<ReadonlyDeep<ContentModel['contents']>, boolean>,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		pattern: readonly ChildNode[],
+	): readonly ContentModelResult[] {
+		const transparent = contents.find(model => isTransparent(model))?.transparent;
+		if (transparent === undefined) {
+			return [];
+		}
+		return pattern.flatMap(child => {
+			const result = child.is(child.ELEMENT_NODE) ? matches(transparent, child, specs, mode) : null;
+			return result && !result.matched
+				? [
+						{
+							type: 'TRANSPARENT_MODEL_DISALLOWS' as const,
+							scope: el,
+							query: transparent,
+							hint: { not: result.not ?? child, transparent: el },
+						},
+					]
+				: [];
+		});
+	}
+
+	function getExtra(
+		contents: Exclude<ReadonlyDeep<ContentModel['contents']>, boolean>,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		pattern: readonly ChildNode[],
+	): readonly ContentModelResult[] {
+		const extra = evaluatePatterns([[...pattern]], { ...options, evaluateConditionalChildNodes: true }).filter(
+			result => isExtra(result),
+		);
+		if (extra.length > 0) {
+			return extra;
+		}
+		return pattern.flatMap(child => {
+			const renders = withoutTransparentMode(() => getRendersWithExtraNode(contents, child));
+			const inChild = renders.flatMap(render => getExtra(contents, render));
+			for (const { scope } of inChild) {
+				transparentMode.set(scope, true);
+			}
+			return inChild;
+		});
+	}
+
+	/** Whether a text that the node may render does for the missing child: the one that a `title` needs */
+	function mayRenderMissingText(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		node: ChildNode,
+		result: ContentModelResult,
+	): boolean {
+		return acceptsText(result.query, specs) && mayRenderUnknownChildren(node);
+	}
+
 	/** Whether the node, or one in it, is the missing child or may render it */
 	function mayHaveMissingChild(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		node: ChildNode,
 		result: ContentModelResult,
 	): boolean {
-		if (mayRenderUnknownChildren(node)) {
+		if (mayRenderUnknownElement(node) || mayRenderMissingText(node, result)) {
 			return true;
 		}
 		return (
@@ -210,16 +347,34 @@ export function start(
 			const children = hasTextOnly ? joinTexts(written) : written;
 			return options.evaluateConditionalChildNodes
 				? [...children]
-				: children.filter(child => !(child.is(child.TEXT_NODE) && isInterElementWhitespace(child.data)));
+				: children.filter(child => !isBlankText(child));
 		});
 
 		return childNodesPatterns.flatMap<ContentModelResult>((childNodes, index) => {
 			const results = evaluate(childNodes, options).filter(
-				result => !isMissing(result) || !mayBeInAnotherRepetition(result, given[index] ?? []),
+				result =>
+					// A text that is not told may be empty
+					!(isExtra(result) && isUnknownText(result.scope)) &&
+					(!isMissing(result) || !mayBeInAnotherRepetition(result, given[index] ?? [])),
 			);
 			// The components that are left out may render the child that is missing
-			return hasIgnoredComponents[index] ? results.filter(result => !isMissing(result)) : results;
+			return hasIgnoredComponents[index] || !isMissingWithoutUnknownText(childNodes, options)
+				? results.filter(result => !isMissing(result))
+				: results;
 		});
+	}
+
+	/** Whether a child is missing as well when the texts that are not told are empty (`{a}` in `<details>{a}<summary>`) */
+	function isMissingWithoutUnknownText(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		childNodes: readonly ChildNode[],
+		options: Options,
+	): boolean {
+		const others = childNodes.filter(child => !isUnknownText(child));
+		return (
+			others.length === childNodes.length ||
+			withoutTransparentMode(() => evaluate(others, options).some(result => isMissing(result)))
+		);
 	}
 
 	/**
@@ -317,6 +472,28 @@ export function start(
 	}
 }
 
+/** Whether the document has a conditional that {@link standsForBranch}, by the document. */
+const conditionalNodes = new WeakMap<Document, boolean>();
+
+/**
+ * Whether a document has a conditional whose content is not among the children as they are written, so that most documents
+ * are not read for one in every element.
+ */
+function hasConditionalNode(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	document: Document,
+): boolean {
+	let answer = conditionalNodes.get(document);
+	if (answer === undefined) {
+		answer = document.nodeList.some(
+			node =>
+				(node.is(node.ELEMENT_NODE) || node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) && standsForBranch(node),
+		);
+		conditionalNodes.set(document, answer);
+	}
+	return answer;
+}
+
 /**
  * Whether the violation is a child that is missing. It does not hold when something among the children may render that
  * child: a component that no pretender resolved, or a branch of a conditional block.
@@ -340,12 +517,21 @@ function isExtra(result: ContentModelResult): boolean {
 	return result.type === 'UNEXPECTED_EXTRA_NODE';
 }
 
+/** Whether a child is a text of white space alone, which a content model does not see, or code that renders one (`{' '}`) */
+function isBlankText(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	child: ChildNode,
+): boolean {
+	const text = getTextOfEveryRender(child);
+	return text !== null && isInterElementWhitespace(text);
+}
+
 /** Whether a child is code whose output the markup does not tell (`{name}`, `<%= name %>`) */
 function isUnknownCode(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	child: ChildNode,
 ): boolean {
-	return child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.isUnread && getKnownTextOfCode(child) === null;
+	return child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.isUnread && getTextOfEveryRender(child) === null;
 }
 
 /**

@@ -70,8 +70,10 @@ If you specify it in `nodeRules` or `childNodeRules`, the rule searches the chil
 
 Skips the check when unknown content may render the required element. What counts as unknown content depends on where you set the rule:
 
-- For an element, it is a child that is a block of a preprocessor language such as _Pug_'s `include`, a `<slot>`, or a component without a matching [pretender](/docs/guides/beyond-html#pretenders), such as `<Meta />` in JSX. What a descendant of a child renders is not a child of the element, so the check is not skipped for it.
-- For the whole document, it is any of those, or an expression, anywhere in the document.
+- For an element, it is a child that is a block of a preprocessor language such as _Pug_'s `include`, a `<slot>`, or a component without a matching [pretender](/docs/guides/beyond-html#pretenders), such as `<Meta />` in JSX. It is also an expression that may render an element (`{children}` in JSX, `{@html text}` in Svelte), and an attribute that gives the content (`v-html`). What a descendant of a child renders is not a child of the element, so the check is not skipped for it.
+- For the whole document, it is any of those, anywhere in the document.
+
+Code that outputs only text (`{text}` in Svelte, `{{ text }}` in Vue, `<%= text %>` in EJS) is not unknown content, because it can't render the element.
 
 A component with a matching pretender is checked as the element that it is mapped to.
 

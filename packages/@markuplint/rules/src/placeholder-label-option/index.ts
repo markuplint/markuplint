@@ -182,6 +182,9 @@ function firstOptionsOf(
 function firstOptionsAmong(parts: readonly RenderedPart<boolean>[], insideOptgroup: boolean): readonly FirstOption[] {
 	const found: FirstOption[] = [];
 	for (const part of parts) {
+		if ('text' in part) {
+			continue;
+		}
 		const inPart = [
 			...('branches' in part
 				? part.branches.flatMap(branch => firstOptionsAmong(branch, insideOptgroup))

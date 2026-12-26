@@ -15,7 +15,7 @@ The columns of a table are not checked when the `colspan` or `rowspan` of a cell
 - a spread attribute may set or override it
 - it belongs to a framework component that has an `as` attribute but no matching pretender, so the component may set it or use the prop itself
 
-It is also unknown which cells a row has when they are rendered by an expression (`<tr>{cells}</tr>`) or by a component without a matching [pretender](/docs/guides/beyond-html#pretenders), or when some of them are in a loop or in a branch of a condition (`{#each}`, `{#if}`). A row is reported only when nothing in it may render a cell. A column is reported only when no such cell may start in it.
+It is also unknown which cells a row has when they are rendered by an expression (`<tr>{cells}</tr>`) or by a component without a matching [pretender](/docs/guides/beyond-html#pretenders), or when some of them are in a loop or in a branch of a condition (`{#each}`, `{#if}`). A row is reported only when nothing in it may render a cell. A column is reported only when no such cell may start in it. When some `<col>` or `<colgroup>` elements are in a branch of a condition, the table is checked with each combination of the branches, and a column that such an element declares is reported only when no cell starts in it in any of them. The columns are not checked when there are more than 16 combinations, or when a loop or a component may render these elements.
 
 Rows in different branches of a condition (`<tr v-if>` and `<tr v-else>`, `{a ? <tr>…</tr> : <tr>…</tr>}`) are never rendered together, so a cell that spans several columns is checked only against the rows that are rendered with it. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
 

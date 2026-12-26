@@ -42,3 +42,24 @@ test.each([
 ])('nothing makes the content one that the model takes: %s', html => {
 	expect(childrenFit(html)).toBe(false);
 });
+
+// Reading each node again for each repetition of an entry took the square of their number
+test('the number of reads grows as the number of nodes does', () => {
+	const countReads = (length: number) => {
+		const el = createTestElement(`<ul>${'<li></li>'.repeat(length)}</ul>`, { specs: htmlSpecs });
+		const contents = getContentModel(el, specs);
+		if (!Array.isArray(contents)) {
+			throw new TypeError('ul has no patterns');
+		}
+		let reads = 0;
+		const nodes = new Proxy([...el.childNodes], {
+			get(target, key, receiver) {
+				reads += typeof key === 'string' && /^\d+$/.test(key) ? 1 : 0;
+				return Reflect.get(target, key, receiver);
+			},
+		});
+		expect(fits(contents, nodes, htmlSpecs, 'pretended')).toBe(true);
+		return reads;
+	};
+	expect(countReads(200)).toBeLessThan(countReads(100) * 2.5);
+});

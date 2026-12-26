@@ -1,6 +1,6 @@
 import { createRule } from '@markuplint/ml-core';
 
-import { mayRenderUnknownElement, someDescendantMayMatch } from '../helpers.js';
+import { contentIsGivenByAttr, mayRenderUnknownElement, someDescendantMayMatch } from '../helpers.js';
 import { getUnmovedChildrenOfEveryBranch, tellsRenderedChildren } from '../rendered-children.js';
 
 import meta from './meta.js';
@@ -28,9 +28,13 @@ export default createRule<string[], Options>({
 		const hasMutableContent =
 			document.rule.options.ignoreHasMutableContents &&
 			(document.nodeList.some(
-				n => n.is(n.ELEMENT_NODE) && (n.hasMutableChildren() || n.isUnresolvedComponent()),
+				n =>
+					n.is(n.ELEMENT_NODE) &&
+					(n.hasMutableChildren(false, undefined, mayRenderUnknownElement) || n.isUnresolvedComponent()),
 			) ||
-				document.elementsInTreeOrder().some(el => !tellsRenderedChildren(el)));
+				document
+					.elementsInTreeOrder()
+					.some(el => contentIsGivenByAttr(el, 'element') || !tellsRenderedChildren(el)));
 		if (!hasMutableContent) {
 			for (const query of document.rule.value) {
 				const matched = document.querySelectorAll(query);
@@ -65,7 +69,9 @@ export default createRule<string[], Options>({
 			// What a descendant renders is not a child of the element that has to have the required one
 			if (
 				el.rule.options.ignoreHasMutableContents &&
-				(!tellsRenderedChildren(el) || children.some(child => mayRenderUnknownElement(child)))
+				(!tellsRenderedChildren(el) ||
+					contentIsGivenByAttr(el, 'element') ||
+					children.some(child => mayRenderUnknownElement(child)))
 			) {
 				return;
 			}

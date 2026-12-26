@@ -11,6 +11,8 @@ import {
 	withPretenderDeclaredElements,
 } from '@markuplint/ml-core';
 
+import { contentIsGivenByAttr, contentIsReplacedByAttr } from './helpers.js';
+
 /**
  * The elements to judge by what they hold: those that match a selector in every tree of the document, and among the
  * elements that a component renders the children given to it in (the innermost, and those around it). Those that the
@@ -100,7 +102,8 @@ export function isKnownToBeRendered<T extends RuleConfigValue, O extends PlainDa
  * `@markuplint/ml-core`), without what the framework moves to the `<head>` ({@link withoutMovedToHead}).
  *
  * A rule that asks what an element holds reads them, as `childNodes` of a component has only what the usage site writes.
- * Whether they are all of its children is {@link tellsRenderedChildren}.
+ * Whether they are all of its children is {@link tellsRenderedChildren}. There are none when an attribute gives others in
+ * their place (`v-html`).
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -111,7 +114,7 @@ export function getUnmovedChildren<T extends RuleConfigValue, O extends PlainDat
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): readonly ChildNode<T, O>[] {
-	return withoutMovedToHead(el, getRenderedChildren(el));
+	return contentIsReplacedByAttr(el, 'element') ? [] : withoutMovedToHead(el, getRenderedChildren(el));
 }
 
 /**
@@ -127,7 +130,7 @@ export function getUnmovedChildrenOfEveryBranch<T extends RuleConfigValue, O ext
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): readonly ChildNode<T, O>[] {
-	return withoutMovedToHead(el, getRenderedChildrenOfEveryBranch(el));
+	return contentIsReplacedByAttr(el, 'element') ? [] : withoutMovedToHead(el, getRenderedChildrenOfEveryBranch(el));
 }
 
 /**
@@ -151,8 +154,9 @@ export function getRenderedSiblings<T extends RuleConfigValue, O extends PlainDa
 }
 
 /**
- * Whether the pretenders tell every child that {@link getUnmovedChildrenOfEveryBranch} gives, those of a fragment
- * pretender among them included. A block of template syntax is a child itself, and is not asked for here.
+ * Whether the markup and the pretenders tell every child that {@link getUnmovedChildrenOfEveryBranch} gives, those of a
+ * fragment pretender among them included. They do not when an attribute gives the content (`contentIsGivenByAttr` of the
+ * helpers). A block of template syntax is a child itself, and is not asked for here.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -163,7 +167,7 @@ export function tellsRenderedChildren<T extends RuleConfigValue, O extends Plain
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): boolean {
-	return tellsChildren(el) && !hasUnknownFragment(el.childNodes);
+	return tellsChildren(el) && !contentIsGivenByAttr(el, 'element') && !hasUnknownFragment(el.childNodes);
 }
 
 /**

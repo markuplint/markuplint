@@ -1,3 +1,5 @@
+import type { Config } from '@markuplint/ml-config';
+
 import { fileURLToPath } from 'node:url';
 
 import { mlRuleTest } from 'markuplint';
@@ -825,13 +827,10 @@ test('[no-disallowed-attr-063] no rel: as attribute is disallowed (condition che
 	expect(violations.some(v => v.message.includes('"as"'))).toBe(true);
 });
 
-test('[no-disallowed-attr-064] usemap without a valid hash-name reference is disallowed', async () => {
-	// Moved from no-invalid-attr-value: "#" alone fails the HashName type in
-	// the pre-split rule, but `usemap`'s own condition (a matching `<map>` by
-	// name) is what actually fails here — resolveAttrEligibility never
-	// reaches 'ok', so no value is ever checked.
+test('[no-disallowed-attr-064] usemap without a valid hash-name reference is allowed, as the value is not asked', async () => {
+	// The value is what is wrong, which `no-invalid-attr-value` reports
 	const { violations } = await mlRuleTest(rule, '<img src="x.png" usemap="#" alt="">');
-	expect(violations.some(v => v.raw === 'usemap')).toBe(true);
+	expect(violations).toStrictEqual([]);
 });
 
 test('[no-disallowed-attr-065] img[sizes] without srcset is disallowed', async () => {
@@ -1653,16 +1652,78 @@ test('[no-disallowed-attr-120] imagesizes without imagesrcset is disallowed, bes
 });
 
 test.each([
-	['<Unknown><li value={2}>a</li></Unknown>', '<div><li value={2}>a</li></div>', 10, 'value', 'value'],
-	['<Unknown><source srcSet="a.png" /></Unknown>', '<b><source srcSet="a.png" /></b>', 12, 'srcset', 'srcSet'],
-	['<Unknown><source src="a.mp4" /></Unknown>', '<b><source src="a.mp4" /></b>', 12, 'src', 'src'],
+	['<Unknown><li value={2}>a</li></Unknown>', '<div><li value={2}>a</li></div>', []],
+	[
+		'<Unknown><source srcSet="a.png" /></Unknown>',
+		'<b><source srcSet="a.png" /></b>',
+		[{ severity: 'error', line: 1, col: 12, message: 'The "srcset" attribute is disallowed', raw: 'srcSet' }],
+	],
+	[
+		'<Unknown><source src="a.mp4" /></Unknown>',
+		'<b><source src="a.mp4" /></b>',
+		[{ severity: 'error', line: 1, col: 12, message: 'The "src" attribute is disallowed', raw: 'src' }],
+	],
 ])(
 	'[no-disallowed-attr-121] an attribute that a parent allows is not reported in a component that nothing resolves: %s',
-	async (code, inKnown, col, name, raw) => {
+	async (code, inKnown, expected) => {
 		const options = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
 		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
-		expect((await mlRuleTest(rule, inKnown, options)).violations).toStrictEqual([
-			{ severity: 'error', line: 1, col, message: `The "${name}" attribute is disallowed`, raw },
-		]);
+		expect((await mlRuleTest(rule, inKnown, options)).violations).toStrictEqual(expected);
 	},
 );
+
+describe('an attribute that depends on what the element is in', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
+	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' }, specs: { '.*': '@markuplint/svelte-spec' } };
+
+	test.each<[string, Pick<Config, 'parser' | 'specs'>]>([
+		['<li value="2">a</li>', {}],
+		['<source srcset="a.png">', {}],
+		['<source src="a.mp4">', {}],
+		['<img src="a.png" alt="a" ismap>', {}],
+		['<p><img src="a.png" alt="a" ismap></p>', {}],
+		['<ul><template><li value="2">a</li></template></ul>', {}],
+		['const I = () => <li value={2}>a</li>;', jsx],
+		['const I = () => <><li value={2}>a</li></>;', jsx],
+		['const S = () => <source srcSet="a.png" />;', jsx],
+		['<template><li value="2">a</li></template>', vue],
+		['<li value="2">a</li>', svelte],
+		['{#if a}<li value="2">a</li>{/if}', svelte],
+	])(
+		'[no-disallowed-attr-122] it is not reported at the top of a file that is a part of a page, or of a template: %s',
+		async (code, options) => {
+			expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+		},
+	);
+
+	test.each<[string, Pick<Config, 'parser' | 'specs'>, number, string]>([
+		['<ul><li value="2">a</li></ul>', {}, 9, 'value'],
+		['<menu><li value="2">a</li></menu>', {}, 11, 'value'],
+		['<audio><source srcset="a.png"></audio>', {}, 16, 'srcset'],
+		['<ul>{#if a}<li value="2">a</li>{/if}</ul>', svelte, 16, 'value'],
+		['<!doctype html><html><head></head><body><img src="a.png" alt="a" ismap></body></html>', {}, 66, 'ismap'],
+		['<div><template shadowrootmode="open"><source srcset="a.png"></template></div>', {}, 46, 'srcset'],
+	])('[no-disallowed-attr-123] it is reported where the markup tells that: %s', async (code, options, col, raw) => {
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: `The "${raw}" attribute is disallowed`, raw },
+		]);
+	});
+
+	// > If the element is not a child of an ul or menu element: value
+	// @see https://html.spec.whatwg.org/multipage/grouping-content.html#the-li-element
+	test('[no-disallowed-attr-124] `value` of a `li` is allowed in any parent but `ul` and `menu`', async () => {
+		const code = '<!doctype html><html><head></head><body><div><li value="2">a</li></div></body></html>';
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	});
+});
+
+test.each([
+	'<!doctype html><html><head></head><body><img src="a.png" alt="" usemap="#m"><map name="m"></map></body></html>',
+	'<img src="a.png" alt="" usemap="#m"><map name="m"></map>',
+	'<p><img src="a.png" alt="" usemap="#m"></p>',
+	'<a href="/"><img src="a.png" alt="" usemap="#m"></a>',
+	'<button><img src="a.png" alt="" usemap="#m"></button>',
+])('[no-disallowed-attr-125] `usemap` of an `img` is allowed wherever the element is: %s', async code => {
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+});
