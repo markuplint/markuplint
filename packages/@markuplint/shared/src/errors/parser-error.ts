@@ -11,6 +11,7 @@ export type ParserErrorInfo = {
 	 */
 	readonly col?: number;
 	readonly raw?: string;
+	/** The stack of the error that this one is made from. When it is left out, this error keeps its own */
 	readonly stack?: string;
 };
 
