@@ -14,7 +14,8 @@ export default createRule<Value>({
 			return;
 		}
 		await document.walkOn('Element', el => {
-			if (el.isForeignElement || el.elementType !== 'html') {
+			// The tag of an element that a string of the code names has a word of the language (`<Component is="p">` of Vue)
+			if (el.isForeignElement || el.elementType !== 'html' || el.isNamedByValue) {
 				return;
 			}
 			const ms = el.rule.severity === 'error' ? 'must' : 'should';
