@@ -137,7 +137,7 @@ function hasSiblingRoots(doc: MLASTDocument, root: MLASTElement): boolean {
 }
 
 function isSlotNode(n: MLASTChildNode): boolean {
-	return n.type === 'starttag' && n.nodeName === 'slot';
+	return n.type === 'starttag' && n.nodeName === 'slot' && n.writtenName === undefined;
 }
 
 function detectSlots(doc: MLASTDocument): boolean {
@@ -166,6 +166,10 @@ function extractAttrs(el: MLASTElement): ComponentScanAttr[] {
 	const attrs: ComponentScanAttr[] = [];
 	for (const attr of el.attributes) {
 		if (attr.type !== 'attr') {
+			continue;
+		}
+		// It gives the element its name (`writtenName`), and is not rendered
+		if (attr.namesElement) {
 			continue;
 		}
 		const binding = BINDING.exec(attr.nodeName)?.[1]?.toLowerCase();
@@ -378,10 +382,11 @@ const SLOT_PROPS = /^(?:v-slot(?:$|:)|#)/;
 const language: TemplateLanguage = {
 	getAttrs: extractAttrs,
 	getSpreads: extractSpreads,
-	// A tag that is not one of HTML, SVG or MathML is resolved to a component (`<card />`, `<router-link>`)
+	// A tag that is not one of HTML, SVG or MathML is resolved to a component (`<card />`, `<router-link>`). The `slot`
+	// that is one of HTML has its name from a string
 	isComponent: el =>
 		el.elementType !== 'html' ||
-		!parser.isNativeTag(el.nodeName) ||
+		(!parser.isNativeTag(el.nodeName) && el.nodeName !== 'slot') ||
 		!!getAttrValue(el, name => name === 'is')?.startsWith('vue:'),
 	isNamedByCode: el => el.nodeName === 'component',
 	replacesContents: el => getAttrValue(el, name => REPLACED_CONTENTS.test(name)) !== undefined,
