@@ -102,7 +102,7 @@ const spec: ExtendedSpec = {
 	},
 	/**
 	 * The core engine evaluates these in order and the first match wins,
-	 * so `^bind:this$` and `^bind:group$` must precede the generic `^bind:(.+)$`;
+	 * so `^bind:this$`, `^bind:group$` and those of the content must precede the generic `^bind:(.+)$`;
 	 * otherwise `bind:group` / `bind:this` would resolve to nonexistent
 	 * `group` / `this` attributes instead of staying directives.
 	 */
@@ -130,6 +130,27 @@ const spec: ExtendedSpec = {
 			pattern: '^bind:group$',
 			isDirective: true,
 			isDynamicValue: true,
+		},
+		/**
+		 * The bindings of an element with `contenteditable`, which are properties: `innerHTML` gives markup, and the
+		 * others a text, in the place of what the element holds.
+		 *
+		 * @see https://svelte.dev/docs/svelte/bind#Contenteditable-bindings
+		 * > Elements with the contenteditable attribute support the following bindings:
+		 */
+		{
+			pattern: '^bind:innerHTML$',
+			flags: '',
+			potentialName: 'innerHTML',
+			isDynamicValue: true,
+			isInnerHTML: true,
+		},
+		{
+			pattern: '^bind:(textContent|innerText)$',
+			flags: '',
+			potentialName: '$1',
+			isDynamicValue: true,
+			isTextContent: true,
 		},
 		// bind:name → potentialName=name, isDynamicValue
 		{
