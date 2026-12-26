@@ -98,6 +98,14 @@ describe('getAriaOwner', () => {
 		expect(getAriaOwner(el)).toBeNull();
 	});
 
+	test.each([
+		'<svg display="none"><foreignObject><div id="y"></div></foreignObject></svg>',
+		'<datalist><div id="y"></div></datalist>',
+	])('an element that the page never shows is not owned: %s', html => {
+		const el = _(`<div aria-owns="y"></div>${html}`, '#y');
+		expect(getAriaOwner(el)).toBeNull();
+	});
+
 	test('an element in an aria-hidden subtree is still owned', () => {
 		const el = _('<div id="owner" aria-owns="y"></div><div aria-hidden="true"><span id="y"></span></div>', '#y');
 		expect(getAriaOwner(el)).toBe(byId(el, 'owner'));

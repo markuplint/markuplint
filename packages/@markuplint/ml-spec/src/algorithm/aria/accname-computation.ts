@@ -2,14 +2,14 @@ import type { AccnameElement, AccnameResolver } from './accname/types.js';
 import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
 import { computeAccessibleName } from './accname/compute.js';
+import { isHiddenFromName } from './accname/is-hidden-from-name.js';
 import { EMBEDDED_CONTROL_ROLES, escapeCSS, findAncestorLabels } from './accname/helpers.js';
 import { isNativeEmbeddedControl } from '../../const/index.js';
 import { memoizeAnswer } from '../../utils/answer-memo.js';
 import { getComputedRole } from './get-computed-role.js';
 import { isExposedAsPresentational } from './is-presentational.js';
-import { isHiddenByMarkup } from '../dom/is-hidden-by-markup.js';
+import { hasClosedText, isClosedLayer } from '../dom/is-closed-by-markup.js';
 import { isInvisibleByStyle } from '../dom/inline-style.js';
-import { isAriaTrue } from './is-aria-true.js';
 
 /**
  * Computes the accessible name for a DOM `Element` using the AccName 1.2 algorithm.
@@ -94,13 +94,17 @@ function createDomResolver(
 			// TODO: Remove cast when isInvisibleByStyle accepts AccnameElement (#3178)
 			return isInvisibleByStyle(target as Element) || isComputedInvisible(target as Element);
 		},
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		hasClosedText(target: AccnameElement): boolean {
+			return hasClosedText(target as Element, el);
+		},
 		isHidden(target: AccnameElement): boolean {
-			if (isAriaTrue(target.getAttribute('aria-hidden'))) {
+			if (isHiddenFromName(target as Element, el)) {
 				return true;
 			}
-			if (isHiddenByMarkup(target as Element)) {
-				return true;
-			}
+			// Closed in the markup, but taken as open for the element whose name is asked for: a computed `display` of
+			// `none` is that closing, so it is not read
+			const isTakenAsOpen = isClosedLayer(target as Element);
 			// Best-effort CSS visibility check: only where the environment provides a global
 			// `getComputedStyle` (a browser or JSDOM). It is not wrapped in a `catch`: a failure is not
 			// "visible", it propagates to the boundary of the accessible-name computation
@@ -110,12 +114,12 @@ function createDomResolver(
 			if (typeof getComputedStyle === 'function') {
 				// TODO: Remove cast when getComputedStyle dependency is decoupled (#3178)
 				const style = getComputedStyle(target as Element);
-				if (style.display === 'none') {
+				if (style.display === 'none' && !isTakenAsOpen) {
 					return true;
 				}
 				// `visibility` is inherited and can be set back: an element that holds a visible one is not skipped
 				if (
-					style.visibility === 'hidden' &&
+					isInvisibleValue(style.visibility) &&
 					[...(target as Element).querySelectorAll('*')].every(isComputedInvisible)
 				) {
 					return true;
@@ -160,12 +164,16 @@ function getRootNode(
 }
 
 /**
- * Whether the computed `visibility` of the element is `hidden`, where the environment computes styles
+ * Whether the computed `visibility` of the element hides it, where the environment computes styles
  * (see `isHidden` of {@link createDomResolver}).
  */
 function isComputedInvisible(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): boolean {
-	return typeof getComputedStyle === 'function' && getComputedStyle(el).visibility === 'hidden';
+	return typeof getComputedStyle === 'function' && isInvisibleValue(getComputedStyle(el).visibility);
+}
+
+function isInvisibleValue(visibility: string): boolean {
+	return visibility === 'hidden' || visibility === 'collapse';
 }

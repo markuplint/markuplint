@@ -50,9 +50,17 @@ import { getReferencedElement } from '../aria/id-reference.js';
 /**
  * The attribute as `@markuplint/ml-core` hands it over: `isDynamicValue` is true for a value that is not
  * known until it is rendered, and `mayBeConsumed` for a prop that the component that a bare `as` attribute makes
- * stand for the element may take for itself (`MLAttr#mayBeConsumed`).
+ * stand for the element may take for itself (`MLAttr#mayBeConsumed`). `isAbsent` is true for one that the framework does
+ * not output, `togglesDisplay` for one that shows and hides the element (`v-show`, `x-show`), and `isNamedBy` tells
+ * whether a name is that of the attribute (`:style` of Vue is a `style`).
  */
-type MLAttrLike = Attr & { readonly isDynamicValue?: boolean; readonly mayBeConsumed?: boolean };
+export type MLAttrLike = Attr & {
+	readonly isDynamicValue?: boolean;
+	readonly mayBeConsumed?: boolean;
+	readonly isAbsent?: true;
+	readonly togglesDisplay?: true;
+	readonly isNamedBy?: (name: string) => boolean;
+};
 
 /**
  * The element as `@markuplint/ml-core` hands it over: `treeMayHoldUnknownId` is the answer of its own
@@ -63,7 +71,7 @@ type MLAttrLike = Attr & { readonly isDynamicValue?: boolean; readonly mayBeCons
  */
 type MLElementLike = Element & {
 	readonly treeMayHoldUnknownId?: () => boolean;
-	readonly referencedTextMayBeUnknown?: () => boolean;
+	readonly referencedTextMayBeUnknown?: (referrer?: Element) => boolean;
 	readonly attributeMayBeSetByCode?: (name: string) => boolean;
 };
 
@@ -148,7 +156,7 @@ export function labelledbyMayReferToUnknownId(
 	if (!resolved) {
 		return false;
 	}
-	if (resolved.some(target => target && (target as MLElementLike).referencedTextMayBeUnknown?.() === true)) {
+	if (resolved.some(target => target && (target as MLElementLike).referencedTextMayBeUnknown?.(el) === true)) {
 		return true;
 	}
 	return resolved.some(target => !target) && hasElementOfUnknownId(el);

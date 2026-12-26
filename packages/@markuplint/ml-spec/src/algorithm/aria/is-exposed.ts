@@ -3,8 +3,9 @@ import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 import { asciiLowerCase, splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { ariaSpecs } from './aria-specs.js';
-import { hasSubtreeHidingStyle, isInvisibleByStyle } from '../dom/inline-style.js';
-import { getComposedParentElement, isDatalistElement, isNotRendered } from '../dom/tree-boundary.js';
+import { isInvisibleByStyle } from '../dom/inline-style.js';
+import { hidesSubtreeByMarkup } from '../dom/is-hidden-by-markup.js';
+import { getComposedParentElement, isNotRendered } from '../dom/tree-boundary.js';
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
 import { getMatchState, matchesSpecSelector } from '../../utils/match-state.js';
 import { isPresentational } from './is-presentational.js';
@@ -101,12 +102,7 @@ function isExcluding(
 	{
 		let currentEl: Element | null = el;
 		while (currentEl) {
-			if (
-				isNotRendered(currentEl) ||
-				isDatalistElement(currentEl) ||
-				hasSubtreeHidingStyle(currentEl) ||
-				currentEl.hasAttribute('hidden')
-			) {
+			if (isNotRendered(currentEl) || hidesSubtreeByMarkup(currentEl)) {
 				return true;
 			}
 			currentEl = getComposedParentElement(currentEl);

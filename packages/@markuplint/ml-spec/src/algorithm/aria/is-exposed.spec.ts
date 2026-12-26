@@ -162,3 +162,25 @@ test.each([
 ])('%s is exposed: %s', (html, expected) => {
 	expect(x(html, 'button')).toBe(expected);
 });
+
+/**
+ * A `dialog`, a `popover` and a `details` are opened by a script or by the user, so what is in them is checked.
+ */
+test.each([
+	['<dialog><button>x</button></dialog>', true],
+	['<div popover><button>x</button></div>', true],
+	['<details><summary>x</summary><button>x</button></details>', true],
+	['<svg><g display="none"><foreignObject><button>x</button></foreignObject></g></svg>', false],
+	['<svg display="none"><foreignObject><button>x</button></foreignObject></svg>', false],
+	['<svg visibility="hidden"><foreignObject><button>x</button></foreignObject></svg>', false],
+	[
+		'<svg visibility="hidden"><foreignObject><button style="visibility:visible">x</button></foreignObject></svg>',
+		true,
+	],
+	['<div style="visibility: collapse"><button>x</button></div>', false],
+	['<div style="display: none; display: block"><button>x</button></div>', true],
+	['<div hidden style="display: block"><button>x</button></div>', true],
+	['<div hidden="until-found" style="display: block"><button>x</button></div>', false],
+])('what the page does not show is not exposed: %s: %s', (html, expected) => {
+	expect(x(html, 'button')).toBe(expected);
+});

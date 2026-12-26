@@ -63,7 +63,7 @@ export function resolveNameFromContent(
 	inLabelledbyTraversal: boolean,
 ): string {
 	const inside = visitedInside(el, visited);
-	const readsText = !resolver.hidesText?.(el);
+	const readsText = !hidesOwnText(el, resolver);
 	const parts: string[] = [];
 	for (const child of getChildNodes(el, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
@@ -154,7 +154,7 @@ function collectTextContent(
 		return '';
 	}
 	const inside = visitedInside(el, visited);
-	const readsText = !resolver.hidesText?.(el);
+	const readsText = !hidesOwnText(el, resolver);
 	const parts: string[] = [];
 	for (const child of getChildNodes(el, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
@@ -348,14 +348,28 @@ function isTextLikeInput(el: AccnameElement): boolean {
  *
  * > If the current node is hidden and is: Not part of an aria-labelledby or aria-describedby traversal, where the node directly referenced by that relation was hidden; nor part of a native host language text alternative element (e.g. label in HTML) or attribute traversal, where the root of that traversal was hidden.
  *
+ * Known limitation: whether the node is hidden is asked of the node itself, so one that is only in a hidden or closed
+ * element is read as one that is shown, without what is hidden in it.
+ *
  * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2 Step 2A
  * @param referenced - The node that is referred to
  * @param resolver - The resolver of the computation
  */
 export function resolverOfReferenced(referenced: AccnameElement, resolver: AccnameResolver): AccnameResolver {
 	return resolver.isHidden(referenced) || resolver.hidesText?.(referenced)
-		? { ...resolver, isHidden: () => false, hidesText: () => false }
+		? { ...resolver, isHidden: () => false, hidesText: () => false, hasClosedText: () => false }
 		: resolver;
+}
+
+/**
+ * Whether the text that is a child of the element is no part of a name.
+ *
+ * @param el - The element
+ * @param resolver - The resolver of the computation
+ * @returns `true` when it is invisible or closed
+ */
+function hidesOwnText(el: AccnameElement, resolver: AccnameResolver): boolean {
+	return !!resolver.hidesText?.(el) || !!resolver.hasClosedText?.(el);
 }
 
 /**
