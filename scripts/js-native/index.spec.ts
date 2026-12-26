@@ -49,6 +49,26 @@ test('`--check` fails until `--from` has put the code into the packages', () => 
 	expect(run('--check')).toMatchObject({ status: 0, stderr: '' });
 });
 
+test('`--partial` lets `--from` take what is there, which `--check` does not accept', () => {
+	rmSync(path.join(from, 'js-native-wasm32'), { recursive: true });
+	expect(run('--from', 'from')).toMatchObject({ status: 1, stderr: expect.stringContaining(' lacks:\n') });
+	expect(run('--from', 'from', '--partial')).toMatchObject({ status: 0, stderr: '' });
+	expect(run('--check')).toMatchObject({
+		status: 1,
+		stderr: expect.stringContaining('Not built:\npackages/@markuplint/js-native-wasm32/markuplint.wasm\n'),
+	});
+});
+
+test.each([[['--partial']], [['--partial', '--check']], [['--partial', '--target', 'wasm32-unknown-unknown']]])(
+	'`--partial` without `--from` is not passed over: %s',
+	args => {
+		expect(run(...args)).toMatchObject({
+			status: 1,
+			stderr: expect.stringContaining('`--partial` is for `--from`\n'),
+		});
+	},
+);
+
 test.each([
 	['--target, --from, --check', ['--check', '--from', 'from', '--target', 'wasm32-unknown-unknown']],
 	['--from, --check', ['--from', 'from', '--check']],

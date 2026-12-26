@@ -15,9 +15,11 @@ import { builtFiles } from './targets.ts';
 /**
  * @param from - What was built: for each package a directory, which has the name of that of the package
  * @param root - The root of the repository
+ * @param options - `partial`: a package of which nothing was built is left as it is, as a pull request builds only some of
+ *   the packages. `publish.yml` must not set it
  * @throws {Error} When a file is missing or there is another one. Then nothing is copied
  */
-export function take(from: string, root: string): void {
+export function take(from: string, root: string, { partial = false }: { readonly partial?: boolean } = {}): void {
 	const wanted = new Map(
 		builtFiles().map(file => [file.replace(/^packages\/@markuplint\//, ''), path.join(root, file)]),
 	);
@@ -33,11 +35,16 @@ export function take(from: string, root: string): void {
 	if (others.length > 0) {
 		throw new Error(`${from} has more than the native code:\n${others.join('\n')}`);
 	}
-	const missing = [...wanted.keys()].filter(name => !found.some(file => file.name === name));
+	if (partial && found.length === 0) {
+		throw new Error(`${from} has no native code`);
+	}
+	const built = new Set(found.map(({ name }) => path.posix.dirname(name)));
+	const taken = [...wanted].filter(([name]) => !partial || built.has(path.posix.dirname(name)));
+	const missing = taken.map(([name]) => name).filter(name => !found.some(file => file.name === name));
 	if (missing.length > 0) {
 		throw new Error(`${from} lacks:\n${missing.join('\n')}`);
 	}
-	for (const [name, destination] of wanted) {
+	for (const [name, destination] of taken) {
 		// For the reason that `build()` of `index.ts` has
 		rmSync(destination, { force: true });
 		copyFileSync(path.join(from, name), destination);
