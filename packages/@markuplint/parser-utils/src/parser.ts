@@ -10,6 +10,7 @@ import type {
 	ValueType,
 	IgnoreBlock,
 	TagNameWithBlock,
+	ValueName,
 } from './types.js';
 import type {
 	AttrNameRoute,
@@ -124,6 +125,12 @@ function startsAtDocumentHead(options?: ParseOptions): boolean {
  * meaning something, unset when it already ignores a BOM without moving any
  * position. Check it with a BOM-prefixed source, positions included.
  *
+ * A parser for components that can be used in an `svg` overrides {@link detectFragmentNamespace}, as the source of one
+ * does not tell what is around its roots, and {@link rendersElsewhere} where the language has other places of that kind
+ * than what is given to a component. An element that has its name from a string (`<component is="p">`) is given to
+ * {@link visitElement} with that name as `valueName`: what asks how the compiler reads the tag asks
+ * `MLASTElement.writtenName`.
+ *
  * @template Node - The language-specific AST node type produced by the tokenizer
  * @template State - An optional parser state type that persists across tokenization
  */
@@ -195,6 +202,12 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * that the language has placed (`parseCodeFragment`'s `inPlacedText`).
 	 */
 	#inRemnant = false;
+
+	/**
+	 * What {@link Parser.detectFragmentNamespace} has told of the elements directly in a node, or at the top of the document
+	 * (`null`).
+	 */
+	readonly #fragmentNamespaces = new Map<MLASTParentNode | null, NamespaceURI | null>();
 	#walkMethodSequentailPrevNode: MLASTNodeTreeItem | null = null;
 
 	state: State;
@@ -747,6 +760,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			};
 		}
 
+		this.#readFragmentNamespace(originNodes, parentNode);
+
 		const childNodes: MLASTChildNode[] = [];
 		const siblings: MLASTNodeTreeItem[] = [];
 
@@ -778,6 +793,94 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			childNodes,
 			siblings,
 		};
+	}
+
+	/**
+	 * Tells the namespace of siblings that are written where the source does not tell what is around them: at the top of a
+	 * component, or in what is given to another one. {@link traverse} asks before it reads the siblings, since what an
+	 * element has in it depends on its namespace (the text of a `style` of SVG is a node).
+	 *
+	 * The base parser does not infer, and the siblings are of HTML then, as in an HTML document.
+	 *
+	 * @param nodes - The siblings
+	 * @param parentNode - The node that they are directly in, or `null` at the top of the document
+	 * @returns The namespace, or `null` for that of the siblings around `parentNode`, when these tell nothing. `undefined` in a
+	 *   language that has no components of its own
+	 */
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	detectFragmentNamespace(
+		nodes: readonly Node[],
+		parentNode: MLASTParentNode | null,
+	): NamespaceURI | null | undefined {
+		return undefined;
+	}
+
+	/**
+	 * Whether what is written in a node is rendered in a place that the source does not tell, as what is given to a
+	 * component is.
+	 *
+	 * @param node - An element or a block
+	 * @returns `true` when the source does not tell where it is rendered
+	 */
+	rendersElsewhere(node: MLASTParentNode): boolean {
+		return (
+			node.type === 'starttag' &&
+			node.elementType === 'authored' &&
+			!node.isFragment &&
+			// An element whose name code gives is still where it is written
+			node.partialName === undefined
+		);
+	}
+
+	/**
+	 * Whether what is written in a node is rendered in the place of the node: a block, a fragment, and a `template` that the
+	 * framework renders away.
+	 */
+	#isRenderedAway(node: MLASTParentNode): boolean {
+		return (
+			!this.rendersElsewhere(node) && (node.type === 'psblock' || node.isFragment || node.renderedAway === true)
+		);
+	}
+
+	#readFragmentNamespace(nodes: readonly Node[], parentNode: MLASTParentNode | null) {
+		let around = parentNode;
+		while (around && this.#isRenderedAway(around)) {
+			around = around.parentNode ?? null;
+		}
+		if (around && !this.rendersElsewhere(around)) {
+			return;
+		}
+		// A component that is written in an `svg` is taken to render there what it is given
+		while (around && (this.rendersElsewhere(around) || this.#isRenderedAway(around))) {
+			around = around.parentNode ?? null;
+		}
+		if (around && getNamespace(null, around, this.#integrationPoints) !== 'http://www.w3.org/1999/xhtml') {
+			return;
+		}
+		const namespace = this.detectFragmentNamespace(nodes, parentNode);
+		if (namespace !== undefined) {
+			this.#fragmentNamespaces.set(parentNode, namespace);
+		}
+	}
+
+	/**
+	 * The namespace of an element, as {@link getNamespace} tells it, but for one in a fragment whose namespace is known
+	 * from what is written in it ({@link detectFragmentNamespace}).
+	 */
+	#getNamespace(name: string | null, parentNode: MLASTParentNode | null): NamespaceURI {
+		let holder = parentNode;
+		while (this.#fragmentNamespaces.size > 0) {
+			const namespace = this.#fragmentNamespaces.get(holder);
+			if (namespace) {
+				const entered = getNamespace(name, null);
+				return entered === 'http://www.w3.org/1999/xhtml' ? namespace : entered;
+			}
+			if (!holder || !this.#isRenderedAway(holder)) {
+				break;
+			}
+			holder = holder.parentNode ?? null;
+		}
+		return getNamespace(name, parentNode, this.#integrationPoints);
 	}
 
 	/**
@@ -1044,10 +1147,12 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * A ghost element is paired with the end tag that `options.createEndTagToken` finds, as any element is: the
 	 * source may write the end tag of an element whose start tag it omits (`</body>`).
 	 *
-	 * @param token - The child token with the element's node name; namespace is auto-detected from tag name and parent node
+	 * @param token - The child token with the element's node name; namespace is auto-detected from the tag name, the parent
+	 *   node, and what is beside the element where nothing around tells ({@link detectFragmentNamespace})
 	 * @param childNodes - The language-specific child AST nodes to traverse
 	 * @param options - Controls end tag creation, fragment handling, and property overrides
-	 *   (`createEndTagToken` is called for a ghost element too)
+	 *   (`createEndTagToken` is called for a ghost element too). `valueName` is the name of the element when it is not the one
+	 *   of the tag but a string that the code gives (`<component is="p">`)
 	 * @returns An array of AST nodes including the start tag, optional end tag, and any sibling nodes
 	 * @throws {ParserError} When the tag, or an attribute of it, cannot be read. Its position is where that starts
 	 */
@@ -1060,6 +1165,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			readonly createEndTagToken?: (startTag: MLASTElement) => ChildToken | null;
 			readonly namelessFragment?: boolean;
 			readonly overwriteProps?: Partial<MLASTElement>;
+			readonly valueName?: ValueName;
 		},
 	): readonly MLASTNodeTreeItem[] {
 		timer.push('visitElement');
@@ -1085,7 +1191,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				tagOpenChar: '',
 				isGhost: true,
 				isFragment: false,
-				namespace: getNamespace(null, token.parentNode, this.#integrationPoints),
+				namespace: this.#getNamespace(null, token.parentNode),
 				...overwriteProps,
 			};
 
@@ -1103,6 +1209,27 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				namelessFragment,
 			),
 		};
+		const valueName = options?.valueName;
+		if (valueName) {
+			const { name, elementType, attrName } = valueName;
+			Object.assign(startTag, {
+				nodeName: name,
+				writtenName: startTag.nodeName,
+				elementType,
+				...('namespace' in token
+					? {}
+					: { namespace: this.#getNamespace(elementType === 'authored' ? null : name, token.parentNode) }),
+			});
+			for (const attr of startTag.attributes) {
+				if (attr.type === 'attr' && attrName?.test(attr.name.raw)) {
+					this.updateAttr(attr, { namesElement: true });
+				}
+			}
+		}
+		const fragmentNamespace = this.#fragmentNamespaces.get(token.parentNode);
+		if (fragmentNamespace !== undefined) {
+			Object.assign(startTag, { fragmentNamespace });
+		}
 
 		const siblings = this.visitChildren(childNodes, startTag);
 
@@ -1131,6 +1258,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 
 		if (endTagToken) {
 			const endTag = this.#parseEndTag(endTagToken, namelessFragment);
+
+			if (startTag.writtenName !== undefined) {
+				Object.assign(endTag, { nodeName: startTag.nodeName, writtenName: endTag.nodeName });
+			}
 
 			this.#pairing(startTag, endTag);
 
@@ -1692,6 +1823,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				MLASTHTMLAttr,
 				| 'isDynamicValue'
 				| 'isDirective'
+				| 'namesElement'
 				| 'potentialName'
 				| 'isValueOfPotentialName'
 				| 'isUnescapedValue'
@@ -2578,11 +2710,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 					namespace:
 						'namespace' in token
 							? (token.namespace as NamespaceURI)
-							: getNamespace(
-									elementType === 'authored' ? null : tagName,
-									token.parentNode,
-									this.#integrationPoints,
-								),
+							: this.#getNamespace(elementType === 'authored' ? null : tagName, token.parentNode),
 					attributes: attrs,
 					childNodes: [],
 					pairNode: null,
@@ -2755,6 +2883,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		this.state = structuredClone(this.#defaultState);
 		this.#defaultDepth = 0;
 		this.#embeddedParseErrors = [];
+		this.#fragmentNamespaces.clear();
 		this.#walkMethodSequentailPrevNode = null;
 		this.#tagNames = null;
 		this.#blocks = null;

@@ -25,7 +25,10 @@ export type TemplateAttr = {
  * An element that the template writes.
  */
 export type TemplateElement = {
-	/** The name as it is written, or `null` when code gives it (`<component :is>` of Vue, `<svelte:element>` of Svelte) */
+	/**
+	 * The name as it is written, or the one that a string gives (`p` of `<component is="p">`). `null` when code gives it
+	 * (`<component :is="tag">` of Vue, `<svelte:element this={tag}>` of Svelte)
+	 */
 	readonly element: string | null;
 	/** Whether the name is the one of a component */
 	readonly isComponent?: true;
@@ -287,7 +290,8 @@ function readNode(node: MLASTElement | Block, language: Context): readonly Templ
 }
 
 function readElement(node: MLASTElement, language: Context): readonly TemplateNode[] {
-	const isSlot = node.nodeName === 'slot';
+	// `<component is="slot">` is the element of HTML, not the place of what is given
+	const isSlot = node.nodeName === 'slot' && node.writtenName === undefined;
 	const isReplaced = language.replacesContents(node);
 	const children = isReplaced ? [{ dynamic: true as const }] : readChildren(node, language);
 	if (node.renderedAway || (node.isFragment && !isSlot)) {
@@ -321,11 +325,13 @@ function readElement(node: MLASTElement, language: Context): readonly TemplateNo
 	);
 }
 
-function readChildren({ nodeName, childNodes }: MLASTElement, language: Context): readonly TemplateNode[] {
-	const isPreformatted = PREFORMATTED.has(nodeName);
+function readChildren({ nodeName, writtenName, childNodes }: MLASTElement, language: Context): readonly TemplateNode[] {
+	// The compilers go by the tag: a `<component is="pre">` is no `pre` to them
+	const tagName = writtenName ?? nodeName;
+	const isPreformatted = PREFORMATTED.has(tagName);
 	const contents = readNodes(childNodes, false, isPreformatted ? { ...language, isPreformatted } : language);
 	const [first, ...rest] = contents;
-	if (!first || !('text' in first) || childNodes[0]?.type !== 'text' || !IGNORES_FIRST_LINE_BREAK.has(nodeName)) {
+	if (!first || !('text' in first) || childNodes[0]?.type !== 'text' || !IGNORES_FIRST_LINE_BREAK.has(tagName)) {
 		return contents;
 	}
 	const text = first.text.replace(/^\r?\n/, '');
