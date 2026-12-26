@@ -2,18 +2,31 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
+ * What an entry of `workingDirectories` takes from the ESLint VS Code extension without a meaning here.
+ */
+type IgnoredEntryOptions = {
+	/**
+	 * It has no effect. In the ESLint extension it turns off the change of the working directory of the process, and
+	 * this server never changes that.
+	 *
+	 * @deprecated It will be removed in v6.
+	 */
+	readonly '!cwd'?: boolean;
+};
+
+/**
  * A working directory entry configuration, modeled after the ESLint VS Code extension.
  *
  * Supports:
  * - Plain string: a directory path relative to the workspace folder
- * - `{ directory, "!cwd"? }`: explicit directory with optional process.cwd control
- * - `{ pattern, "!cwd"? }`: glob pattern for dynamic directory detection
+ * - `{ directory }`: explicit directory
+ * - `{ pattern }`: glob pattern for dynamic directory detection
  * - `{ mode: "auto" | "location" }`: automatic working directory detection
  */
 export type WorkingDirectoryEntry =
 	| string
-	| { readonly directory: string; readonly '!cwd'?: boolean }
-	| { readonly pattern: string; readonly '!cwd'?: boolean }
+	| ({ readonly directory: string } & IgnoredEntryOptions)
+	| ({ readonly pattern: string } & IgnoredEntryOptions)
 	| { readonly mode: 'auto' | 'location' };
 
 /**
