@@ -21,7 +21,7 @@
 		// https://html.spec.whatwg.org/multipage/grouping-content.html#attr-li-value
 		"value": {
 			"type": "Int",
-			"condition": "ol > li"
+			"condition": ":not(ul, menu) > li"
 		}
 	},
 	"aria": {

@@ -50852,8 +50852,7 @@
 					"requiredEither": ["src"]
 				},
 				"usemap": {
-					"type": "HashName",
-					"condition": ":is(:not(a):not(button)) img"
+					"type": "HashName"
 				},
 				"vspace": {
 					"obsolete": true
@@ -52238,7 +52237,7 @@
 				},
 				"value": {
 					"type": "Int",
-					"condition": "ol > li"
+					"condition": ":not(ul, menu) > li"
 				}
 			},
 			"cite": "https://html.spec.whatwg.org/multipage/grouping-content.html#the-li-element"
@@ -54855,7 +54854,7 @@
 				"implicitRole": false,
 				"permittedRoles": true,
 				"conditions": {
-					"table:is(:not([role]), [role=table]) > :is(thead, tfoot, tbody) > tr > td, table:is(:not([role]), [role=table]) > tr > td": {
+					"table:is(:not([role]), [role=table], :role(table)) > :is(thead, tfoot, tbody) > tr > td, table:is(:not([role]), [role=table], :role(table)) > tr > td": {
 						"implicitRole": "cell"
 					},
 					"table:is([role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > td, table:is([role=grid], [role=treegrid]) > tr > td": {
@@ -55141,22 +55140,22 @@
 				"implicitRole": false,
 				"permittedRoles": true,
 				"conditions": {
-					"table:is(:not([role]), [role=table]) > :is(thead, tfoot, tbody) > tr > th, table:is(:not([role]), [role=table]) > tr > th": {
+					"table:is(:not([role]), [role=table], :role(table)) > :is(thead, tfoot, tbody) > tr > th, table:is(:not([role]), [role=table], :role(table)) > tr > th": {
 						"implicitRole": "cell"
 					},
 					"table:is([role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > th, table:is([role=grid], [role=treegrid]) > tr > th": {
 						"implicitRole": "gridcell"
 					},
-					"table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > thead > tr > th:not([scope])": {
+					"table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > thead > tr > th:not([scope])": {
 						"implicitRole": "columnheader"
 					},
-					"table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > :is(tfoot, tbody) > tr > th:not([scope]), table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > tr > th:not([scope])": {
+					"table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > :is(tfoot, tbody) > tr > th:not([scope]), table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > tr > th:not([scope])": {
 						"implicitRole": "rowheader"
 					},
-					"table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > th[scope=col], table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > tr > th[scope=col]": {
+					"table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > th[scope=col], table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > tr > th[scope=col]": {
 						"implicitRole": "columnheader"
 					},
-					"table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > th[scope=row], table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > tr > th[scope=row]": {
+					"table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > th[scope=row], table:is(:not([role]), [role=table], :role(table), [role=grid], [role=treegrid]) > tr > th[scope=row]": {
 						"implicitRole": "rowheader"
 					},
 					"table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > th, table:is(:not([role]), [role=table], [role=grid], [role=treegrid]) > tr > th": {
