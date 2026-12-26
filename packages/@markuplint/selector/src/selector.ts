@@ -754,6 +754,7 @@ class SelectorTarget {
 		// Whether what is tested so far is not decided by the markup. A part that fails makes the compound selector
 		// fail, whatever the others are, so `unknown` is dropped when `matched` becomes `false`.
 		let unknown = false;
+		let failsBesideNot = false;
 
 		if (this.isAnchor && !isScope(el, scope)) {
 			matched = false;
@@ -816,6 +817,7 @@ class SelectorTarget {
 					unknown = true;
 				} else {
 					not.push(...(pseudoRes.not ?? []));
+					failsBesideNot ||= !pseudoRes.not?.length;
 					matched = false;
 					unknown = false;
 				}
@@ -843,6 +845,7 @@ class SelectorTarget {
 			specificity,
 			matched: false,
 			not,
+			...(failsBesideNot && not.length > 0 ? { failsBesideNot } : {}),
 		};
 	}
 }

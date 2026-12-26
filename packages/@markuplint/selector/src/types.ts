@@ -291,6 +291,11 @@ export type SelectorUnmatchedResult = {
 	readonly matched: false;
 	/** Results from `:not()` pseudo-class sub-matches that did match */
 	readonly not?: readonly SelectorMatchedResult[];
+	/**
+	 * Another part of the selector fails as well as the `:not()` that `not` is of: `:model(phrasing)` in
+	 * `:model(phrasing):not(a)` for a `div`. Absent when there is nothing in `not`.
+	 */
+	readonly failsBesideNot?: true;
 	/** The markup does not decide whether the selector holds */
 	readonly unknown?: true;
 };
