@@ -2,6 +2,7 @@ import { parser as ejsParser } from '@markuplint/ejs-parser';
 import { parser as jsxParser } from '@markuplint/jsx-parser';
 import { createTestDocument } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
+import { parser as svelteParser } from '@markuplint/svelte-parser';
 import { describe, expect, test } from 'vitest';
 
 import { readProse } from './prose.js';
@@ -281,5 +282,26 @@ describe('the title of an svg with code in braces', () => {
 		],
 	])('%s: %s', (_, source, blocks) => {
 		expect(read(readJSX(source))).toStrictEqual(blocks);
+	});
+});
+
+describe('the title of an svg with the statements of a template language', () => {
+	const readEJS = (source: string) => readProse(createTestDocument(source, { parser: ejsParser }));
+
+	test('the text of each branch is read by itself', () => {
+		const source = '<p>一<svg><title><% if (a) { %>開<% } else { %>閉<% } %></title></svg>三</p>';
+		expect(read(readEJS(source))).toStrictEqual([partial('一'), partial('開'), partial('閉'), partial('三')]);
+	});
+});
+
+describe('a name borrowed from a value of Svelte that has an expression', () => {
+	test.each([
+		['an element', '<span id="a"><img alt="二{x}"></span>'],
+		['a loop', '<span id="a">{#each xs as x}<img alt="二{x}">{/each}</span>'],
+		['a key block', '<span id="a">{#key k}<img alt="二{x}">{/key}</span>'],
+	])('%s: is not read', (_, referred) => {
+		const source = `${referred}<p>一<span role="img" aria-labelledby="a"></span></p>`;
+		const blocks = readProse(createTestDocument(source, { parser: svelteParser }));
+		expect(blocks.map(textOfBlock).filter(text => text.includes('{'))).toStrictEqual([]);
 	});
 });

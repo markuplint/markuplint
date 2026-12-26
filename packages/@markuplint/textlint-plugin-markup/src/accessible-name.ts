@@ -3,7 +3,7 @@ import type { MarkupElement, MarkupNode } from './markup.js';
 import type { RenderedText } from './white-space.js';
 import type { ARIAVersion } from '@markuplint/ml-spec';
 
-import { getComputedRole } from '@markuplint/ml-core';
+import { getComputedRole, getFlatBranchesIn } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION, isHiddenByMarkup, labelledbyMayReferToUnknownId } from '@markuplint/ml-spec';
 import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
@@ -370,8 +370,20 @@ function mayBeUnknownWhereReferred(element: MarkupElement): boolean {
 function holdsExpressionInName(element: MarkupElement): boolean {
 	return (
 		[...NAMING_ATTRIBUTES, 'value'].some(name => holdsExpression(element, name)) ||
-		getShownContent(element).nodes.some(node => node.is(node.ELEMENT_NODE) && holdsExpressionInName(node))
+		holdsExpressionInNameOfSome(getShownContent(element).nodes)
 	);
+}
+
+/** As {@link holdsExpressionInName}, of the elements among the nodes, those in blocks (`{#each}`) included. */
+function holdsExpressionInNameOfSome(nodes: readonly MarkupNode[]): boolean {
+	return nodes.some(node => {
+		if (node.is(node.ELEMENT_NODE)) {
+			return holdsExpressionInName(node);
+		}
+		return (
+			node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && holdsExpressionInNameOfSome([...node.getPureChildNodes()])
+		);
+	});
 }
 
 /** The text of the first `title` or `desc` child of an `svg`, or `null` when it has none that is told. */
@@ -383,8 +395,13 @@ function readSvgText(element: MarkupElement, localName: 'desc' | 'title'): reado
 	if (!child) {
 		return null;
 	}
+	const { nodes } = getShownContent(child);
+	// What is in the branches of the statements of a template language (`<% if (a) { %>`) is no one text
+	if (nodes.some(node => getFlatBranchesIn(node, child).length > 0)) {
+		return null;
+	}
 	const texts: RenderedText[] = [];
-	for (const node of getShownContent(child).nodes) {
+	for (const node of nodes) {
 		if (node.is(node.COMMENT_NODE)) {
 			continue;
 		}
