@@ -20,7 +20,8 @@ Follow these steps in order:
 
 1. Extract owner/repo/number from the Issue URL
 2. Run `gh issue view <URL> --json number,title,body,labels,comments,assignees,state` to retrieve all Issue details
-3. Proceed to **Step 2**
+3. Run the check for work in progress of `.claude/skills/pr/references/start-pr.md`: when another open PR (a draft included) fixes the Issue, stop and ask before investigating
+4. Proceed to **Step 2**
 
 **If NO URL is provided (or input is empty/a keyword):**
 
@@ -68,8 +69,10 @@ Based on the analysis, present a resolution plan following **TDD (Test-Driven De
    2. **Green**: Implement the minimal code to make the tests pass
 4. **Risks**: Side effects and caveats
 
-Present the plan to the user and wait for approval.
+Once the plan is written, and before it is presented, open the draft PR that shows on the Issue that work has started: follow `.claude/skills/pr/references/start-pr.md` (its check again, then the one line that the user runs). Do not wait for the approval of the plan: another session can take the Issue in the meantime.
+
+Then present the plan, with the number of the draft PR, to the user and wait for approval. When the user drops the plan, ask whether to close the draft.
 
 ## Step 5: Hand Off to /impl
 
-Once the plan is approved, tell the user to run `/impl` — it owns the implementation pipeline (implement → carry-over approval → review → QA → lint/test → carry-over filing → commit → PR) and cannot be invoked by Claude. Do not re-negotiate the agreed scope there. Mention `/auto-impl` as the alternative that also opens the PR and fixes CI without stopping for approval.
+Once the plan is approved, tell the user to run `/impl` — it works on the draft PR of Step 4 and owns the implementation pipeline (implement → carry-over approval → review → QA → lint/test → carry-over filing → commit → PR) and cannot be invoked by Claude. Do not re-negotiate the agreed scope there. Mention `/auto-impl` as the alternative that also opens the PR and fixes CI without stopping for approval.
