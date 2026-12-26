@@ -13,6 +13,7 @@ import {
 	getLabelableState,
 	isAriaTrue,
 	isExposedAsPresentational,
+	isHiddenByMarkup,
 	isNativeEmbeddedControl,
 	LABELABLE_ELEMENTS,
 } from '@markuplint/ml-spec';
@@ -181,9 +182,9 @@ function getVisits(
 	const add = (
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		reader: Element<boolean, Options>,
-		asReferenced = false,
+		referrer?: Element<boolean, Options>,
 	) => {
-		visits.push(...(reader.getAccessibleNameVisits(ariaVersion, asReferenced).get(el) ?? []));
+		visits.push(...(reader.getAccessibleNameVisits(ariaVersion, !!referrer, referrer).get(el) ?? []));
 	};
 	const referenced = getReferencedElements(el.ownerMLDocument);
 	let current: Element<boolean, Options> | null = el;
@@ -191,8 +192,8 @@ function getVisits(
 		if (current !== el) {
 			add(current);
 		}
-		if (referenced.has(current)) {
-			add(current, true);
+		for (const referrer of referenced.get(current) ?? []) {
+			add(current, referrer);
 		}
 		for (const control of getLabeledControls(current)) {
 			add(control);
@@ -228,12 +229,14 @@ const getLabeledControls = memoizeByObject(
 );
 
 /**
- * The elements that an `aria-labelledby` or `aria-describedby` refers to.
+ * The elements that an `aria-labelledby` or `aria-describedby` refers to, with those that refer to them.
  */
 const getReferencedElements = memoizeByObject(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	(document: Document<boolean, Options>): ReadonlySet<Element<boolean, Options>> => {
-		const elements = new Set<Element<boolean, Options>>();
+	(
+		document: Document<boolean, Options>,
+	): ReadonlyMap<Element<boolean, Options>, ReadonlySet<Element<boolean, Options>>> => {
+		const elements = new Map<Element<boolean, Options>, Set<Element<boolean, Options>>>();
 		for (const referrer of selectRenderedElements(document, '[aria-labelledby], [aria-describedby]')) {
 			for (const name of ['aria-labelledby', 'aria-describedby']) {
 				const attr = referrer.getAttributeNode(name);
@@ -241,7 +244,9 @@ const getReferencedElements = memoizeByObject(
 					const domId = getDOMValue(attr, id);
 					const element = domId == null ? null : referrer.getReferencedElement(domId);
 					if (element) {
-						elements.add(element);
+						const referrers = elements.get(element) ?? new Set();
+						referrers.add(referrer);
+						elements.set(element, referrers);
 					}
 				}
 			}
@@ -255,8 +260,8 @@ const getReferencedElements = memoizeByObject(
  * alternative that reads it, given how the computations reach the element.
  *
  * - `aria-hidden="true"` makes the element hidden, so it and its subtree
- *   contribute nothing (Step 2A), unless the `hidden` attribute hides it already
- *   (the other way `@markuplint/ml-core` tells an element hidden).
+ *   contribute nothing (Step 2A), unless the markup hides it already
+ *   (`isHiddenByMarkup` of `@markuplint/ml-spec`). What is only closed may be opened.
  * - An `aria-labelledby` replaces the element's subtree (Step 2B) when the
  *   elements it refers to have any text, except inside an ongoing
  *   `aria-labelledby` traversal.
@@ -297,7 +302,7 @@ function takesEffect(
 	const shown = visits.filter(visit => !visit.hidden);
 	switch (namespaceKeyOf(attr)) {
 		case 'aria-hidden': {
-			return isAriaTrue(attr.value) && visits.some(visit => visit.hidden) && !el.hasAttribute('hidden');
+			return isAriaTrue(attr.value) && visits.some(visit => visit.hidden) && !isHiddenByMarkup(el);
 		}
 		case 'aria-labelledby': {
 			return labelledbyGivesText(el, ariaVersion) && shown.some(visit => !visit.inLabelledbyTraversal);
@@ -375,6 +380,6 @@ function labelledbyGivesText(
 	const labelledbyAttr = el.getAttributeNode('aria-labelledby');
 	return splitOnAsciiWhitespace(labelledbyAttr?.value ?? '').some(id => {
 		const referenced = el.getReferencedElement(id);
-		return referenced != null && referenced.getReferencedTextAlternative(ariaVersion) !== '';
+		return referenced != null && referenced.getReferencedTextAlternative(ariaVersion, el) !== '';
 	});
 }

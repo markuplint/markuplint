@@ -13,7 +13,18 @@ A `label` names only its [labeled control](https://html.spec.whatwg.org/multipag
 
 Whether an element is hidden is determined on the accessibility tree. A `label` that wraps a control is searched for in the tree that the control belongs to.
 
-Text that is not shown is not part of an accessible name: the content of an element with `aria-hidden="true"` or `hidden`, of one whose `style` attribute sets `display: none` or `visibility: hidden`, and of `noscript`. An element with `visibility: visible` inside an invisible one is shown again. A `label` or an element referred to by `aria-labelledby` gives its text even when it is hidden itself.
+Text that is not shown is not part of an accessible name. This is the content of:
+
+- An element with `aria-hidden="true"` or `hidden`
+- An element whose `style` attribute sets `display: none`, `content-visibility: hidden`, or `visibility` to `hidden` or `collapse`, and an SVG element with such a value in its `display` or `visibility` attribute
+- `noscript`, `script`, `style` and `rp`, and the SVG elements that are never rendered, such as `defs`, `symbol` and `metadata`
+- A `dialog` without `open`, an element with `popover`, and a `details` without `open`, except for its `summary`
+
+An element with `visibility: visible` inside an invisible one is shown again. A `label` or an element referred to by `aria-labelledby` gives its text even when it is hidden itself, and so does a `legend`, a `caption` or a `figcaption`.
+
+A `display` in the `style` attribute, such as `display: block`, shows an element with `hidden`, a closed `dialog` or a `popover`. When it can't be determined from the source whether an element is shown, such as with `open={x}` or `v-show`, it is treated as shown.
+
+A `dialog`, a `popover` and a `details` can be opened. The rule therefore checks the elements in them, with the names that they have when they are shown. The style sheets of the page aren't read, so a closed `dialog` that a style sheet shows is treated as closed.
 
 A [`datalist`](https://html.spec.whatwg.org/multipage/form-elements.html#the-datalist-element) and its content are not rendered; the browser shows its options as suggestions. The rule therefore checks neither the `datalist` nor the elements in it, and their content is not part of the accessible name of an ancestor.
 

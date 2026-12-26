@@ -595,6 +595,25 @@ describe('out-of-range-length-digit', () => {
 	});
 });
 
+describe('out-of-range-length-list', () => {
+	test.each([
+		[2, 3, 'the content of the list expects two to three items (REF)'],
+		[2, 2, 'the content of the list expects two items (REF)'],
+		[1, 1, 'the content of the list expects one item (REF)'],
+		[0, 1, 'the content of the list expects at most one item (REF)'],
+		[0, 3, 'the content of the list expects at most three items (REF)'],
+	])('%i to %i', (gte, lte, message) => {
+		expect(
+			__createMessageValueExpected(t, 'A', '', {
+				ref: 'REF',
+				raw: 'RAW',
+				reason: { type: 'out-of-range-length-list', gte, lte },
+				partName: 'the content of the list',
+			}),
+		).toBe(message);
+	});
+});
+
 describe('the content of a list', () => {
 	const list = 'the content of the list';
 

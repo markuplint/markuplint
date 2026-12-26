@@ -17,7 +17,7 @@ description: ロールが必要とする子ロールを含んでいない場合�
 
 `aria-owns`属性が参照する要素は、子の後に続く所有要素とみなします。別の要素の`aria-owns`属性が参照する子は、所有要素とみなしません。`aria-owns`属性の値がレンダリングされるまで確定しない要素は、何でも所有する可能性があるため報告しません。次の参照は無効とみなします。
 
-- 非表示の要素の`aria-owns`属性（その要素か祖先に、`hidden`、`aria-hidden="true"`、インラインの`display: none`・`visibility: hidden`のいずれかがある場合）
+- 非表示の要素の`aria-owns`属性。その要素か祖先が、`aria-hidden="true"`や`hidden`を持つ場合と、`style`属性や、SVGの`display`属性・`visibility`属性で非表示になっている場合が該当します。閉じた`dialog`、`popover`、`details`はあとから開けるので、非表示とはみなしません
 - すべてのユーザーに対して非表示の要素への参照（`aria-hidden`を除く、上と同じ条件）
 - 先にある`aria-owns`属性がすでに挙げている要素への参照
 - 循環の一部になる参照

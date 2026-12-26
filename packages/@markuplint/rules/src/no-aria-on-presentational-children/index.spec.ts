@@ -898,3 +898,40 @@ test('[no-aria-on-presentational-children-065] aria-label under an element named
 		{ severity: 'warning', line: 1, col: 54, message: ineffective('button'), raw: 'aria-label="x"' },
 	]);
 });
+
+test('[no-aria-on-presentational-children-066] aria-labelledby that refers to a text that is hidden in what it is in gives no name', async () => {
+	const code = (text: string) =>
+		`<details><summary>S</summary><div id="t">${text}</div><div role="button"><span aria-labelledby="t">Save</span></div></details>`;
+	expect((await mlRuleTest(rule, code('File'))).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, code('<b hidden>File</b>'))).violations).toStrictEqual([
+		{ severity: 'warning', line: 1, col: 91, message: ineffective('button'), raw: 'aria-labelledby="t"' },
+	]);
+});
+
+test('[no-aria-on-presentational-children-067] aria-hidden on an element that the markup hides already is reported', async () => {
+	const violations = async (attrs: string) =>
+		(await mlRuleTest(rule, `<button>x<b aria-hidden="true" ${attrs}>y</b></button>`)).violations;
+	const reported = [
+		{ severity: 'warning', line: 1, col: 13, message: ineffective('button'), raw: 'aria-hidden="true"' },
+	];
+	expect(await violations('hidden')).toStrictEqual(reported);
+	expect(await violations('style="display:none"')).toStrictEqual(reported);
+	expect(await violations('hidden style="display:inline"')).toStrictEqual([]);
+	expect(await violations('popover')).toStrictEqual([]);
+});
+
+test.each(['<details>', '<details open>'])(
+	'[no-aria-on-presentational-children-068] what is hidden in a referenced element is read in no name, when the element that refers to it is beside it in %s',
+	async details => {
+		const code = `${details}<summary>S</summary><div id="t">T<div role="button" hidden>a<span aria-label="x">y</span></div></div><button aria-labelledby="t"></button></details>`;
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: code.indexOf('aria-label="x"') + 1,
+				message: ineffective('button'),
+				raw: 'aria-label="x"',
+			},
+		]);
+	},
+);
