@@ -1,5 +1,8 @@
 import type { MLParser } from '@markuplint/ml-ast';
+import type { ExtendedSpec, MLMLSpec } from '@markuplint/ml-spec';
 
+import spec from '@markuplint/html-spec';
+import { schemaToSpec } from '@markuplint/ml-spec';
 import { describe, test, expect } from 'vitest';
 
 import { createTestDocument } from '../../test/index.js';
@@ -124,5 +127,52 @@ describe('MLElement#hasMutableChildren and a slot', () => {
 		const div = doc.querySelector('div');
 		expect(div?.hasMutableChildren(true, () => false)).toBe(false);
 		expect(div?.hasMutableChildren(true, slot => slot.localName === 'slot')).toBe(true);
+	});
+});
+
+describe('MLElement#hasMutableChildren and code', () => {
+	test.each([
+		['<div>{"a"}</div>', false],
+		['<div>{""}</div>', false],
+		['<div>{null}</div>', false],
+		['<div>{a}</div>', true],
+		['<div>{a ? "b" : c}</div>', true],
+	])('%s: %s, as the code tells its text or not', async (code, mutable) => {
+		expect((await root(code))?.hasMutableChildren()).toBe(mutable);
+	});
+
+	test('counts only the code that the predicate says', async () => {
+		const div = await root('<div>{a}</div>');
+		expect(div?.hasMutableChildren(false, undefined, () => false)).toBe(false);
+		expect(div?.hasMutableChildren(false, undefined, block => block.raw === '{a}')).toBe(true);
+	});
+});
+
+describe('MLElement#hasMutableAttributes', () => {
+	const specsOf = (framework: ExtendedSpec) => schemaToSpec([spec as unknown as MLMLSpec, framework]);
+	const jsx = async () => ({ parser: await jsxParser() });
+	const svelte = async () => ({
+		parser: (await import('@markuplint/svelte-parser')).parser as MLParser,
+		specs: specsOf((await import('@markuplint/svelte-spec')).default),
+	});
+	const vue = async () => ({
+		parser: (await import('@markuplint/vue-parser')).parser as MLParser,
+		specs: specsOf((await import('@markuplint/vue-spec')).default),
+	});
+
+	test.each([
+		[jsx, '<div onClick={a} />', false],
+		[svelte, '<div onclick={a} on:click={b}></div>', false],
+		[vue, '<template><div @click="a" v-on:click="b" /></template>', false],
+		[vue, '<template><div v-if="a" /></template>', false],
+		[vue, '<template><div v-for="a in b" /></template>', false],
+		[jsx, '<div title={a} />', true],
+		[svelte, '<div bind:title={a}></div>', true],
+		[vue, '<template><div :title="a" /></template>', true],
+		[vue, '<template><div v-custom="a" /></template>', true],
+		[jsx, '<div {...a} />', true],
+	])('an event, a condition or a loop is no property that changes: %#: %s', async (language, code, mutable) => {
+		const document = createTestDocument(code, await language());
+		expect(document.querySelector('div')?.hasMutableAttributes()).toBe(mutable);
 	});
 });

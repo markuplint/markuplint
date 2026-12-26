@@ -449,13 +449,15 @@ describe('the parts that an element renders', () => {
 		return parts.map(part =>
 			'branches' in part
 				? { oneOf: part.branches.map(branch => describeParts(branch)), orNone: !part.isExhaustive }
-				: `${nameOf(part.node)}${part.isAlwaysRendered ? '' : '?'}`,
+				: 'text' in part
+					? JSON.stringify(part.text)
+					: `${nameOf(part.node)}${part.isAlwaysRendered ? '' : '?'}`,
 		);
 	}
 
 	function nodesOf(parts: ReturnType<typeof getRenderedParts>): readonly MLNode<any, any>[] {
 		return parts.flatMap(part =>
-			'branches' in part ? part.branches.flatMap(branch => nodesOf(branch)) : [part.node],
+			'branches' in part ? part.branches.flatMap(branch => nodesOf(branch)) : 'node' in part ? [part.node] : [],
 		);
 	}
 
@@ -492,9 +494,38 @@ describe('the parts that an element renders', () => {
 			[{ oneOf: [['i', { oneOf: [['i']], orNone: true }], ['b']], orNone: true }],
 		],
 		['vue', '<p><i v-for="b in a" /><template v-for="b in a"><b /></template></p>', ['i?', 'b?']],
-		// Which of the elements of an expression is rendered is not told
-		['jsx', '<p>{a ? <i /> : <b />}</p>', ['i?', 'b?']],
+		// One of the values that the code of an expression tells
+		['jsx', '<p>{a ? <i /> : <b />}</p>', [{ oneOf: [['i'], ['b']], orNone: false }]],
+		['astro', '<p>{a ? <i /> : <b />}</p>', [{ oneOf: [['i'], ['b']], orNone: false }, '#ml-block']],
+		['jsx', '<p>{a ? <i /> : null}</p>', [{ oneOf: [['i']], orNone: true }]],
+		['jsx', '<p>{a ? <><i /><b /></> : "c"}</p>', [{ oneOf: [['i', 'b'], ['"c"']], orNone: false }]],
+		['jsx', '<p>{a ? <i /> : b ? <b /> : <u />}</p>', [{ oneOf: [['i'], ['b'], ['u']], orNone: false }]],
+		['jsx', '<p>{a && (b ? <i /> : <b />)}</p>', [{ oneOf: [['i'], ['b']], orNone: true }]],
+		// It is not told when one of them is a name
+		['jsx', '<p>{a ? <i /> : c}</p>', ['#ml-block', 'i?']],
 		['jsx', '<p>{a}<b /></p>', ['#ml-block', 'b']],
+		// All that is written in the expression, or nothing
+		['jsx', '<p>{a && <i />}<b /></p>', [{ oneOf: [['i']], orNone: true }, 'b']],
+		['jsx', '<p>{a && [<i />, <u />]}</p>', [{ oneOf: [['i', 'u']], orNone: true }]],
+		[
+			'jsx',
+			'<p>{a && <>{b && <i />}<u /></>}</p>',
+			[{ oneOf: [[{ oneOf: [['i']], orNone: true }, 'u']], orNone: true }],
+		],
+		['jsx', '<p>{a && <>{xs.map(x => <i />)}<u /></>}</p>', [{ oneOf: [['i?', 'u']], orNone: true }]],
+		['jsx', '<p>{a && <i>{b && <u />}</i>}</p>', [{ oneOf: [['i']], orNone: true }]],
+		[
+			'jsx',
+			'<p>{a && <i />}{b && <i />}</p>',
+			[
+				{ oneOf: [['i']], orNone: true },
+				{ oneOf: [['i']], orNone: true },
+			],
+		],
+		['astro', '<p>{a && <><i /><u /></>}<b /></p>', [{ oneOf: [['i', 'u']], orNone: true }, '#ml-block', 'b']],
+		['jsx', '<p>{a && xs.map(x => <i />)}</p>', ['i?']],
+		['astro', '<p>{a && xs.map(x => <i />)}</p>', ['i?']],
+		['jsx', '<p>{a || <i />}</p>', ['#ml-block', 'i?']],
 		['jsx', '<Nav><i /></Nav>', ['h2', 'ul']],
 		[
 			'svelte',

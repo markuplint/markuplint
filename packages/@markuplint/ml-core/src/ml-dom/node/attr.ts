@@ -92,8 +92,35 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * show (`v-html`, `x-html`, `dangerouslySetInnerHTML`: `DirectivePattern#isInnerHTML`; `set:html` of Astro:
 	 * `MLASTHTMLAttr#isInnerHTML`, as the parser declares it). The elements
 	 * that the markup holds are not all that the element has.
+	 *
+	 * It is absent for one that the children written in the element win over ({@link MLAttr.isOverriddenByChildren}).
 	 */
-	readonly isInnerHTML?: true;
+	get isInnerHTML(): true | undefined {
+		return this.isOverriddenByChildren ? undefined : this.#isInnerHTML;
+	}
+
+	#isInnerHTML: true | undefined;
+
+	/**
+	 * Whether the attribute has no effect, as children are written in the element (`children` of React:
+	 * `DirectivePattern#yieldsToChildren`).
+	 *
+	 * The children are asked when this is read: the attributes are made before them.
+	 */
+	get isOverriddenByChildren(): boolean {
+		return (
+			this.#yieldsToChildren &&
+			[...this.ownerElement.getPureChildNodes()].some(
+				child =>
+					!child.is(child.COMMENT_NODE) &&
+					// JSX has no text of white space that has a line break
+					!(child.is(child.TEXT_NODE) && child.raw.includes('\n') && child.raw.trim() === '') &&
+					!(child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.textContent === ''),
+			)
+		);
+	}
+
+	#yieldsToChildren = false;
 
 	/**
 	 * Whether this attribute replaces the children of the element with a text that the template does not show
@@ -249,7 +276,8 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 				this.isDirective = resolution.isDirective || this._astToken.namesElement;
 				this.isSpread = resolution.isSpread;
 				this.spreadOverridesWritten = resolution.spreadOverridesWritten;
-				this.isInnerHTML = resolution.isInnerHTML;
+				this.#isInnerHTML = resolution.isInnerHTML;
+				this.#yieldsToChildren = resolution.yieldsToChildren === true;
 				this.isTextContent = resolution.isTextContent;
 				this.togglesDisplay = resolution.togglesDisplay;
 				this.isDuplicatable = resolution.isDuplicatable ?? this._astToken.isDuplicatable;
@@ -262,7 +290,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 				this.isExpressionValue = this._astToken.isDynamicValue;
 				this.isDirective = this._astToken.isDirective || this._astToken.namesElement;
 				this.isDuplicatable = this._astToken.isDuplicatable;
-				this.isInnerHTML = this._astToken.isInnerHTML;
+				this.#isInnerHTML = this._astToken.isInnerHTML;
 				this.isTextContent = this._astToken.isTextContent;
 				language = ownElement.ownerMLDocument.attrExpressionLanguage;
 			}
@@ -287,7 +315,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			this.isExpressionValue = this._astToken.isDynamicValue;
 			this.isDirective = this._astToken.isDirective || this._astToken.namesElement;
 			this.isDuplicatable = this._astToken.isDuplicatable;
-			this.isInnerHTML = this._astToken.isInnerHTML;
+			this.#isInnerHTML = this._astToken.isInnerHTML;
 			this.isTextContent = this._astToken.isTextContent;
 			if (this._astToken.isValueOfPotentialName) {
 				language = ownElement.ownerMLDocument.attrExpressionLanguage;
