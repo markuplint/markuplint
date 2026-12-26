@@ -33,7 +33,7 @@
 		"@markuplint/ml-core": "5.11.0",
 		"glob": "^15.0.9",
 		"prettier": "^3.10.3",
-		"typescript": "~6.0.3"
+		"typescript": "~7.1.2"
 	},
 	"devDependencies": {
 		"@types/fs-extra": "11.0.4",

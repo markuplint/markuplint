@@ -37,7 +37,7 @@
 		"es-module-lexer": "^3.0.6",
 		"glob": "^15.0.9",
 		"meow": "^14.1.0",
-		"typescript": "~6.0.3"
+		"typescript": "~7.1.2"
 	},
 	"devDependencies": {
 		"@markuplint/astro-parser": "5.11.0",
