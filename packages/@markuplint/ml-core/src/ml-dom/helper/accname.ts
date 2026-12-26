@@ -1,5 +1,6 @@
 import type { MLChildNode } from '../node/child-node.js';
 import type { MLElement } from '../node/element.js';
+import type { MLParentNode } from '../node/parent-node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 import type {
 	AccnameElement,
@@ -28,6 +29,7 @@ import {
 
 import { log } from '../../debug.js';
 
+import { isFlattened } from './child-nodes.js';
 import { expandConditionalBlocks, mayBeAbsentWith, mayBeRenderedTogether } from './conditional-block.js';
 import { getReferencedElement } from './id-reference.js';
 
@@ -258,17 +260,18 @@ export function getRenderedChildNodes<T extends RuleConfigValue, O extends Plain
 	el: MLElement<T, O>,
 	options?: RenderedChildNodesOptions,
 ): Iterable<MLChildNode<T, O>> {
-	const nodes = getRenderedChildNodesAsWritten(el);
+	const nodes = getRenderedChildNodesAsWritten(el, options?.keepsToldBlocks ? childNodesWithText : childNodesOf);
 	return options?.everyBranch ? expandConditionalBlocks(nodes) : nodes;
 }
 
 function getRenderedChildNodesAsWritten<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<T, O>,
+	childrenOf: ChildrenOf<T, O>,
 ): Iterable<MLChildNode<T, O>> {
 	const shadowRoot = el.declarativeShadowRoot;
 	if (shadowRoot) {
-		return shadowRoot.childNodes;
+		return childrenOf(shadowRoot);
 	}
 	const assigned = el.getAssignedNodes();
 	if (assigned && assigned.length > 0) {
@@ -276,12 +279,39 @@ function getRenderedChildNodesAsWritten<T extends RuleConfigValue, O extends Pla
 	}
 	const context = el.pretenderContext;
 	if (context?.type === 'pretender') {
-		return context.slotContent?.childNodes ?? context.as.childNodes;
+		return context.slotContent?.childNodes ?? childrenOf(context.as);
 	}
 	if (el.isHTMLTemplateElement) {
 		return [];
 	}
-	return el.childNodes;
+	return childrenOf(el);
+}
+
+type ChildrenOf<T extends RuleConfigValue, O extends PlainData> = (
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLParentNode<T, O>,
+) => Iterable<MLChildNode<T, O>>;
+
+function childNodesOf<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLParentNode<T, O>,
+): Iterable<MLChildNode<T, O>> {
+	return node.childNodes;
+}
+
+/**
+ * `MLNode#childNodes` with each block that writes a text which is told (`{"OK"}`) kept where it is, in the place of
+ * the nodes that it holds, of which it has none.
+ */
+function childNodesWithText<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLParentNode<T, O> | MLChildNode<T, O>,
+): MLChildNode<T, O>[] {
+	return [...node.getPureChildNodes()].flatMap(child =>
+		isFlattened(child) && !(child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && writtenText(child) !== null)
+			? childNodesWithText(child)
+			: [child],
+	);
 }
 
 /**
@@ -296,6 +326,11 @@ export type RenderedChildNodesOptions = {
 	 * it is unknown by itself (`MLElement#hasMutableChildren`).
 	 */
 	readonly everyBranch?: boolean;
+	/**
+	 * Keeps each block that writes a text which is told (`{"OK"}`, `MLBlock#renderedText`), which
+	 * `MLNode#childNodes` does not list. The computation of a name reads its text.
+	 */
+	readonly keepsToldBlocks?: boolean;
 };
 
 /**
@@ -379,9 +414,73 @@ function createMLCoreResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		getChildNodes(target: AccnameElement): Iterable<AccnameNode> {
 			// TODO: Remove cast when AccnameResolver is generic (#3178)
-			const children = getRenderedChildNodes(target as MLElement<any, any>, { everyBranch });
+			const children = getRenderedChildNodes(target as MLElement<any, any>, {
+				everyBranch,
+				keepsToldBlocks: true,
+			});
 			// What the computation reads outside of the element (a `label`) may have what is never rendered with it
-			return [...children].filter(child => mayBeRenderedTogether(child, el));
+			return readTextOfBlocks([...children].filter(child => mayBeRenderedTogether(child, el)));
 		},
 	};
+}
+
+/** `Node.TEXT_NODE` of the DOM */
+const TEXT_NODE = 3;
+
+/**
+ * The child nodes with what the code in braces writes as text (`<button>{"OK"}</button>`), which the computation would
+ * pass over, as a block is no text to it. A block and the text beside it are one text, as a browser has them
+ * (`<button>O{"K"}</button>` is named "OK"). Nodes with no block among them stay as they are.
+ */
+function readTextOfBlocks(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	children: readonly MLChildNode<any, any>[],
+): AccnameNode[] {
+	const nodes: AccnameNode[] = [];
+	let run: AccnameNode[] = [];
+	let text = '';
+	let hasBlock = false;
+	const endRun = () => {
+		nodes.push(...(hasBlock ? [{ nodeType: TEXT_NODE, textContent: text }] : run));
+		run = [];
+		text = '';
+		hasBlock = false;
+	};
+	for (const child of children) {
+		const written = writtenText(child);
+		if (written === null) {
+			endRun();
+			nodes.push(child);
+			continue;
+		}
+		run.push(child);
+		text += written;
+		hasBlock ||= child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK);
+	}
+	endRun();
+	return nodes;
+}
+
+/**
+ * The text that a node writes where it is: that of a text, none for a comment, and that of a block when all of it is
+ * told (`MLBlock#renderedText`).
+ *
+ * @returns The text, or `null` for a node of another kind, and for a block whose text is not told
+ */
+function writtenText(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLChildNode<any, any>,
+): string | null {
+	if (node.is(node.TEXT_NODE)) {
+		return node.textContent;
+	}
+	if (node.is(node.COMMENT_NODE)) {
+		return '';
+	}
+	if (!node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+		return null;
+	}
+	const pieces = node.renderedText;
+	const holdsNodes = [...node.getPureChildNodes()].some(child => !child.is(child.COMMENT_NODE));
+	return holdsNodes || !pieces?.every(piece => piece !== null) ? null : pieces.map(piece => piece.text).join('');
 }

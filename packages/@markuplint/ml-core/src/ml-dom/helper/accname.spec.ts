@@ -372,3 +372,31 @@ test.each([
 	const el = createTestDocument(html).querySelector(selector)!;
 	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
 });
+
+// What the code in braces writes is text of the page, which a browser puts together with the text beside it
+test.each([
+	['<button>{"a"}</button>', 'button', 'a'],
+	['<button>b{"a"}</button>', 'button', 'ba'],
+	['<button>{"a"}{"b"}c</button>', 'button', 'abc'],
+	['<button>a{/* c */}b</button>', 'button', 'ab'],
+	['<button>a{" "}b</button>', 'button', 'a b'],
+	['<button>{null}</button>', 'button', ''],
+	['<a href="/"><b>{"a"}</b></a>', 'a', 'a'],
+	['<svg><title>{"a"}</title></svg>', 'svg', 'a'],
+	['<p><button aria-labelledby="t"></button><span id="t">b{"a"}</span></p>', 'button', 'ba'],
+	['<div><label for="i">{"a"}</label><input id="i"/></div>', 'input', 'a'],
+	// What the code does not tell is no part of the name
+	['<button>{x}</button>', 'button', ''],
+	['<button>b{ok && "a"}</button>', 'button', 'b'],
+])('a name has the strings of the code in braces: %s', (code, selector, expected) => {
+	const el = createTestDocument(`const x = ${code};`, { parser: jsxParser }).querySelector(selector)!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
+});
+
+test('a name has the strings of the code in braces of a component that a pretender tells', () => {
+	const document = createTestDocument('const x = <Button>O{"K"}</Button>;', {
+		parser: jsxParser,
+		pretenders: [{ selector: 'Button', as: 'button' }],
+	});
+	expect(document.querySelector('button')!.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe('OK');
+});
