@@ -39,9 +39,9 @@ describe('JSX that is nested deeply', { timeout: 60_000 }, () => {
 		expect(result?.violations).toStrictEqual([]);
 	});
 
-	test('goes through the rule that takes the most of the stack', async () => {
-		// What `<a>` can contain is what its parent can, so `permitted-contents` asks level by level. From the innermost alone,
-		// as from all of them it would take minutes
+	test('goes through `permitted-contents` when only the innermost element has the rule', async () => {
+		// What an `<a>` can contain is what its parent can, so the rule goes through all the ancestors. If every element had it,
+		// what is wrong in the parent of each would be known already
 		const [result] = await lintJSX([nested('a', DEEPEST)], {
 			nodeRules: [{ selector: '.innermost', rules: { 'permitted-contents': true } }],
 		});

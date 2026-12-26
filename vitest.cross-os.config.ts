@@ -34,6 +34,7 @@ export default defineConfig({
 			'./packages/@markuplint/pretenders/**/*.spec.{js,mjs,ts}',
 			'./packages/@markuplint/textlint-plugin-markup/src/**/*.spec.{js,mjs,ts}',
 		],
-		testTimeout: 10000,
+		// Some tests take 10 seconds, the limit of `vitest.config.ts`, on the macOS runner (Intel)
+		testTimeout: 30_000,
 	},
 });

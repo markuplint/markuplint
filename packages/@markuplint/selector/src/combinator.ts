@@ -201,6 +201,8 @@ export function matchReached<R extends Outcome>(
 /**
  * The elements in an element, for `:has()`: those of its tree, and those that are written in it and are rendered away.
  *
+ * It is a loop, as a call for each level would run out of the stack in a document that is nested deeply.
+ *
  * @param el - An element
  * @returns The elements, each after what it holds
  */
@@ -208,25 +210,38 @@ export function reachDescendants(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 ): readonly Reached[] {
-	if (el.isHTMLTemplateElement) {
-		return [];
+	const fromLast: ReachedElement[] = [];
+	const rest = reachChildren({ node: el, written: false });
+	for (let reached = rest.pop(); reached; reached = rest.pop()) {
+		fromLast.push(reached);
+		for (const child of reachChildren(reached)) {
+			rest.push(child);
+		}
 	}
-	return [
-		...getChildElements(el).flatMap(child => [...reachDescendants(child), { node: child, written: false }]),
-		...reachRenderedAway(el),
-	];
+	return fromLast.toReversed();
 }
 
-function reachRenderedAway(
+type ReachedElement = Reached & { readonly node: SelectorElement };
+
+/**
+ * @returns The child elements in the tree of an element, then those that are rendered away. What one of the latter holds
+ *   is in the tree of the element that it is written in, so from there only those that are rendered away are reached.
+ */
+function reachChildren(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: SelectorElement,
-): readonly Reached[] {
-	if (!el.treeChildren) {
+	{ node, written }: ReachedElement,
+): ReachedElement[] {
+	if (node.isHTMLTemplateElement) {
 		return [];
 	}
-	return [...(el.childElementsOfEveryBranch ?? el.children)].flatMap(child =>
-		child.isRenderedAway ? [...reachRenderedAway(child), { node: child, written: true }] : [],
-	);
+	const children = written ? [] : getChildElements(node);
+	const renderedAway = node.treeChildren
+		? [...(node.childElementsOfEveryBranch ?? node.children)].filter(child => child.isRenderedAway)
+		: [];
+	return [
+		...children.map(child => ({ node: child, written: false })),
+		...renderedAway.map(child => ({ node: child, written: true })),
+	];
 }
 
 /**

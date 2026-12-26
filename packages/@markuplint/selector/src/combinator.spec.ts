@@ -135,6 +135,36 @@ describe('an element that the output does not have', () => {
 	});
 });
 
+describe('`:has()`', () => {
+	test('gives what it finds each after what it holds, and what the output does not have after the rest', () => {
+		const tree = el('div', el('p'), away('template', el('i'), away('slot', el('b'))), el('u', el('s')));
+		const [found] = new Selector('div:has(*, template, slot)').search(tree);
+		expect(found?.matched && found.has.flatMap(({ nodes }) => nodes.map(node => node.nodeName))).toStrictEqual([
+			'p',
+			'i',
+			'b',
+			's',
+			'u',
+			'slot',
+			'template',
+		]);
+	});
+
+	test('finds what the output does not have in a block of a template language', () => {
+		const tree = Object.assign(el('div'), { childElementsOfEveryBranch: [away('template')] });
+		expect(new Selector('div:has(template)').match(tree)).not.toBe(false);
+		expect(new Selector('div:has(:not(template))').match(tree)).toBe(false);
+	});
+
+	test('finds an element at any depth', () => {
+		let tree = el('b');
+		for (let depth = 0; depth < 20_000; depth++) {
+			tree = el('i', tree);
+		}
+		expect(new Selector('i:has(b)').match(tree)).not.toBe(false);
+	});
+});
+
 describe('a component', () => {
 	/** `<Outer><Card><p></p></Card><Card><b></b></Card></Outer>`: a `section` that holds an `article` for each `Card` */
 	const tree = () =>
