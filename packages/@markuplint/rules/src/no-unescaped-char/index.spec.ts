@@ -298,3 +298,10 @@ test('[no-unescaped-char-020] a CDATA section of foreign content has its charact
 		},
 	]);
 });
+
+test('[no-unescaped-char-021] a string that names the element is read as any string', async () => {
+	const { violations } = await mlRuleTest(rule, '<template><component is="a<b">c</component></template>', {
+		parser: { '.*': '@markuplint/vue-parser' },
+	});
+	expect(violations.map(({ raw }) => raw)).toStrictEqual(['<']);
+});

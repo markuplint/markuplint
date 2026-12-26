@@ -8,6 +8,7 @@ import { isKnownToBeRendered } from '../rendered-children.js';
 
 import { getContentOwner, getSlotContent } from './slot-content.js';
 import { start } from './start.js';
+import { getWrittenName } from './utils.js';
 
 /**
  * Top-level entry point for content model validation of a single element.
@@ -245,7 +246,7 @@ export function hasTagRule(
 	el: Element,
 	rule: TagRule,
 ): boolean {
-	return rule.tag === el.rawName || el.matchesTagNameVariant(rule.tag);
+	return rule.tag === getWrittenName(el) || el.matchesTagNameVariant(rule.tag);
 }
 
 /**

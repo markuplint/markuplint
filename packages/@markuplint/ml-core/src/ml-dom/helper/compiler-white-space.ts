@@ -6,7 +6,6 @@ import type { MLText } from '../node/text.js';
 import type { MLASTTextPiece } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { isSVGElement } from '@markuplint/parser-utils';
 import { condenseWhiteSpace, replaceWhiteSpaceAt } from '@markuplint/shared';
 
 /**
@@ -54,8 +53,8 @@ const SVELTE_WITHOUT_SPACE: ReadonlySet<string> = new Set([
 	'tr',
 ]);
 
-/** The names that HTML has as well as SVG, which do not tell the namespace by themselves */
-const NAMES_OF_HTML_AND_SVG: ReadonlySet<string> = new Set(['a', 'script', 'style', 'title']);
+/** The blocks of Svelte whose content is read by itself: what is around one does not tell of the elements in it */
+const FRAGMENTS_OF_SVELTE: ReadonlySet<string> = new Set(['#ps:SlotElement', '#ps:SvelteFragment', '#ps:snippet']);
 
 type Compiler = 'vue' | 'svelte';
 
@@ -148,7 +147,7 @@ export function readAsSvelteRenders<T extends RuleConfigValue, O extends PlainDa
 		}
 		// The element that holds the text in the source: a block in one is no element
 		const parent = text.parentElement === text.syntacticalParentNode ? text.parentElement : null;
-		return (parent?.elementType === 'html' && SVELTE_WITHOUT_SPACE.has(parent.localName)) || isInSvgOfSvelte(text)
+		return (parent?.elementType === 'html' && SVELTE_WITHOUT_SPACE.has(parent.rawName)) || isInSvgOfSvelte(text)
 			? []
 			: replaceWhiteSpaceAt(pieces, 'start', ' ');
 	}
@@ -169,29 +168,62 @@ export function readAsSvelteRenders<T extends RuleConfigValue, O extends PlainDa
 
 /**
  * Whether the compiler of Svelte takes a text for one in SVG, where white space alone is no text: in an element of SVG
- * but `<foreignObject>`, and not in `<text>`. At the top of a component it goes by the elements beside the text, which
- * are in SVG when each is an element that SVG has and HTML does not.
+ * but `<foreignObject>`, and not in `<text>`. At the top of a component, and in what is given to one, it goes by the
+ * namespace that the parser has told for the elements beside the text (`detectFragmentNamespace` of
+ * `@markuplint/svelte-parser`).
+ *
+ * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/compiler/phases/3-transform/utils.js#clean_nodes
  */
 function isInSvgOfSvelte<T extends RuleConfigValue, O extends PlainData>(text: MLText<T, O>): boolean {
-	const parent = text.parentElement;
-	if (parent) {
-		if (parent.namespaceURI !== 'http://www.w3.org/2000/svg' || parent.localName === 'foreignObject') {
+	for (let element = text.parentElement; element; element = element.parentElement) {
+		if (element.rawName === 'text') {
 			return false;
 		}
-		for (let element: typeof parent | null = parent; element; element = element.parentElement) {
-			if (element.localName === 'text') {
-				return false;
-			}
-		}
-		return true;
 	}
-	const beside = [...(text.syntacticalParentNode?.getPureChildNodes() ?? [])].filter(
-		node => node.is(node.ELEMENT_NODE) && node.elementType === 'html',
-	) as MLElement<T, O>[];
-	return (
-		beside.length > 0 &&
-		beside.every(({ localName }) => isSVGElement(localName) && !NAMES_OF_HTML_AND_SVG.has(localName))
-	);
+	let around = text.syntacticalParentNode;
+	while (around) {
+		if (around.is(around.ELEMENT_NODE) && !isComponentOfSvelte(around as MLElement<T, O>)) {
+			return isWrittenInSvg(around as MLElement<T, O>) && around.rawName !== 'foreignObject';
+		}
+		const isFragment =
+			!around.is(around.MARKUPLINT_PREPROCESSOR_BLOCK) ||
+			FRAGMENTS_OF_SVELTE.has(getParserNodeName(around) ?? '');
+		const beside = getElementsOfSvelte(around.getPureChildNodes() as Iterable<MLChildNode<T, O>>, isFragment);
+		if (beside.length > 0) {
+			return beside.every(isWrittenInSvg);
+		}
+		// That of the document is the document itself
+		around = around.is(around.DOCUMENT_NODE) ? null : around.syntacticalParentNode;
+	}
+	return false;
+}
+
+/**
+ * The elements that tell the namespace of a list: those in the blocks in it as well, where the list is a fragment.
+ */
+function getElementsOfSvelte<T extends RuleConfigValue, O extends PlainData>(
+	nodes: Iterable<MLChildNode<T, O>>,
+	isFragment: boolean,
+): readonly MLElement<T, O>[] {
+	return [...nodes].flatMap(node => {
+		if (isElement(node)) {
+			return isComponentOfSvelte(node) || (!isFragment && node.rawName === 'svelte:element') ? [] : [node];
+		}
+		return isFragment &&
+			node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) &&
+			isInTheList(node, 'svelte') &&
+			!FRAGMENTS_OF_SVELTE.has(getParserNodeName(node) ?? '')
+			? getElementsOfSvelte(node.getPureChildNodes() as Iterable<MLChildNode<T, O>>, isFragment)
+			: [];
+	});
+}
+
+function isComponentOfSvelte<T extends RuleConfigValue, O extends PlainData>(element: MLElement<T, O>): boolean {
+	return element.readAsWritten(() => element.elementType === 'authored') && element.rawName !== 'svelte:element';
+}
+
+function isWrittenInSvg<T extends RuleConfigValue, O extends PlainData>(element: MLElement<T, O>): boolean {
+	return element.readAsWritten(() => element.namespaceURI === 'http://www.w3.org/2000/svg');
 }
 
 /** The pieces without the white space of JavaScript that is written at their end. What a reference gives stays. */

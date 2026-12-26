@@ -2058,3 +2058,11 @@ test.each([
 	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } });
 	expect(violations).toStrictEqual([]);
 });
+
+test('[no-unknown-attr-115] an attribute that `x-bind:` of Alpine.js binds in Astro is checked', async () => {
+	const { violations } = await mlRuleTest(rule, '<a x-bind:hreff="u" x-bind:href="u">x</a>', {
+		parser: { '.*': '@markuplint/astro-parser' },
+		specs: { '.*': '@markuplint/alpine-spec' },
+	});
+	expect(violations.map(({ raw }) => raw)).toStrictEqual(['x-bind:hreff']);
+});

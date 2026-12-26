@@ -68,6 +68,8 @@
  * whose `catch` wraps `MLEngine#setCode()` alone, of the markuplint and the parsers in the user's
  * project, and logs the failure, as the text is being written and the server has other documents to
  * lint),
+ * the lexer and the parser of Pug (`syntax-error.ts` of `@markuplint/pug-parser`, whose `catch` wraps pug-lexer or
+ * pug-parser alone, and throws again with a position: for some syntax errors of the author they throw a `TypeError`),
  * the loading of the native code (`load.ts` of `@markuplint/js-native`, whose `catch` wraps one question to the
  * runtime, which C library it runs on, or the loading of one package, native or of WebAssembly, with its download on
  * WebContainer: what is thrown for a file that cannot be loaded is the choice of the runtime, and becomes the reason in a

@@ -1,5 +1,6 @@
 import type { ASTNode, ASTComment, VDirective, VElement } from './vue-parser/index.js';
 import type {
+	NamespaceURI,
 	MLASTBlockBehavior,
 	MLASTBlockBehaviorType,
 	MLASTParentNode,
@@ -7,8 +8,15 @@ import type {
 	MLASTParseError,
 } from '@markuplint/ml-ast';
 
-import type { RenderedValues } from '@markuplint/parser-utils';
-import { Parser, isPotentialCustomElementName, isSVGElement, readRenderedText } from '@markuplint/parser-utils';
+import type { RenderedValues, ValueName } from '@markuplint/parser-utils';
+import {
+	Parser,
+	inferFragmentNamespace,
+	isPotentialCustomElementName,
+	isSVGElement,
+	parseLiteralExpression,
+	readRenderedText,
+} from '@markuplint/parser-utils';
 import { decodeEntities } from '@markuplint/shared';
 import { isHTMLTag, isMathMLTag, isSVGTag, isVoidTag } from '@vue/shared';
 
@@ -359,11 +367,17 @@ class VueParser extends Parser<ASTNode, State> {
 							...detectSlotTarget(originNode),
 							blockBehavior: this.#detectBlockBehavior(originNode),
 						},
+						valueName: this.#getValueName(originNode),
 						createEndTagToken: () => {
 							if (!originNode.endTag) {
 								return null;
 							}
 							const token = this.sliceFragment(originNode.endTag.range[0], originNode.endTag.range[1]);
+							// The tokenizer of HTML drops a tag that the source ends in
+							// @see https://html.spec.whatwg.org/multipage/parsing.html#parse-error-eof-in-tag
+							if (!token.raw.endsWith('>')) {
+								return null;
+							}
 							return {
 								...token,
 								depth,
@@ -374,6 +388,91 @@ class VueParser extends Parser<ASTNode, State> {
 				);
 			}
 		}
+	}
+
+	/**
+	 * Vue makes the roots of a component in the namespace of the element that the component is rendered in.
+	 *
+	 * @see https://github.com/vuejs/core/blob/main/packages/runtime-core/src/renderer.ts
+	 */
+	detectFragmentNamespace(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		nodes: readonly ASTNode[],
+	): NamespaceURI | null {
+		return inferFragmentNamespace(this.#getElementNames(nodes));
+	}
+
+	/** The names of the elements that are rendered side by side, without the components */
+	*#getElementNames(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		nodes: readonly ASTNode[],
+	): Generator<string, void> {
+		for (const node of nodes) {
+			if (node.type !== 'VElement' || isIgnoredSideEffectTag(node)) {
+				continue;
+			}
+			const { name, elementType } = this.#getValueName(node) ?? {
+				name: node.rawName,
+				elementType: this.detectElementType(node.rawName),
+			};
+			// An `a` is of HTML or of SVG as what is in it is
+			if (node.name === 'slot' || name === 'a' || detectRenderedAway(node).renderedAway) {
+				yield* this.#getElementNames(node.children);
+				continue;
+			}
+			if (elementType !== 'authored') {
+				yield name;
+			}
+		}
+	}
+
+	/**
+	 * The name that a `<component>` gets from a string.
+	 *
+	 * > When `is` is a string, it could be either an HTML tag name or a component's registered name.
+	 *
+	 * @see https://vuejs.org/api/built-in-special-elements.html#component
+	 * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/transformElement.ts#resolveComponentType
+	 */
+	#getValueName(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		element: VElement,
+	): ValueName | undefined {
+		if (!/^[Cc]omponent$/.test(element.rawName)) {
+			return;
+		}
+		// Vue takes the first one, whether it is bound or not
+		const attr = element.startTag.attributes.find(attr => {
+			const { name } = attr.key;
+			return attr.directive
+				? attr.key.name.name === 'bind' &&
+						attr.key.argument?.type === 'VIdentifier' &&
+						attr.key.argument.name === 'is'
+				: name === 'is';
+		});
+		if (!attr?.value) {
+			return;
+		}
+		const name =
+			attr.value.type === 'VLiteral'
+				? attr.value.value
+				: parseLiteralExpression(
+						decodeEntities(
+							this.sliceFragment(attr.value.range[0], attr.value.range[1]).raw.replace(
+								/^(["'])(.*)\1$/s,
+								'$2',
+							),
+						),
+					)?.value;
+		if (typeof name !== 'string' || !/^[a-z][^\s/>]*$/i.test(name)) {
+			return;
+		}
+		return {
+			name,
+			// `slot` is one of Vue as a tag alone
+			elementType: name === 'slot' || this.isNativeTag(name) ? 'html' : this.detectElementType(name),
+			attrName: /^(?:(?:v-bind:|:)?is|\.is)(?:\.|$)/,
+		};
 	}
 
 	/**
@@ -480,7 +579,8 @@ class VueParser extends Parser<ASTNode, State> {
 	 *
 	 * - is a built-in component, as written (`Transition`) or in kebab-case (`transition-group`),
 	 * - is a special element that renders what it is given (`component`, `slot`), which is `authored`
-	 *   but is no component's name for {@link isComponentName},
+	 *   but is no component's name for {@link isComponentName} (a `<component>` whose `is` is a string has the type of the
+	 *   name in the string),
 	 * - has a capital initial (`FooBar`), a capital letter after a lowercase letter or a digit
 	 *   (`fooBar`), or a `.` (`ui.Item`, a member of a namespace import of `<script setup>`).
 	 *

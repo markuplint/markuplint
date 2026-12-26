@@ -10,6 +10,8 @@ export class TokenQueue {
 	/** The tokens that were put back, the next one last */
 	readonly #deferred: lexer.Token[] = [];
 	#index = 0;
+	/** The token that was read last */
+	last: lexer.Token | null = null;
 
 	constructor(tokens: readonly lexer.Token[]) {
 		this.#tokens = tokens;
@@ -22,6 +24,7 @@ export class TokenQueue {
 		} else {
 			this.#index++;
 		}
+		this.last = token;
 		return token;
 	}
 

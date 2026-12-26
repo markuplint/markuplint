@@ -13,7 +13,7 @@ Cite: [HTML Living Standard 13.1.2 Elements](https://html.spec.whatwg.org/multip
 
 Markuplint's HTML parser doesn't distinguish the case of custom element names, and this rule treats them in the same way as standard HTML elements. However, a custom element name can't contain uppercase letters in the first place. Keep this in mind when you configure the rule.
 
-A tag that is omitted in the source (`<tbody>`, for example) is not reported.
+A tag that is omitted in the source (`<tbody>`, for example) is not reported. An element whose name is given by a string (`<component is="p">` in Vue, `#{"p"}` in Pug) is not reported either.
 
 ❌ Examples of **incorrect** code for this rule
 

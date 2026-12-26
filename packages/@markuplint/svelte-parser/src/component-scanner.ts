@@ -126,7 +126,7 @@ function extractSpreads(el: MLASTElement): string[] {
  */
 function isSlotNode(n: MLASTChildNode): boolean {
 	return (
-		(n.type === 'starttag' && n.nodeName === 'slot') ||
+		(n.type === 'starttag' && n.nodeName === 'slot' && n.writtenName === undefined) ||
 		(n.type === 'psblock' && (n.nodeName === '#ps:SlotElement' || n.nodeName === '#ps:RenderTag'))
 	);
 }
@@ -184,6 +184,10 @@ function extractAttrs(el: MLASTElement): ComponentScanAttr[] {
 	const attrs: ComponentScanAttr[] = [];
 	for (const attr of el.attributes) {
 		if (attr.type !== 'attr') {
+			continue;
+		}
+		// It gives the element its name (`writtenName`), and is not rendered
+		if (attr.namesElement) {
 			continue;
 		}
 		if (attr.name.raw === '') {

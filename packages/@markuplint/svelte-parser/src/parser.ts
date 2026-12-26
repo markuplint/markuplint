@@ -1,13 +1,25 @@
-import type { SvelteNode } from './svelte-parser/index.js';
+import type { SvelteNamespace, SvelteNode } from './svelte-parser/index.js';
 import type {
+	NamespaceURI,
 	MLASTNodeTreeItem,
 	MLASTParentNode,
 	MLASTPreprocessorSpecificBlock,
 	MLASTBlockBehavior,
 } from '@markuplint/ml-ast';
-import type { ChildToken, ParseOptions, RenderedValues, Token } from '@markuplint/parser-utils';
+import type { ChildToken, ParseOptions, RenderedValues, Token, ValueName } from '@markuplint/parser-utils';
 
-import { ParserError, Parser, AttrState, isBracedExpression, readRenderedText } from '@markuplint/parser-utils';
+import {
+	ParserError,
+	Parser,
+	AttrState,
+	getNamespace,
+	inferFragmentNamespace,
+	isBracedExpression,
+	isMathMLElement,
+	isPotentialCustomElementName,
+	isSVGElement,
+	readRenderedText,
+} from '@markuplint/parser-utils';
 
 import { readBlockTags } from './block-tags.js';
 import { svelteParseComponent } from './svelte-parser/index.js';
@@ -35,6 +47,18 @@ const ATTACHMENT = /^(\s*\{\s*)@attach(?=\s)/;
 function maskAttachKeyword(raw: string): string {
 	return raw.replace(ATTACHMENT, (_match, opening: string) => opening + ' '.repeat('@attach'.length));
 }
+
+const NAMESPACES: Readonly<Record<SvelteNamespace, NamespaceURI>> = {
+	html: 'http://www.w3.org/1999/xhtml',
+	svg: 'http://www.w3.org/2000/svg',
+	mathml: 'http://www.w3.org/1998/Math/MathML',
+};
+
+/** The names of SVG that Svelte takes for elements of HTML unless what is around them, or in them, tells otherwise */
+const HTML_BY_ITSELF: ReadonlySet<string> = new Set(['a', 'script', 'style', 'title']);
+
+/** The blocks whose content is no part of what is around them, for the namespace */
+const FRAGMENTS: ReadonlySet<string> = new Set(['#ps:SlotElement', '#ps:SvelteFragment', '#ps:snippet']);
 
 /**
  * Parser implementation for Svelte component templates.
@@ -76,8 +100,12 @@ export class SvelteParser extends Parser<SvelteNode> {
 	 */
 	#topLevelStyleStarts: ReadonlySet<number> = new Set();
 
+	/** What the component says of its namespace, set again by every `tokenize`. `html` is what Svelte does without it. */
+	#namespace: SvelteNamespace = 'html';
+
 	tokenize() {
-		const { nodes, topLevelStyleStarts } = svelteParseComponent(this.rawCode);
+		const { nodes, topLevelStyleStarts, namespace = 'html' } = svelteParseComponent(this.rawCode);
+		this.#namespace = namespace;
 		this.#topLevelStyleStarts = topLevelStyleStarts;
 		return {
 			ast: nodes,
@@ -159,7 +187,22 @@ export class SvelteParser extends Parser<SvelteNode> {
 			case 'SvelteComponent':
 			case 'SvelteElement':
 			case 'SvelteSelf': {
+				if (isDoctype(originNode)) {
+					if (parentNode) {
+						// It is a doctype at the top alone
+						return this.visitInvalid({ ...token, depth, parentNode }, 'doctype');
+					}
+					return this.visitDoctype({
+						...token,
+						depth,
+						parentNode,
+						name: token.raw.replace(/^<!doctype\s*/i, '').replace(/\s*>$/, ''),
+						publicId: '',
+						systemId: '',
+					});
+				}
 				const children = originNode.fragment.nodes ?? [];
+				const valueName = getValueName(originNode);
 				const reEndTag = new RegExp(`</${originNode.name}\\s*>$`, 'i');
 				const startTagEndOffset =
 					children.length > 0
@@ -173,15 +216,19 @@ export class SvelteParser extends Parser<SvelteNode> {
 						depth,
 						parentNode,
 						nodeName: originNode.name,
+						...(originNode.type === 'SvelteElement'
+							? { namespace: this.#getNamespaceOfDynamicElement(originNode, parentNode) }
+							: {}),
 					},
 					originNode.fragment.nodes,
 					{
 						overwriteProps: {
 							...getSlotTarget(originNode, parentNode),
-							...(originNode.type.startsWith('Svelte') ? { elementType: 'authored' } : {}),
+							...(originNode.type.startsWith('Svelte') && !valueName ? { elementType: 'authored' } : {}),
 							// It may be a heading (`<svelte:element this={`h${level}`}>`)
-							...(originNode.type === 'SvelteElement' ? { partialName: '' } : {}),
+							...(originNode.type === 'SvelteElement' && !valueName ? { partialName: '' } : {}),
 						},
+						valueName,
 						createEndTagToken: () => {
 							if (!reEndTag.test(token.raw)) {
 								return null;
@@ -247,6 +294,101 @@ export class SvelteParser extends Parser<SvelteNode> {
 				);
 			}
 		}
+	}
+
+	/**
+	 * What the compiler of Svelte does (`infer_namespace`), but for two things that it does not tell: a `font` alone, which
+	 * it makes in SVG, and an element of MathML without the option.
+	 *
+	 * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/compiler/phases/3-transform/utils.js#infer_namespace
+	 */
+	detectFragmentNamespace(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		nodes: readonly SvelteNode[],
+		parentNode: MLASTParentNode | null,
+	): NamespaceURI | null {
+		if (parentNode?.nodeName === '#ps:SvelteHead') {
+			return NAMESPACES.html;
+		}
+		// The compiler looks at the elements directly in a block alone, and into the blocks elsewhere
+		const isInBlock = parentNode?.type === 'psblock' && !this.rendersElsewhere(parentNode);
+		const elements = isInBlock ? nodes.filter(node => node.type === 'RegularElement') : [...getElements(nodes)];
+		const namespaces = new Set(elements.flatMap(element => this.#inferNamespace(element, parentNode) ?? []));
+		if (namespaces.has(NAMESPACES.html) || (isInBlock && namespaces.size > 1)) {
+			return NAMESPACES.html;
+		}
+		const [first] = namespaces;
+		if (first) {
+			return first;
+		}
+		return isInBlock || this.#namespace === 'html' ? null : NAMESPACES[this.#namespace];
+	}
+
+	/** The namespace that an element tells by itself, or `null` when it does not tell */
+	#inferNamespace(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		element: SvelteElement,
+		parentNode: MLASTParentNode | null,
+	): NamespaceURI | null {
+		if (element.type === 'SvelteElement') {
+			const isEntering = /^(?:svg|math)$/.test(getValueName(element)?.name ?? '');
+			return isEntering ? null : this.#getNamespaceOfDynamicElement(element, parentNode);
+		}
+		const { name } = element;
+		if (isDoctype(element)) {
+			return null;
+		}
+		if (this.#namespace === 'mathml' && name !== 'math' && isMathMLElement(name)) {
+			return NAMESPACES.mathml;
+		}
+		if (name === 'a' && !this.#getElementAround(parentNode) && hasSVGChild(element)) {
+			return NAMESPACES.svg;
+		}
+		return HTML_BY_ITSELF.has(name) ? NAMESPACES.html : inferFragmentNamespace([name]);
+	}
+
+	/**
+	 * The namespace of a `<svelte:element>`, which does not depend on what is beside it: its `xmlns`, or that of the element
+	 * around it, or the one of the option.
+	 *
+	 * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/compiler/phases/2-analyze/visitors/SvelteElement.js#SvelteElement
+	 */
+	#getNamespaceOfDynamicElement(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		element: SvelteElement,
+		parentNode: MLASTParentNode | null,
+	): NamespaceURI {
+		const name = getValueName(element)?.name ?? null;
+		const xmlns = getXmlns(element);
+		if (xmlns !== undefined) {
+			return xmlns === NAMESPACES.svg || xmlns === NAMESPACES.mathml ? xmlns : getNamespace(name, null);
+		}
+		const around = this.#getElementAround(parentNode);
+		if (around) {
+			return getNamespace(name, around);
+		}
+		const entered = getNamespace(name, null);
+		return entered === NAMESPACES.html ? NAMESPACES[this.#namespace] : entered;
+	}
+
+	/** The element around, which the compiler looks for further than a block and a `<slot>`, but not than a component */
+	#getElementAround(parentNode: MLASTParentNode | null): MLASTParentNode | null {
+		let around = parentNode;
+		while (
+			around?.type === 'psblock' &&
+			(!this.rendersElsewhere(around) || around.nodeName === '#ps:SlotElement')
+		) {
+			around = around.parentNode ?? null;
+		}
+		return around && !this.rendersElsewhere(around) ? around : null;
+	}
+
+	/**
+	 * What is in a snippet is rendered where a render tag calls it. The compiler reads what is in a `<slot>` and a
+	 * `<svelte:fragment>` by itself too.
+	 */
+	rendersElsewhere(node: MLASTParentNode): boolean {
+		return super.rendersElsewhere(node) || (node.type === 'psblock' && FRAGMENTS.has(node.nodeName));
 	}
 
 	visitText(token: ChildToken): readonly MLASTNodeTreeItem[] {
@@ -427,6 +569,116 @@ export class SvelteParser extends Parser<SvelteNode> {
 	detectElementType(nodeName: string) {
 		return super.detectElementType(nodeName, /^[A-Z]|\./);
 	}
+}
+
+type SvelteElement = Extract<SvelteNode, { readonly type: 'RegularElement' | 'SvelteElement' }>;
+
+/**
+ * The elements that are rendered side by side, as `check_nodes_for_namespace` of the compiler looks for them. What is in a
+ * snippet, a `<slot>` or a component is judged by itself.
+ */
+function* getElements(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: readonly SvelteNode[],
+): Generator<SvelteElement, void> {
+	for (const node of nodes) {
+		switch (node.type) {
+			case 'RegularElement':
+			case 'SvelteElement': {
+				yield node;
+				break;
+			}
+			case 'IfBlock': {
+				yield* getElements([...node.consequent.nodes, ...(node.alternate?.nodes ?? [])]);
+				break;
+			}
+			case 'EachBlock': {
+				yield* getElements([...node.body.nodes, ...(node.fallback?.nodes ?? [])]);
+				break;
+			}
+			case 'AwaitBlock': {
+				const fragments = [node.pending, node.then, node.catch];
+				yield* getElements(fragments.flatMap(fragment => fragment?.nodes ?? []));
+				break;
+			}
+			case 'KeyBlock': {
+				yield* getElements(node.fragment.nodes);
+				break;
+			}
+		}
+	}
+}
+
+/**
+ * > Special case: `<a>` tags are valid in both the SVG and HTML namespace.
+ * > If there's no parent, look downwards to see if it's the parent of a SVG or HTML element.
+ *
+ * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/compiler/phases/2-analyze/visitors/RegularElement.js#RegularElement
+ */
+function hasSVGChild(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	{ fragment }: SvelteElement,
+): boolean {
+	return fragment.nodes.some(
+		({ type, name }: { readonly type: string; readonly name?: unknown }) =>
+			type === 'RegularElement' &&
+			typeof name === 'string' &&
+			name !== 'svg' &&
+			isSVGElement(name) &&
+			!HTML_BY_ITSELF.has(name),
+	);
+}
+
+/**
+ * The `xmlns` of an element: `undefined` when it has none, and `null` when code gives it.
+ */
+function getXmlns(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	{ attributes }: SvelteElement,
+): string | null | undefined {
+	const attr = attributes.find(attr => attr.type === 'Attribute' && attr.name === 'xmlns');
+	if (attr?.type !== 'Attribute') {
+		return;
+	}
+	const [value, ...rest] = Array.isArray(attr.value) ? attr.value : [];
+	return value?.type === 'Text' && rest.length === 0 ? value.data : null;
+}
+
+/** The compiler takes a doctype, in any case, for an element */
+function isDoctype(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	{ type, name }: Extract<SvelteNode, { readonly name: string }>,
+): boolean {
+	return type === 'RegularElement' && name.toLowerCase() === '!doctype';
+}
+
+/**
+ * The name that a `<svelte:element>` gets from a string. It is that of an element of the DOM, never that of a component.
+ * Of a string with code in it (`this="h{level}"`), the compiler takes what is before the code, and so does this.
+ *
+ * @see https://svelte.dev/docs/svelte/svelte-element
+ */
+function getValueName(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: SvelteNode,
+): ValueName | undefined {
+	if (node.type !== 'SvelteElement') {
+		return;
+	}
+	// The namespace is not known, and with it which element the name stands for
+	if (getXmlns(node) === null) {
+		return;
+	}
+	const { tag } = node;
+	const name =
+		tag.type === 'Literal'
+			? tag.value
+			: tag.type === 'TemplateLiteral' && tag.expressions.length === 0
+				? tag.quasis[0]?.value.cooked
+				: undefined;
+	return typeof name === 'string' && /^[a-z][^\s/>]*$/i.test(name)
+		? { name, elementType: isPotentialCustomElementName(name) ? 'web-component' : 'html', attrName: /^this$/ }
+		: undefined;
 }
 
 /**

@@ -1,6 +1,6 @@
 use markuplint_jsx_parser::{
     Reader, Span,
-    mlast::{self, ElementType, Namespace, Node, NodeKind, RenderedText, StartTag},
+    mlast::{self, ElementType, FragmentNamespace, Namespace, Node, NodeKind, RenderedText, StartTag},
 };
 
 fn utf16(text: &str) -> Vec<u16> {
@@ -55,9 +55,53 @@ fn an_element_is_in_the_namespace_that_the_ones_around_it_give() {
             &[Svg, Svg, Html, Svg, Svg, Svg],
         ),
         ("<svg><foreignobject><a/></foreignobject></svg>", &[Svg, Svg, Svg]),
-        ("<foreignObject><a/></foreignObject>", &[Html, Html]),
+        ("<foreignObject><a/></foreignObject>", &[Svg, Html]),
         // Where it is rendered is not known
         ("<svg a={<b/>}>{() => { return <c/> }}</svg>", &[Svg, Html, Html]),
+    ] {
+        let nodes = read(&utf16(source));
+        let found: Vec<_> = start_tags(&nodes).map(|tag| tag.namespace).collect();
+        assert_eq!(found, namespaces, "{source}");
+    }
+}
+
+#[test]
+fn elements_that_nothing_is_around_are_in_the_namespace_that_their_names_tell() {
+    use Namespace::{Html, MathMl, Svg};
+    for (source, namespaces) in [
+        ("<g><path/></g>", &[Svg, Svg][..]),
+        ("<g><foreignObject><b/></foreignObject></g>", &[Svg, Svg, Html]),
+        ("<div><g/></div>", &[Html, Html]),
+        ("<lineargradient/>", &[Html]),
+        // Each value of the code is by itself
+        ("a ? <g/> : <b/>", &[Svg, Html]),
+        ("<><g/>{a}<path/></>", &[Svg, Svg, Svg]),
+        ("<><g/>{a && <b/>}</>", &[Html, Html, Html]),
+        ("<><b/>{a && <g/>}</>", &[Html, Html, Svg]),
+        (
+            "<><React.Fragment><g/></React.Fragment><title/></>",
+            &[Svg, Svg, Svg, Svg],
+        ),
+        // Names that both have
+        ("<><title/><path/></>", &[Svg, Svg, Svg]),
+        ("<><title/><font><b/></font></>", &[Html, Html, Html, Html]),
+        ("<a><path/></a>", &[Svg, Svg]),
+        ("<a><b/></a>", &[Html, Html]),
+        ("<><a><b/></a><g/></>", &[Html, Html, Html, Html]),
+        ("<><svg><b/></svg><math/><g/></>", &[Svg, Svg, Svg, MathMl, Svg]),
+        ("<><a-b/><g/></>", &[Html, Html, Html]),
+        // What is given to a component
+        ("<A><g/></A>", &[Html, Svg]),
+        ("<><A/><g/></>", &[Svg, Svg, Svg]),
+        ("<div><A><g/></A></div>", &[Html, Html, Svg]),
+        ("<><g/><A><b/></A></>", &[Svg, Svg, Svg, Html]),
+        ("<><g/><A><title/></A></>", &[Svg, Svg, Svg, Svg]),
+        ("<g><A><b/></A></g>", &[Svg, Svg, Svg]),
+        (
+            "<svg><foreignObject><A><g/></A></foreignObject></svg>",
+            &[Svg, Svg, Html, Svg],
+        ),
+        ("<b a={<g/>}>{() => { return <path/> }}</b>", &[Html, Svg, Svg]),
     ] {
         let nodes = read(&utf16(source));
         let found: Vec<_> = start_tags(&nodes).map(|tag| tag.namespace).collect();
@@ -102,6 +146,8 @@ fn the_content_of_a_raw_text_element_is_no_node_but_for_its_elements() {
             ("end", None, 0),
         ]
     );
+    // It is of SVG as well where only the name of what it is in tells so
+    assert_eq!(kinds("<g><style>a</style></g>"), kinds("<svg><style>a</style></svg>"));
 }
 
 #[test]
@@ -243,4 +289,24 @@ fn a_surrogate_that_is_written_in_a_literal_is_what_it_is() {
 fn a_syntax_error_is_at_a_code_unit() {
     let error = mlast::read(&Reader::new(), &utf16("'é𠮷'; <a>")).err().unwrap();
     assert_eq!(error.offset, 8);
+}
+
+#[test]
+fn what_the_names_tell_is_said_where_nothing_around_does() {
+    use FragmentNamespace::{Known, NotAsked, Unknown};
+    use Namespace::{Html, Svg};
+    for (source, fragments) in [
+        ("<A/>", &[Unknown][..]),
+        ("<><A/></>", &[Unknown, Unknown]),
+        ("<><A/><g/></>", &[Known(Svg), Known(Svg), Known(Svg)]),
+        ("<><A/><div/></>", &[Known(Html), Known(Html), Known(Html)]),
+        ("<A><B/></A>", &[Unknown, Unknown]),
+        ("<div><A/></div>", &[Known(Html), NotAsked]),
+        ("<div><A><B/></A></div>", &[Known(Html), NotAsked, Unknown]),
+        ("<svg><A><B/></A></svg>", &[Unknown, NotAsked, NotAsked]),
+    ] {
+        let nodes = read(&utf16(source));
+        let found: Vec<_> = start_tags(&nodes).map(|tag| tag.fragment_namespace).collect();
+        assert_eq!(found, fragments, "{source}");
+    }
 }

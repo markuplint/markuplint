@@ -11,6 +11,7 @@ import { validateAroundGiven } from './around-given.js';
 import { contentModel, hasTagRule } from './content-model.js';
 import meta from './meta.js';
 import { clearTransparentMode, transparentMode, withTransparentCache } from './represent-transparent-nodes.js';
+import { getWrittenName } from './utils.js';
 import { getContentOwner, hasMutableChildNodes, isContentMutable } from './slot-content.js';
 
 export default createRule<TagRule[], Options>({
@@ -180,7 +181,7 @@ export default createRule<TagRule[], Options>({
  * 'the text node', 'the doctype', 'the code block'). A comment is not named: it is
  * ignored when a content model is evaluated.
  *
- * In `'origin'` mode, uses {@link MLElement.rawName} so that the diagnostic refers
+ * In `'origin'` mode, uses {@link getWrittenName} so that the diagnostic refers
  * to the original AST identity (e.g. the component name `"Breadcrumbs"`) rather
  * than the pretender target (`"nav"`). `'pretended'` mode preserves the historical
  * behaviour and prints the visible `localName`.
@@ -197,7 +198,7 @@ function name(
 	mode: Mode,
 ) {
 	if (scope.is(scope.ELEMENT_NODE)) {
-		const displayName = mode === 'origin' ? scope.rawName : scope.localName;
+		const displayName = mode === 'origin' ? getWrittenName(scope) : scope.localName;
 		return t('the "{0*}" {1}', displayName, 'element');
 	}
 	if (scope.is(scope.TEXT_NODE)) {

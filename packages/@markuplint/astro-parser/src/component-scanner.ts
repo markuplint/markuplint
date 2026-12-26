@@ -12,6 +12,7 @@ import { getEncoding, getNamespaceBelow, hasNamedRoot, readTemplate } from '@mar
 import { keepsWhiteSpaceOfAstro, readText } from '@markuplint/shared';
 
 import { parser } from './parser.js';
+import { isBundled } from './to-nodes.js';
 
 /**
  * Result of scanning a single component file for its root element information.
@@ -126,22 +127,15 @@ function detectSlots(doc: MLASTDocument): boolean {
 
 function findRoot(doc: MLASTDocument): MLASTElement | undefined {
 	return doc.nodeList.find(
-		(n): n is MLASTElement => n.type === 'starttag' && n.depth === 0 && !n.isFragment && !isBundled(n),
+		(n): n is MLASTElement => n.type === 'starttag' && n.depth === 0 && !n.isFragment && !isBundledElement(n),
 	);
 }
 
-/**
- * Whether Astro bundles an element with those of other components, so that it is no part of what the component renders
- * where it is used: a style sheet, and a script that has no other attribute than `src`.
- *
- * @see https://docs.astro.build/en/reference/directives-reference/#isinline
- * @see https://docs.astro.build/en/guides/client-side-scripts/#script-processing
- */
-function isBundled({ nodeName, attributes }: MLASTElement): boolean {
-	const names = attributes.map(attr => (attr.type === 'attr' ? attr.nodeName : null));
-	return nodeName === 'style'
-		? !names.includes('is:inline')
-		: nodeName === 'script' && names.every(name => name === 'src');
+function isBundledElement({ nodeName, attributes }: MLASTElement): boolean {
+	return isBundled(
+		nodeName,
+		attributes.map(attr => (attr.type === 'attr' ? attr.nodeName : null)),
+	);
 }
 
 function isElement(n: MLASTChildNode): n is MLASTElement {
@@ -404,7 +398,7 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 			el.attributes.some(attr => attr.type === 'attr' && (attr.isInnerHTML || attr.isTextContent)),
 		readNode(node, next, read) {
 			if (node.type === 'starttag') {
-				return isBundled(node) ? [] : undefined;
+				return isBundledElement(node) ? [] : undefined;
 			}
 			if (node.nodeName !== EXPRESSION) {
 				return;

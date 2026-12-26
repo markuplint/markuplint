@@ -55,7 +55,7 @@ export class MLElementCloseTag<T extends RuleConfigValue, O extends PlainData = 
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 */
 	get rawName() {
-		return this._astToken.nodeName;
+		return this._astToken.writtenName ?? this._astToken.nodeName;
 	}
 
 	toString() {

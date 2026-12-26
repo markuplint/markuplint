@@ -476,7 +476,9 @@ export type OriginalNode = {
 	 * Namespace
 	 *
 	 * If it is `undefined`, the namespace is the one an element of the same name gets
-	 * when written where it is rendered. A slot wrapper is taken to be rendered directly
+	 * when written where it is rendered. Where the source does not tell what is around
+	 * (at the root of a component file, or in a component that no pretender resolves),
+	 * the names of the element and of what is beside it tell, as for one that is written there. A slot wrapper is taken to be rendered directly
 	 * in the root element, so one that is not (one inside `foreignObject` in an `svg`
 	 * root) states its namespace.
 	 */

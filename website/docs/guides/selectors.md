@@ -120,6 +120,10 @@ HTML elements in Vue templates are identified by their lowercase name: `button` 
 
 In HTML, a name with a colon is a single name, so write the whole name in the type selector: `th\:block` matches `<th:block>`, and `block` does not. In JSX and Vue, an SVG or MathML element with a prefix is matched by the name after the prefix, as in the DOM: `rect` matches `<svg:rect>`. `nodeName` in a [regular expression selector](#regular-expression-selector) is matched against the same name.
 
+### Names given by a string
+
+In Vue, Svelte and Pug, an element whose name is given by a string is matched by that name: `p` matches `<component is="p">`, `<svelte:element this="p">` and `#{"p"}`, and `component` does not. If the name is known only at render time (`:is="tag"`), the element is matched by the name of the tag.
+
 ### Case of attribute names
 
 Attribute selectors compare names as the browser's DOM does, so the attribute name in the page matters, not its spelling in the source.

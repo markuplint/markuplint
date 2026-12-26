@@ -4,7 +4,7 @@ import type { RootContent } from 'mdast';
 import type { MdxJsxFlowElement, MdxJsxTextElement } from 'mdast-util-mdx-jsx';
 
 import { MarkdownAwareParser } from '@markuplint/markdown-parser';
-import { isPotentialCustomElementName } from '@markuplint/parser-utils';
+import { ParserError, isPotentialCustomElementName } from '@markuplint/parser-utils';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
 import remarkMdx from 'remark-mdx';
@@ -84,6 +84,20 @@ class MDXParser extends MarkdownAwareParser {
 			ast: flattenMdastChildren(mdast.children),
 			isFragment: true,
 		};
+	}
+
+	/**
+	 * mdast-util-mdx-jsx gives no place to its error for a tag that is open at the end of the document. The place is
+	 * only in the message, and vfile-message puts `1:1`, which stands for no place, before it.
+	 */
+	parseError(error: any): ParserError {
+		if (error?.ruleId === 'end-tag-mismatch' && !error.place) {
+			const [, line, col] = /\((\d+):(\d+)-\d+:\d+\)$/.exec(error.reason) ?? [];
+			if (line && col) {
+				return new ParserError(error.reason, { line: Number(line), col: Number(col), raw: this.rawCode });
+			}
+		}
+		return super.parseError(error);
 	}
 
 	/**
