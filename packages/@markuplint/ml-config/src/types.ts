@@ -1073,7 +1073,9 @@ export type Violation = {
 	readonly reason?: string;
 	/** The normative level of the rule that produced this violation */
 	readonly specConformance?: SpecConformance;
+	/** 1-based. `0` when it is not known, as in a `parse-error` whose cause has no position */
 	readonly line: number;
+	/** 1-based. `0` when it is not known */
 	readonly col: number;
 	readonly raw: string;
 	/** Fix information for autofix. Present only when the rule provides a fix callback. */
