@@ -24,7 +24,7 @@ type Options = {
 export const __ruleName__c = (settings: CreatePluginSettings) =>
 	createRule<MainValue, Options>({
 		/**
-		 * Step 1-1. Choose the severity from `error` or `warning`
+		 * Step 1-1. Choose the severity from `error`, `warning` or `info`
 		 *
 		 * Default is `error`
 		 */

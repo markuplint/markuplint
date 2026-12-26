@@ -4,6 +4,7 @@ import type {
 	CreateRuleLanguage,
 	CreateRulePurpose,
 } from './types.js';
+import type { MLRule } from '@markuplint/ml-core';
 
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -26,7 +27,17 @@ const CATEGORIES = [
 	'maintainability',
 	'compat',
 ] as const;
-const SEVERITIES = ['error', 'warning'] as const;
+
+/**
+ * The severities that a rule can have. `satisfies Record` makes the type checker require every one of them. The type is
+ * read from `MLRule` because `@markuplint/ml-core` does not export `Severity`, and its owner, `@markuplint/ml-config`, is not a
+ * dependency of this package.
+ */
+const SEVERITIES = Object.keys({
+	error: true,
+	warning: true,
+	info: true,
+} satisfies Record<MLRule<boolean>['defaultSeverity'], true>);
 
 const PURPOSE_MAP: Record<string, CreateRulePurpose> = {
 	project: 'ADD_TO_PROJECT',
@@ -60,7 +71,7 @@ Options:
   -c, --category <cat>       Category (required for core):
                                syntax, structure, attributes, references,
                                forms, a11y, style, maintainability, compat
-  -s, --severity <level>     Severity: error or warning (required for core)
+  -s, --severity <level>     Severity: error, warning or info (required for core)
       --json                 Output result as JSON
   -h, --help                 Show this help message
 
@@ -194,7 +205,7 @@ function parseCliArgs(): { params: CreateRuleHelperParams; json: boolean } | nul
 		if (!values.severity) {
 			throw new UsageHintError('--severity is required for core purpose');
 		}
-		if (!(SEVERITIES as readonly string[]).includes(values.severity)) {
+		if (!SEVERITIES.includes(values.severity)) {
 			throw new UsageHintError(
 				`Invalid --severity "${values.severity}". Must be one of: ${SEVERITIES.join(', ')}`,
 			);
@@ -324,10 +335,7 @@ async function createRuleInteractive() {
 					}),
 					severity: await select({
 						message: 'Severity:',
-						choices: [
-							{ name: 'error', value: 'error' },
-							{ name: 'warning', value: 'warning' },
-						],
+						choices: SEVERITIES.map(severity => ({ name: severity, value: severity })),
 					}),
 				}
 			: undefined;
