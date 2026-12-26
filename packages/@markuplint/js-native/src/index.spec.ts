@@ -19,7 +19,8 @@ const WORKER = `
 	parentPort.postMessage(parseJsx('<a><b/></a>', () => 0).numbers.length);
 	if (end === 'exit') process.exit(0);
 	if (end === 'callback') parseJsx('<a/>', () => process.exit(0));
-	if (end === 'terminate') setInterval(() => {}, 1000);
+	if (end === 'call') parseJsx('1;'.repeat(1_000_000), () => 0);
+	if (end === 'terminate' || end === 'call') setInterval(() => {}, 1000);
 `;
 
 describe('a worker that has loaded it', () => {
@@ -47,6 +48,15 @@ describe('a worker that has loaded it', () => {
 			}),
 		);
 		expect(results).toStrictEqual(workers.map(() => ({ length: numbers.length, exitCode: code })));
+	});
+
+	// The native code is reading then, and gets no array for the numbers when it has read
+	test('ends when it is terminated in a call', async () => {
+		const worker = new Worker(WORKER, { eval: true, workerData: { build: BUILD, end: 'call' } });
+		const exit = once(worker, 'exit');
+		await once(worker, 'message');
+		await worker.terminate();
+		expect(await exit).toStrictEqual([1]);
 	});
 });
 
@@ -95,6 +105,21 @@ test.each([
 	const count = 200_000;
 	const { numbers } = parseJsx(`<div>${element.repeat(count)}</div>`, isHTML) as { readonly numbers: Uint32Array };
 	expect(numbers.length).toBeGreaterThan(count * 20);
+});
+
+test('the numbers of a large source are given to the last', () => {
+	const count = 100_000;
+	const { numbers } = parseJsx(`<div>${'<b/>'.repeat(count)}</div>`, isHTML) as { readonly numbers: Uint32Array };
+	// The end tag of the `div`
+	expect(numbers.slice(-6)).toStrictEqual(new Uint32Array([1, 4 * count + 5, 4 * count + 11, 0, 0, 1]));
+});
+
+// Node.js does not transfer an array in memory of the native code. `crates/markuplint-js-bindings/src/addon.rs` says why
+// the numbers are not in it
+test('the numbers are in memory of JavaScript, which can be transferred', () => {
+	const { numbers } = parseJsx('<a><b/></a>', isHTML) as { readonly numbers: Uint32Array<ArrayBuffer> };
+	const before = [...numbers];
+	expect([...structuredClone(numbers, { transfer: [numbers.buffer] })]).toStrictEqual(before);
 });
 
 test('a source of nothing has no nodes', () => {
