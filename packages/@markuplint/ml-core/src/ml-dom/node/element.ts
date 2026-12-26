@@ -30,7 +30,7 @@ import type { AccnameResult, AccnameSource, AccnameVisit, ARIAVersion, MatchStat
 
 import { getLabelableState, getSpecByTagName, labelledbyMayReferToUnknownId, memoizeAnswer } from '@markuplint/ml-spec';
 import { pretenderNamespaceToURI } from '@markuplint/ml-config';
-import { ConfigParserError, getChildNamespace } from '@markuplint/parser-utils';
+import { ConfigParserError, getChildNamespace, inferFragmentNamespace } from '@markuplint/parser-utils';
 import type { SelectorMatches } from '@markuplint/selector';
 import { InvalidSelectorError, createSelector, matchSelector, typeNameMatches } from '@markuplint/selector';
 
@@ -89,6 +89,36 @@ import { MLText } from './text.js';
 import { UnexpectedCallError, asciiLowerCase, hasText, isFatalError, vuePropKey } from '@markuplint/shared';
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+
+/** Whether what is in an element tells the namespace in its place, as in {@link inferFragmentNamespace} */
+function isLookedInto(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	element: MLElement<any, any>,
+): boolean {
+	return (
+		element.isFragment ||
+		element.renderedAway === true ||
+		(element.localName === 'slot' && element.ownerMLDocument.slotElement === 'framework') ||
+		(element.elementType !== 'authored' && element.localName === 'a')
+	);
+}
+
+/**
+ * The names of the elements that are rendered side by side in an element, with those in an `a` in its place, as
+ * {@link inferFragmentNamespace} takes them.
+ */
+function* getNamesIn(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parent: MLNode<any, any>,
+): Generator<string, void> {
+	for (const child of parent.childNodes) {
+		if (!child.is(child.ELEMENT_NODE) || isLookedInto(child)) {
+			yield* getNamesIn(child);
+		} else if (child.elementType !== 'authored') {
+			yield child.localName;
+		}
+	}
+}
 
 /**
  * Represents a DOM Element node wrapper in the markuplint DOM tree.
@@ -162,7 +192,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
-	 * The local name as the tag gives it, before the case of it is folded. Only what makes an element of SVG or
+	 * The local name as the tag, or the string that names the element ({@link isNamedByValue}), gives it, before the case of it is folded. Only what makes an element of SVG or
 	 * MathML through the DOM API (`createElementNS` of JSX and Vue) takes a prefix off: `<svg:rect />` in an `<svg>`
 	 * is a `rect`. To the HTML parser, and to `createElement`, `foo:div` is the name as a whole.
 	 *
@@ -315,7 +345,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * It is `false` in any other document, so that a caller that compares a name as it is can ask
 	 * it as well without changing what it does there. It ignores the pretender: the name is the one
-	 * the element is written with ({@link MLElement.readAsWritten}).
+	 * the element is written with, or the one that a string gives it ({@link MLElement.readAsWritten}).
 	 *
 	 * @param name - The name as the user wrote it
 	 * @returns Whether the name stands for this element
@@ -3475,13 +3505,23 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	#previousElementSibling: MLElement<T, O> | null | undefined;
 
 	/**
-	 * Returns the original raw element name exactly as it appears in the AST,
+	 * Returns the original raw element name exactly as it appears in the source,
 	 * without any case normalization or pretender resolution.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 */
 	get rawName() {
-		return this._astToken.nodeName;
+		return this._astToken.writtenName ?? this._astToken.nodeName;
+	}
+
+	/**
+	 * Whether the element has its name from a string of the code, not from its tag: the `p` of
+	 * `<svelte:element this="p">`, `<component is="p">` of Vue and `#{"p"}` of Pug. {@link rawName} is what the tag has.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 */
+	get isNamedByValue(): boolean {
+		return this._astToken.writtenName !== undefined;
 	}
 
 	/**
@@ -5053,12 +5093,14 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	/**
 	 * Re-resolves the namespace for the element this element is rendered in.
 	 *
-	 * The parser gives the children written inside a component the namespace of where
-	 * the component is written, as it does not know what the component renders: in
-	 * `<Icon><path /></Icon>`, where `Icon` renders `<svg>`, `path` is an HTML element
-	 * to it. Its namespace is kept while the parent is where the parser put it, so that
-	 * where no component is involved, the namespace stays what the parser gave, and when
-	 * where the component renders it is unknown.
+	 * The parser does not know what a component renders. It gives the children written
+	 * inside one the namespace that their names tell (`<path />` is SVG), and otherwise
+	 * that of where the component is written: in `<Icon><title /></Icon>`, where `Icon`
+	 * renders `<svg>`, `title` is an HTML element to it.
+	 * Its namespace is kept while the parent is where the parser put it, so that where no
+	 * component is involved, the namespace stays what the parser gave, and when where the
+	 * component renders it is unknown. So is one that the names tell, in a component that
+	 * is still not known to render an element.
 	 *
 	 * `getChildNamespace` follows the integration points (`foreignObject`, `desc`, `<mi>`,
 	 * `annotation-xml` by its `encoding`), but not the HTML elements that break out of
@@ -5077,6 +5119,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		if (renderedParent === parent && parent.#namespaceURI === parent._astToken.namespace) {
 			return;
 		}
+		if (this._astToken.fragmentNamespace && renderedParent.#tellsNoNamespace()) {
+			return;
+		}
 		this.#namespaceURI = renderedParent.#getChildNamespace(
 			this.elementType === 'authored' ? null : this._astToken.nodeName,
 		);
@@ -5092,13 +5137,53 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * parent instead, as a parser that does not keep the name of a component out of
 	 * the namespace may have taken it for an element (`<Svg>`, `<Math>`: the names are
 	 * compared in lowercase).
+	 *
+	 * Where nothing around tells the namespace, the names do: those of the elements beside
+	 * this one, which the parser has read, or else `name`. A component that renders a
+	 * `path` is of SVG there, as a `<path>` that is written there is.
 	 */
 	#getNamespaceInPlace(name: string | null, renderedParent: MLElement<T, O> | null | undefined): NamespaceURI {
 		let here = this.#namespaceURI;
 		if (this.elementType === 'authored' && renderedParent !== undefined) {
 			here = renderedParent ? renderedParent.#getChildNamespace(null) : HTML_NAMESPACE;
 		}
+		if (here === HTML_NAMESPACE && (!renderedParent || renderedParent.#tellsNoNamespace())) {
+			here = this.#inferNamespace(name) ?? here;
+		}
 		return getChildNamespace(name, here, null);
+	}
+
+	/**
+	 * Whether what is in this element is not told a namespace by it: a component that no pretender resolves to an element,
+	 * and a fragment where nothing around it tells either. One that is in SVG or MathML is taken to render there what it is
+	 * given.
+	 */
+	#tellsNoNamespace(): boolean {
+		if (this.#namespaceURI !== HTML_NAMESPACE) {
+			return false;
+		}
+		if (this.isFragment || this.renderedAway) {
+			const parent = this.#getRenderedParent();
+			return !parent || parent.#tellsNoNamespace();
+		}
+		return this.elementType === 'authored' && !this.isPretending;
+	}
+
+	/**
+	 * What the names tell of an element named `name` that is rendered where this component is, by the rule of the parsers.
+	 *
+	 * @returns The namespace, or `null` when they do not tell, or when an element around tells it
+	 */
+	#inferNamespace(name: string | null): NamespaceURI | null {
+		const { fragmentNamespace, namespace } = this._astToken;
+		if (fragmentNamespace !== null) {
+			return fragmentNamespace ?? null;
+		}
+		// The one of what is written around, when it is not of HTML
+		if (namespace !== HTML_NAMESPACE) {
+			return namespace;
+		}
+		return name === null ? null : inferFragmentNamespace(name === 'a' ? getNamesIn(this) : [name]);
 	}
 
 	/**
@@ -5253,6 +5338,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				uuid: this.uuid + '_pretender',
 				raw: `<${nodeName}>`,
 				nodeName,
+				writtenName: undefined,
+				fragmentNamespace: undefined,
 				namespace,
 				elementType: isComponent ? 'authored' : 'html',
 				attributes,
@@ -5533,6 +5620,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		const virtual = new MLElement<T, O>(
 			{
 				...this._astToken,
+				writtenName: undefined,
+				fragmentNamespace: undefined,
 				childNodes: [],
 				pairNodeUuid: null,
 				renderedAway: undefined,
