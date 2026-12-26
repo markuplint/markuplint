@@ -57,4 +57,4 @@ TODO: Write a description
 
 ### Default severity
 
-TODO: Choose `error` or `warning`
+TODO: Choose `error`, `warning` or `info`
