@@ -2,7 +2,8 @@
  * Shared readers of HTML computed heading level and accessibility heading level for the
  * heading rules (`require-h1`, `no-duplicate-h1`, `require-landmark-label`,
  * `heading-levels-match-aria`, `no-skipped-heading-level`). One place so the “top heading” / “landmark heading”
- * contracts and the reading of a level that the markup does not tell stay aligned.
+ * contracts and the reading of a level that the markup does not tell stay aligned. It also tells where the markup may hide
+ * a heading ({@link mayRenderUnknownHeading}), for the rules that report a heading that is missing.
  *
  * A file that is a part of a page is read as it is: the usage site above it may give an offset. Except for
  * `no-duplicate-h1` when the user set `in-document-fragment`: asking a fragment to be judged as a document says that
@@ -14,7 +15,7 @@
  *
  * @module
  */
-import type { Element, RuleConfigValue } from '@markuplint/ml-core';
+import type { Document, Element, RuleConfigValue } from '@markuplint/ml-core';
 import type { ARIAVersion, MLMLSpec, PossibleHeadingLevelsOptions } from '@markuplint/ml-spec';
 import type { PlainData } from '@markuplint/ml-config';
 
@@ -24,6 +25,9 @@ import {
 	getPossibleHeadingLevelPairs,
 	getPossibleHeadingLevels,
 } from '@markuplint/ml-spec';
+
+import { contentIsGivenByAttr, mayRenderUnknownElement } from './helpers.js';
+import { tellsRenderedChildren } from './rendered-children.js';
 
 /**
  * The HTML computed heading levels that an element may have, or `null` when it is not an HTML `h1`–`h6`
@@ -178,4 +182,117 @@ export function mayBeHeadingOfUnknownName(
 		partialName !== undefined &&
 		(level === undefined ? /^(?:h[1-6]?)?$/ : new RegExp(`^(?:h${level}?)?$`)).test(partialName)
 	);
+}
+
+/**
+ * The elements that have no heading at any depth: those whose content model is text or phrasing content, and those that
+ * leave out heading content (`address`, `dt`, `th`). An element with a transparent content model is not one, as the element
+ * around it decides. `heading-level.spec.ts` compares the list with the content models of `@markuplint/html-spec`.
+ *
+ * @see https://html.spec.whatwg.org/multipage/dom.html#phrasing-content
+ * @see https://html.spec.whatwg.org/multipage/sections.html#the-address-element
+ * @see https://html.spec.whatwg.org/multipage/grouping-content.html#the-dt-element
+ * @see https://html.spec.whatwg.org/multipage/tables.html#the-th-element
+ */
+export const ELEMENTS_WITHOUT_HEADING: readonly string[] = [
+	'head',
+	'title',
+	'script',
+	'style',
+	'textarea',
+	'select',
+	'datalist',
+	'picture',
+	'address',
+	'dt',
+	'th',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'p',
+	'pre',
+	'abbr',
+	'b',
+	'bdi',
+	'bdo',
+	'cite',
+	'code',
+	'data',
+	'dfn',
+	'em',
+	'i',
+	'kbd',
+	'mark',
+	'q',
+	'rp',
+	'rt',
+	'ruby',
+	's',
+	'samp',
+	'small',
+	'span',
+	'strong',
+	'sub',
+	'sup',
+	'time',
+	'u',
+	'var',
+	'button',
+	'label',
+	'meter',
+	'output',
+	'progress',
+	'install',
+	'iframe',
+	'option',
+];
+
+/**
+ * Whether a node may render a heading that the markup does not tell: code whose output is not known, a `slot`, a
+ * component that no pretender resolves or that its pretender does not tell all of, or an element whose content an
+ * attribute gives (`v-html`). One in an element that has no heading ({@link ELEMENTS_WITHOUT_HEADING}) renders none:
+ * `{title}` in `<h1>{title}</h1>`.
+ *
+ * @template T - Rule value type
+ * @template O - Rule options type
+ * @param node - A node; what is written in it is not looked at
+ * @returns `true` if a heading may be there
+ */
+export function mayRenderUnknownHeading<T extends RuleConfigValue, O extends PlainData = undefined>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: Document<T, O>['nodeList'][number],
+): boolean {
+	const mayRender = node.is(node.ELEMENT_NODE)
+		? // One whose name code gives is an element, which `mayBeHeadingOfUnknownName` tells of
+			(node.partialName === undefined && mayRenderUnknownElement(node)) ||
+			contentIsGivenByAttr(node, 'element') ||
+			!tellsRenderedChildren(node)
+		: node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && mayRenderUnknownElement(node);
+	if (!mayRender || (node.is(node.ELEMENT_NODE) && isSlotOfPage(node))) {
+		return false;
+	}
+	for (let el = node.is(node.ELEMENT_NODE) ? node : node.treeParentElement; el; el = el.treeParentElement) {
+		if (ELEMENTS_WITHOUT_HEADING.includes(el.localName)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * Whether an element is a `slot` of HTML in a page, and not in a file that may be the content of a shadow root: the `html`
+ * element is around it. It is in no shadow root, so no node is assigned to it, and it renders what is written in it.
+ *
+ * > If slot's root is not a shadow root, then return result.
+ *
+ * @see https://dom.spec.whatwg.org/#find-slotables
+ */
+function isSlotOfPage<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): boolean {
+	return el.ownerMLDocument.slotElement === 'html' && !el.isFragment && el.closest('html') !== null;
 }

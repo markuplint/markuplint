@@ -36,6 +36,7 @@
 		"typescript": "~6.0.3"
 	},
 	"devDependencies": {
+		"@markuplint/test-tools": "5.11.0",
 		"@types/fs-extra": "11.0.4",
 		"fs-extra": "11.4.1"
 	}

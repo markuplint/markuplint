@@ -1582,3 +1582,23 @@ describe('a special element', () => {
 		expect(rawsOf(`${code}\n<p>x</p>`)).toStrictEqual([...raws, '\n', '<p>', 'x', '</p>']);
 	});
 });
+
+test.each([
+	['{a}', '#ps:ExpressionTag', false],
+	['{#snippet a()}<b>c</b>{/snippet}', '#ps:snippet', false],
+	['{#if a}{@const b = 1}{/if}', '#ps:ConstTag', false],
+	['{@debug a}', '#ps:DebugTag', false],
+	['<svelte:head></svelte:head>', '#ps:SvelteHead', false],
+	['{@html a}', '#ps:HtmlTag', undefined],
+	['<slot />', '#ps:SlotElement', undefined],
+	['{@render a()}', '#ps:RenderTag', undefined],
+])('whether code renders an element that is not written: %s', (code, nodeName, expected) => {
+	const node = parse(code).nodeList.find(node => node.nodeName === nodeName);
+	expect(node).toBeDefined();
+	expect(node.rendersUnknownElement).toBe(expected);
+});
+
+test.each(['{@const a = 1}', '{@debug a}'])('a tag that renders nothing: %s', tag => {
+	const block = parser.parse(`{#if b}${tag}{/if}`).nodeList.find(node => node.raw === tag);
+	expect(block?.type === 'psblock' ? block.renderedText : null).toStrictEqual([]);
+});

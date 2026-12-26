@@ -1,8 +1,10 @@
-import { createRule } from '@markuplint/ml-core';
+import type { ChildNode } from '@markuplint/ml-core';
+
+import { createRule, isConditionInExpression, readValuesOfExpression } from '@markuplint/ml-core';
 import { isAriaTrue, isNothingContentModel, isPalpableElement } from '@markuplint/ml-spec';
 import { hasText } from '@markuplint/shared';
 
-import { getKnownTextOfCode } from '../helpers.js';
+import { contentIsGivenByAttr, getKnownTextOfCode } from '../helpers.js';
 import {
 	getUnmovedChildren,
 	getReportedNode,
@@ -110,14 +112,9 @@ export default createRule<boolean, Options>({
 			}
 
 			const isEmpty =
+				!contentIsGivenByAttr(el) &&
 				tellsRenderedChildren(el) &&
-				getUnmovedChildren(el).every(node => {
-					if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-						const text = getKnownTextOfCode(node);
-						return text !== null && !hasText(text);
-					}
-					return node.is(node.TEXT_NODE) && node.isWhitespace();
-				});
+				getUnmovedChildren(el).every(node => rendersBlank(node));
 
 			if (isEmpty) {
 				report({
@@ -128,3 +125,49 @@ export default createRule<boolean, Options>({
 		}
 	},
 });
+
+/**
+ * Whether a child renders nothing but white space, whichever branch of a condition is rendered and however many times a
+ * loop renders its content (`{#if a} {/if}`, `<template v-if="a"> </template>`).
+ *
+ * @param node - A child of the element
+ * @returns `true` if there is nothing in it in any render
+ */
+function rendersBlank(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode<boolean, Options>,
+): boolean {
+	if (node.is(node.TEXT_NODE)) {
+		return node.isWhitespace();
+	}
+	if (node.is(node.COMMENT_NODE)) {
+		return true;
+	}
+	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+		if (node.isDefinition) {
+			return true;
+		}
+		const values = readValuesOfExpression(node);
+		const rendersItsNodes: boolean = values !== null || isConditionInExpression(node);
+		if (rendersItsNodes) {
+			return !values?.some(({ text }) => hasText(text)) && childrenRenderBlank(node);
+		}
+		// A block that is read has no text of its own, except the value of an expression (`{a.map(b => c)}` of Astro)
+		const text = node.renderedText || node.isUnread ? getKnownTextOfCode(node) : '';
+		return text !== null && !hasText(text) && childrenRenderBlank(node);
+	}
+	return (
+		node.is(node.ELEMENT_NODE) &&
+		(node.isRenderedAway || node.isFragment) &&
+		node.localName !== 'slot' &&
+		node.slotTarget === undefined &&
+		childrenRenderBlank(node)
+	);
+}
+
+function childrenRenderBlank(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode<boolean, Options>,
+): boolean {
+	return [...node.getPureChildNodes()].every(child => rendersBlank(child));
+}

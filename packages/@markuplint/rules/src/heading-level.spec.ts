@@ -1,9 +1,11 @@
+import specs from '@markuplint/html-spec';
 import { createTestDocument, createTestElement } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
 import { markAttrAsDynamic } from '@markuplint/test-tools';
 import { describe, expect, test } from 'vitest';
 
 import {
+	ELEMENTS_WITHOUT_HEADING,
 	getAccessibilityHeadingLevel,
 	getHtmlHeadingLevelPairs,
 	getHtmlHeadingLevels,
@@ -182,5 +184,25 @@ describe('isHeadingForLandmarkLabel', () => {
 	test('is false for an h2 with role=presentation', () => {
 		const node = el('<h2 role="presentation"></h2>');
 		expect(isHeadingForLandmarkLabel(node, node.ownerMLDocument.specs, ARIA_RECOMMENDED_VERSION)).toBe(false);
+	});
+});
+
+describe('ELEMENTS_WITHOUT_HEADING', () => {
+	const models = new Map(
+		specs.specs.map(({ name, contentModel }) => [name, JSON.stringify(contentModel?.contents ?? null)] as const),
+	);
+
+	test.each(ELEMENTS_WITHOUT_HEADING)('the content model of %s has no heading', name => {
+		const model = models.get(name)!;
+		const leavesOutHeading = /:not\([^"]*:has\([^"]*:model\(heading\)/.test(model);
+		expect(leavesOutHeading || !/:model\((?:flow|heading)\)|transparent|"h1"/.test(model)).toBe(true);
+	});
+
+	test('it has every element whose content is phrasing content', () => {
+		const phrasing = [...models]
+			.filter(([, model]) => /^\[\{"(?:oneOrMore|zeroOrMore)":":model\(phrasing\)[^"]*"\}\]$/.test(model))
+			.map(([name]) => name);
+		expect(phrasing).toContain('span');
+		expect(phrasing.filter(name => !ELEMENTS_WITHOUT_HEADING.includes(name))).toStrictEqual([]);
 	});
 });

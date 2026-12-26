@@ -308,6 +308,7 @@ class AstroParser extends Parser<Node> {
 							nodeName: 'MustacheTag',
 							isFragment: true,
 							rendersChildNodes: originNode.rendersChildNodes,
+							...(originNode.rendersOnlyElements ? { rendersUnknownElement: false } : {}),
 							...(openingText ? { renderedText: openingText } : {}),
 							...slotTarget,
 						},

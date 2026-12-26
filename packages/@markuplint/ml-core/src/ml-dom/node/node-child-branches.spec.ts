@@ -383,3 +383,26 @@ describe('a block that has no behavior and is no expression renders all that is 
 		expect(shape(ul.conditionalChildNodes())).toStrictEqual(expected);
 	});
 });
+
+describe('code whose text is told', () => {
+	test('is a child where it is written, in every way to read the children', async () => {
+		const doc = await jsx('<ul>{"a"}<li>1</li>{"b"}</ul>');
+		const ul = must(doc.querySelector('ul'));
+		const expected = [['{"a"}', 'li:1', '{"b"}']];
+		expect(shape(ul.alternativeChildNodes())).toStrictEqual(expected);
+		expect(shape(ul.conditionalChildNodes())).toStrictEqual(expected);
+	});
+
+	test('is a child in the value of an expression that has it', async () => {
+		const doc = await jsx('<ul>{x ? <>{"a"}<li>1</li></> : <li>2</li>}</ul>');
+		expect(sorted(shape(must(doc.querySelector('ul')).alternativeChildNodes()))).toStrictEqual([
+			'li:2',
+			'{"a"} li:1',
+		]);
+	});
+
+	test('is no child when nothing is rendered', async () => {
+		const doc = await jsx('<ul>{null}<li>1</li>{""}</ul>');
+		expect(shape(must(doc.querySelector('ul')).alternativeChildNodes())).toStrictEqual([['li:1']]);
+	});
+});

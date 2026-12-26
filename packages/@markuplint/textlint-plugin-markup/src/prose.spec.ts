@@ -939,7 +939,8 @@ describe('a branch of a template', () => {
 			'<div>一<% if (a) { %><p class="b"><% } else { %><p><% } %>二</p>三</div>',
 			[partial('一'), partial('二'), whole('三')],
 		],
-		['<p>一<% const a = b %>二</p>', [partial('一'), partial('二')]],
+		// It renders nothing, so it cuts nothing
+		['<p>一<% const a = b %>二</p>', [whole('一二')]],
 	])('%s: the text beside the tags of a template engine is cut', async (source, blocks) => {
 		const { parser } = await import('@markuplint/ejs-parser');
 		expect(textOf(readProse(createTestDocument(source, { parser })))).toStrictEqual(blocks);

@@ -9,8 +9,15 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { isSettled } from './as-written.js';
 import { flattenChildNodes, getChildNodesWithUnknownOutput } from './child-nodes.js';
-import { expandConditionalBlocks, getBehaviorType, relateInTree } from './conditional-block.js';
+import {
+	expandConditionalBlocks,
+	getBehaviorType,
+	getParentInRender,
+	isConditionInExpression,
+	relateInTree,
+} from './conditional-block.js';
 import { getFlatBranches, groupByFlatStatement, rendersOneOf } from './flat-branches.js';
+import { readValuesOfExpression } from './values-of-expression.js';
 import { getGivenNodes, getNodesOfSameSlot, passesItsContent } from './given-slot.js';
 import { areInOneMarkupPiece, getMarkupPiece } from './markup-piece.js';
 import { getSlotWrapper, getUnknownWrapper, isRenderedByComponent, isUnknownWrapper } from './slot-content.js';
@@ -119,7 +126,7 @@ export type RenderedChoice<T extends RuleConfigValue, O extends PlainData = unde
 };
 
 /**
- * A part of what an element renders ({@link getRenderedParts}): a node, or a choice between branches.
+ * A part of what an element renders ({@link getRenderedParts}): a node, a text, or a choice between branches.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -133,6 +140,8 @@ export type RenderedPart<T extends RuleConfigValue, O extends PlainData = undefi
 			 */
 			readonly isAlwaysRendered: boolean;
 	  }
+	/** A text that an expression has as one of its values: `x` of `{a ? <b /> : 'x'}` */
+	| { readonly text: string }
 	| RenderedChoice<T, O>;
 
 /**
@@ -140,8 +149,10 @@ export type RenderedPart<T extends RuleConfigValue, O extends PlainData = undefi
  * compares what they render. White space and comments between the branches are in none, and neither are the tags of a
  * conditional that are beside its content.
  *
- * A loop is no choice, as in `MLNode#childNodes`: what it holds is among the nodes, and so is what an expression holds
- * (`{a ? <b /> : <i />}` of JSX), as the markup does not tell its branches.
+ * An expression that renders what is written in it or nothing (`{a && <b />}` of JSX) is a choice as well
+ * (`isConditionInExpression`), and so is one whose code tells the values that it chooses from (`{a ? <b /> : <i />}`,
+ * {@link readValuesOfExpression}). What any other expression holds (`{a ? <b /> : c}`) is among the nodes, as the markup does
+ * not tell its branches, and so is what a loop holds, as in `MLNode#childNodes`.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -166,6 +177,8 @@ type PlaceOfParts<T extends RuleConfigValue, O extends PlainData> = {
 	readonly chosen: readonly FlatBranch[];
 	/** Those of loops, which are gone through and are no choice */
 	readonly passed: readonly FlatBranch[];
+	/** The expression whose nodes are read as a branch, when the nodes are in one ({@link findCondition}) */
+	readonly expression?: MLBlock<T, O>;
 };
 
 /** Reads the conditionals whose tags are beside their content (`<% if (a) { %>`), and what is around them */
@@ -212,8 +225,18 @@ function groupBranches<T extends RuleConfigValue, O extends PlainData>(
 	let chain: BranchesOfChoice<T, O> | null = null;
 	/** What is after the last branch: it is a part unless another branch follows */
 	let after: RenderedPart<T, O>[] = [];
-	for (const node of nodes) {
+	for (const [i, node] of nodes.entries()) {
 		const type = getBehaviorType(node);
+		const expression = findCondition(node, place);
+		if (expression) {
+			if (i === 0 || findCondition(nodes[i - 1]!, place) !== expression) {
+				const isInExpression = (other: MLChildNode<T, O>) => findCondition(other, place) === expression;
+				chain = null;
+				parts.push(...after, toChoiceOfValues(expression, nodes.filter(isInExpression), place));
+				after = [];
+			}
+			continue;
+		}
 		if (!type || type === 'each' || type === 'end') {
 			const part = { node, isAlwaysRendered: isAlwaysRenderedIn(node, place) };
 			if (chain && (node.is(node.COMMENT_NODE) || (node.is(node.TEXT_NODE) && node.isWhitespace()))) {
@@ -241,6 +264,36 @@ function groupBranches<T extends RuleConfigValue, O extends PlainData>(
 	return [...parts.map(part => ('types' in part ? toChoice(part) : part)), ...after];
 }
 
+/** @param nodes - The nodes that are in the expression, and the expression itself when it is one of the nodes */
+function toChoiceOfValues<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	expression: MLBlock<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: readonly MLChildNode<T, O>[],
+	place: PlaceOfParts<T, O>,
+): RenderedChoice<T, O> {
+	const inExpression = { ...place, expression };
+	const values = readValuesOfExpression(expression);
+	if (!values) {
+		return { branches: [groupBranches(nodes, inExpression)], isExhaustive: false };
+	}
+	const branches = values
+		.filter(value => value.nodes.length > 0 || value.text !== '')
+		.map(value =>
+			value.nodes.length === 0
+				? [{ text: value.text }]
+				: groupBranches(
+						nodes.filter(
+							node =>
+								node !== expression &&
+								(value.nodes as readonly MLNode<T, O>[]).includes(getPathIn(node, expression).at(-1)!),
+						),
+						inExpression,
+					),
+		);
+	return { branches, isExhaustive: branches.length === values.length };
+}
+
 type BranchesOfChoice<T extends RuleConfigValue, O extends PlainData> = {
 	readonly types: MLASTBlockBehaviorType[];
 	readonly branches: (readonly RenderedPart<T, O>[])[];
@@ -257,9 +310,56 @@ function toChoice<T extends RuleConfigValue, O extends PlainData>({
 function isAlwaysRenderedIn<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLChildNode<T, O>,
-	{ holder, chosen }: PlaceOfParts<T, O>,
+	{ holder, chosen, expression }: PlaceOfParts<T, O>,
 ): boolean {
-	return getFlatBranches(node).every(branch => chosen.includes(branch)) && relateInTree(node, holder) === 'always';
+	return (
+		getFlatBranches(node).every(branch => chosen.includes(branch)) &&
+		// The expression renders all that is written in it or nothing, so it is asked about what holds the node in it
+		relateInTree(node, expression ? getPathIn(node, expression).at(-1)! : holder) === 'always'
+	);
+}
+
+/** The outermost condition, or choice of values, that an expression in the place is, and that the node is written in or is */
+function findCondition<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLChildNode<T, O>,
+	{ holder, expression }: PlaceOfParts<T, O>,
+): MLBlock<T, O> | undefined {
+	// Most nodes are written in the element itself
+	const outer =
+		node.parentNode === holder && !node.syntacticalParentNode?.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)
+			? undefined
+			: getPathIn(node, expression ?? holder)
+					.slice(1)
+					.findLast(parent => isChoiceOfValues(parent) || isConditionInExpression(parent));
+	return outer ?? (node !== expression && isChoiceOfValues(node) ? node : undefined);
+}
+
+function isChoiceOfValues<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+): node is MLBlock<T, O> {
+	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && readValuesOfExpression(node) !== null;
+}
+
+/**
+ * The node and what it is written in, up to the holder, which is not among them. It ends at an element that the output
+ * has, too: what the element holds is not a child of the holder.
+ */
+function getPathIn<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	holder: MLNode<T, O>,
+): readonly MLNode<T, O>[] {
+	const path = [node];
+	for (let parent = getParentInRender(node); parent && parent !== holder; parent = getParentInRender(parent)) {
+		if (parent.is(parent.ELEMENT_NODE) && !parent.isRenderedAway && parent.localName !== '#fragment') {
+			break;
+		}
+		path.push(parent);
+	}
+	return path;
 }
 
 /**

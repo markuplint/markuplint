@@ -1,7 +1,7 @@
 import type { Pretender, PretenderContent } from '@markuplint/ml-config';
 
 import { mlRuleTest } from 'markuplint';
-import { test, expect } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import rule from './index.js';
 
@@ -787,3 +787,27 @@ test.each([
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
 	},
 );
+
+describe('content that is known in part', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([['vue', '<template><select required v-html="a"></select></template>']])(
+		'[placeholder-label-option-043] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+});

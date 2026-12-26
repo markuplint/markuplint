@@ -1,6 +1,6 @@
 import { HtmlParser } from '@markuplint/html-parser';
 
-import { readStatements } from './statements.js';
+import { readStatements, rendersNothing } from './statements.js';
 
 /**
  * Parser for Smarty templates that extends the standard HTML parser.
@@ -38,6 +38,7 @@ class SmartyParser extends HtmlParser {
 					start: '{',
 					end: '}',
 					readStatements,
+					rendersNothing,
 				},
 			],
 		});

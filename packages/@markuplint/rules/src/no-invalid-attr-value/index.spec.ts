@@ -5680,3 +5680,29 @@ test('[no-invalid-attr-value-401] an offset of zero is not negative', async () =
 	const { violations: valid } = await mlRuleTest(rule, '<time datetime="2024-01-05T10:00+00:00"></time>');
 	expect(valid).toStrictEqual([]);
 });
+
+test('[no-invalid-attr-value-404] `usemap` of an `img` at the top of a file is a hash name reference', async () => {
+	expect((await mlRuleTest(rule, '<img src="x.png" usemap="#" alt="">')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 26,
+			message:
+				'It includes unexpected characters. The "usemap" attribute expects the hash name format (https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#valid-hash-name-reference)',
+			raw: '#',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<img src="x.png" usemap="#a" alt="">')).violations).toStrictEqual([]);
+});
+
+test('[no-invalid-attr-value-405] the value of an attribute is checked where the markup does not tell what the element is in', async () => {
+	expect((await mlRuleTest(rule, '<li value="a">b</li>')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 12,
+			message: 'It includes unexpected characters. The "value" attribute expects integer',
+			raw: 'a',
+		},
+	]);
+});

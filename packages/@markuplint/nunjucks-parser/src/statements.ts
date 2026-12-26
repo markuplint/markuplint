@@ -65,3 +65,14 @@ export function readStatements(code: string): readonly StatementEvent[] {
 		? [{ kind: 'close', name: name.slice('end'.length) }]
 		: [{ kind: 'open', name, mayHaveNoEnd: true, isRaw: RAW.has(name) }];
 }
+
+/**
+ * Whether a tag renders nothing: one that sets a variable (`{% set a = 1 %}`, not `{% set a %}…{% endset %}`), or that
+ * brings in macros, tags or a template to extend.
+ *
+ * @param code - The code between `{%` and `%}`
+ * @returns `true` when nothing comes from the tag
+ */
+export function rendersNothing(code: string): boolean {
+	return /^[-~+]?\s*(?:set\s[^=]*=|(?:import|from|extends|load|do)\s)/.test(code);
+}

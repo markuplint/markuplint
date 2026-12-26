@@ -331,6 +331,12 @@ class VueParser extends Parser<ASTNode, State> {
 					parentNode,
 				}).map(node => (node.type === 'text' ? Object.assign(node, { data }) : node));
 			}
+			/**
+			 * It renders a text and never an element.
+			 *
+			 * @see https://vuejs.org/guide/essentials/template-syntax.html#raw-html
+			 * > The double mustaches interpret the data as plain text, not HTML.
+			 */
 			case 'VExpressionContainer': {
 				// Template expressions (`{{ ... }}`) are treated as opaque
 				// pseudo-blocks: of their code only the strings that are the result are read.
@@ -344,6 +350,7 @@ class VueParser extends Parser<ASTNode, State> {
 					parentNode,
 					nodeName: 'vue-expression-container',
 					isFragment: false,
+					rendersUnknownElement: false,
 					...(renderedText ? { renderedText } : {}),
 				});
 			}

@@ -66,10 +66,11 @@
 	},
 	"aria": {
 		// No corresponding role if the ancestor table element is not exposed as a role=table, grid or treegrid.
+		// `:role(table)` is a table that keeps its role although `role` says another, as one that is focusable (`role=none tabindex=0`)
 		"implicitRole": false,
 		"permittedRoles": true,
 		"conditions": {
-			"table:is(:not([role]), [role=table]) > :is(thead, tfoot, tbody) > tr > td, table:is(:not([role]), [role=table]) > tr > td": {
+			"table:is(:not([role]), [role=table], :role(table)) > :is(thead, tfoot, tbody) > tr > td, table:is(:not([role]), [role=table], :role(table)) > tr > td": {
 				"implicitRole": "cell"
 			},
 			"table:is([role=grid], [role=treegrid]) > :is(thead, tfoot, tbody) > tr > td, table:is([role=grid], [role=treegrid]) > tr > td": {

@@ -32,6 +32,23 @@ describe('renderedMatchState', () => {
 		expect(el.renderedMatchState('b[tabindex]')).toBe('matched');
 		expect(el.renderedMatchState('i')).toBe('unmatched');
 	});
+
+	test.each([
+		['<li>a</li>', 'li', 'unknown'],
+		['<template><li>a</li></template>', 'li', 'unknown'],
+		['<div><template shadowrootmode="open"><li>a</li></template></div>', 'li', 'unmatched'],
+		['<!doctype html><html><head></head><body><li>a</li></body></html>', 'li', 'unmatched'],
+		['<ul><li>a</li></ul>', 'li', 'unmatched'],
+		['<ol><li>a</li></ol>', 'li', 'matched'],
+	])('%s: what is above a piece of a page is not known when it is asked for', (code, name, expected) => {
+		const doc = createTestDocument(code);
+		const el = doc.nodeList.find(node => node.is(node.ELEMENT_NODE) && node.localName === name) as MLElement<
+			any,
+			any
+		>;
+		expect(el.renderedMatchState('ol > li', { isTopUnknown: true })).toBe(expected);
+		expect(el.renderedMatchState('ol > li')).toBe(expected === 'unknown' ? 'unmatched' : expected);
+	});
 });
 
 describe('the role', () => {

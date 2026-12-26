@@ -168,6 +168,18 @@ describe('STDOUT Test', () => {
 		expect(exitCode).toBe(0);
 	});
 
+	test.each(['info', 'INFO'])('--severity-parse-error %s', async severity => {
+		const targetFilePath = path.resolve(import.meta.dirname, '../../../../test/fixture/pug/004.pug');
+		const { exitCode, stderr } = await execa(
+			entryFilePath,
+			['--no-color', '--severity-parse-error', severity, escape(targetFilePath)],
+			{ reject: false },
+		);
+		expect(exitCode).toBe(0);
+		expect(stderr).toContain('(parse-error)');
+		expect(stderr).toContain('0 errors, 0 warnings, 1 notice');
+	});
+
 	test('--severity-parse-error off', async () => {
 		const targetFilePath = path.resolve(import.meta.dirname, '../../../../test/fixture/pug/004.pug');
 		const { exitCode } = await execa(entryFilePath, ['--severity-parse-error', 'off', escape(targetFilePath)], {
@@ -231,6 +243,28 @@ describe('STDOUT Test', () => {
 			{ reject: false },
 		);
 		expect(exitCode).toBe(1);
+	});
+
+	test('--severity-deprecation info reports deprecation notices as info', async () => {
+		const targetFilePath = path.resolve(import.meta.dirname, '../../test/config-error-dedupe/clean-1.html');
+		const configPath = path.resolve(import.meta.dirname, '../../test/config-error-dedupe/config.json');
+		const { exitCode, stderr } = await execa(
+			entryFilePath,
+			[
+				'--no-color',
+				'--config',
+				escape(configPath),
+				'--no-search-config',
+				'--severity-deprecation',
+				'info',
+				escape(targetFilePath),
+			],
+			{ reject: false },
+		);
+		expect(exitCode).toBe(0);
+		expect(stderr).toContain('(rule-deprecation)');
+		// The two deprecated names are the notices. The warning is of another channel, for a rule that does not exist
+		expect(stderr).toContain('0 errors, 1 warning, 2 notices');
 	});
 
 	test('--severity-deprecation off suppresses deprecation notices entirely', async () => {

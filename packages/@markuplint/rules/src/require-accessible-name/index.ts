@@ -17,7 +17,7 @@ export default createRule({
 			const ariaVersion =
 				el.rule.options?.ariaVersion ?? document.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
 
-			if (accnameMayBeMutable(el)) {
+			if (accnameMayBeMutable(el, ariaVersion)) {
 				return;
 			}
 

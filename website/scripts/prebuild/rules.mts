@@ -58,7 +58,7 @@ async function getDocFile(
 	filePath: string,
 	value: any,
 	options: any,
-	severity: 'error' | 'warning',
+	severity: 'error' | 'warning' | 'info',
 	fixable: boolean,
 	inherit?: Partial<Readonly<DocData>>,
 ): Promise<Partial<DocData>> {

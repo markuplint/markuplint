@@ -491,11 +491,24 @@ describe('cells, rows and columns that the markup does not tell', () => {
 		[
 			vue,
 			'<template><table><colgroup><col><col v-if="a"></colgroup><tbody><tr><td>a</td></tr></tbody></table></template>',
+			// None does with `a`: there is a second column in this render only, and it has no cell
+			[
+				{
+					severity: 'error',
+					message: 'One column has no cells beginning in it',
+					line: 1,
+					col: 33,
+					raw: '<col v-if="a">',
+				},
+			],
 		],
-	])('[no-empty-table-track-022] a cell may begin in a column: %s %s', async (parser, code) => {
-		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
-		expect(violations).toStrictEqual([]);
-	});
+	])(
+		'[no-empty-table-track-022] a cell may begin in a column, unless no render that has the column has one: %s %s',
+		async (parser, code, expected = []) => {
+			const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+			expect(violations).toStrictEqual(expected);
+		},
+	);
 
 	test.each([
 		[jsx, '<table><tbody><tr>{/* a */}</tr></tbody></table>', 'One row has no cells beginning in it', 15, '<tr>'],
@@ -920,4 +933,116 @@ describe('Cells of a template', () => {
 		const { violations } = await mlRuleTest(rule, source, svelte);
 		expect(violations).toStrictEqual([]);
 	});
+});
+
+describe('the column markup in branches', () => {
+	const astro = { parser: { '.*': '@markuplint/astro-parser' } };
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+	const vue = { parser: { '.*': '@markuplint/vue-parser' } };
+	const one = 'One column has no cells beginning in it';
+	const two = 'Two columns have no cells beginning in them';
+	const body = '<tbody><tr><td>a</td></tr></tbody>';
+
+	test.each([
+		[
+			svelte,
+			'<table>{#if a}<colgroup><col></colgroup>{/if}<colgroup><col></colgroup></table>',
+			[
+				[25, one, '<col>'],
+				[56, one, '<col>'],
+			],
+		],
+		[
+			svelte,
+			`<table>{#if a}<colgroup><col></colgroup>{/if}<colgroup><col><col></colgroup>${body}</table>`,
+			[[61, one, '<col>']],
+		],
+		[
+			svelte,
+			`<table>{#if a}<colgroup><col><col></colgroup>{:else}<colgroup><col><col></colgroup>{/if}${body}</table>`,
+			[
+				[30, one, '<col>'],
+				[68, one, '<col>'],
+			],
+		],
+		[
+			svelte,
+			`<table>{#if a}<colgroup span="2"></colgroup>{/if}<colgroup span="3"></colgroup>${body}</table>`,
+			[
+				[15, one, '<colgroup span="2">'],
+				[50, two, '<colgroup span="3">'],
+			],
+		],
+		[
+			vue,
+			'<template><table><col v-if="a"><col v-else><col><tbody><tr><td>a</td></tr></tbody></table></template>',
+			[[44, one, '<col>']],
+		],
+		[jsx, `<table><colgroup><col />{a && <col />}</colgroup>${body}</table>`, [[31, one, '<col />']]],
+		[astro, `<table><colgroup><col />{a && <col />}</colgroup>${body}</table>`, [[31, one, '<col />']]],
+	] as const)(
+		'[no-empty-table-track-042] a column has no cell in any render that has it: %j %s',
+		async (options, code, expected) => {
+			const { violations } = await mlRuleTest(rule, code, options);
+			expect(violations).toStrictEqual(
+				expected.map(([col, message, raw]) => ({ severity: 'error', message, line: 1, col, raw })),
+			);
+		},
+	);
+
+	test.each([
+		// It is the first column, which has a cell, when `a` is false
+		[svelte, `<table>{#if a}<colgroup><col></colgroup>{/if}<colgroup><col></colgroup>${body}</table>`],
+		// The second column and its cell may be on the same condition
+		[
+			svelte,
+			'<table><colgroup><col>{#if a}<col>{/if}</colgroup><tbody><tr><td>a</td>{#if a}<td>b</td>{/if}</tr></tbody></table>',
+		],
+		// How many columns there are is not told
+		[jsx, `<table><colgroup>{xs.map(x => <col />)}<col /></colgroup>${body}</table>`],
+		[jsx, `<table><colgroup>{a && xs.map(x => <col />)}<col /></colgroup>${body}</table>`],
+		[jsx, `<table><colgroup><Cols /><col /></colgroup>${body}</table>`],
+	])('[no-empty-table-track-043] a render may have a cell in the column: %j %s', async (options, code) => {
+		const { violations } = await mlRuleTest(rule, code, options);
+		expect(violations).toStrictEqual([]);
+	});
+
+	test('[no-empty-table-track-044] the columns are not told after more conditions than a limit, which gives 16 ways', async () => {
+		const lint = async (count: number) => {
+			const cols = '{#if a}<col>{/if}'.repeat(count);
+			const code = `<table>\n<colgroup>${cols}\n<col><col>\n</colgroup>${body}</table>`;
+			const { violations } = await mlRuleTest(rule, code, svelte);
+			return violations.filter(({ line }) => line === 3).map(({ col }) => col);
+		};
+		expect(await lint(4)).toStrictEqual([6]);
+		expect(await lint(5)).toStrictEqual([]);
+	});
+});
+
+describe('content that is known in part', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['vue', '<template><table><tr v-html="a"></tr></table></template>'],
+		['vue', '<template><table><colgroup><col><col></colgroup><tbody v-html="a"></tbody></table></template>'],
+	])(
+		'[no-empty-table-track-045] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
 });

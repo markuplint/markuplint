@@ -141,6 +141,8 @@ export type SelfCloseType = 'html' | 'xml' | 'html+xml';
 export type Code = {
 	readonly type: string;
 	readonly renderedText?: IgnoreTag['renderedText'];
+	readonly rendersUnknownElement?: IgnoreTag['rendersUnknownElement'];
+	readonly rendersNothing?: boolean;
 	readonly index: number;
 	readonly startTag: string;
 	readonly taggedCode: string;
@@ -168,6 +170,17 @@ export type IgnoreTag = {
 	 * start or the end of a condition around what is beside it (`<% if (a) { %>` … `<% } %>`).
 	 */
 	readonly renderedText?: MLASTPreprocessorSpecificBlock['renderedText'];
+	/**
+	 * `false` when the language writes what a block of the tag gives as a text, so that no element comes from it
+	 * (`MLASTPreprocessorSpecificBlock#rendersUnknownElement`).
+	 */
+	readonly rendersUnknownElement?: MLASTPreprocessorSpecificBlock['rendersUnknownElement'];
+	/**
+	 * Whether the code between the start and the end renders nothing and has no part in what is around it (`<% a = 1 %>`,
+	 * `{% set a = 1 %}`). `false` when it may render something, as far as the code tells: a function that is called may write
+	 * to the output in some languages.
+	 */
+	readonly rendersNothing?: (code: string) => boolean;
 	/**
 	 * Reads what the code between the start and the end does to the statements of the language, for
 	 * `MLASTDocument#flatStatements`. Without it, the block has no part in one.

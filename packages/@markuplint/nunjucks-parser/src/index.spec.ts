@@ -91,7 +91,7 @@ describe('a tag in a comment', () => {
 test.each([
 	['{{ a }}', [null]],
 	['{# a #}', []],
-	['{% set a = 1 %}', [null]],
+	['{% set a = 1 %}', []],
 	['{% if a %}{% else %}{% endif %}', [], [], []],
 	['{% if a %}', undefined],
 ])('what the blocks render, as far as their code tells: %s', (code, ...renderedTexts) => {

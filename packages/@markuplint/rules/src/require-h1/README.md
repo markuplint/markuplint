@@ -15,7 +15,7 @@ This rule is based on [Techniques H42](https://www.w3.org/WAI/WCAG22/Techniques/
 
 The document itself must have the level-1 heading. The content of a `template` element and a declarative shadow root are separate trees, and it can't be determined from the source where they are inserted, so a heading in them doesn't satisfy the rule. In React and Vue, the children of a `template` element without a directive belong to the document tree.
 
-When a template language outputs the element name (`<h<%= level %>>`), the element may be an `h1`, so a document that contains one is not reported. An `h1` that a component itself renders is treated as a heading of the document. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
+When a template language outputs the element name (`<h<%= level %>>`), the element may be an `h1`, so a document that contains one is not reported. Neither is a document in which a component without a matching pretender, an expression or a slot may render the heading (`<body><%= yield %></body>` in eRuby), or one with an attribute that gives the content (`v-html`), unless it is in an element that can't contain headings (`<title>`, `<p>`). Code that outputs only text (`{text}` in Svelte, `{{ text }}` in Vue, `<%= text %>` in EJS) and a custom element (`<my-el>`) are not treated as ones that may render a heading. An `h1` that a component itself renders is treated as a heading of the document. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
 
 Split out of the former `required-h1` rule, alongside [`no-duplicate-h1`](/docs/rules/no-duplicate-h1).
 

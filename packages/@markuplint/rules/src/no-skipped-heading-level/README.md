@@ -25,6 +25,8 @@ Two headings under the same ancestor share its offset, so a skip between them is
 
 When the previous heading depends on which branch of a condition is rendered, a heading is reported only if it skips a level after every heading that may come before it.
 
+A component without a matching pretender, an expression, a slot or an attribute that gives the content (`v-html`) between two headings may render a heading that can't be determined from the source. The rule reports nothing for the second heading then: `<h1>…</h1>{children}<h3>…</h3>`. This doesn't apply to code that never renders a heading there: code in an element that can't contain headings (`<p>{text}</p>`), or an output that is only text (`{text}` in Svelte, `{{ text }}` in Vue, `<%= text %>` in EJS; in eRuby, `<%= %>` may render elements). A custom element (`<my-el>`) is not treated as one that may render a heading either.
+
 A heading that a component itself renders is part of the sequence, at the position where the component renders it. If `Section` renders an `h2` before its children, the `h3` in `<h1>…</h1><Section><h3>…</h3></Section>` skips no level. A violation of such a heading is reported on the component. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
 
 When a template language outputs the element name (`<h<%= level %>>`), the level is unknown. The next heading is compared neither with that element nor with the headings before it.
