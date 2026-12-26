@@ -436,3 +436,16 @@ test('the name that every branch gives has the strings of the expressions', () =
 	const document = createTestDocument('<button>{list.filter(x => <>{"a"}</>)}</button>', { parser: astroParser });
 	expect(getAccnameOfEveryBranch(document.querySelector('button')!, ARIA_RECOMMENDED_VERSION)).toBe('a');
 });
+
+test('an element of SVG with a title of a string in braces is one that is named', () => {
+	const document = createTestDocument('const x = <svg><g><title>{"a"}</title></g></svg>;', { parser: jsxParser });
+	const g = document.querySelector('g')!;
+	expect(getComputedRole(document.specs, g, ARIA_RECOMMENDED_VERSION).role?.name).toBe('group');
+});
+
+test.each(['OK', 'O{"K"}', '{"OK"}'])('a button with a slot is named by the text given to it: %s', inner => {
+	const code = `const x = <div><template shadowrootmode="open"><button><slot>x</slot></button></template>${inner}</div>;`;
+	const document = createTestDocument(code, { parser: jsxParser });
+	const button = document.querySelector('div')!.declarativeShadowRoot!.querySelector('button')!;
+	expect((button as MLElement<any, any>).getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe('OK');
+});

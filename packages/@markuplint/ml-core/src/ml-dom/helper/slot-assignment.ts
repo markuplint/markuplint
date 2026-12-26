@@ -5,6 +5,7 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { isShadowRoot } from '@markuplint/ml-spec';
 
+import { getChildNodesWithText } from './child-nodes.js';
 import { getFlatBranchesIn } from './flat-branches.js';
 import { getSlotName } from './given-slot.js';
 import { placeGivenChildren } from './rendered-children.js';
@@ -23,7 +24,8 @@ import { rendersUnknownNode } from './unknown-content.js';
  *
  * The slot assignment of a declarative shadow root: which nodes a `slot` places.
  *
- * The DOM assigns each slottable (an element or a text node that is a child of the shadow host) to the
+ * The DOM assigns each slottable (an element or a text node that is a child of the shadow host; an expression of
+ * JSX that tells its text, `{"OK"}`, is a text node) to the
  * first `slot` of the shadow root, in tree order, whose `name` is the `slot` attribute of the slottable
  * (`''` for a text node and for an element that has none), and what a `slot` renders is the slottables
  * assigned to it, or its own children when it has none. Only a slot of a shadow root places the light
@@ -167,6 +169,13 @@ function collectSlottables<T extends RuleConfigValue, O extends PlainData>(
 			continue;
 		}
 		if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+			// An expression of JSX whose text is told (`{"OK"}`) writes a text of the host, or nothing
+			if (child.isFragment && child.textContent !== null && !child.rendersUnknownElement) {
+				if (child.textContent !== '') {
+					nodes.push(child);
+				}
+				continue;
+			}
 			// A block that is not read may be a marker of a language whose blocks the syntax tree does not nest
 			if (child.isUnread || !collectSlottables(child.getPureChildNodes(), nodes, declaring)) {
 				return false;
@@ -389,7 +398,12 @@ export function getFlattenedSlottables<T extends RuleConfigValue, O extends Plai
 	const slottables =
 		assigned.length > 0
 			? assigned
-			: [...slot.childNodes].filter(node => node.is(node.ELEMENT_NODE) || node.is(node.TEXT_NODE));
+			: getChildNodesWithText(slot).filter(
+					node =>
+						node.is(node.ELEMENT_NODE) ||
+						node.is(node.TEXT_NODE) ||
+						(node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.isFragment && !!node.textContent),
+				);
 	return slottables.flatMap(node =>
 		node.is(node.ELEMENT_NODE) && getAssignedNodes(node) !== null ? getFlattenedSlottables(node) : [node],
 	);

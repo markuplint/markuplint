@@ -48,6 +48,7 @@ import { literalToExpression } from '../helper/literal-values.js';
 import type { PretenderFinder } from '../helper/pretender-finder.js';
 import type { DeclaredElement } from '../helper/slot-content.js';
 import { elementsAsWritten, isSettled } from '../helper/as-written.js';
+import { getChildNodesWithText } from '../helper/child-nodes.js';
 import { getReferencedElement } from '../helper/id-reference.js';
 import { markPretendedAttr } from '../helper/pretended-attrs.js';
 import {
@@ -3796,7 +3797,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see https://dom.spec.whatwg.org/#dom-node-textcontent
 	 */
 	get textContent(): string {
-		return [...this.childNodes]
+		return getChildNodesWithText(this)
 			.filter(child => !child.is(child.COMMENT_NODE))
 			.map(child => child.textContent ?? '')
 			.join('');
@@ -4813,7 +4814,14 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns True if the element has no child content other than ASCII white space
 	 */
 	isEmpty() {
-		for (const childNode of this.childNodes) {
+		for (const childNode of getChildNodesWithText(this)) {
+			// An expression of JSX or Astro is judged by the text that it writes
+			if (childNode.is(childNode.MARKUPLINT_PREPROCESSOR_BLOCK) && childNode.isFragment) {
+				if (hasText(childNode.textContent)) {
+					return false;
+				}
+				continue;
+			}
 			if (!(childNode.is(childNode.TEXT_NODE) && !hasText(childNode.textContent))) {
 				return false;
 			}

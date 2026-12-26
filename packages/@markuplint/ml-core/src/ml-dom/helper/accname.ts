@@ -29,7 +29,7 @@ import {
 
 import { log } from '../../debug.js';
 
-import { isFlattened } from './child-nodes.js';
+import { getChildNodesWithText } from './child-nodes.js';
 import { expandConditionalBlocks, mayBeAbsentWith, mayBeRenderedTogether } from './conditional-block.js';
 import { getFlatBranches } from './flat-branches.js';
 import { getReferencedElement } from './id-reference.js';
@@ -261,7 +261,7 @@ export function getRenderedChildNodes<T extends RuleConfigValue, O extends Plain
 	el: MLElement<T, O>,
 	options?: RenderedChildNodesOptions,
 ): Iterable<MLChildNode<T, O>> {
-	const childrenOf = options?.keepsToldBlocks ? childNodesWithText : childNodesOf;
+	const childrenOf = options?.keepsToldBlocks ? getChildNodesWithText : childNodesOf;
 	const nodes = getRenderedChildNodesAsWritten(el, childrenOf);
 	return options?.everyBranch ? expandConditionalBlocks(nodes, childrenOf) : nodes;
 }
@@ -304,21 +304,6 @@ function childNodesOf<T extends RuleConfigValue, O extends PlainData>(
 	node: MLParentNode<T, O> | MLChildNode<T, O>,
 ): Iterable<MLChildNode<T, O>> {
 	return node.childNodes;
-}
-
-/**
- * `MLNode#childNodes` with each block that writes a text which is told (`{"OK"}`) kept where it is, in the place of
- * the nodes that it holds, of which it has none.
- */
-function childNodesWithText<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: MLParentNode<T, O> | MLChildNode<T, O>,
-): MLChildNode<T, O>[] {
-	return [...node.getPureChildNodes()].flatMap(child =>
-		isFlattened(child) && !(child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && writtenText(child) !== null)
-			? childNodesWithText(child)
-			: [child],
-	);
 }
 
 /**
@@ -492,8 +477,8 @@ function areInSameFlatBranches(
 }
 
 /**
- * The text that a node writes where it is: that of a text, none for a comment, and that of a block when all of it is
- * told (`MLBlock#renderedText`).
+ * The text that a node writes where it is: that of a text, none for a comment, and that of a block when it is told
+ * (`MLBlock#textContent`).
  *
  * @returns The text, or `null` for a node of another kind, and for a block whose text is not told
  */
@@ -501,16 +486,8 @@ function writtenText(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLChildNode<any, any>,
 ): string | null {
-	if (node.is(node.TEXT_NODE)) {
-		return node.textContent;
-	}
 	if (node.is(node.COMMENT_NODE)) {
 		return '';
 	}
-	if (!node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-		return null;
-	}
-	const pieces = node.renderedText;
-	const holdsNodes = [...node.getPureChildNodes()].some(child => !child.is(child.COMMENT_NODE));
-	return holdsNodes || !pieces?.every(piece => piece !== null) ? null : pieces.map(piece => piece.text).join('');
+	return node.is(node.TEXT_NODE) || node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) ? node.textContent : null;
 }

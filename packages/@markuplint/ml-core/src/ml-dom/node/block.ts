@@ -58,6 +58,18 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	/**
+	 * The text that the code writes where it is (`{"OK"}` of JSX), which is empty for code that writes nothing. `null`
+	 * when not all of it is told ({@link MLBlock.renderedText}), and for a block that holds nodes, whose texts are theirs.
+	 *
+	 * @implements DOM API: `Node`
+	 */
+	get textContent(): string | null {
+		const pieces = this.renderedText;
+		const holdsNodes = [...this.getPureChildNodes()].some(child => !child.is(child.COMMENT_NODE));
+		return holdsNodes || !pieces?.every(piece => piece !== null) ? null : pieces.map(({ text }) => text).join('');
+	}
+
+	/**
 	 * Whether the block may render an element that is not one of its child nodes. `undefined` when the parser does not
 	 * say. See `MLASTPreprocessorSpecificBlock#rendersUnknownElement`.
 	 *
