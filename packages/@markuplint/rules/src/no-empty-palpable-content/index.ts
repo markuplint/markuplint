@@ -1,10 +1,17 @@
-import type { ChildNode } from '@markuplint/ml-core';
+import type { ChildNode, Element } from '@markuplint/ml-core';
 
 import { createRule, isConditionInExpression, readValuesOfExpression } from '@markuplint/ml-core';
-import { isAriaTrue, isNothingContentModel, isPalpableElement } from '@markuplint/ml-spec';
+import {
+	getAlternativeContentModels,
+	getContentModel,
+	isAriaTrue,
+	isNothingContentModel,
+	isPalpableElement,
+} from '@markuplint/ml-spec';
 import { hasText } from '@markuplint/shared';
 
 import { contentIsGivenByAttr, getKnownTextOfCode } from '../helpers.js';
+import { isTextOnly } from '../permitted-contents/utils.js';
 import {
 	getUnmovedChildren,
 	getReportedNode,
@@ -93,7 +100,8 @@ export default createRule<boolean, Options>({
 				continue;
 			}
 
-			if (isNothingContentModel(el)) {
+			// By its name too: the data does not tell the content model of an `input` in an `svg`
+			if (isNothingContentModel(el) || mayTakeTextAloneOrNothing(el)) {
 				continue;
 			}
 
@@ -125,6 +133,27 @@ export default createRule<boolean, Options>({
 		}
 	},
 });
+
+/**
+ * Whether a content model that the element may have, as far as the markup tells, is nothing (`option` with `label` and
+ * `value`) or text alone (`option` in a `datalist`, `rp`), so that the element is right without content. That a text is
+ * required (`title`) is not asked: `permitted-contents` reports it when it is missing.
+ *
+ * @see https://html.spec.whatwg.org/multipage/dom.html#palpable-content
+ * > As a general rule, elements whose content model allows any flow content or phrasing content should have at least one node in its contents that is palpable content and that does not have the hidden attribute specified.
+ *
+ * @see https://html.spec.whatwg.org/multipage/dom.html#text-content
+ * > Text, in the context of content models, means either nothing, or Text nodes.
+ */
+function mayTakeTextAloneOrNothing(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<boolean, Options>,
+): boolean {
+	const { specs } = el.ownerMLDocument.specs;
+	return [getContentModel(el, specs), ...getAlternativeContentModels(el, specs)].some(
+		model => model === false || (model != null && isTextOnly(model)),
+	);
+}
 
 /**
  * Whether a child renders nothing but white space, whichever branch of a condition is rendered and however many times a

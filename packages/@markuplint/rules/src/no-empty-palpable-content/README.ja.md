@@ -14,6 +14,8 @@ description: 空のパルパブルコンテンツ要素があれば警告しま�
 
 コンポーネントが要素の中にレンダリングするものも、その要素の内容とみなします。何をレンダリングするかを判別できない式を含む要素は報告しません。何もレンダリングしないとわかる式（`{null}`、`{""}`、`{a ? null : ""}`）とコメントは、内容とみなしません。属性が内容を与える要素（`v-html`、`v-text`、`set:html`）も報告しません。内容が条件の分岐の中にある場合は、すべての分岐が空のときだけ報告します（`<p>{#if a}{:else} {/if}</p>`）。詳しくは[コンポーネントと条件分岐の扱い](/docs/guides/beyond-html#what-the-rules-read)を参照してください。
 
+コンテンツモデルが「なし」またはテキストだけの要素は、空でもかまわないので報告しません。`rp`と、`label`属性を持つ`option`、`datalist`の中の`option`がそうです。それ以外の`option`には、内容か`label`属性が必要です。
+
 :::info
 
 このルールは、どのプリセットにも含まれていません。要件がMUSTではなくSHOULDであるためです。また、ページの読み込み後にスクリプトで内容を追加する要素も、ソースコード上では空です。これはよくあるパターンなので、誤検出が多くなります。
@@ -37,6 +39,9 @@ description: 空のパルパブルコンテンツ要素があれば警告しま�
 ```html
 <div>text contet</div>
 <div><img src="path/to" alt="image content" /></div>
+<datalist id="colors">
+  <option value="red"></option>
+</datalist>
 ```
 
 <!-- textlint-enable ja-technical-writing/ja-no-mixed-period -->

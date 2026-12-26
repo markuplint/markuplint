@@ -13,6 +13,8 @@ Cite: [HTML Living Standard 3.2.5.2.8 Palpable content](<https://html.spec.whatw
 
 What a component renders inside an element counts as its content. An element that contains an expression is not reported when what the expression renders is unknown. An expression that is known to render nothing (`{null}`, `{""}`, `{a ? null : ""}`) is not content, and neither is a comment. An element whose content an attribute gives (`v-html`, `v-text`, `set:html`) is not reported either. When the content is in the branches of a condition, the element is reported only if every branch is empty: `<p>{#if a}{:else} {/if}</p>`. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
 
+An element whose content model is nothing or only text may be empty, so it is not reported: an `rp`, and an `option` that has the `label` attribute or that is in a `datalist`. Any other `option` needs content or the `label` attribute.
+
 :::info
 
 This rule isn't included in any preset, because the requirement is a SHOULD, not a MUST. Elements that a script fills after the page loads, which is a common pattern, are empty in the source, so false positives are common.
@@ -36,4 +38,7 @@ This rule isn't included in any preset, because the requirement is a SHOULD, not
 ```html
 <div>text contet</div>
 <div><img src="path/to" alt="image content" /></div>
+<datalist id="colors">
+  <option value="red"></option>
+</datalist>
 ```
