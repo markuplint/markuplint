@@ -296,6 +296,15 @@ describe('braces in a quoted value of an attribute', () => {
 	});
 });
 
+test.each([
+	['.astro', '<p>ウ<svg><title>{/* c */}エ</title></svg>ブ。</p>'],
+	['.astro', '<p>ウ<svg><title>{"エ"}</title></svg>ブ。</p>'],
+	['.svelte', '<p>ウ<svg><title>{"エ"}</title></svg>ブ。</p>'],
+	['.vue', '<p>ウ<svg><title>{{ "エ" }}</title></svg>ブ。</p>'],
+] as const)('%s: the title of an svg with code in braces is read, as in %j', async (extension, template) => {
+	expect(await placesOf(componentOf(extension, template), extension)).toHaveLength(1);
+});
+
 describe('a file with an error of syntax', () => {
 	test.each([
 		['.svelte', '<p>一</p>\n<div></p>\n', '(2:6)'],

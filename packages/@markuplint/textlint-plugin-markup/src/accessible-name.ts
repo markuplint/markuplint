@@ -388,6 +388,16 @@ function readSvgText(element: MarkupElement, localName: 'desc' | 'title'): reado
 		if (node.is(node.COMMENT_NODE)) {
 			continue;
 		}
+		// What the code in braces renders is read when all of it is told, as in the content of an element
+		if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+			const pieces = node.renderedText;
+			const holdsNodes = [...node.getPureChildNodes()].some(child => !child.is(child.COMMENT_NODE));
+			if (holdsNodes || !pieces?.every(piece => piece !== null)) {
+				return null;
+			}
+			texts.push(...pieces.map(piece => ({ node, ...piece })));
+			continue;
+		}
 		if (!node.is(node.TEXT_NODE)) {
 			return null;
 		}

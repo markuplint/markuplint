@@ -268,3 +268,18 @@ test.each([
 ])('an image that the style hides stands where it is written: %s', (source, blocks) => {
 	expect(read(readHTML(source))).toStrictEqual(blocks);
 });
+
+describe('the title of an svg with code in braces', () => {
+	test.each([
+		['a comment', 'const a = <p>一<svg><title>{/* c */}二</title></svg>三</p>;', [whole('一二三')]],
+		['a string', 'const a = <p>一<svg><title>{"二"}</title></svg>三</p>;', [whole('一二三')]],
+		['a text and a string', 'const a = <p>一<svg><title>二{"三"}</title></svg>四</p>;', [whole('一二三四')]],
+		[
+			'code that does not tell its text',
+			'const a = <p>一<svg><title>{x}</title></svg>三</p>;',
+			[partial('一'), partial('三')],
+		],
+	])('%s: %s', (_, source, blocks) => {
+		expect(read(readJSX(source))).toStrictEqual(blocks);
+	});
+});
