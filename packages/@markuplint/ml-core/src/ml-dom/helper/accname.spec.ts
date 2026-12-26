@@ -1,6 +1,10 @@
+import { parser as astroParser } from '@markuplint/astro-parser';
+import { parser as ejsParser } from '@markuplint/ejs-parser';
 import { parser } from '@markuplint/html-parser';
 import { parser as jsxParser } from '@markuplint/jsx-parser';
 import { ARIA_RECOMMENDED_VERSION, getComputedRole } from '@markuplint/ml-spec';
+import { parser as svelteParser } from '@markuplint/svelte-parser';
+import { parser as vueParser } from '@markuplint/vue-parser';
 import { test, expect } from 'vitest';
 
 import { convertRuleset } from '../../index.js';
@@ -8,7 +12,7 @@ import { createTestDocument, dummySchemas } from '../../test/index.js';
 import { MLDocument } from '../node/document.js';
 import type { MLElement } from '../node/element.js';
 
-import { getAccname, getAccnameVisits, getHostLanguageLabelSource } from './accname.js';
+import { getAccname, getAccnameOfEveryBranch, getAccnameVisits, getHostLanguageLabelSource } from './accname.js';
 import { createNode } from './create-node.js';
 
 function c(sourceCode: string) {
@@ -399,4 +403,36 @@ test('a name has the strings of the code in braces of a component that a pretend
 		pretenders: [{ selector: 'Button', as: 'button' }],
 	});
 	expect(document.querySelector('button')!.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe('OK');
+});
+
+test.each([
+	['svelte', svelteParser, '<button>b{"a"}</button>'],
+	['astro', astroParser, '<button>b{"a"}</button>'],
+	['vue', vueParser, '<template><button>b{{ "a" }}</button></template>'],
+])('a name has the strings of the expressions of %s', (_, componentParser, code) => {
+	const el = createTestDocument(code, { parser: componentParser }).querySelector('button')!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe('ba');
+});
+
+// The tags of a statement of a template language are where its branches end, so what is on both sides is not one text
+test.each([
+	['<button><% if (a) { %>Yes<% } else { %>No<% } %></button>', 'Yes No'],
+	['<button>a<% if (x) { %>b<% } %>c</button>', 'a b c'],
+	['<button>O<%# c %>K</button>', 'OK'],
+])('a name of a template language does not join the text of different branches: %s', (code, expected) => {
+	const el = createTestDocument(code, { parser: ejsParser }).querySelector('button')!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
+});
+
+test.each(['O{"K"}', '{"OK"}'])('a component that renders what it is given is named by the strings: %s', inner => {
+	const document = createTestDocument(`const x = <Button>${inner}</Button>;`, {
+		parser: jsxParser,
+		pretenders: [{ selector: 'Button', as: { element: 'button', slots: true, contents: [{ slot: true }] } }],
+	});
+	expect(document.querySelector('button')!.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe('OK');
+});
+
+test('the name that every branch gives has the strings of the expressions', () => {
+	const document = createTestDocument('<button>{list.filter(x => <>{"a"}</>)}</button>', { parser: astroParser });
+	expect(getAccnameOfEveryBranch(document.querySelector('button')!, ARIA_RECOMMENDED_VERSION)).toBe('a');
 });
