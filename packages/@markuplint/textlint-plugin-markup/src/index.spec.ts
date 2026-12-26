@@ -999,3 +999,84 @@ describe('fix', () => {
 		expect(messages[0]).not.toHaveProperty('fix');
 	});
 });
+
+describe('the names and descriptions of elements', () => {
+	/** A rule that says a number about the whole document. */
+	const length: TextlintRuleModule = context => {
+		let count = 0;
+		return {
+			[context.Syntax.Str](node) {
+				count += node.value.length;
+			},
+			[context.Syntax.DocumentExit](node) {
+				context.report(node, new context.RuleError(`${count} characters`));
+			},
+		};
+	};
+
+	/** Where each diagnostic points at, and by which rule. */
+	const places = async (source: string, partialTextRules: readonly string[] = []) =>
+		(await lint(source, '.html', { rules: [PRH], partialTextRules })).map(({ ruleId, range }) => [
+			ruleId,
+			range?.[0],
+		]);
+
+	test.each([
+		['alt', '<p><img alt="ウエブ">を見る。</p>'],
+		['aria-label', '<p><span role="img" aria-label="ウエブ"></span>を見る。</p>'],
+		['aria-description', '<p aria-description="ウエブ。">一。</p>'],
+		['title', '<p title="ウエブ。">一。</p>'],
+		['a name over words', '<p><span role="button" aria-label="ウエブ">こちら</span>を見る。</p>'],
+	])('%s: a word is reported where the attribute has it', async (_, source) => {
+		expect(await places(source)).toStrictEqual([['prh', source.indexOf('ウエブ')]]);
+	});
+
+	test.each([
+		['the alternative of an image that is all a paragraph has', '<p><img alt="ウエブ"></p>'],
+		['a placeholder', '<input placeholder="ウエブ">'],
+	])('%s: a word in a label is reported when the rule is named', async (_, source) => {
+		expect(await places(source)).toStrictEqual([]);
+		expect(await places(source, ['prh'])).toStrictEqual([['prh', source.indexOf('ウエブ')]]);
+	});
+
+	test('the name of a link is the text of the link, which prh reads when it is told to', async () => {
+		const source = '<p><a href="/" aria-label="ウエブ"></a>を見る。</p>';
+		expect(await places(source)).toStrictEqual([]);
+		const rules = [{ ...PRH, options: { rulePaths: ['./prh.yml'], checkLink: true } }];
+		expect((await lint(source, '.html', { rules })).map(({ range }) => range?.[0])).toStrictEqual([
+			source.indexOf('ウエブ'),
+		]);
+	});
+
+	test('a word that both readings have is told once', async () => {
+		const source = '<p>ウエブの<a href="/" aria-label="料金">詳細</a>。</p>';
+		expect(await places(source)).toStrictEqual([['prh', source.indexOf('ウエブ')]]);
+	});
+
+	test('a word in what aria-labelledby refers to is told where it is written', async () => {
+		const source = '<p><span role="img" aria-labelledby="i"></span>を見る。</p><p id="i">ウエブ。</p>';
+		expect(await places(source)).toStrictEqual([['prh', source.indexOf('ウエブ')]]);
+	});
+
+	test('nothing is said of the whole document that has a reading of the names', async () => {
+		const rules = [{ ruleId: 'length', rule: length }];
+		const without = await lint('<p>一。</p><p>二。</p>', '.html', { rules });
+		const withName = await lint('<p><a href="/" aria-label="N">一</a>。</p><p>二。</p>', '.html', { rules });
+		expect(without.map(({ message }) => message)).toStrictEqual(['4 characters']);
+		expect(withName).toStrictEqual([]);
+	});
+
+	test('the presets say nothing of an image that is all a paragraph has', async () => {
+		const rules = ['ja-technical-writing', 'ja-spacing'].flatMap(name => {
+			const preset = load(`textlint-rule-preset-${name}`);
+			return Object.keys(preset.rules).map(id => ({
+				ruleId: `${name}/${id}`,
+				rule: preset.rules[id],
+				options: preset.rulesConfig[id],
+			}));
+		});
+		expect(
+			await lint('<p><img alt="外観写真"></p><p><a href="/"><img alt="詳細"></a></p>', '.html', { rules }),
+		).toStrictEqual([]);
+	});
+});

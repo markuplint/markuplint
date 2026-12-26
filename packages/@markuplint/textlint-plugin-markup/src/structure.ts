@@ -217,7 +217,7 @@ function showsNothing(node: MarkupNode): boolean {
  * @returns The value, `null` when the element does not have the attribute, or `undefined` when the markup does not tell:
  *   the value is written as code, code may set it, or a component does not say what it does with it
  */
-function readAttribute(element: MarkupElement, name: string): string | null | undefined {
+export function readAttribute(element: MarkupElement, name: string): string | null | undefined {
 	const owner = getElementWithAttributes(element);
 	const attribute = owner.getAttributeNode(name);
 	if (owner.mayHaveUnknownAttribute(name) || attribute?.isDynamicValue) {

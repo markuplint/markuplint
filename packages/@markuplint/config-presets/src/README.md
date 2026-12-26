@@ -4,7 +4,7 @@
 
 ## Usage
 
-To the `extends` property of the configuration, specify like below:
+Specify a preset in the `extends` property of the configuration:
 
 ```json
 {
@@ -12,7 +12,7 @@ To the `extends` property of the configuration, specify like below:
 }
 ```
 
-You can choose some presets appropriately for your preference.
+You can also combine the presets that you need.
 
 ```json
 {
@@ -20,16 +20,16 @@ You can choose some presets appropriately for your preference.
 }
 ```
 
-## Ruleset Mapping
+## Ruleset mapping
 
 {{{ presets }}}
 
 ## Install
 
-[`markuplint`](https://www.npmjs.com/package/markuplint) package includes this package.
+The [`markuplint`](https://www.npmjs.com/package/markuplint) package includes this package.
 
 <details>
-<summary>If you are installing purposely, how below:</summary>
+<summary>To install it on its own:</summary>
 
 ```shell
 $ npm install @markuplint/config-presets

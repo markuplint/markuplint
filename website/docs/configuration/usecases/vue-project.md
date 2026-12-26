@@ -1,6 +1,6 @@
 # Vue project
 
-Setting up Markuplint for a Vue project.
+This page explains how to set up Markuplint for a Vue project.
 
 ## What you need
 
@@ -26,7 +26,7 @@ npm install -D markuplint @markuplint/vue-parser @markuplint/vue-spec
 
 This configuration:
 
-- Applies the **recommended-vue** preset (includes all base presets + Vue-specific rules like `no-hard-code-id`)
+- Applies the `recommended-vue` preset, which includes all base presets and Vue-specific rules such as `no-hard-code-id`
 - Parses `.vue` files with the Vue parser
 - Recognizes Vue-specific attributes and directives (`v-if`, `v-for`, `:key`, `@click`, etc.) via the Vue spec
 
@@ -38,7 +38,7 @@ Scanning needs `@markuplint/pretenders`, which `markuplint` does not install:
 npm install -D @markuplint/pretenders
 ```
 
-If you want Markuplint to validate your custom components as if they were native HTML elements, add the [Pretenders](/docs/guides/beyond-html#pretenders) configuration. We recommend using **automatic scanning** — it discovers component-to-element mappings from your source files, so you don't need to maintain them manually:
+To validate your custom components as native HTML elements, add the [pretenders](/docs/guides/beyond-html#pretenders) configuration. We recommend **automatic scanning**. Markuplint then detects from your source files which element each component renders, so you don't have to maintain the list by hand:
 
 ```json class=config title=".markuplintrc"
 {
@@ -60,5 +60,5 @@ If you want Markuplint to validate your custom components as if they were native
 ```
 
 :::tip
-The `scan` feature was introduced in v5. It replaces the need to manually list every component mapping — just point it at your component directory and Markuplint handles the rest.
+`scan` was introduced in v5. Specify the directory of your components, and you no longer have to list every component by hand.
 :::

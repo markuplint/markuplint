@@ -14,7 +14,8 @@
 						"type": "string",
 						"pattern": "^[A-Za-z][A-Za-z0-9-]*(?:\\[(?:[a-z][a-z0-9-]*-\\*|(?![^\\]]*-\\*\\])[^\\s\"'>/=[\\]]+)\\])?$"
 					},
-					"description": "Features to ignore. The local name of an element (\"dialog\"), which names the element of that name in every namespace, or an attribute of an element (\"input[list]\"), or a family of attribute names of an element (\"p[msg-*]\"). It is a feature name, not a selector."
+					"description": "Features to ignore. Specify the local name of an element (\"dialog\"), an attribute of an element (\"input[list]\"), or all the attributes of an element that share a prefix (\"p[msg-*]\"). An element name matches the element of that name in every namespace. This is a feature name, not a selector.",
+					"description:ja": "無視する機能を指定します。要素のローカル名（\"dialog\"）、要素の属性（\"input[list]\"）、同じ接頭辞を持つ要素の属性すべて（\"p[msg-*]\"）のいずれかを指定します。要素名は、どの名前空間の要素にもマッチします。これは機能名であり、セレクタではありません。"
 				}
 			}
 		}

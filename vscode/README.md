@@ -2,27 +2,27 @@
 
 [Markuplint](https://markuplint.dev) for Visual Studio Code
 
-## Extension Settings
+## Extension settings
 
-- `markuplint.enable`: Control whether Markuplint is enabled for HTML files or not
+- `markuplint.enable`: Enable or disable Markuplint
 - `markuplint.debug`: Enable debug mode
-- `markuplint.defaultConfig`: It's the configuration specified if configuration files do not exist
-- `markuplint.targetLanguages`: Specify the target languages
-- `markuplint.workingDirectories`: Specify working directories for config resolution (see [Working Directories](#working-directories))
-- `markuplint.hover.accessibility.enable`: Enable the feature that **popup Accessibility Object**
-- `markuplint.hover.accessibility.ariaVersion`: Set `1.1`, `1.2`, or `1.3` WAI-ARIA version. If not set, uses markuplint's default version.
+- `markuplint.defaultConfig`: The configuration to use when there is no configuration file
+- `markuplint.targetLanguages`: The language identifiers of the files to lint
+- `markuplint.workingDirectories`: The working directories from which Markuplint looks for configuration files (see [Working directories](#working-directories))
+- `markuplint.hover.accessibility.enable`: Show the accessibility properties of an element on hover
+- `markuplint.hover.accessibility.ariaVersion`: The WAI-ARIA version used for the accessibility properties shown on hover: `1.1`, `1.2`, or `1.3`. If not set, Markuplint's default version is used.
 
-## Auto Fix
+## Auto fix
 
-Markuplint provides Code Actions for auto-fixable problems.
+Markuplint has Code Actions for problems that it can fix automatically.
 
-### Quick Fix
+### Quick fix
 
 When you hover over a diagnostic with a wavy underline, click the light bulb icon (or press `Ctrl+.` / `Cmd+.`) to see the available Quick Fixes.
 
-### Fix on Save
+### Fix on save
 
-To automatically fix all auto-fixable Markuplint problems when you save a file, add the following to your VS Code settings:
+To fix these problems automatically when you save a file, add the following to your VS Code settings:
 
 ```json
 {
@@ -38,17 +38,21 @@ To automatically fix all auto-fixable Markuplint problems when you save a file, 
 | `"always"`   | Fix on manual save and auto-save        |
 | `"never"`    | Disable fix on save (default)           |
 
-> **Note:** Only rules that have auto-fix support will be corrected. Rules without auto-fix will still report diagnostics but require manual changes.
+> **Note:** Not every rule supports auto fix. Fix the problems reported by the other rules by hand.
 
-## Working Directories
+## Working directories
 
-In monorepo setups where each sub-package has its own `.markuplintrc`, you may need to configure `markuplint.workingDirectories` so that markuplint resolves configuration files from the correct directory.
+In a monorepo where each package has its own `.markuplintrc`, you may need to set `markuplint.workingDirectories` so that Markuplint finds the configuration files in the right directory.
 
-The working directory is also where the extension looks for the `markuplint` package itself, so parsers, specs, and plugins installed alongside it (for example `@markuplint/jsx-parser`) are resolved from there. If no local installation is found upward from the working directory, the version bundled with the extension is used — which cannot load parsers installed in your workspace, and does not include `@markuplint/pretenders` or the parsers of Vue, Svelte, Astro, JSX and MDX. For those languages, and for `pretenders.scan` and `pretenders.auto`, install `markuplint` with what they need in the working directory; the extension shows what is missing. After installing `markuplint`, or a parser, in a working directory, run **Markuplint: Restart Language Server** — what was found, and what was not, is cached until the server restarts.
+The extension also looks for the `markuplint` package itself in the working directory and its parent directories. Parsers, specs, and plugins installed next to that package (for example `@markuplint/jsx-parser`) are loaded from there.
+
+If the package is not found, the extension uses its bundled version. The bundled version cannot load parsers installed in your workspace, and it does not include `@markuplint/pretenders` or the parsers for Vue, Svelte, Astro, JSX and MDX. To use those languages, `pretenders.scan` or `pretenders.auto`, install `markuplint` and the packages they need in the working directory. The extension tells you what is missing.
+
+After you install `markuplint` or a parser in a working directory, run **Markuplint: Restart Language Server**. The extension caches which packages it found, and which it did not, until the server restarts.
 
 ### Examples
 
-**Explicit directories:**
+Explicit directories:
 
 ```json
 {
@@ -56,7 +60,7 @@ The working directory is also where the extension looks for the `markuplint` pac
 }
 ```
 
-**Glob pattern** (recommended for monorepos with many packages):
+Glob pattern (recommended for monorepos with many packages):
 
 ```json
 {
@@ -64,7 +68,7 @@ The working directory is also where the extension looks for the `markuplint` pac
 }
 ```
 
-**Auto-detection** from `package.json` or `.markuplintrc`:
+The closest directory that contains `package.json` or a configuration file such as `.markuplintrc`:
 
 ```json
 {
@@ -72,7 +76,7 @@ The working directory is also where the extension looks for the `markuplint` pac
 }
 ```
 
-**Use workspace folder** (falls back to workspace folder, but prefers a directory containing `.markuplintrc`):
+The closest directory that contains a configuration file such as `.markuplintrc`, or the workspace folder if there is none:
 
 ```json
 {
@@ -80,7 +84,7 @@ The working directory is also where the extension looks for the `markuplint` pac
 }
 ```
 
-If not set, markuplint uses the parent directory of each file as the working directory (default behavior).
+If it is not set, the working directory of each file is its parent directory.
 
 ## Release
 

@@ -48,9 +48,13 @@ const treeOfTemplate = (language: keyof typeof languages, source: string) =>
 const link = (url: string) => ({ url });
 
 describe('what an element says of its words', () => {
-	test.each<[source: string, content: readonly Tree[]]>([
+	test.each<[source: string, content: readonly Tree[], ...asides: readonly Tree[]]>([
 		['一<a href="/">二</a>三', ['一', ['Link', link('/'), '二'], '三']],
-		['一<a href="/" title="四">二</a>三', ['一', ['Link', { title: '四', url: '/' }, '二'], '三']],
+		[
+			'一<a href="/" title="四">二</a>三',
+			['一', ['Link', { title: '四', url: '/' }, '二'], '三'],
+			['Paragraph', '四'],
+		],
 		['一<em>二</em>三', ['一', ['Emphasis', '二'], '三']],
 		['一<strong>二</strong>三', ['一', ['Strong', '二'], '三']],
 		['一<del>二</del>三', ['一', ['Delete', '二'], '三']],
@@ -61,8 +65,8 @@ describe('what an element says of its words', () => {
 		['一<a>二</a>三', ['一二三']],
 		// No node of TxtAST says what they say
 		['一<b>二</b><i>三</i><ins>四</ins>', ['一二三四']],
-	])('<p>%s</p>', (source, content) => {
-		expect(treeOfHTML(`<p>${source}</p>`)).toStrictEqual([['Paragraph', ...content]]);
+	])('<p>%s</p>', (source, content, ...asides) => {
+		expect(treeOfHTML(`<p>${source}</p>`)).toStrictEqual([['Paragraph', ...content], ...asides]);
 	});
 
 	test.each<[source: string, content: readonly Tree[]]>([
@@ -131,6 +135,7 @@ describe('what an element says of its words', () => {
 		[
 			'<p><a href="/" title="四">一<p>二</a>三',
 			['Paragraph', ['Link', { title: '四', url: '/' }, '一']],
+			['Paragraph', '四'],
 			['Paragraph', ['Link', { title: '四', url: '/' }, '二'], '三'],
 		],
 		[
@@ -144,8 +149,14 @@ describe('what an element says of its words', () => {
 		expect(treeOfHTML(source)).toStrictEqual(content);
 	});
 
-	test('a paragraph that is cut has it in each part', () => {
+	test('a paragraph with an image that says nothing is not cut', () => {
 		expect(treeOfHTML('<p>一<em>二<img alt="">三</em></p>')).toStrictEqual([
+			['Paragraph', '一', ['Emphasis', '二三']],
+		]);
+	});
+
+	test('a paragraph that is cut has it in each part', () => {
+		expect(treeOfHTML('<p>一<em>二<img src="a">三</em></p>')).toStrictEqual([
 			['Paragraph', '一', ['Emphasis', '二']],
 			['Paragraph', ['Emphasis', '三']],
 		]);

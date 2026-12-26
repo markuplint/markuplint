@@ -14,7 +14,7 @@ $ yarn add -D @markuplint/alpine-parser
 
 ## Usage
 
-Add `parser` and `specs` option to your [configuration](https://markuplint.dev/configuration/#properties/parser).
+Add the `parser` and `specs` options to your [configuration](https://markuplint.dev/configuration/#properties/parser).
 
 ```json
 {

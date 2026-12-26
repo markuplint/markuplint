@@ -14,8 +14,12 @@
  * - **The AST has the nodes that Markdown gives for the same text**, so that a rule and its options (`checkLink` of
  *   `textlint-rule-prh`, an item of a list that needs no full stop) do what they do there. They are read from the
  *   elements (`structure.ts`), and never made up: a link whose address the markup does not tell is no `Link`, and the
- *   text is not one through it. An image, a table and a `hr` get no node, though TxtAST has one for each: they have no
- *   text of their own that is read, and the text in a cell is a paragraph.
+ *   text is not one through it. An image, a table and a `hr` get no node, though TxtAST has one for each: an image has
+ *   no text but its name, which is read as the text around it is, and the text in a cell is a paragraph.
+ * - **A name is read as markuplint computes it** (`accessible-name.ts`), and never worked out here. Where it stands for
+ *   all that a reader sees of an element, it is written in the place of it. Where words are seen as well, the paragraph
+ *   is written twice (`ParagraphWriter.readAs`): a rule that judged the two readings as one text would judge words that
+ *   nobody reads together.
  * - **It only lints.** A fix replaces a range of the text that the rule got. In the source, that range has markup in it,
  *   has the characters written in another way, or is not there at all. So the plugin tells textlint that it supports no
  *   fix (`supportsAutofix` of {@link MarkupProcessor}), and the diagnostics have none. The lower bound of the peer

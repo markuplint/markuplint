@@ -5,7 +5,7 @@ title: 'API'
 
 # API
 
-`markuplint` no longer re-exports the v1 `exec()` helper (`export * from './v1.js'` in v4). Use `MLEngine` (or `lint` where you already do).
+`markuplint` no longer exports the v1 `exec()` helper (`export * from './v1.js'` in v4). Use `MLEngine`, or keep using `lint` if you already do.
 
 ```js
 import { MLEngine } from 'markuplint';
@@ -23,16 +23,21 @@ const result = await engine.exec();
 | `config` object                       | `config`                                             |
 | `defaultConfig`                       | `defaultConfig`                                      |
 | `rules`                               | `rules`                                              |
-| `rulesAutoResolve`                    | Always on; option removed                            |
+| `rulesAutoResolve`                    | Always on (option removed)                           |
 | `fix`                                 | `fix`                                                |
 | `locale`                              | `locale`                                             |
 
-`APIOptions.autoLoad` is removed; rules are always loaded.
+`APIOptions.autoLoad` is removed. Rules are always loaded.
 
-Removed types/helpers: `MLResultInfo_v1`; `getIndent()` from `@markuplint/ml-core`; `Token.getLine` / `Token.getCol` from `@markuplint/types` (use `Token.getPosition`); `getLine` / `getCol` from `@markuplint/parser-utils` (use `getPosition`).
+These types and helpers are also removed:
+
+- `MLResultInfo_v1`
+- `getIndent()` from `@markuplint/ml-core`
+- `Token.getLine` / `Token.getCol` from `@markuplint/types` (use `Token.getPosition`)
+- `getLine` / `getCol` from `@markuplint/parser-utils` (use `getPosition`)
 
 ## `FixSummary`
 
-With `fix: true`, `MLResultInfo.fixSummary` reports pass counts and remaining violations. Top-level `violations` is the first pass. After fix, use `fixSummary.finalPassViolations ?? violations`.
+With `fix: true`, `MLResultInfo.fixSummary` has the number of passes and the remaining violations. The top-level `violations` are those of the first pass. To get the violations that remain after the fix, use `fixSummary.finalPassViolations ?? violations`.
 
-`computeCursorOffset` is exported from `@markuplint/ml-core` to map a cursor through `fixSummary.firstPassEdits`.
+To move a cursor to its position after the fix, pass `fixSummary.firstPassEdits` to `computeCursorOffset` from `@markuplint/ml-core`.

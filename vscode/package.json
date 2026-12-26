@@ -31,7 +31,7 @@
 			"properties": {
 				"markuplint.enable": {
 					"type": "boolean",
-					"description": "Control whether Markuplint is enabled for HTML files or not.",
+					"description": "Enable or disable Markuplint.",
 					"scope": "language-overridable",
 					"default": true
 				},
@@ -42,7 +42,7 @@
 				},
 				"markuplint.targetLanguages": {
 					"type": "array",
-					"description": "Target languages.",
+					"description": "The language identifiers of the files to lint.",
 					"items": {
 						"type": "string"
 					},
@@ -70,7 +70,7 @@
 				},
 				"markuplint.defaultConfig": {
 					"$ref": "https://raw.githubusercontent.com/markuplint/markuplint/main/config.schema.json",
-					"description": "It's the configuration specified if configuration files do not exist.",
+					"description": "The configuration to use when there is no configuration file.",
 					"default": {
 						"extends": [
 							"markuplint:recommended"
@@ -79,7 +79,7 @@
 				},
 				"markuplint.workingDirectories": {
 					"type": "array",
-					"markdownDescription": "Specifies working directories for markuplint config resolution. Useful for **monorepos** where each sub-package has its own `.markuplintrc`. The `markuplint` package (and the parsers installed with it) is also resolved from the working directory.\n\nExamples:\n- `[\"./client\", \"./server\"]` — explicit directories\n- `[{ \"pattern\": \"./packages/*/\" }]` — glob pattern\n- `[{ \"mode\": \"auto\" }]` — auto-detect from `package.json` / `.markuplintrc`",
+					"markdownDescription": "The working directories from which Markuplint looks for configuration files. Set this in a **monorepo** where each package has its own `.markuplintrc`. The `markuplint` package, and the parsers installed with it, are also looked up from the working directory.\n\nExamples:\n- `[\"./client\", \"./server\"]`: explicit directories\n- `[{ \"pattern\": \"./packages/*/\" }]`: a glob pattern\n- `[{ \"mode\": \"auto\" }]`: the closest directory that contains `package.json` or a configuration file such as `.markuplintrc`",
 					"items": {
 						"anyOf": [
 							{
@@ -129,7 +129,7 @@
 											"auto",
 											"location"
 										],
-										"description": "\"auto\" detects from package.json/.markuplintrc; \"location\" uses workspace folder."
+										"description": "\"auto\" uses the closest directory that contains package.json or a configuration file such as .markuplintrc. \"location\" uses the closest directory that contains a configuration file, or the workspace folder if there is none."
 									}
 								},
 								"required": [
@@ -142,12 +142,12 @@
 				},
 				"markuplint.hover.accessibility.enable": {
 					"type": "boolean",
-					"markdownDescription": "Enable the feature that **popup Accessibility Object**",
+					"markdownDescription": "Show the accessibility properties of an element on hover.",
 					"default": true
 				},
 				"markuplint.hover.accessibility.ariaVersion": {
 					"type": "string",
-					"markdownDescription": "Set WAI-ARIA version. If not set, uses markuplint's default version.",
+					"markdownDescription": "The WAI-ARIA version used for the accessibility properties shown on hover. If not set, Markuplint's default version is used.",
 					"enum": [
 						"1.1",
 						"1.2",

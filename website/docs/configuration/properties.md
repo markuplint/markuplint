@@ -19,7 +19,7 @@ Most projects only need a few properties. Here's what to use based on what you w
 ```json class=config
 {
   "extends": [],
-  "plugins": {},
+  "plugins": [],
   "parser": {},
   "parserOptions": {},
   "specs": {},
@@ -52,32 +52,28 @@ Most projects only need a few properties. Here's what to use based on what you w
 
 ## Resolving specified paths
 
-[`extends`](#extends),
-[`plugins`](#plugins),
-[`parser`](#parser),
-[`specs`](#specs),
-and [`excludeFiles`](#excludefiles) can specify paths.
-In `extends`, `plugins`, `parser`, and `specs` , it can specify a npm package instead of a path.
+You can specify paths in [`extends`](#extends), [`plugins`](#plugins), [`parser`](#parser), [`specs`](#specs), and [`excludeFiles`](#excludefiles).
+In `extends`, `plugins`, `parser`, and `specs`, you can also specify an npm package.
 
-A value written as a path, one that starts with a `.` or `..` segment or is an absolute path, is always resolved as a path, and never tried as a package.
-So is a value with the `!` prefix, which excludes what it matches.
-Any other value is first tried as a package.
-If that fails, such as when the package doesn't exist, **it resolves the string as just a path**.
-If it is a relative path, the basis becomes the directory that has the configuration file.
+A value that starts with a `.` or `..` segment, or that is an absolute path, is always resolved as a path and never as a package.
+The same is true of a value with the `!` prefix, which excludes whatever it matches.
+Markuplint first tries to load any other value as a package.
+If that fails, for example because the package doesn't exist, **it resolves the string as a path**.
+Relative paths are resolved from the directory that contains the configuration file.
 
-The same applies to these properties in the value of [`overrides`](#overrides),
-to the `files` of [`pretenders`](#pretenders) and the [`files` of its `scan`](#pretenders/scan),
-and to the `filePath` of an entry of [`pretenders.data`](#pretenders/data).
-The basis is the directory of the configuration file that declares them, even when another configuration `extends` it.
-A configuration given by the API without a file (the `config` and `defaultConfig` options) has no such directory, so the basis becomes the working directory.
+The same applies to these properties inside [`overrides`](#overrides),
+to `files` in [`pretenders`](#pretenders) and [`files` in its `scan`](#pretenders/scan),
+and to `filePath` in each entry of [`pretenders.data`](#pretenders/data).
+These paths are resolved from the directory of the configuration file that declares them, even when another configuration `extends` that file.
+A configuration passed through the API without a file (the `config` and `defaultConfig` options) has no such directory, so its paths are resolved from the working directory.
 
-## Details each property
+## Property details {#details-each-property}
 
 ### `extends`
 
-> **When to use:** Almost always. This is how you apply [presets](/docs/guides/presets) or share configuration across projects.
+Use this property to apply [presets](/docs/guides/presets) or to share configuration across projects. Almost every project needs it.
 
-If you specify other config file [paths](#resolving-specified-paths), it merges the current setting with them.
+When you specify the [paths](#resolving-specified-paths) of other configuration files, Markuplint merges their settings with yours.
 
 ```json class=config
 {
@@ -90,7 +86,7 @@ If you specify other config file [paths](#resolving-specified-paths), it merges 
 }
 ```
 
-The name added the prefix `markuplint:` loads a [**preset**](/docs/guides/presets) provided from Markuplint.
+A name that starts with `markuplint:` loads one of Markuplint's [presets](/docs/guides/presets).
 
 ```json class=config
 {
@@ -98,9 +94,9 @@ The name added the prefix `markuplint:` loads a [**preset**](/docs/guides/preset
 }
 ```
 
-The name added the prefix `plugin:` loads the config provided from any plugins.
-The before the solidus is a namespace determined by the plugin.
-The after the solidus is the unique config name on the plugin.
+A name that starts with `plugin:` loads a configuration from a plugin.
+The part before the slash is the namespace that the plugin defines.
+The part after the slash is the name of the configuration in that plugin.
 
 ```json class=config
 {
@@ -119,11 +115,10 @@ interface Config {
 
 ### `plugins`
 
-> **When to use:** When using [custom rules](/docs/guides/custom-rule) or third-party plugins.
+Use this property to load [custom rules](/docs/guides/custom-rule) or third-party plugins.
 
-You can load any plugins.
 Specify a package name or a [path](#resolving-specified-paths).
-Can specify `settings` if the plugin has it.
+If the plugin has settings, specify them in `settings`.
 
 ```json class=config
 {
@@ -163,10 +158,10 @@ interface Config {
 
 ### `parser`
 
-> **When to use:** When linting files that are not plain HTML (JSX, Vue, Svelte, Pug, etc.). See [Beyond HTML](/docs/guides/beyond-html).
+Use this property to lint files other than plain HTML, such as JSX, Vue, Svelte, and Pug. See [Beyond HTML](/docs/guides/beyond-html).
 
-Specify a regex to the key, and the [**parser**](/docs/guides/beyond-html#supported-syntaxes) file [path](#resolving-specified-paths) or a package name to the value.
-The regex should be specify it matches the target file (ex., the extension part). A key in the form `/regex/flags` takes the flags `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`.
+Each key is a regular expression that matches the target files, for example by extension. Each value is the [path](#resolving-specified-paths) or package name of a [parser](/docs/guides/beyond-html#supported-syntaxes).
+A key in the form `/regex/flags` takes the flags `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`.
 
 ```json class=config
 {
@@ -193,7 +188,7 @@ interface Config {
 
 ### `parserOptions`
 
-> **When to use:** Rarely. Only needed to configure parser-specific options like `authoredElementsOnly` for Svelte.
+This property sets options for the parsers. You rarely need it.
 
 ```json class=config
 {
@@ -206,7 +201,7 @@ interface Config {
 
 #### `ignoreFrontMatter`
 
-When set `true` the parser ignores the [Front Matter](https://jekyllrb.com/docs/front-matter/) format part of the source code. Default is `false`: a front matter in HTML is a text then, so rules report what must not come after text, such as the doctype and `<head>`.
+When set to `true`, the parser ignores [front matter](https://jekyllrb.com/docs/front-matter/) in the source code. The default is `false`. In HTML, front matter is then treated as text, so rules report anything that must not come after text, such as the doctype and `<head>`.
 
 ```html
 ---
@@ -220,13 +215,23 @@ prop: value
 
 #### `authoredElementName`
 
-If you use **React**, **Vue**, or more, Markuplint's parser detects a component as a native HTML element if you name it with only lower-case characters.
-In most cases, components should start naming upper case, but each syntax parser plugin may has a specific pattern (Ex. Vue: [Built-in Special Elements](https://vuejs.org/api/built-in-special-elements.html)).
-If you need different naming patterns, You can specify the `authoredElementName` option to resolve. Default is `undefined`.
+In React, Vue, and similar frameworks, a component whose name is all lowercase is treated as a native HTML element.
+Component names normally start with an uppercase letter, but each parser can have its own patterns (for example, Vue's [Built-in Special Elements](https://vuejs.org/api/built-in-special-elements.html)).
+If you need a different naming pattern, specify it in `authoredElementName`. The default is `undefined`.
 
-The patterns you specify **replace** the parser's own patterns, not add to them: with `["custom"]`, a tag that the parser took for a component by its own pattern (such as `<FooBar>` in Vue) is not one unless a pattern of yours matches it too. A string is a name and matches the whole tag name (`"custom"` is `<custom>`, not `<my-custom>`); a string in the form of a regular expression literal (`"/^My/"`; the flags are `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`, read the same way wherever a setting takes this form) is that regular expression, and a `RegExp` or a function can be given in a JavaScript config file. A string used to be read as a regular expression that matches any part of the tag name: if you wrote `"^My"` for that, write `"/^My/"` now.
+Your patterns **replace** the parser's own patterns instead of adding to them. With `["custom"]`, a tag that the parser treated as a component by its own pattern (such as `<FooBar>` in Vue) is no longer one unless your patterns match it too.
 
-In JSX and MDX a name is a component unless it starts with a lowercase ASCII letter or has a `-`, as the JSX compilers decide, and a `.` makes it a member expression: `<$Ui>`, `<_Ui>`, `<Éa>` and `<Tabs.Root>` are components. A name with a `-` is the name of an intrinsic element: `<Foo-bar>` is an HTML element and `<my-widget.v2>` is a custom element, where an earlier version took both for components. To keep the earlier answer, give the earlier rule to `authoredElementName`, which replaces the one of the parser: `["/^[A-Z]|\\./"]` takes a name that starts with a capital letter or has a `.` for a component.
+You can specify a pattern in these forms:
+
+- A string is a name and matches the whole tag name. `"custom"` matches `<custom>`, but not `<my-custom>`.
+- A string in the form of a regular expression literal, such as `"/^My/"`, is that regular expression. The flags are `d`, `g`, `i`, `m`, `s`, `u`, `v`, and `y`, as in every setting that accepts this form.
+- In a JavaScript configuration file, you can also use a `RegExp` or a function.
+
+Earlier versions treated a string as a regular expression that matches any part of the tag name. If you wrote `"^My"` for that, change it to `"/^My/"`.
+
+In JSX and MDX, as in the JSX compilers, a name is a component unless it starts with a lowercase ASCII letter or contains a `-`. A name with a `.` is a member expression. `<$Ui>`, `<_Ui>`, `<Éa>`, and `<Tabs.Root>` are therefore components.
+
+A name with a `-` is the name of an intrinsic element: `<Foo-bar>` is an HTML element, and `<my-widget.v2>` is a custom element. Earlier versions treated both as components. To keep that behavior, specify the old pattern in `authoredElementName`, which replaces the parser's pattern. `["/^[A-Z]|\\./"]` treats a name that starts with a capital letter or contains a `.` as a component.
 
 ```json class=config
 {
@@ -238,8 +243,8 @@ In JSX and MDX a name is a component unless it starts with a lowercase ASCII let
 
 ```html
 <template>
-  <custom><!-- It detects as a native HTML element if not specified. --></custom>
-  <mine><!-- It detects as a native HTML element if not specified. --></mine>
+  <custom><!-- Treated as a native HTML element if not specified. --></custom>
+  <mine><!-- Treated as a native HTML element if not specified. --></mine>
 </template>
 ```
 
@@ -256,10 +261,10 @@ interface Config {
 
 ### `specs`
 
-> **When to use:** When using a framework that has its own attributes (React, Vue, Svelte, etc.). Usually paired with `parser`.
+Use this property with a framework that has its own attributes, such as React, Vue, and Svelte. You usually set it together with `parser`.
 
-Specify a regex to the key, and the [**spec**](/docs/guides/beyond-html#supported-syntaxes) file [path](#resolving-specified-paths) or a package name to the value.
-The regex should be specify it matches the target file (ex., the extension part). A key in the form `/regex/flags` takes the flags `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`.
+Each key is a regular expression that matches the target files, for example by extension. Each value is the [path](#resolving-specified-paths) or package name of a [spec](/docs/guides/beyond-html#supported-syntaxes).
+A key in the form `/regex/flags` takes the flags `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`.
 
 ```json class=config
 {
@@ -283,7 +288,7 @@ interface Config {
 <details>
 <summary>Deprecated syntax until <code>v1.x</code></summary>
 
-You can specify it as Array or string, but it's **deprecated**.
+You can also specify an array or a string, but this syntax is **deprecated**.
 
 ```json class=config
 {
@@ -303,9 +308,9 @@ You can specify it as Array or string, but it's **deprecated**.
 
 ### `excludeFiles`
 
-> **When to use:** When you want to skip linting specific files or directories (e.g., generated files, third-party code).
+Use this property to skip specific files or directories, such as generated files and third-party code.
 
-If necessary, files can be excluded. The value requires a **relative or absolute path** from the configuration file. Paths can also be in the glob format. You can use the `!` symbol to denote negation. Entries specified later will take precedence. The pattern operates in accordance with the [specification of `.gitignore`](https://git-scm.com/docs/gitignore). (Resolved using [node-ignore](https://github.com/kaelzhang/node-ignore)).
+Specify **relative or absolute paths**. A relative path is resolved from the configuration file. You can also use glob patterns, and negate an entry with `!`. Later entries take precedence. The patterns follow the [specification of `.gitignore`](https://git-scm.com/docs/gitignore) and are resolved with [node-ignore](https://github.com/kaelzhang/node-ignore).
 
 ```json class=config
 {
@@ -323,13 +328,11 @@ interface Config {
 
 ### `severity`
 
-> **When to use:** When you want to change the default severity of parse errors or other diagnostic categories.
-
-Controls default severity levels for specific categories of diagnostics.
+Use this property to change the default severity of parse errors and other categories of diagnostics.
 
 #### `parseError`
 
-Controls the severity of parse errors. Set to `"off"` or `false` to suppress parse error reporting. Non-fatal errors are off until you set this, and include the errors that a framework parser reports for markup its compiler does not accept (for example, a `<style>` in a Vue template); the codes are listed in [`parse-error`](/docs/migration/v4-to-v5/rules/parse-error).
+The severity of parse errors. Set it to `"off"` or `false` to suppress them. Non-fatal errors are off until you set this option. They include the errors that a framework parser reports for markup its compiler does not accept, such as a `<style>` in a Vue template. The codes are listed in [`parse-error`](/docs/migration/v4-to-v5/rules/parse-error).
 
 ```json class=config
 {
@@ -341,7 +344,7 @@ Controls the severity of parse errors. Set to `"off"` or `false` to suppress par
 
 #### `deprecation`
 
-Controls the severity of deprecated-rule-name notices (a rule name from before the v5 rule-system redesign that still resolves but will be removed in v6). Defaults to `"warning"`. Set to `"off"` or `false` to suppress these notices.
+The severity of notices about deprecated rule names. These are names from before the v5 redesign of the rule system that still work but will be removed in v6. The default is `"warning"`. Set it to `"off"` or `false` to suppress the notices.
 
 ```json class=config
 {
@@ -364,21 +367,21 @@ interface Config {
 
 ### `rules`
 
-> **When to use:** When you want to enable, disable, or customize individual [rules](/docs/guides/applying-rules) beyond what presets provide.
+Use this property to enable, disable, or customize individual [rules](/docs/guides/applying-rules).
 
-Configure to enable or specify details to [rules](/docs/guides/applying-rules). The value for each rule is either string, number, and array.
+The value of a rule is a string, a number, or an array.
 
-The rule becomes **disabled** if specified as `false`. It applies as the **default value** each rule has if specified as `true`.
+Specify `false` to **disable** a rule, or `true` to apply it with its **default value**.
 
 ```json class=config
 {
   "rules": {
-    "rule-name": "value" // Specify the rule name and value to here
+    "rule-name": "value" // Specify the rule name and value here
   }
 }
 ```
 
-Otherwise, you can specify details by **Object**:
+You can also specify details with an **object**:
 
 ```json class=config
 {
@@ -396,29 +399,29 @@ Otherwise, you can specify details by **Object**:
 
 #### `value`
 
-It's optional. It evaluates as the **default value** each rule has if omit it. So a setting of only the `severity` or the `options` turns the rule on, also over a `false` that it is merged with (from `extends`, for example). To turn a rule off, write `"rule-name": false`.
+Optional. If you omit it, the rule uses its **default value**. A setting with only `severity` or `options` therefore turns the rule on, even when it is merged with a `false` (from `extends`, for example). To turn a rule off, write `"rule-name": false`.
 
 #### `severity`
 
-It accepts `"error"` or `"warning"`. It's optional. It applies as the **default severity** each rule has if omit it.
+Specify `"error"`, `"warning"` or `"info"`. Optional. If you omit it, the rule uses its **default severity**.
 
 #### `options`
 
-It accepts **Object** the rule defines. It's optional. There are cases in which some of its fields have a default value.
+Specify the **object** that the rule defines. Optional. Some of its fields may have default values.
 
 <details>
 <summary>Deprecated <code>option</code> field</summary>
 
-`option` field was replaced with `options` since `v3.0.0`. It can apply it through `option` for compatibility but using **deprecated**. Use `options` instead.
+The `option` field was replaced with `options` in `v3.0.0`. `option` still works for compatibility, but it is **deprecated**. Use `options` instead.
 
 </details>
 
 #### About the rule name
 
-There are cases in which a rule name includes a solidus.
-In that case, it indicates the rule is from a plugin.
-The before the solidus is a namespace determined by the plugin.
-The after the solidus is the unique rule name on the plugin.
+If a rule name contains a slash, the rule comes from a plugin or is a [named rule](#named-rules-from-presets). For a rule from a plugin:
+
+- The part before the slash is the namespace that the plugin defines.
+- The part after the slash is the name of the rule in that plugin.
 
 ```json class=config
 {
@@ -433,7 +436,7 @@ The after the solidus is the unique rule name on the plugin.
 
 #### Named rules from presets {#named-rules-from-presets}
 
-Presets define named rules using the `namespace/rule-name` format. These named rules appear in violation reports and can be customized individually through the `rules` property.
+Presets define named rules in the `namespace/rule-name` format. These names appear in violation reports, and you can customize each rule in the `rules` property.
 
 ```json class=config
 {
@@ -471,7 +474,7 @@ Setting a base rule name to `false` disables it inside every named rule group th
 }
 ```
 
-Adding `"no-duplicate-id": false` to your config is equivalent to reaching into the group and disabling that specific base rule:
+Adding `"no-duplicate-id": false` to your config has the same effect as this:
 
 ```json class=config
 {
@@ -486,13 +489,13 @@ Adding `"no-duplicate-id": false` to your config is equivalent to reaching into 
 }
 ```
 
-The `no-invalid-attr-value` rule in the same group remains active. This applies across all groups — if both `a11y/id-duplication` and `html-standard/id-duplication` wrap the `no-duplicate-id` base rule, both are disabled. This is provided for backward compatibility.
+The `no-invalid-attr-value` rule in the same group stays active. This applies to all groups: if both `a11y/id-duplication` and `html-standard/id-duplication` wrap the `no-duplicate-id` base rule, both are disabled. This behavior exists for backward compatibility.
 
 See [Named rules in presets](/docs/guides/presets#named-rules) for the full list.
 
 #### Named rule groups {#named-rule-groups}
 
-You can define your own named rule groups by using a key that contains `/` and a value with a `rules` field. This wraps one or more base rules under a namespace, allowing per-check control and metadata.
+To define your own named rule group, use a key that contains `/` and a value with a `rules` field. The group puts one or more base rules under a namespace, so you can control each check separately and add metadata to it.
 
 ```json class=config
 {
@@ -511,28 +514,28 @@ You can define your own named rule groups by using a key that contains `/` and a
 
 ##### `specConformance` {#spec-conformance}
 
-It accepts `'normative'` or `'non-normative'`. It's optional. This metadata indicates whether the check relates to a normative or non-normative requirement of the HTML specification, and is included in violation reports but does not affect severity.
+Specify `'normative'` or `'non-normative'`. Optional. This metadata says whether the check relates to a normative or non-normative requirement of the HTML specification. It is included in violation reports and does not affect severity.
 
 - `'normative'`: The check corresponds to a MUST or REQUIRED requirement.
 - `'non-normative'`: The check corresponds to a SHOULD or RECOMMENDED requirement.
 
-Markuplint's built-in presets set this value automatically for rules derived from the HTML specification. Users may also set it in their own configuration — for example, when Markuplint has not yet caught up with an HTML specification update, or when upgrading Markuplint is not feasible.
+Markuplint's built-in presets set this value for rules derived from the HTML specification. You can also set it in your own configuration, for example when Markuplint has not yet caught up with an update of the HTML specification, or when you can't upgrade Markuplint.
 
 :::warning
-This field is intended exclusively for checks derived from the HTML specification. Do not use it for custom rules or house rules. Misuse can confuse users who see the conformance level in violation reports, as they may mistakenly believe the issue is required by the HTML specification.
+Use this field only for checks derived from the HTML specification, not for custom rules or your project's own rules. Otherwise, users who see the conformance level in a violation report may believe that the HTML specification requires it.
 :::
 
 ##### `severity`
 
-It accepts `'error'`, `'warning'`, or `'info'`. It's optional. When specified, this overrides the default severity for all rules in the group.
+Specify `'error'`, `'warning'`, or `'info'`. Optional. It overrides the default severity of all rules in the group.
 
 ##### `rules`
 
-It accepts base rule entries (the same individual rule settings as the [`rules`](#rules) property), but does not accept nested named rule groups. It's required. Contains one or more base rules to wrap.
+Required. Specify one or more base rules in the same format as the entries of the [`rules`](#rules) property. You can't nest named rule groups here.
 
 ##### Multi-entry naming
 
-When a named rule group contains a single entry, the group key is used directly as the rule name. When it contains two or more entries, each entry gets a derived name in the format `groupKey/baseRuleName`, and the group key becomes the group name.
+When a named rule group contains a single entry, the group key is the rule name. When it contains two or more entries, each entry is named `groupKey/baseRuleName`, and the group key becomes the group name.
 
 ```json class=config
 {
@@ -553,7 +556,7 @@ When a named rule group contains a single entry, the group key is used directly 
 }
 ```
 
-You can disable the entire multi-entry group at once using the group name:
+To disable all entries of a group at once, use the group name:
 
 ```json class=config
 {
@@ -563,15 +566,15 @@ You can disable the entire multi-entry group at once using the group name:
 }
 ```
 
-#### Accumulation behavior {#accumulation}
+#### When several groups wrap the same rule {#accumulation}
 
-When multiple named rule groups wrap the same base rule (e.g., `a11y/id-duplication` and `html-standard/id-duplication`), they run independently and both report violations. Each named rule can be independently controlled:
+When several named rule groups wrap the same base rule (e.g., `a11y/id-duplication` and `html-standard/id-duplication`), they run independently and both report violations. You can control each named rule separately:
 
 ```json class=config
 {
   "extends": ["markuplint:a11y", "markuplint:html-standard"],
   "rules": {
-    // Disable only the a11y perspective; html-standard perspective remains active
+    // Disable only the a11y rule; the html-standard rule stays active
     "a11y/id-duplication": false
   }
 }
@@ -592,7 +595,7 @@ type Rule<T, O> =
   | {
       severity?: 'error' | 'warning' | 'info';
       value?: T;
-      option?: O;
+      options?: O;
       reason?: string;
       reasonOnly?: boolean;
     };
@@ -608,21 +611,21 @@ type NamedRuleGroup = {
 
 ### `nodeRules`
 
-> **When to use:** When you want different rules for specific elements (e.g., stricter rules for `<main>`, relaxed rules for legacy components).
+Use this property to apply different rules to specific elements, such as stricter rules for `<main>` or relaxed rules for legacy components.
 
-If you want only any specific element to [apply some rule](/docs/guides/applying-rules#applying-rules-to-specific-elements), you can specify by this property.
-Be careful to the value is an array.
+For an introduction, see [Applying rules to specific elements](/docs/guides/applying-rules#applying-rules-to-specific-elements).
+Note that the value is an array.
 
-It requires either [`selector`](#selector) or [`regexSelector`](#regexselector).　And it also requires `rules` field. It accepts individual rule settings (the same as entries in the [`rules`](#rules) property), but does not accept [Named Rule Group](#named-rule-groups) definitions (you cannot define new groups here).
+Each entry requires a `rules` field and either [`selector`](#selector) or [`regexSelector`](#regexselector). In `rules`, specify individual rule settings in the same format as the entries of the [`rules`](#rules) property. You can't define a [named rule group](#named-rule-groups) here.
 
-However, you can reference named rules by their base rule name or use namespace wildcards to control virtual rules created by presets:
+However, you can control the named rules that presets create, either by base rule name or with a namespace wildcard:
 
-- **Base rule name**: `"no-unknown-role": false` disables the virtual rule `a11y/wai-aria/non-existent-role` (and any other virtual rule wrapping `no-unknown-role`)
-- **Namespace wildcard**: `"a11y/*": false` disables all virtual rules in the `a11y/` namespace
-- **Option override**: `"no-unknown-role": { "options": { ... } }` propagates options to virtual rules wrapping `no-unknown-role`
+- Base rule name: `"no-unknown-role": false` disables the named rule `a11y/wai-aria/non-existent-role` and any other named rule that wraps `no-unknown-role`.
+- Namespace wildcard: `"a11y/*": false` disables all named rules in the `a11y/` namespace.
+- Options: `"no-unknown-role": { "options": { ... } }` applies the options to the named rules that wrap `no-unknown-role`.
 
 :::note
-Namespace wildcards only accept `false`. To set options, use a specific rule name (base or virtual).
+Namespace wildcards accept only `false`. To set options, use the name of a base rule or a named rule.
 :::
 
 ```json class=config
@@ -640,30 +643,30 @@ Namespace wildcards only accept `false`. To set options, use a specific rule nam
 
 #### `name`
 
-It accepts a `string` that contains a `/` (e.g., `a11y/html-lang`). It's optional. When specified, this creates a **named rule** that can be individually configured via the [`rules`](#rules) property. This is primarily used by presets.
+Specify a `string` that contains a `/` (e.g., `a11y/html-lang`). Optional. It creates a **named rule** that you can configure individually in the [`rules`](#rules) property. This field is mainly for presets.
 
-When the `rules` field contains a single entry, this name is used directly as the rule name. When it contains two or more entries, each entry gets a derived name in the format `name/baseRuleName`, and this name becomes the group name. The group can be disabled at once via `rules["groupName"]: false`.
+When the `rules` field contains a single entry, this name is the rule name. When it contains two or more entries, each entry is named `name/baseRuleName`, and this name becomes the group name. You can disable the whole group with `rules["groupName"]: false`.
 
 #### `specConformance`
 
-Same as [`specConformance`](#spec-conformance) in Named Rule Groups.
+Same as [`specConformance`](#spec-conformance) in named rule groups.
 
 #### `rules` {#to-some-rules}
 
-It accepts individual rule settings (the same as entries in the [`rules`](#rules) property), but does not accept [Named Rule Group](#named-rule-groups) definitions. It's required. Base rule names and namespace wildcards are supported — see [nodeRules](#noderules) for details.
+Required. Specify individual rule settings in the same format as the entries of the [`rules`](#rules) property. You can't define a [named rule group](#named-rule-groups) here, but you can use base rule names and namespace wildcards. See [`nodeRules`](#noderules) for details.
 
 #### `selector`
 
-It accepts [**Selector**](/docs/guides/selectors) to matche the target. It's required if no use [`regexSelector`](#regexselector).
+Specify a [**selector**](/docs/guides/selectors) that matches the target. Required unless you use [`regexSelector`](#regexselector).
 
 #### `regexSelector`
 
-It accepts a **regular expression** to matche the target. It's required if no use [`selector`](#selector).
+Specify **regular expressions** that match the target. Required unless you use [`selector`](#selector).
 
-The field has `nodeName`, `attrName`, and `attrValue` fields that accept regular expression optionally.
-So each of these enables to omit. It is AND condition if combine.
+The fields `nodeName`, `attrName`, and `attrValue` each take a regular expression. All of them are optional.
+If you specify more than one, the target must match all of them.
 
-The regular expression format must be nested by solidus. Otherwise, it is applied as just a string. The flags are `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y` (`/^data-/i`); where the match ignores case (the name of an attribute in HTML, for one), `i` is added to the flags that you write.
+Enclose a regular expression in slashes. Otherwise, the value is treated as a plain string. You can add the flags `d`, `g`, `i`, `m`, `s`, `u`, `v`, and `y` (`/^data-/i`). Where matching ignores case, as for attribute names in HTML, `i` is added to your flags.
 
 ```json class=config
 {
@@ -684,7 +687,7 @@ The regular expression format must be nested by solidus. Otherwise, it is applie
 
 :::tip
 
-It has a **powerful feature** that captures a string through regular expressions and expands it for the value of the [`rules`](#rules) property. It expands the capturing incremental number prepended `$` mark as a variable. It should specify the value in the [Mustache](https://mustache.github.io/) format.
+You can capture a string with a regular expression and use it in the value of the [`rules`](#rules) property. Write the value in the [Mustache](https://mustache.github.io/) format. The variable name is `$` followed by the number of the capture.
 
 ```json class=config
 {
@@ -705,8 +708,8 @@ It has a **powerful feature** that captures a string through regular expressions
 }
 ```
 
-Of course, you can use the **named capture group**.
-It expands the name as a variable.
+You can also use a **named capture group**.
+Its name becomes the variable name.
 
 ```json class=config
 {
@@ -726,8 +729,8 @@ It expands the name as a variable.
 :::
 
 :::caution
-Recommend using **named capture**.
-The numbered capture may conflict and be overwritten.
+We recommend **named capture groups**.
+Numbered captures can conflict and be overwritten.
 
 ```json class=config
 {
@@ -756,14 +759,14 @@ The numbered capture may conflict and be overwritten.
 
 :::
 
-You can select the element in complex conditions if you use the `combination` field.
+Use the `combination` field to select elements by more complex conditions.
 
 ```json class=config
 {
   "nodeRules": [
     {
       "regexSelector": {
-        "attrName": "img",
+        "nodeName": "img",
         "combination": {
           "combinator": ":has(~)",
           "nodeName": "source"
@@ -774,9 +777,9 @@ You can select the element in complex conditions if you use the `combination` fi
 }
 ```
 
-The above is the same as CSS selector `img:has(~ source)`.
+This is the same as the CSS selector `img:has(~ source)`.
 
-`combinator` field supports below:
+The `combinator` field accepts these values:
 
 - `" "`: Descendant combinator
 - `">"`: Child combinator
@@ -785,7 +788,7 @@ The above is the same as CSS selector `img:has(~ source)`.
 - `"~"`: Subsequent-sibling combinator
 - `":has(~)"`: Preceding-sibling combinator
 
-You can define nodes unlimitedly deeply.
+You can nest `combination` to any depth.
 
 ```json class=config
 {
@@ -815,7 +818,7 @@ You can define nodes unlimitedly deeply.
 }
 ```
 
-The above is the same as CSS selector `el1 el2 > el3 + el4 ~ el5`.
+This is the same as the CSS selector `el1 el2 > el3 + el4 ~ el5`.
 
 #### Interface {#noderules/interface}
 
@@ -853,21 +856,20 @@ type RegexSelector = {
 
 ### `childNodeRules`
 
-> **When to use:** When you want rules to apply to all children (or descendants) of a matched element — e.g., disabling rules inside a legacy section.
+Use this property to apply rules to the children or descendants of a matched element, for example to disable rules inside a legacy section.
 
-If you want any specific element's descendants to apply some rule, you can specify by this property.
-If specifies true to the [`inheritance`](#inheritance) field, **affects all descendant nodes** of the target element,
-if not, **affects only child nodes**. The nodes include texts and comments. Be careful to the value is an array.
+If [`inheritance`](#inheritance) is `true`, the rules apply to **all descendant nodes** of the target element.
+Otherwise, they apply **only to its child nodes**. The nodes include text and comments. Note that the value is an array.
 
 :::note
 
-This property accepts fields of the same as [`nodeRules`](#noderules) property except for having [`inheritance`](#inheritance) field.
+This property accepts the same fields as [`nodeRules`](#noderules), plus [`inheritance`](#inheritance).
 
 :::
 
 #### `inheritance`
 
-It accepts boolean. It's optional and the default value is `false`.
+Specify a boolean. Optional. The default is `false`.
 
 #### Interface {#childnoderules/interface}
 
@@ -898,25 +900,25 @@ interface Config {
 
 ### `pretenders`
 
-> **When to use:** When using frameworks with custom components (React, Vue, Svelte) and you want Markuplint to validate them as native HTML elements.
+Use this property when your framework has custom components (React, Vue, Svelte) and you want Markuplint to validate them as native HTML elements.
 
-The [**Pretenders**](/docs/guides/beyond-html#pretenders) feature is what a custom component pretends as a native HTML element. It helps that some rules evaluate it as an element that is the result rendered.
+The [**pretenders**](/docs/guides/beyond-html#pretenders) feature makes a custom component pretend to be a native HTML element, so that some rules can evaluate it as the element it renders.
 
-The value can be either an **array** of pretender definitions or an **object** with `data`, `scan`, and other fields.
+The value is either an **array** of pretender definitions or an **object** with `data`, `scan`, and other fields.
 
 #### `selector`
 
-It accepts [**Selector**](/docs/guides/selectors) to matche the target component. It's required.
+Specify a [**selector**](/docs/guides/selectors) that matches the target component. Required.
 
-:::caution Standard HTML elements are excluded
-A pretender entry whose selector resolves to a standard HTML, SVG, or MathML element is silently ignored. Pretenders apply only to custom components — web components, JSX/Vue/Svelte authored components, or unknown HTML-parsed names with no spec entry. Targeting `<button>`, `<h1>`, etc. is a no-op (see [migration notes](/docs/migration/v4-to-v5/config#pretenders-no-longer-apply-to-standard-html-tags)).
+:::caution[Standard HTML elements are excluded]
+Markuplint ignores a pretender whose selector matches a standard HTML, SVG, or MathML element, such as `<button>` or `<h1>`, and does not warn you about it. Pretenders apply only to custom components: web components, components in JSX, Vue, or Svelte, and element names in HTML that no specification defines. See the [migration notes](/docs/migration/v4-to-v5/config#pretenders-no-longer-apply-to-standard-html-tags).
 
-In a Vue document, what counts as standard is Vue's own list of native tags: a tag that the list does not hold (`<marquee>`, `<search>`) is resolved by Vue to a component when one is imported or registered, so a pretender applies to it.
+In a Vue file, Vue's own list of native tags determines which elements are standard. Vue resolves a tag that is not on the list, such as `<marquee>` or `<search>`, to a component when one is imported or registered, so a pretender applies to it.
 :::
 
 #### `as`
 
-It accepts an **element name** or an **element with properties**. It's required.
+Specify an **element name** or an **element with properties**. Required.
 
 ```json class=config title="Element name"
 {
@@ -951,23 +953,21 @@ It accepts an **element name** or an **element with properties**. It's required.
 
 #### `as.element`
 
-It accepts an **element name**. It's required.
+Specify an **element name**. Required.
 
 #### `as.namespace`
 
-It accepts `"html"`, `"svg"`, or `"math"`. It's optional.
+Specify `"html"`, `"svg"`, or `"math"`. Optional.
 
-If omitted, the element gets the namespace that an element of the same name gets when it is written where the component is used: `svg` and `math` enter their namespaces, and the others take the namespace of their parent (HTML inside `foreignObject`). The children given to the component take the namespace of the element that the component renders them in.
+If you omit it, the element is in the same namespace as an element of that name written where the component is used. `svg` and `math` enter their own namespaces, and other elements take the namespace of their parent (HTML inside `foreignObject`). Children passed to the component take the namespace of the element that the component renders them in.
 
-An element in the [`slots`](#pretenders/as-slots) array is taken to be directly inside the outermost element. Specify the namespace of one that is not, such as an element inside `foreignObject` in an `svg`.
+Elements in the [`slots`](#pretenders/as-slots) array are assumed to be directly inside the outermost element. If one is not, such as an element inside `foreignObject` in an `svg`, specify its namespace.
 
 #### `as.inheritAttrs`
 
-It accepts boolean.
-Whether the rendered element should expose the attributes defined on the component.
-It's optional. The default value is `false` if omit it.
-
-A pretended element is judged by the rules that read its attributes (`meter-value-bounds`, `label-for-references-labelable` and the like) only when this is `true`: without it, markuplint does not know that the attributes written where the component is used reach the element. This holds whether `element` or [`as.elementFromAttr`](#pretenders/as-element-from-attr) names the element.
+Specify a boolean that says whether the rendered element has the attributes written on the component.
+Optional. The default is `false`.
+Rules that use the attributes of an element, such as `meter-value-bounds` and `label-for-references-labelable`, check the pretended element only when this is `true`. Otherwise, Markuplint can't tell whether the attributes written on the component reach the element. This is the case whether `element` or [`as.elementFromAttr`](#pretenders/as-element-from-attr) specifies the element.
 
 ```jsx
 const MyComponent = props => {
@@ -991,14 +991,14 @@ const MyComponent = props => {
 
 ```jsx
 <div>
-  {/* Evaluate as rendered div element has aria-live="polite"  */}
+  {/* Evaluated as a rendered div element that has aria-live="polite" */}
   <MyComponent aria-live="polite">Lorem Ipsam</MyComponent>
 </div>
 ```
 
 #### `as.omitInheritedAttrs`
 
-It accepts an array of attribute names. They are the props that the component takes for itself and does not pass on, so `as.inheritAttrs` does not give them to the element. It's optional, and it does nothing without `as.inheritAttrs`.
+Specify an array of attribute names. These are props that the component uses itself and doesn't pass on, so `as.inheritAttrs` doesn't apply them to the element. Optional. It has no effect without `as.inheritAttrs`.
 
 ```jsx
 const Text = ({ align, ...rest }) => {
@@ -1023,20 +1023,22 @@ const Text = ({ align, ...rest }) => {
 
 ```jsx
 {
-  /* Evaluate as <p title="Lorem Ipsam">. `align` is a prop of Text, not an attribute of p. */
+  /* Evaluated as <p title="Lorem Ipsam">. `align` is a prop of Text, not an attribute of p. */
 }
 <Text align="center" title="Lorem Ipsam">
   Lorem Ipsam
 </Text>;
 ```
 
-A name is compared without regard to case. Only the JSX scanner writes it (the template scanners of Vue, Svelte and Astro do not), for the props that a component destructures beside the rest of its props (`({ align, ...rest }) => <p {...rest} />`).
+Names are compared case-insensitively. The JSX scanner sets this field for the props that a component destructures alongside the rest of its props (`({ align, ...rest }) => <p {...rest} />`). The template scanners for Vue, Svelte, and Astro don't set it.
 
 #### `as.elementFromAttr` {#pretenders/as-element-from-attr}
 
-It accepts an attribute name. It's optional.
+Specify an attribute name. Optional.
 
-The element is the value of that attribute written where the component is used, and `as.element` is the element that the component renders when the attribute is not written. The attribute is a prop that the component takes for itself, so `as.inheritAttrs` does not give it to the element. A value that is known only when it is rendered (`as={tag}`), and an empty one, name no element: the component is then evaluated as one that no pretender describes. A component name (`as="Link"`) is a component.
+The value of that attribute, written where the component is used, is the name of the element. If the attribute isn't written, the element is `as.element`. The attribute is a prop that the component uses itself, so `as.inheritAttrs` doesn't apply it to the element.
+
+If the value is empty or known only at render time (`as={tag}`), it doesn't name an element, and the component is evaluated as if it had no pretender. A component name (`as="Link"`) is treated as a component.
 
 ```jsx
 const Text = ({ as: Tag = 'p', ...rest }) => {
@@ -1060,13 +1062,13 @@ const Text = ({ as: Tag = 'p', ...rest }) => {
 ```
 
 ```jsx
-<Text>{/* Evaluate as <p> */}</Text>
-<Text as="h2">{/* Evaluate as <h2> */}</Text>
+<Text>{/* Evaluated as <p> */}</Text>
+<Text as="h2">{/* Evaluated as <h2> */}</Text>
 ```
 
 #### `as.attrs`
 
-It accepts an array. Evaluate as rendered element has attributes specified. It's optional.
+Specify an array. The rendered element is evaluated as having these attributes. Optional.
 
 ```jsx
 const MyPicture = () => {
@@ -1098,28 +1100,28 @@ const MyPicture = () => {
 
 ```jsx
 <div>
-  {/* Evaluate as rendered img element has the src attribute and alt="Lorem ipsam"  */}
-  <MyComponent />
+  {/* Evaluated as a rendered img element that has the src attribute and alt="Lorem ipsam" */}
+  <MyPicture />
 </div>
 ```
 
 #### `as.attrs[].name`
 
-It accepts an attribute name. It's required.
+Specify an attribute name. Required.
 
 #### `as.attrs[].value`
 
-It accepts an attribute value. It's optional. If it is omitted, the attribute is a boolean attribute.
+Specify an attribute value. Optional. If you omit it, the attribute is a boolean attribute.
 
-- **string**: A static value.
-- **`{ "fromAttr": "name" }`**: The value of the attribute that the component has. If that attribute is a literal (`<MyButton kind={false} />`), it is rendered under the name of the attribute that the element has, as the component forwards it. If that attribute is any other expression (`<MyButton kind={kind} />`), the value is dynamic too. If the component does not have the attribute, the element has the attribute with an empty value.
-- **`{ "fromAttr": "name", "omitIfMissing": true }`**: The same, except that the element does not have the attribute if the component does not have it. It is what a component that passes an optional prop on renders (`<button type={kind}>` has no `type` when `kind` is `undefined`).
-- **`{ "expression": "code" }`**: The code that the attribute is written as in the component, such as `{ "expression": "true" }` for `aria-busy={true}` and `{ "expression": "selected ? 0 : -1" }` for `tabIndex={selected ? 0 : -1}`. A literal in it (`true`, `false`, `null`, `undefined`, a string, a number) is rendered as the framework renders it, as it is for an element written directly: `aria-busy={true}` is `aria-busy="true"`, `disabled={false}` is no attribute, and `{ "expression": "\"true\"" }` is the same as `{ "expression": "true" }` on `aria-busy`. Any other code is a dynamic value. The scanners write it, so you rarely write it by hand.
-- **`{ "dynamic": true }`**: The attribute exists but its value is not known until the component renders, and the code is not known either. Rules treat it as a dynamic value and do not validate it.
+- string: a static value.
+- `{ "fromAttr": "name" }`: the value of that attribute on the component. If the value is a literal (`<MyButton kind={false} />`), it is treated as if it were written directly in the element's attribute, because the component forwards it. If it is any other expression (`<MyButton kind={kind} />`), the value is dynamic. If the component doesn't have the attribute, the element has its attribute with an empty value.
+- `{ "fromAttr": "name", "omitIfMissing": true }`: the same, except that the element doesn't have the attribute if the component doesn't have it. Use it for a component that passes on an optional prop (`<button type={kind}>` has no `type` when `kind` is `undefined`).
+- `{ "expression": "code" }`: the code of the attribute value in the component, such as `{ "expression": "true" }` for `aria-busy={true}` and `{ "expression": "selected ? 0 : -1" }` for `tabIndex={selected ? 0 : -1}`. A literal in the code (`true`, `false`, `null`, `undefined`, a string, a number) is treated the way the framework renders it, as on an element written directly. For example, `aria-busy={true}` is `aria-busy="true"`, and `disabled={false}` is no attribute. On `aria-busy`, `{ "expression": "\"true\"" }` is the same as `{ "expression": "true" }`. Any other code is a dynamic value. The scanners generate this form, so you rarely write it by hand.
+- `{ "dynamic": true }`: the attribute exists, but its value is unknown until the component renders, and its code is unknown too. Rules treat it as a dynamic value and don't validate it.
 
-`fromAttr` finds the attribute at the usage site by the rules of the framework that renders it. In Vue, `my-label` and `myLabel` are the same prop, but `mylabel` is not. In JSX, a prop is matched exactly, so `Label` is not `label`. In an HTML-based syntax, the name is compared as the DOM compares attribute names, without regard to ASCII case. Write the name in `fromAttr` the way the component declares its prop.
+`fromAttr` looks up the attribute where the component is used, following the rules of the framework that renders it. In Vue, `my-label` and `myLabel` are the same prop, but `mylabel` is not. In JSX, the match is exact, so `Label` is not `label`. In an HTML-based syntax, names are compared as in the DOM, ignoring ASCII case. In `fromAttr`, write the name the way the component declares its prop.
 
-When the usage site writes the attribute twice, `fromAttr` reads the one that the framework keeps: the last in JSX and MDX (a later prop replaces an earlier one), the first in Vue and in an HTML-based syntax. `<MyButton label="a" label="b" />` in JSX gives `b`.
+If the attribute is written twice, `fromAttr` uses the one that the framework keeps. In JSX and MDX, that is the last one, because a later prop replaces an earlier one. In Vue and in an HTML-based syntax, it is the first one. In JSX, `<MyButton label="a" label="b" />` results in `b`.
 
 :::caution[Experimental]
 How `fromAttr` finds the attribute is **experimental** and may change in future releases.
@@ -1127,13 +1129,13 @@ How `fromAttr` finds the attribute is **experimental** and may change in future 
 
 #### `as.aria`
 
-It accepts Object as **ARIA Properties**. It has only `name` field currently. It's optional.
+Specify the **ARIA properties** as an object. Currently, its only field is `name`. Optional.
 
 #### `as.aria.name`
 
-It accepts boolean or Object as the **accessbile name**.
-Specify `true` if the component has the name **clearly**.
-Otherwise, you set the attribute name that refs the name to `fromAttr`.
+Specify the **accessible name** as a boolean or an object.
+Use `true` if the component **clearly** has a name.
+Otherwise, set `fromAttr` to the name of the attribute that the accessible name comes from.
 
 ```jsx
 const MyIcon = ({ label }) => {
@@ -1165,7 +1167,7 @@ const MyIcon = ({ label }) => {
 
 ```jsx
 <div>
-  {/* Evaluate as the accessible name is "my icon name" */}
+  {/* Evaluated as having the accessible name "my icon name" */}
   <MyIcon label="my icon name" />
 </div>
 ```
@@ -1176,17 +1178,17 @@ const MyIcon = ({ label }) => {
 This property is **experimental** and may change in future releases.
 :::
 
-It specifies whether the component accepts children or has slots. It's optional.
+Specify whether the component accepts children or has slots. Optional.
 
-- **`null`**: The component does **not** accept children or does not have slots. For example, a component that renders as `<img>` (a void element).
-- **`true`**: The component accepts children, and the wrapper element is the outermost element.
-- **Array**: The element that wraps the children when it is not the outermost element, described as an element specification. The children given to the component are evaluated against that element instead of the outermost element. If the array has two or more specifications, which one a child belongs to is unknown, so the children are not validated.
+- `null`: the component does not accept children or does not have slots. An example is a component that renders as `<img>` (a void element).
+- `true`: the component accepts children, and the outermost element wraps them.
+- Array: the definition of the element that wraps the children, when it is not the outermost element. The children passed to the component are evaluated against that element instead of the outermost element. If the array has two or more definitions, Markuplint can't tell which one a child belongs to, so the children are not validated.
 
 ```jsx
-// This component accepts children — slots should be true
+// This component accepts children, so slots should be true
 const Wrapper = ({ children }) => <div>{children}</div>;
 
-// This component does not accept children — slots should be null
+// This component does not accept children, so slots should be null
 const Icon = props => <img src={props.src} />;
 ```
 
@@ -1211,7 +1213,7 @@ const Icon = props => <img src={props.src} />;
 }
 ```
 
-When the children are wrapped by an inner element, specify that element:
+When an inner element wraps the children, specify that element:
 
 ```jsx
 const Card = ({ children }) => (
@@ -1244,18 +1246,20 @@ const Card = ({ children }) => (
 This property is **experimental** and may change in future releases.
 :::
 
-It specifies what the component renders in the outermost element, in order. It's optional. In a specification of the `slots` array, it is what the component renders in that element.
+Specify what the component renders in the outermost element, in order. Optional. In a definition in the `slots` array, specify what the component renders in that element.
 
-- **`{ "element": "img", "attrs": [...] }`**: An element that the component renders there. It can also have:
-  - **`contents`**: What the element holds, as a list of the same kind. An empty list declares that it holds nothing. When it is omitted, what the element holds is unknown.
-  - **`optional`**: `true` when the component renders the element only in some of its renders, because it is in a condition or in a loop.
-  - **`inheritAttrs`** and **`omitInheritedAttrs`**: As [`as.inheritAttrs`](#asinheritattrs): the element has the attributes written at the usage site.
-  - **`dynamicAttrs`**: `true` when the element may have attributes that are not declared.
-- **`{ "text": "Save" }`**: A text that the component always renders there.
-- **`{ "slot": true }`**: The position of the children given to the component.
-- **`{ "dynamic": true }`**: Something rendered there whose content is unknown, such as an expression, a conditional, or another component. The check that a required child is missing is skipped.
+- `{ "element": "img", "attrs": [...] }`: an element that the component renders there. It can also have these fields:
+  - `contents`: the contents of the element, as a list in the same format. An empty list means that the element is empty. If you omit it, the contents are unknown.
+  - `optional`: `true` if the component doesn't always render the element, because it is in a condition or a loop.
+  - `inheritAttrs` and `omitInheritedAttrs`: as with [`as.inheritAttrs`](#asinheritattrs), the element has the attributes written on the component.
+  - `dynamicAttrs`: `true` if the element may have attributes that are not declared.
+- `{ "text": "Save" }`: text that the component always renders there.
+- `{ "slot": true }`: the position of the children passed to the component.
+- `{ "dynamic": true }`: something whose content is unknown, such as an expression, a conditional, or another component. Markuplint then doesn't check whether a required child is missing.
 
-Rules that check the content, such as `permitted-contents`, evaluate the children of the element as this list with the given children placed at the `{ "slot": true }` position. If the list has no `{ "slot": true }`, the given children are placed after the list. The exception is an array in `slots`: the children are in one of its elements then, and a list that does not have that element with a `{ "slot": true }` in it is not read. If it is omitted, the given children are the whole content.
+Rules that check the content, such as `permitted-contents`, treat this list as the children of the element, with the children passed to the component at the `{ "slot": true }` position. If the list has no `{ "slot": true }`, the passed children are placed after the list. If you omit `contents`, the passed children are the whole content.
+
+This is different when `slots` is an array. The passed children are then in one of its elements, so the list is ignored unless it includes that element with a `{ "slot": true }` in it.
 
 ```jsx
 const Picture = () => (
@@ -1298,9 +1302,9 @@ const Details = ({ children }) => <details>{children}</details>;
 }
 ```
 
-`<Picture />` is not reported for the missing `img` element because the component renders it. `<Details></Details>` is reported for the missing `summary` element because only the usage can provide it.
+`<Picture />` is not reported for a missing `img` element because the component renders it. `<Details></Details>` is reported for a missing `summary` element because only the code that uses the component can provide it.
 
-When an inner element wraps the children, put `{ "slot": true }` in the `contents` of that element. It says more than `slots` alone, which does not tell what the component renders beside that element:
+When an inner element wraps the children, put `{ "slot": true }` in the `contents` of that element. Unlike `slots` alone, this also describes what the component renders beside that element:
 
 ```jsx
 const Card = ({ title, children }) => (
@@ -1334,14 +1338,14 @@ const Card = ({ title, children }) => (
 }
 ```
 
-The rules read the elements and the texts of `contents` as the page has them, together with the children given to the component:
+Rules treat the elements and text in `contents` as part of the page, together with the children passed to the component:
 
-- They count for the content of an element, for its role and for its accessible name. The children given to a component whose `slots` is `null` give it no name.
-- The id of an element in the list, or of a slot wrapper, is an id of the tree the component is in. `no-refer-to-non-existent-id` does not report a reference to it, and `no-duplicate-id` counts it and reports a repeat on the component.
-- What the list does not tell is not reported: what an element without `contents` holds, and what `{ "dynamic": true }` is. For example, `require-accessible-name` does not report a component whose only possible name is such an entry.
-- A slot other than the default one has no entry. What is given to it (`<template #head>` of Vue, `slot="head"` of Astro) is taken to be where the list does not tell what is rendered, or anywhere in the component when the list tells everything.
+- They are part of the content of an element, and are used to determine its role and accessible name. Children passed to a component whose `slots` is `null` don't give it a name.
+- The id of an element in the list, or of a slot wrapper, belongs to the tree that contains the component. `no-refer-to-non-existent-id` does not report a reference to it. `no-duplicate-id` includes it in the check and reports a duplicate on the component.
+- Anything the list leaves unknown is not reported: the contents of an element without `contents`, and anything that is `{ "dynamic": true }`. For example, `require-accessible-name` does not report a component whose only possible name is such an entry.
+- The list has no entry for slots other than the default one. Anything passed to such a slot (`<template #head>` in Vue, `slot="head"` in Astro) is assumed to be where the list leaves the content unknown, or anywhere in the component if the list leaves nothing unknown.
 
-If the component renders several elements at its root, set `element` to `"#fragment"`. The component is not an element itself; its `contents` stand in its place in the parent.
+If the component renders several elements at its root, set `element` to `"#fragment"`. The component itself is then not an element, and its `contents` take its place in the parent.
 
 #### `filePath` {#pretenders/file-path}
 
@@ -1349,15 +1353,15 @@ If the component renders several elements at its root, set `element` to `"#fragm
 This property is **experimental** and may change in future releases.
 :::
 
-The file that declares the component, as `<path>:<line>:<column>`. The `:<line>:<column>` can be left out when you write it by hand. It is optional.
+Specify the file that declares the component, as `<path>:<line>:<column>`. You can leave out `:<line>:<column>` when you write it by hand. Optional.
 
-Matching a pretender to an element is by [`selector`](#selector) alone. When several entries have the same selector, markuplint keeps the one whose `filePath` is the file that the linted file's import of that name resolves to. An entry without `filePath` can't be told apart that way.
+Markuplint matches pretenders to elements only by [`selector`](#selector). When several entries have the same selector, it keeps the one whose `filePath` is the file that the linted file imports under that name. Entries without `filePath` can't be told apart this way.
 
-A scan (`scan`, `auto`) writes it for you. The base of a relative path you write is described in [Resolving specified paths](#resolving-specified-paths).
+A scan (`scan` or `auto`) sets this field for you. For how a relative path that you write is resolved, see [Resolving specified paths](#resolving-specified-paths).
 
-An entry that has a `filePath` — one you write, one a scan writes, or one in the data of `files` and `imports` (what `npx @markuplint/pretenders` writes) — is matched to the file that the linted file imports by `@markuplint/pretenders`, which `markuplint` does not install. Install it as described in [`scan`](#pretenders/scan); without it, markuplint fails with a message that says so.
+To match an entry that has a `filePath` to the file that the linted file imports, you need `@markuplint/pretenders`, which `markuplint` does not install. This applies to entries that you write, entries from a scan, and entries in the data of `files` and `imports` (which `npx @markuplint/pretenders` generates). Install the package as described in [`scan`](#pretenders/scan). Without it, Markuplint fails with a message that says so.
 
-When you commit the data that `npx @markuplint/pretenders` writes, run the command again after you update the package. The data tells what the scanners of the release that wrote it could read, and the rules take it for what the component renders. For an `.astro` component, the text and the names follow the compiler of Astro 7: a line break next to a tag is not text, and a member of a variable (`<motion.div>`) is a component.
+If you commit the data that `npx @markuplint/pretenders` generates, run the command again after you update the package. The data contains what the scanners of that release could analyze, and rules treat it as what the component renders. For an `.astro` component, the text and the names follow the Astro 7 compiler: a line break next to a tag isn't text, and a member of a variable (`<motion.div>`) is a component.
 
 #### `scan` {#pretenders/scan}
 
@@ -1365,22 +1369,31 @@ When you commit the data that `npx @markuplint/pretenders` writes, run the comma
 This property is **experimental** and may change in future releases.
 :::
 
-When using the **object form** of `pretenders`, the `scan` field enables **dynamic component scanning**. Instead of manually listing every component, markuplint scans your component files and automatically discovers pretender mappings.
+In the **object form** of `pretenders`, the `scan` field enables **dynamic component scanning**. Markuplint scans your component files and creates the pretenders, so you don't have to list every component by hand.
 
-It needs `@markuplint/pretenders`, which `markuplint` does not install: add it to your project. To scan Vue, Svelte or Astro files it also needs the parser package of the language (`@markuplint/vue-parser`, `@markuplint/svelte-parser`, `@markuplint/astro-parser`). Without `@markuplint/pretenders`, markuplint fails with a message that says how to install it.
+Scanning needs `@markuplint/pretenders`, which `markuplint` does not install. Add it to your project. To scan Vue, Svelte, or Astro files, you also need the parser package for that language (`@markuplint/vue-parser`, `@markuplint/svelte-parser`, `@markuplint/astro-parser`). Without `@markuplint/pretenders`, Markuplint fails with a message that says how to install it.
 
 ```shell npm2yarn
 npm install -D @markuplint/pretenders
 ```
 
-File extensions determine the scanner:
+The file extension determines the scanner:
 
 - `.js`, `.jsx`, `.ts`, `.tsx` → JSX scanner
 - `.vue`, `.svelte`, `.astro` → template scanner
 
-A component is named by its declaration (`export const Button = …`, `function Button() {…}`). A component with no name of its own — a Vue, Svelte, or Astro file, or a JSX/TSX default export without a name (`export default () => …`, `export default function () {…}`, `export default memo(() => …)`) — is named after its file in PascalCase: `button-group.tsx` is `ButtonGroup`, and an `index` file takes the name of its directory (`Card/index.tsx` is `Card`). A file whose name does not make a JavaScript identifier (`[id].vue`, `+page.svelte`, `404.tsx`, `Button.client.vue`) gives such a component no name, so it gets no pretender.
+A component is named after its declaration (`export const Button = …`, `function Button() {…}`).
 
-A React class component is read as well: a class that extends `Component` or `PureComponent` (`React.Component` too, with or without type arguments) and has an instance `render` (a method, or a property that holds a function) pretends to be the element that its `render` returns, and `this.props.x` and `const { x } = this.props` are its props (`children` is the content, never a prop). The base class is recognized by its name alone (the module that `Component` is imported from is not checked), so a class that extends any other name (a base class of the project, `Preact.Component`, `import { Component as C }`) is not read.
+A component without a name of its own is named after its file in PascalCase: `button-group.tsx` is `ButtonGroup`. An `index` file takes the name of its directory (`Card/index.tsx` is `Card`). This applies to Vue, Svelte, and Astro files, and to JSX/TSX default exports without a name (`export default () => …`, `export default function () {…}`, `export default memo(() => …)`). If the file name does not make a JavaScript identifier (`[id].vue`, `+page.svelte`, `404.tsx`, `Button.client.vue`), such a component has no name and gets no pretender.
+
+React class components are scanned too, if the class meets both of these conditions:
+
+- It extends `Component` or `PureComponent`. `React.Component` works too, with or without type arguments.
+- It has an instance `render` (a method, or a property that holds a function).
+
+The class pretends to be the element that its `render` returns. `this.props.x` and `const { x } = this.props` are its props, except `children`, which is always the content.
+
+The base class is recognized only by its name. Markuplint does not check which module `Component` is imported from. A class that extends any other name (a base class in your project, `Preact.Component`, `import { Component as C }`) is not scanned.
 
 ```json class=config
 {
@@ -1400,16 +1413,16 @@ A React class component is read as well: a class that extends `Component` or `Pu
 
 ##### `scan[].files`
 
-A glob pattern (or an array of glob patterns) for component files to scan. It's required.
-A relative pattern is based on the directory of the configuration file.
+Specify a glob pattern (or an array of glob patterns) for the component files to scan. Required.
+A relative pattern is resolved from the directory of the configuration file.
 
 ##### `scan[].ignoreComponentNames`
 
-An array of component names to exclude from scanning results, names given after a file included. It's optional.
+Specify an array of component names to exclude from the scan results, including names that come from file names. Optional.
 
 #### `data` (object form) {#pretenders/data}
 
-When using the object form, inline pretender definitions go in the `data` field:
+In the object form, write pretender definitions in the `data` field:
 
 ```json class=config
 {
@@ -1435,7 +1448,7 @@ When using the object form, inline pretender definitions go in the `data` field:
 This property is **experimental** and may change in future releases.
 :::
 
-When using the object form, `auto: true` resolves pretenders by scanning the file being linted's own import graph, instead of requiring `data`/`scan` to be configured up front. It needs `@markuplint/pretenders` in the same way as [`scan`](#pretenders/scan):
+In the object form, `auto: true` scans the import graph of the linted file to find pretenders, so you don't have to configure `data` or `scan`. Like [`scan`](#pretenders/scan), it needs `@markuplint/pretenders`:
 
 ```json class=config
 {
@@ -1445,7 +1458,12 @@ When using the object form, `auto: true` resolves pretenders by scanning the fil
 }
 ```
 
-The walk follows up to 8 import hops from the linted file. A re-export (`export ... from`) in a JS/TS file (or in the linted file itself when it is MDX) is followed like an import, so components imported through a barrel file are found, and passing through the barrel takes a hop. A dynamic `import()` with a string literal specifier, such as `lazy(() => import('./Item'))` of React, is followed like an import as well; one with a template literal or a variable specifier is not. Use the object form to change that; `0` considers only the linted file itself. When configs are merged through `extends`, `auto` of the later one replaces the earlier one as a whole, so `{}` brings the limit back to 8:
+Markuplint follows imports up to 8 levels deep from the linted file. These are followed too:
+
+- Re-exports (`export ... from`) in a JS/TS file, and in the linted file itself when it is MDX. Components imported through a barrel file are therefore found. Passing through the barrel file uses one level.
+- Dynamic `import()` calls with a string literal, such as `lazy(() => import('./Item'))` in React. Calls with a template literal or a variable are not followed.
+
+To change the limit, specify an object with `depth`. `0` covers only the linted file itself. When configs are merged through `extends`, the later `auto` replaces the earlier one as a whole, so `{}` resets the limit to 8:
 
 ```json class=config
 {
@@ -1455,16 +1473,91 @@ The walk follows up to 8 import hops from the linted file. A re-export (`export 
 }
 ```
 
-Unlike `scan`, which pre-scans a configured set of files once, `auto` runs per lint target and only ever considers components the linted file actually imports (transitively) — so same-named components in unrelated files can never collide. This comes with two trade-offs:
+`scan` scans a configured set of files once. `auto` runs for each linted file and covers only the components that the file imports, directly or indirectly, so components with the same name in unrelated files never conflict. Note the following:
 
-- In watch mode or an editor session, the component files `auto` (and `scan`) read are watched along with the config file, so editing one re-lints the files that use it. What is not watched, so a change to it is picked up only when the config changes: a component file that does not exist yet (including a new match of a `scan` glob, and a file that was removed and comes back), files under `node_modules`, and the files of `files` and `imports`. Edits to the linted file itself — adding, removing, or changing an import — are reflected on the next lint of that file.
-- Only the **object form** of `pretenders` can express `auto`; the array shorthand cannot.
+- In watch mode or an editor, Markuplint watches the component files that `auto` and `scan` load, along with the config file. When you edit one, the files that use it are linted again.
+- Some files are not watched, so a change to them is picked up only when the config changes. These are component files that don't exist yet (including new matches of a `scan` glob, and removed files that come back), files under `node_modules`, and the files of `files` and `imports`.
+- When you add, remove, or change an import in the linted file itself, the change takes effect the next time that file is linted.
+- You can specify `auto` only in the **object form** of `pretenders`, not in the array form.
 
-A component is resolved under the name the linted file gives it: a renamed named import (`import { Named as A }`), a default import under any name (`import B from './DefNamed'`), and a component renamed by a barrel file. A component that `lazy()`, `defineAsyncComponent()`, `dynamic()`, `loadable()` or `Loadable()` assigns to a variable (or to a Vue `components` key, or through another call such as `memo(lazy(...))`), or that an awaited dynamic `import()` is read into (`const { Item } = await import('./Item')`), or that the only statement of a `.then` callback (or the expression of its arrow function) assigns to a variable that holds nothing until then (`let Item; import('./Item').then(m => { Item = m.default })`; the variable has no initializer, or `null`, `undefined`, or `$state()` or `$state.raw()` with none of them or one of those two, is not exported (`export let Item`, `export { Item }`, `export default Item`), and is written nowhere else; `Item = m` binds the whole module as a namespace; a write that the template makes, such as `bind:this={Item}`, is not seen, as the script alone is read), is matched to the file it loads under that name, as the static import of that export is (the default export, unless the variable is read from one named export), whatever the variable is called as long as it is a component name (see below for a lowercase initial). A call that is not one of those loaders, such as `useMemo(() => import('./Item'), [])`, names nothing, and neither does a helper a project writes itself (`lazyWithRetry`): load the component with one of the loaders, or read it from an awaited import, to have it matched by name. An import in a type position (`typeof import('./Item')`) loads nothing and is not followed. A loader may be called as a member (`React.lazy()`), or under another name that the file imports it as (`import { lazy as l } from 'react'`, or the default import of `next/dynamic` and `@loadable/component` under any name). Its loader function may pass the `import()` through a call that takes it first (`lazy(() => delayForDemo(import('./Item')))`), return one export (`.then(m => m.Item)`, `.then(({ Item }) => ({ default: Item }))`; `.then(m => m)` is the default export; a `.then` with a rejection handler as its second argument names nothing), or read the module in its first statement and return it in its second (`async () => { const m = await import('./Item'); return m; }`). The loader function may also be held by a name that a loader call takes (`const load = () => import('./Item'); const Foo = lazy(load);`, `function load() { return import('./Item'); }`, or `{ loader: load }`): the component is named after each variable such a call is assigned to, so two calls that take the same function name it twice, and a name that is assigned a value after its declaration (`let load; load = () => import('./Item')`, or `let load = …; load = …`) is not followed. In a Svelte template, `{#await import('./Item.svelte') then { default: Item }}` binds `Item` as `const { default: Item } = await import('./Item.svelte')` does, and `then m` binds the whole module as `const m = await import('./Item.svelte')` does. The script of a Vue file that declares `lang="tsx"` or `lang="jsx"` is read as a `.tsx` file is, so its imports are found whatever JSX it holds. The ESM of an MDX file that holds JSX es-module-lexer cannot read is read with the TypeScript parser as TSX, unless that finds a syntax error in it; a script that is broken has no imports. A loader is recognized by its name alone (`x.lazy(...)` counts, and the module it is imported from is not checked), so a function of another library that is called `lazy` or `dynamic` is taken for one. A loader that the file calls under another name is followed to where that name comes from: an alias made by an assignment (`const l = React.lazy`, `const { lazy: l } = React`, `const d = require('next/dynamic')`) is a loader as `import { lazy as l }` is. The name is that of the nearest declaration around the call, so a function, a parameter or a variable that holds something else under such a name (`function dynamic(...) {}`, in the file or in a function) is not a loader. A component that a file exports as a loader call (`export default lazy(() => import('./b/Item'))`, `export const Slow = lazy(...)`) is resolved to the component of the module it loads, whatever name another file imports it under. A namespace import (`import * as UI`, the whole module read into a variable with `const UI = await import('./ui')`, or a namespace that a module exports with `export * as UI from`) gets a pretender per component it exports, under the member tag (`<UI.Button>`, `<UI.Sub.Button>` for a nested namespace); the selector is written `UI\.Button`, as a selector reads a `.` as the start of a class. `default` is a member as well (`<UI.default>` for a module with a default export, which a plain `export *` does not pass on), and a namespace of a Svelte, Vue, or Astro file (`import * as m from './Item.svelte'`) has the one component of the file as `<m.default>`. A namespace is found when it is exported again as `import * as UI from './ui'; export { UI }` as well. A tag with a dot is a component whatever the case of the first letter, so the name of a namespace is not judged by it. A name that is not a namespace and has a lowercase initial gets none (`import myButton from './Foo'`): in JSX, MDX, Svelte, and Astro a tag with a lowercase initial is an HTML element, not a reference to the variable, so a component under that name would turn `<myButton>` into the component. Vue resolves a kebab-case tag to a component imported in PascalCase and recommends PascalCase, so a lowercase name is not covered there either. A name is resolved through at most 7 chained re-exports (`export { X } from`, `export * from`, `export * as X from`; the file that declares it is the 8th file of the chain), and one behind more is not resolved. The limit is fixed and is not the `depth` of the walk. `scan` has no linted file, so the names it gives are the names the components are declared under (see [`scan`](#pretenders/scan) for a component that has none).
+##### Component names {#pretenders/auto-names}
 
-When the walk ends at a component it cannot resolve (one from `node_modules` such as `Tabs.Root`, or one beyond the `depth` limit), what that component renders is unknown. The wrapper is then treated like a component written directly, not as an HTML element of that name. This applies to any name with a capital initial or a `.`, including `as` you write by hand: write the names of HTML elements in lowercase.
+`auto` uses the name that the linted file gives to a component. The name can differ from the declared one in these cases:
 
-Other pretender sources (`files`, `imports`, `data`, `scan`) take precedence over `auto` for the same selector, since they're resolved first.
+- A named import is renamed (`import { Named as A }`).
+- A default import can have any name (`import B from './DefNamed'`).
+- A barrel file renames the component.
+
+`scan` has no linted file, so it uses the names under which the components are declared (see [`scan`](#pretenders/scan) for a component without a name).
+
+A name that starts with a lowercase letter (`import myButton from './Foo'`) gets no pretender, unless it is a namespace. In JSX, MDX, Svelte, and Astro, a tag that starts with a lowercase letter is an HTML element, not a reference to the variable, so a pretender of that name would turn `<myButton>` into the component. Vue resolves a kebab-case tag to a component imported in PascalCase and recommends PascalCase, so lowercase names are not covered in Vue either.
+
+A name is resolved through at most 7 chained re-exports (`export { X } from`, `export * from`, `export * as X from`). The file that declares the component is then the 8th file in the chain. Names beyond that are not resolved. This limit is fixed and is separate from `depth`.
+
+##### Namespace imports {#pretenders/auto-namespaces}
+
+A namespace gets a pretender for each component that it exports, under the member tag (`<UI.Button>`, or `<UI.Sub.Button>` for a nested namespace). These are namespaces:
+
+- A namespace import (`import * as UI`)
+- A whole module assigned to a variable (`const UI = await import('./ui')`)
+- A namespace that a module exports (`export * as UI from`, or `import * as UI from './ui'; export { UI }`)
+
+The selector is written `UI\.Button`, because a `.` starts a class in a selector. A tag with a dot is a component whether or not it starts with a capital letter, so a namespace can have a lowercase name.
+
+`default` is a member too: a module with a default export has `<UI.default>`. A plain `export *` does not pass on `default`. The namespace of a Svelte, Vue, or Astro file (`import * as m from './Item.svelte'`) has the one component of the file as `<m.default>`.
+
+##### Dynamic imports {#pretenders/auto-dynamic-imports}
+
+A component loaded with `import()` is matched to the file it comes from, as if the same export were imported statically. Markuplint uses the name of the variable that holds the component, which can be any component name. The variable can get the component in these ways:
+
+- From a loader: `lazy()`, `defineAsyncComponent()`, `dynamic()`, `loadable()`, or `Loadable()`. The component is the default export, unless the loader function returns a named export. A key of `components` in Vue works like a variable, and the loader can be inside another call, such as `memo(lazy(...))`.
+- From an awaited `import()`, such as `const { Item } = await import('./Item')`.
+- From a `.then` callback, such as `let Item; import('./Item').then(m => { Item = m.default })`. The assignment must be the only statement of the callback, or the expression of an arrow function. `Item = m` assigns the whole module as a namespace.
+- In a Svelte template, from an `{#await}` block. `{#await import('./Item.svelte') then { default: Item }}` is the same as `const { default: Item } = await import('./Item.svelte')`, and `then m` is the same as `const m = await import('./Item.svelte')`, which holds the whole module.
+
+A variable that a `.then` callback assigns to must meet all of these conditions:
+
+- It has no initializer, or its initializer is `null`, `undefined`, `$state()`, or `$state.raw()`. The last two can have no argument, `null`, or `undefined`.
+- It is not exported (`export let Item`, `export { Item }`, `export default Item`).
+- It is not written anywhere else. Markuplint analyzes only the script, so it does not detect a write in the template, such as `bind:this={Item}`.
+
+These do not give a component a name:
+
+- A call that is not one of the loaders, such as `useMemo(() => import('./Item'), [])` or a helper in your project (`lazyWithRetry`). To match the component by name, use one of the loaders or an awaited `import()`.
+- An import in a type position (`typeof import('./Item')`). It loads nothing and is not followed.
+
+When a file exports a loader call (`export default lazy(() => import('./b/Item'))`, `export const Slow = lazy(...)`), the export is resolved to the component in the loaded module, whatever name another file imports it under.
+
+##### Loaders {#pretenders/auto-loaders}
+
+A loader is recognized only by its name. `x.lazy(...)` is a loader too, and Markuplint does not check which module the name is imported from. A function called `lazy` or `dynamic` in another library is therefore treated as a loader. A loader can also be called in these ways:
+
+- As a member (`React.lazy()`)
+- Under another name that the file imports it as (`import { lazy as l } from 'react'`, or the default import of `next/dynamic` or `@loadable/component` under any name)
+- Under an alias made by an assignment (`const l = React.lazy`, `const { lazy: l } = React`, `const d = require('next/dynamic')`)
+
+The nearest declaration around the call determines what the name means. If a function, a parameter, or a variable that holds something else has the name of a loader (`function dynamic(...) {}`, in the file or in a function), it is not a loader.
+
+The function passed to a loader can also be written in these ways:
+
+- It passes the `import()` through a call that takes it as the first argument (`lazy(() => delayForDemo(import('./Item')))`).
+- It returns one export (`.then(m => m.Item)`, `.then(({ Item }) => ({ default: Item }))`). `.then(m => m)` is the default export. A `.then` with a rejection handler as its second argument does not give a name.
+- It assigns the module to a variable in its first statement and returns it in its second (`async () => { const m = await import('./Item'); return m; }`).
+- It is declared under a name that is passed to the loader (`const load = () => import('./Item'); const Foo = lazy(load);`, `function load() { return import('./Item'); }`, or `{ loader: load }`). The component is named after each variable that such a call is assigned to, so two calls with the same function give it two names. A name that is assigned a value after its declaration (`let load; load = () => import('./Item')`, or `let load = …; load = …`) is not followed.
+
+##### Scripts in Vue and MDX files {#pretenders/auto-scripts}
+
+A script with `lang="tsx"` or `lang="jsx"` in a Vue file is parsed as a `.tsx` file, so its imports are found even if it contains JSX.
+
+If the ESM of an MDX file contains JSX that es-module-lexer can't parse, it is parsed as TSX with the TypeScript parser. A script in which that parser finds a syntax error is treated as having no imports.
+
+##### Components that can't be resolved {#pretenders/auto-unresolved}
+
+Some components can't be resolved, such as one from `node_modules` (`Tabs.Root`) or one beyond the `depth` limit. Markuplint can't tell what such a component renders. A component that wraps it is then treated like a component written directly, not as an HTML element of that name. This applies to any name that starts with a capital letter or contains a `.`, including an `as` that you write by hand, so write the names of HTML elements in lowercase.
+
+##### Precedence {#pretenders/auto-precedence}
+
+For the same selector, the other sources of pretenders (`files`, `imports`, `data`, `scan`) take precedence over `auto`, because they are resolved first.
 
 #### Interface {#pretenders/interface}
 
@@ -1543,24 +1636,21 @@ type PretenderScanConfig = {
 
 ### `overrideMode`
 
-> **When to use:** When using `overrides` and you want to control whether overridden settings replace or merge with the base configuration.
-
-The option controls the behavior of the [`overrides`](#overrides) section.
-By setting this option, you can specify how settings should be handled when applying different linting rules to specific parts of your project.
+Use this property to choose whether the settings in [`overrides`](#overrides) replace the base configuration or are merged with it.
 
 #### `reset`
 
-In reset mode, the settings in the `overrides` section are treated as entirely new configurations, disregarding any existing settings. This mode is useful when you want to apply a completely new set of linting rules to specific files or directories. **Only the settings specified in the `overrides` section are used, with no application of other settings.**
+The settings in `overrides` are treated as a new configuration, and the existing settings are ignored. Use this mode to apply a completely different set of rules to specific files or directories. **Only the settings in `overrides` are used.**
 
 #### `merge`
 
-Selecting this mode will merge the settings specified in the `overrides` section with the existing global settings. Specifically, rules listed in the `overrides` are either added or override existing ones, while all other settings are retained. This mode is suitable when you want to make partial changes or additions to the existing configuration.
+The settings in `overrides` are merged with the existing settings. The rules in `overrides` are added to the existing rules or override them, and all other settings are kept. Use this mode to change or add only part of the configuration.
 
-:::note Default Value and Recommendation
+:::note[Default value and recommendation]
 
-The default value for `overrideMode` is set to `reset` for reasons of backward compatibility. This setting ensures that by default, the overrides section completely replaces any existing configurations, providing a clean slate specific to the overridden files or directories.
+The default is `reset` for backward compatibility. Unless you change it, `overrides` completely replaces the existing configuration for the matching files.
 
-If you anticipate the more common behavior of blending new rules with existing ones, you should explicitly set `overrideMode` to `merge`. This allows your overridden settings to integrate seamlessly with your global configuration, applying only the specified changes while maintaining the rest of your existing rules.
+If you want the more common behavior of combining new rules with existing ones, set `overrideMode` to `merge` explicitly.
 
 :::
 
@@ -1574,10 +1664,10 @@ interface Config {
 
 ### `overrides`
 
-> **When to use:** When different directories or file patterns need different rules (e.g., relaxed rules for a legacy directory).
+Use this property when different directories or files need different rules, such as relaxed rules for a legacy directory.
 
-You can override configurations to specific files if you specify the `overrides` option.
-It applies to **glob format paths** specified to a key. They are evaluated by [minimatch](https://www.npmjs.com/package/minimatch).
+Each key is a **glob pattern**, and its settings override the configuration of the files that match.
+The patterns are evaluated by [minimatch](https://www.npmjs.com/package/minimatch).
 
 ```json class=config
 {
@@ -1594,7 +1684,7 @@ It applies to **glob format paths** specified to a key. They are evaluated by [m
 }
 ```
 
-It can override the following properties:
+You can override these properties:
 
 - [`plugins`](#plugins)
 - [`parser`](#parser)
@@ -1606,13 +1696,13 @@ It can override the following properties:
 - [`childNodeRules`](#childnoderules)
 - [`pretenders`](#pretenders)
 
-A relative path in these values is based on the directory of the configuration file that declares the `overrides` (see [Resolving specified paths](#resolving-specified-paths)).
+A relative path in these values is resolved from the directory of the configuration file that declares the `overrides` (see [Resolving specified paths](#resolving-specified-paths)).
 
 #### When more than one glob matches the same file
 
 Entries are evaluated in the order they're written. Each matching entry is applied on top of the
-previous result, so with the default [`overrideMode`](#overridemode) (`reset`), **the last-matching
-entry replaces every earlier match outright** — not just the base configuration:
+previous result, so with the default [`overrideMode`](#overridemode) (`reset`), **the last matching
+entry replaces every earlier match**, as well as the base configuration:
 
 ```json class=config
 {
@@ -1631,14 +1721,12 @@ entry replaces every earlier match outright** — not just the base configuratio
 }
 ```
 
-For a file under `./src/legacy/`, both entries match. Under `reset` mode, the second entry's
-`{ "rules": { "another-rule": false } }` becomes the entire configuration — `any-rule: false` from
-the first match is discarded along with everything else from the base config, since the second
-entry is applied to the _first entry's result_, and `reset` replaces its input wholesale. Reorder
-the entries, or switch [`overrideMode`](#overridemode) to `merge`, to combine both instead.
-
-Run `markuplint --show-config=details` on the target file to see which `overrides` entries matched
-and in what order (`appliedOverrides` in the output).
+A file under `./src/legacy/` matches both entries. In `reset` mode, the second entry's
+`{ "rules": { "another-rule": false } }` becomes the entire configuration. `any-rule: false` from
+the first entry is discarded along with the base configuration. To make the other entry win, reorder
+the entries. To combine both, switch [`overrideMode`](#overridemode) to `merge`.
+To see which `overrides` entries matched and in what order, run `markuplint --show-config=details` on
+the target file and check `appliedOverrides` in the output.
 
 #### Interface {#overrides/interface}
 

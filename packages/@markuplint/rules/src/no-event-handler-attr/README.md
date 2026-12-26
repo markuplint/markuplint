@@ -89,7 +89,7 @@ In the example above, `onclick` is excluded by `ignore`, so only `onmousedown` i
 
 ### Framework directives
 
-Event-binding directives such as Vue's `@click`, Alpine.js's `x-on:click`, htmx's `hx-on:click`, and Svelte's `on:click` are not reported, even though they resolve to an `onXxx` name. Each framework's spec package marks them as directive attributes, and this rule skips any attribute so marked.
+Event-binding directives such as Vue's `@click`, Alpine.js's `x-on:click`, htmx's `hx-on:click`, and Svelte's `on:click` are not reported, even though they resolve to an `onXxx` name. Each framework's spec package defines them as directives, and this rule skips directives.
 
 ```html
 <!-- Not reported: a Vue directive, not a literal HTML attribute -->

@@ -1,20 +1,20 @@
 # Contributing
 
-Thanks for trying to contribute or interesting.
+Thank you for your interest in contributing.
 
-You can contribute to:
+You can:
 
-- [Report any issues or bugs](https://github.com/markuplint/markuplint/issues).
-- Update [schemas](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src) according to the updated specs of W3C/WHATWG.
-- [Request or propose something new function](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Features%3A+Proposal&template=feature.md&title=Supporting+for).
+- [Report issues or bugs](https://github.com/markuplint/markuplint/issues).
+- Update [schemas](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src) to follow changes in the W3C/WHATWG specs.
+- [Request or propose a new feature](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Features%3A+Proposal&template=feature.md&title=Supporting+for).
 - Improve APIs and CLIs.
-- Review to design for linting according to the specs.
+- Review the design of the linting against the specs.
 - Improve the documentation and [the website](https://markuplint.dev/).
-- Re-design and improve DevOps.
+- Redesign and improve DevOps.
 - Improve [testing](https://github.com/markuplint/markuplint/actions?query=workflow%3ATest) and [coverage](https://coveralls.io/github/markuplint/markuplint?branch=main).
-- Create and develop its plugins.
+- Create and develop plugins.
 
-Its purpose is all developers are able to better markup and fit each of diverse their projects. So we want you to contribute. Your thought leads to diversity.
+We want every developer to be able to write better markup in a way that fits their own project. Those projects are diverse, so we need your ideas and your contributions.
 
 ## Before you open a pull request
 
@@ -28,44 +28,44 @@ Other issues are usually being worked on by a maintainer already, and a pull req
 
 ### What the pull request body must contain
 
-1. **The issue** — `Fixes #N`. For a change with no issue (the typo-fix exception above), say that the change does not alter behavior.
-2. **The cause** — why the problem happened, in your own words. A description of what the diff changes is not a cause.
-3. **Verification** — how you reproduced the problem before the change, and which tests you ran after it.
-4. **AI assistance** — whether you used AI tools; if you did, what you used them for (code, tests, the description) and what review you had them do on the change. Write "None" if you did not.
+1. The issue: `Fixes #N`. For a change with no issue (the typo-fix exception above), say that the change does not alter behavior.
+2. The cause: why the problem happened, in your own words. A description of what the diff changes is not a cause.
+3. Verification: how you reproduced the problem before the change, and which tests you ran after it.
+4. AI assistance: whether you used AI tools. If you did, write what you used them for (code, tests, the description) and what review you had them do on the change. Write "None" if you did not.
 
 ### Using AI tools
 
-You may use AI tools. You are responsible for the change all the same: you must understand every line of it and be able to answer review questions in your own words. A pull request whose author cannot explain the change will be closed.
+You may use AI tools, but you are still responsible for the change. You must understand every line of it and be able to answer review questions in your own words. A pull request whose author cannot explain the change will be closed.
 
 ## Code contribution
 
 You need:
 
 - Node.js v24 or later (the exact version is pinned in `.mise.toml`; install [mise](https://mise.jdx.dev/) and run `mise install` to match it)
-- Rust, the current stable version (install [rustup](https://rustup.rs/)): the JSX parser is written in it, and the tests run what you have built
-- Yarn 4.x (pinned in both `.mise.toml` and `package.json#packageManager` — bump them together; CI derives the sandbox Yarn version from the latter)
+- Rust, the current stable version (install [rustup](https://rustup.rs/)). The JSX parser is written in Rust, and the tests run the version that you built
+- Yarn 4.x (pinned in both `.mise.toml` and `package.json#packageManager`. Update them together, because CI takes the Yarn version of the sandbox from the latter)
 
-After cloning this repository, you can also run the markuplint that it builds in Docker, without installing them: the [Dockerfile](https://github.com/markuplint/markuplint/blob/dev/Dockerfile) builds the CLI as an image.
+If you only want to run the markuplint of your clone, you can use Docker instead of installing these tools. The [Dockerfile](https://github.com/markuplint/markuplint/blob/dev/Dockerfile) builds the CLI as an image.
 
-When you wrote code then:
+After you write code:
 
-- Format and lint code through `yarn lint`.
-- Check to build successfully through `yarn build`. The native code is built by another command, `yarn build:js-native`. Run it before the first test, and again when something in `crates/` has changed.
-- Test your code through `yarn test` (this also runs TypeScript type-checking on spec files). A pull request runs Linux and Node.js 26 only (and the native code on every platform, when you have changed it); macOS, Windows, Node.js 24, Bun, Deno, the package-manager sandboxes and the Docker image build are tested by `.github/workflows/nightly.yml` on `dev` every day, so check those paths yourself when your change touches them.
-- Push to the topic branch and open a pull request against `dev` (against `v6` when the issue has only the `v6` label) with the body described in [What the pull request body must contain](#what-the-pull-request-body-must-contain). Reviewers are assigned automatically.
+- Format and lint it with `yarn lint`.
+- Check that `yarn build` succeeds. The native code has its own command, `yarn build:js-native`. Run it before the first test, and again whenever something in `crates/` changes.
+- Test it with `yarn test`, which also type-checks the spec files. CI tests a pull request on Linux and Node.js 26 only (and the native code on every platform, if you changed it). macOS, Windows, Node.js 24, Bun, Deno, the package-manager sandboxes and the Docker image build are tested on `dev` once a day by `.github/workflows/nightly.yml`, so check them yourself if your change affects them.
+- Push your topic branch and open a pull request against `dev` (against `v6` when the issue has only the `v6` label) with the body described in [What the pull request body must contain](#what-the-pull-request-body-must-contain). Reviewers are assigned automatically.
 
 ### nu-validator compatibility benchmark
 
-`tests/external/` houses a local-only benchmark that compares markuplint
-with [Nu Html Checker](https://validator.github.io/validator/). It is not
-wired into CI. See [`tests/external/CLAUDE.md`](https://github.com/markuplint/markuplint/blob/dev/tests/external/CLAUDE.md)
-for the setup, command list, and the Docker / `excluded-ids.json` workflow.
+`tests/external/` has a benchmark that compares markuplint with
+[Nu Html Checker](https://validator.github.io/validator/). You run it locally;
+CI does not run it. See [`tests/external/CLAUDE.md`](https://github.com/markuplint/markuplint/blob/dev/tests/external/CLAUDE.md)
+for the setup, the commands, and how to use Docker and `excluded-ids.json`.
 
-## Publishing the VS Code Extension
+## Publishing the VS Code extension
 
 The npm packages are published automatically from CI (npm trusted publisher).
-The VS Code extension, in contrast, is published **manually** after the core
-packages land. See [`vscode/CLAUDE.md`](https://github.com/markuplint/markuplint/blob/dev/vscode/CLAUDE.md#release-policy-mandatory)
+The VS Code extension is published **manually**, after the core packages
+are on npm. See [`vscode/CLAUDE.md`](https://github.com/markuplint/markuplint/blob/dev/vscode/CLAUDE.md#release-policy-mandatory)
 for why stable and prerelease versions are distributed through different
 channels.
 
@@ -84,8 +84,8 @@ Personal Access Token you authenticate with must have rights on the
 
 ### Versioning
 
-All packages — including the VS Code extension — share a single version
-because Lerna is configured in non-independent mode. The extension version
+All packages, including the VS Code extension, share a single version
+because Lerna runs in fixed mode. The extension version
 always matches the core version (e.g. `5.0.0`, `5.0.0-rc.4`).
 
 ### Workflow
@@ -98,10 +98,10 @@ to the Marketplace.
 3. (First time only) `yarn vscode:login` to authenticate with Marketplace
 4. Run `yarn vscode:release`
 
-`yarn vscode:package` produces a local `.vsix` without publishing — use
-it for smoke-testing before running the publish command.
+`yarn vscode:package` creates a local `.vsix` without publishing it. Use it to
+try the extension before you publish.
 
-Valid modes accepted by `vscode/scripts/install.mjs`: `package`, `release`.
+`vscode/scripts/install.mjs` accepts two modes: `package` and `release`.
 
 ### Reference
 

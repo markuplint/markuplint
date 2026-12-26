@@ -1,19 +1,19 @@
 ---
 id: case-sensitive-tag-name
-description: Warns that the tag name is not in one of uppercase or lowercase letters.
+description: Warns if tag names are not consistently lowercase or uppercase.
 ---
 
 # `case-sensitive-tag-name`
 
-Warns that the tag name is not in one of uppercase or lowercase letters. Unlike HTML, foreign elements (SVG or MathML) are case sensitive, so they are not subject to this rule.
+Warns if tag names are not consistently lowercase or uppercase. Unlike HTML elements, foreign elements (SVG or MathML) are case-sensitive, so this rule does not apply to them.
 
 > Tags contain a **tag name**, giving the element's name. HTML elements all have names that only use ASCII alphanumerics. In the HTML syntax, tag names, even those for foreign elements, may be written with any mix of lower- and uppercase letters that, when converted to all-lowercase, matches the element's tag name; tag names are case-insensitive.
 
 Cite: [HTML Living Standard 13.1.2 Elements](https://html.spec.whatwg.org/multipage/syntax.html#syntax-tag-name:~:text=Tags%20contain%20a,are%20case%2Dinsensitive.)
 
-Also, Markuplint's HTML parser does not distinguish case of custom element tag names, but this rule works like HTML standard element. But originally you can not define a name that contains uppercase alphabets in custom elements. We recommend that you consider when setting rules.
+Markuplint's HTML parser doesn't distinguish the case of custom element names, and this rule treats them in the same way as standard HTML elements. However, a custom element name can't contain uppercase letters in the first place. Keep this in mind when you configure the rule.
 
-A tag that the source omits (`<tbody>`, for example) is not reported.
+A tag that is omitted in the source (`<tbody>`, for example) is not reported.
 
 ❌ Examples of **incorrect** code for this rule
 

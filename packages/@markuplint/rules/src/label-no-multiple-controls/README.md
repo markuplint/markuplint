@@ -1,20 +1,20 @@
 ---
 id: label-no-multiple-controls
-description: Enforce the descendant-control constraints on a label element per HTML LS §4.10.4.
+description: Restricts the controls inside a label element according to HTML LS §4.10.4.
 ---
 
 # `label-no-multiple-controls`
 
-Per [HTML Living Standard §4.10.4 (the label element)](https://html.spec.whatwg.org/multipage/forms.html#the-label-element), a `<label>`'s content model permits _"no descendant labelable elements unless it is the element's labeled control"_. Two branches follow:
+Per [HTML Living Standard §4.10.4 (the label element)](https://html.spec.whatwg.org/multipage/forms.html#the-label-element), a `<label>`'s content model permits _"no descendant labelable elements unless it is the element's labeled control"_. This leads to two cases:
 
-- When `for` resolves to an external labelable element, that external element is the labeled control — the label must have no form-control descendants inside.
-- Otherwise, at most one form-control descendant (`button`, `input` except when `type="hidden"`, `meter`, `output`, `progress`, `select`, `textarea`) is allowed; the first in tree order is the labeled control.
+- When `for` refers to an external labelable element, that element is the labeled control, and the label must not contain any form controls.
+- Otherwise, the label may contain at most one form control (`button`, `input` except when `type="hidden"`, `meter`, `output`, `progress`, `select`, `textarea`). The first one in tree order is the labeled control.
 
-This rule enforces both branches. `for` referencing a non-labelable element is reported by [`label-for-references-labelable`](../label-for-references-labelable/); missing target IDs are reported by [`no-refer-to-non-existent-id`](../no-refer-to-non-existent-id/). The a11y heuristic that every label associates with a control is handled by [`label-has-control`](../label-has-control/).
+This rule checks both cases. If `for` references a non-labelable element, [`label-for-references-labelable`](../label-for-references-labelable/) reports it. If the ID does not exist, [`no-refer-to-non-existent-id`](../no-refer-to-non-existent-id/) reports it. [`label-has-control`](../label-has-control/) checks that every label is associated with a control, which is an accessibility heuristic.
 
-When `for` references a host whose declarative shadow root has a `shadowrootreferencetarget` ([whatwg/html#10995](https://github.com/whatwg/html/pull/10995), a proposal), the labeled control is the element that the reference resolves to; where the markup does not tell it, the rule does not report.
+When `for` references a host whose declarative shadow root has a `shadowrootreferencetarget` ([whatwg/html#10995](https://github.com/whatwg/html/pull/10995), a proposal), the labeled control is the element that the reference is forwarded to. If that element can't be determined from the source, the rule only checks that the label contains at most one form control.
 
-Controls in different branches of a condition (`{#if}` and `{:else}` of Svelte, `v-if` and `v-else` of Vue, `a ? … : …` of JSX and Astro) are never rendered together, so they are not counted together.
+Controls in different branches of a condition (`{#if}` and `{:else}` of Svelte, `v-if` and `v-else` of Vue, `a ? … : …` of JSX and Astro) are never rendered together, so they are counted separately.
 
 ❌ Examples of **incorrect** code for this rule
 

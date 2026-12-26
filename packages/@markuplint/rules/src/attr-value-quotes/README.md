@@ -5,11 +5,11 @@ description: Warns if the attribute value is not quoted.
 
 # `attr-value-quotes`
 
-Warns if the attribute value is not **quoted**.
+Warns if the attribute value is not quoted.
 
 :::info
 
-Not included in any preset: HTML permits unquoted attribute values, so requiring quotes is purely a project style preference.
+Not included in any preset: HTML permits unquoted attribute values, so whether to require quotes is a matter of project style.
 
 :::
 

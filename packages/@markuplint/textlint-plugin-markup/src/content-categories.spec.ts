@@ -58,6 +58,8 @@ describe('roleOf', () => {
 		['a list of options, which is not shown', '<p><datalist id="it"></datalist></p>', 'opaque'],
 		['a line break', '<p><br id="it"></p>', 'break'],
 		['an image', '<p><img id="it"></p>', 'opaque'],
+		['the wrapper of the sources of an image', '<p><picture id="it"></picture></p>', 'transparent'],
+		['a source of an image', '<p><picture><source id="it"></picture></p>', 'none'],
 		['a fallback', '<p><object id="it" data="a"></object></p>', 'opaque'],
 		['a control', '<p><button id="it"></button></p>', 'opaque'],
 		['a label', '<p><label id="it"></label></p>', 'opaque'],

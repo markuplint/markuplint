@@ -3,7 +3,7 @@
 [![npm version](https://badge.fury.io/js/%40markuplint%2Freact-spec.svg)](https://www.npmjs.com/package/@markuplint/react-spec)
 
 Use **markuplint** with [**React**](https://reactjs.org/).
-Add React specific elements and attributes to the schema.
+It adds the React-specific elements and attributes to the schema.
 
 ## Install
 
@@ -15,7 +15,7 @@ $ yarn add -D @markuplint/react-spec
 
 ## Usage
 
-Add `specs` option to your [configuration](https://markuplint.dev/configuration/#properties/specs).
+Add the `specs` option to your [configuration](https://markuplint.dev/configuration/#properties/specs).
 
 ```json
 {
@@ -25,9 +25,9 @@ Add `specs` option to your [configuration](https://markuplint.dev/configuration/
 }
 ```
 
-React moves `<title>`, `<meta>`, `<link>` and `<style>` (under the conditions its reference gives) to the `<head>` wherever they are written, so this spec does not check them against the content model of the element that contains them, and it defines the attributes that ask React to (`precedence` and `href` of `<style>`, `precedence` of `<link>`).
+React moves `<title>`, `<meta>`, `<link>` and `<style>` to the `<head>` wherever they are written, under the conditions described in the React reference. This spec therefore doesn't check them against the content model of the element that contains them. It also defines the attributes that opt in to this behavior: `precedence` and `href` on `<style>`, and `precedence` on `<link>`.
 
-If your React outputs every element where it is written (the reference of each element on react.dev says whether the React you use moves it), specify `@markuplint/react-spec/react-18`, which has neither. It is named for the last major version of React that does not move them.
+If your version of React renders every element where it is written, specify `@markuplint/react-spec/react-18` instead. It has neither the exemption nor the attributes. The reference page of each element on react.dev says whether your version moves it. The spec is named after the last major version of React that does not move them.
 
 ```json
 {

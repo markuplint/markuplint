@@ -1,11 +1,11 @@
 ---
 id: no-ambiguous-navigable-target-names
-description: Prevents typographical errors in links and more that could inadvertently replace special navigational keywords (`_blank`, `_self`, `_parent`, `_top`) with invalid target names, ensuring navigations behave as intended.
+description: Warns about target names that look like a typo of a special navigation keyword (`_blank`, `_self`, `_parent`, `_top`), such as `blank` for `_blank`.
 ---
 
 # `no-ambiguous-navigable-target-names`
 
-Prevents typographical errors in links and more that could inadvertently replace special navigational keywords (`_blank`, `_self`, `_parent`, `_top`) with invalid target names, ensuring navigations behave as intended.
+Warns about target names that look like a typo of a special navigation keyword (`_blank`, `_self`, `_parent`, `_top`), such as `blank` for `_blank`. A browser treats such a name as an ordinary target name, so links and other navigations don't behave as intended.
 
 <!-- prettier-ignore-end -->
 

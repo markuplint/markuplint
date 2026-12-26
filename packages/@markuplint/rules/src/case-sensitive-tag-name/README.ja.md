@@ -4,7 +4,7 @@ description: タグ名が大文字小文字のどちらかに統一されてい�
 
 # `case-sensitive-tag-name`
 
-**タグ名**が大文字小文字のどちらかに統一されていないと警告します。HTMLは大文字小文字を区別しませんが、外来要素（SVGやMathML）はその限りではないのでこのルールの対象外です。
+タグ名が大文字小文字のどちらかに統一されていないと警告します。HTMLは大文字小文字を区別しませんが、外来要素（SVGやMathML）はその限りではないのでこのルールの対象外です。
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 
@@ -14,9 +14,9 @@ description: タグ名が大文字小文字のどちらかに統一されてい�
 
 <!-- textlint-enable ja-technical-writing/ja-no-mixed-period -->
 
-また、MarkuplintのHTMLパーサはカスタム要素のタグ名の大文字小文字を区別しませんが、このルールはHTML標準要素と同様に作用します。しかし本来、カスタム要素に大文字アルファベットを含む名前を定義できません。ルールを設定する際は考慮することをおすすめします。
+また、MarkuplintのHTMLパーサーはカスタム要素のタグ名の大文字小文字を区別せず、このルールもHTML標準の要素と同じように扱います。ただし、そもそもカスタム要素の名前に大文字のアルファベットは使えません。ルールを設定するときは、この点に注意してください。
 
-ソースで省略されているタグ（`<tbody>`など）は報告しません。
+ソースコードで省略されているタグ（`<tbody>`など）は報告しません。
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 

@@ -1,23 +1,23 @@
 ---
 id: usemap-references-map
-description: '`img` 要素の `usemap` 属性は、実在する `map` 要素への有効なハッシュ名参照でなければならないことを強制します。'
+description: '`img`要素の`usemap`属性が、`map`要素への有効なハッシュ名参照であるかを検証します。'
 ---
 
 # `usemap-references-map`
 
-[HTML Living Standard](https://momdo.github.io/html/image-maps.html#attr-hyperlink-usemap) によれば、`<img>` 要素の `usemap` 属性は「`map` 要素への有効な[ハッシュ名参照](https://momdo.github.io/html/common-microsyntaxes.html#valid-hash-name-reference)でなければならない」とされています。これは `#` に続けて、同じツリー内にある `<map>` 要素の `name` 属性の値と完全に一致する文字列です。
+[HTML Living Standard](https://momdo.github.io/html/image-maps.html#attr-hyperlink-usemap)によれば、`<img>`要素の`usemap`属性は「`map`要素への有効な[ハッシュ名参照](https://momdo.github.io/html/common-microsyntaxes.html#valid-hash-name-reference)でなければならない」とされています。これは、`#`の後に、同じツリー内にある`<map>`要素の`name`属性の値と完全に一致する文字列が続くものです。
 
-参照は `id` ではなく `name` 属性によって行われるため、`id` 参照のみを追跡する [`no-refer-to-non-existent-id`](../no-refer-to-non-existent-id/) では `usemap` の参照先が存在しない、または誤っているケースを検出できません。本ルールはこのギャップを埋めます。
+参照は`id`ではなく`name`属性で照合します。[`no-refer-to-non-existent-id`](../no-refer-to-non-existent-id/)は`id`の参照だけを検査するため、`usemap`の参照先がない場合や、名前が誤っている場合は報告しません。このルールがそれを検査します。
 
-ページの一部であるファイル(フレームワークのコンポーネント、文書型宣言と`html`要素のないHTMLファイル)は、参照先を持つかもしれない別のファイルと合わせてページになるため検査しません。文書全体(`<!doctype html><html>`、または`parserOptions.documentMode`で`document`と宣言したファイル)は検査します。
+ページの一部であるファイル（フレームワークのコンポーネントや、DOCTYPEと`html`要素のないHTMLファイル）は、別のファイルと組み合わされてページになり、そのファイルに参照先がある可能性があるため検査しません。文書全体（`<!doctype html><html>`、または`parserOptions.documentMode`で`document`と宣言したファイル）は検査します。
 
-❌ このルールに適合しない**誤った**コードの例
+❌ 間違ったコード例
 
 ```html
 <img src="shapes.png" alt="" usemap="#nonexistent" />
 ```
 
-✅ このルールに適合する**正しい**コードの例
+✅ 正しいコード例
 
 ```html
 <img src="shapes.png" alt="" usemap="#shapes" />

@@ -5,11 +5,11 @@ description: Warn if there is not an end tag.
 
 # `require-end-tag`
 
-Warn if there is not an end tag. It doesn't warn if a tag is self-closing and doesn't need the end tag, or the tag is a void element.
+Warn if there is not an end tag. It doesn't warn about a self-closing tag that needs no end tag, or about a void element.
 
 :::note
 
-Currently, this rule doesn't evaluate whether omit possible the end tag.
+Currently, this rule doesn't take into account whether the end tag can be omitted.
 
 :::
 

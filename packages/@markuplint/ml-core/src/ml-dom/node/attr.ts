@@ -1,7 +1,7 @@
 import type { MLElement } from './element.js';
 import type { AttributeNodeType } from './types.js';
 import type { LiteralRenderingContext } from '../helper/literal-values.js';
-import type { ExpressionLanguage, MLASTAttr } from '@markuplint/ml-ast';
+import type { ExpressionLanguage, MLASTAttr, MLASTTextPiece } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 import type { MLMLSpec } from '@markuplint/ml-spec';
 import type { DecodedAttrValue } from '@markuplint/shared';
@@ -936,6 +936,31 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	/**
+	 * What the value renders, piece by piece, each with the part of `valueNode.raw` that gives it, so that a character
+	 * of the value can be found again in the source, as `MLText#renderedText` tells for a text. A run of characters
+	 * that are written as they are is one piece. A character reference, or a literal that is written as code
+	 * (`{"x"}`), gives its characters as a whole.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLAttr`
+	 * @returns The pieces, which are the characters of {@link value}, or `null` when the value is not written in the
+	 *   markup: it is not known, a pretender made it, or it has no value node
+	 */
+	get renderedValue(): readonly MLASTTextPiece[] | null {
+		const { valueNode } = this;
+		if (!valueNode || this.#isPretended || this.isDynamicValue) {
+			return null;
+		}
+		const { value } = this;
+		if (value === '') {
+			return [];
+		}
+		const decoded = this.#decode();
+		return decoded?.value === value
+			? piecesOf(decoded, valueNode.raw)
+			: [{ text: value, start: 0, end: valueNode.raw.length }];
+	}
+
+	/**
 	 * Where a part of the value is in the source. The value is what the language makes of the source (its character
 	 * references decoded), so an offset in it is not an offset in `valueNode`.
 	 *
@@ -1059,4 +1084,34 @@ function resolveIDLAttribute(
 	// The property of a spelling that is not its own (`TABINDEX`) is suggested as well
 	const suggested = idlPropName ?? suggestIDLAttribute(resolved);
 	return suggested && writtenName !== suggested ? { name: resolved, candidate: suggested } : { name: resolved };
+}
+
+/**
+ * The pieces of a decoded value (`decodeAttrValue` of `@markuplint/shared`): what one reference gives shares the
+ * offset where it starts.
+ */
+function piecesOf({ value, offsets }: DecodedAttrValue, raw: string): MLASTTextPiece[] {
+	const pieces: MLASTTextPiece[] = [];
+	let isLastAsWritten = false;
+	let index = 0;
+	while (index < value.length) {
+		const start = offsets[index] ?? 0;
+		let next = index + 1;
+		while (next < value.length && offsets[next] === start) {
+			next++;
+		}
+		const end = offsets[next] ?? raw.length;
+		const text = value.slice(index, next);
+		const isAsWritten = raw.slice(start, end) === text;
+		const last = pieces.at(-1);
+		// A character that is written as it is joins the one before it that is written so as well
+		if (isAsWritten && isLastAsWritten && last) {
+			pieces[pieces.length - 1] = { text: last.text + text, start: last.start, end };
+		} else {
+			pieces.push({ text, start, end });
+		}
+		isLastAsWritten = isAsWritten;
+		index = next;
+	}
+	return pieces;
 }

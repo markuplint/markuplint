@@ -5,13 +5,13 @@ title: 'required-element'
 
 # `required-element`
 
-Renamed to `require-element`. Alias until v6. See [Renames and splits](/docs/migration/v4-to-v5/rules/rule-names).
+`required-element` is renamed to `require-element`. The old name works as an alias until v6. See [Renames and splits](/docs/migration/v4-to-v5/rules/rule-names).
 
 ## `ignoreOmittedElements` default
 
-v4 default: `false` — parser-inserted ghost nodes (for example omitted `<tbody>`) **satisfied** the requirement.
+v4 default: `false`. Elements that are omitted from the source and inserted by the parser (for example `<tbody>`) satisfied the requirement.
 
-v5 default: `true` — only elements present in the source count.
+v5 default: `true`. Only elements written in the source satisfy it.
 
 ```html
 <table>
@@ -21,9 +21,9 @@ v5 default: `true` — only elements present in the source count.
 </table>
 ```
 
-With `required-element` / `require-element`: `["tbody"]` on `table`, v4 was clean; v5 reports.
+If `table` requires `["tbody"]`, v4 reported nothing for this markup, but v5 reports a violation.
 
-Restore v4:
+To restore the v4 behavior:
 
 ```json
 {

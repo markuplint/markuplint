@@ -33,6 +33,7 @@ jobs:
         # Two things are the system's: how large a stack a thread can have (`with_stack_for` of
         # `markuplint-jsx-parser`), and how the thread of the addon ends when Node.js unloads it
         # (`read` in `addon.rs` of `markuplint-js-bindings`). `js-native.yml` runs both on every platform.
+        # `markuplint-js-analysis` asks for a large stack too (`stack_for`), and is not in the addon.
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

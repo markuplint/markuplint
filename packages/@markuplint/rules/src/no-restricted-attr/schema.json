@@ -43,8 +43,8 @@
 							}
 						}
 					],
-					"description": "Specify the attributes **to disallow**. Even if they are allowed in the HTML Standard, you can use this option to intentionally prohibit them based on your project's rules. You can specify the attribute name only, or a value pattern/type so the attribute is disallowed only when its value matches.",
-					"description:ja": "**許可しない**属性を指定します。HTML標準で許可されていたとしても、あえてプロジェクトのルールで禁止するような場合に利用します。属性名だけの指定もできますし、値のパターンや型を指定して、その値に一致する場合だけ禁止することもできます。"
+					"description": "Specify the attributes **to disallow**. Use this option to prohibit attributes by your project's rules even if the HTML Standard allows them. Specify only the attribute name, or add a value pattern or type to disallow the attribute only when its value matches.",
+					"description:ja": "**許可しない**属性を指定します。HTML標準で許可されている属性を、あえてプロジェクトのルールで禁止する場合に使います。属性名だけを指定することも、値のパターンや型も指定して、値が一致する場合だけ禁止することもできます。"
 				}
 			}
 		}

@@ -1,6 +1,6 @@
 # CI/CD integration
 
-Running Markuplint in continuous integration pipelines.
+This page explains how to run Markuplint in continuous integration pipelines.
 
 ## GitHub Actions
 
@@ -22,7 +22,7 @@ jobs:
 
 ## Output formats
 
-Use the `--format` flag to integrate with different CI systems:
+Use the `--format` flag to choose the output for your CI system:
 
 ```shell
 # Default human-readable output
@@ -37,7 +37,7 @@ markuplint "src/**/*.html" --format JSON
 
 ## Gradual adoption
 
-When introducing Markuplint to an existing project with many violations, use these strategies:
+If an existing project has many violations when you introduce Markuplint, you can adopt it gradually in these ways:
 
 ### Limit reported violations
 
@@ -46,7 +46,7 @@ When introducing Markuplint to an existing project with many violations, use the
 markuplint "src/**/*.html" --max-count=50
 ```
 
-This limits only what is shown. The exit code still reflects every violation, so use the strategies below to let CI pass.
+This limits only what is shown. The exit code still reflects every violation, so use one of the options below to let CI pass.
 
 ### Set warning thresholds
 
@@ -57,7 +57,7 @@ markuplint "src/**/*.html" --max-warnings=30
 
 ### Bulk suppressions
 
-Suppress all current violations and enforce rules only on new code:
+Suppress all current violations and apply the rules only to new code:
 
 ```shell
 # Record current violations

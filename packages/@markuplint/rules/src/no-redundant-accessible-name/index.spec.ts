@@ -1086,3 +1086,21 @@ describe('a label is a source when it gives the element a text', () => {
 		},
 	);
 });
+
+describe('the `label` of an option and of a group of options', () => {
+	const overrides = (winner: string, loser: string) => `The accessible name from "${winner}" overrides "${loser}"`;
+
+	test.each([
+		['<select><option aria-label="a" label="b">c</option></select>', 9, [overrides('aria-label', 'label')]],
+		['<select><option aria-label="a">c</option></select>', 9, [overrides('aria-label', 'content')]],
+		// The content is the value of the option, and no name once it has a `label`
+		['<select><option label="Japan">JP</option></select>', 9, []],
+		['<select><optgroup aria-label="a" label="b"></optgroup></select>', 9, [overrides('aria-label', 'label')]],
+		['<optgroup label="a"><legend>b</legend></optgroup>', 1, [overrides('legend', 'label')]],
+	])('[no-redundant-accessible-name-097] %s', async (code, col, messages) => {
+		const { violations } = await mlRuleTest(rule, code);
+		expect(violations.map(({ col, message }) => ({ col, message }))).toStrictEqual(
+			messages.map(message => ({ col, message })),
+		);
+	});
+});

@@ -11,7 +11,19 @@ Disallows referring to an element from the `aria-owns` of more than one element.
 
 Cite: [WAI-ARIA aria-owns property](https://w3c.github.io/aria/#aria-owns)
 
-Every `aria-owns` after the first one in document order that lists an ID is reported. The first one is the first that the markup tells: an `aria-owns` that the markup does not tell is not known to make its element an owner, so it does not count as the first one. An ID is looked for in the tree of the `aria-owns`: the content of a `template` element and a declarative shadow root are trees of their own. An ID that no element has is reported by [`no-refer-to-non-existent-id`](/docs/rules/no-refer-to-non-existent-id), and an element that lists its own ID by [`no-circular-aria-owns`](/docs/rules/no-circular-aria-owns). A document with a block of template syntax is not judged. Nor is an `aria-owns` that the markup does not tell: one whose value is not known until it is rendered, one that a framework component written with a bare `as` attribute may take for itself, or one that a spread attribute after it may override. An ID that refers to an element whose `id` the markup does not tell is not judged either. The earlier `aria-owns` may be one of an element that a component renders (an element that a [pretender](/docs/guides/beyond-html#pretenders) declares in `contents`, or a slot wrapper), which is in the tree of the component.
+When several `aria-owns` attributes list the same ID, every one after the first in document order is reported. An ID is resolved in the tree of the element that has the `aria-owns`. The content of a `template` element and a declarative shadow root are separate trees.
+
+The first `aria-owns` may also belong to an element that a component renders: an element that a [pretender](/docs/guides/beyond-html#pretenders) declares in `contents`, or a slot wrapper. These elements are in the same tree as the component.
+
+An `aria-owns` that can't be determined from the source is not reported, and it doesn't count as the first one. This is the case when:
+
+- its value is only known at render time
+- a spread attribute after it may override it
+- it belongs to a framework component that has an `as` attribute but no matching pretender, so the component may use the prop itself
+
+An ID is not checked if it refers to an element whose `id` can't be determined from the source. A document that contains a template language block is not checked at all.
+
+An ID that no element has is reported by [`no-refer-to-non-existent-id`](/docs/rules/no-refer-to-non-existent-id), and an element that lists its own ID by [`no-circular-aria-owns`](/docs/rules/no-circular-aria-owns).
 
 ❌ Examples of **incorrect** code for this rule
 

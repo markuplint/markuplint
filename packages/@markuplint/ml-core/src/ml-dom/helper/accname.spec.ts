@@ -1,4 +1,5 @@
 import { parser } from '@markuplint/html-parser';
+import { parser as jsxParser } from '@markuplint/jsx-parser';
 import { ARIA_RECOMMENDED_VERSION, getComputedRole } from '@markuplint/ml-spec';
 import { test, expect } from 'vitest';
 
@@ -57,7 +58,7 @@ test('Invisible element', () => {
 	expect(getAccname(c('<button aria-disabled="true">label</button>'), '1.2')).toBe('label');
 	expect(getAccname(c('<button aria-hidden="true">label</button>'), '1.2')).toBe('');
 	expect(getAccname(c('<button hidden>label</button>'), '1.2')).toBe('');
-	expect(getAccname(c('<button style="display: none">label</button>'), '1.2')).toBe('label'); // Do not support the style attribute yet.
+	expect(getAccname(c('<button style="display: none">label</button>'), '1.2')).toBe(''); // The style attribute hides it
 });
 
 /**
@@ -281,4 +282,93 @@ test('a template that a slot takes contributes nothing to the name', () => {
 			'<div role="button"><template shadowrootmode="open"><slot></slot></template><template>X</template>Save</div>',
 		),
 	).toBe('Save');
+});
+
+test.each([
+	['<a href="#">c</a>', 'content'],
+	['<a href="#" aria-label="l">c</a>', 'aria-label'],
+	['<img alt="a">', 'alt'],
+	['<div>t</div>', null],
+])('The source of the accessible name: %s', (source, nameSource) => {
+	expect(c(source).getAccessibleNameSource(ARIA_RECOMMENDED_VERSION)).toBe(nameSource);
+});
+
+test('The `figcaption` that names an image', () => {
+	const document = createTestDocument('<figure><img src="a"><figcaption>cap</figcaption></figure>');
+	const img = document.querySelector('img')!;
+	expect(img.getNamingFigcaption()?.raw).toBe('<figcaption>');
+	expect(img.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe('cap');
+	expect(img.getAccessibleNameSource(ARIA_RECOMMENDED_VERSION)).toBe('figcaption');
+});
+
+test('A `figcaption` that is in a branch of a condition may name an image', () => {
+	const document = createTestDocument('<figure><img src="a" />{ok && <figcaption>cap</figcaption>}</figure>', {
+		parser: jsxParser,
+	});
+	const img = document.querySelector('img')!;
+	expect(img.getNamingFigcaption()?.raw).toBe('<figcaption>');
+});
+
+test('An image that has `alt` is not named by a `figcaption`', () => {
+	const document = createTestDocument('<figure><img src="a" alt=""><figcaption>cap</figcaption></figure>');
+	expect(document.querySelector('img')!.getNamingFigcaption()).toBeNull();
+});
+
+test.each([
+	['<button>x<datalist><option>y</option></datalist></button>', 'button', 'x'],
+	['<div><label>x<input list="d"><datalist id="d"><option>y</option></datalist></label></div>', 'input', 'x'],
+	// What refers to it reads it, as it reads any hidden element
+	['<div><button aria-labelledby="d"></button><datalist id="d"><option>y</option></datalist></div>', 'button', 'y'],
+	// An option of a datalist is a suggestion that the browser shows, and it has its name when it is asked for itself
+	['<datalist><option>y</option></datalist>', 'option', 'y'],
+])('a datalist is no part of the content of a name: %s', (html, selector, expected) => {
+	const el = createTestDocument(html).querySelector(selector)!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
+});
+
+/**
+ * @see https://w3c.github.io/accname/#computation-steps — step 2A
+ */
+test.each([
+	['<button>x<span style="display:none">y</span></button>', 'button', 'x'],
+	['<button>x<span style="visibility: hidden">y</span></button>', 'button', 'x'],
+	['<button>x<noscript>y</noscript></button>', 'button', 'x'],
+	['<button style="display:none">x</button>', 'button', ''],
+	// What names an element by a reference, or natively, is read though it is hidden
+	['<div><button aria-labelledby="t"></button><p id="t" style="display:none">y</p></div>', 'button', 'y'],
+	[
+		'<div><button aria-labelledby="t"></button><p id="t">x<span style="display:none">y</span></p></div>',
+		'button',
+		'x',
+	],
+	['<div><label for="a" style="display:none">y</label><input id="a"></div>', 'input', 'y'],
+])('what is not shown is no part of the content of a name: %s', (html, selector, expected) => {
+	const el = createTestDocument(html).querySelector(selector)!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
+});
+
+// `visibility` is inherited, and a descendant can set it back
+test.each([
+	[
+		'<button><span style="visibility:hidden"><span style="visibility:visible">x</span></span></button>',
+		'button',
+		'x',
+	],
+	[
+		'<button><span style="visibility:hidden"><b>a</b><i style="visibility:visible">x</i></span></button>',
+		'button',
+		'x',
+	],
+	[
+		'<button><span style="visibility:hidden"><img alt="a"><i style="visibility:visible">x</i></span></button>',
+		'button',
+		'x',
+	],
+	['<button><span style="backface-visibility:hidden">x</span></button>', 'button', 'x'],
+	['<div><label for="a" style="visibility:hidden"><span>y</span></label><input id="a"></div>', 'input', 'y'],
+	['<fieldset><legend style="visibility:hidden"><span>y</span></legend></fieldset>', 'fieldset', 'y'],
+	['<div><button aria-labelledby="a"></button><p id="a" style="visibility:hidden"><b>y</b></p></div>', 'button', 'y'],
+])('a name leaves out only what is not visible: %s', (html, selector, expected) => {
+	const el = createTestDocument(html).querySelector(selector)!;
+	expect(el.getAccessibleName(ARIA_RECOMMENDED_VERSION)).toBe(expected);
 });

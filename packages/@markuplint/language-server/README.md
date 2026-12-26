@@ -8,7 +8,7 @@
 npm install --save-dev @markuplint/language-server
 ```
 
-The server starts with `markuplint-language-server --stdio`. It needs no settings: it lints with the project's markuplint config file (`.markuplintrc` and its siblings), falls back to `markuplint:recommended` as the CLI does, and loads the markuplint installed in the project. The markuplint that ships with this package is used when the project has none.
+The server starts with `markuplint-language-server --stdio`. It needs no settings. It lints with the project's markuplint config file (such as `.markuplintrc`) and falls back to `markuplint:recommended` as the CLI does. It loads the markuplint installed in the project, or the one that ships with this package when the project has none.
 
 Which files the server receives is up to the client, so list the extensions you want linted in its configuration.
 
@@ -67,7 +67,7 @@ A client passes them as `initializationOptions`. All of them are optional.
 
 | Option               | Description                                                                                                                              |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `severityMap`        | Re-reports diagnostics with another severity: `{ "warning": "error" }`. Keys are `error`, `warning`, `info`; values add `hint`.          |
+| `severityMap`        | Re-reports diagnostics with another severity: `{ "warning": "error" }`. Keys are `error`, `warning`, `info`; values can also be `hint`.  |
 | `workingDirectories` | Working directories for monorepos, as in the VS Code extension's `markuplint.workingDirectories` setting.                                |
 | `workspaceFolders`   | Absolute paths of the workspace folders. The `workspaceFolders` and `rootUri` of the `initialize` request are used when this is not set. |
 | `gitPath`            | Path to the `git` binary that bulk suppression uses.                                                                                     |

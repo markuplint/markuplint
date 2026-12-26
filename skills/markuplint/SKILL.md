@@ -15,7 +15,7 @@ An HTML linter that checks conformance with HTML Standard, WAI-ARIA, and project
 - GitHub: https://github.com/markuplint/markuplint
 - Playground: https://playground.markuplint.dev
 
-**Documentation base URL**: check the installed version with `npx markuplint --version`. If it contains `alpha`, `beta`, or `rc`, replace `https://markuplint.dev` with `https://next.markuplint.dev` in every documentation URL below — the stable site does not document prerelease behavior.
+**Documentation base URL**: check the installed version with `npx markuplint --version`. If it contains `alpha`, `beta`, or `rc`, replace `https://markuplint.dev` with `https://next.markuplint.dev` in every documentation URL below. The stable site does not document prerelease behavior.
 
 ## Reading Violation Messages
 
@@ -25,9 +25,9 @@ Format: `message (ruleId) [named-rule]`
 The attribute name is duplicated (no-duplicate-attr) [html-standard/attr-duplication]
 ```
 
-- **`ruleId`** (`no-duplicate-attr`) — the base rule. Always present.
-- **`named-rule`** (`html-standard/attr-duplication`) — preset-defined alias. Present only for named rules. The `namespace/` prefix indicates which preset defined it (e.g., `a11y/`, `html-standard/`, `performance/`).
-- **`severity`** — `error` (exit code 1), `warning` (exit code 0 by default), or `info`.
+- `ruleId` (`no-duplicate-attr`): the base rule. Always present.
+- `named-rule` (`html-standard/attr-duplication`): an alias defined by a preset. Present only for named rules. The `namespace/` prefix shows which preset defined it (e.g., `a11y/`, `html-standard/`, `performance/`).
+- `severity`: `error` (exit code 1), `warning` (exit code 0 by default), or `info`.
 
 To look up any rule: `https://markuplint.dev/docs/rules/{ruleId}`
 
@@ -83,11 +83,11 @@ Always quote glob patterns to prevent shell expansion.
 
 ### Element-specific rules
 
-`nodeRules` — targets the matched element. `childNodeRules` — targets descendants (add `"inheritance": true` for all descendants, not just direct children).
+`nodeRules` targets the matched element. `childNodeRules` targets its direct children (add `"inheritance": true` for all descendants).
 
 ### Ancestor matching
 
-Use `:is(selector *)`. Do NOT use `:closest()` — it is deprecated.
+Use `:is(selector *)`. Do NOT use `:closest()`, which is deprecated.
 
 ```json
 { "selector": "div:is(nav *)" }
@@ -113,16 +113,16 @@ Default mode only flags a literal `<`. The `strict` option (also flagging `>`, `
 
 ## Documentation URLs
 
-| Topic | URL |
-| --- | --- |
-| All rules | `https://markuplint.dev/docs/rules` |
-| Specific rule | `https://markuplint.dev/docs/rules/{rule-id}` |
-| Presets | `https://markuplint.dev/docs/guides/presets` |
-| Framework setup | `https://markuplint.dev/docs/guides/beyond-html` |
+| Topic             | URL                                                    |
+| ----------------- | ------------------------------------------------------ |
+| All rules         | `https://markuplint.dev/docs/rules`                    |
+| Specific rule     | `https://markuplint.dev/docs/rules/{rule-id}`          |
+| Presets           | `https://markuplint.dev/docs/guides/presets`           |
+| Framework setup   | `https://markuplint.dev/docs/guides/beyond-html`       |
 | Config properties | `https://markuplint.dev/docs/configuration/properties` |
-| Selectors | `https://markuplint.dev/docs/guides/selectors` |
-| CLI options | `https://markuplint.dev/docs/guides/cli` |
-| FAQ | `https://markuplint.dev/docs/guides/faq` |
-| Migration (v4→v5) | `https://markuplint.dev/docs/migration/v4-to-v5` |
+| Selectors         | `https://markuplint.dev/docs/guides/selectors`         |
+| CLI options       | `https://markuplint.dev/docs/guides/cli`               |
+| FAQ               | `https://markuplint.dev/docs/guides/faq`               |
+| Migration (v4→v5) | `https://markuplint.dev/docs/migration/v4-to-v5`       |
 
 Use `WebFetch` on these URLs when you need current details.

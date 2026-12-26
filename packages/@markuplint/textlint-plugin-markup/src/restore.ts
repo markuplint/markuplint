@@ -27,6 +27,8 @@ type IgnoreMessage = IgnoredRange & {
  * - One about a partial block is left out, unless its rule is in `partialTextRules` and it is about no other block. The
  *   plugin cannot know which rule can judge a part of a paragraph, nor keep a rule from running on it. It chooses here,
  *   by the id that textlint reports the diagnostic with.
+ * - One that the reading of the names gives at the same place as the reading of what is seen, by the same rule, is told
+ *   once: the one of what is seen (`ProseBlock.isName`).
  * - None has a fix or a suggestion. Both replace a range of the projected text, which is not the text of the file.
  *
  * @param messages - What `postProcess` gets
@@ -60,7 +62,8 @@ export function restoreMessages(
 	const ignoredInText = new IgnoredRanges(rangesOfText);
 	const ignoredInSource = new IgnoredRanges(rangesOfSource);
 
-	const restored: TextlintMessage[] = [];
+	const restored: { readonly diagnostic: TextlintMessage; readonly isName: boolean }[] = [];
+	const seen = new Set<string>();
 	for (const message of diagnostics) {
 		if (ignoredInText.has(message.ruleId, message.range)) {
 			continue;
@@ -78,9 +81,19 @@ export function restoreMessages(
 		const diagnostic = { ...message, index: range[0], line: start.line, column: start.column, range, loc };
 		delete diagnostic.fix;
 		delete diagnostic.suggestions;
-		restored.push(diagnostic);
+		const isName = blocks.length > 0 && blocks.every(block => block.isName);
+		if (!isName) {
+			seen.add(placeOf(diagnostic.ruleId, range));
+		}
+		restored.push({ diagnostic, isName });
 	}
-	return restored;
+	return restored
+		.filter(({ diagnostic, isName }) => !isName || !seen.has(placeOf(diagnostic.ruleId, diagnostic.range)))
+		.map(({ diagnostic }) => diagnostic);
+}
+
+function placeOf(ruleId: string, [start, end]: readonly [number, number]): string {
+	return `${ruleId} ${start} ${end}`;
 }
 
 /** Whether what a rule says of the blocks is right for the document that they are of. */

@@ -7,7 +7,7 @@ description: Warns when required ARIA properties for a role are missing.
 
 Warns when required ARIA properties for a role are missing.
 
-The names of ARIA attributes are compared as [`no-unknown-attr`](/docs/rules/no-unknown-attr#attribute-name-case) compares names (see its "Attribute name case" section): `ARIA-LABEL` is the same attribute as `aria-label` where the DOM treats attribute names as case-insensitive, such as on an HTML element, and a different one where it does not, such as on an `<svg>` element in JSX.
+ARIA attribute names are compared in the same way as in [`no-unknown-attr`](/docs/rules/no-unknown-attr#attribute-name-case) (see its "Attribute name case" section). Where the DOM ignores the case of attribute names, such as on an HTML element, `ARIA-LABEL` and `aria-label` are the same attribute. Where it doesn't, such as on an `<svg>` element in JSX, they are different attributes.
 
 ❌ Examples of **incorrect** code for this rule
 
@@ -21,9 +21,9 @@ The names of ARIA attributes are compared as [`no-unknown-attr`](/docs/rules/no-
 <div role="slider" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"></div>
 ```
 
-:::note Conditional required: `separator`
+:::note[Conditionally required: `separator`]
 
-For the `separator` role, `aria-valuenow` is required only when the element is focusable (e.g. has `tabindex`, or is interactive content like `<button>` / `<a href>`). A non-focusable `<div role="separator">` is treated as a static structural separator per [WAI-ARIA](https://w3c.github.io/aria/#separator) and does not require `aria-valuenow`. `aria-valuemin` and `aria-valuemax` are not required in any version of WAI-ARIA, as the prose of the role asks for them only when they differ from their implicit `0` and `100`, though the table of WAI-ARIA 1.1 lists them.
+For the `separator` role, `aria-valuenow` is required only when the element is focusable (e.g. it has `tabindex`, or is interactive content like `<button>` / `<a href>`). A non-focusable `<div role="separator">` is treated as a static structural separator per [WAI-ARIA](https://w3c.github.io/aria/#separator) and doesn't require `aria-valuenow`. `aria-valuemin` and `aria-valuemax` are not required in any version of WAI-ARIA. The table in WAI-ARIA 1.1 lists them, but the text of the role requires them only when they differ from their implicit values, `0` and `100`.
 
 ```html
 <!-- ✅ Static structural separator -->

@@ -1,12 +1,12 @@
 ---
-description: aria-hiddenで非表示にされたサブツリー内にフォーカス可能なインタラクティブ要素がある場合に警告します。
+description: aria-hiddenで非表示にされたサブツリー内に、フォーカス可能なインタラクティブ要素がある場合に警告します。
 ---
 
 # `no-focusable-in-aria-hidden`
 
-aria-hiddenで非表示にされたサブツリー内にフォーカス可能なインタラクティブ要素がある場合に警告します。
+`aria-hidden`で非表示にされたサブツリー内に、フォーカス可能なインタラクティブ要素がある場合に警告します。
 
-先祖の`aria-hidden`は、アクセシビリティツリーに沿って探します。`template`要素の内容は書かれた場所では描画されず、マークアップからはどこに挿入されるか分かりません。そのため、`template`要素の外にある`aria-hidden`は、その内容の要素には数えません。宣言的シャドウルート(`<template shadowrootmode>`)の内容はホストの中に描画されるため、ホストとその先祖の`aria-hidden`を数えます。
+`aria-hidden`を持つ祖先は、アクセシビリティツリーに沿って検索します。`template`要素の内容は書かれた場所ではレンダリングされず、どこに挿入されるかもソースコードから判別できません。そのため、`template`要素の外にある`aria-hidden`は、その内容の要素には適用しません。宣言的シャドウルート（`<template shadowrootmode>`）の内容はホストの中にレンダリングされるため、ホストとその祖先の`aria-hidden`を適用します。
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 

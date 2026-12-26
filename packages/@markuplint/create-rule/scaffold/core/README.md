@@ -12,11 +12,11 @@ __description__
 ❌ Examples of **incorrect** code for this rule
 
 ```html
-<todo>Write incorrect codes</todo>
+<todo>Write incorrect code</todo>
 ```
 
 ✅ Examples of **correct** code for this rule
 
 ```html
-<todo>Write correct codes</todo>
+<todo>Write correct code</todo>
 ```

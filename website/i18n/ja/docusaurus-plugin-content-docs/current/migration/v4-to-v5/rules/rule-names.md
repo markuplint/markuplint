@@ -5,35 +5,35 @@ title: '改名と分割'
 
 # ルールの改名と分割
 
-**安定版 v4**（`v4.18.3`）由来のルール名変更のマスターです。改名・分割を超えるオプション形式は `rules/` 配下。[ARIA バージョンと `wai-aria` の対応](/docs/migration/v4-to-v5/aria) も参照してください。
+v4の最後の安定版（`v4.18.3`）のルールのうち、改名または分割されたものの一覧です。オプションの形式も変わったルールについては、このセクションの各ルールのページで説明しています。ARIAのバージョンと`wai-aria`のオプションについては、[ARIA](/docs/migration/v4-to-v5/aria)を参照してください。
 
-v5 は動詞 prefix、独立した検査ごとに 1 ルール、仕様準拠メタデータです。**v4 の組み込み 38 ルールは v5 で 112 になります。** うち 12 がリネーム、10 が分割、`wai-aria` が 21 ルール、残りは v4 に前身のない新検査です。
+v5では組み込みルールを再編しました。ルール名の多くは動詞の接頭辞（`no-`、`require-`）で始まり、独立した検査ごとに1つのルールになり、仕様への準拠に関するメタデータが付きました。v4の38の組み込みルールは、v5で112になります。内訳は、改名が12、分割が10、`wai-aria`から独立したルールが21で、残りはv4になかった新しい検査です。
 
-**改名・分割された**旧名は非推奨警告付きで展開されます（v6 で削除）。**名前が変わっていない**ルールにはエイリアスがありません。[既知の移行ギャップ](#既知の移行ギャップ) を参照してください。
+改名または分割されたルールは、旧名もエイリアスとして使えます。Markuplintは非推奨の警告を出し、設定を新しいルールに展開します。エイリアスはv6で削除されます。**名前が変わっていない**ルールには、検査の一部が別のルールに移っていてもエイリアスがありません。[自分で追加する必要がある検査](#known-migration-gap)を参照してください。
 
 ## カテゴリ
 
-v4 は 5 分類（`validation`、`a11y`、`naming-convention`、`maintainability`、`style`）。v5 は各 `meta.ts` の `category` による 9 分類です。設定ファイルには出ません。
+v4のカテゴリは5つ（`validation`、`a11y`、`naming-convention`、`maintainability`、`style`）でした。v5では、各ルールの`meta.ts`の`category`に基づく9つに分かれます。カテゴリはルール一覧のページでの分類に使うだけで、設定ファイルには書きません。
 
 | カテゴリ          | 内容                                            |
 | ----------------- | ----------------------------------------------- |
-| `syntax`          | パースレベルの適合                              |
+| `syntax`          | 構文解析レベルの適合性                          |
 | `structure`       | コンテンツモデル、祖先、doctype、テーブルモデル |
-| `attributes`      | 属性名・値                                      |
-| `references`      | ID・フラグメント参照                            |
-| `forms`           | フォーム                                        |
-| `a11y`            | ARIA とアクセシビリティ                         |
-| `style`           | 書式・命名の選好                                |
-| `maintainability` | プロジェクト衛生                                |
-| `compat`          | browserslist × BCD、実験的・非標準              |
+| `attributes`      | 属性の名前と値の適合性                          |
+| `references`      | IDとフラグメントの参照                          |
+| `forms`           | フォームコントロールの検査                      |
+| `a11y`            | ARIAとアクセシビリティ                          |
+| `style`           | 書式や命名の好み                                |
+| `maintainability` | マークアップの保守性                            |
+| `compat`          | browserslist × BCD、実験的・非標準の機能        |
 
-`naming-convention`（`class-naming` のみ）は `style` に入ります。
+`naming-convention`（`class-naming`だけ）は`style`に統合しました。
 
-## 1:1 リネーム
+## 1対1の改名 {#11-renames}
 
-安定版 v4 に存在した 12 件です。
+安定版v4の次の12ルールは、名前だけが変わりました。
 
-| 旧名 (v4)                   | 新名                       |
+| 旧名（v4）                  | 新名                       |
 | --------------------------- | -------------------------- |
 | `attr-duplication`          | `no-duplicate-attr`        |
 | `id-duplication`            | `no-duplicate-id`          |
@@ -48,122 +48,122 @@ v4 は 5 分類（`validation`、`a11y`、`naming-convention`、`maintainability
 | `no-use-event-handler-attr` | `no-event-handler-attr`    |
 | `use-list`                  | `no-pseudo-list`           |
 
-`required-attr` → `require-attr` は `{ name, value }` 照合を維持します。[スコープ変更](#スコープ変更) を参照。
+`require-attr`は、`required-attr`と同じく`{ name, value }`による照合ができます。[検査範囲の変更](#scope-changes)を参照してください。
 
 ## 分割
 
-安定版 v4 に存在した 10 名です。分割先は独立して設定できます。
+安定版v4の次の10ルールは分割されました。分割先のルールは個別に設定できます。
 
-| 旧名 (v4)                     | 分割先                             | 検査内容                                                             |
-| ----------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
-| `invalid-attr`                | `no-unknown-attr`                  | 仕様にない名前                                                       |
-|                               | `no-disallowed-attr`               | 定義はあるがここでは不許可                                           |
-|                               | `no-invalid-attr-value`            | 値の型・文法                                                         |
-|                               | `no-restricted-attr`               | ユーザーの `disallowAttrs` のみ。未設定ならエイリアスに含めない      |
-| `doctype`                     | `require-doctype`                  | DOCTYPE 欠如                                                         |
-|                               | `no-obsolete-doctype`              | 旧 public/system 識別子。`denyObsoleteType: false` なら省略          |
-| `character-reference`         | `no-malformed-character-reference` | 不正な文字参照                                                       |
-|                               | `no-unescaped-char`                | エスケープされていない `<` / 曖昧な `&`                              |
-| `deprecated-attr`             | `no-obsolete-attr`                 | 仕様から削除された属性（`error`）                                    |
-|                               | `no-deprecated-attr`               | 仕様/BCD の非推奨（`warning`）                                       |
-| `deprecated-element`          | `no-obsolete-element`              | 廃止要素（`error`）                                                  |
-|                               | `no-deprecated-element`            | 非推奨要素（`warning`）                                              |
-| `landmark-roles`              | `no-nested-top-level-landmark`     | 入れ子の `banner` / `main` / `contentinfo`                           |
-|                               | `require-landmark-label`           | 重複ランドマークの名前。`labelEachArea: false` なら省略              |
-| `no-refer-to-non-existent-id` | `no-refer-to-non-existent-id`      | `DOMID` / ARIA ID 参照（名前維持 — [ギャップ](#既知の移行ギャップ)） |
-|                               | `no-broken-fragment-link`          | `a[href]` / `area[href]` フラグメント                                |
-| `permitted-contents`          | `permitted-contents`               | 子のコンテンツモデル（名前維持 — [ギャップ](#既知の移行ギャップ)）   |
-|                               | `no-disallowed-ancestor`           | `forbiddenAncestors`                                                 |
-|                               | `require-ancestor`                 | `descendantOf`                                                       |
-|                               | `no-duplicate-sibling-attr`        | 兄弟間で一意な属性                                                   |
-| `required-h1`                 | `require-h1`                       | `<h1>` 欠如                                                          |
-|                               | `no-duplicate-h1`                  | 重複 `<h1>`。`expected-once: false` なら省略                         |
-| `table-row-column-alignment`  | `no-table-cell-overlap`            | セル重なり（`error`）                                                |
-|                               | `no-table-span-overflow`           | 行グループを越える span（`error`）                                   |
-|                               | `no-empty-table-track`             | アンカーのない行・列（`error`）                                      |
-|                               | `consistent-table-row-length`      | 列数の不揃い（`warning`）                                            |
+| 旧名（v4）                    | 分割先                             | 検査内容                                                                                                     |
+| ----------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `invalid-attr`                | `no-unknown-attr`                  | 仕様で定義されていない属性名                                                                                 |
+|                               | `no-disallowed-attr`               | 定義されているが、その場所では許可されない属性名（`noUse`、条件を満たさない場合、自律カスタム要素の`is`）    |
+|                               | `no-invalid-attr-value`            | 値の型・文法                                                                                                 |
+|                               | `no-restricted-attr`               | ユーザーが指定した`disallowAttrs`だけ。`disallowAttrs`が未設定ならエイリアスに含まれない                     |
+| `doctype`                     | `require-doctype`                  | DOCTYPEの欠落                                                                                                |
+|                               | `no-obsolete-doctype`              | 旧式の公開識別子・システム識別子（`about:legacy-compat`は引き続き許可）。`denyObsoleteType`が`false`なら除外 |
+| `character-reference`         | `no-malformed-character-reference` | 不正な文字参照                                                                                               |
+|                               | `no-unescaped-char`                | エスケープされていない`<`、曖昧な`&`                                                                         |
+| `deprecated-attr`             | `no-obsolete-attr`                 | HTML LSで廃止された属性（`error`）                                                                           |
+|                               | `no-deprecated-attr`               | 仕様またはBCDで非推奨の属性（`warning`）                                                                     |
+| `deprecated-element`          | `no-obsolete-element`              | 廃止された要素（`error`）                                                                                    |
+|                               | `no-deprecated-element`            | 非推奨の要素（`warning`）                                                                                    |
+| `landmark-roles`              | `no-nested-top-level-landmark`     | 入れ子の`banner` / `main` / `contentinfo`（`ignoreRoles`は引き継ぐ）                                         |
+|                               | `require-landmark-label`           | アクセシブルな名前のない重複したランドマーク。`labelEachArea`が`false`なら除外                               |
+| `no-refer-to-non-existent-id` | `no-refer-to-non-existent-id`      | `DOMID`とARIAのID参照（名前は同じで、[エイリアスなし](#known-migration-gap)）                                |
+|                               | `no-broken-fragment-link`          | `a[href]` / `area[href]`のフラグメント（`fragmentRefersNameAttr`はこのルールに移動）                         |
+| `permitted-contents`          | `permitted-contents`               | 子要素のコンテンツモデル（名前は同じで、[エイリアスなし](#known-migration-gap)）                             |
+|                               | `no-disallowed-ancestor`           | `forbiddenAncestors`                                                                                         |
+|                               | `require-ancestor`                 | `descendantOf`                                                                                               |
+|                               | `no-duplicate-sibling-attr`        | 兄弟要素の間で一意でなければならない属性（`track[default]`など）                                             |
+| `required-h1`                 | `require-h1`                       | `<h1>`の欠落                                                                                                 |
+|                               | `no-duplicate-h1`                  | `<h1>`の重複。`expected-once`が`false`なら除外                                                               |
+| `table-row-column-alignment`  | `no-table-cell-overlap`            | セルの重なり（`error`）                                                                                      |
+|                               | `no-table-span-overflow`           | 行グループや表の範囲を越える結合（`error`）                                                                  |
+|                               | `no-empty-table-track`             | 起点になるセルが1つもない行・列（`error`）                                                                   |
+|                               | `consistent-table-row-length`      | 列数の不揃い（`warning`）                                                                                    |
 
-`aria-*` と `role` は `invalid-attr` 系の仕様検査 3 ルールでは対象外です。ARIA ルールが担当します。
+`invalid-attr`から分割された4ルールのうち、仕様に基づいて検査する3ルールは、`aria-*`と`role`を対象にしません。これらはARIAのルールが検査します。
 
-### オプション連動の分割
+### 旧オプションによって分割先が変わるルール {#option-routed-splits}
 
-- `doctype`: `denyObsoleteType` が `false` なら `no-obsolete-doctype` を付けない。
-- `landmark-roles`: `labelEachArea` が `false` なら `require-landmark-label` を付けない。
-- `required-h1`: `expected-once` が `false` なら `no-duplicate-h1` を付けない。
-- `invalid-attr`: `disallowAttrs` があるときだけ `no-restricted-attr`。振り分けは [`invalid-attr`](/docs/migration/v4-to-v5/rules/invalid-attr)。
+ほとんどの分割では、エイリアスが旧設定をすべての分割先にコピーします。次のルールは例外です。
 
-エイリアスが自動で行います。手書きするなら同じ振り分けにしてください。
+- `doctype`：`denyObsoleteType`が`false`の場合、`no-obsolete-doctype`は含まれません。
+- `landmark-roles`：`labelEachArea`が`false`の場合、`require-landmark-label`は含まれません。
+- `required-h1`：`expected-once`が`false`の場合、`no-duplicate-h1`は含まれません。
+- `invalid-attr`：`disallowAttrs`を設定していた場合だけ、`no-restricted-attr`が含まれます。各オプションの移行先は[`invalid-attr`](/docs/migration/v4-to-v5/rules/invalid-attr)を参照してください。
 
-## v5 での新規（v4 に相当なし）
+エイリアスはこれを自動で処理します。設定を手作業で書き換える場合も、同じようにしてください。
 
-移行元のない検査です。プリセットが有効化するものは [プリセット](#プリセットの変更) を参照。
+## v5で追加されたルール（v4に相当するルールなし） {#new-in-v5-no-v4-equivalent}
+
+v4に相当するルールがないため、移行の必要はありません。一部はプリセットで有効になります（[プリセットの変更](#preset-changes)を参照）。
 
 `attr-order`、`form-attr-references-form`、`head-element-order`、`input-list-references-datalist`、`itemprop-requires-itemscope`、`label-for-references-labelable`、`label-no-multiple-controls`、`link-types`、`map-id-name-match`、`meta-charset-position`、`meter-value-bounds`、`no-always-matching-source`、`no-aria-hidden-on-hidden-until-found`、`no-content-after-body`、`no-duplicate-autofocus`、`no-duplicate-visible-main`、`no-experimental-features`、`no-extra-selected-options`、`no-input-file-value`、`no-mismatched-aspect-ratio`、`no-mixed-srcset-descriptors`、`no-nonstandard-features`、`no-redundant-accessible-name`、`no-stray-head-or-body-tag`、`no-stray-start-tag-or-doctype`、`no-unclosed-element-at-eof`、`no-unpaired-srcset-sizes`、`no-unsupported-browser-features`、`progress-value-bounds`、`require-dialog-autofocus`、`sizes-auto-requires-lazy-loading`、`usemap-references-map`、`valid-importmap`、`valid-speculation-rules`。
 
-`label-no-multiple-controls` はルール名としては新規ですが、検査自体は v4 の `label-has-control` 内にありました。[既知の移行ギャップ](#既知の移行ギャップ)。
+`label-no-multiple-controls`は新しいルール名ですが、検査そのものはv4の`label-has-control`に含まれていました。[自分で追加する必要がある検査](#known-migration-gap)を参照してください。
 
-`require-parent-role` と `tab-requires-tabpanel` は v4 の `wai-aria` 実装には無く、エイリアスと `a11y` プリセットでは有効になります。[ARIA](/docs/migration/v4-to-v5/aria)。
+ARIAのルールのうち`require-parent-role`と`tab-requires-tabpanel`も、v4の`wai-aria`になかった新しい検査です。ただし、`wai-aria`エイリアスの展開先には含まれます。[ARIA](/docs/migration/v4-to-v5/aria)を参照してください。
 
 ## 削除
 
-ルール名として消える v4 組み込みは `wai-aria` だけです。v6 までエイリアスで 21 ルールに展開されます。
+v4の組み込みルールのうち、削除されたのは`wai-aria`だけです。v6までは、エイリアスが21ルールに展開します。
 
-## スコープ変更
+## 検査範囲の変更 {#scope-changes}
 
-- **`require-attr`**: v4 `required-attr` と同じ範囲（`{ name, value }` 含む）。
-- **`label-has-control`**: 関連コントロールが無い `<label>` のみ。2 つ目のコントロールは `label-no-multiple-controls`。
+- `require-attr`：検査範囲はv4の`required-attr`と同じです。`{ name, value }`のパターンも使えます。
+- `label-has-control`：関連付けられたコントロールがない`<label>`だけを報告します。子孫に2つ目のコントロールがある場合は、`label-no-multiple-controls`が報告します。
 
-## 既知の移行ギャップ {#既知の移行ギャップ}
+## 自分で追加する必要がある検査 {#known-migration-gap}
 
 :::danger
-旧名がそのまま残るため **非推奨警告はありません。** 生設定で旧名だけ有効だと、分割先の検査が静かに落ちます。
+次の表のルールは同じ名前のまま残っているため、**非推奨の警告は出ません**。プリセットを使わずにこれらのルールだけを有効にしていると、新しいルールに移った検査は実行されなくなります。
 :::
 
-| 使い続ける v4 名              | 自分で足す分割先                                                          |
+| 使っているルール              | 追加するルール                                                            |
 | ----------------------------- | ------------------------------------------------------------------------- |
 | `permitted-contents`          | `no-disallowed-ancestor`、`require-ancestor`、`no-duplicate-sibling-attr` |
 | `no-refer-to-non-existent-id` | `no-broken-fragment-link`                                                 |
 | `label-has-control`           | `label-no-multiple-controls`                                              |
 
-`markuplint:html-standard` は `permitted-contents` の兄弟と `label-no-multiple-controls` を既に入れています。`markuplint:a11y` は `no-broken-fragment-link` と `label-has-control` です。`markuplint:recommended` は両方を extends します。
+プリセットを使っている場合、`markuplint:html-standard`は、`label-no-multiple-controls`と、`permitted-contents`から分割された3ルールを有効にします。`markuplint:a11y`は、`no-broken-fragment-link`と`label-has-control`を有効にします。`markuplint:recommended`は、この両方を継承しています。
 
-プリセットでも残る穴:
+どちらか一方のプリセットだけを継承している場合は、次の検査が不足します。
 
-- **`markuplint:html-standard` だけ** では `no-broken-fragment-link` は入りません（`a11y` のみ）。`no-refer-to-non-existent-id` は入ります。
-- **`markuplint:a11y` だけ** では `label-no-multiple-controls` は入りません（`html-standard` のみ）。v4 の `a11y` では `label-has-control` がこの検査もしていました。
+- `markuplint:html-standard`だけの場合、`no-refer-to-non-existent-id`は有効になりますが、`no-broken-fragment-link`は有効になりません（`a11y`だけに含まれます）。
+- `markuplint:a11y`だけの場合、`label-no-multiple-controls`は有効になりません（`html-standard`だけに含まれます）。v4の`a11y`では、`label-has-control`がこの検査も実行していました。
 
-## severity の変更
+## 深刻度の変更 {#severity-changes}
 
-v4 の既定は `createRule` が指定しなければ `error` です。
+デフォルトの深刻度を比較した表です。v4では、`defaultSeverity`を指定していないルールは`error`でした。
 
-| ルール                                                                      | v4                                              | v5        |
-| --------------------------------------------------------------------------- | ----------------------------------------------- | --------- |
-| `no-table-cell-overlap` / `no-table-span-overflow` / `no-empty-table-track` | `warning`（`table-row-column-alignment`）       | `error`   |
-| `consistent-table-row-length`                                               | `warning`（同じ複合ルール）                     | `warning` |
-| `no-duplicate-dt`                                                           | `error`                                         | `warning` |
-| `no-obsolete-attr` / `no-obsolete-element`                                  | `error`（`deprecated-*`）                       | `error`   |
-| `no-deprecated-attr` / `no-deprecated-element`                              | `error`（同じ複合）                             | `warning` |
-| `no-broken-fragment-link`                                                   | `error`（`no-refer-to-non-existent-id` の一部） | `warning` |
-| `require-h1` / `no-duplicate-h1`                                            | `error`（`required-h1`）                        | `warning` |
-| `require-adjacent-popover`                                                  | `error`（`neighbor-popovers`）                  | `warning` |
+| ルール                                                                      | v4                                                  | v5        |
+| --------------------------------------------------------------------------- | --------------------------------------------------- | --------- |
+| `no-table-cell-overlap` / `no-table-span-overflow` / `no-empty-table-track` | `warning`（`table-row-column-alignment`）           | `error`   |
+| `consistent-table-row-length`                                               | `warning`（同上）                                   | `warning` |
+| `no-duplicate-dt`                                                           | `error`                                             | `warning` |
+| `no-obsolete-attr` / `no-obsolete-element`                                  | `error`（`deprecated-attr` / `deprecated-element`） | `error`   |
+| `no-deprecated-attr` / `no-deprecated-element`                              | `error`（同上）                                     | `warning` |
+| `no-broken-fragment-link`                                                   | `error`（`no-refer-to-non-existent-id`の一部）      | `warning` |
+| `require-h1` / `no-duplicate-h1`                                            | `error`（`required-h1`）                            | `warning` |
+| `require-adjacent-popover`                                                  | `error`（`neighbor-popovers`）                      | `warning` |
 
-`no-consecutive-br` は `warning` のままです。
+`no-consecutive-br`は、正当な改行も報告することがあるため、`warning`のままです。
 
 :::caution
-テーブルモデル 3 件の `error` は、v4 では警告だったマークアップで CI を落とすことがあります。
+`error`になったテーブルモデルの3ルールにより、v4では警告だけだったマークアップでもCIが失敗することがあります。
 :::
 
-## プリセットの変更
+## プリセットの変更 {#preset-changes}
 
-`v4.18.3` の JSON と現行 `preset.*.jsonc` で確認しています。
+- `markuplint:code-styles`は、v4では空でした。v5では`case-sensitive-attr-name`と`case-sensitive-tag-name`を有効にします。
+- `markuplint:security`は、v4では空でした。v5では`no-event-handler-attr`を有効にします。
+- `markuplint:compat`は新しいプリセットです。`no-unsupported-browser-features`と`no-nonstandard-features`を有効にします。`markuplint:recommended`もこれを継承します。`no-experimental-features`は含まれないため、必要な場合は自分で有効にしてください。
+- `markuplint:performance`には、`head-element-order`と`no-mismatched-aspect-ratio`が加わりました。`nodeRules`（charset、`defer`、imgの寸法、iframeの`loading`）の検査内容は変わっていません。
+- `markuplint:html-standard`は、v4で有効だった`no-duplicate-dt`と`no-ineffective-attr`を有効にしなくなりました。また、`no-unknown-attr`、`no-disallowed-attr`、`no-invalid-attr-value`が加わりました（v4の`html-standard`に`invalid-attr`は含まれていませんでした）。MUST要件の検査も多数加わりました。構文構造、srcset、フォーム、`itemprop-requires-itemscope`、`permitted-contents`から分割されたルールなどです。
+- `markuplint:a11y`は、引き続き`wai-aria`の検査を含みますが、名前付きグループに変わりました。v4の`wai-aria`でデフォルト無効だった検査と、v4になかった2つの検査も有効になります。[ARIA](/docs/migration/v4-to-v5/aria)を参照してください。
+- `no-refer-to-non-existent-id`と`no-duplicate-id`は、引き続き`a11y`と`html-standard`の両方に含まれます。
+- `markuplint:recommended`は、これまでのcode-styles、html-standard、a11y、performance、security、rdfaに加えて、compatも継承します。
 
-- **`markuplint:code-styles`**: v4 は `{}`。いまは `case-sensitive-attr-name` と `case-sensitive-tag-name`。
-- **`markuplint:security`**: v4 は `{}`。いまは `no-event-handler-attr`。
-- **`markuplint:compat`**: v4 には無い。v5 の `recommended` が extends し、`no-unsupported-browser-features` と `no-nonstandard-features` を有効化（`no-experimental-features` はオプトインのまま）。
-- **`markuplint:performance`**: `head-element-order` と `no-mismatched-aspect-ratio` を追加。既存 `nodeRules` の趣旨は同じ。
-- **`markuplint:html-standard`**: v4 にあった `no-duplicate-dt` と `no-ineffective-attr` を外す。**新たに** `no-unknown-attr` / `no-disallowed-attr` / `no-invalid-attr-value`（v4 の `html-standard` に `invalid-attr` は無かった）。パース構造・srcset・フォーム・`itemprop-requires-itemscope`・`permitted-contents` の兄弟なども追加。
-- **`markuplint:a11y`**: `wai-aria` 相当を名前付きグループに。v4 傘の既定オフ／未実装の検査も有効。[ARIA](/docs/migration/v4-to-v5/aria)。
-- **`no-refer-to-non-existent-id`** と **`no-duplicate-id`** は `a11y` と `html-standard` の両方に残る。
-- **`markuplint:recommended`**: 従来の extends に加え **compat**。
-
-どのプリセットにも入らない: `attr-order`、`attr-value-quotes`、`class-naming`、`no-boolean-attr-value`、`no-default-value`、`no-empty-palpable-content`、`no-duplicate-dt`、`no-ineffective-attr`、`no-experimental-features`。
+次のルールは、意図的にどのプリセットにも含めていません。`attr-order`、`attr-value-quotes`、`class-naming`、`no-boolean-attr-value`、`no-default-value`、`no-empty-palpable-content`、`no-duplicate-dt`、`no-ineffective-attr`、`no-experimental-features`。

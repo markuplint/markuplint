@@ -892,10 +892,12 @@ export function accnameMayBeMutable(
 		return true;
 	}
 
-	// A `label` that may label the element (`MLElement#getLabels`) may give it a name too
-	return el
-		.getLabels()
-		.some(({ label }) => label.hasMutableAttributes() || label.hasMutableChildren(true, isSlotOfUnknownAssignment));
+	// A `label` that may label the element (`MLElement#getLabels`) may give it a name too, and so may the
+	// `figcaption` that names an image (`MLElement#getNamingFigcaption`)
+	const figcaption = el.getNamingFigcaption();
+	return [...el.getLabels().map(({ label }) => label), ...(figcaption ? [figcaption] : [])].some(
+		source => source.hasMutableAttributes() || source.hasMutableChildren(true, isSlotOfUnknownAssignment),
+	);
 }
 
 /**
@@ -944,7 +946,8 @@ function isSlotOfUnknownAssignment(
  * Whether the accessible name of `el` may be rendered by content the pretender
  * does not know: an unknown entry (`{ dynamic: true }`) in the `contents` of
  * `el`, of a pretended descendant among the children the name computation
- * traverses, of an element `aria-labelledby` refers to, or of a `label` of it.
+ * traverses, of an element `aria-labelledby` refers to, of a `label` of it, or
+ * of the `figcaption` that names it.
  *
  * A reference to an element whose `id` the markup does not tell (`aria-labelledby={id}`, or a token that
  * refers to no element in a tree that has `<p id={id}>`), or to an element whose text the markup does not tell
@@ -974,7 +977,10 @@ export function accnameMayComeFromUnknownContent(
 		return true;
 	}
 
-	return el.getLabels().some(({ label }) => hasUnknownContent(label));
+	const figcaption = el.getNamingFigcaption();
+	return (
+		el.getLabels().some(({ label }) => hasUnknownContent(label)) || (!!figcaption && hasUnknownContent(figcaption))
+	);
 }
 
 /**

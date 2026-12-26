@@ -5,8 +5,11 @@ title: 'deprecated-element'
 
 # `deprecated-element`
 
-`no-obsolete-element`（`error`、仕様から削除）と `no-deprecated-element`（`warning`、仕様/BCD）に分割。エイリアスは両方へコピーします（v6 まで）。
+`deprecated-element`は2つのルールに分割されました。v6までは、エイリアスが旧設定を両方のルールにコピーします。
 
-v4 の `deprecated-element` は両方 `error` でした。v5 で非推奨側だけ `warning` です。
+- `no-obsolete-element`（`error`）：HTML LSから削除された要素
+- `no-deprecated-element`（`warning`）：仕様またはBCDで非推奨の要素
 
-非標準要素はもともと対象外です。それは v4 に無かった `no-nonstandard-features` です。[改名と分割](/docs/migration/v4-to-v5/rules/rule-names)。
+v4では、どちらの要素もデフォルトの深刻度は`error`でした。v5で`error`のままなのは、廃止された要素だけです。
+
+`deprecated-element`は、もともと非標準の要素を検査していませんでした。非標準の要素は、v5で追加された`no-nonstandard-features`が検査します。[改名と分割](/docs/migration/v4-to-v5/rules/rule-names)を参照してください。

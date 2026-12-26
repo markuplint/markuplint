@@ -1,5 +1,4 @@
 use rustc_hash::FxHashSet;
-use smallvec::SmallVec;
 
 use oxc_allocator::{Allocator, ArenaVec};
 use oxc_diagnostics::OxcDiagnostic;
@@ -13,9 +12,8 @@ use crate::{
         visitors::{each_terminal_successor, terminal_fallthrough},
         *,
     },
-    react_compiler_lowering::identifier_loc_index::IdentifierLocIndex,
     react_compiler_utils::{FxIndexMap, IdentIndexMap, OrderedMap, ordered_map::ArenaOrderedSet},
-    scope::{DeclKind, ImportBindingKind, ScopeId, ScopeResolver, SymbolId},
+    scope::{ImportBindingKind, ScopeId, ScopeResolver, SymbolId},
 };
 
 type BuildResult<'a> = Result<(HIR<'a>, Vec<Instruction<'a>>), OxcDiagnostic>;
@@ -27,16 +25,17 @@ pub struct LowerSharedState<'a> {
     pub bindings: FxIndexMap<SymbolId, IdentifierId>,
     pub used_names: IdentIndexMap<'a, SymbolId>,
     pub used_name_counters: IdentHashMap<'a, u32>,
-    pub context_identifiers: FxHashSet<SymbolId>,
+    /// How many blocks and identifiers all the copies for a [`Finally`] have. Not upstream's
+    pub copied: usize,
 }
 
 impl<'a> LowerSharedState<'a> {
-    pub fn new(context_identifiers: FxHashSet<SymbolId>) -> Self {
+    pub fn new() -> Self {
         Self {
             bindings: FxIndexMap::default(),
             used_names: IdentIndexMap::default(),
             used_name_counters: IdentHashMap::default(),
-            context_identifiers,
+            copied: 0,
         }
     }
 }
@@ -95,6 +94,8 @@ enum Scope<'a> {
     Loop { label: Option<Ident<'a>>, continue_block: BlockId, break_block: BlockId },
     Label { label: Ident<'a>, break_block: BlockId },
     Switch { label: Option<Ident<'a>>, break_block: BlockId },
+    /// Not upstream's: see [`Finally`].
+    Finally(Finally),
 }
 
 impl Scope<'_> {
@@ -103,15 +104,60 @@ impl Scope<'_> {
             Scope::Loop { label, .. } => label.as_deref(),
             Scope::Label { label, .. } => Some(label.as_str()),
             Scope::Switch { label, .. } => label.as_deref(),
+            Scope::Finally(_) => None,
         }
     }
 
-    fn break_block(&self) -> BlockId {
+    fn break_block(&self) -> Option<BlockId> {
         match self {
-            Scope::Loop { break_block, .. } => *break_block,
-            Scope::Label { break_block, .. } => *break_block,
-            Scope::Switch { break_block, .. } => *break_block,
+            Scope::Loop { break_block, .. } => Some(*break_block),
+            Scope::Label { break_block, .. } => Some(*break_block),
+            Scope::Switch { break_block, .. } => Some(*break_block),
+            Scope::Finally(_) => None,
         }
+    }
+
+    fn continue_block(&self) -> Option<BlockId> {
+        match self {
+            Scope::Loop { continue_block, .. } => Some(*continue_block),
+            _ => None,
+        }
+    }
+}
+
+/// A way out of the code that a [`Finally`] is around. Not upstream's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Exit {
+    /// The end of the code, which goes on at this block
+    End(BlockId),
+    Throw,
+    Return,
+    /// `break` and `continue`, to a block of a statement around
+    Jump { target: BlockId, variant: GotoVariant },
+}
+
+/// What runs after some code, whichever way that is left: the `finally` of a `try`, the call that closes the iterator of a
+/// `for…of`, and those that dispose of what a block declares with `using`. Not upstream's, which has nothing for them.
+///
+/// Each way out runs it and then goes on its own way. It is therefore lowered once for each of them: in one graph for all,
+/// what the variables hold on one way would reach the others.
+pub struct Finally {
+    /// The ways out that the code takes, and where the copy for each one starts
+    pub exits: Vec<(Exit, WipBlock)>,
+    /// The variable that holds the value of a `return` while its copy runs
+    pub returned: Place,
+}
+
+impl Finally {
+    fn exit(&mut self, env: &mut Environment<'_>, exit: Exit) -> BlockId {
+        if let Some((_, block)) = self.exits.iter().find(|(taken, _)| *taken == exit) {
+            return block.id;
+        }
+        let kind = if exit == Exit::Throw { BlockKind::Catch } else { BlockKind::Block };
+        let block = new_block(env.next_block_id(), kind);
+        let id = block.id;
+        self.exits.push((exit, block));
+        id
     }
 }
 
@@ -138,29 +184,18 @@ pub struct HirBuilder<'a, 'b> {
     current: WipBlock,
     entry: BlockId,
     scopes: Vec<Scope<'a>>,
-    /// Context identifiers: variables captured from an outer scope.
-    /// Maps the outer scope's symbol to the source location where it was referenced.
-    context: FxIndexMap<SymbolId, Option<Span>>,
-    /// Shared binding / used-name / context-identifier state across parent & nested closures.
+    /// Shared binding / used-name state across parent & nested closures.
     shared: &'b mut LowerSharedState<'a>,
-    /// Undo log of context identifiers inserted by hoisting inside this builder,
-    /// reverted when this builder finishes so nested hoisting never leaks to parent.
-    added_context_ids: SmallVec<[SymbolId; 4]>,
     env: &'b mut Environment<'a>,
     scope: &'b ScopeResolver<'b>,
     exception_handler_stack: Vec<BlockId>,
     /// Flat instruction table being built up (kept in a heap `Vec` and copied
     /// once into the scratch arena at final size to avoid bump-arena doubling waste).
     instruction_table: Vec<Instruction<'a>>,
-    /// Traversal context: counts the number of `fbt` tag parents
-    /// of the current babel node.
-    pub fbt_depth: u32,
     /// The scope of the function being compiled (for context identifier checks).
     function_scope: ScopeId,
     /// The scope of the outermost component/hook function (for gather_captured_context).
     component_scope: ScopeId,
-    /// Index mapping identifier byte offsets to source locations and JSX status.
-    identifier_spans: &'b IdentifierLocIndex,
     /// Whether this function references a binding in an enclosing function
     /// outside the compiled-function boundary. Such a function cannot be
     /// safely outlined to module scope.
@@ -179,9 +214,7 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
         shared: &'b mut LowerSharedState<'a>,
         function_scope: ScopeId,
         component_scope: ScopeId,
-        context: FxIndexMap<SymbolId, Option<Span>>,
         entry_block_kind: Option<BlockKind>,
-        identifier_spans: &'b IdentifierLocIndex,
     ) -> Self {
         let entry = env.next_block_id();
         let kind = entry_block_kind.unwrap_or(BlockKind::Block);
@@ -190,17 +223,13 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
             current: new_block(entry, kind),
             entry,
             scopes: Vec::new(),
-            context,
             shared,
-            added_context_ids: SmallVec::new(),
             env,
             scope,
             exception_handler_stack: Vec::new(),
             instruction_table: Vec::new(),
-            fbt_depth: 0,
             function_scope,
             component_scope,
-            identifier_spans,
             has_outer_lexical_reference: false,
         }
     }
@@ -240,12 +269,6 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
         self.scope
     }
 
-    /// The declaration identifier's span, when the declaration was recorded
-    /// in the compiled function's identifier index.
-    pub fn declaration_span(&self, symbol_id: SymbolId) -> Option<Span> {
-        self.identifier_spans.declaration_span(symbol_id)
-    }
-
     /// Access the function scope (the scope of the function being compiled).
     pub fn function_scope(&self) -> ScopeId {
         self.function_scope
@@ -256,28 +279,10 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
         self.component_scope
     }
 
-    /// Access the context map.
-    pub fn context(&self) -> &FxIndexMap<SymbolId, Option<Span>> {
-        &self.context
-    }
-
-    /// Add a binding to the context identifiers set (used by hoisting).
-    pub fn add_context_identifier(&mut self, symbol_id: SymbolId) {
-        if self.shared.context_identifiers.insert(symbol_id) {
-            self.added_context_ids.push(symbol_id);
-        }
-    }
-
     /// Borrow the disjoint environment and shared lowering state for lowering a
     /// nested closure without cloning maps.
     pub fn split_for_nested(&mut self) -> (&mut Environment<'a>, &mut LowerSharedState<'a>) {
         (&mut *self.env, &mut *self.shared)
-    }
-
-    /// Access the identifier location index.
-    /// Returns the 'b reference to avoid conflicts with mutable borrows on self.
-    pub fn identifier_spans(&self) -> &'b IdentifierLocIndex {
-        self.identifier_spans
     }
 
     /// Mark this function as depending on an enclosing lexical binding that is
@@ -498,38 +503,85 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
     /// Look up the break target for the given label (or the innermost
     /// loop/switch if label is None).
     pub fn lookup_break(&self, label: Option<&str>) -> Result<BlockId, OxcDiagnostic> {
-        for scope in self.scopes.iter().rev() {
-            match scope {
-                Scope::Loop { .. } | Scope::Switch { .. } if label.is_none() => {
-                    return Ok(scope.break_block());
-                }
-                _ if label.is_some() && scope.label() == label => {
-                    return Ok(scope.break_block());
-                }
-                _ => continue,
-            }
-        }
-        Err(diagnostics::invariant_expected_loop_or_switch_scope_break())
+        self.scopes
+            .iter()
+            .rev()
+            .find(|scope| match label {
+                None => matches!(scope, Scope::Loop { .. } | Scope::Switch { .. }),
+                Some(_) => scope.label() == label,
+            })
+            .and_then(Scope::break_block)
+            .ok_or_else(diagnostics::invariant_expected_loop_or_switch_scope_break)
     }
 
     /// Look up the continue target for the given label (or the innermost
     /// loop if label is None). Only loops support continue.
     pub fn lookup_continue(&self, label: Option<&str>) -> Result<BlockId, OxcDiagnostic> {
+        let mut passed = None;
         for scope in self.scopes.iter().rev() {
             match scope {
                 Scope::Loop { label: scope_label, continue_block, .. } => {
                     if label.is_none() || label == scope_label.as_deref() {
                         return Ok(*continue_block);
                     }
+                    passed = Some(*continue_block);
                 }
                 _ => {
                     if label.is_some() && scope.label() == label {
-                        return Err(diagnostics::invariant_continue_may_only_refer_labeled_loop());
+                        // A loop has one label here, and those before it are scopes of their own (`a: b: for (;;) {}`).
+                        // Upstream gives up on it.
+                        return passed.ok_or_else(
+                            diagnostics::invariant_continue_may_only_refer_labeled_loop,
+                        );
                     }
                 }
             }
         }
         Err(diagnostics::invariant_expected_loop_scope_continue())
+    }
+
+    /// Start the code that a [`Finally`] is around.
+    pub fn enter_finally(&mut self, returned: Place) {
+        self.scopes.push(Scope::Finally(Finally { exits: Vec::new(), returned }));
+    }
+
+    /// End that code.
+    pub fn leave_finally(&mut self) -> Finally {
+        match self.scopes.pop() {
+            Some(Scope::Finally(finally)) => finally,
+            _ => unreachable!("each statement ends the scopes that it starts"),
+        }
+    }
+
+    /// Where the code that was started last goes to take `exit`.
+    pub fn way_out(&mut self, exit: Exit) -> BlockId {
+        match self.scopes.last_mut() {
+            Some(Scope::Finally(finally)) => finally.exit(self.env, exit),
+            _ => unreachable!("each statement ends the scopes that it starts"),
+        }
+    }
+
+    /// Where a jump to `target`, a block of a statement around, goes: to the innermost [`Finally`] on the way, if any.
+    pub fn way_to(&mut self, target: BlockId, variant: GotoVariant) -> BlockId {
+        for scope in self.scopes.iter_mut().rev() {
+            if let Scope::Finally(finally) = scope {
+                return finally.exit(self.env, Exit::Jump { target, variant });
+            }
+            if scope.break_block() == Some(target) || scope.continue_block() == Some(target) {
+                break;
+            }
+        }
+        target
+    }
+
+    /// Where a `return` goes when there is a [`Finally`] around it, and the variable to leave the value in.
+    pub fn way_to_return(&mut self) -> Option<(BlockId, Place)> {
+        self.scopes.iter_mut().rev().find_map(|scope| match scope {
+            Scope::Finally(finally) => {
+                Some((finally.exit(self.env, Exit::Return), finally.returned))
+            }
+            _ => None,
+        })
     }
 
     /// Create a temporary identifier with a fresh id, returning its IdentifierId.
@@ -551,36 +603,6 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
         self.env.record_diagnostic(diagnostic);
     }
 
-    /// Resolve a local binding when the AST reference has no scope mapping.
-    pub fn resolve_local_binding_by_name(
-        &mut self,
-        name: &str,
-        span: Option<Span>,
-    ) -> Result<Option<IdentifierId>, OxcDiagnostic> {
-        let symbol_id = span.map_or_else(
-            || self.scope.find_binding(self.function_scope, name),
-            |span| self.scope.find_binding_at_position(name, self.component_scope, span.start),
-        );
-        let Some(symbol_id) = symbol_id else {
-            return Ok(None);
-        };
-        if self.scope.symbol_scope(symbol_id) == self.scope.program_scope() {
-            return Ok(None);
-        }
-        let name = self.scope.symbol_ident_in(symbol_id, self.env.allocator);
-
-        // JSX identifiers do not have semantic references. Resolve the binding
-        // explicitly so a local `fbt` reports the earlier Todo diagnostic instead
-        // of the later invariant from JSX tag validation.
-        if name == "fbt" {
-            // Cache the lookup as a real HIR binding so later forward tags and
-            // the eventual declaration reuse the first diagnostic.
-            self.resolve_binding_with_span(name, symbol_id, span)?;
-            return Ok(None);
-        }
-        self.resolve_binding_with_span(name, symbol_id, span).map(Some)
-    }
-
     /// Return the kind of the current block.
     pub fn current_block_kind(&self) -> BlockKind {
         self.current.kind
@@ -590,19 +612,12 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
     ///
     /// Performs these post-build passes:
     /// 1. Reverse-postorder sort + unreachable block removal
-    /// 2. Check for unreachable blocks containing FunctionExpression instructions
-    /// 3. Remove unreachable for-loop updates
-    /// 4. Remove dead do-while statements
-    /// 5. Remove unnecessary try-catch
-    /// 6. Number all instructions and terminals
-    /// 7. Mark predecessor blocks
+    /// 2. Remove unreachable for-loop updates
+    /// 3. Remove dead do-while statements
+    /// 4. Remove unnecessary try-catch
+    /// 5. Number all instructions and terminals
+    /// 6. Mark predecessor blocks
     pub fn build(mut self) -> BuildResult<'a> {
-        // Revert context identifiers added only for hoisting within this builder so
-        // nested closures never leak hoisted symbols back to their parent.
-        for sid in self.added_context_ids.drain(..) {
-            self.shared.context_identifiers.remove(&sid);
-        }
-
         let mut hir = HIR { blocks: std::mem::take(&mut self.completed), entry: self.entry };
         let mut instructions = std::mem::take(&mut self.instruction_table);
 
@@ -623,46 +638,9 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
             return Ok((hir, instructions));
         }
 
-        let dropped_blocks =
-            reverse_postorder_blocks_in_place_taking_dropped(&mut hir, self.env.allocator);
-
-        // Check for unreachable blocks that contain FunctionExpression instructions.
-        // These could contain hoisted declarations that we can't safely remove.
-        if !dropped_blocks.is_empty() {
-            for (_id, block) in &dropped_blocks {
-                let has_function_expr = block.instructions.iter().any(|&instr_id| {
-                    matches!(
-                        instructions[instr_id.index()].value,
-                        InstructionValue::FunctionExpression { .. }
-                    )
-                });
-                if has_function_expr {
-                    let span = block
-                        .instructions
-                        .iter()
-                        .find_map(|&instruction_id| {
-                            let instruction = &instructions[instruction_id.index()];
-                            if let InstructionValue::FunctionExpression {
-                                name_span,
-                                lowered_func,
-                                span,
-                                ..
-                            } = &instruction.value
-                            {
-                                name_span
-                                    .or(self.env.functions[lowered_func.func].diagnostic_span())
-                                    .or(*span)
-                            } else {
-                                None
-                            }
-                        })
-                        .or_else(|| block.terminal.span().copied());
-                    self.env.record_error(
-                        diagnostics::todo_support_functions_unreachable_code_that_may_contain_hoisted_declarations(span),
-                    )?;
-                }
-            }
-
+        // Upstream gives up on a function in unreachable code, as something before it can call it. Here a function is made at
+        // the start of the block that declares it, so nothing needs what is unreachable.
+        if reverse_postorder_blocks_in_place(&mut hir, self.env.allocator) {
             cleanup_unreachable_terminals(&mut hir);
         }
 
@@ -681,17 +659,6 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
     /// On first encounter, creates a new Identifier with the given name and a fresh id.
     /// On subsequent encounters, returns the cached IdentifierId.
     /// Handles name collisions by appending `_0`, `_1`, etc.
-    ///
-    /// Records errors for variables named 'fbt' or 'this'.
-    pub fn resolve_binding(
-        &mut self,
-        name: Ident<'a>,
-        symbol_id: SymbolId,
-    ) -> Result<IdentifierId, OxcDiagnostic> {
-        self.resolve_binding_with_span(name, symbol_id, None)
-    }
-
-    /// Map a symbol to an HIR IdentifierId, with an optional source location.
     pub fn resolve_binding_with_span(
         &mut self,
         name: Ident<'a>,
@@ -701,10 +668,6 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
         // If we've already resolved this binding, return the cached IdentifierId
         if let Some(&identifier_id) = self.shared.bindings.get(&symbol_id) {
             return Ok(identifier_id);
-        }
-
-        if let Some(error) = self.local_fbt_error(name, symbol_id, span) {
-            self.env.record_error(error)?;
         }
 
         if is_always_reserved_word(name.as_str()) {
@@ -746,39 +709,11 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
         // Prefer the binding's declaration span over the reference span.
         // This matches TS behavior where Babel's resolveBinding returns the
         // binding identifier's original span (the declaration site).
-        let decl_span = self.declaration_span(symbol_id);
-        if let Some(ref dl) = decl_span {
-            self.env.identifiers[id].span = Some(*dl);
-        } else if let Some(ref span) = span {
-            self.env.identifiers[id].span = Some(*span);
-        }
+        self.env.identifiers[id].span = Some(self.scope.symbol_span(symbol_id));
 
         self.shared.used_names.insert(candidate, symbol_id);
         self.shared.bindings.insert(symbol_id, id);
         Ok(id)
-    }
-
-    /// Build the diagnostic for a local `fbt` binding that has not been renamed.
-    ///
-    /// Babel renames the AST binding after a collision. Once Oxc has recorded
-    /// the equivalent rename, do not report the diagnostic again.
-    fn local_fbt_error(
-        &self,
-        name: Ident<'a>,
-        symbol_id: SymbolId,
-        span: Option<Span>,
-    ) -> Option<OxcDiagnostic> {
-        if name != "fbt" {
-            return None;
-        }
-        let should_report = self.shared.bindings.get(&symbol_id).is_none_or(|&identifier_id| {
-            matches!(
-                &self.env.identifiers[identifier_id].name,
-                Some(IdentifierName::Named(resolved_name)) if resolved_name == "fbt"
-            )
-        });
-        should_report
-            .then(|| diagnostics::local_fbt_variable(self.declaration_span(symbol_id).or(span)))
     }
 
     /// Set the span on an identifier to the declaration-site span.
@@ -807,18 +742,6 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
         if self.scope.is_ambient_binding(symbol_id) {
             return Ok(VariableBinding::Global { name });
         }
-        // Treat type-only declarations as globals so the compiler doesn't try to
-        // create or initialize HIR bindings for them. Inline enums are opaque
-        // pass-through instructions, matching upstream's `UnsupportedNode`, so
-        // their references also remain global from HIR's perspective.
-        if matches!(
-            self.scope.decl_kind(symbol_id),
-            DeclKind::TSTypeAliasDeclaration
-                | DeclKind::TSEnumDeclaration
-                | DeclKind::TSModuleDeclaration
-        ) {
-            return Ok(VariableBinding::Global { name });
-        }
         let symbol_scope = self.scope.symbol_scope(symbol_id);
         if symbol_scope == self.scope.program_scope() {
             // Module-level binding: check import info
@@ -836,11 +759,11 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
                         VariableBinding::ImportNamespace { name, module: import_info.source }
                     }
                 },
-                None => VariableBinding::ModuleLocal { name },
+                None => VariableBinding::ModuleLocal { name, symbol_id },
             })
         } else if !self.is_scope_within_compiled_function(symbol_scope) {
             self.has_outer_lexical_reference = true;
-            Ok(VariableBinding::ModuleLocal { name })
+            Ok(VariableBinding::ModuleLocal { name, symbol_id })
         } else {
             let binding_kind = crate::react_compiler_lowering::convert_binding_kind(
                 &self.scope.binding_kind(symbol_id),
@@ -848,85 +771,6 @@ impl<'a, 'b> HirBuilder<'a, 'b> {
             let identifier_id = self.resolve_binding_with_span(name, symbol_id, Some(span))?;
             Ok(VariableBinding::Identifier { identifier: identifier_id, binding_kind })
         }
-    }
-
-    /// Check if an identifier reference resolves to a context identifier.
-    ///
-    /// A context identifier is a variable declared in an ancestor scope of the
-    /// current function's scope, but NOT in the program scope itself and NOT
-    /// in the function's own scope. These are "captured" variables from an
-    /// enclosing function.
-    pub fn is_context_identifier(&self, symbol: Option<SymbolId>) -> bool {
-        match symbol {
-            None => false,
-            Some(symbol_id) => {
-                if self.scope.symbol_scope(symbol_id) == self.scope.program_scope() {
-                    return false;
-                }
-                self.shared.context_identifiers.contains(&symbol_id)
-            }
-        }
-    }
-
-    /// Like `is_context_identifier`, for callers that already resolved a
-    /// symbol instead of going through a reference node.
-    pub fn is_context_binding(&self, symbol_id: SymbolId) -> bool {
-        if self.scope.symbol_scope(symbol_id) == self.scope.program_scope() {
-            return false;
-        }
-        self.shared.context_identifiers.contains(&symbol_id)
-    }
-
-    /// Resolve the binding for a function declaration's id the way TS does:
-    /// Babel's `path.scope.getBinding(name)` starts at the function's OWN
-    /// scope, so a body-level local (or parameter) that shadows the function's
-    /// name resolves to that inner binding rather than to the function's
-    /// hoisted binding in the parent scope.
-    ///
-    /// Babel's `scope.rename` re-keys a scope's bindings when the TS builder
-    /// renames a shadowed binding (e.g. `init` -> `init_0`), so a binding only
-    /// matches if its *current* name — the resolved HIR identifier name once
-    /// resolved — still equals `name`. A binding renamed *to* `name` overwrites
-    /// the original key in Babel and takes precedence over an unresolved
-    /// binding with that original name.
-    ///
-    /// Returns None when the walk resolves outside the compiled function
-    /// (degraded scope info); callers should fall back to node-based
-    /// resolution in that case.
-    pub fn get_function_declaration_binding(
-        &self,
-        function_scope: ScopeId,
-        name: &str,
-    ) -> Option<SymbolId> {
-        // None = unresolved binding; Some(matches) = resolved, current name comparison
-        let resolved_name_matches = |sid: SymbolId| -> Option<bool> {
-            let &identifier_id = self.shared.bindings.get(&sid)?;
-            match &self.env.identifiers[identifier_id].name {
-                Some(IdentifierName::Named(n)) => Some(n == name),
-                _ => Some(false),
-            }
-        };
-        let mut current = Some(function_scope);
-        while let Some(id) = current {
-            let mut found =
-                self.scope.bindings_in(id).find(|&sid| resolved_name_matches(sid) == Some(true));
-            if found.is_none()
-                && let Some(sid) = self.scope.get_binding(id, name)
-            {
-                // Skip bindings that were renamed away from `name`.
-                if resolved_name_matches(sid) != Some(false) {
-                    found = Some(sid);
-                }
-            }
-            if let Some(sid) = found {
-                if !self.is_scope_within_compiled_function(self.scope.symbol_scope(sid)) {
-                    return None;
-                }
-                return Some(sid);
-            }
-            current = self.scope.scope_parent(id);
-        }
-        None
     }
 }
 

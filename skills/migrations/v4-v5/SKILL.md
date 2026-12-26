@@ -37,17 +37,17 @@ Use this skill when the user requests any of the following:
 
 Also fetch when the config uses the feature:
 
-| Topic | Website path |
-| --- | --- |
-| Framework parsers | `{base}/docs/migration/v4-to-v5/framework` |
-| `invalid-attr` split | `{base}/docs/migration/v4-to-v5/rules/invalid-attr` |
-| `required-element` | `{base}/docs/migration/v4-to-v5/rules/required-element` |
-| `deprecated-element` | `{base}/docs/migration/v4-to-v5/rules/deprecated-element` |
-| Table model | `{base}/docs/migration/v4-to-v5/rules/table-row-column-alignment` |
-| Parse errors (opt-in) | `{base}/docs/migration/v4-to-v5/rules/parse-error` |
-| textlint removal | `{base}/docs/migration/v4-to-v5/rules/textlint` |
+| Topic                 | Website path                                                      |
+| --------------------- | ----------------------------------------------------------------- |
+| Framework parsers     | `{base}/docs/migration/v4-to-v5/framework`                        |
+| `invalid-attr` split  | `{base}/docs/migration/v4-to-v5/rules/invalid-attr`               |
+| `required-element`    | `{base}/docs/migration/v4-to-v5/rules/required-element`           |
+| `deprecated-element`  | `{base}/docs/migration/v4-to-v5/rules/deprecated-element`         |
+| Table model           | `{base}/docs/migration/v4-to-v5/rules/table-row-column-alignment` |
+| Parse errors (opt-in) | `{base}/docs/migration/v4-to-v5/rules/parse-error`                |
+| textlint removal      | `{base}/docs/migration/v4-to-v5/rules/textlint`                   |
 
-Inspect `node_modules` presets and `rule-aliases` only to confirm what the installed v5 actually expands — do not invent names from memory.
+Inspect `node_modules` presets and `rule-aliases` only to confirm what the installed v5 actually expands. Do not invent names from memory.
 
 Do **not** migrate using `wai-aria-*` intermediate names, `no-unsupported-features`, `script-content`, `srcset-sizes-constraint`, or `input-button-non-empty-value`. Those were not stable v4 rule names.
 
@@ -55,9 +55,7 @@ Do **not** migrate using `wai-aria-*` intermediate names, `no-unsupported-featur
 
 **Always use AskUserQuestion at each decision. Never decide for the user.** Batch up to 4 related questions.
 
-#### Phase 1: Silent gaps and CI (must ask)
-
-These do not produce a deprecation warning:
+#### Phase 1: Changes without a deprecation warning, and CI (must ask)
 
 1. Raw (non-preset) **`permitted-contents`** → add `no-disallowed-ancestor`, `require-ancestor`, `no-duplicate-sibling-attr` to keep v4 coverage?
 2. Raw **`no-refer-to-non-existent-id`** → add `no-broken-fragment-link`? (`markuplint:html-standard` alone still lacks this sibling; `a11y` / `recommended` include it.)
@@ -82,7 +80,7 @@ Ask only if the config uses the feature:
 
 - `--config` no longer merges with auto-discovered config
 - `extends`: array rule values **replace**; nested `options` are **shallow**-merged
-- `required-element` → `require-element`; ghost elements no longer satisfy requirements (`ignoreOmittedElements` default `true`)
+- `required-element` → `require-element`; elements whose tags are omitted no longer satisfy requirements (`ignoreOmittedElements` default `true`)
 - `invalid-attr` `{ type: X }` wrapper removed; route options per the guide
 - htmx: `@markuplint/htmx-parser` → `@markuplint/htmx-spec` (drop `parser` entry)
 - Alpine: keep parser; spec `@markuplint/alpine-parser/spec` → `@markuplint/alpine-spec`
@@ -93,7 +91,7 @@ Ask only if the config uses the feature:
 
 #### Phase 4: New rules not in any preset
 
-Present opt-in rules (`attr-order`, `class-naming`, … — list from rule-names "no preset" set). For `attr-order`, the user must supply the exact order array; `true` is not enough.
+Present opt-in rules (`attr-order`, `class-naming`, …; list them from the "no preset" set of rule-names). For `attr-order`, the user must supply the exact order array; `true` is not enough.
 
 ### 4. Update Dependency Versions
 
@@ -104,7 +102,7 @@ Present opt-in rules (`attr-order`, `class-naming`, … — list from rule-names
 ### 5. Update Configuration Files
 
 - Rewrite deprecated rule names from Markuplint's deprecation warnings after one run (old names work until v6; still rewrite now)
-- Apply the silent-gap siblings the user confirmed
+- Add the sibling rules from Phase 1 that the user confirmed
 - Set `ruleCommonSettings.ariaVersion` if they chose 1.2
 - Disable extra ARIA/preset rules they declined
 - Convert `invalid-attr` / `required-element` / framework `parser`/`specs` as agreed
@@ -112,12 +110,12 @@ Present opt-in rules (`attr-order`, `class-naming`, … — list from rule-names
 
 ### 6. Triage newly flagged markup
 
-Everything above is about **config**. Separately, v5 tightened a number of built-in checks so that markup which passed under v4 now fails **with no config change involved** — see [Reference: newly flagged markup](#reference-newly-flagged-markup-no-config-change). Run markuplint once (after step 5) and treat any violation from that list as an expected v5 finding, not a false positive:
+Everything above is about **config**. v5 also made some built-in checks stricter, so markup that passed in v4 can now fail **without any config change**. See [Reference: newly flagged markup](#reference-newly-flagged-markup-no-config-change). Run markuplint once (after step 5) and treat any violation from that list as an expected v5 finding, not a false positive:
 
 - Fix the markup, or
-- If a specific case is load-bearing for this project, add a targeted `nodeRules` disable/severity override and note why
+- If the project depends on a specific case, add a targeted `nodeRules` disable/severity override and note why
 
-Do not silence these by disabling the rule outright — they are spec-conformance checks, not new opt-in preferences.
+Do not silence these by disabling the whole rule. They check conformance with the specs and are not opt-in preferences.
 
 ### 7. Update Tests
 
@@ -129,36 +127,36 @@ Do not silence these by disabling the rule outright — they are spec-conformanc
 
 Split by change type in the **user's** repo (example):
 
-1. `feat!: upgrade markuplint to v5` — package.json + lockfile
-2. `fix: migrate markuplint config for v5` — config
+1. `feat!: upgrade markuplint to v5` (package.json + lockfile)
+2. `fix: migrate markuplint config for v5` (config)
 3. `test: update fixtures for markuplint v5`
 
 ## Reference: must-check (no warning)
 
-| Situation | Add or change |
-| --- | --- |
-| Raw `permitted-contents` | `no-disallowed-ancestor`, `require-ancestor`, `no-duplicate-sibling-attr` |
-| Raw `no-refer-to-non-existent-id` | `no-broken-fragment-link` |
-| Raw `label-has-control` | `label-no-multiple-controls` |
-| Table model | three rules now `error` |
-| CI on warnings | `--no-allow-warnings` |
+| Situation                         | Add or change                                                             |
+| --------------------------------- | ------------------------------------------------------------------------- |
+| Raw `permitted-contents`          | `no-disallowed-ancestor`, `require-ancestor`, `no-duplicate-sibling-attr` |
+| Raw `no-refer-to-non-existent-id` | `no-broken-fragment-link`                                                 |
+| Raw `label-has-control`           | `label-no-multiple-controls`                                              |
+| Table model                       | three rules now `error`                                                   |
+| CI on warnings                    | `--no-allow-warnings`                                                     |
 
-Old **renamed/split** names still work with a deprecation warning until v6. Option-routed splits (stable v4): `doctype`, `landmark-roles`, `required-h1`, `invalid-attr` — do not blindly enable every sibling.
+Old **renamed/split** names still work with a deprecation warning until v6. Names whose replacement depends on the options (stable v4): `doctype`, `landmark-roles`, `required-h1`, `invalid-attr`. Do not blindly enable every sibling.
 
 ## Reference: newly flagged markup (no config change)
 
 Full detail with cited spec sections and examples: [`invalid-attr` migration page](https://markuplint.dev/docs/migration/v4-to-v5/rules/invalid-attr#newly-flagged-values-in-v5) (see also its "Additional patterns" section) and the markup-level-checks note near the top of the [index page](https://markuplint.dev/docs/migration/v4-to-v5/) (fetch via `{base}` for the prerelease-vs-stable host, per step 2). Summary, grouped by enforcing rule:
 
-| Rule | What now fails |
-| --- | --- |
+| Rule                                                                                     | What now fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `no-invalid-attr-value`, `no-disallowed-attr`, `require-attr` (the `invalid-attr` split) | URL Living Standard strictness on every URL-typed attribute; empty URLs on `src`/`action`/`poster`/etc.; `lang`/`hreflang` validated against the IANA subtag registry; deprecated `media=` types/features and malformed media conditions; `script` attribute applicability (e.g. `defer` on `type=module`); `meta[charset]` must be literal `utf-8`; CSP3 grammar on `meta[http-equiv=content-security-policy]`; `bdo[dir]` excludes `auto` and is required; `usemap="#"`; `itemid`/`itemtype` require `itemscope`; `input` `min`/`max` per-type format; `source[sizes]` requires `srcset` |
-| `no-prohibited-naming` | Autonomous custom elements (`<x-y>`, no `is=`) without an explicit role can't carry `aria-label`/`aria-labelledby`/`aria-braillelabel` |
-| `element-supports-aria-prop` | Elements with `properties: false` (e.g. `input[type=hidden]`) reject all `aria-*`; `aria-expanded` disallowed on `button[popovertarget]` and `summary` in `details` |
-| `permitted-contents` | MathML elements enforce exact child counts (e.g. `mfrac` needs exactly two); nested SVG `<a>` rejected; `<div>` in `<dl>` allows only one `dt`+/`dd`+ group |
+| `no-prohibited-naming`                                                                   | Autonomous custom elements (`<x-y>`, no `is=`) without an explicit role can't carry `aria-label`/`aria-labelledby`/`aria-braillelabel`                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `element-supports-aria-prop`                                                             | Elements with `properties: false` (e.g. `input[type=hidden]`) reject all `aria-*`; `aria-expanded` disallowed on `button[popovertarget]` and `summary` in `details`                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `permitted-contents`                                                                     | MathML elements enforce exact child counts (e.g. `mfrac` needs exactly two); nested SVG `<a>` rejected; `<div>` in `<dl>` allows only one `dt`+/`dd`+ group                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
-Also: `nodeRules` selectors now match HTML attribute names case-insensitively (`[charset]` matches `<meta CHARSET>`) — not a new violation, but can change which elements the user's own `nodeRules` target. See [Config](https://markuplint.dev/docs/migration/v4-to-v5/config).
+Also: `nodeRules` selectors now match HTML attribute names case-insensitively (`[charset]` matches `<meta CHARSET>`). This is not a new violation, but it can change which elements the user's own `nodeRules` target. See [Config](https://markuplint.dev/docs/migration/v4-to-v5/config).
 
-`wai-aria` expands to 21 rules; toggles are **not** mapped. See the ARIA guide for the v4 option table.
+`wai-aria` expands to 21 rules; its v4 options are **not** mapped. See the ARIA guide for the v4 option table.
 
 ## Reference: Named Rule Groups
 
@@ -179,4 +177,4 @@ v5 loads **only** the file passed to `--config`. It does not merge `.markuplintr
 
 ## Reference: browserslist rules
 
-`no-unsupported-browser-features` (in `markuplint:compat`, hence `recommended`) is a no-op without browserslist. `no-experimental-features` is **not** in the compat preset (opt-in). `no-nonstandard-features` is in compat.
+`no-unsupported-browser-features` (in `markuplint:compat`, hence `recommended`) does nothing without browserslist. `no-experimental-features` is **not** in the compat preset (opt-in). `no-nonstandard-features` is in compat.

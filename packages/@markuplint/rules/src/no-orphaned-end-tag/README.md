@@ -1,23 +1,29 @@
 ---
 id: no-orphaned-end-tag
-description: Warns when an end tag appears without a corresponding start tag, which constitutes an inner parse error in HTML Standard.
+description: Warns when an end tag appears without a corresponding start tag, which is a parse error in the HTML Standard.
 ---
 
 # `no-orphaned-end-tag`
 
-Warns when an end tag appears without a corresponding start tag, which constitutes an inner parse error in HTML Standard.
+Warns when an end tag appears without a corresponding start tag, which is a parse error in the HTML Standard.
 
-Note that while some tags (e.g., `</br>`) exhibit special behaviors, this rule uniformly warns without exceptions.
+Some tags (e.g., `</br>`) have special behavior, but this rule reports them without exception.
 
-The end tag of an element whose start tag the HTML Standard lets the author omit (e.g., `</body>` after an omitted `<body>`) is not warned about, because it closes the element that the parser inserted.
+The end tag of an element whose start tag may be omitted in the HTML Standard (e.g., `</body>` after an omitted `<body>`) is not reported, because it closes the element that the parser inserted.
 
-An end tag that has no `>` until the end of the file (`<div>text</div`, `<p>text</`) is reported as an unclosed one. It is not removed by a fix, as it is the `>` that is missing.
+An end tag that has no `>` before the end of the file (`<div>text</div`, `<p>text</`) is reported as an unclosed end tag. The auto-fix doesn't remove it, because what is missing is the `>`.
 
-No fix is given when the start tag is in the source and is ignored as well (`<div><td>text</td></div>`), or when its element was closed before the end tag (the `</h1>` of `<h1>text<h2>text</h2></h1>`, the `</head>` of `<head><p>text</p></head>`), as the start tag would be left alone. Nor is one when the text around the tag would become markup without it (`<</b>img src="a">`).
+There is no auto-fix in these cases. In the first two, removing the end tag would leave the start tag on its own.
 
-The end tag of a start tag that [`no-stray-start-tag-or-doctype`](/docs/rules/no-stray-start-tag-or-doctype) does not report, because a template language decides what is rendered, is not reported either.
+- The start tag is in the source but is also ignored (`<div><td>text</td></div>`).
+- The element was closed before the end tag, for example the `</h1>` of `<h1>text<h2>text</h2></h1>` or the `</head>` of `<head><p>text</p></head>`.
+- The text around the tag would become markup without it (`<</b>img src="a">`).
 
-In a template language, [the branches of a condition](/docs/guides/beyond-html#branches) are read one at a time, so each of them can have the end tag of one element. The conditions of two statements are not compared, so an end tag in a condition is not reported when the one before it that closes the element is in another condition (`<div><?php if ($a): ?></div><?php endif; ?><?php if (!$a): ?></div><?php endif; ?>`). An end tag after the condition is reported, but has no fix, as it closes the element when the condition is not met. So is an end tag whose start tag is in one branch only (`<?php if ($a): ?><div><?php endif; ?>text</div>`): it closes nothing when another branch is rendered.
+[`no-stray-start-tag-or-doctype`](/docs/rules/no-stray-start-tag-or-doctype) does not report a start tag when a template language determines what is rendered. The end tag of such a start tag is not reported either.
+
+In a template language, [the branches of a condition](/docs/guides/beyond-html#branches) are checked one at a time, so each branch can have an end tag for the same element. The conditions of two statements are not compared with each other. An end tag in a condition is therefore not reported when the end tag that closes the element before it is in another condition (`<div><?php if ($a): ?></div><?php endif; ?><?php if (!$a): ?></div><?php endif; ?>`).
+
+An end tag after the condition is reported, but without an auto-fix, because it closes the element when the condition is not met. An end tag whose start tag is in only one branch (`<?php if ($a): ?><div><?php endif; ?>text</div>`) is also reported without an auto-fix. It closes nothing when another branch is rendered.
 
 <!-- prettier-ignore-end -->
 

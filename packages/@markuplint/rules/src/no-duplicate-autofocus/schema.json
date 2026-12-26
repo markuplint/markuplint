@@ -3,8 +3,8 @@
 	"definitions": {
 		"value": {
 			"type": "boolean",
-			"description": "Disallow multiple elements with the autofocus attribute in a document.",
-			"description:ja": "ドキュメント内で複数の要素にautofocus属性を指定することを禁止します。"
+			"description": "Disallow multiple elements with the `autofocus` attribute in the same autofocus scoping root (a `dialog` element, an element with a `popover` attribute, or the document).",
+			"description:ja": "同じスコープ起点（`dialog`要素、`popover`属性を持つ要素、またはドキュメント）の中で、複数の要素に`autofocus`属性を指定することを禁止します。"
 		}
 	},
 	"oneOf": [

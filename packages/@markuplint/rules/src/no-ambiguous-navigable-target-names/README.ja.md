@@ -1,12 +1,12 @@
 ---
-description: リンクやその他のナビゲーション要素において、特別なナビゲーションキーワード（`_blank`、`_self`、`_parent`、`_top`）が誤って無効な対象名に置き換えられるのを防ぎ、ナビゲーションが意図した通りに動作することを保証します。
+description: 特別なナビゲーションキーワード（`_blank`、`_self`、`_parent`、`_top`）の書き間違いとみられるターゲット名（`blank`など）に対して警告します。
 ---
 
 # `no-ambiguous-navigable-target-names`
 
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 
-リンクやその他のナビゲーション要素において、特別なナビゲーションキーワード（`_blank`、`_self`、`_parent`、`_top`）が誤って無効な対象名に置き換えられるのを防ぎ、ナビゲーションが意図した通りに動作することを保証します。
+特別なナビゲーションキーワード（`_blank`、`_self`、`_parent`、`_top`）の書き間違いとみられるターゲット名（`blank`など）に対して警告します。ブラウザはこのような名前を通常のターゲット名として扱うため、リンクなどのナビゲーションが意図したとおりに動作しません。
 
 <!-- prettier-ignore-end -->
 

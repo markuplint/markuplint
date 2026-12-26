@@ -17,3 +17,6 @@ crates/vendor/** -text linguist-vendored
 
 # Written by the specs, and read with `yarn jsx-baseline compare` rather than as a diff.
 scripts/jsx-baseline/fixtures/expected/** linguist-generated
+
+# Written by `yarn js-analysis-programs`. A spec makes them again and compares.
+crates/markuplint-js-analysis/tests/returned/programs.txt text eol=lf linguist-generated

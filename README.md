@@ -21,9 +21,9 @@
 | **HTML Parser**       | [`@markuplint/html-parser`](./packages/@markuplint/html-parser) | [![npm version](https://badge.fury.io/js/%40markuplint%2Fhtml-parser.svg)](https://badge.fury.io/js/%40markuplint%2Fhtml-parser) | Universal |
 | **Specs and Schemas** | [`@markuplint/html-spec`](./packages/@markuplint/html-spec)     | [![npm version](https://badge.fury.io/js/%40markuplint%2Fhtml-spec.svg)](https://badge.fury.io/js/%40markuplint%2Fhtml-spec)     | Universal |
 
-[More Packages...](./packages/%40markuplint/)
+[More packages...](./packages/%40markuplint/)
 
-## Template Parser Plugins
+## Template parser plugins
 
 | Package       | Name                                                                    | NPM                                                                                                                                   | Platform                                                                          |
 | ------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -36,9 +36,9 @@
 | **Pug**       | [`@markuplint/pug-parser`](./packages/@markuplint/pug-parser)           | [![npm version](https://badge.fury.io/js/%40markuplint%2Fpug-parser.svg)](https://www.npmjs.com/package/@markuplint/pug-parser)       | Universal                                                                         |
 | **PHP**       | [`@markuplint/php-parser`](./packages/@markuplint/php-parser)           | [![npm version](https://badge.fury.io/js/%40markuplint%2Fphp-parser.svg)](https://www.npmjs.com/package/@markuplint/php-parser)       | Universal                                                                         |
 
-[More Template Parser Plugins...](./packages/%40markuplint/)
+[More template parser plugins...](./packages/%40markuplint/)
 
-## Editor Extensions
+## Editor extensions
 
 - [Visual Studio Code](https://marketplace.visualstudio.com/items?itemName=markuplint.markuplint-vscode)
 
@@ -48,11 +48,11 @@
 
 ## Sponsors
 
-### Corporate Sponsors
+### Corporate sponsors
 
 [<img width="140" src="https://avatars.githubusercontent.com/u/1551649" alt="Velc" />](https://www.velc.co.jp/)
 
-### Personal Supporters
+### Personal supporters
 
 [<img width="36" src="https://avatars.githubusercontent.com/u/91733847" alt="Tokitake" />](https://github.com/Tokitake)
 [<img width="36" src="https://avatars.githubusercontent.com/u/111797" alt="Yasuo Fukuda" />](https://github.com/sigwyg)

@@ -8,7 +8,7 @@
 				"$ref": "#/definitions/orderEntry"
 			},
 			"description": "An ordered list of attribute order entries. Each entry can be a string (attribute name), or an object specifying a group or pattern.",
-			"description:ja": "属性の順序を定義するエントリのリスト。各エントリは文字列（属性名）またはグループ/パターンを指定するオブジェクトです。"
+			"description:ja": "属性の順序を定義するエントリのリスト。各エントリには、文字列（属性名）、またはグループやパターンを指定するオブジェクトを使います。"
 		},
 		"orderEntry": {
 			"oneOf": [
@@ -30,7 +30,7 @@
 						"pattern": {
 							"type": "string",
 							"minLength": 1,
-							"description": "Regular expression pattern to match attribute names as written. A string in the form of /pattern/flags is read with its flags (\"/^id$/i\" ignores case)."
+							"description": "Regular expression pattern to match attribute names as written. A string in the form of /pattern/flags is interpreted with its flags (\"/^id$/i\" ignores case)."
 						},
 						"group": {
 							"type": "string",
@@ -70,7 +70,7 @@
 					"type": "boolean",
 					"default": true,
 					"description": "Whether to sort unmatched attributes alphabetically.",
-					"description:ja": "マッチしなかった属性をアルファベット順にソートするかどうか。"
+					"description:ja": "マッチしなかった属性をアルファベット順に並べ替えるかどうかを指定します。"
 				}
 			}
 		}

@@ -2,11 +2,11 @@
  * The Rust sources and the licences that are taken into `crates/vendor/` from other repositories, and what keeps them
  * honest.
  *
- * Markuplint runs passes of the React Compiler (its HIR, control flow graph, SSA form and constant propagation) on JSX.
- * They are private modules of a crate whose public functions compile and lint, so they cannot be called as a
- * dependency: the source is taken in and changed. Only the files that our crates need are: what memoizes, checks the
- * rules of React and writes code is left out, and a file that is needed later is added to the paths then. The inputs of
- * upstream's tests come along, as they find a graph that a change of ours breaks.
+ * Markuplint runs passes of the React Compiler (its HIR, control flow graph, SSA form and constant propagation) on the
+ * functions of a source. They are private modules of a crate whose public functions compile and lint, so they cannot be
+ * called as a dependency: the source is taken in and changed. Only the files that our crates need are: what memoizes,
+ * checks the rules of React and writes code is left out, and a file that is needed later is added to the paths then. The
+ * inputs of upstream's tests come along, as they find a graph that a change of ours breaks.
  *
  * The passes work on the AST of Oxc, which is an ordinary dependency: nothing in it has to be changed, and most of it is
  * not used, which is no concern of ours as long as it is not in our repository. Its version is exact, since it has
@@ -39,8 +39,9 @@
  *    Oxc adds what it takes from others to `THIRD-PARTY-LICENSE`. Then run `yarn vendored-crates sync --from <directory>`
  *    for a directory that has a checkout of every source, of those that do not move as well, named as the source is.
  * 3. `sync` does not overwrite a file that `upstream.json` lists as changed: it says which ones upstream changed too.
- *    Bring those together by hand, and write the hash that `upstream.lock` now has for the file into its `from`. Until
- *    then `sync` and `check` go on naming it.
+ *    Bring those together: `git cat-file blob <from>` gives the version of upstream that ours was made from, and with it as
+ *    the base, `git merge-file <ours> <base> <the new one>` does most of that. Then write the hash that `upstream.lock` now
+ *    has for the file into its `from`. Until then `sync` and `check` go on naming it.
  * 4. Write the release of Oxc in `crates/vendor/Cargo.toml` and in the manifests of our crates, compare the rest of the
  *    first one with the `[workspace.*]` tables of the root manifest of the React Compiler, and run the checks of
  *    `crates/CLAUDE.md`. The fixtures of the React Compiler are among them.

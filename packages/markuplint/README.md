@@ -11,21 +11,21 @@
 
 ## Features
 
-- Conformance checking according to _HTML Standard_, _WAI-ARIA_, _ARIA in HTML_, etc.
+- Checks conformance with the _HTML Standard_, _WAI-ARIA_, _ARIA in HTML_, etc.
 - Supports _CSS_ and _SVG_ values.
 - Supports _React_, _Vue_, _Svelte_, _Alpine.js_, _HTMX_, _Pug_, _PHP_, and more.
-- Possible to specify the rule for each element if you use _CSS Selector_.
-- Potential to create a custom rule.
+- You can set rules for specific elements with _CSS selectors_.
+- You can create custom rules.
 
 ![Screenshot: Violation Report CLI output](https://raw.githubusercontent.com/markuplint/markuplint/main/packages/markuplint/media/screenshot01.png)
 
-## Instant using
+## Quick start
 
 ```
 $ npx markuplint target.html
 ```
 
-Supported for _Node.js_ `v24.0.0` or later.
+It requires _Node.js_ `v24.0.0` or later.
 
 ## Usage
 
@@ -39,10 +39,9 @@ $ npx markuplint --init
 $ yarn run markuplint --init
 ```
 
-Answer questions interactively.
-By doing this, needed modules are installed, including `markuplint`.
+Answer the questions, and the packages that you need are installed, including `markuplint`.
 
-Add a command to the `scripts` option on `package.json`:
+Add a command to `scripts` in `package.json`:
 
 ```json
 {
@@ -52,9 +51,9 @@ Add a command to the `scripts` option on `package.json`:
 }
 ```
 
-If you want to change the target path, you can change it for your project.
+Change the target path to suit your project.
 
-Execute the script:
+Run the script:
 
 ```
 $ npm run lint:html
@@ -111,13 +110,13 @@ Examples
 	$ cat verifyee.html | markuplint - --format JSON | jq
 ```
 
-### Bulk Suppressions (Experimental)
+### Bulk suppressions (experimental)
 
-> **This feature is experimental and may change in future releases.**
+> This feature is experimental and may change in future releases.
 
-When introducing new rules to an existing project, you can suppress current violations and enforce rules only on new code.
+When you add new rules to an existing project, you can suppress the current violations and enforce the rules only on new code.
 
-**Typical workflow:**
+A typical workflow:
 
 ```bash
 # 1. Enable new rules in your config, then suppress all current errors
@@ -129,15 +128,15 @@ $ git add markuplint-suppressions.json
 # 3. From now on, only new violations are reported
 $ markuplint "src/**/*.html"
 
-# 4. As you fix existing violations, clean up stale entries
+# 4. As you fix existing violations, remove the entries that are no longer needed
 $ markuplint --prune-suppressions "src/**/*.html"
 ```
 
-- Only `error`-severity violations are suppressed; `warning` and `info` always pass through.
-- If the number of violations for a file+rule pair **exceeds** the suppressed count, **all** violations for that pair are reported.
+- Only `error`-severity violations are suppressed; `warning` and `info` are always reported.
+- If a file has more violations of a rule than the suppressed count, all violations of that rule in the file are reported.
 - `--suppress` always exits with code 0 (success).
-- Running `--suppress` again keeps the entries it does not record, scope included, and gives the ones it records the newly computed scope.
-- When a DOM tree is available, each suppression entry includes a **scope selector** (computed via LCA) to narrow suppression to a specific subtree. Entries without `scope` apply to the entire file.
+- When you run `--suppress` again, entries that it does not record this time are kept as they are, including their `scope`. The `scope` of the entries that it does record is computed again.
+- When a DOM tree is available, each entry has a `scope`: a selector for the closest common ancestor of the violations. The entry suppresses violations only inside that element. Entries without `scope` apply to the entire file.
 
 ```json
 {
@@ -147,11 +146,11 @@ $ markuplint --prune-suppressions "src/**/*.html"
 }
 ```
 
-See [ESLint's Bulk Suppressions](https://eslint.org/docs/latest/use/suppressions) for the reference design. Tracking issues: [#3503](https://github.com/markuplint/markuplint/issues/3503), [#3509](https://github.com/markuplint/markuplint/issues/3509).
+The design is based on [ESLint's bulk suppressions](https://eslint.org/docs/latest/use/suppressions). Tracking issues: [#3503](https://github.com/markuplint/markuplint/issues/3503), [#3509](https://github.com/markuplint/markuplint/issues/3509).
 
 ## Documentation
 
-- [Getting Started](https://markuplint.dev/getting-started)
+- [Getting started](https://markuplint.dev/getting-started)
 - [Rules](https://markuplint.dev/rules)
 - [Configuration](https://markuplint.dev/configuration)
 - [API](https://markuplint.dev/api-docs)
@@ -170,11 +169,11 @@ See [ESLint's Bulk Suppressions](https://eslint.org/docs/latest/use/suppressions
 
 ## Sponsors
 
-### Corporate Sponsors
+### Corporate sponsors
 
 [<img width="140" src="https://avatars.githubusercontent.com/u/1551649" alt="Velc" />](https://www.velc.co.jp/)
 
-### Personal Supporters
+### Personal supporters
 
 [<img width="36" src="https://avatars.githubusercontent.com/u/91733847" alt="Tokitake" />](https://github.com/Tokitake)
 [<img width="36" src="https://avatars.githubusercontent.com/u/111797" alt="Yasuo Fukuda" />](https://github.com/sigwyg)

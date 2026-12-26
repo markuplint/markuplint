@@ -12,24 +12,28 @@
 					"oneOf": [
 						{
 							"type": "string",
-							"description": "A browserslist query string to override project configuration."
+							"description": "A browserslist query string to override project configuration.",
+							"description:ja": "プロジェクトの設定を上書きするbrowserslistのクエリー文字列です。"
 						},
 						{
 							"type": "array",
 							"items": {
 								"type": "string"
 							},
-							"description": "An array of browserslist query strings."
+							"description": "An array of browserslist query strings.",
+							"description:ja": "browserslistのクエリー文字列の配列です。"
 						}
 					]
 				},
 				"browserslistConfig": {
 					"type": "string",
-					"description": "Explicit path to a browserslist configuration file."
+					"description": "Explicit path to a browserslist configuration file.",
+					"description:ja": "browserslistの設定ファイルのパスを指定します。"
 				},
 				"browserslistEnv": {
 					"type": "string",
-					"description": "Browserslist environment name (e.g., \"production\")."
+					"description": "Browserslist environment name (e.g., \"production\").",
+					"description:ja": "browserslistの環境名（\"production\"など）を指定します。"
 				},
 				"ignoreFeatures": {
 					"type": "array",
@@ -37,7 +41,8 @@
 						"type": "string",
 						"pattern": "^[A-Za-z][A-Za-z0-9-]*(?:\\[(?:[a-z][a-z0-9-]*-\\*|(?![^\\]]*-\\*\\])[^\\s\"'>/=[\\]]+)\\])?$"
 					},
-					"description": "Features to ignore. The name of an element (\"dialog\") or an attribute of an element (\"input[list]\"), or a family of attribute names of an element (\"p[msg-*]\"). It is a feature name, not a selector."
+					"description": "Features to ignore. Specify the name of an element (\"dialog\"), an attribute of an element (\"input[list]\"), or all the attributes of an element that share a prefix (\"p[msg-*]\"). This is a feature name, not a selector.",
+					"description:ja": "無視する機能を指定します。要素の名前（\"dialog\"）、要素の属性（\"input[list]\"）、同じ接頭辞を持つ要素の属性すべて（\"p[msg-*]\"）のいずれかを指定します。これは機能名であり、セレクタではありません。"
 				}
 			}
 		}

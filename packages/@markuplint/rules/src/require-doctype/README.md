@@ -5,9 +5,9 @@ id: require-doctype
 
 # `require-doctype`
 
-Warns when a document doesn't include a DOCTYPE. Ignored for document fragments.
+Warns when a document doesn't include a DOCTYPE. Document fragments are not checked.
 
-An included DOCTYPE that uses an obsolete public/system identifier form is [`no-obsolete-doctype`](/docs/rules/no-obsolete-doctype)'s concern, not this rule's — any DOCTYPE, obsolete or not, satisfies this rule.
+Any DOCTYPE satisfies this rule, even an obsolete one. [`no-obsolete-doctype`](/docs/rules/no-obsolete-doctype) reports a DOCTYPE with an obsolete public or system identifier.
 
 ❌ Examples of **incorrect** code for this rule
 

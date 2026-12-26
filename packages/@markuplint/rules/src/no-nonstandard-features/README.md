@@ -5,15 +5,15 @@ description: Warns when using HTML, SVG or MathML elements or attributes marked 
 
 # `no-nonstandard-features`
 
-Warns about elements and attributes of HTML, SVG and MathML marked as **non-standard** in the specification data bundled with markuplint.
+Warns about elements and attributes of HTML, SVG and MathML marked as **non-standard** in the specification data bundled with Markuplint.
 
 :::info
 
-Split from the former `no-unsupported-features` rule's `checkNonStandard` option (#3989). Enabling this rule is equivalent to the old `checkNonStandard: true`. See the [`no-unsupported-browser-features`](../no-unsupported-browser-features/) rule for the browserslist-based support check, or the [`no-experimental-features`](../no-experimental-features/) rule for experimental features.
+This rule was split from the `checkNonStandard` option of the former `no-unsupported-features` rule (#3989). Enabling it is equivalent to the old `checkNonStandard: true`. To check browser support based on browserslist, see [`no-unsupported-browser-features`](../no-unsupported-browser-features/). For experimental features, see [`no-experimental-features`](../no-experimental-features/).
 
 :::
 
-## Default Severity
+## Default severity
 
 `warning`
 
@@ -23,16 +23,20 @@ Split from the former `no-unsupported-features` rule's `checkNonStandard` option
 | ---------------- | ---------- | ------- | ------------------- |
 | `ignoreFeatures` | `string[]` | `[]`    | Features to ignore. |
 
-### `ignoreFeatures` Format
+### `ignoreFeatures` format
 
-A key names a feature, not a node, so it is not a selector: it is the name of an element (`dialog`), or an attribute of an element (`input[list]`). A value that looks like a selector, such as `input[type=text]`, `.foo` or `a b`, names no feature and is an error: the rule reports it as an error of the file instead of ignoring it silently. Write `input[type]` for the `type` attribute on `<input>` (not `input[type=text]`), or, to turn the rule off for the nodes that a selector picks, use `nodeRules`.
+Each entry is the name of a feature, not a selector: the name of an element (`dialog`), or an attribute of an element (`input[list]`). For the `type` attribute on `<input>`, write `input[type]`, not `input[type=text]`. A value that looks like a selector, such as `input[type=text]`, `.foo` or `a b`, is not a feature name, so the rule reports it as an error in the file. To turn the rule off for the nodes that a selector matches, use `nodeRules`.
 
-Uses exact string matching (no glob or wildcard patterns), except for a family of attribute names (below) and the case of letters. The element part is compared as the tag names of the language are: case-sensitively where the parser tells the case of a tag name apart (JSX, Svelte, Astro, MDX), and without regard to ASCII case otherwise. The attribute part is compared as the DOM compares the name of that attribute (see [Attribute name case](/docs/rules/no-unknown-attr#attribute-name-case)).
+Names must match exactly. Glob and wildcard patterns are not supported, except `-*` at the end of an attribute name (see below).
 
-- `"dialog"` — Ignores the `<dialog>` element. The element name is compared as the document compares tag names: without regard to ASCII case in HTML, and exactly in a syntax that tells tag names apart (JSX, Svelte), where `DIALOG` is not `<dialog>`.
-- `"input[list]"` — Ignores the `list` attribute on `<input>` elements. The attribute name is compared as the DOM compares it with the attribute that is checked: `LIST` is the same attribute in HTML, and on an HTML element in JSX or Svelte, but on an `<svg>` element that JSX sets, only the same spelling is.
-- `"p[msg-*]"` — A key whose attribute part ends with `-*` after a lowercase prefix names a family of attribute names, as the HTML Standard writes `data-*`: it ignores every attribute of the family on `<p>` (`msg-name`, `msg-count`).
-- `"image[fetchpriority]"`, `"mfenced"` — The element part is the local name, with no namespace: it names the element of that name in HTML, SVG and MathML alike. `"a[interestfor]"` ignores the attribute on the HTML `<a>` and on the SVG `<a>`.
+Element names are case-sensitive in syntaxes where the parser distinguishes the case of tag names (JSX, Svelte, Astro, MDX). Otherwise they are ASCII case-insensitive. Attribute names are compared in the same way as in the DOM (see [Attribute name case](/docs/rules/no-unknown-attr#attribute-name-case)).
+
+Examples:
+
+- `"dialog"` ignores the `<dialog>` element. `DIALOG` is the same name in HTML, but not in JSX or Svelte.
+- `"input[list]"` ignores the `list` attribute on `<input>` elements. `LIST` is the same attribute in HTML, and on an HTML element in JSX or Svelte. On an `<svg>` element in JSX, the case must match.
+- `"p[msg-*]"` ignores every attribute on `<p>` whose name starts with `msg-` (`msg-name`, `msg-count`). This is the notation that the HTML Standard uses for `data-*`. The prefix before `-*` must be lowercase.
+- `"image[fetchpriority]"` and `"mfenced"` use the local name of the element, without a namespace. It matches the element of that name in HTML, SVG and MathML, so `"a[interestfor]"` ignores the attribute on both the HTML `<a>` and the SVG `<a>`.
 
 ## Examples
 
@@ -68,7 +72,7 @@ Uses exact string matching (no glob or wildcard patterns), except for a family o
 
 ## Migration from `deprecated-element`
 
-In v4.x, the `deprecated-element` rule detected deprecated, obsolete, and non-standard elements. In v5.x, the non-standard detection has moved to this rule.
+In v4.x, the `deprecated-element` rule detected deprecated, obsolete, and non-standard elements. In v5.x, this rule detects the non-standard ones.
 
 ```json
 {
@@ -78,4 +82,4 @@ In v4.x, the `deprecated-element` rule detected deprecated, obsolete, and non-st
 }
 ```
 
-If you use the `recommended` preset, this is already enabled automatically via the `compat` preset.
+If you use the `recommended` preset, this rule is already enabled through the `compat` preset.

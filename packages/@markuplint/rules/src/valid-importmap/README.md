@@ -5,7 +5,7 @@ description: Validate the body of `<script type="importmap">` elements against t
 
 # `valid-importmap`
 
-Validate the body of `<script type="importmap">` elements against [HTML Living Standard § Parse an import map string](https://html.spec.whatwg.org/multipage/webappapis.html#parse-an-import-map-string). `type` attribute matching is ASCII case-insensitive, matching how user agents look up the script's effective MIME type.
+Validate the body of `<script type="importmap">` elements against [HTML Living Standard § Parse an import map string](https://html.spec.whatwg.org/multipage/webappapis.html#parse-an-import-map-string). The `type` attribute is matched ASCII case-insensitively, in the same way that user agents determine the script's effective MIME type.
 
 Split out of the former `script-content` rule, alongside [`valid-speculation-rules`](/docs/rules/valid-speculation-rules) for `type="speculationrules"`.
 
@@ -24,7 +24,7 @@ The rule reports the following issues for inline import maps:
 - An `integrity` key is not a URL-like specifier
 - An `integrity` value is not a string
 
-In JSX, the body is the text that the element renders: JSX text, with its white space collapsed as JSX collapses it, and a string literal (`{'{"imports":{}}'}`, or a template literal without substitutions) are checked as that text. A body that is code whose value is not known until it is rendered (`{JSON.stringify(map)}`) is not judged.
+In JSX, the body is the text that the element renders. JSX text (with its white space collapsed as in JSX) and a string literal (`{'{"imports":{}}'}`, or a template literal without substitutions) are checked as that text. The body is not checked when it is code whose value is unknown until it is rendered (`{JSON.stringify(map)}`).
 
 ❌ Examples of **incorrect** code for this rule
 

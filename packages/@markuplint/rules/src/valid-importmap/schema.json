@@ -4,7 +4,7 @@
 		"value": {
 			"type": "boolean",
 			"description": "Validate the body of `<script type=\"importmap\">` elements against the import map spec.",
-			"description:ja": "`<script type=\"importmap\">` 要素の本文を、インポートマップの仕様に基づき検証します。"
+			"description:ja": "`<script type=\"importmap\">`要素の本文を、インポートマップの仕様に基づき検証します。"
 		}
 	},
 	"oneOf": [

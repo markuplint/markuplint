@@ -1,26 +1,26 @@
 ---
 id: progress-value-bounds
-description: progress要素の属性値について HTML LS 仕様で定められた不等式関係を検証します（value ≤ max、max省略時は value ≤ 1）。
+description: progress要素のvalueが最大値を超えていないかを検証します（value ≤ max、max省略時はvalue ≤ 1）。
 ---
 
 # `progress-value-bounds`
 
-[HTML Living Standard §4.10.13 (the progress element)](https://momdo.github.io/html/form-elements.html#the-progress-element) が定める不等式を検証します。
+[HTML Living Standard §4.10.13 (the progress element)](https://momdo.github.io/html/form-elements.html#the-progress-element)が定める不等式を検証します。
 
 - `value ≤ max`（両方指定されているとき）
-- `value ≤ 1`（`max` が省略されているとき）
+- `value ≤ 1`（`max`が省略されているとき）
 
-`value` や `max` がマークアップから分からない要素(描画されるまで値が分からないもの、`as`属性だけを書いたフレームワークのコンポーネントが自分で受け取る可能性があるもの、スプレッド属性で上書きされる可能性があるもの)は判定しません。`max` を省略していてもコード(スプレッド属性や、`as`属性だけを書いたフレームワークのコンポーネント)が設定する可能性がある要素も、暗黙の最大値が当てはまらないかもしれないため判定しません。
+`value`や`max`の値をソースコードから判別できない要素は検査しません。レンダリングされるまで値が確定しない場合、スプレッド属性で上書きされる可能性がある場合、`as`属性だけを根拠に`progress`として扱われるフレームワークのコンポーネントが、値を自身のpropとして使用し要素に渡さない可能性がある場合が該当します。`max`を省略していても、コード（スプレッド属性や、このようなコンポーネント）が設定する可能性がある要素は、暗黙の最大値が適用されるとは限らないため検査しません。
 
-属性値そのものがパースできない場合、`max` が範囲外（`≤ 0`）の場合、および `value` が負値の場合は [`no-invalid-attr-value`](../no-invalid-attr-value/) ルールが扱うため、本ルールは検査をスキップします。
+値を解析できない場合、`max`が範囲外（`≤ 0`）の場合、`value`が負の値の場合も検査しません。同じ問題を重複して報告しないよう、[`no-invalid-attr-value`](../no-invalid-attr-value/)ルールが報告します。
 
-❌ このルールに適合しない**誤った**コードの例
+❌ 間違ったコード例
 
 ```html
 <progress value="10" max="5">10 of 5</progress> <progress value="1.5">150%</progress>
 ```
 
-✅ このルールに適合する**正しい**コードの例
+✅ 正しいコード例
 
 ```html
 <progress value="0.5">50%</progress> <progress value="30" max="100">30%</progress>
