@@ -6,6 +6,7 @@
  * needs nothing but Node.js.
  */
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -148,25 +149,53 @@ const WORKER = `
 	parentPort.postMessage(parseJsx('<a><b/></a>', () => 0).numbers.length);
 	if (end === 'exit') process.exit(0);
 	if (end === 'callback') parseJsx('<a/>', () => process.exit(0));
-	if (end === 'terminate') setInterval(() => {}, 1000);
+	if (end === 'call') parseJsx('1;'.repeat(300_000), () => 0);
+	if (end === 'terminate' || end === 'call') setInterval(() => {}, 1000);
 `;
-for (const end of ['its code', 'exit', 'callback', 'terminate']) {
+for (const end of ['its code', 'exit', 'callback', 'terminate', 'call']) {
+	const isTerminated = end === 'terminate' || end === 'call';
 	const workers = Array.from({ length: 4 }, () => new Worker(WORKER, { eval: true, workerData: { entry, end } }));
 	const codes = await Promise.all(
 		workers.map(async worker => {
 			const exit = once(worker, 'exit');
 			const [length] = await once(worker, 'message');
 			assert.equal(length, outer.numbers.length);
-			if (end === 'terminate') {
+			if (isTerminated) {
 				await worker.terminate();
 			}
 			const [code] = await exit;
 			return code;
 		}),
 	);
-	assert.deepEqual(codes, workers.fill(end === 'terminate' ? 1 : 0));
+	assert.deepEqual(codes, workers.fill(isTerminated ? 1 : 0));
 	// Nothing that a worker has started is left
 	await assertNoMoreThreads(threads);
+}
+
+// Each of these processes ends while a thread of V8 frees its results. The semi-space holds all of them, so that the only
+// garbage collection is the one at the end. If they were in memory of the native code, one process in seven to one in four
+// would abort on Windows, so this would miss that in one run of ten at most. `crates/markuplint-js-bindings/src/addon.rs`
+// says why, and what corrects it in Node.js: with that, this finds nothing. Four at a time, as the thread needs a processor
+if (!isWasm) {
+	const PROCESS = `
+		const { parseJsx } = require(process.argv[1]);
+		for (let count = 0; count < 20_000; count++) parseJsx('<a/>', () => 0);
+		process.on('exit', () => {
+			gc({ type: 'minor' });
+			// The thread takes a moment to start. The first use of performance.now() can take longer than this
+			const end = process.hrtime.bigint() + 1_000_000n;
+			while (process.hrtime.bigint() < end);
+		});
+	`;
+	const flags = ['--expose-gc', '--min-semi-space-size=32', '--eval', PROCESS, entry];
+	for (let lot = 0; lot < 4; lot++) {
+		await Promise.all(
+			Array.from({ length: 4 }, async () => {
+				const child = spawn(process.execPath, flags, { stdio: 'inherit', timeout: 60_000 });
+				assert.deepEqual(await once(child, 'exit'), [0, null]);
+			}),
+		);
+	}
 }
 
 process.stdout.write(
