@@ -12,9 +12,9 @@ import { expandChildren, getContentOwner, getSlotContent } from './slot-content.
 import { Collection, isNotRendered, isTransparent, matches } from './utils.js';
 
 /**
- * A map tracking child nodes that are currently being evaluated through
- * a transparent content model. Used to prevent infinite recursion and
- * to enable special handling in error messages and debug output.
+ * The children of the transparent elements that have been looked through: they are judged as children of the element around.
+ * Each of them counts once, and the messages and the debug output tell them from the children that the element around has
+ * itself.
  */
 export const transparentMode = new Map<ChildNode, true>();
 
@@ -122,10 +122,15 @@ export function withTransparentCache<R>(cache: TransparentCache, evaluate: () =>
  * The errors of the transparent elements from the root to `parentElement`, and of those that they are looked through to.
  *
  * They do not depend on which child asks, but on the nodes that are tracked already ({@link transparentMode} and
- * {@link lookedThrough}), so only what is found while there are none is kept. To find them also tracks nodes, which has
- * to be done when they are taken from the cache too. Otherwise the elements are looked through again for the child: the
- * errors of its ancestors are added once more on each level, and are given again where the children are evaluated for
- * another content model that the element may have (`contentModel`), which takes them for what both models disallow.
+ * {@link lookedThrough}), so they are kept only when there are none at the start. To find them also tracks nodes, the same
+ * for every child, which has to be done when they are taken from the cache too. Otherwise the elements are looked through
+ * again for the child: the errors of its ancestors are added once more on each level, and are given again where the
+ * children are evaluated for another content model that the element may have (`contentModel`), which takes them for what
+ * both models disallow.
+ *
+ * The elements are evaluated in a loop, the outermost first. If the evaluation of each one called that of its parent, the
+ * stack would run out in a document that is nested deeply but that the parser can read, and the `RangeError` ends the run
+ * for every file (`isFatalError`).
  */
 function getParentErrors(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -135,37 +140,58 @@ function getParentErrors(
 	options: Options,
 	mode: Mode,
 ): readonly Result[] {
-	const find = () =>
-		representTransparentNodes([parentElement], rules, specs, options, mode).flatMap(({ errors }) => errors);
 	const { evaluateConditionalChildNodes } = options;
+	const cache = transparentMode.size > 0 || lookedThrough.size > 0 ? null : currentCache;
 
-	if (!currentCache || transparentMode.size > 0 || lookedThrough.size > 0) {
-		return find();
+	const elements: Element[] = [];
+	let errors: readonly Result[] = [];
+	for (let el: Element | null = parentElement; el; el = getParent(el, mode)) {
+		const known = cache
+			?.get(el)
+			?.find(
+				entry =>
+					entry.mode === mode &&
+					entry.specs === specs &&
+					entry.evaluateConditionalChildNodes === evaluateConditionalChildNodes,
+			);
+		if (known) {
+			track(known.tracked, known.looked);
+			errors = known.errors;
+			break;
+		}
+		elements.push(el);
 	}
 
-	const entries = currentCache.get(parentElement) ?? [];
-	const known = entries.find(
-		entry =>
-			entry.mode === mode &&
-			entry.specs === specs &&
-			entry.evaluateConditionalChildNodes === evaluateConditionalChildNodes,
-	);
-	if (known) {
-		track(known.tracked, known.looked);
-		return known.errors;
+	for (const el of elements.toReversed()) {
+		errors = representInParent([el], errors, rules, specs, options, mode).flatMap(node => node.errors);
+		if (cache) {
+			const entries = cache.get(el) ?? [];
+			entries.push({
+				mode,
+				specs,
+				evaluateConditionalChildNodes,
+				errors,
+				tracked: [...transparentMode.keys()],
+				looked: [...lookedThrough],
+			});
+			cache.set(el, entries);
+		}
 	}
-
-	const errors = find();
-	entries.push({
-		mode,
-		specs,
-		evaluateConditionalChildNodes,
-		errors,
-		tracked: [...transparentMode.keys()],
-		looked: [...lookedThrough],
-	});
-	currentCache.set(parentElement, entries);
 	return errors;
+}
+
+/**
+ * The element whose content model a node is validated against. In the mode `origin`, it is the parent as it is written. In
+ * the mode `pretended`, it is the parent in the output (`MLNode#treeParentElement`): for a child of a component, the
+ * element that the component renders it in. What is at the top of a `template` has none there, and is validated against
+ * the `template`.
+ */
+function getParent(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode,
+	mode: Mode,
+): Element | null {
+	return (mode === 'pretended' ? node.treeParentElement : null) ?? node.parentElement;
 }
 
 /**
@@ -204,14 +230,39 @@ const MAX_PATTERNS = 1024;
  * have transparent content models, meaning their children must be valid in the
  * parent's content model as if the transparent element were not present.
  *
+ * What is wrong in the ancestors is wrong for the children too. It is found first ({@link getParentErrors}), as that also
+ * tracks the children that are looked through with the parent.
+ *
+ * @param childNodes - The child nodes of the element being validated, some of which may be transparent.
+ * @param rules - User-defined tag rules.
+ * @param specs - The resolved spec data for content model lookups.
+ * @param options - Validation behavior options.
+ * @param mode - Whether we are evaluating the elements' `'origin'` or `'pretended'` identity.
+ * @returns An array of possible transparent node resolutions, each with flattened nodes and accumulated errors.
+ */
+export function representTransparentNodes(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	childNodes: readonly ChildNode[],
+	rules: readonly TagRule[],
+	specs: Specs,
+	options: Options,
+	mode: Mode,
+): TransparentNode[] {
+	const [first] = childNodes;
+	const parentElement = first ? getParent(first, mode) : null;
+	const parentErrors = parentElement ? getParentErrors(parentElement, rules, specs, options, mode) : [];
+	return representInParent(childNodes, parentErrors, rules, specs, options, mode);
+}
+
+/**
+ * {@link representTransparentNodes} for the children of a parent whose errors are known.
+ *
  * This function:
  * 1. Identifies child elements with transparent content models.
  * 2. Filters out children that match non-transparent parts of the element's content model.
  * 3. Replaces the transparent element with its remaining (unmatched) children.
  * 4. Validates that each remaining child satisfies the transparent model's condition selector.
- * 5. Recursively resolves parent-level transparent nodes to propagate errors up the tree, once for each parent
- *    ({@link getParentErrors}).
- * 6. Builds patterns incrementally, capping cross-products to avoid exponential blowup.
+ * 5. Builds patterns incrementally, capping cross-products to avoid exponential blowup.
  *
  * ### Algorithm — incremental pattern building
  *
@@ -229,34 +280,25 @@ const MAX_PATTERNS = 1024;
  *
  * ### Complexity
  *
- * - **Previous algorithm** (`branchesToPatterns` Cartesian product):
- *   O(K^N) time and space, where N = number of transparent elements,
- *   K = average branch count per element. 12 elements with 2 children
- *   each produced 4096 patterns and took 30+ seconds.
- * - **Current algorithm**: O(N × K × min(|patterns|, MAX_PATTERNS))
- *   time; O(MAX_PATTERNS × P) space where P = average pattern length.
- *   The same 12-element case now produces 1 pattern in <100 ms.
+ * O(N × K × min(|patterns|, MAX_PATTERNS)) time, where N = number of
+ * transparent elements, K = average branch count per element;
+ * O(MAX_PATTERNS × P) space where P = average pattern length. Without the
+ * cap, the Cartesian product of the branches takes O(K^N) of both: 12
+ * elements of 2 branches each give 4096 patterns.
  *
- * @param childNodes - The child nodes of the element being validated, some of which may be transparent.
- * @param specs - The resolved spec data for content model lookups.
- * @param options - Validation behavior options.
- * @returns An array of possible transparent node resolutions, each with flattened nodes and accumulated errors.
- * @see https://github.com/markuplint/markuplint/issues/3249
+ * @param parentErrors - What {@link getParentErrors} gives for the parent. An error may be in it more than once.
  */
-export function representTransparentNodes(
+function representInParent(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	childNodes: readonly ChildNode[],
+	parentErrors: readonly Result[],
 	rules: readonly TagRule[],
 	specs: Specs,
 	options: Options,
 	mode: Mode,
 ): TransparentNode[] {
-	// The element that a component renders the children in, which has them in the tree; the content of a `template`,
-	// which is in no element there, is validated against the `template`
-	const [first] = childNodes;
-	const parentElement = (mode === 'pretended' ? first?.treeParentElement : null) ?? first?.parentElement;
-	// Only what is wrong in the parent is taken from it, and that is wrong in every pattern of the children
-	const parentErrors = new Set(parentElement ? getParentErrors(parentElement, rules, specs, options, mode) : []);
+	// Each is wrong in every pattern of the children, and is in it once
+	const uniqueParentErrors = new Set(parentErrors);
 
 	let patterns: (ChildNode | Result)[][] = [[]];
 
@@ -319,7 +361,7 @@ export function representTransparentNodes(
 
 	return patterns.map<TransparentNode>(pattern => ({
 		nodes: pattern.filter((node): node is ChildNode => 'nodeName' in node),
-		errors: [...parentErrors, ...pattern.filter((node): node is Result => 'type' in node)],
+		errors: [...uniqueParentErrors, ...pattern.filter((node): node is Result => 'type' in node)],
 	}));
 }
 
