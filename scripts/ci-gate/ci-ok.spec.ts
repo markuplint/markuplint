@@ -237,6 +237,41 @@ describe('test.yml', () => {
 		},
 	);
 
+	test('runs the specs in the shards that changes gives', () => {
+		const lines = jobLines(source, 'test');
+		expect(lines).toContain('        needs: changes');
+		expect(lines).toContain('                shard: ${{ fromJSON(needs.changes.outputs.shards) }}');
+		const changes = jobLines(source, 'changes');
+		// Without it, a `git diff` that fails is read as a change of nothing
+		expect(changes).toContain('                  set -euo pipefail');
+		// A selection only where the merge queue runs the whole suite
+		expect(changes).toContain(
+			'                  if [ -n "$base" ] && [ "$EVENT_NAME" = pull_request ] && [ "$BASE_REF" = dev ]; then',
+		);
+		const commands = changes.filter(line => line.includes('scripts/affected-tests/shards.ts'));
+		expect(commands.map(line => line.trim())).toStrictEqual([
+			'git diff -z --name-status --no-renames "$base" HEAD | node --experimental-strip-types scripts/affected-tests/shards.ts 2> "$why" >> "$GITHUB_OUTPUT" || { cat "$why" >&2; exit 1; }',
+			'node --experimental-strip-types scripts/affected-tests/shards.ts --all >> "$GITHUB_OUTPUT"',
+		]);
+	});
+
+	test('runs either the selection or a shard of the whole suite, whatever the shard is', () => {
+		const lines = jobLines(source, 'test');
+		const conditions = lines.flatMap((line, index) =>
+			/^ {12}- name: Test \(/.test(line) ? [lines[index + 1]?.trim()] : [],
+		);
+		expect(conditions).toStrictEqual(["if: matrix.shard == '1/1'", "if: matrix.shard != '1/1'"]);
+	});
+
+	test('checks the types of the specs in the first shard, whatever their number is', () => {
+		const lines = jobLines(source, 'test');
+		const step = lines.indexOf('            - name: Type-check spec files');
+		expect(lines.slice(step + 1, step + 3).map(line => line.trim())).toStrictEqual([
+			"if: startsWith(matrix.shard, '1/')",
+			'run: yarn test:types',
+		]);
+	});
+
 	test('gives changes.ts the paths as they are in the tree: without `-z`, git quotes one that is not ASCII', () => {
 		const diffs = jobLines(source, 'changes').filter(line => line.includes('scripts/ci-gate/index.ts'));
 		expect(diffs).toHaveLength(1);
@@ -254,7 +289,7 @@ describe('test.yml', () => {
 	});
 
 	test('declares the outputs that changes.ts prints', () => {
-		expect(changesOutputs(source).toSorted()).toStrictEqual(Object.keys(RUST_GATES).toSorted());
+		expect(changesOutputs(source).toSorted()).toStrictEqual([...Object.keys(RUST_GATES), 'shards'].toSorted());
 	});
 });
 
