@@ -256,3 +256,90 @@ describe('conflicts', () => {
 		expect(checkList('a b z', type)).toStrictEqual(conflict(2, 3, 'b', 'a'));
 	});
 });
+
+describe('number', () => {
+	const number = (min: number, max: number, offset: number, raw: string) => ({
+		matched: false,
+		reason: { type: 'out-of-range-length-list', gte: min, lte: max },
+		partName: 'the content of the list',
+		expects: undefined,
+		ref: null,
+		raw,
+		offset,
+		length: raw.length,
+		line: 1,
+		column: offset + 1,
+	});
+	const empty = (raw: string) => ({
+		matched: false,
+		reason: 'empty-token',
+		expects: undefined,
+		ref: null,
+		raw,
+		offset: 0,
+		length: raw.length,
+		line: 1,
+		column: 1,
+	});
+	const twoToThree: List = { token: 'Number', separator: 'space', number: { min: 2, max: 3 } };
+
+	test('the number of items is between min and max', () => {
+		expect(checkList('1', twoToThree)).toStrictEqual(number(2, 3, 0, '1'));
+		expect(checkList('1 2', twoToThree)).toStrictEqual({ matched: true });
+		expect(checkList('1 2 3', twoToThree)).toStrictEqual({ matched: true });
+		expect(checkList('1 2 3 4', twoToThree)).toStrictEqual(number(2, 3, 6, '4'));
+		expect(checkList('1 2 3 4 5', twoToThree)).toStrictEqual(number(2, 3, 6, '4'));
+	});
+
+	test('the white space around the items is no item', () => {
+		expect(checkList('  1  2  ', twoToThree)).toStrictEqual({ matched: true });
+		expect(checkList(' 1 ', twoToThree)).toStrictEqual(number(2, 3, 0, ' 1 '));
+	});
+
+	test('the commas are no items', () => {
+		const type: List = { ...twoToThree, separator: 'comma' };
+		expect(checkList('1,2', type)).toStrictEqual({ matched: true });
+		expect(checkList('1, 2, 3', type)).toStrictEqual({ matched: true });
+		expect(checkList('1', type)).toStrictEqual(number(2, 3, 0, '1'));
+		expect(checkList('1, 2, 3, 4', type)).toStrictEqual(number(2, 3, 9, '4'));
+	});
+
+	test.each(['', '  '])('an empty list has no item: "%s"', value => {
+		expect(checkList(value, twoToThree)).toStrictEqual(empty(value));
+		expect(checkList(value, { ...twoToThree, number: 'oneOrMore' })).toStrictEqual(empty(value));
+		expect(checkList(value, { ...twoToThree, number: 'zeroOrMore' })).toStrictEqual({ matched: true });
+		expect(checkList(value, { ...twoToThree, number: { min: 0, max: 1 } })).toStrictEqual({ matched: true });
+	});
+
+	test('allowEmpty that is given decides for an empty list', () => {
+		expect(checkList('', { ...twoToThree, allowEmpty: true })).toStrictEqual({ matched: true });
+		expect(checkList('1', { ...twoToThree, allowEmpty: true })).toStrictEqual(number(2, 3, 0, '1'));
+		expect(checkList('', { ...twoToThree, number: 'oneOrMore', allowEmpty: true })).toStrictEqual({
+			matched: true,
+		});
+		expect(checkList('', { ...twoToThree, number: { min: 0, max: 1 }, allowEmpty: false })).toStrictEqual(
+			empty(''),
+		);
+	});
+
+	test('no number of items is too many without a max', () => {
+		expect(checkList('1 2 3 4 5', { ...twoToThree, number: 'oneOrMore' })).toStrictEqual({ matched: true });
+		expect(checkList('1 2 3 4 5', { ...twoToThree, number: 'zeroOrMore' })).toStrictEqual({ matched: true });
+	});
+
+	test('a duplicate is reported before the number, and the number before an item of another type', () => {
+		expect(checkList('1 1 2 3', { ...twoToThree, unique: true })).toStrictEqual({
+			matched: false,
+			reason: 'duplicated',
+			partName: 'the content of the list',
+			expects: undefined,
+			ref: null,
+			raw: '1',
+			offset: 2,
+			length: 1,
+			line: 1,
+			column: 3,
+		});
+		expect(checkList('1 2 3 foo', twoToThree)).toStrictEqual(number(2, 3, 6, 'foo'));
+	});
+});

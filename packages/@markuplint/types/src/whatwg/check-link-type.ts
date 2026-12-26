@@ -654,7 +654,7 @@ export const checkLinkType: CustomSyntaxChecker<{
 			separator: 'space',
 			caseInsensitive: true,
 			unique: true,
-			number: 'oneOrMore',
+			number: 'zeroOrMore',
 		},
 		{},
 		'https://html.spec.whatwg.org/multipage/links.html#linkTypes',

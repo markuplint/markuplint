@@ -89,6 +89,12 @@ export type UnmatchedResultReason =
 			readonly type: 'out-of-range-length-digit';
 			readonly gte: number;
 			readonly lte?: number;
+	  }
+	| {
+			/** The number of the items of a list */
+			readonly type: 'out-of-range-length-list';
+			readonly gte: number;
+			readonly lte: number;
 	  };
 
 /**

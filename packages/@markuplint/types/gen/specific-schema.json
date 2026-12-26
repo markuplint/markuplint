@@ -18,8 +18,14 @@
 					]
 				},
 				"disallowToSurroundBySpaces": { "type": "boolean" },
-				"allowEmpty": { "type": "boolean" },
-				"ordered": { "type": "boolean" },
+				"allowEmpty": {
+					"type": "boolean",
+					"description": "Whether an empty list is valid. It is by default, unless `number` takes at least one item. `true` beside such a `number` means that the list is empty or has that number of items."
+				},
+				"ordered": {
+					"type": "boolean",
+					"description": "Whether the order of the items has a meaning. For information only: the order is not checked."
+				},
 				"unique": { "type": "boolean" },
 				"conflicts": {
 					"description": "Keywords of the list that must not be specified together: each `keyword` must not be present when any keyword of its `with` is, and is the one reported. Keywords are compared ASCII case-insensitively unless the list's `caseInsensitive` is false.",
@@ -41,6 +47,7 @@
 				},
 				"caseInsensitive": { "type": "boolean" },
 				"number": {
+					"description": "How many items the list takes. An empty list is decided by `allowEmpty` when it is specified. A `min` greater than `max` never matches.",
 					"oneOf": [
 						{
 							"type": "string",
@@ -51,8 +58,8 @@
 							"additionalProperties": false,
 							"required": ["min", "max"],
 							"properties": {
-								"min": { "type": "number" },
-								"max": { "type": "number" }
+								"min": { "type": "integer", "minimum": 0 },
+								"max": { "type": "integer", "minimum": 0 }
 							}
 						}
 					]
