@@ -33,7 +33,7 @@
 		"@vitest/coverage-v8": "5.1.2",
 		"browser-resolve": "2.0.0",
 		"execa": "10.2.1",
-		"glob": "15.0.8",
+		"glob": "15.0.9",
 		"jsdom": "31.3.0",
 		"textlint-rule-prh": "6.1.1",
 		"type-fest": "6.0.3",

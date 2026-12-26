@@ -206,7 +206,7 @@
 	"dependencies": {
 		"@markuplint/language-server": "5.11.0",
 		"@markuplint/ml-spec": "5.11.0",
-		"glob": "15.0.8",
+		"glob": "15.0.9",
 		"mocha": "12.0.3",
 		"vscode-languageclient": "12.0.0",
 		"vscode-languageserver": "11.0.2"

@@ -21,7 +21,7 @@
 	"devDependencies": {
 		"@isaacs/brace-expansion": "5.0.1",
 		"@markuplint/rules": "5.11.0",
-		"glob": "15.0.8",
+		"glob": "15.0.9",
 		"jsonc-parser": "3.3.1",
 		"mustache": "4.2.0"
 	}
