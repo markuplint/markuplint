@@ -1,8 +1,10 @@
 import specs from '@markuplint/html-spec';
-import { createTestDocument } from '@markuplint/ml-core';
-import { test, expect } from 'vitest';
+import type { ChildNode } from './types.js';
 
-import { matches } from './utils.js';
+import { createTestDocument, createTestElement } from '@markuplint/ml-core';
+import { describe, test, expect } from 'vitest';
+
+import { Collection, matches } from './utils.js';
 
 /**
  * Builds a document whose `<x-comp>` element pretends to be `<div>`, and
@@ -50,4 +52,83 @@ test('matches() leaves pretenderContext untouched in pretended mode', () => {
 	const result = matches('div', el, specs, 'pretended');
 	expect(result.matched).toBe(true);
 	expect(el.pretenderContext).toBe(savedCtx);
+});
+
+describe('Collection', () => {
+	const createNodes = (html: string): readonly ChildNode[] => [...createTestElement(`<div>${html}</div>`).childNodes];
+	const namesOf = (nodes: readonly ChildNode[]) => nodes.map(node => node.nodeName.toLowerCase());
+	const restOf = (collection: Collection) => namesOf(collection.rest.nodes.slice(collection.rest.start));
+	const partOf = (collection: Collection) => {
+		const result = collection.toResult({ type: 'MATCHED', zeroMatch: false, query: '', hint: {} });
+		return { read: () => [namesOf(result.matched), namesOf(result.unmatched)] };
+	};
+
+	test('what is left is not copied while the first nodes are the matched ones', () => {
+		const nodes = createNodes('<a></a><b></b><i></i>');
+		const collection = new Collection(nodes);
+		const { nodes: given } = collection.rest;
+		collection.addMatched([nodes[0]!]);
+		expect(collection.rest.nodes).toBe(given);
+		expect(restOf(collection)).toStrictEqual(['b', 'i']);
+		const inner = new Collection(collection.rest);
+		expect(inner.first).toBe(nodes[1]);
+		inner.addMatched([nodes[1]!]);
+		expect(inner.rest.nodes).toBe(given);
+		expect(restOf(inner)).toStrictEqual(['i']);
+		expect(restOf(collection)).toStrictEqual(['b', 'i']);
+	});
+
+	test('a node before a matched one is left over', () => {
+		const nodes = createNodes('<a></a><b></b><i></i>');
+		const collection = new Collection(nodes);
+		expect(collection.addMatched([nodes[1]!])).toBe(true);
+		expect(collection.addMatched([nodes[1]!])).toBe(false);
+		expect(collection.first).toBe(nodes[0]);
+		expect(restOf(collection)).toStrictEqual(['a', 'i']);
+		expect(partOf(collection).read()).toStrictEqual([['b'], ['a', 'i']]);
+		collection.addMatched([nodes[0]!]);
+		expect(collection.first).toBe(nodes[2]);
+		expect(partOf(collection).read()).toStrictEqual([['b', 'a'], ['i']]);
+		collection.addMatched([nodes[2]!]);
+		expect(collection.hasUnmatched).toBe(false);
+		expect(collection.first).toBeUndefined();
+	});
+
+	test('a result keeps what was matched when it was made, whatever is done before it is read', () => {
+		const nodes = createNodes('<a></a><b></b><i></i>');
+		const collection = new Collection(nodes);
+		collection.addMatched([nodes[0]!]);
+		const one = partOf(collection);
+		collection.lock();
+		collection.addMatched([nodes[1]!]);
+		const two = partOf(collection);
+		collection.back();
+		const reverted = partOf(collection);
+		collection.addMatched([nodes[2]!]);
+		const other = partOf(collection);
+		collection.max(1);
+		collection.addMatched([nodes[1]!]);
+		expect(one.read()).toStrictEqual([['a'], ['b', 'i']]);
+		expect(two.read()).toStrictEqual([['a', 'b'], ['i']]);
+		expect(reverted.read()).toStrictEqual([['a'], ['b', 'i']]);
+		expect(other.read()).toStrictEqual([['a', 'i'], ['b']]);
+		expect(partOf(collection).read()).toStrictEqual([['a', 'b'], ['i']]);
+	});
+
+	test('a node that is not given, or that is before the ones given, is refused', () => {
+		const nodes = createNodes('<a></a><b></b>');
+		const collection = new Collection(nodes);
+		expect(() => collection.addMatched(createNodes('<a></a>'))).toThrow(ReferenceError);
+		collection.addMatched([nodes[0]!]);
+		expect(() => new Collection(collection.rest).addMatched([nodes[0]!])).toThrow(ReferenceError);
+	});
+
+	test('a node that is given twice counts once', () => {
+		const [node] = createNodes('<a></a>');
+		const collection = new Collection([node!, node!]);
+		expect(partOf(collection).read()).toStrictEqual([[], ['a']]);
+		collection.addMatched([node!]);
+		expect(collection.matchedCount).toBe(1);
+		expect(collection.hasUnmatched).toBe(false);
+	});
 });

@@ -4,7 +4,7 @@ import type { ReadonlyDeep } from 'type-fest';
 
 import { isUnknownWrapper } from '@markuplint/ml-core';
 
-import { createModel, resolveAlternativeContentModels } from './content-model.js';
+import { createModel, hasUserTagRule, resolveAlternativeContentModels } from './content-model.js';
 import { expandChildren, getContentOwner, getSlotContent } from './slot-content.js';
 import { getDisallowedNodes, isChoice, isModel, isTransparent, normalizeModel, toModelSelector } from './utils.js';
 
@@ -44,7 +44,13 @@ export function validateAroundGiven(
 	for (const [child, parent] of getChildrenAroundGiven(el, options)) {
 		const disallowed = findDisallowed(parent, child, rules);
 		// The component renders the others by itself
-		const not = disallowed?.nodes.find(node => node !== child && !isRenderedBy(node, el));
+		const ignoresComponents = options.ignoreHasMutableChildren && !hasUserTagRule(parent, rules, 'pretended');
+		const not = disallowed?.nodes.find(
+			node =>
+				node !== child &&
+				!isRenderedBy(node, el) &&
+				!(ignoresComponents && node.is(node.ELEMENT_NODE) && node.isUnresolvedComponent()),
+		);
 		if (!disallowed || !not) {
 			continue;
 		}

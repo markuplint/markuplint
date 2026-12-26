@@ -10,7 +10,7 @@ Validate the content model and structural constraints of HTML elements according
 This rule warns when:
 
 - A child element or text node is not allowed by the parent's content model
-- An element that requires non-empty text content is empty or contains only whitespace (e.g., `<title>`, `<option>` without `label`)
+- An element that requires non-empty text content is empty or contains only whitespace (e.g., `<title>`)
 
 You can also define the content models of custom elements and of components in template engines such as Vue.
 
@@ -20,7 +20,7 @@ Other rules check these related constraints:
 - [`require-ancestor`](/docs/rules/require-ancestor): a missing required ancestor (e.g., `<area>` outside `<map>`)
 - [`no-duplicate-sibling-attr`](/docs/rules/no-duplicate-sibling-attr): an attribute that must be unique among siblings repeated on elements of the same type (e.g., multiple `<track default>`)
 
-A setting for an element applies to the contents of that element. To allow a child that is reported, disable the rule for its parent (`ul` for the `p` in `<ul><p></p></ul>`), not for the child.
+A setting for an element applies to the contents of that element. To allow a child that is reported, disable the rule for its parent (`ul` for the `p` in `<ul><p></p></ul>`), not for the child. Some elements, such as `<a>` and `<video>`, disallow certain elements at any depth. To allow one of those, disable the rule for the element that disallows it (`a` for the `button` in `<a href="/"><div><button></button></div></a>`).
 
 ❌ Examples of **incorrect** code for this rule
 
@@ -268,7 +268,7 @@ What you pass to the default slot of a component with a matching pretender (`<te
 
 ### Detection limit for conditional transparent elements
 
-When many transparent elements (e.g. `<a>`, `<ins>`, `<del>`) with conditional branches such as `{#if}`/`{:else}` are siblings, the rule checks every combination of their branches. The number of combinations grows exponentially, so it is limited to `2^10 = 1024`. Beyond that, at roughly **11 or more conditional transparent siblings**, the rule merges all branches and checks them together. This never causes false positives, but the rule may miss real violations in that structure.
+When many transparent elements (e.g. `<a>`, `<ins>`, `<del>`) with conditional branches such as `{#if}`/`{:else}` are siblings, the rule checks every combination of their branches. The number of combinations grows exponentially, so it is limited to `2^10 = 1024`. Conditional branches directly in the parent and in nested transparent elements count toward it too. Beyond that, at roughly **11 or more conditional transparent siblings**, the rule merges all branches and checks them together. This never causes false positives, but the rule may miss real violations in that structure.
 
 Real markup rarely reaches this limit. To check whether a document does, run with the debug logger enabled:
 

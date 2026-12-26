@@ -1,4 +1,14 @@
-import type { ChildNode, Element, Hints, MissingNodeReason, Mode, RepeatSign, Specs } from './types.js';
+import type {
+	ChildNode,
+	Element,
+	Hints,
+	MatchedReason,
+	MissingNodeReason,
+	Mode,
+	RepeatSign,
+	Result,
+	Specs,
+} from './types.js';
 import type {
 	ContentModel,
 	PermittedContentPattern,
@@ -95,6 +105,8 @@ export function isModel(model: ReadonlyDeep<Model | PermittedContentPattern[]>):
  * @param node - The child node to test.
  * @param specs - The spec data passed to the selector engine for attribute resolution.
  * @param mode - Which identity to match against (`'pretended'` is the default view).
+ * @param ignoresUnresolvedComponents - See `EvaluationOptions`: a node that only such components make unmatched is taken as
+ *   one that matches.
  * @returns An object with `matched: true` if the node matches, or `matched: false` with the first node in it that makes it not match, when one does (`not`).
  */
 export function matches(
@@ -103,8 +115,9 @@ export function matches(
 	node: ChildNode,
 	specs: Specs,
 	mode: Mode,
+	ignoresUnresolvedComponents = false,
 ) {
-	const match = () => matchesAsItIs(selector, node, specs);
+	const match = () => matchesAsItIs(selector, node, specs, ignoresUnresolvedComponents);
 	return mode === 'origin' && node.is(node.ELEMENT_NODE) ? node.readAsWritten(match) : match();
 }
 
@@ -113,6 +126,7 @@ function matchesAsItIs(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: ChildNode,
 	specs: Specs,
+	ignoresUnresolvedComponents: boolean,
 ) {
 	const selectorResult = createSelector(selector, specs as MLMLSpec).search(node);
 
@@ -132,11 +146,24 @@ function matchesAsItIs(
 		};
 	}
 
-	const [not] = collectDisallowed(selectorResult).toSorted((a, b) => a.startOffset - b.startOffset);
+	const isIgnored = (node: ChildNode) =>
+		ignoresUnresolvedComponents && node.is(node.ELEMENT_NODE) && node.isUnresolvedComponent();
+
+	// Nothing but such components makes it not match
+	if (
+		selectorResult.some(result => {
+			const disallowed = result.matched || result.failsBesideNot ? [] : collectDisallowed([result]);
+			return disallowed.length > 0 && disallowed.every(node => isIgnored(node));
+		})
+	) {
+		return {
+			matched: true,
+		};
+	}
 
 	return {
 		matched: false,
-		not,
+		not: collectDisallowed(selectorResult).find(node => !isIgnored(node)),
 	};
 }
 
@@ -163,11 +190,16 @@ export function getDisallowedNodes(
 	return collectDisallowed(results);
 }
 
-/** The nodes for which selectors do not match: those that a `:not()` takes, or, when it asks `:has()`, those in them. */
+/**
+ * The nodes for which selectors do not match, in the order they are written: those that a `:not()` takes, or, when it asks
+ * `:has()`, those in them.
+ */
 function collectDisallowed(results: ReadonlyDeep<SelectorResult[]>): readonly ChildNode[] {
 	const collect = (result: ReadonlyDeep<SelectorMatchedResult>): readonly ChildNode[] =>
 		(result.has.length === 0 ? result.nodes : result.has.flatMap(collect)) as readonly ChildNode[];
-	return results.flatMap(result => (result.matched ? [] : (result.not ?? []).flatMap(collect)));
+	return results
+		.flatMap(result => (result.matched ? [] : (result.not ?? []).flatMap(collect)))
+		.toSorted((a, b) => a.startOffset - b.startOffset);
 }
 
 /**
@@ -388,58 +420,91 @@ export function cleanObject<T extends object>(object: T): Partial<T> {
 }
 
 /**
+ * The nodes of an array from an index on. The array is shared, not copied: a content model is matched by giving what is
+ * left to the next entry, once for each child, so that copies of it take the square of the number of the children.
+ */
+type NodeView = {
+	readonly nodes: readonly ChildNode[];
+	/** The index of each node in `nodes` */
+	readonly indexes: ReadonlyMap<ChildNode, number>;
+	readonly start: number;
+};
+
+/** The child nodes that an entry of a content model is matched against */
+export type GivenNodes = readonly ChildNode[] | NodeView;
+
+function toView(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	given: GivenNodes,
+): NodeView {
+	if ('indexes' in given) {
+		return given;
+	}
+	const nodes = [...new Set(given)];
+	return { nodes, indexes: new Map(nodes.map((node, index) => [node, index])), start: 0 };
+}
+
+/**
  * Tracks matched and unmatched child nodes during content model validation.
  * Provides operations for adding matched nodes, backtracking to a locked state,
  * capping matches at a maximum count, and generating colored debug output.
  *
- * The collection maintains an ordered set of original nodes and partitions them
- * into matched and unmatched sets as the validation algorithm progresses.
+ * What is done for each child (to add it, to ask for the first one that is left, to give the rest to the next entry, to
+ * make a result) does not copy the nodes, so that the time does not grow with the square of their number: see
+ * {@link NodeView}, {@link Collection.rest} and {@link Collection.toResult}.
  */
 export class Collection {
-	#locked: ReadonlySet<ChildNode> = new Set();
-	#matched: Set<ChildNode> = new Set();
-	#nodes: ReadonlySet<ChildNode>;
-	#origin: readonly ChildNode[];
+	/** The index of the first node that is not matched */
+	#first: number;
+	#locked: readonly ChildNode[] = [];
+	/** In the order in which they were matched. It only grows, and is replaced where nodes are taken from it: results read it later */
+	#matched: ChildNode[] = [];
+	#matchedSet: Set<ChildNode> = new Set();
+	readonly #view: NodeView;
 
 	/**
 	 * Creates a new Collection from the given child nodes.
 	 *
-	 * @param origin - The initial list of child nodes to track.
+	 * @param given - The child nodes to track. A node that is in it more than once counts once.
 	 */
 	constructor(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		origin: readonly ChildNode[],
+		given: GivenNodes,
 	) {
-		this.#origin = [...origin];
-		this.#nodes = new Set(this.#origin);
+		this.#view = toView(given);
+		this.#first = this.#view.start;
 	}
 
 	/**
-	 * Returns a copy of the currently matched nodes in insertion order.
+	 * Returns the first node that has not yet been matched.
 	 */
-	get matched() {
-		return [...this.#matched];
+	get first(): ChildNode | undefined {
+		return this.#view.nodes[this.#first];
+	}
+
+	/**
+	 * Returns whether a node has not yet been matched.
+	 */
+	get hasUnmatched() {
+		return this.#first < this.#view.nodes.length;
 	}
 
 	/**
 	 * Returns the number of currently matched nodes.
 	 */
 	get matchedCount() {
-		return this.#matched.size;
+		return this.#matched.length;
 	}
 
 	/**
-	 * Returns a copy of all original nodes in their original order.
+	 * Returns the nodes that have not yet been matched, in their original order. They are copied only when a node before
+	 * the last matched one is left over (the `div` before a matched `dt`), as they are no longer the end of the array then.
 	 */
-	get nodes() {
-		return [...this.#origin];
-	}
-
-	/**
-	 * Returns the nodes that have not yet been matched, preserving original order.
-	 */
-	get unmatched() {
-		return [...this.#nodes].filter(n => !this.#matched.has(n));
+	get rest(): NodeView {
+		const { nodes, indexes } = this.#view;
+		return this.#areMatchedFirst()
+			? { nodes, indexes, start: this.#first }
+			: toView(nodes.slice(this.#first).filter(node => !this.#matchedSet.has(node)));
 	}
 
 	/**
@@ -451,19 +516,22 @@ export class Collection {
 	 */
 	addMatched(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		nodes: ChildNode[],
+		nodes: readonly ChildNode[],
 	) {
-		const i = this.#matched.size;
+		const count = this.#matched.length;
 
 		for (const node of nodes) {
-			if (!this.#nodes.has(node)) {
+			if ((this.#view.indexes.get(node) ?? -1) < this.#view.start) {
 				throw new ReferenceError(`External Node: ${node.nodeName}`);
 			}
-
-			this.#matched.add(node);
+			if (!this.#matchedSet.has(node)) {
+				this.#matchedSet.add(node);
+				this.#matched.push(node);
+			}
 		}
+		this.#moveFirst();
 
-		return i < this.#matched.size;
+		return count < this.#matched.length;
 	}
 
 	/**
@@ -472,7 +540,7 @@ export class Collection {
 	 * when a pattern match attempt fails after a zero-match.
 	 */
 	back() {
-		this.#matched = new Set(this.#locked);
+		this.#replaceMatched(this.#locked);
 	}
 
 	/**
@@ -481,7 +549,7 @@ export class Collection {
 	 * the known-good state.
 	 */
 	lock() {
-		this.#locked = new Set(this.#matched);
+		this.#locked = [...this.#matched];
 	}
 
 	/**
@@ -492,8 +560,45 @@ export class Collection {
 	 * @param max - The maximum number of matched nodes to retain.
 	 */
 	max(max: number) {
-		const sliced = [...this.#matched].slice(max);
-		for (const n of sliced) this.#matched.delete(n);
+		this.#replaceMatched(this.#matched.slice(0, max));
+	}
+
+	/**
+	 * Makes a result of the nodes that are matched and unmatched now. The two lists are made when they are read, as most
+	 * results, one for each child, are only compared or dropped.
+	 *
+	 * @template T - The types of result beyond the standard ones
+	 * @param result - The rest of the result
+	 * @returns The result
+	 */
+	toResult<T extends string = MatchedReason>(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		result: Omit<Result<NoInfer<T>>, 'matched' | 'unmatched'>,
+	): Result<T> {
+		const { nodes } = this.#view;
+		const first = this.#first;
+		const all = this.#matched;
+		const count = all.length;
+		const areMatchedFirst = this.#areMatchedFirst();
+		let matched: ChildNode[] | null = null;
+		let unmatched: ChildNode[] | null = null;
+		const getMatched = () => (matched ??= all.slice(0, count));
+		return {
+			...result,
+			get matched() {
+				return getMatched();
+			},
+			get unmatched() {
+				if (!unmatched) {
+					unmatched = nodes.slice(first);
+					if (!areMatchedFirst) {
+						const taken = new Set(getMatched());
+						unmatched = unmatched.filter(node => !taken.has(node));
+					}
+				}
+				return unmatched;
+			},
+		};
 	}
 
 	/**
@@ -507,9 +612,9 @@ export class Collection {
 	 */
 	toString(highlightExtraNodes = false) {
 		const out: string[] = [];
-		for (const n of this.#origin) {
+		for (const n of this.#view.nodes.slice(this.#view.start)) {
 			const raw = n.is(n.TEXT_NODE) ? `:text(${n.raw.replaceAll('\n', '\\n')})` : n.raw;
-			if (this.#locked.has(n)) {
+			if (this.#locked.includes(n)) {
 				if (transparentMode.has(n)) {
 					out.push(bgBlue.bold(raw));
 				} else {
@@ -517,7 +622,7 @@ export class Collection {
 				}
 				continue;
 			}
-			if (this.#matched.has(n)) {
+			if (this.#matchedSet.has(n)) {
 				if (transparentMode.has(n)) {
 					out.push(blue.bold(raw));
 				} else {
@@ -540,6 +645,28 @@ export class Collection {
 			}
 		}
 		return `[ ${out.join(', ')} ]`;
+	}
+
+	/** Whether no node before a matched one is left over */
+	#areMatchedFirst() {
+		return this.#first - this.#view.start === this.#matched.length;
+	}
+
+	#moveFirst() {
+		const { nodes } = this.#view;
+		for (let node = nodes[this.#first]; node && this.#matchedSet.has(node); node = nodes[this.#first]) {
+			this.#first++;
+		}
+	}
+
+	#replaceMatched(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		matched: readonly ChildNode[],
+	) {
+		this.#matched = [...matched];
+		this.#matchedSet = new Set(matched);
+		this.#first = this.#view.start;
+		this.#moveFirst();
 	}
 }
 

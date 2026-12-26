@@ -1,4 +1,5 @@
-import type { ChildNode, Mode, Options, Result, Specs, TagRule } from './types.js';
+import type { EvaluationOptions, Mode, Result, Specs, TagRule } from './types.js';
+import type { GivenNodes } from './utils.js';
 import type { PermittedContentPattern } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
@@ -27,10 +28,10 @@ import { isChoice, isTransparent } from './utils.js';
 export function complexBranch(
 	pattern: ReadonlyDeep<PermittedContentPattern>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	childNodes: readonly ChildNode[],
+	childNodes: GivenNodes,
 	rules: readonly TagRule[],
 	specs: Specs,
-	options: Options,
+	options: EvaluationOptions,
 	depth: number,
 	mode: Mode,
 ): Result {
