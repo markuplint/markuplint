@@ -14,7 +14,14 @@ import type {
 import type { ChildToken, ParseOptions, StatementEvent, Token } from '@markuplint/parser-utils';
 
 import { HtmlParser } from '@markuplint/html-parser';
-import { ParserError, Parser, AttrState, getNamespace, parseLiteralExpression } from '@markuplint/parser-utils';
+import {
+	ParserError,
+	Parser,
+	AttrState,
+	getNamespace,
+	mayCallFunctionOfTemplate,
+	parseLiteralExpression,
+} from '@markuplint/parser-utils';
 import { decodeEntities } from '@markuplint/shared';
 
 import { CompiledHtml, getHoleDelimiters } from './compiled-html.js';
@@ -275,6 +282,8 @@ class PugParser extends Parser<ASTNode, State> {
 						nodeName: originNode.type,
 						isFragment: !isBranch(originNode),
 						rendersChildNodes: rendersChildNodes(originNode),
+						...(rendersNoOtherElement(originNode) ? { rendersUnknownElement: false } : {}),
+						...readTextOfCode(originNode, tokenIncludesFile.raw),
 					},
 					'block' in originNode && originNode.block
 						? originNode.block.nodes
@@ -750,4 +759,47 @@ function withoutChildren(
 	node: ASTNode,
 ): ASTNode {
 	return node.type === 'NamedBlock' ? { ...node, nodes: [] } : ({ ...node, block: null } as ASTNode);
+}
+
+/**
+ * What code that has no block renders, as far as it tells: nothing for one without output (`- a`) that calls no function
+ * of the template, which may have a block (`- function item()`) and renders it where it is called, and the string that it
+ * is (`= "a"`). A string with an escape sequence, and one that is not escaped and that may be markup, is not read.
+ *
+ * @param node - A node
+ * @param raw - The source of the node
+ */
+function readTextOfCode(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ASTNode,
+	raw: string,
+): Pick<MLASTPreprocessorSpecificBlock, 'renderedText'> {
+	if (node.type !== 'Code' || node.block?.nodes.length) {
+		return {};
+	}
+	if (!node.buffer) {
+		return mayCallFunctionOfTemplate(node.val, 'js') ? {} : { renderedText: [] };
+	}
+	const text = /^(["'])((?:(?!\1)[^\\\n])*)\1$/.exec(node.val.trim())?.[2];
+	if (text === undefined || (!node.mustEscape && /[&<]/.test(text))) {
+		return {};
+	}
+	const start = raw.search(/["']/) + 1;
+	return { renderedText: text === '' ? [] : [{ text, start, end: start + text.length }] };
+}
+
+/**
+ * Whether a node is code that renders no element but those that are written in it: one whose output is escaped (`= a`,
+ * `#{a}`), or that has none (`- a`) and calls no function of the template. One whose output is not escaped (`!= a`, `!{a}`) may render any.
+ *
+ * @see https://pugjs.org/language/code.html#unbuffered-code
+ * > Unbuffered code starts with `-`. It does not directly add anything to the output.
+ * @see https://pugjs.org/language/code.html#buffered-code
+ * > For security, buffered code is first HTML escaped.
+ */
+function rendersNoOtherElement(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ASTNode,
+): boolean {
+	return node.type === 'Code' && (node.buffer ? node.mustEscape : !mayCallFunctionOfTemplate(node.val, 'js'));
 }
