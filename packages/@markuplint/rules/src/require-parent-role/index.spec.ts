@@ -720,3 +720,68 @@ describe('a parent that is not known', () => {
 		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual(listitem(19));
 	});
 });
+
+test('[require-parent-role-053] an element that has lost its role with that of the element above is no parent', async () => {
+	const lint = async (table: string) =>
+		(await mlRuleTest(rule, `<!doctype html>\n<html><body>\n${table}\n</body></html>`)).violations;
+	expect(await lint('<table role="none"><tr role="row"><td>a</td></tr></table>')).toStrictEqual([
+		{
+			severity: 'error',
+			line: 3,
+			col: 30,
+			message:
+				'The "row" role requires an accessibility parent with one of the roles: "grid", "table", "treegrid", "rowgroup"',
+			raw: 'row',
+		},
+	]);
+	expect(
+		await lint('<table role="none"><tbody role="rowgroup"><tr role="row"><td>a</td></tr></tbody></table>'),
+	).toStrictEqual([
+		{
+			severity: 'error',
+			line: 3,
+			col: 33,
+			message:
+				'The "rowgroup" role requires an accessibility parent with one of the roles: "grid", "table", "treegrid"',
+			raw: 'rowgroup',
+		},
+	]);
+	expect(await lint('<table><tr role="row"><td>a</td></tr></table>')).toStrictEqual([]);
+});
+
+describe('content that is known in part', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['html', '<div role="list"><ul role="none"><li><span role="listitem">x</span></li></ul></div>'],
+		['html', '<div role="grid"><table role="none"><tr><td>a</td></tr></table></div>'],
+	])(
+		'[require-parent-role-054] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+});
+
+test.each([
+	['<ul role="none" tabindex="0"><li>a</li></ul>'],
+	['<ul role="none" tabindex="0"><li role="listitem">a</li></ul>'],
+	['<ul role="none" aria-label="a"><li role="listitem">a</li></ul>'],
+	['<table role="none" tabindex="0"><tr><td>a</td></tr></table>'],
+	['<table role="none" tabindex="0"><tr role="row"><td role="cell">a</td></tr></table>'],
+])('[require-parent-role-055] an element keeps its role when its `none` is ignored: %s', async code => {
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+});

@@ -4,7 +4,7 @@ import type { Translator } from '@markuplint/i18n';
 
 import { createRule } from '@markuplint/ml-core';
 
-import { isTurnedOff, scopeAt } from '../helpers.js';
+import { getTextOfEveryRender, isTurnedOff, scopeAt } from '../helpers.js';
 import { getReportedNode } from '../rendered-children.js';
 
 import { validateAroundGiven } from './around-given.js';
@@ -70,7 +70,7 @@ export default createRule<TagRule[], Options>({
 							if (
 								el.rule.options.ignoreHasMutableChildren &&
 								(!scope.is(scope.ELEMENT_NODE) ||
-									hasMutableChildNodes(scope, mode) ||
+									hasMutableChildNodes(scope, mode, query) ||
 									isContentMutable(el, mode))
 							) {
 								break;
@@ -94,7 +94,7 @@ export default createRule<TagRule[], Options>({
 							if (
 								el.rule.options.ignoreHasMutableChildren &&
 								(!scope.is(scope.ELEMENT_NODE) ||
-									hasMutableChildNodes(scope, mode) ||
+									hasMutableChildNodes(scope, mode, query) ||
 									isContentMutable(el, mode))
 							) {
 								break;
@@ -178,8 +178,8 @@ export default createRule<TagRule[], Options>({
 /**
  * Generates a localized, human-readable name for a child node based on its type.
  * Used in error messages to describe the offending node (e.g., 'the "div" element',
- * 'the text node', 'the doctype', 'the code block'). A comment is not named: it is
- * ignored when a content model is evaluated.
+ * 'the text node', 'the doctype', 'the code block'). Code whose text is told (`{'a'}`) is a text node. A comment is not
+ * named: it is ignored when a content model is evaluated.
  *
  * In `'origin'` mode, uses {@link getWrittenName} so that the diagnostic refers
  * to the original AST identity (e.g. the component name `"Breadcrumbs"`) rather
@@ -201,7 +201,7 @@ function name(
 		const displayName = mode === 'origin' ? getWrittenName(scope) : scope.localName;
 		return t('the "{0*}" {1}', displayName, 'element');
 	}
-	if (scope.is(scope.TEXT_NODE)) {
+	if (getTextOfEveryRender(scope) !== null) {
 		return t('the {0}', 'text node');
 	}
 	if (scope.is(scope.DOCUMENT_TYPE_NODE)) {

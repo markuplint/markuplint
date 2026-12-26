@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { countCommonItems, readRowItems } from './row-items.js';
 
 const parsers = {
+	astro: () => import('@markuplint/astro-parser'),
 	jsx: () => import('@markuplint/jsx-parser'),
 	svelte: () => import('@markuplint/svelte-parser'),
 	vue: () => import('@markuplint/vue-parser'),
@@ -31,7 +32,10 @@ describe('the cells of a row', () => {
 		['jsx', '', [''], 0],
 		['jsx', '<td /><th colSpan="2" rowSpan="0" />', ['1x1 2xInfinity'], 2],
 		['jsx', '<td />{cells}<td />', ['1x1 *xInfinity 1x1'], 1],
-		['jsx', '<td />{a && <td rowSpan="2" />}<td />', ['1x1 *x2 1x1'], 1],
+		['jsx', '<td />{a && <td rowSpan="2" />}<td />', ['1x1 1x2 1x1', '1x1 1x1'], 1],
+		['jsx', '<td />{a && xs.map(x => <td rowSpan="2" />)}<td />', ['1x1 *x2 1x1'], 1],
+		['astro', '<td />{a && <><td /><td /></>}', ['1x1 1x1 1x1', '1x1'], 1],
+		['astro', '<td />{a && [<td />, b]}', ['1x1 1x1 *xInfinity', '1x1 *xInfinity'], 1],
 		['svelte', '<td></td>{#each a as b}<td rowspan="3"></td>{/each}', ['1x1 *x3'], 1],
 		['svelte', '<td></td>{#if a}<td></td>{/if}', ['1x1 1x1', '1x1'], 1],
 		[

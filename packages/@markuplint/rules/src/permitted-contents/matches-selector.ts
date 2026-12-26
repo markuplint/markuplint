@@ -4,6 +4,7 @@ import type { Category } from '@markuplint/ml-spec';
 import { contentModelCategoryToTagNames } from '@markuplint/ml-spec';
 import { contentModelFirstChildBase, isContentModelFirstChild, isInterElementWhitespace } from '@markuplint/selector';
 
+import { getTextOfEveryRender, isUnknownText } from '../helpers.js';
 import { standsForBranch } from '../render-patterns.js';
 
 import { depthLog } from './debug.js';
@@ -44,8 +45,20 @@ type Condition = {
 };
 
 /**
+ * Whether a content model query takes a text.
+ *
+ * @param query - The content model query string
+ * @param specs - The resolved spec data for category-to-tag-name expansion
+ * @returns `true` if a text does for the child that the query asks for
+ */
+export function acceptsText(query: string, specs: Specs): boolean {
+	const { hasText, hasNonEmptyText } = optCondition(query, specs);
+	return hasText || hasNonEmptyText;
+}
+
+/**
  * Tests whether a single child node matches a content model query selector.
- * Handles special node types (text nodes, preprocessor blocks, custom elements)
+ * Handles special node types (text nodes and code whose text is told, other preprocessor blocks, custom elements)
  * and delegates standard element matching to the CSS selector engine.
  *
  * The query string may reference content model categories (e.g., `#phrasing`)
@@ -95,9 +108,10 @@ export function matchesSelector(
 		};
 	}
 
-	if (childNode.is(childNode.TEXT_NODE)) {
+	const text = getTextOfEveryRender(childNode);
+	if (text !== null) {
 		if (hasNonEmptyText) {
-			if (isInterElementWhitespace(childNode.data)) {
+			if (isInterElementWhitespace(text)) {
 				if (nodeEnabled) {
 					nodeLog('<#nonEmptyText>.matches(%s) => WHITESPACE (rejected)', query);
 				}
@@ -137,7 +151,7 @@ export function matchesSelector(
 			};
 		}
 
-		if (isInterElementWhitespace(childNode.data)) {
+		if (isInterElementWhitespace(text)) {
 			if (nodeEnabled) {
 				nodeLog('<#text>.matches(%s) => WHITESPACE', query);
 			}
@@ -157,6 +171,19 @@ export function matchesSelector(
 			matched: [],
 			unmatched: [childNode],
 			zeroMatch: false,
+			query,
+			hint: {},
+		};
+	}
+
+	// What it renders is a text, whichever it is
+	if (isUnknownText(childNode)) {
+		const isTaken = hasText || hasNonEmptyText;
+		return {
+			type: isTaken ? 'MATCHED' : 'UNEXPECTED_EXTRA_NODE',
+			matched: isTaken ? [childNode] : [],
+			unmatched: isTaken ? [] : [childNode],
+			zeroMatch: isTaken,
 			query,
 			hint: {},
 		};

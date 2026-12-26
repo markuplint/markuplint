@@ -107,6 +107,28 @@ const spec: ExtendedSpec = {
 			duplicateKey: '.innerHTML',
 		},
 		/**
+		 * A binding without the modifier sets the property as well, as an element has properties of these names. On the
+		 * server, Vue renders `innerHTML` and `textContent` as the content too.
+		 *
+		 * @see https://github.com/vuejs/core/blob/main/packages/runtime-dom/src/patchProp.ts#shouldSetAsProp
+		 */
+		{
+			pattern: '^(?:v-bind:|:)innerHTML$',
+			flags: '',
+			isDirective: true,
+			isDynamicValue: true,
+			isInnerHTML: true,
+			duplicateKey: 'innerHTML',
+		},
+		{
+			pattern: '^(?:v-bind:|:)(textContent|innerText)$',
+			flags: '',
+			isDirective: true,
+			isDynamicValue: true,
+			isTextContent: true,
+			duplicateKey: '$1',
+		},
+		/**
 		 * A property binding of `textContent` or `innerText` replaces the children with a text, as `v-text` does
 		 * (`isTextContent`).
 		 *

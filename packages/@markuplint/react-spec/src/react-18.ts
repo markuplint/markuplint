@@ -146,6 +146,12 @@ const spec: ExtendedSpec = {
 					type: 'Any',
 				},
 				/**
+				 * The content of the element, when none is written between its tags
+				 */
+				children: {
+					type: 'Any',
+				},
+				/**
 				 * React's replacement for using innerHTML in the browser DOM
 				 */
 				dangerouslySetInnerHTML: {
@@ -265,6 +271,18 @@ const spec: ExtendedSpec = {
 			flags: '',
 			isDynamicValue: true,
 			isInnerHTML: true,
+		},
+		/**
+		 * `children` is the content of the element when none is written between its tags: what is written there wins.
+		 *
+		 * @see https://react.dev/reference/react-dom/components/common#common-props
+		 */
+		{
+			pattern: '^children$',
+			flags: '',
+			isDynamicValue: true,
+			isInnerHTML: true,
+			yieldsToChildren: true,
 		},
 	],
 };

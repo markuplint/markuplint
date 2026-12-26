@@ -133,19 +133,21 @@ describe('directivePatterns: the shorthand and innerHTML', () => {
 		expect(resolveDirective(name, patterns)?.potentialName).toBe(potentialName);
 	});
 
-	test.each([':innerHTML.prop', 'v-bind:innerHTML.prop', '.innerHTML'])(
+	test.each([':innerHTML', 'v-bind:innerHTML', ':innerHTML.prop', 'v-bind:innerHTML.prop', '.innerHTML'])(
 		'%s replaces the children with markup',
 		name => {
 			expect(resolveDirective(name, patterns)?.isInnerHTML).toBe(true);
 		},
 	);
 
-	test.each([':innerHTML', ':innerhtml.prop', '.innerhtml'])('%s does not set innerHTML', name => {
+	test.each([':innerhtml', ':innerhtml.prop', '.innerhtml', ':innerHTML.attr'])('%s does not set innerHTML', name => {
 		expect(resolveDirective(name, patterns)?.isInnerHTML).toBeUndefined();
 	});
 
 	test.each([
 		['v-text', undefined],
+		[':textContent', 'textContent'],
+		['v-bind:innerText', 'innerText'],
 		[':textContent.prop', '.textContent'],
 		['v-bind:innerText.prop', '.innerText'],
 		['.textContent', '.textContent'],
@@ -157,7 +159,7 @@ describe('directivePatterns: the shorthand and innerHTML', () => {
 		expect(resolution?.duplicateKey).toBe(key);
 	});
 
-	test.each([':textContent', ':textcontent.prop', '.innertext', 'v-html', '.innerHTML'])(
+	test.each([':textcontent', ':textcontent.prop', '.innertext', 'v-html', '.innerHTML'])(
 		'%s does not replace them with a text',
 		name => {
 			expect(resolveDirective(name, patterns)?.isTextContent).toBeUndefined();

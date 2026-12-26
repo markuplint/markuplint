@@ -1281,7 +1281,7 @@ test('[no-unknown-attr-068] React: framework attributes from #extends are known 
 			severity: 'error',
 			line: 1,
 			col: 6,
-			message: 'The "hidden" attribute is disallowed',
+			message: 'The "hidden" attribute is disallowed. Did you mean "children"?',
 			raw: 'hidden',
 		},
 	]);

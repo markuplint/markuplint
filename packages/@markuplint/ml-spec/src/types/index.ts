@@ -200,6 +200,12 @@ export type DirectivePattern = {
 	readonly isInnerHTML?: true;
 
 	/**
+	 * Whether what this attribute gives ({@link DirectivePattern.isInnerHTML}) is the content of the element only when no
+	 * children are written in it, as `children` of React.
+	 */
+	readonly yieldsToChildren?: true;
+
+	/**
 	 * Whether this attribute replaces the children of the element with a text that the template does not show (`v-text`
 	 * of Vue, `x-text` of Alpine.js). It is the source of `MLAttr#isTextContent`. Unlike
 	 * {@link DirectivePattern.isInnerHTML}, it never brings an element.

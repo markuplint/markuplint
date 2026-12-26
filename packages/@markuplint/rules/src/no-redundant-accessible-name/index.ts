@@ -41,7 +41,7 @@ export default createRule({
 			const ariaVersion = ARIA_RECOMMENDED_VERSION;
 
 			// Skip mutable elements (template expressions etc.)
-			if (accnameMayBeMutable(el)) {
+			if (accnameMayBeMutable(el, ariaVersion)) {
 				return;
 			}
 

@@ -56,3 +56,23 @@ describe('what is not read', () => {
 		expect(read(source)).toStrictEqual(expected);
 	});
 });
+
+test.each([
+	['{$a = 1}', true],
+	['{assign var="a" value=1}', true],
+	['{extends file="a"}', true],
+	['{$a}', false],
+	['{$a.b[1]->c = 1}', true],
+	['{$a[$b[0]] = 1}', true],
+	['{$a[] = "x"}', true],
+	['{$a == 1}', false],
+	['{$a!=1}', false],
+	['{$a<=1}', false],
+	['{$a|cat:"?b=1"}', false],
+	['{include file="a"}', false],
+])('whether a code renders nothing: %s', (code, expected) => {
+	const block = parser.parse(code).nodeList[0];
+	expect(
+		block?.type === 'psblock' && [block.rendersNothing ?? false, block.renderedText?.length === 0],
+	).toStrictEqual([expected, expected]);
+});

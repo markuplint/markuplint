@@ -8,7 +8,7 @@ description: 属性が仕様で定義されているものの、この文脈で�
 属性が仕様で定義されているものの、この文脈では許可されていない場合に警告します。次の場合が該当します。
 
 - その要素での使用が明示的に禁止されている（`noUse`）
-- 条件付き属性の条件を満たしていない
+- 条件付き属性の条件を満たしていない。ただし、親や祖先に関する条件は、その要素がファイルからわからない場合は検査しません。コンポーネントやパーシャル、`template`要素の内容の最上位（単独のファイルに書かれた`<li value="2">`など）と、対応する[プリテンダー](/docs/guides/beyond-html#pretenders)がないコンポーネントの中が該当します
 - 自律カスタム要素に`is`属性が指定されている
 
 このルールは[HTML Living Standard](https://html.spec.whatwg.org/)に基づいています。設定は[`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src)にあります。

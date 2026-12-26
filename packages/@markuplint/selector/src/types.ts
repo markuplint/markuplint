@@ -87,6 +87,17 @@ export interface SelectorNode {
 	 */
 	readonly getRootNode?: () => SelectorNode;
 	/**
+	 * Whether the node is the root of a file that is a part of a page (a component, a partial), so that what the elements
+	 * at its top are in is not told. Only a match that is about the page reads it (`withUnknownTop`). Absent means that it
+	 * is not.
+	 */
+	readonly isFragment?: boolean;
+	/**
+	 * Whether the node is the root of the content of a `<template>`, which a script puts anywhere. It is read as
+	 * {@link SelectorNode#isFragment} is. A shadow root is not one: it is in its host.
+	 */
+	readonly isTemplateContent?: boolean;
+	/**
 	 * Whether this node is there when `other` is, for a host whose markup has conditions: two elements in different
 	 * branches of one are no siblings. Absent means that every node is always there (a plain DOM).
 	 *
@@ -267,8 +278,9 @@ export type SelectorMatchedResult = {
  * `unknown: true` it is a selector that the markup does not decide: a condition on the value of an attribute
  * that is known only when it is rendered (`SelectorAttr#dynamicValue`), on an attribute that code may set
  * (`SelectorElement#attributeMayBeSetByCode`), on a sibling that may not be there with the element
- * (`SelectorNode#isRenderedWith`), or on the parent of what a component is given that nothing resolves
- * (`SelectorElement#rendersUnknownElement`). `matched` stays a boolean so that a reader that tests only it
+ * (`SelectorNode#isRenderedWith`), on the parent of what a component is given that nothing resolves
+ * (`SelectorElement#rendersUnknownElement`), or, when it is asked for, on what a part of a page is put in
+ * (`withUnknownTop`). `matched` stays a boolean so that a reader that tests only it
  * reads an unknown result as not matched; a reader that must not report on it reads `unknown`. The outcomes
  * combine as the three-valued logic of Kleene does: a compound selector fails when any of its parts fails,
  * whatever the others are; `:not()` of an unknown selector is unknown; a list or `:is()` holds when any item holds.

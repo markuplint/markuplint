@@ -1,3 +1,4 @@
+import { compileDirectivePatterns, resolveDirective } from '@markuplint/ml-spec';
 import { describe, test, expect } from 'vitest';
 
 import spec from './index.js';
@@ -24,5 +25,17 @@ describe('the specs of React', () => {
 		expect(names(spec, 'link')).toStrictEqual(['precedence']);
 		expect(names(react18, 'style')).toStrictEqual([]);
 		expect(names(react18, 'link')).toStrictEqual([]);
+	});
+});
+
+describe('directivePatterns: the attributes that give the content', () => {
+	const patterns = compileDirectivePatterns(spec.directivePatterns ?? []);
+
+	test.each(['children', 'dangerouslySetInnerHTML'])('%s replaces the children', name => {
+		expect(resolveDirective(name, patterns)?.isInnerHTML).toBe(true);
+	});
+
+	test.each(['Children', 'childrens', 'data-children'])('%s does not', name => {
+		expect(resolveDirective(name, patterns)).toBeNull();
 	});
 });

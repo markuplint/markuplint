@@ -1,5 +1,5 @@
 import { mlRuleTest } from 'markuplint';
-import { test, expect } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import rule from './index.js';
 
@@ -358,4 +358,315 @@ test.each([
 ])('[no-empty-palpable-content-025] a boolean that the language shows is content (%s: %s)', async (language, code) => {
 	const parser = { '.*': `@markuplint/${language}-parser` };
 	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual([]);
+});
+
+test.each([
+	['vue', '<template><p v-html="a"></p></template>'],
+	['vue', '<template><p v-text="a"></p></template>'],
+	['vue', '<template><p :textContent.prop="a"></p></template>'],
+	['svelte', '<p contenteditable bind:innerHTML={a}></p>'],
+	['svelte', '<p contenteditable bind:innerText={a}></p>'],
+	['astro', '<p set:html={a}></p>'],
+	['jsx', '<p dangerouslySetInnerHTML={{ __html: a }} />'],
+	['alpine', '<p x-text="a"></p>'],
+])(
+	'[no-empty-palpable-content-026] an element whose content an attribute gives is not empty (%s: %s)',
+	async (language, code) => {
+		expect((await mlRuleTest(rule, code, frameworkOf(language))).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['svelte', '<p>{#if a} {/if}</p>', 1],
+	['svelte', '<p>{#if a}{:else}{""}{/if}</p>', 1],
+	['svelte', '<p>{#each a as b} {/each}</p>', 1],
+	['svelte', '<p>{#key a}{/key}</p>', 1],
+	['vue', '<template><p><template v-if="a"> </template></p></template>', 11],
+])(
+	'[no-empty-palpable-content-027] an element with nothing in any branch is empty (%s: %s)',
+	async (language, code, col) => {
+		expect((await mlRuleTest(rule, code, frameworkOf(language))).violations).toStrictEqual(empty('<p>', col));
+	},
+);
+
+test.each([
+	['svelte', '<p>{#if a} {:else}b{/if}</p>'],
+	['svelte', '<p>{#if a}{b}{/if}</p>'],
+	['svelte', '<p>{#each a as b}<b>c</b>{/each}</p>'],
+	['astro', '<p>{a.map(b => (b ? <> </> : `${c}`))}</p>'],
+	['astro', '<p>{a.map(b => (b ? <> </> : "c"))}</p>'],
+	['vue', '<template><p><slot> </slot></p></template>'],
+	['svelte', '<p>{@render a()}</p>'],
+	['vue', '<template><p><template v-if="a">b</template></p></template>'],
+	['vue', '<template><p><template v-if="a">{{ b }}</template></p></template>'],
+	['jsx', '<p>{a && " "}</p>'],
+])(
+	'[no-empty-palpable-content-028] an element that may have content in a branch is not reported (%s: %s)',
+	async (language, code) => {
+		expect((await mlRuleTest(rule, code, frameworkOf(language))).violations).toStrictEqual([]);
+	},
+);
+
+function frameworkOf(language: string) {
+	const specs: Record<string, string> = {
+		alpine: '@markuplint/alpine-spec',
+		jsx: '@markuplint/react-spec',
+		svelte: '@markuplint/svelte-spec',
+		vue: '@markuplint/vue-spec',
+	};
+	return {
+		parser: { '.*': `@markuplint/${language}-parser` },
+		...(specs[language] ? { specs: { '.*': specs[language] } } : {}),
+	};
+}
+
+describe('content that is known in part', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['astro', '<p><Fragment set:html={b} /></p>'],
+		['vue', '<template><p :innerHTML="a"></p></template>'],
+		['vue', '<template><p v-bind:innerHTML="a"></p></template>'],
+		['jsx', '<p children={a} />'],
+		['pug', 'p= a'],
+		['svelte', '<p>{a}</p>'],
+	])(
+		'[no-empty-palpable-content-029] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'vue',
+			'<template><p v-html=""></p></template>',
+			[{ severity: 'warning', line: 1, col: 11, message: 'The element should not empty', raw: '<p v-html="">' }],
+		],
+		[
+			'astro',
+			'<p set:html=""></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p set:html="">' }],
+		],
+		[
+			'astro',
+			'<p set:html={""}></p>',
+			[
+				{
+					severity: 'warning',
+					line: 1,
+					col: 1,
+					message: 'The element should not empty',
+					raw: '<p set:html={""}>',
+				},
+			],
+		],
+		[
+			'jsx',
+			'<p dangerouslySetInnerHTML={{__html: ""}} />',
+			[
+				{
+					severity: 'warning',
+					line: 1,
+					col: 1,
+					message: 'The element should not empty',
+					raw: '<p dangerouslySetInnerHTML={{__html: ""}} />',
+				},
+			],
+		],
+		[
+			'jsx',
+			'<p dangerouslySetInnerHTML={undefined} />',
+			[
+				{
+					severity: 'warning',
+					line: 1,
+					col: 1,
+					message: 'The element should not empty',
+					raw: '<p dangerouslySetInnerHTML={undefined} />',
+				},
+			],
+		],
+		[
+			'html',
+			'<p><!-- c --></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'svelte',
+			'<p>{#if a}<!-- c -->{/if}</p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'svelte',
+			'<p>{@const a = 1}</p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'svelte',
+			'<p>{@debug a}</p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'svelte',
+			'<p>{#snippet a()}<b>x</b>{/snippet}</p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'pug',
+			'p\n  - const a = 1',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: 'p' }],
+		],
+		[
+			'jsx',
+			'<p>{a && <></>}</p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'jsx',
+			'<p>{a ? null : ""}</p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+	])(
+		'[no-empty-palpable-content-030] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
+});
+
+describe('content that code or a slot may render', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['smarty', '<p>{$url|cat:"?a=1"}</p>'],
+		['smarty', '<p>{$a!=1}</p>'],
+		['smarty', '<p>{$a<=1}</p>'],
+		['ejs', '<p><% ok && item() %></p>'],
+		['ejs', '<p><% xs.forEach(x => item(x)) %></p>'],
+		['ejs', '<p><% fns["a"]() %></p>'],
+		['ejs', '<p><% item.call(this) %></p>'],
+		['php', '<p><?php $this->cbs["a"]() ?></p>'],
+		['php', '<p><?php ($this->render)() ?></p>'],
+		['php', '<p><?php if (show()) $a = 1; ?></p>'],
+		['erb', '<p><% a = 1; render_x a %></p>'],
+		['erb', '<p><% a = 1\nrender_x a %></p>'],
+		['erb', '<p><% a = b or render_x a %></p>'],
+		['pug', '- function item(x)\n  | a\np\n  - item(1)'],
+		['pug', 'p\n  - xs.forEach(item)'],
+	])(
+		'[no-empty-palpable-content-031] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'smarty',
+			'<p>{$a = 1}</p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'smarty',
+			'<p>{$a.b[1] = "x"}</p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'smarty',
+			'<p>{$a->b=$c|default:1}</p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'ejs',
+			'<p><% const a = item() %></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'ejs',
+			'<p><% const a = 1 %></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'ejs',
+			'<p><% const d = new Date(a) %></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'ejs',
+			'<p><% xs.push(a) %></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'ejs',
+			'<p><% const n = xs.filter(x => x.a).length %></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'ejs',
+			'<p><% const n = parseInt(a) %></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'php',
+			'<p><?php $a = 1 ?></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'php',
+			'<p><?php $a = (int) ($b) ?></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'erb',
+			'<p><% a = 1; b = 2 %></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'erb',
+			'<p><% a = [\n1,\n2] %></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'erb',
+			'<p><% a = "x; y" %></p>',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: '<p>' }],
+		],
+		[
+			'pug',
+			'p\n  - const a = 1',
+			[{ severity: 'warning', line: 1, col: 1, message: 'The element should not empty', raw: 'p' }],
+		],
+	])(
+		'[no-empty-palpable-content-032] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
 });

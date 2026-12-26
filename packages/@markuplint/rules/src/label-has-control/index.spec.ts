@@ -239,3 +239,142 @@ test('[label-has-control-023] a label that a component renders on a condition is
 		},
 	]);
 });
+
+const langs = {
+	jsx: { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } },
+	vue: { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } },
+	svelte: { parser: { '.*': '@markuplint/svelte-parser' }, specs: { '.*': '@markuplint/svelte-spec' } },
+	astro: { parser: { '.*': '@markuplint/astro-parser' } },
+	erb: { parser: { '.*': '@markuplint/erb-parser' } },
+} as const;
+
+test.each([
+	['jsx', '<label>{children}</label>'],
+	['jsx', '<label>a <Field /></label>'],
+	['jsx', '<label><span>{children}</span></label>'],
+	['jsx', '<label>{a ? <b>a</b> : c}</label>'],
+	['jsx', '<label dangerouslySetInnerHTML={{ __html: a }} />'],
+	['vue', '<template><label v-html="a"></label></template>'],
+	['vue', '<template><label><slot /></label></template>'],
+	['svelte', '<label>{@render a()}</label>'],
+	['svelte', '<label>{@html a}</label>'],
+	['svelte', '<label>{#if a}{@render b()}{/if}</label>'],
+	['astro', '<label set:html={a} />'],
+	['erb', '<label><%= a %></label>'],
+] as const)(
+	'[label-has-control-024] a label that may hold a control that the markup does not tell is not reported (%s: %s)',
+	async (lang, code) => {
+		expect((await mlRuleTest(rule, code, langs[lang])).violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['jsx', '<label>{"a"}</label>', 1],
+	['jsx', '<label>{/* a */}</label>', 1],
+	['vue', '<template><label>{{ a }}</label></template>', 11],
+	['vue', '<template><label v-text="a"></label></template>', 11],
+	['svelte', '<label>{a}</label>', 1],
+	['svelte', '<label>{#if a}{b}{/if}</label>', 1],
+	['astro', '<label set:text={a} />', 1],
+	['erb', '<label><%# a %>b</label>', 1],
+] as const)(
+	'[label-has-control-025] a label that code gives a text alone is reported (%s: %s)',
+	async (lang, code, col) => {
+		expect((await mlRuleTest(rule, code, langs[lang])).violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col,
+				raw: code.match(/<label[^>]*>/)![0],
+				message: 'The "label" element should associate with a control',
+			},
+		]);
+	},
+);
+
+describe('content that is known in part', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		['astro', '<label><Fragment set:html={b} /></label>'],
+		['vue', '<template><label :innerHTML="a"></label></template>'],
+		['jsx', '<label children={a} />'],
+	])(
+		'[label-has-control-026] nothing is reported of what the markup does not tell (%s: %s)',
+		async (language, code) => {
+			expect(await lint(language, code)).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		[
+			'erb',
+			'<label><% x = 1 %>a</label>',
+			[
+				{
+					severity: 'warning',
+					line: 1,
+					col: 1,
+					message: 'The "label" element should associate with a control',
+					raw: '<label>',
+				},
+			],
+		],
+	])(
+		'[label-has-control-027] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
+});
+
+describe('content that code or a slot may render', () => {
+	const lint = async (language: string, code: string) => {
+		const specs: Record<string, string> = {
+			jsx: 'react-spec',
+			vue: 'vue-spec',
+			svelte: 'svelte-spec',
+			alpine: 'alpine-spec',
+		};
+		return (
+			await mlRuleTest(rule, code, {
+				...(language === 'html' ? {} : { parser: { '.*': `@markuplint/${language}-parser` } }),
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations;
+	};
+
+	test.each([
+		[
+			'jsx',
+			'<label children={x}>a</label>',
+			[
+				{
+					severity: 'warning',
+					line: 1,
+					col: 1,
+					message: 'The "label" element should associate with a control',
+					raw: '<label children={x}>',
+				},
+			],
+		],
+	])(
+		'[label-has-control-028] what the markup tells is reported, whatever is in code beside it (%s: %s)',
+		async (language, code, expected) => {
+			expect(await lint(language, code)).toStrictEqual(expected);
+		},
+	);
+});

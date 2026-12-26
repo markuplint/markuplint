@@ -48,6 +48,11 @@ export type DirectiveResolution = {
 	 */
 	readonly isInnerHTML?: true;
 	/**
+	 * Whether the matched pattern says that the children that are written win over the attribute
+	 * ({@link DirectivePattern.yieldsToChildren}).
+	 */
+	readonly yieldsToChildren?: true;
+	/**
 	 * Whether the matched pattern says that the attribute replaces the children with a text that the
 	 * template does not show ({@link DirectivePattern.isTextContent}).
 	 */
@@ -151,6 +156,7 @@ export function resolveDirective(
 			...(pattern.isSpread ? { isSpread: true as const } : {}),
 			...(pattern.spreadOverridesWritten ? { spreadOverridesWritten: true as const } : {}),
 			...(pattern.isInnerHTML ? { isInnerHTML: true as const } : {}),
+			...(pattern.yieldsToChildren ? { yieldsToChildren: true as const } : {}),
 			...(pattern.isTextContent ? { isTextContent: true as const } : {}),
 			...(pattern.togglesDisplay ? { togglesDisplay: true as const } : {}),
 			valueType: pattern.valueType,

@@ -53,7 +53,11 @@ export function ignoreBlock(source: string, tags: readonly IgnoreTag[], maskChar
 		const text = maskText(tag.start, tag.end, replaced, maskChar);
 		replaced = text.replaced;
 		for (const block of text.stack) {
-			found.push({ ...block, type: tag.type, ...(tag.renderedText ? { renderedText: tag.renderedText } : {}) });
+			found.push({
+				...block,
+				type: tag.type,
+				...whatItRenders({ ...tag, rendersNothing: tag.rendersNothing?.(block.taggedCode) }),
+			});
 		}
 	}
 	const stack: Code[] = [];
@@ -243,7 +247,7 @@ export function restoreNode(
 				parentNode: node.parentNode,
 				childNodes: [],
 				blockBehavior: null,
-				...(tag.renderedText ? { renderedText: tag.renderedText } : {}),
+				...whatItRenders(tag),
 				isBogus: false,
 				isFragment: false, // Whether this block is a fragment depends on the preprocessor directive type, but defaults to false as a safe assumption for ignore-block replacements.
 			};
@@ -281,7 +285,7 @@ export function restoreNode(
 				parentNode: node.parentNode,
 				childNodes: [],
 				blockBehavior: null,
-				...(tag.renderedText ? { renderedText: tag.renderedText } : {}),
+				...whatItRenders(tag),
 				isBogus: false,
 				isFragment: false, // Whether this block is a fragment depends on the preprocessor directive type, but defaults to false as a safe assumption for ignore-block replacements.
 			};
@@ -556,11 +560,11 @@ function restoreBlocksInNames(
 }
 
 /**
- * Whether the block is a comment of the template language or the tag of a statement that is read. Neither of them renders
- * anything, so in a tag it is no attribute.
+ * Whether the block is a comment of the template language, a code that renders nothing or the tag of a statement that is
+ * read. None of them renders anything, so in a tag it is no attribute.
  */
 function rendersNothing(block: Code, tagsOfStatements: IgnoreBlock['tagsOfStatements']) {
-	return block.type.endsWith('-comment') || (tagsOfStatements?.has(block.index) ?? false);
+	return block.type.endsWith('-comment') || !!block.rendersNothing || (tagsOfStatements?.has(block.index) ?? false);
 }
 
 /**
@@ -891,4 +895,17 @@ function hasIgnoreBlock(textContent: string, maskChar: string) {
 
 function escapeRegExpForStr(str: string) {
 	return str.replaceAll(/[!$()*+./:=?[\\\]^{|}]/g, '\\$&');
+}
+
+/** What is known of the output of a block, for the parts that are */
+function whatItRenders({
+	renderedText,
+	rendersUnknownElement,
+	rendersNothing,
+}: Pick<Code, 'renderedText' | 'rendersUnknownElement' | 'rendersNothing'>) {
+	return {
+		...(renderedText ? { renderedText } : {}),
+		...(rendersUnknownElement === undefined ? {} : { rendersUnknownElement }),
+		...(rendersNothing ? { renderedText: [], rendersNothing } : {}),
+	};
 }
