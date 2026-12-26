@@ -18,7 +18,7 @@ import { ParagraphWriter } from './paragraph-writer.js';
 import { guessLanguage, quotationMarksOf } from './quotation-marks.js';
 import { hasWord } from './sentence.js';
 import { getElementWithAttributes, getShownContent, isOfComponent } from './shown-content.js';
-import { addMark, readCodeBlock, readContainer, readItem, readMark } from './structure.js';
+import { addMark, holdsExpression, readCodeBlock, readContainer, readItem, readMark } from './structure.js';
 
 /**
  * The elements whose text no reader sees: it is code, or it is the markup for a browser that does not know the element,
@@ -613,7 +613,7 @@ function languageOf(element: MarkupElement, outer: Place): string | undefined {
 	if (!attribute) {
 		return outer.language;
 	}
-	return attribute.isDynamicValue ? undefined : attribute.value;
+	return attribute.isDynamicValue || holdsExpression(element, 'lang') ? undefined : attribute.value;
 }
 
 /** The sign of a note in Japanese: that of Unicode for a reference, and the word for a note. */

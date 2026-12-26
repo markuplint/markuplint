@@ -129,7 +129,7 @@ If such a text has no sentence in it, only the rules in [`partialTextRules`](#pa
 
 A name is not read in these cases:
 
-- it can't be determined from the source (`alt={label}`, a spread attribute that may replace it, `aria.name` in a `pretenders` setting)
+- it can't be determined from the source (`alt={label}`, `:alt="label"` in Vue, `alt="{count} items"` in Svelte, a spread attribute that may replace it, `aria.name` in a `pretenders` setting)
 - the element can't have a name (`aria-label` on a `span`)
 - it is a default of the browser (the label of a submit button without a `value`)
 

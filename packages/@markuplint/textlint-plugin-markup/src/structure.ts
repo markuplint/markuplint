@@ -212,6 +212,21 @@ function showsNothing(node: MarkupNode): boolean {
 }
 
 /**
+ * Whether code writes a part of the value of an attribute that the parser takes for a string: Svelte writes the value of
+ * an expression into a value in quotes, and into one without them (`alt="{n} items"`). A brace that a character
+ * reference gives (`&#123;`) is a brace.
+ *
+ * @param element - An element of the document
+ * @param name - The name of the attribute
+ * @returns Whether the value in the source has an expression in it
+ * @see https://svelte.dev/docs/svelte/basic-markup#Element-attributes
+ */
+export function holdsExpression(element: MarkupElement, name: string): boolean {
+	const attribute = getElementWithAttributes(element).getAttributeNode(name);
+	return element.ownerMLDocument.textReading === 'svelte' && !!attribute?.valueNode?.raw.includes('{');
+}
+
+/**
  * Reads an attribute whose value has to be the one that a reader of the page gets.
  *
  * @returns The value, `null` when the element does not have the attribute, or `undefined` when the markup does not tell:
@@ -220,7 +235,7 @@ function showsNothing(node: MarkupNode): boolean {
 export function readAttribute(element: MarkupElement, name: string): string | null | undefined {
 	const owner = getElementWithAttributes(element);
 	const attribute = owner.getAttributeNode(name);
-	if (owner.mayHaveUnknownAttribute(name) || attribute?.isDynamicValue) {
+	if (owner.mayHaveUnknownAttribute(name) || attribute?.isDynamicValue || holdsExpression(owner, name)) {
 		return;
 	}
 	if (!attribute) {

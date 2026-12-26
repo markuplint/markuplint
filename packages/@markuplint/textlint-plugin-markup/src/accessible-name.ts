@@ -9,7 +9,7 @@ import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { hasWord } from './sentence.js';
 import { getElementWithAttributes, getShownContent, isOfComponent } from './shown-content.js';
-import { readAttribute } from './structure.js';
+import { holdsExpression, readAttribute } from './structure.js';
 import { hasCharacter } from './white-space.js';
 
 /**
@@ -360,7 +360,18 @@ function readLabelledby(element: MarkupElement, version: ARIAVersion): readonly 
 
 function mayBeUnknownWhereReferred(element: MarkupElement): boolean {
 	const ids = splitOnAsciiWhitespace(element.getAttribute('aria-labelledby') ?? '');
-	return ids.some(id => element.ownerMLDocument.getElementById(id)?.referencedTextMayBeUnknown());
+	return ids.some(id => {
+		const referred = element.ownerMLDocument.getElementById(id);
+		return !!referred && (referred.referencedTextMayBeUnknown() || holdsExpressionInName(referred));
+	});
+}
+
+/** Whether an attribute that the name of the element can be computed from has a value that code writes a part of. */
+function holdsExpressionInName(element: MarkupElement): boolean {
+	return (
+		[...NAMING_ATTRIBUTES, 'value'].some(name => holdsExpression(element, name)) ||
+		getShownContent(element).nodes.some(node => node.is(node.ELEMENT_NODE) && holdsExpressionInName(node))
+	);
 }
 
 /** The text of the first `title` or `desc` child of an `svg`, or `null` when it has none that is told. */

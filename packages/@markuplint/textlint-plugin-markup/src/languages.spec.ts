@@ -266,6 +266,36 @@ describe('the text of a component', () => {
 	});
 });
 
+/**
+ * Svelte writes the value of an expression into a quoted value of an attribute, and Vue and Astro write the braces as
+ * they are.
+ *
+ * @see https://svelte.dev/docs/svelte/basic-markup#Element-attributes
+ */
+describe('braces in a quoted value of an attribute', () => {
+	const REPORTS = { partialTextRules: ['prh'] };
+
+	test.each([
+		'<p><img alt="ウエブ{n}"></p>',
+		"<p><img alt='{n}ウエブ'></p>",
+		'<p><img alt=ウエブ{n}></p>',
+		'<p><span title="ウエブ{n}">一</span></p>',
+		'<p>一<span role="img" aria-label="ウエブ{n}"></span></p>',
+		'<p id="a"><img alt="ウエブ{n}"></p>\n<p>一<span role="img" aria-labelledby="a"></span></p>',
+	])('.svelte: a value with an expression in it is not known, as in %j', async source => {
+		expect(await placesOf(source, '.svelte', REPORTS)).toStrictEqual([]);
+	});
+
+	test('.svelte: a brace that a character reference gives is a character', async () => {
+		expect(await placesOf('<p><img alt="ウエブ&#123;n}"></p>', '.svelte', REPORTS)).toHaveLength(1);
+	});
+
+	test.each(['.vue', '.astro'] as const)('%s: the braces are characters', async extension => {
+		const source = componentOf(extension, '<p><img alt="ウエブ{n}"></p>');
+		expect(await placesOf(source, extension, REPORTS)).toHaveLength(1);
+	});
+});
+
 describe('a file with an error of syntax', () => {
 	test.each([
 		['.svelte', '<p>一</p>\n<div></p>\n', '(2:6)'],
