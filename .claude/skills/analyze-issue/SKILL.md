@@ -26,6 +26,7 @@ Input: $ARGUMENTS
 1. **Read the input.**
    - Issues: `gh issue view <n> --json number,title,body,labels,state` for each.
    - A label or query: `gh issue list --state open --label <label> --limit 200 --json number,title,labels` (or `--search`); every issue listed is input.
+   - Run the check for work in progress of `.claude/skills/pr/references/start-pr.md` on each input issue. One that another open PR (a draft included) fixes is taken: name it and the PR at the top of the report, and leave it out of the grouping. The caller decides what to do about it.
 2. **Cause and place of each input issue.** Read the code the issue names (grep the rule, function, file) and write:
    - Cause, in one sentence: "<code> reads / makes <what> wrong".
    - Place to fix: package, file, function. When the issue's How names one, check it in the code; when the code says otherwise, the code wins and the report says so.
@@ -33,7 +34,7 @@ Input: $ARGUMENTS
 3. **Candidates** (when the input is issues, not a label or query that already lists every issue to plan):
    - Search the open issues by every name of step 2 — the package, the rule, the function, the file: `gh issue list --state open --search "<name>" --limit 50 --json number,title,labels`.
    - List the open issues that share the input's area label (`Parser`, `Specs`, `Rule`, `Core API`) and line label, and read the body of each whose title names a package or rule of the same family (Grouping (b)).
-   - Drop a candidate that an open PR already fixes (`gh pr list --state open --search "<n> in:body" --json number,body`, a `Fixes #<n>` line) and name it in the report.
+   - Drop a candidate that an open PR (a draft included) already fixes, by the same check as in step 1, and name it in the report.
    - Do step 2 for each remaining candidate.
 4. **Group** the input issues and the candidates by Grouping below. A candidate that no condition joins to an input issue is left out.
 5. **Report**:

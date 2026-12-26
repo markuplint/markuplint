@@ -36,8 +36,8 @@ These hold for the whole run. The ones that matter most come first: after contex
 
 - Always written, in plan mode or not. One file per run: in plan mode the file the harness names; otherwise `~/.claude/plans/<worktree directory name>.md`. Its first line is `Instruction: <the instruction as typed>` (the resume search reads it). Its path goes into the final report.
 - Embed impl's Steps checklist with these changes, plus references to impl's and this file's SKILL.md:
-  - added after 3: `3a. Plan reviewed by a fresh-context subagent (≤2 rounds)`
-  - 14 becomes: `14. PR created by Claude (pr skill); CI green or recorded as blocked`
+  - added after 3: `3a. Plan reviewed by a fresh-context subagent (≤2 rounds)` and `3b. Draft PR opened by Claude (number in the plan file)`
+  - 14 becomes: `14. Draft PR finished by Claude (pr skill); CI green or recorded as blocked`
   - 15 becomes: `15. Deferred to the owner's /merged <n> (named in the final report)`
 - Outside plan mode, Phase B starts right after the review; no approval is waited for. In plan mode, ExitPlanMode's approval remains, because the harness requires it: it comes once, after the plan (in a multi-PR run, the overall plan) is reviewed, and no later PR waits for approval. The model/effort line of Phase B stays.
 
@@ -53,6 +53,15 @@ Launch a fresh-context subagent with the Agent tool, as impl's step 8 "qa-engine
 - Two rounds at most — review, fix, review once more — as impl keeps its own validator loop (step 9 "product-manager", the `/code-review` re-run) to one extra round. The second round's findings are fixed too; there is no third. Record findings and what was done with each under a `Plan review` heading of the plan file.
 - When: in a single-PR run, after impl's step 3 "Read the governing constraints". In a multi-PR run, after the overall plan is written, after each PR's Phase A, and after the overall plan is changed (one round for the change).
 - Never skipped, also not for a PR whose section is written after a regrouping: the reviews of impl's steps 6–9 read the code, not the plan, so a scope or test-plan gap they would have caught is found only after it is implemented.
+
+## Step 3b: draft PR
+
+Follow `.claude/skills/pr/references/start-pr.md`, with these differences:
+
+- Claude runs the commands (Approval, above). In plan mode they run right after ExitPlanMode's approval, because plan mode does not allow them earlier.
+- In a multi-PR run the draft of each PR is opened after step 3a on its section, not for the whole plan at once. The check for work in progress runs on every issue before the overall plan is written, and on the PR's issues again when its section starts and right before its draft is opened. An issue that another open PR fixes is left out of the plan, recorded as `claude: leave as is` with the number of that PR, and named in the final report. The PRs that the plan file lists are this run's own.
+- A single-PR run asks, as impl does.
+- When the run ends with a draft that is not finished, the final report names it.
 
 ## Steps 14 and 15
 
@@ -93,7 +102,7 @@ First line: the owner's next task (merge in this order, `/merged <n>` after each
   - Push with `git push -u origin <branch>`.
   - After switching, redo impl's step 2 "Branch check" setup: `yarn install`, `NX_WORKSPACE_ROOT_PATH=<worktree> yarn build`, `yarn build:js-native`, and `crates/CLAUDE.md` when the branch has `packages/@markuplint/core/package.json`.
 - **Review base**: `origin/<base>` for a PR without dependency; the topic branch it depends on for a stacked PR. The qa-engineer and product-manager reviews (impl's steps 8 and 9), step 12 (e) (the deferral grep), and the `pr` skill's step 5 (diff review) and PR body use the diff against the review base. `/code-review` and `/security-review` (impl's steps 6 and 7) see the whole branch: their findings on the dependency's lines belong to the dependency — fix them on its branch and merge it up as below. `gh pr create --base` and `yarn test:affected` keep `origin/<base>`.
-- **A stacked PR** is created as a draft with base `dev` (or `v6`), never with a topic branch as base: a PR whose base is a topic branch gets no CI run. Its body's first line is `Depends on #N`. A draft does not enter the merge queue, so it cannot be merged before its dependency; the `merged` skill marks it ready once its dependency is merged and its CI is green.
+- **A stacked PR** stays a draft when it is finished, and its base is `dev` (or `v6`), never a topic branch: a PR whose base is a topic branch gets no CI run. The first line of its body becomes `Depends on #N` at step 14, not at step 3b: the `merged` skill takes a draft with that line for finished work. When #N is already merged at step 14, the PR is not stacked any more: merge `origin/<base>`, leave the line out and mark it ready. A draft does not enter the merge queue, so it cannot be merged before its dependency; the `merged` skill marks it ready once its dependency is merged and its CI is green.
 - **After the dependency changes**:
   - It gains commits (a CI fix, a fix from a later review): merge it into every branch stacked on it, push, and watch CI.
   - It is merged: when the owner runs `/merged <n>`, the `merged` skill brings the stacked branch up to date. From then on a fix of its code goes on the next branch of the chain, never on the merged branch: GitHub deletes a merged branch, and a push recreates it with commits that reach `dev` only through the next PR.
