@@ -335,10 +335,8 @@
 {"input":"template/GroupForeignObjectSlot.svelte","of":"lint fix"}
 [{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
 {"input":"template/GroupForeignObjectSlot.vue","of":"lint"}
-[{"ruleId":"case-sensitive-tag-name","raw":"foreignObject","line":3,"col":4,"message":"Tag names of HTML elements should be lowercase","severity":"warning"}]
-[{"ruleId":"case-sensitive-tag-name","raw":"</foreignObject>","line":5,"col":3,"message":"Tag names of HTML elements should be lowercase","severity":"warning"}]
 {"input":"template/GroupForeignObjectSlot.vue","of":"lint fix"}
-[{"name":"fix","fixedCode":"<template>\n\t<g>\n\t\t<foreignobject>\n\t\t\t<div><slot /></div>\n\t\t</foreignobject>\n\t</g>\n</template>\n","summary":{"finalPassViolations":[],"firstPassEdits":[{"range":[19,32],"text":"foreignobject"},{"range":[61,74],"text":"foreignobject"}],"passCount":1,"reachedMaxPasses":false,"totalApplied":2,"totalSkipped":0}}]
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
 {"input":"template/GroupSlot.astro","of":"lint"}
 {"input":"template/GroupSlot.astro","of":"lint fix"}
 [{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
