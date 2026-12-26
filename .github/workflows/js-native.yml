@@ -4,11 +4,12 @@ permissions:
     contents: read
 
 # Builds the code of `@markuplint/js-native` for every platform that it is published for, packs the packages, and
-# installs and runs them on each of those platforms.
+# installs and runs them on each of those platforms, unless an input leaves some of them out.
 #
-# `publish.yml` publishes what a run of this has built, so nothing here comes from a cache. A pull request gets it through
-# `test.yml`, as it does `rust.yml`, whose comment says why. `nightly.yml` calls it too: the images of the runners and
-# the stable release of Rust change without a commit, and a release is the wrong time to find that out.
+# `publish.yml` publishes what a run of this has built, so nothing here comes from a cache. A pull request and the merge
+# queue get it through `test.yml`, as they do `rust.yml`, whose comment says why: the pull request with `linux-x64-only`,
+# and the queue with `without-macos-arm64`. `nightly.yml` calls it too: the images of the runners and the stable release of
+# Rust change without a commit, and a release is the wrong time to find that out.
 on:
     workflow_call:
         inputs:
@@ -17,6 +18,13 @@ on:
             # somebody has to put it back
             without-macos-arm64:
                 description: Do not run the code on macOS on arm64
+                type: boolean
+                default: false
+            # For a pull request that a merge queue follows, which would otherwise wait for the builds for macOS, the slowest of them, and then for a
+            # runner of macOS on arm64. The merge queue has the other platforms before the change is on `dev`, but for the run on
+            # macOS on arm64, which the push to `dev` has
+            linux-x64-only:
+                description: Build and run the code for Linux on x64 and for WebAssembly alone
                 type: boolean
                 default: false
     push:
@@ -48,35 +56,25 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                # Those of `scripts/js-native/targets.ts`. Both for macOS are built on Intel, of which GitHub has the runners
-                include:
-                    - target: aarch64-apple-darwin
-                      package: js-native-darwin-arm64
-                      os: macos-26-intel
-                    - target: x86_64-apple-darwin
-                      package: js-native-darwin-x64
-                      os: macos-26-intel
-                    - target: aarch64-unknown-linux-gnu
-                      package: js-native-linux-arm64-gnu
-                      os: ubuntu-24.04-arm
-                    - target: aarch64-unknown-linux-musl
-                      package: js-native-linux-arm64-musl
-                      os: ubuntu-24.04-arm
-                    - target: x86_64-unknown-linux-gnu
-                      package: js-native-linux-x64-gnu
-                      os: ubuntu-latest
-                    - target: x86_64-unknown-linux-musl
-                      package: js-native-linux-x64-musl
-                      os: ubuntu-latest
-                    - target: aarch64-pc-windows-msvc
-                      package: js-native-win32-arm64-msvc
-                      os: windows-11-arm
-                    - target: x86_64-pc-windows-msvc
-                      package: js-native-win32-x64-msvc
-                      os: windows-latest
-                    - target: wasm32-unknown-unknown
-                      package: js-native-wasm32
-                      os: ubuntu-latest
+                # The second list is that of `scripts/js-native/targets.ts`. Both for macOS are built on Intel, of which GitHub
+                # has the runners. They are JSON, as `exclude` takes nothing away from an `include`. A push has no inputs, and
+                # gets the second
+                include: >-
+                    ${{ fromJSON(inputs.linux-x64-only && '[
+                        { "target": "x86_64-unknown-linux-gnu", "package": "js-native-linux-x64-gnu", "os": "ubuntu-latest" },
+                        { "target": "x86_64-unknown-linux-musl", "package": "js-native-linux-x64-musl", "os": "ubuntu-latest" },
+                        { "target": "wasm32-unknown-unknown", "package": "js-native-wasm32", "os": "ubuntu-latest" }
+                    ]' || '[
+                        { "target": "aarch64-apple-darwin", "package": "js-native-darwin-arm64", "os": "macos-26-intel" },
+                        { "target": "x86_64-apple-darwin", "package": "js-native-darwin-x64", "os": "macos-26-intel" },
+                        { "target": "aarch64-unknown-linux-gnu", "package": "js-native-linux-arm64-gnu", "os": "ubuntu-24.04-arm" },
+                        { "target": "aarch64-unknown-linux-musl", "package": "js-native-linux-arm64-musl", "os": "ubuntu-24.04-arm" },
+                        { "target": "x86_64-unknown-linux-gnu", "package": "js-native-linux-x64-gnu", "os": "ubuntu-latest" },
+                        { "target": "x86_64-unknown-linux-musl", "package": "js-native-linux-x64-musl", "os": "ubuntu-latest" },
+                        { "target": "aarch64-pc-windows-msvc", "package": "js-native-win32-arm64-msvc", "os": "windows-11-arm" },
+                        { "target": "x86_64-pc-windows-msvc", "package": "js-native-win32-x64-msvc", "os": "windows-latest" },
+                        { "target": "wasm32-unknown-unknown", "package": "js-native-wasm32", "os": "ubuntu-latest" }
+                    ]') }}
         runs-on: ${{ matrix.os }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -151,7 +149,8 @@ jobs:
             - name: Install dependencies
               run: yarn install --immutable
 
-            # By the steps of `publish.yml`, so that they are not run at a release for the first time
+            # By the steps of `publish.yml`, so that they are not run at a release for the first time. A pull request, which has
+            # not built every package, takes other steps, and the merge queue runs these
             - name: Take the native code
               uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
@@ -159,14 +158,23 @@ jobs:
                   path: ${{ runner.temp }}/js-native
 
             - name: Put it into the packages
+              if: ${{ !inputs.linux-x64-only }}
               run: yarn build:js-native --from "$RUNNER_TEMP/js-native"
 
+            - name: Put it into the packages for Linux x64 and WebAssembly
+              if: ${{ inputs.linux-x64-only }}
+              run: yarn build:js-native --from "$RUNNER_TEMP/js-native" --partial
+
+            # It fails for a package without its code
             - name: Run what Lerna runs before it publishes
+              if: ${{ !inputs.linux-x64-only }}
               run: yarn run prepublishOnly
 
             - name: Build the loader
               run: yarn build --scope @markuplint/js-native
 
+            # A package without its code is packed too: npm has to find each that the loader names, and installs none that is
+            # for another platform
             - name: Pack
               run: |
                   mkdir "$RUNNER_TEMP/tarballs"
@@ -181,8 +189,8 @@ jobs:
                   if-no-files-found: error
                   retention-days: 7
 
-    # The packages are installed as a user has them, out of the repository, on every platform and with each release of
-    # Node.js that is supported
+    # The packages are installed as a user has them, out of the repository, on every platform (but for what an input leaves
+    # out) and with each release of Node.js that is supported
     run:
         name: run (${{ matrix.os }}, Node.js ${{ matrix.node }})
         needs: pack
@@ -190,13 +198,15 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                os:
-                    - macos-latest
-                    - macos-26-intel
-                    - ubuntu-24.04-arm
-                    - ubuntu-latest
-                    - windows-11-arm
-                    - windows-latest
+                os: >-
+                    ${{ fromJSON(inputs.linux-x64-only && '["ubuntu-latest"]' || '[
+                        "macos-latest",
+                        "macos-26-intel",
+                        "ubuntu-24.04-arm",
+                        "ubuntu-latest",
+                        "windows-11-arm",
+                        "windows-latest"
+                    ]') }}
                 node: [24, 26]
                 exclude:
                     # Excludes nothing without the input, which a push does not have

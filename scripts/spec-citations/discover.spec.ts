@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
-import { classify, collectAll, collectFiles, listCitingFiles } from './discover.ts';
+import { collectAll, collectFiles, listCitingFiles } from './discover.ts';
+import { classify } from './file-kind.ts';
 import { INDEX_SECTIONS, INDEX_SOURCE } from './indices.ts';
 
 describe('classify', () => {

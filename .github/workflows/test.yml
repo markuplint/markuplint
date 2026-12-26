@@ -1,14 +1,16 @@
 name: Test
 
-# A pull request has one Linux / Node.js 26 job: build, type-check, and the specs that its change can
+# A pull request runs on Linux / Node.js 26: build, type-check, and the specs that its change can
 # affect (`scripts/affected-tests`). The merge queue (`merge_group`) runs the whole suite there, in
-# three shards. A push to `dev` only builds, to fill the caches that the pull requests restore.
+# three shards, as does a pull request whose change can affect all of them. A push to `dev` only builds,
+# to fill the caches that the pull requests restore.
 #
 # A change that touches what the Docker image is made from also builds the image (`docker`).
 #
 # Everything else (macOS, Windows, Node.js 24, isolated-env, Bun, Deno) is in `nightly.yml`, which
 # runs once a day on `dev` and opens an Issue when it fails. Only the native code by itself runs on
-# every platform in a pull request that touches it (`js-native.yml`, below).
+# the other platforms before a change that touches it is on `dev`: in the merge queue, all but the run
+# on macOS on arm64 (`js-native.yml`, below). A pull request has it on Linux x64 and as WebAssembly.
 #
 # The ruleset "Merge queue" of the repository (Settings, Rules) sends every merge into `dev` through
 # the queue and requires `ci-ok`, so the whole suite on Linux / Node.js 26 is what a change has to
@@ -21,7 +23,7 @@ name: Test
 #
 # There is no `paths:` filter: a workflow that a filter skips leaves its checks pending, which
 # blocks a required check, and `merge_group` does not take one. What a change touches is decided
-# in a job (`changes`, and the first steps of `test` and `docker` for themselves), and a job skipped
+# in a job (`changes`, the step of `test` that runs the selection, and `docker` for itself), and a job skipped
 # by its `if:` reports success. `ci-ok` is the one check to require, so a check outside it cannot
 # block a merge: the three Rust workflows have no `pull_request` trigger of their own, as a red
 # result there would not gate anything. Run by themselves they trigger on a push only, and
@@ -103,15 +105,16 @@ jobs:
             - name: Format (oxfmt)
               run: yarn lint-check:format
 
-    # Whether the change touches what each of the Rust workflows gates (`scripts/ci-gate`, whose
-    # JSDoc has the list). A file outside it that matters to them is a miss that shows only at the
-    # next change to a file of the list: the push runs go by the same one. A push is not called for
-    # (see the jobs below).
+    # In how many shards the specs run (`scripts/affected-tests/shards.ts`), and whether the change
+    # touches what each of the Rust workflows gates (`scripts/ci-gate`, whose JSDoc has the list). A
+    # file outside it that matters to them is a miss that shows only at the next change to a file of
+    # the list: the push runs go by the same one. A push is not called for (see the jobs below).
     #
     # What the change is: a pull request is checked out as the merge of its head into the base, so
     # the first parent is the base and `HEAD^1 HEAD` is the pull request, with two commits fetched
     # and not the history; a merge group is `merge_group.base_sha HEAD`. When there is nothing to
-    # diff against (a checkout that is not a merge, an event without a base) both say "yes".
+    # diff against (a checkout that is not a merge, an event without a base) every
+    # gate runs, and so does the whole suite, as it always does in a merge group.
     # `--no-renames` lists a file moved out of `crates/` under its old path too, and `pipefail`
     # fails the job, and `ci-ok` with it, when `git diff` cannot run, rather than reading it as
     # "nothing touched".
@@ -122,6 +125,7 @@ jobs:
             rust: ${{ steps.diff.outputs.rust }}
             cargo_deny: ${{ steps.diff.outputs.cargo_deny }}
             js_native: ${{ steps.diff.outputs.js_native }}
+            shards: ${{ steps.diff.outputs.shards }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -136,6 +140,7 @@ jobs:
               id: diff
               env:
                   EVENT_NAME: ${{ github.event_name }}
+                  BASE_REF: ${{ github.base_ref }}
                   MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
               run: |
                   set -euo pipefail
@@ -150,6 +155,15 @@ jobs:
                   else
                       echo "Nothing to diff against ($EVENT_NAME): running all of them."
                       printf 'rust=true\ncargo_deny=true\njs_native=true\n' >> "$GITHUB_OUTPUT"
+                  fi
+                  # A selection is enough only where a merge queue runs the whole suite before the merge
+                  if [ -n "$base" ] && [ "$EVENT_NAME" = pull_request ] && [ "$BASE_REF" = dev ]; then
+                      # The reason for the whole suite is what it writes to the standard error: for the summary too
+                      why="$RUNNER_TEMP/why"
+                      git diff -z --name-status --no-renames "$base" HEAD | node --experimental-strip-types scripts/affected-tests/shards.ts 2> "$why" >> "$GITHUB_OUTPUT" || { cat "$why" >&2; exit 1; }
+                      tee -a "$GITHUB_STEP_SUMMARY" < "$why"
+                  else
+                      node --experimental-strip-types scripts/affected-tests/shards.ts --all >> "$GITHUB_OUTPUT"
                   fi
                   cat "$GITHUB_OUTPUT"
 
@@ -171,28 +185,34 @@ jobs:
         if: ${{ needs.changes.outputs.js_native == 'true' }}
         uses: ./.github/workflows/js-native.yml
         with:
-            # The pull request has run it there, and the push to `dev` that the queue makes runs it again
+            # Only where a merge queue runs the rest before the merge, which `v6` does not have
+            linux-x64-only: ${{ github.event_name == 'pull_request' && github.base_ref == 'dev' }}
+            # The push to `dev` that the queue makes runs it there, and so do the nightly tests
             without-macos-arm64: ${{ github.event_name == 'merge_group' }}
 
     # A pull request and the merge queue. One job does it all (restore the caches, build, check the
-    # types, run the specs), so that nothing waits for a job of its own.
+    # types, run the specs), so that nothing waits for a build; it waits for `changes`, which takes
+    # seconds, to know its shards.
     #
     # The caches: the dependencies are saved on a miss, and are the entry that `website.yml`
     # restores. Nx restores the output of every package whose inputs
     # (`nx.json`) did not change, so a commit rebuilds only the packages it touched and their
     # dependents; the key carries the commit, so each run saves its own entry, and `restore-keys`
-    # picks the newest one of the same lockfile, from this ref first and then from `dev`. The three
-    # shards of the merge queue only restore: they would save the same keys.
+    # picks the newest one of the same lockfile, from this ref first and then from `dev`. The shards
+    # have the same keys, so the first of them saves, and none in the merge queue, whose caches no
+    # other run can read. A change to the native code runs every spec, so each shard compiles it, about
+    # a minute, until its cache is there: a job that builds it for them would take longer than that.
     test:
+        needs: changes
         if: ${{ github.event_name != 'push' }}
         runs-on: ubuntu-latest
         strategy:
             fail-fast: false
             matrix:
-                # The whole suite (merge queue) is split in three, as it is bound by the CPU time of
-                # its specs and not by one long spec. Each value is the whole argument of `--shard`,
-                # so the count is written once. A pull request runs the selection once.
-                shard: ${{ fromJSON(github.event_name == 'pull_request' && '["1/1"]' || '["1/3", "2/3", "3/3"]') }}
+                # Each value is the whole argument of `--shard`. `1/1` is the selection of a pull
+                # request, and not the whole suite. `startsWith(matrix.shard, '1/')` below picks the
+                # first shard, or the only one, for what is done once.
+                shard: ${{ fromJSON(needs.changes.outputs.shards) }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -224,7 +244,7 @@ jobs:
               run: yarn install --immutable
 
             - name: Cache Save devDependencies
-              if: github.event_name != 'merge_group' && steps.cache-restore-dev-depends.outputs.cache-hit != 'true'
+              if: github.event_name != 'merge_group' && startsWith(matrix.shard, '1/') && steps.cache-restore-dev-depends.outputs.cache-hit != 'true'
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
@@ -254,9 +274,11 @@ jobs:
 
             - name: Build the native code
               uses: ./.github/actions/build-js-native
+              with:
+                  save: ${{ startsWith(matrix.shard, '1/') }}
 
             - name: Cache Save Nx
-              if: github.event_name != 'merge_group'
+              if: github.event_name != 'merge_group' && startsWith(matrix.shard, '1/')
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: |
@@ -264,16 +286,14 @@ jobs:
                       .nx/workspace-data/ci-*.db
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
 
-            # It needs the built `lib/*.d.ts` the specs import. `startsWith(…, '1/')` picks the first
-            # shard, or the only one of a pull request, and relies on the `i/n` form of the `shard`
-            # values in the matrix above.
+            # It needs the built `lib/*.d.ts` the specs import.
             - name: Type-check spec files
               if: startsWith(matrix.shard, '1/')
               run: yarn test:types
 
             # `--base` is the branch the pull request targets; `fetch-depth: 0` has fetched it.
             - name: Test (specs that the change can affect)
-              if: github.event_name == 'pull_request'
+              if: matrix.shard == '1/1'
               uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
               env:
                   BASE_REF: ${{ github.base_ref }}
@@ -285,7 +305,7 @@ jobs:
 
             # `yarn`, not `npx`: see `workflow-vitest-invocation.spec.ts`.
             - name: Test (shard ${{ matrix.shard }})
-              if: github.event_name == 'merge_group'
+              if: matrix.shard != '1/1'
               uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
               with:
                   timeout_minutes: 20
@@ -449,7 +469,9 @@ jobs:
                   # A run shows nothing of what it left out, and a green push reads as "tested", so the
                   # summary says it. The list is that of `nightly.yml`: keep them together.
                   if [ "$EVENT_NAME" = pull_request ]; then
-                      echo 'The specs this change cannot reach, other OSes, Node.js 24, isolated-env, Bun and Deno run in the nightly tests on dev, not on a pull request. The Docker image is built here only when the change touches what it is made from, and every night.' >> "$GITHUB_STEP_SUMMARY"
+                      echo 'The specs this change cannot reach, other OSes, Node.js 24, isolated-env, Bun and Deno run in the nightly tests on dev, not on a pull request. The Docker image is built here only when the change touches what it is made from, and every night. The native code, when the change touches it, runs here on Linux x64 and as WebAssembly: the merge queue has the other platforms, and the push to dev the run on macOS on arm64.' >> "$GITHUB_STEP_SUMMARY"
+                  elif [ "$EVENT_NAME" = merge_group ]; then
+                      echo 'The whole suite ran on Linux and Node.js 26. The nightly tests on dev run the rest. The native code, when the change touches it, does not run here on macOS on arm64: the push to dev has that.' >> "$GITHUB_STEP_SUMMARY"
                   elif [ "$EVENT_NAME" = push ]; then
                       echo 'A push to dev only builds, to fill the caches. The specs ran on the pull request, and the nightly tests run the rest.' >> "$GITHUB_STEP_SUMMARY"
                   fi

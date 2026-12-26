@@ -1,14 +1,7 @@
 import type { Citation } from './types.ts';
 
 import { GENERATED_DATA, isAriaCitation } from './aria.ts';
-
-/**
- * The hand-written spec data of `@markuplint/html-spec` (`src/*.jsonc`): it cites the passages behind the content
- * models and the attributes that `permitted-contents` and `invalid-attr` rely on, and, on the first line of the file
- * of an element, the section that defines the element (`definitionCitations`). Only the `.jsonc` files directly in
- * the directory are spec data.
- */
-export const SPEC_DATA = 'packages/@markuplint/html-spec/src';
+import { SPEC_DATA } from './file-kind.ts';
 
 /** The source file of an element: `a` is `spec.a.jsonc`. */
 function isElementSource(path: string): boolean {
