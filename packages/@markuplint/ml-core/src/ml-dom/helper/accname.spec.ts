@@ -7,6 +7,7 @@ import htmlSpec from '@markuplint/html-spec';
 import { parser as jsxParser } from '@markuplint/jsx-parser';
 import { ARIA_RECOMMENDED_VERSION, getComputedRole, schemaToSpec } from '@markuplint/ml-spec';
 import { parser as svelteParser } from '@markuplint/svelte-parser';
+import { parser as mustacheParser } from '@markuplint/mustache-parser';
 import { parser as vueParser } from '@markuplint/vue-parser';
 import vueSpec from '@markuplint/vue-spec';
 import { test, expect } from 'vitest';
@@ -564,6 +565,7 @@ test.each([
 	['<div><details><summary></summary><label>x<input></label></details></div>', 'input', 'x'],
 	// Not in the summary, which is shown while the rest is closed
 	['<div><label>x<details><summary><input></summary><b>y</b></details></label></div>', 'input', 'x'],
+	['<div><label>x<details><summary></summary>y</details><input></label></div>', 'input', 'x'],
 	[
 		'<label><x-h><template shadowrootmode="open"><dialog>x <slot></slot></dialog></template><input></x-h></label>',
 		'input',
@@ -576,6 +578,7 @@ test.each([
 
 const vueSpecs = schemaToSpec([htmlSpec as unknown as MLMLSpec, vueSpec]);
 const documentOf = {
+	mustache: (code: string) => createTestDocument(code, { parser: mustacheParser }),
 	jsx: (code: string) => createTestDocument(`const x = ${code};`, { parser: jsxParser }),
 	vue: (code: string) => createTestDocument(`<template>${code}</template>`, { parser: vueParser, specs: vueSpecs }),
 };
@@ -620,6 +623,15 @@ test.each([
 	['vue', '<button><b style="content-visibility:hidden" :style="x">y</b></button>', 'y'],
 	['vue', '<button><b :hidden="x">y</b></button>', 'y'],
 	['jsx', '<button><b hidden={x}>y</b></button>', 'y'],
+	['jsx', '<button><svg><symbol id={x}><text>y</text></symbol><use href="#a"/></svg></button>', 'y'],
+	['jsx', '<button><svg><symbol {...x}><text>y</text></symbol><use href="#a"/></svg></button>', 'y'],
+	['jsx', '<button><svg><symbol id="b"><text>y</text></symbol><use href={x}/></svg></button>', 'y'],
+	['mustache', '<button><b style="display:none; color:{{x}}">y</b></button>', ''],
+	['mustache', '<button><b style="visibility:hidden; color:{{x}}">y</b></button>', ''],
+	['mustache', '<button><b style="display:none; {{x}}">y</b></button>', 'y'],
+	['mustache', '<button><b style="{{#x}}display:none{{/x}}">y</b></button>', 'y'],
+	['mustache', '<button><dialog style="{{x}}">y</dialog></button>', 'y'],
+	['mustache', '<button><dialog style="color:{{x}}">y</dialog></button>', ''],
 	['jsx', '<button><b hidden={true}>y</b></button>', ''],
 	['jsx', '<button><b hidden {...x}>y</b></button>', ''],
 	['vue', '<button><b style="display:none" v-show="x">y</b></button>', 'y'],

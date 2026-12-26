@@ -1,7 +1,7 @@
 import type { MLElement } from '../node/element.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { isHiddenFromName } from '@markuplint/ml-spec';
+import { isHiddenFromName, isInvisibleByStyle } from '@markuplint/ml-spec';
 
 import { getRenderedChildNodes } from './accname.js';
 
@@ -30,7 +30,7 @@ export function hasUnknownContent<T extends RuleConfigValue, O extends PlainData
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	rendered: MLElement<T, O> | null = el,
 ): boolean {
-	const readsHidden = isHiddenFromName(el, rendered);
+	const readsHidden = isHiddenFromName(el, rendered) || isInvisibleByStyle(el);
 	return holdsUnknown(el, child => readsHidden || !isHiddenFromName(child, rendered));
 }
 
