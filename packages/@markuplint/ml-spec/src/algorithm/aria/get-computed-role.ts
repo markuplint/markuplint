@@ -123,6 +123,14 @@ function computeRole(
 	 * @see https://github.com/w3c/aria/issues/1033
 	 * @see https://github.com/w3c/aria/pull/1454
 	 */
+	if (inheritsNone(computedRole, el, specs, version)) {
+		return {
+			el,
+			role: null,
+			errorType: 'NO_OWNER',
+		};
+	}
+
 	if (
 		computedRole.role &&
 		computedRole.role.requiredAccessibilityParentRole.length > 0 &&
@@ -353,6 +361,39 @@ function someAncestors(
 		current = getComposedParentElement(current);
 	}
 	return list.some(predicate);
+}
+
+/**
+ * Whether an element has lost the role of its name because the element that it has to be in has the role `none`: the `tr`
+ * of a `<table role="none">`, and the `td` in it, whatever is around the table.
+ *
+ * > Also, when an explicit or inherited role of none/presentation is applied to a host language element which has
+ * > specifically allowed children as defined by the host language specification, in addition to the element with the
+ * > explicit role of none/presentation, the user agent MUST apply an inherited role of none to any specifically allowed
+ * > children that do not have an explicit role defined.
+ *
+ * @see https://w3c.github.io/aria/#none
+ */
+function inheritsNone(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	computedRole: ComputedRole,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	specs: MLMLSpec,
+	version: ARIAVersion,
+): boolean {
+	const required = computedRole.role?.isImplicit ? computedRole.role.requiredAccessibilityParentRole : [];
+	const parent = required.length > 0 ? getOwningParentElement(el, specs, version) : null;
+	if (!parent) {
+		return false;
+	}
+	const roleOfName = getImplicitRole(specs, parent, version);
+	if (!roleOfName.role || !required.some(roles => roles.split(/\s+>\s+/).at(-1) === roleOfName.role?.name)) {
+		return false;
+	}
+	return getExplicitRole(specs, parent, version).role
+		? isPresentational(getComputedRole(specs, parent, version).role?.name)
+		: inheritsNone(roleOfName, parent, specs, version);
 }
 
 /**
