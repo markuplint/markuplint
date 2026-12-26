@@ -255,6 +255,7 @@ export function toNodeList(
 				const nodeName = readString() || '#jsx-fragment';
 				const elementType = ELEMENT_TYPES[read()]!;
 				const namespace = NAMESPACES[read()]!;
+				const fragment = read();
 				const isFragment = read() === 1;
 				const isClosed = read() !== 0;
 				const rendered = read();
@@ -269,6 +270,9 @@ export function toNodeList(
 						nodeName,
 						elementType,
 						namespace,
+						...(fragment === 0 || isFragment
+							? {}
+							: { fragmentNamespace: fragment === 1 ? null : NAMESPACES[fragment - 2]! }),
 						attributes,
 						childNodes: [],
 						blockBehavior: null,
