@@ -1,15 +1,13 @@
-import type { ChildNode, Element, EvaluationOptions, Mode, Specs, TagRule } from './types.js';
-import type { PermittedContentPattern } from '@markuplint/ml-spec';
-import type { ReadonlyDeep } from 'type-fest';
+import type { ChildNode, Contents, Element, EvaluationOptions, Mode, Specs, TagRule } from './types.js';
 
 import { isUnknownWrapper } from '@markuplint/ml-core';
 import { isInterElementWhitespace } from '@markuplint/selector';
 
-import { standsForBranch } from '../render-patterns.js';
-
+import { chooseContents } from './choose-contents.js';
 import { resolveContentModel } from './content-model.js';
 import { cmLog } from './debug.js';
-import { order } from './order.js';
+import { flattenTransparent } from './flatten-transparent.js';
+import { readTransparentModel } from './read-transparent-model.js';
 import { expandChildren, getContentOwner, getSlotContent } from './slot-content.js';
 import { isNotRendered, isTransparent, matches } from './utils.js';
 
@@ -64,58 +62,6 @@ export function withoutTransparentMode<R>(evaluate: () => R): R {
 		tracked = trackedBefore;
 		lookedThrough = lookedThroughBefore;
 	}
-}
-
-/**
- * What a content model that has a transparent entry leaves to that entry.
- */
-type TransparentModel = {
-	/** The selector of what the entry takes */
-	readonly condition: string;
-	/** The children that no other entry takes */
-	readonly nodes: readonly ChildNode[];
-};
-
-/**
- * Reads the transparent entry of a content model for the children of an element. The other entries take theirs first: the
- * `source` of a `video`.
- *
- * @param contents - The entries of the content model of the element
- * @param children - The children
- * @param rules - User-defined tag rules
- * @param specs - The resolved spec data for content model lookups
- * @param options - Validation behavior options
- * @param mode - Whether we are evaluating the element's `'origin'` or `'pretended'` identity
- * @returns The condition of the entry and the children that are left to it, or `null` when no entry is transparent
- */
-export function readTransparentModel(
-	contents: ReadonlyDeep<PermittedContentPattern[]>,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	children: readonly ChildNode[],
-	rules: readonly TagRule[],
-	specs: Specs,
-	options: EvaluationOptions,
-	mode: Mode,
-): TransparentModel | null {
-	const condition = contents.find(entry => isTransparent(entry))?.transparent;
-	if (condition === undefined) {
-		return null;
-	}
-	const others = contents.filter(entry => !isTransparent(entry));
-	if (others.length === 0) {
-		return { condition, nodes: children };
-	}
-	const left = new Set(order(others, children, rules, specs, options, Number.POSITIVE_INFINITY, mode).unmatched);
-	// Any entry accepts a `<template v-if>`, but none takes what the transparent one excludes at any depth, such as
-	// the `audio` in `<video><template v-if="a"><audio>`
-	const excluded = children.filter(
-		child =>
-			child.is(child.ELEMENT_NODE) &&
-			standsForBranch(child) &&
-			!left.has(child) &&
-			!matches(condition, child, specs, mode, options.ignoresUnresolvedComponents).matched,
-	);
-	return { condition, nodes: [...left, ...excluded] };
 }
 
 /**
@@ -196,6 +142,7 @@ const MAX_PATTERNS = 1024;
  * @param mode - Whether we are evaluating the elements' `'origin'` or `'pretended'` identity.
  * @param evaluatedPatterns - How many patterns of the children of the element are evaluated in all, this one included: each
  *   is multiplied by those of the transparent elements, so that they share the cap.
+ * @param onMerged - Called when there are more patterns than the cap, so that nodes that are not rendered together are in one
  * @returns The patterns: the children with those of the transparent ones, in each way that their branches are rendered.
  */
 export function representTransparentNodes(
@@ -206,6 +153,7 @@ export function representTransparentNodes(
 	options: EvaluationOptions,
 	mode: Mode,
 	evaluatedPatterns = 1,
+	onMerged?: () => void,
 ): ChildNode[][] {
 	return addNodes([[]], childNodes, Math.max(1, Math.floor(MAX_PATTERNS / evaluatedPatterns)));
 
@@ -250,6 +198,7 @@ export function representTransparentNodes(
 				// Cap exceeded (#3895): fall back to the conservative
 				// over-approximation documented on MAX_PATTERNS. False negatives
 				// are possible beyond this point, so leave a debug trace.
+				onMerged?.();
 				if (cmLog.enabled) {
 					cmLog(
 						'Transparent pattern cap exceeded on <%s> (%d patterns x %d branches > %d): merging all branch children into every pattern; false negatives are possible',
@@ -286,8 +235,9 @@ type Branches = readonly (readonly ChildNode[])[];
  * @param specs - The resolved spec data for content model lookups
  * @param options - Validation behavior options
  * @param mode - Whether we are evaluating the element's `'origin'` or `'pretended'` identity
- * @returns The children in each branch, or `null` when the element is not looked through (its content model has no
- *   transparent part, or it is a component whose children belong to an inner wrapper)
+ * @returns The children in each branch. A branch in which the element takes them itself, by another branch of a `choice`, has
+ *   none. It is `null` when the element is not looked through: no content model that it has for the children has a transparent
+ *   entry, or it is a component whose children belong to an inner wrapper
  */
 function readBranches(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -311,24 +261,39 @@ function readBranches(
 		return null;
 	}
 
-	const models = resolveContentModel(el, rules, specs, mode);
-	if (models == null || typeof models === 'boolean' || !models.some(model => isTransparent(model))) {
+	const contents = resolveContentModel(el, rules, specs, mode);
+	if (contents == null || typeof contents === 'boolean' || !mayBeTransparent(contents)) {
 		return null;
 	}
 
 	const patterns = options.evaluateConditionalChildNodes ? el.conditionalChildNodes() : el.alternativeChildNodes();
+	const chosen = getChosenContents(el, specs, options, mode);
+	let isTransparentInAny = false;
 	const branches: ChildNode[][] = [];
-	for (const pattern of patterns) {
+	for (const [i, pattern] of patterns.entries()) {
 		const children = expandChildren(el, [...pattern], mode).filter(
 			child =>
 				!isNotRendered(child) &&
 				(options.evaluateConditionalChildNodes ||
 					!(child.is(child.TEXT_NODE) && isInterElementWhitespace(child.data))),
 		);
-		const left = readTransparentModel(models, children, rules, specs, options, mode);
+		const model = (chosen[i] ??= chooseContents(
+			contents,
+			el,
+			children,
+			rules,
+			specs,
+			options,
+			mode,
+			patterns.length,
+		));
+		const left = readTransparentModel(model, children, rules, specs, options, mode);
 		if (!left) {
-			return null;
+			// The element takes them itself when they are rendered so
+			branches.push([]);
+			continue;
 		}
+		isTransparentInAny = true;
 		// The element of an unknown name has none to judge it by, and `validateAroundGiven` judges what it holds
 		const nodes = left.nodes.filter(child => !isUnknownWrapper(child));
 		for (const node of nodes) {
@@ -338,11 +303,64 @@ function readBranches(
 			nodes.filter(
 				node =>
 					!node.is(node.ELEMENT_NODE) ||
-					matches(left.condition, node, specs, mode, options.ignoresUnresolvedComponents).matched,
+					matches(left.conditionOf(node), node, specs, mode, options.ignoresUnresolvedComponents).matched,
 			),
 		);
 	}
 
+	if (!isTransparentInAny) {
+		return null;
+	}
 	known.set(el, branches);
 	return branches;
+}
+
+/**
+ * Whether an element of the content model may be transparent: whether one of the models that it stands for has a transparent
+ * entry. Which of them the element has is told by its children (`chooseContents`).
+ *
+ * @param contents - The content model definition
+ * @returns `true` if the element may be looked through
+ */
+export function mayBeTransparent(contents: Contents): boolean {
+	return flattenTransparent(contents).some(model => model.some(entry => isTransparent(entry)));
+}
+
+/** @see {@link getChosenContents} */
+const chosenContents = new WeakMap<Specs, WeakMap<Element, Map<string, Contents[]>>>();
+
+/**
+ * What was chosen for each pattern of the children of an element that may be transparent. It is kept while the document is, and
+ * not only for one element that is evaluated as {@link lookedThrough} is: to choose reads what is looked through in the
+ * element, and each element around it asks again.
+ */
+function getChosenContents(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	specs: Specs,
+	options: EvaluationOptions,
+	mode: Mode,
+): Contents[] {
+	let byElement = chosenContents.get(specs);
+	if (!byElement) {
+		byElement = new WeakMap();
+		chosenContents.set(specs, byElement);
+	}
+	let byOptions = byElement.get(el);
+	if (!byOptions) {
+		byOptions = new Map();
+		byElement.set(el, byOptions);
+	}
+	const key = [
+		mode,
+		!!options.evaluateConditionalChildNodes,
+		!!options.ignoresUnresolvedComponents,
+		!!options.ignoreHasMutableChildren,
+	].join(' ');
+	let chosen = byOptions.get(key);
+	if (!chosen) {
+		chosen = [];
+		byOptions.set(key, chosen);
+	}
+	return chosen;
 }

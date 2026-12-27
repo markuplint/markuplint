@@ -21,7 +21,7 @@ description: アクセシブルな名前のソースが複数あり、優先度�
 
 `label`は、その[labeled control](https://momdo.github.io/html/forms.html#labeled-control)に対してだけ、テキストがある場合に限りソースになります。`label`の中の2つ目のコントロールと、`for`が別の要素を参照する`label`の中のコントロールに対しては、ソースになりません。空の`label`もソースになりません。
 
-ユーザーエージェントが名前を提供する要素（内容がフォールバックコンテンツである`install`）のテキストは、ソースになりません。
+ユーザーエージェントが名前を提供する要素（内容がフォールバックコンテンツである`install`）のテキストは、ソースになりません。`video`、`audio`、`iframe`、`meter`、`progress`と、値のある`data`属性を持つ`object`の中のテキストも、対応しているブラウザでは表示されないため、ソースになりません。
 
 > [!WARNING]
 > デフォルトの深刻度は`warning`です。

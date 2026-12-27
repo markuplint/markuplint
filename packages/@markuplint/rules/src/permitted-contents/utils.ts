@@ -1,5 +1,6 @@
 import type {
 	ChildNode,
+	ContentModelResult,
 	Element,
 	Hints,
 	MatchedReason,
@@ -24,9 +25,9 @@ import type {
 import type { SelectorMatchedResult, SelectorResult } from '@markuplint/selector';
 import type { ReadonlyDeep } from 'type-fest';
 
-import { createSelector } from '@markuplint/selector';
+import { createSelector, isInterElementWhitespace } from '@markuplint/selector';
 
-import { getKnownTextOfCode } from '../helpers.js';
+import { getKnownTextOfCode, getTextOfEveryRender } from '../helpers.js';
 
 import { bgGreen, green, bgRed, bgBlue, blue, bgMagenta, cyan } from './debug.js';
 import { transparentMode } from './represent-transparent-nodes.js';
@@ -764,4 +765,58 @@ export function isTextOnly(contents: ReadonlyDeep<ContentModel['contents']>): bo
 			return isModel(model) && [model].flat().every(query => query === '#text' || query === '#nonEmptyText');
 		})
 	);
+}
+
+/**
+ * Whether a child is a text of white space alone, which a content model does not see, or code that renders one (`{' '}`).
+ *
+ * @param child - A child node
+ * @returns `true` for such a text
+ */
+export function isBlankText(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	child: ChildNode,
+): boolean {
+	const text = getTextOfEveryRender(child);
+	return text !== null && isInterElementWhitespace(text);
+}
+
+/**
+ * The children of an element that has text only, with each run of texts and code taken for one of them: what the code
+ * renders there is text, which the DOM makes one text of with the text beside it. The code stands for the run, as its
+ * text is not known.
+ *
+ * @see https://html.spec.whatwg.org/multipage/dom.html#text-content
+ * > Text, in the context of content models, means either nothing, or Text nodes.
+ *
+ * @param children - The children of an element that has text only
+ * @returns The children, with one node for each run
+ */
+export function joinTexts(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	children: readonly ChildNode[],
+): ChildNode[] {
+	const joined: ChildNode[] = [];
+	for (const child of children) {
+		const previous = joined.at(-1);
+		if (!previous || previous.is(previous.ELEMENT_NODE) || child.is(child.ELEMENT_NODE)) {
+			joined.push(child);
+		} else if (previous.is(previous.TEXT_NODE) && !child.is(child.TEXT_NODE)) {
+			joined[joined.length - 1] = child;
+		}
+	}
+	return joined;
+}
+
+/** Whether a content model takes the children, as far as the result of `order` or `start` says */
+export function isMatched({ type }: Pick<ContentModelResult, 'type'>): boolean {
+	return type === 'MATCHED' || type === 'MATCHED_ZERO';
+}
+
+/** Whether a child is code whose output the markup does not tell (`{name}`, `<%= name %>`) */
+export function isUnknownCode(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	child: ChildNode,
+): boolean {
+	return child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.isUnread && getTextOfEveryRender(child) === null;
 }

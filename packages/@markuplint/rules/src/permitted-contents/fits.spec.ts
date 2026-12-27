@@ -43,6 +43,35 @@ test.each([
 	expect(childrenFit(html)).toBe(false);
 });
 
+test('a text that is not told does for an entry that takes a text alone', () => {
+	const nodesFit = (contents: Parameters<typeof fits>[0], unknown: Parameters<typeof fits>[5]) => {
+		const el = createTestElement('<p><i></i></p>', { specs: htmlSpecs });
+		return fits(contents, [...el.childNodes], htmlSpecs, 'pretended', false, unknown);
+	};
+	expect(nodesFit([{ require: 'i' }, { require: 'u' }], 'any')).toBe(true);
+	expect(nodesFit([{ require: 'i' }, { require: 'u' }], 'text')).toBe(false);
+	expect(nodesFit([{ require: 'i' }, { require: 'u' }], 'none')).toBe(false);
+	expect(nodesFit([{ require: 'i' }, { require: '#text' }], 'text')).toBe(true);
+	expect(nodesFit([{ require: 'i' }, { require: '#text' }], 'none')).toBe(false);
+	expect(nodesFit([{ require: 'i' }, { require: [{ require: 'u' }] }], 'text')).toBe(false);
+	expect(nodesFit([{ oneOrMore: 'i' }, { optional: 'u' }], 'none')).toBe(true);
+	expect(nodesFit([{ require: 'i', min: 2 }], 'text')).toBe(false);
+	expect(nodesFit([{ require: 'i', min: 2 }], 'any')).toBe(true);
+});
+
+test('a transparent entry takes any number of the nodes, but not for an entry before it that takes none', () => {
+	const nodesFit = (contents: Parameters<typeof fits>[0], html: string) => {
+		const el = createTestElement(`<p>${html}</p>`, { specs: htmlSpecs });
+		return fits(contents, [...el.childNodes], htmlSpecs, 'pretended', false, 'none');
+	};
+	const transparent = { transparent: '*' };
+	expect(nodesFit([transparent, { require: 'i' }], '<u></u><b></b><i></i>')).toBe(true);
+	expect(nodesFit([transparent, { require: 'i' }], '<i></i>')).toBe(true);
+	expect(nodesFit([transparent, { require: 'i' }], '<u></u>')).toBe(false);
+	expect(nodesFit([{ require: 'i' }, transparent], '<i></i><u></u>')).toBe(true);
+	expect(nodesFit([{ require: 'i' }, transparent], '<u></u>')).toBe(false);
+});
+
 // Reading each node again for each repetition of an entry took the square of their number
 test('the number of reads grows as the number of nodes does', () => {
 	const countReads = (length: number) => {

@@ -1,6 +1,7 @@
 import type {
 	ChildNode,
 	ContentModelResult,
+	Contents,
 	Document,
 	Element,
 	EvaluationOptions,
@@ -13,7 +14,6 @@ import type { ContentModel } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
 import { isUnknownWrapper } from '@markuplint/ml-core';
-import { isInterElementWhitespace } from '@markuplint/selector';
 
 import {
 	contentIsReplacedByAttr,
@@ -32,17 +32,25 @@ import {
 	standsForBranch,
 } from '../render-patterns.js';
 
+import { chooseContents, isTakenByAnyModel } from './choose-contents.js';
 import { resolveContentModel } from './content-model.js';
 import { fits } from './fits.js';
 import { acceptsText, isExcluded, matchesSelector } from './matches-selector.js';
 import { order } from './order.js';
-import {
-	readTransparentModel,
-	representTransparentNodes,
-	withoutTransparentMode,
-} from './represent-transparent-nodes.js';
+import { readTransparentModel } from './read-transparent-model.js';
+import { mayBeTransparent, representTransparentNodes, withoutTransparentMode } from './represent-transparent-nodes.js';
 import { expandChildren, getContentOwner, getSlotContent } from './slot-content.js';
-import { getQueries, isNotRendered, isTextOnly, isTransparent, matches } from './utils.js';
+import {
+	getQueries,
+	isBlankText,
+	isMatched,
+	isNotRendered,
+	isTextOnly,
+	isTransparent,
+	isUnknownCode,
+	joinTexts,
+	matches,
+} from './utils.js';
 
 /**
  * Entry point for validating an element's child nodes against a content model definition.
@@ -69,6 +77,9 @@ import { getQueries, isNotRendered, isTextOnly, isTransparent, matches } from '.
  *
  * The element that stands for those that a pretender does not tell (`isUnknownWrapper` of `@markuplint/ml-core`) has no
  * name, and is always left out so. What it holds is judged by `validateAroundGiven`.
+ *
+ * A content model that has a transparent entry in a `choice` stands for several, and the children tell which of them the element
+ * has: so each pattern of the children is evaluated by the one that is chosen for it (`chooseContents`).
  *
  * A transparent element tells by itself which of its children it disallows (an `a` in an `a`), and nothing of it is
  * carried to the elements in it or around it: so it is reported once, at any depth, with the setting of the transparent
@@ -108,13 +119,8 @@ export function start(
 		child.is(child.ELEMENT_NODE) &&
 		((ignoresComponents && child.isUnresolvedComponent()) || (contents !== false && isUnknownWrapper(child)));
 
-	const hasTextOnly = isTextOnly(contents);
 	let nodesOfLoops: readonly ChildNode[] | null = null;
-	let queries: readonly string[] | null = null;
-	/** What {@link getDisallowed} found for each child, which may be in many patterns */
-	const disallowedChildren = new Map<ChildNode, ContentModelResult | null>();
-	/** What {@link isTaken} found for each child */
-	const takenChildren = new Map<ChildNode, boolean>();
+	const readModels = new Map<Contents, ReadModel>();
 
 	if (contentIsReplacedByAttr(el)) {
 		// An attribute gives other content in the place of the children: markup that is not known, or a text
@@ -131,7 +137,7 @@ export function start(
 	}
 	if (hasOpaqueBranches && found.some(result => isMissing(result))) {
 		const isMissingInEveryBranch = readEveryBranch();
-		return found.filter(result => !isMissing(result) || isMissingInEveryBranch(result));
+		found = found.filter(result => !isMissing(result) || isMissingInEveryBranch(result));
 	}
 	if (!options.evaluateConditionalChildNodes && !el.isCutByBranch && found.every(result => isMatched(result))) {
 		const missing = hasOpaqueBranches ? findMissingInEveryBranch() : null;
@@ -152,12 +158,42 @@ export function start(
 			return !contents;
 		}
 		const patterns = hasOpaqueBranches ? (getRenderPatterns(el) ?? getKnownParts(el)) : givenPatterns;
-		return withoutTransparentMode(() => patterns.some(pattern => !hasPlaceForAll(contents, pattern)));
+		return withoutTransparentMode(() =>
+			patterns.some(
+				pattern => !hasPlaceForAll(choose(contents, expandChildren(el, [...pattern], mode), options), pattern),
+			),
+		);
+	}
+
+	/** The model that `el` has when a pattern of its children is rendered, which is given as `expandChildren` gives it */
+	function choose(
+		contents: Contents,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		expanded: readonly ChildNode[],
+		options: EvaluationOptions,
+		evaluatedPatterns = 1,
+	): Contents {
+		return chooseContents(contents, el, expanded, rules, specs, options, mode, evaluatedPatterns);
+	}
+
+	/** What is read once of a model for all the patterns of the children */
+	function getReadModel(model: Contents): ReadModel {
+		let read = readModels.get(model);
+		if (!read) {
+			read = {
+				hasTextOnly: isTextOnly(model),
+				queries: getQueries(model),
+				disallowedChildren: new Map(),
+				takenChildren: new Map(),
+			};
+			readModels.set(model, read);
+		}
+		return read;
 	}
 
 	/** Whether the content model has a place for every child that the markup tells of a render */
 	function hasPlaceForAll(
-		contents: Exclude<ReadonlyDeep<ContentModel['contents']>, boolean>,
+		model: Contents,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		pattern: readonly ChildNode[],
 	): boolean {
@@ -170,8 +206,8 @@ export function start(
 		);
 		return (
 			representTransparentNodes(nodes, rules, specs, options, mode).every(represented =>
-				fits(contents, represented, specs, mode, ignoresComponents),
-			) && !nodes.some(child => hasExtraInEveryBranch(contents, child))
+				fits(model, represented, specs, mode, ignoresComponents),
+			) && !nodes.some(child => hasExtraInEveryBranch(model, child))
 		);
 	}
 
@@ -180,32 +216,44 @@ export function start(
 	 * are rendered: the two `div` of `<p><ins>{#if a}<div />{:else}<div />{/if}</ins></p>`.
 	 */
 	function hasExtraInEveryBranch(
-		contents: Exclude<ReadonlyDeep<ContentModel['contents']>, boolean>,
+		model: Contents,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		child: ChildNode,
 	): boolean {
 		if (!child.is(child.ELEMENT_NODE) || getSlotContent(child, mode)) {
 			return false;
 		}
-		const models = resolveContentModel(child, rules, specs, mode);
-		if (!models || typeof models === 'boolean' || !models.some(model => isTransparent(model))) {
+		const contentsOfChild = resolveContentModel(child, rules, specs, mode);
+		if (!contentsOfChild || typeof contentsOfChild === 'boolean' || !mayBeTransparent(contentsOfChild)) {
 			return false;
 		}
 		const patterns = getRenderPatterns(child);
 		if (!patterns) {
 			return false;
 		}
-		// The element takes these itself: the `source` of a `video`
-		const ownQueries = getQueries(models.filter(model => !isTransparent(model)));
-		return !patterns.some(pattern =>
-			hasPlaceForAll(
-				contents,
+		return !patterns.some(pattern => {
+			const modelOfChild = chooseContents(
+				contentsOfChild,
+				child,
+				pattern,
+				rules,
+				specs,
+				options,
+				mode,
+				patterns.length,
+			);
+			if (!modelOfChild.some(entry => isTransparent(entry))) {
+				return true;
+			}
+			// The element takes these itself: the `source` of a `video`
+			const { queries } = getReadModel(modelOfChild);
+			return hasPlaceForAll(
+				model,
 				pattern.filter(
-					node =>
-						!ownQueries.some(query => matchesSelector(query, node, specs, 0, mode).matched.includes(node)),
+					node => !queries.some(query => matchesSelector(query, node, specs, 0, mode).matched.includes(node)),
 				),
-			),
-		);
+			);
+		});
 	}
 
 	/**
@@ -248,7 +296,7 @@ export function start(
 					results.find(result => isMissing(result)) ??
 					(typeof contents !== 'boolean' &&
 					results.some(result => isExtra(result)) &&
-					hasPlaceForAll(contents, pattern)
+					hasPlaceForAll(choose(contents, expandChildren(el, [...pattern], mode), options), pattern)
 						? results.find(result => isExtra(result))
 						: undefined);
 				if (!missing || nodes.some(node => mayRenderMissingText(node, missing))) {
@@ -269,15 +317,20 @@ export function start(
 		if (typeof contents === 'boolean' || !hasConditionalNode(el.ownerMLDocument)) {
 			return [];
 		}
-		const patterns = getRenderPatterns(el)?.map(pattern => ({
-			pattern,
-			disallowed: getDisallowed(expandChildren(el, [...pattern], mode), options),
-		}));
+		const patterns = getRenderPatterns(el)?.map((pattern, _, { length }) => {
+			const expanded = expandChildren(el, [...pattern], mode);
+			const model = choose(contents, expanded, options, length);
+			return {
+				pattern,
+				model,
+				disallowed: getDisallowed(model, expanded, options),
+			};
+		});
 		if (
 			!patterns ||
 			withoutTransparentMode(() =>
 				patterns.some(
-					({ pattern, disallowed }) => disallowed.length === 0 && hasPlaceForAll(contents, pattern),
+					({ pattern, model, disallowed }) => disallowed.length === 0 && hasPlaceForAll(model, pattern),
 				),
 			)
 		) {
@@ -297,32 +350,32 @@ export function start(
 	 * the evaluation are asked too, for what is written in them.
 	 */
 	function getDisallowed(
+		model: Contents,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		pattern: readonly ChildNode[],
 		options: EvaluationOptions,
 	): readonly ContentModelResult[] {
-		if (typeof contents === 'boolean') {
-			return [];
-		}
 		const children = pattern.filter(child => !isNotRendered(child) && !isBlankText(child));
-		const left = readTransparentModel(contents, children, rules, specs, options, mode);
+		const left = readTransparentModel(model, children, rules, specs, options, mode);
 		if (!left) {
 			return [];
 		}
 		const owner = getContentOwner(el, mode);
+		const { disallowedChildren } = getReadModel(model);
 		return left.nodes.flatMap(child => {
 			let result = disallowedChildren.get(child);
 			if (result === undefined) {
+				const condition = left.conditionOf(child);
 				const { matched, not } =
 					child.is(child.ELEMENT_NODE) && !isUnknownWrapper(child)
-						? matches(left.condition, child, specs, mode, ignoresComponents)
+						? matches(condition, child, specs, mode, ignoresComponents)
 						: { matched: true };
 				result = matched
 					? null
 					: {
 							type: 'TRANSPARENT_MODEL_DISALLOWS',
 							scope: owner,
-							query: left.condition,
+							query: condition,
 							hint: { not: not ?? child, transparent: owner },
 						};
 				disallowedChildren.set(child, result);
@@ -359,7 +412,7 @@ export function start(
 
 	function evaluatePatterns(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		given: readonly ChildNode[][],
+		given: readonly (readonly ChildNode[])[],
 		options: EvaluationOptions,
 		evaluatedPatterns = given.length,
 	): ContentModelResult[] {
@@ -368,46 +421,75 @@ export function start(
 		const hasIgnoredComponents = expandedPatterns.map(expanded =>
 			expanded.some(child => isIgnoredComponent(child)),
 		);
-		const childNodesPatterns = expandedPatterns.map(expanded => {
-			const written = expanded
-				.flatMap(child => [child, ...getExcludedNodes(child)])
-				.filter(child => !isNotRendered(child) && !isIgnoredComponent(child));
-			const children = hasTextOnly ? joinTexts(written) : written;
-			return options.evaluateConditionalChildNodes
-				? [...children]
-				: children.filter(child => !isBlankText(child));
-		});
+		const models = expandedPatterns.map(expanded =>
+			typeof contents === 'boolean' ? contents : choose(contents, expanded, options, evaluatedPatterns),
+		);
+		const childNodesPatterns = expandedPatterns.map((expanded, index) =>
+			getEvaluatedNodes(models[index]!, expanded, options),
+		);
 
 		const evaluated: Evaluated = { nodes: new Set(), extra: new Set() };
 		const results = childNodesPatterns.flatMap<ContentModelResult>((childNodes, index) => {
-			const results = evaluate(childNodes, options, evaluatedPatterns, evaluated).filter(
+			const results = evaluate(
+				models[index]!,
+				expandedPatterns[index]!,
+				childNodes,
+				options,
+				evaluatedPatterns,
+				evaluated,
+			).filter(
 				result =>
 					// A text that is not told may be empty
 					!(isExtra(result) && isUnknownText(result.scope)) &&
 					(!isMissing(result) || !mayBeInAnotherRepetition(result, given[index] ?? [])),
 			);
 			// The components that are left out may render the child that is missing
-			return hasIgnoredComponents[index] || !isMissingWithoutUnknownText(childNodes, options, evaluatedPatterns)
+			return hasIgnoredComponents[index] ||
+				!isMissingWithoutUnknownText(expandedPatterns[index]!, options, evaluatedPatterns)
 				? results.filter(result => !isMissing(result))
 				: results;
 		});
 		return [
 			...results,
-			...getFirstOfEachNode(expandedPatterns.flatMap(expanded => getDisallowed(expanded, options))),
+			...getFirstOfEachNode(
+				expandedPatterns.flatMap((expanded, index) => {
+					const model = models[index]!;
+					return typeof model === 'boolean' ? [] : getDisallowed(model, expanded, options);
+				}),
+			),
 		];
+	}
+
+	/** The nodes of a pattern of the children that a model is evaluated for */
+	function getEvaluatedNodes(
+		model: Contents | boolean,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		expanded: readonly ChildNode[],
+		options: EvaluationOptions,
+	): readonly ChildNode[] {
+		const written = expanded
+			.flatMap(child => [child, ...getExcludedNodes(model, child)])
+			.filter(child => !isNotRendered(child) && !isIgnoredComponent(child));
+		const children = typeof model !== 'boolean' && getReadModel(model).hasTextOnly ? joinTexts(written) : written;
+		return options.evaluateConditionalChildNodes ? children : children.filter(child => !isBlankText(child));
 	}
 
 	/** Whether a child is missing as well when the texts that are not told are empty (`{a}` in `<details>{a}<summary>`) */
 	function isMissingWithoutUnknownText(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		childNodes: readonly ChildNode[],
+		expanded: readonly ChildNode[],
 		options: EvaluationOptions,
 		evaluatedPatterns: number,
 	): boolean {
-		const others = childNodes.filter(child => !isUnknownText(child));
+		const others = expanded.filter(child => !isUnknownText(child));
 		return (
-			others.length === childNodes.length ||
-			withoutTransparentMode(() => evaluate(others, options, evaluatedPatterns).some(result => isMissing(result)))
+			others.length === expanded.length ||
+			withoutTransparentMode(() => {
+				const model =
+					typeof contents === 'boolean' ? contents : choose(contents, others, options, evaluatedPatterns);
+				const nodes = getEvaluatedNodes(model, others, options);
+				return evaluate(model, others, nodes, options, evaluatedPatterns).some(result => isMissing(result));
+			})
 		);
 	}
 
@@ -417,19 +499,20 @@ export function start(
 	 * has the branch, so it is a child beside the `template`, which any entry accepts.
 	 */
 	function getExcludedNodes(
+		model: Contents | boolean,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		child: ChildNode,
 	): readonly ChildNode[] {
-		if (typeof contents === 'boolean' || !child.is(child.ELEMENT_NODE) || !standsForBranch(child)) {
+		if (typeof model === 'boolean' || !child.is(child.ELEMENT_NODE) || !standsForBranch(child)) {
 			return [];
 		}
-		queries ??= getQueries(contents);
+		const { queries } = getReadModel(model);
 		return [...child.childNodes].flatMap(node => {
 			if (standsForBranch(node)) {
-				return getExcludedNodes(node);
+				return getExcludedNodes(model, node);
 			}
 			return node.is(node.ELEMENT_NODE) &&
-				queries?.some(query => isExcluded(query, node, specs, mode, ignoresComponents))
+				queries.some(query => isExcluded(query, node, specs, mode, ignoresComponents))
 				? [node]
 				: [];
 		});
@@ -448,14 +531,22 @@ export function start(
 		);
 	}
 
+	/**
+	 * @param model - The model that is chosen for the pattern
+	 * @param expanded - A pattern of the children, as `expandChildren` gives it
+	 * @param childNodes - The nodes of it that the model is evaluated for (`getEvaluatedNodes`)
+	 */
 	function evaluate(
+		model: Contents | boolean,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		expanded: readonly ChildNode[],
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		childNodes: readonly ChildNode[],
 		options: EvaluationOptions,
 		evaluatedPatterns: number,
 		evaluated?: Evaluated,
 	): ContentModelResult[] {
-		if (contents === false) {
+		if (model === false) {
 			if (childNodes.length > 0) {
 				return [
 					{
@@ -475,7 +566,7 @@ export function start(
 				},
 			];
 		}
-		if (contents === true) {
+		if (model === true) {
 			// Allows all elements
 			return [
 				{
@@ -489,15 +580,27 @@ export function start(
 
 		// A transparent entry takes the children whatever is in them. To look through them for it would read what is nested in
 		// transparent elements once more for each of these
-		const patterns = contents.some(entry => isTransparent(entry))
+		let isMerged = false;
+		const patterns = model.some(entry => isTransparent(entry))
 			? [childNodes]
-			: representTransparentNodes(childNodes, rules, specs, options, mode, evaluatedPatterns);
+			: representTransparentNodes(childNodes, rules, specs, options, mode, evaluatedPatterns, () => {
+					isMerged = true;
+				});
 
 		return patterns.map(nodes => {
-			const result = evaluateModel(contents, nodes, options);
+			const found = evaluateModel(model, nodes, options);
+			const result = isMerged ? keepWhatMergedNodesTell(model, nodes, found) : found;
+			if (
+				!isMatched(result) &&
+				typeof contents !== 'boolean' &&
+				(isTakenByAnotherBranch(model, nodes) ||
+					isTakenByAnyModel(contents, el, expanded, nodes, rules, specs, options, mode))
+			) {
+				return { type: 'MATCHED', scope: el, query: result.query, hint: {} };
+			}
 			const extra =
 				evaluated && isExtra(result) && evaluated.extra.has(result.scope)
-					? findExtraOfPattern(contents, nodes, options, evaluated)
+					? findExtraOfPattern(model, nodes, options, evaluated)
 					: result;
 			if (evaluated) {
 				if (extra && isExtra(extra)) {
@@ -511,13 +614,42 @@ export function start(
 		});
 	}
 
+	/**
+	 * Whether the model takes all the nodes by another branch of a `choice` than `order` goes on with: the first that takes
+	 * some of them. A block is not asked for here, as {@link fits} gives it to any entry.
+	 */
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	function isTakenByAnotherBranch(model: Contents, nodes: readonly ChildNode[]): boolean {
+		return (
+			!nodes.some(node => standsForBranch(node) || isUnknownCode(node)) &&
+			fits(model, nodes, specs, mode, ignoresComponents, 'none')
+		);
+	}
+
+	/**
+	 * What holds of a pattern that has nodes that are not rendered together: a node that no entry takes has no place in any
+	 * render, but one that is left over, or one that is missing between two others, may only be so because of the merge.
+	 */
+	function keepWhatMergedNodesTell(
+		model: Contents,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		nodes: readonly ChildNode[],
+		result: ContentModelResult,
+	): ContentModelResult {
+		const extra = isExtra(result) ? nodes.find(node => !isTaken(model, node)) : undefined;
+		if (extra) {
+			return extra === result.scope ? result : { ...result, scope: extra, hint: {} };
+		}
+		return isMatched(result) ? result : { type: 'MATCHED', scope: el, query: result.query, hint: {} };
+	}
+
 	function evaluateModel(
-		contents: Exclude<ReadonlyDeep<ContentModel['contents']>, boolean>,
+		model: Contents,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		nodes: readonly ChildNode[],
 		options: EvaluationOptions,
 	): ContentModelResult {
-		const result = order(contents, nodes, rules, specs, options, 0, mode);
+		const result = order(model, nodes, rules, specs, options, 0, mode);
 		return {
 			type: result.type,
 			scope:
@@ -537,7 +669,7 @@ export function start(
 	 * @returns The result for a child that no other pattern has, or `null` when there is none
 	 */
 	function findExtraOfPattern(
-		contents: Exclude<ReadonlyDeep<ContentModel['contents']>, boolean>,
+		model: Contents,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		nodes: readonly ChildNode[],
 		options: EvaluationOptions,
@@ -551,23 +683,23 @@ export function start(
 				parent = parent.parentNode;
 			}
 			const isInLeftOut = parent && parent !== el && !left.has(parent as ChildNode);
-			if (!isInLeftOut && !(nodesOfOthers.has(node) && !isTaken(contents, node))) {
+			if (!isInLeftOut && !(nodesOfOthers.has(node) && !isTaken(model, node))) {
 				left.add(node);
 			}
 		}
-		const result = evaluateModel(contents, [...left], options);
+		const result = evaluateModel(model, [...left], options);
 		return isExtra(result) && !nodesOfOthers.has(result.scope) ? result : null;
 	}
 
 	/** Whether an entry of the content model takes the child, wherever it is */
 	function isTaken(
-		contents: Exclude<ReadonlyDeep<ContentModel['contents']>, boolean>,
+		model: Contents,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		child: ChildNode,
 	): boolean {
+		const { queries, takenChildren } = getReadModel(model);
 		let taken = takenChildren.get(child);
 		if (taken === undefined) {
-			queries ??= getQueries(contents);
 			taken = queries.some(query =>
 				matchesSelector(query, child, specs, 0, mode, ignoresComponents).matched.includes(child),
 			);
@@ -576,6 +708,16 @@ export function start(
 		return taken;
 	}
 }
+
+/** What is read of a content model, and of the children by it */
+type ReadModel = {
+	readonly hasTextOnly: boolean;
+	readonly queries: readonly string[];
+	/** What `getDisallowed` found for each child, which may be in many patterns */
+	readonly disallowedChildren: Map<ChildNode, ContentModelResult | null>;
+	/** What `isTaken` found for each child */
+	readonly takenChildren: Map<ChildNode, boolean>;
+};
 
 /** What the patterns of the children have that are evaluated before one */
 type Evaluated = {
@@ -631,52 +773,7 @@ function isMissing(result: ContentModelResult): boolean {
 	return result.type === 'MISSING_NODE_REQUIRED' || result.type === 'MISSING_NODE_ONE_OR_MORE';
 }
 
-function isMatched(result: ContentModelResult): boolean {
-	return result.type === 'MATCHED' || result.type === 'MATCHED_ZERO';
-}
-
 /** Whether the violation is a child that the content model has no place for. */
 function isExtra(result: ContentModelResult): boolean {
 	return result.type === 'UNEXPECTED_EXTRA_NODE';
-}
-
-/** Whether a child is a text of white space alone, which a content model does not see, or code that renders one (`{' '}`) */
-function isBlankText(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	child: ChildNode,
-): boolean {
-	const text = getTextOfEveryRender(child);
-	return text !== null && isInterElementWhitespace(text);
-}
-
-/** Whether a child is code whose output the markup does not tell (`{name}`, `<%= name %>`) */
-function isUnknownCode(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	child: ChildNode,
-): boolean {
-	return child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.isUnread && getTextOfEveryRender(child) === null;
-}
-
-/**
- * The children of an element that has text only, with each run of texts and code taken for one of them: what the code
- * renders there is text, which the DOM makes one text of with the text beside it. The code stands for the run, as its
- * text is not known.
- *
- * @see https://html.spec.whatwg.org/multipage/dom.html#text-content
- * > Text, in the context of content models, means either nothing, or Text nodes.
- */
-function joinTexts(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	children: readonly ChildNode[],
-): ChildNode[] {
-	const joined: ChildNode[] = [];
-	for (const child of children) {
-		const previous = joined.at(-1);
-		if (!previous || previous.is(previous.ELEMENT_NODE) || child.is(child.ELEMENT_NODE)) {
-			joined.push(child);
-		} else if (previous.is(previous.TEXT_NODE) && !child.is(child.TEXT_NODE)) {
-			joined[joined.length - 1] = child;
-		}
-	}
-	return joined;
 }

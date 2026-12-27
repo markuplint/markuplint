@@ -19,6 +19,7 @@ Text that is not shown is not part of an accessible name. This is the content of
 - An element whose `style` attribute sets `display: none`, `content-visibility: hidden`, or `visibility` to `hidden` or `collapse`, and an SVG element with such a value in its `display` or `visibility` attribute
 - `noscript`, `script`, `style` and `rp`, and the SVG elements that are never rendered, such as `defs`, `symbol` and `metadata`
 - A `dialog` without `open`, an element with `popover`, and a `details` without `open`, except for its `summary`
+- `video`, `audio`, `iframe`, `meter` and `progress`, and an `object` that has a `data` attribute with a value: it is for browsers that do not support the element, or for when the resource of the `object` cannot be shown. The content of a `canvas` is part of a name, as it stands for the element in the accessibility tree
 
 An element with `visibility: visible` inside an invisible one is shown again. A `label` or an element referred to by `aria-labelledby` gives its text even when it is hidden itself, and so does a `legend`, a `caption` or a `figcaption`.
 

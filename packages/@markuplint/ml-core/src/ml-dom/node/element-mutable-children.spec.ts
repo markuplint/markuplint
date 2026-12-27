@@ -176,3 +176,20 @@ describe('MLElement#hasMutableAttributes', () => {
 		expect(document.querySelector('div')?.hasMutableAttributes()).toBe(mutable);
 	});
 });
+
+describe('MLElement#hasMutableChildren and an element whose children are not read', () => {
+	const isRead = (el: { readonly localName: string }) => el.localName !== 'video';
+	const isMutable = async (code: string) =>
+		(await root(code))?.hasMutableChildren(true, undefined, undefined, isRead);
+
+	test.each([
+		['<div><video>{text}</video></div>', false],
+		['<div><video><a href={url}>x</a></video></div>', false],
+		['<div><video><Icon /></video></div>', false],
+		['<div>{a && <video>{text}</video>}</div>', false],
+		['<div><video src={url}>x</video></div>', true],
+		['<div><video>x</video>{text}</div>', true],
+	])('%s: %s', async (code, mutable) => {
+		expect(await isMutable(code)).toBe(mutable);
+	});
+});

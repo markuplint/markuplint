@@ -935,3 +935,11 @@ test.each(['<details>', '<details open>'])(
 		]);
 	},
 );
+
+test('[no-aria-on-presentational-children-069] an attribute in what a video does not render is read in no name', async () => {
+	const violations = async (code: string) => (await mlRuleTest(rule, code)).violations;
+	expect(
+		await violations('<button><video src="a.mp4"><span aria-label="x">y</span></video>z</button>'),
+	).toStrictEqual([{ severity: 'warning', line: 1, col: 34, message: ineffective('button'), raw: 'aria-label="x"' }]);
+	expect(await violations('<button><canvas><span aria-label="x">y</span></canvas>z</button>')).toStrictEqual([]);
+});

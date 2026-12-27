@@ -18,6 +18,7 @@ description: 要素にアクセシブルな名前がなければ警告します�
 - `style`属性で`display: none`、`content-visibility: hidden`、`visibility: hidden`、`visibility: collapse`のいずれかを指定した要素と、`display`属性や`visibility`属性に同じ値を指定したSVGの要素
 - `noscript`、`script`、`style`、`rp`と、`defs`、`symbol`、`metadata`など、レンダリングされないSVGの要素
 - `open`のない`dialog`、`popover`を持つ要素、`open`のない`details`（`summary`は除く）
+- `video`、`audio`、`iframe`、`meter`、`progress`と、値のある`data`属性を持つ`object`。その内容は、要素に対応していないブラウザや、`object`のリソースを表示できない場合のためのものです。`canvas`の内容は、アクセシビリティツリーで要素の代わりになるため、名前に含めます
 
 見えない要素の中で`visibility: visible`を指定した要素は、表示されます。`label`、`legend`、`caption`、`figcaption`と、`aria-labelledby`が参照する要素は、それ自体が非表示でもテキストを読みます。
 
