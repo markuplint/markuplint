@@ -15,8 +15,8 @@ RUN npm install --global corepack@${COREPACK_VERSION} \
 
 # For the native code of `@markuplint/js-native`, which `yarn run build` does not build. The linker
 # comes with the `node` image.
-COPY --from=rust:1 /usr/local/rustup /usr/local/rustup
-COPY --from=rust:1 /usr/local/cargo /usr/local/cargo
+COPY --from=rust:1@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f /usr/local/rustup /usr/local/rustup
+COPY --from=rust:1@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f /usr/local/cargo /usr/local/cargo
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     PATH=/usr/local/cargo/bin:$PATH
