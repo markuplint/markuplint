@@ -51,6 +51,8 @@ $ cat target.html | markuplint - --format JSON | jq
 | `--prune-suppressions`     | なし             | なし                                         | false                          | suppressionsファイルから不要なエントリを削除します（実験的）                                                                                                             |
 | `--suppressions-location`  | なし             | ファイルパス                                 | `markuplint-suppressions.json` | suppressionsファイルのパスを指定します（実験的）                                                                                                                         |
 
+`--format`、`--severity-parse-error`、`--severity-deprecation`、`--show-config`、`--max-count`、`--max-warnings`に、綴りの間違いなどで受け付けない値を渡すと、その値は無視されます。たとえば、`--max-warnings`に数値でない値を渡すと、警告の数は制限されません。このとき、オプション名と受け付ける値を示す警告が標準エラー出力に出ますが、この警告によって終了コードが変わることはありません。
+
 ## オプションの詳細 {#particular-run}
 
 ### `--help`
