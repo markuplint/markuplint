@@ -51,6 +51,8 @@ With `--fix`, the exit code is based on the violations that remain in the fixed 
 | `--prune-suppressions`     | none         | none                                     | false                          | [Experimental] Remove stale entries from the suppressions file.                                                                                                           |
 | `--suppressions-location`  | none         | File path                                | `markuplint-suppressions.json` | [Experimental] Custom path for the suppressions file.                                                                                                                     |
 
+A value that `--format`, `--severity-parse-error`, `--severity-deprecation`, `--show-config`, `--max-count` or `--max-warnings` doesn't accept, such as a misspelled one, is ignored. For example, a misspelled number for `--max-warnings` sets no limit. A warning on standard error names the option and what it accepts, but the warning doesn't change the exit code.
+
 ## Option details {#particular-run}
 
 ### `--help`
