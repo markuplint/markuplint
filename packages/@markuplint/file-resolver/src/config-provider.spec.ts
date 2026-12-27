@@ -1136,6 +1136,12 @@ describe('the selectors of a configuration are validated wherever the configurat
 		expect(await errsOf({ nodeRules })).toStrictEqual([expect.stringContaining('Invalid selector: "div["')]);
 	});
 
+	test('an empty string', async () => {
+		expect(await errsOf({ nodeRules: [{ selector: '', rules: { 'require-attr': 'title' } }] })).toStrictEqual([
+			expect.stringContaining('Invalid selector: ""'),
+		]);
+	});
+
 	test('nodeRules in overrides', async () => {
 		expect(await errsOf({ overrides: { '**/*.html': { nodeRules } } })).toStrictEqual([
 			expect.stringContaining('Invalid selector: "div["'),
