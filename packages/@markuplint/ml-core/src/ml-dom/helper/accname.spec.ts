@@ -10,7 +10,7 @@ import { parser as svelteParser } from '@markuplint/svelte-parser';
 import { parser as mustacheParser } from '@markuplint/mustache-parser';
 import { parser as vueParser } from '@markuplint/vue-parser';
 import vueSpec from '@markuplint/vue-spec';
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 
 import { convertRuleset } from '../../index.js';
 import { createTestDocument, dummySchemas } from '../../test/index.js';
@@ -19,6 +19,7 @@ import type { MLElement } from '../node/element.js';
 
 import { getAccname, getAccnameOfEveryBranch, getAccnameVisits, getHostLanguageLabelSource } from './accname.js';
 import { createNode } from './create-node.js';
+import { hasUnknownContent } from './unknown-content.js';
 
 function c(sourceCode: string) {
 	const ast = parser.parse(sourceCode);
@@ -653,4 +654,57 @@ test.each([
 ])('the summary of a closed details is found through what is no element of the output: %s', code => {
 	const el = documentOf.vue(code).querySelector('input')!;
 	expect(getAccnameOfEveryBranch(el, ARIA_RECOMMENDED_VERSION).trim()).toBe('x');
+});
+
+describe('what is not rendered in an element', () => {
+	const jsx = (code: string) => createTestDocument(`<div>${code}</div>`, { parser: jsxParser });
+
+	test.each([
+		'<video src="a">c</video>',
+		'<audio src="a">c</audio>',
+		'<meter value="1">c</meter>',
+		'<progress value="1">c</progress>',
+		'<object data="a">c</object>',
+		'<iframe src="a"><b>c</b></iframe>',
+	])('is no text of a name: %s', code => {
+		expect(getAccname(c(`<button>${code}</button>`), '1.2')).toBe('');
+		expect(getAccname(jsx(`<button>${code}</button>`).querySelector('button')!, '1.2')).toBe('');
+	});
+
+	test.each(['data={u}', '{...p}', ''])('the content of <object %s> may be the name', attr => {
+		const el = jsx(`<button><object ${attr}>c</object></button>`).querySelector('button')!;
+		expect(getAccname(el, '1.2')).toBe('c');
+	});
+
+	test('does not make the content of the element around unknown', () => {
+		const pretenders = [
+			{ selector: 'Txt', as: { element: 'span', contents: [{ dynamic: true as const }] } },
+			{ selector: 'Movie', as: { element: 'video', contents: [{ dynamic: true as const }] } },
+		];
+		const contentIsUnknown = (code: string) =>
+			hasUnknownContent(
+				createTestDocument(`<div>${code}</div>`, { parser: jsxParser, pretenders }).querySelector('button')!,
+			);
+		expect(contentIsUnknown('<button><Txt /></button>')).toBe(true);
+		expect(contentIsUnknown('<button><video><Txt /></video></button>')).toBe(false);
+		expect(contentIsUnknown('<button><Movie /></button>')).toBe(false);
+	});
+
+	test('does not make the text of the element unknown for what refers to it', () => {
+		const target = (element: string) => {
+			const pretenders = [
+				{
+					selector: 'Wrap',
+					as: { element: 'div', contents: [{ element, attrs: [{ name: 'id', value: 'v' }] }] },
+				},
+			];
+			const doc = createTestDocument('<div><button aria-labelledby="v" /><Wrap /></div>', {
+				parser: jsxParser,
+				pretenders,
+			});
+			return doc.querySelector('button')!.getReferencedElement('v')!;
+		};
+		expect(target('p').referencedTextMayBeUnknown()).toBe(true);
+		expect(target('video').referencedTextMayBeUnknown()).toBe(false);
+	});
 });

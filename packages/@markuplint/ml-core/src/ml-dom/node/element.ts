@@ -4770,14 +4770,20 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * pretender resolved, as mutable
 	 * @param isMutableSlot - Whether a `slot` among the descendants may render what is not known
 	 * @param isMutableCode - Whether a block that is not read may render what the caller asks about
+	 * @param readsChildrenOf - Whether the caller reads what is in an element, this one or one among the descendants: a
+	 *   `video` does not render it. The attributes of such an element are asked for all the same
 	 * @returns True if this element has potentially mutable children
 	 */
 	hasMutableChildren(
 		attr = false,
 		isMutableSlot: (slot: MLElement<T, O>) => boolean = () => true,
 		isMutableCode: (code: MLBlock<T, O>) => boolean = () => true,
+		readsChildrenOf: (el: MLElement<T, O>) => boolean = () => true,
 	): boolean {
-		return hasMutableNodes(this.getPureChildNodes(), attr, isMutableSlot, isMutableCode);
+		return (
+			readsChildrenOf(this) &&
+			hasMutableNodes(this.getPureChildNodes(), attr, isMutableSlot, isMutableCode, readsChildrenOf)
+		);
 	}
 
 	/**
@@ -6089,6 +6095,8 @@ function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
 	isMutableSlot: (slot: MLElement<T, O>) => boolean,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	isMutableCode: (code: MLBlock<T, O>) => boolean,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	readsChildrenOf: (el: MLElement<T, O>) => boolean,
 ): boolean {
 	for (const child of nodes) {
 		if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
@@ -6096,20 +6104,22 @@ function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
 			const isUnread = child.isUnread && child.textContent === null && !rendersOnlyItsNodes(child);
 			if (
 				(isUnread && isMutableCode(child)) ||
-				hasMutableNodes(child.getPureChildNodes(), attr, isMutableSlot, isMutableCode)
+				hasMutableNodes(child.getPureChildNodes(), attr, isMutableSlot, isMutableCode, readsChildrenOf)
 			) {
 				return true;
 			}
 			continue;
 		}
 		if (child.is(child.ELEMENT_NODE)) {
-			if (attr && child.hasMutableAttributes()) {
+			// One that gives the content (`v-html`) tells of what is not read
+			const isContent = (attr: MLAttr<T, O>) => !!attr.isInnerHTML || !!attr.isTextContent;
+			if (attr && child.hasMutableAttributes(readsChildrenOf(child) ? undefined : isContent)) {
 				return true;
 			}
 			if (attr && child.isUnresolvedComponent()) {
 				return true;
 			}
-			if (child.hasMutableChildren(attr, isMutableSlot, isMutableCode)) {
+			if (child.hasMutableChildren(attr, isMutableSlot, isMutableCode, readsChildrenOf)) {
 				return true;
 			}
 			if (child.localName === 'slot' && isMutableSlot(child)) {

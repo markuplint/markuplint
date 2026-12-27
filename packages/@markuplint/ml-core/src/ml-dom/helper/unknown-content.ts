@@ -1,7 +1,7 @@
 import type { MLElement } from '../node/element.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { isHiddenFromName, isInvisibleByStyle } from '@markuplint/ml-spec';
+import { hasUnrenderedChildren, isHiddenFromName, isInvisibleByStyle } from '@markuplint/ml-spec';
 
 import { getRenderedChildNodes } from './accname.js';
 
@@ -12,7 +12,8 @@ import { getRenderedChildNodes } from './accname.js';
  * element among the children that it renders. The children are those {@link getRenderedChildNodes} returns, with the
  * branches of the conditional blocks read as one (`everyBranch`): which branch is rendered is not known, so an
  * element in any of them may be the one whose content is unknown. A child that is hidden or closed is skipped because
- * the name computation never reads it, unless the element is hidden itself: then all of it is read.
+ * the name computation never reads it, unless the element is hidden itself: then all of it is read. An element that
+ * renders none of its children (`hasUnrenderedChildren` of `@markuplint/ml-spec`: `video`) has nothing unknown in it.
  *
  * Unknown `contents` of a pretended component count only when no declarative shadow root is attached to it: the
  * shadow root is rendered in their place.
@@ -39,6 +40,9 @@ function holdsUnknown<T extends RuleConfigValue, O extends PlainData>(
 	el: MLElement<T, O>,
 	isRead: (child: MLElement<T, O>) => boolean,
 ): boolean {
+	if (hasUnrenderedChildren(el)) {
+		return false;
+	}
 	if (rendersUnknownNode(el)) {
 		return true;
 	}
@@ -97,7 +101,8 @@ export function tellsChildren<T extends RuleConfigValue, O extends PlainData>(
 /**
  * Whether the text that an element gives as the target of a reference (`aria-labelledby`) is not known from the
  * markup: it is one that a pretender declares without what it holds (a heading declared as `h2` renders its
- * text), or it has content that the markup does not tell ({@link hasUnknownContent}).
+ * text), or it has content that the markup does not tell ({@link hasUnknownContent}). One that renders none of its
+ * children gives no text of them, whatever they are.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -112,5 +117,5 @@ export function referencedTextMayBeUnknown<T extends RuleConfigValue, O extends 
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	referrer: MLElement<T, O> | null = null,
 ): boolean {
-	return !tellsChildren(el) || hasUnknownContent(el, referrer);
+	return !hasUnrenderedChildren(el) && (!tellsChildren(el) || hasUnknownContent(el, referrer));
 }
