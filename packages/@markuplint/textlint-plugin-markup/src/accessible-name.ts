@@ -362,7 +362,7 @@ function mayBeUnknownWhereReferred(element: MarkupElement): boolean {
 	const ids = splitOnAsciiWhitespace(element.getAttribute('aria-labelledby') ?? '');
 	return ids.some(id => {
 		const referred = element.ownerMLDocument.getElementById(id);
-		return !!referred && (referred.referencedTextMayBeUnknown() || holdsExpressionInName(referred));
+		return !!referred && (referred.referencedTextMayBeUnknown(element) || holdsExpressionInName(referred));
 	});
 }
 

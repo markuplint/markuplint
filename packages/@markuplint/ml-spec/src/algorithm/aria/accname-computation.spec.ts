@@ -420,3 +420,147 @@ test.each([
 ])('a name leaves out only what is not visible: %s', inner => {
 	expect(getAccname(c(`<button>${inner}</button>`), specs, version)).toBe('x');
 });
+
+/**
+ * The rows of this table and of the next are those of `accname.spec.ts` of `@markuplint/ml-core`, whose resolver has to agree.
+ *
+ * @see https://w3c.github.io/accname/#computation-steps — step 2A
+ */
+test.each([
+	// SVG: `display` and `visibility` are presentation attributes, whose value is that of the CSS property
+	['<button>x<svg><g display="none"><text>y</text></g></svg></button>', 'button', 'x'],
+	['<button>x<svg display=" NONE "><text>y</text></svg></button>', 'button', 'x'],
+	['<button>x<svg><g display="none"><foreignObject><p>y</p></foreignObject></g></svg></button>', 'button', 'x'],
+	['<button>x<svg><text visibility="hidden">y</text></svg></button>', 'button', 'x'],
+	['<button>x<svg><text visibility="collapse">y</text></svg></button>', 'button', 'x'],
+	['<button><svg><g visibility="hidden"><text visibility="visible">x</text></g></svg></button>', 'button', 'x'],
+	// `!important` makes the value of the attribute invalid, and a `style` wins over the attribute
+	['<button><svg><text display="none !important">x</text></svg></button>', 'button', 'x'],
+	['<button><svg><text display="none" style="display:inline">x</text></svg></button>', 'button', 'x'],
+	['<button><svg><text visibility="hidden" style="visibility:visible">x</text></svg></button>', 'button', 'x'],
+	// Only elements of SVG have them
+	['<button><b display="none">x</b></button>', 'button', 'x'],
+	['<button><b visibility="hidden">x</b></button>', 'button', 'x'],
+	// What SVG never renders
+	['<button>x<svg><defs><style>.y{}</style><text>y</text></defs></svg></button>', 'button', 'x'],
+	['<button>x<svg><style>.y{}</style><symbol><text>y</text></symbol></svg></button>', 'button', 'x'],
+	['<button>x<svg><metadata>y</metadata><clipPath><text>y</text></clipPath></svg></button>', 'button', 'x'],
+	['<button><ruby>x<rp>(</rp><rt></rt><rp>)</rp></ruby></button>', 'button', 'x'],
+	['<button>x<noembed>y</noembed><noframes>y</noframes></button>', 'button', 'x'],
+	['<button>x<script>y</script></button>', 'button', 'x'],
+	['<button>x<style>y</style></button>', 'button', 'x'],
+	['<button><ruby>x<rp style="display:inline">(</rp></ruby></button>', 'button', 'x ('],
+	...['linearGradient', 'marker', 'mask', 'pattern', 'radialGradient', 'script', 'filter'].map(name => [
+		`<button>x<svg><${name} id="a"><title>y</title></${name}></svg></button>`,
+		'button',
+		'x',
+	]),
+	// What a `use` renders is text of the element that it is in
+	['<button><svg><symbol id="s"><title>x</title></symbol><use href="#s"/></svg></button>', 'button', 'x'],
+	['<button><svg><defs><text id="s">x</text></defs></svg><svg><use xlink:href="#s"/></svg></button>', 'button', 'x'],
+	['<button>x<svg><symbol id="s"><title>y</title></symbol><use href="#t"/></svg></button>', 'button', 'x'],
+	['<button>x<svg><g visibility="hidden"><text visibility="inherit">y</text></g></svg></button>', 'button', 'x'],
+	['<button>x<svg><g visibility="hidden"><text visibility="foo">y</text></g></svg></button>', 'button', 'x'],
+	['<button>x<b style="visibility:hidden;visibility:foo">y</b></button>', 'button', 'x'],
+	['<button><b style="display:inline;display:none !foo">x</b></button>', 'button', 'x'],
+	['<button><b hidden="until-found" style="content-visibility:visible">x</b></button>', 'button', 'x'],
+	['<button><b hidden style="display:var(--a)">x</b></button>', 'button', 'x'],
+	// The declaration that wins is read
+	['<button>x<b style="visibility:collapse">y</b></button>', 'button', 'x'],
+	['<button>x<b style="display:none !important;display:inline">y</b></button>', 'button', 'x'],
+	['<button><b style="display:none;display:inline">x</b></button>', 'button', 'x'],
+	// What is rolled back to the style of the user agent
+	['<button>x<b hidden style="display:revert">y</b></button>', 'button', 'x'],
+	['<button>x<b hidden style="display:revert-layer">y</b></button>', 'button', 'x'],
+	['<button>x<b style="visibility:hidden"><i style="visibility:revert">y</i></b></button>', 'button', 'x'],
+	['<button><b style="/* a; */ display : block; --a: display:none">x</b></button>', 'button', 'x'],
+	['<button><b hidden style="display:inline">x</b></button>', 'button', 'x'],
+	['<button>x<b hidden="until-found">y</b></button>', 'button', 'x'],
+])('what CSS and SVG do not render is no part of a name: %s', (html, selector, expected) => {
+	expect(getAccname(c(`<main>${html}</main>`).querySelector(selector)!, specs, version)).toBe(expected);
+});
+
+describe.each([
+	['with the styles of the environment', globalThis.getComputedStyle],
+	['without them', null],
+])('%s', (_, getComputedStyle) => {
+	test.each([
+		// dialog
+		['<button>x<dialog>y</dialog></button>', 'button', 'x'],
+		['<button><dialog open>x</dialog></button>', 'button', 'x'],
+		['<button><dialog style="display:block">x</dialog></button>', 'button', 'x'],
+		// The element that is named is shown when it has a name, and so is what it is in
+		['<div><dialog aria-label="x">y</dialog></div>', 'dialog', 'x'],
+		['<div><dialog><button>x</button></dialog></div>', 'button', 'x'],
+		['<div><label><dialog>x <input></dialog></label></div>', 'input', 'x'],
+		// What refers to it from outside reads all of it, as it reads any hidden element
+		['<div><button aria-labelledby="d"></button><dialog id="d">x<b hidden>y</b></dialog></div>', 'button', 'x y'],
+		['<div><dialog id="d">x<b hidden>y</b><button aria-labelledby="d"></button></dialog></div>', 'button', 'x'],
+		// popover
+		['<button>x<b popover>y</b></button>', 'button', 'x'],
+		['<button>x<b popover="manual">y</b></button>', 'button', 'x'],
+		['<button><dialog popover open>x</dialog></button>', 'button', 'x'],
+		['<button><b popover style="display:block">x</b></button>', 'button', 'x'],
+		['<button><svg><text popover>x</text></svg></button>', 'button', 'x'],
+		['<div><div popover><button>x</button></div></div>', 'button', 'x'],
+		// details: what is in it but its summary
+		['<button><details><summary>x</summary><p>y</p>y</details></button>', 'button', 'x'],
+		['<button><details><summary>x</summary><p style="display:block">y</p></details></button>', 'button', 'x'],
+		['<button><details open><summary>x</summary><p>z</p></details></button>', 'button', 'x z'],
+		['<button>x<details>y</details></button>', 'button', 'x'],
+		[
+			'<div><button aria-labelledby="d"></button><details id="d"><summary>x</summary>y</details></div>',
+			'button',
+			'x',
+		],
+		[
+			'<div><button aria-labelledby="t"></button><details><p id="t">x<b hidden>y</b></p></details></div>',
+			'button',
+			'x y',
+		],
+		[
+			'<div><button aria-labelledby="d"></button><details id="d" hidden><summary>x</summary>y</details></div>',
+			'button',
+			'x y',
+		],
+		// The named element is in the slot that would be closed, and what is beside it is shown with it
+		['<div><label><details><summary></summary><b>x</b> <input></details></label></div>', 'input', 'x'],
+		[
+			'<div><details><summary></summary><label for="q">x<b hidden>y</b></label><input id="q"></details></div>',
+			'input',
+			'x',
+		],
+		['<div><details><summary></summary><label>x<input></label></details></div>', 'input', 'x'],
+		// Not in the summary, which is shown while the rest is closed
+		['<div><label>x<details><summary><input></summary><b>y</b></details></label></div>', 'input', 'x'],
+		['<div><label>x<details><summary></summary>y</details><input></label></div>', 'input', 'x'],
+	])('what is closed is no part of a name, unless the named element is in it: %s', (html, selector, expected) => {
+		const el = c(`<main>${html}</main>`).querySelector(selector)!;
+		vi.stubGlobal('getComputedStyle', getComputedStyle);
+		try {
+			expect(getAccname(el, specs, version).replaceAll(/\s+/g, ' ').trim()).toBe(expected);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+});
+
+test('a computed visibility of collapse hides', () => {
+	const el = c('<button>x<b class="y">y</b></button>');
+	vi.stubGlobal('getComputedStyle', (target: Element) => ({
+		display: 'inline',
+		visibility: target.localName === 'b' ? 'collapse' : 'visible',
+	}));
+	try {
+		expect(getAccname(el, specs, version)).toBe('x');
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
+test('a style sheet that hides an element in the details of the named element hides it', () => {
+	const el = c(
+		'<div><style>.h{display:none}</style><label><details><summary>S</summary><b class="h">y</b><input></details></label></div>',
+	).querySelector('input')!;
+	expect(getAccname(el, specs, version).trim()).toBe('S');
+});

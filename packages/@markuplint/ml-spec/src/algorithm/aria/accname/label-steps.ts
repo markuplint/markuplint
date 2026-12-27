@@ -7,6 +7,7 @@ import {
 	descendantText,
 	embeddedControlText,
 	getChildNodes,
+	hidesOwnText,
 	isSvgDescriptiveElement,
 	resolveLabel,
 	resolverOfReferenced,
@@ -81,7 +82,7 @@ function collectLabelText(
 	inLabelledbyTraversal: boolean,
 ): string {
 	const inside = visitedInside(label, visited);
-	const readsText = !resolver.hidesText?.(label);
+	const readsText = !hidesOwnText(label, resolver);
 	const parts: string[] = [];
 	for (const child of getChildNodes(label, resolver)) {
 		if (child.nodeType === TEXT_NODE) {

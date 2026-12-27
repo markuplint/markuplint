@@ -12,7 +12,18 @@ description: 要素にアクセシブルな名前がなければ警告します�
 
 要素が非表示かどうかは、アクセシビリティツリーに基づいて判定します。コントロールを囲む`label`は、コントロールが属するツリーの中で検索します。
 
-表示されないテキストは、アクセシブルな名前に含めません。`aria-hidden="true"`や`hidden`を持つ要素、`style`属性で`display: none`か`visibility: hidden`を指定した要素、`noscript`の内容が該当します。見えない要素の中で`visibility: visible`を指定した要素は、表示されます。`label`と、`aria-labelledby`が参照する要素は、それ自体が非表示でもテキストを読みます。
+表示されないテキストは、アクセシブルな名前に含めません。次の要素の内容が該当します。
+
+- `aria-hidden="true"`や`hidden`を持つ要素
+- `style`属性で`display: none`、`content-visibility: hidden`、`visibility: hidden`、`visibility: collapse`のいずれかを指定した要素と、`display`属性や`visibility`属性に同じ値を指定したSVGの要素
+- `noscript`、`script`、`style`、`rp`と、`defs`、`symbol`、`metadata`など、レンダリングされないSVGの要素
+- `open`のない`dialog`、`popover`を持つ要素、`open`のない`details`（`summary`は除く）
+
+見えない要素の中で`visibility: visible`を指定した要素は、表示されます。`label`、`legend`、`caption`、`figcaption`と、`aria-labelledby`が参照する要素は、それ自体が非表示でもテキストを読みます。
+
+`style`属性に`display: block`などの`display`があれば、`hidden`を持つ要素、閉じた`dialog`、`popover`は表示されます。`open={x}`や`v-show`のように、表示されるかどうかがソースコードから判断できない要素は、表示されるものとして扱います。
+
+`dialog`、`popover`、`details`は、あとから開けます。そのため、その中の要素も、表示されているときの名前で検査します。ページのスタイルシートは読まないので、閉じた`dialog`をスタイルシートで表示していても、閉じているものとして扱います。
 
 [`datalist`](https://momdo.github.io/html/form-elements.html#the-datalist-element)とその中身は、レンダリングされません。ブラウザは`option`を入力候補として表示します。そのため、`datalist`とその中の要素は検査せず、中身は祖先のアクセシブルな名前に含めません。
 

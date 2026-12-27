@@ -65,6 +65,11 @@ export interface AccnameResolver {
 	 */
 	hidesText?(el: AccnameElement): boolean;
 	/**
+	 * Whether the text that is a child of the element is closed, while the element is shown: the text of a closed
+	 * `details`. The element is not hidden for what refers to it, where one of `hidesText` is. Absent, no text is.
+	 */
+	hasClosedText?(el: AccnameElement): boolean;
+	/**
 	 * Checks if an element is an embedded control whose value should be used
 	 * in name-from-content computation (textbox, combobox, listbox, spinbutton, slider, searchbox).
 	 */

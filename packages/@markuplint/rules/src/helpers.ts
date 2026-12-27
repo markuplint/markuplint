@@ -14,7 +14,13 @@ import {
 	mayBeRenderedTogether,
 	readValuesOfExpression,
 } from '@markuplint/ml-core';
-import { isRoleUnknown as isRoleUnknownBySpecs, labelledbyMayReferToUnknownId } from '@markuplint/ml-spec';
+import {
+	hasClosedText,
+	isHiddenFromName,
+	isInvisibleByStyle,
+	isRoleUnknown as isRoleUnknownBySpecs,
+	labelledbyMayReferToUnknownId,
+} from '@markuplint/ml-spec';
 import { asciiLowerCase, regexParser, splitOnAsciiWhitespace, trimAsciiWhitespace } from '@markuplint/shared';
 
 import {
@@ -1076,18 +1082,21 @@ function nameSourceMayBeMutable(
  *
  * @see https://w3c.github.io/accname/#comp_labelledby
  * @param target - The element that a token of `aria-labelledby` refers to
+ * @param referrer - The element that has the `aria-labelledby`
  * @param ariaVersion - The ARIA version
  * @returns `true` if the text that `target` gives is known and not empty
  */
 export function labelledbyTargetGivesKnownText(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	target: Element<any, any>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	referrer: Element<any, any>,
 	ariaVersion: ARIAVersion,
 ): boolean {
-	if (target.referencedTextMayBeUnknown() || nameSourceMayBeMutable(target) || labelMayBeMutable(target)) {
+	if (target.referencedTextMayBeUnknown(referrer) || nameSourceMayBeMutable(target) || labelMayBeMutable(target)) {
 		return false;
 	}
-	return target.getReferencedTextAlternative(ariaVersion) !== '';
+	return target.getReferencedTextAlternative(ariaVersion, referrer) !== '';
 }
 
 /**
@@ -1147,7 +1156,8 @@ export function accnameMayComeFromUnknownContent(
 
 	const figcaption = el.getNamingFigcaption();
 	return (
-		el.getLabels().some(({ label }) => hasUnknownContent(label)) || (!!figcaption && hasUnknownContent(figcaption))
+		el.getLabels().some(({ label }) => hasUnknownContent(label, el)) ||
+		(!!figcaption && hasUnknownContent(figcaption, el))
 	);
 }
 
@@ -1157,31 +1167,53 @@ export function accnameMayComeFromUnknownContent(
  * is rendered is not known from the markup, so a rule that must not report on what it cannot know reads every one of
  * them.
  *
+ * Unlike `Element#textContent`, it has no text that a name leaves out as it is hidden or closed, unless the element is
+ * hidden itself: then what it names reads all of it, as the computation of a name does.
+ *
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param el - The element whose text is asked for
- * @param except - An element whose text is left out: a `label` names a control in it by the rest of its text. The text that
- *   is never rendered with the element is left out as well
+ * @param named - The element that the text names, which is `el` for the name from content. When it is in `el`, its text is
+ *   left out, as a `label` names a control in it by the rest of its text. So is the text that is never rendered with it
  * @returns The text of every branch, concatenated
+ * @see https://w3c.github.io/accname/#computation-steps — step 2A
  */
 export function textContentOfEveryBranch<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	except?: Element<T, O>,
+	named: Element<T, O> = el,
 ): string {
-	let text = '';
-	for (const child of getUnmovedChildrenOfEveryBranch(el)) {
-		if (except && !mayBeRenderedTogether(child, except)) {
-			continue;
+	const readsHidden = isHiddenFromName(el, named) || isInvisibleByStyle(el);
+
+	return read(el);
+
+	function read(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		current: Element<T, O>,
+	): string {
+		const readsText = readsHidden || !(isInvisibleByStyle(current) || hasClosedText(current, named));
+		let text = '';
+		for (const child of getUnmovedChildrenOfEveryBranch(current)) {
+			if (child === named || !mayBeRenderedTogether(child, named)) {
+				continue;
+			}
+			// The computation of a name reads neither: a `template` is rendered elsewhere, and `desc` is a description
+			if (
+				child.is(child.ELEMENT_NODE) &&
+				((child.isHTMLTemplateElement && !child.isRenderedAway) ||
+					(child.localName === 'desc' && child.namespaceURI === 'http://www.w3.org/2000/svg'))
+			) {
+				continue;
+			}
+			if (child.is(child.ELEMENT_NODE)) {
+				text += readsHidden || !isHiddenFromName(child, named) ? read(child) : '';
+			} else if (readsText && !child.is(child.COMMENT_NODE)) {
+				text += child.textContent ?? '';
+			}
 		}
-		if (child.is(child.ELEMENT_NODE)) {
-			text += child === except ? '' : textContentOfEveryBranch(child, except);
-		} else if (!child.is(child.COMMENT_NODE)) {
-			text += child.textContent ?? '';
-		}
+		return text;
 	}
-	return text;
 }
 
 /**

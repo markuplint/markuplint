@@ -1320,7 +1320,13 @@ export interface TypesSchema {
 export interface List {
   token: ExtendedType | Enum;
   disallowToSurroundBySpaces?: boolean;
+  /**
+   * Whether an empty list is valid. It is by default, unless `number` takes at least one item. `true` beside such a `number` means that the list is empty or has that number of items.
+   */
   allowEmpty?: boolean;
+  /**
+   * Whether the order of the items has a meaning. For information only: the order is not checked.
+   */
   ordered?: boolean;
   unique?: boolean;
   /**
@@ -1334,6 +1340,9 @@ export interface List {
     with: [string, ...string[]];
   }[];
   caseInsensitive?: boolean;
+  /**
+   * How many items the list takes. An empty list is decided by `allowEmpty` when it is specified. A `min` greater than `max` never matches.
+   */
   number?:
     | ("zeroOrMore" | "oneOrMore")
     | {
@@ -1380,7 +1389,7 @@ export interface Number {
   clampable?: boolean;
 }
 /**
- * Allows separating and individually validating directives and tokens within attribute values. Ensures precise validation for complex attributes by checking each part according to its rules.
+ * Separates an attribute value into directives and tokens, and validates each of them. Use it for an attribute whose value has several parts with different rules.
  */
 export interface Directive {
   /**
