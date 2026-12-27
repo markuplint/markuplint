@@ -2810,7 +2810,7 @@ __metadata:
     "@markuplint/ml-ast": "npm:5.10.0"
     "@markuplint/parser-utils": "npm:5.11.0"
     "@markuplint/shared": "npm:5.9.0"
-    svelte: "npm:^5.62.0"
+    svelte: "npm:^5.63.0"
   languageName: unknown
   linkType: soft
 
@@ -16027,9 +16027,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"svelte@npm:^5.62.0":
-  version: 5.62.0
-  resolution: "svelte@npm:5.62.0"
+"svelte@npm:^5.63.0":
+  version: 5.63.0
+  resolution: "svelte@npm:5.63.0"
   dependencies:
     "@jridgewell/remapping": "npm:^2.3.5"
     "@jridgewell/sourcemap-codec": "npm:^1.6.0"
@@ -16045,7 +16045,7 @@ __metadata:
     locate-character: "npm:^3.0.0"
     magic-string: "npm:^0.30.11"
     zimmerframe: "npm:^1.1.2"
-  checksum: 10c0/45a61809ed9b27c84d0b518b6d0cf261ec4e9b46f90e2669b352a525690c2d160e0ddb59e8439309e39869f79e2a1e4a431274c417be7559c17ce5fe7c8cec80
+  checksum: 10c0/8f7ee0d5b1e4c008d5a27931550a3c6fb5f89662f48e0abce6643e9a9719928dc3db8985f7b10a5e4666855e297550a9f044545ef1f41bd2ee840615d298b2ad
   languageName: node
   linkType: hard
 
