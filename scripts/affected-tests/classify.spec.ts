@@ -163,6 +163,9 @@ const WORKFLOW_PULL_REQUEST_TARGET_SPEC = 'packages/@markuplint/test-tools/src/w
 /** The spec that checks the sandboxes' manifests and the step of `nightly.yml` that writes their pnpm overrides. */
 const ISOLATED_ENV_MANIFESTS_SPEC = 'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts';
 
+/** The spec that holds the concurrency group of `nightly.yml` to one per branch. */
+const NIGHTLY_CONCURRENCY_SPEC = 'packages/@markuplint/test-tools/src/workflow-nightly-concurrency.spec.ts';
+
 /** The spec that holds what names the platforms of the native code to one list. */
 const JS_NATIVE_PACKAGES_SPEC = 'scripts/js-native/packages.spec.ts';
 
@@ -182,7 +185,10 @@ describe('a file that no spec runs by itself', () => {
 	test.each<[string, string[]]>([
 		['.claude/skills/git/SKILL.md', []],
 		['.github/workflows/website.yml', EVERY_WORKFLOW],
-		['.github/workflows/nightly.yml', [ISOLATED_ENV_MANIFESTS_SPEC, JS_NATIVE_PACKAGES_SPEC, ...EVERY_WORKFLOW]],
+		[
+			'.github/workflows/nightly.yml',
+			[ISOLATED_ENV_MANIFESTS_SPEC, NIGHTLY_CONCURRENCY_SPEC, JS_NATIVE_PACKAGES_SPEC, ...EVERY_WORKFLOW],
+		],
 		['.github/workflows/js-native.yml', [JS_NATIVE_PACKAGES_SPEC, ...EVERY_WORKFLOW]],
 		['.github/workflows/publish.yml', [JS_NATIVE_PACKAGES_SPEC, ...EVERY_WORKFLOW]],
 		['website/src/pages/index.tsx', []],

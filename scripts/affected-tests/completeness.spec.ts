@@ -174,6 +174,8 @@ describe('a spec that names a file that the plan takes as unread', () => {
 				spec !== 'packages/@markuplint/test-tools/src/workflow-job-results.spec.ts' &&
 				// Reads every workflow for how it starts Vitest: `ROOT_INPUTS` in `classify.ts`.
 				spec !== 'packages/@markuplint/test-tools/src/workflow-vitest-invocation.spec.ts' &&
+				// Reads `nightly.yml` for its concurrency group: `ROOT_INPUTS` in `classify.ts`.
+				spec !== 'packages/@markuplint/test-tools/src/workflow-nightly-concurrency.spec.ts' &&
 				// Reads every workflow for how it caches Nx: `ROOT_INPUTS` in `classify.ts`.
 				spec !== 'packages/@markuplint/test-tools/src/workflow-nx-cache.spec.ts' &&
 				// Reads every workflow for the event it starts on: `ROOT_INPUTS` in `classify.ts`.
