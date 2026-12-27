@@ -329,9 +329,13 @@ export const ROOT_INPUTS: readonly {
 		specs: () => ['packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts'],
 	},
 	{
-		// The workflow whose `isolated-env` job writes the pnpm overrides of the sandboxes, which the manifest check holds to that step.
+		// The workflow whose `isolated-env` job writes the pnpm overrides of the sandboxes, which the manifest check holds to that step,
+		// and whose concurrency group keeps the runs of two branches apart.
 		pattern: /^\.github\/workflows\/nightly\.yml$/,
-		specs: () => ['packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts'],
+		specs: () => [
+			'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts',
+			'packages/@markuplint/test-tools/src/workflow-nightly-concurrency.spec.ts',
+		],
 	},
 	{
 		// The workflow that builds the native code, the one that publishes it, the one that names the same releases of Node.js,
