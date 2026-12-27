@@ -13,14 +13,22 @@
  * for it (the called workflows and `docker`) is a gate that silently never runs: the outputs the jobs
  * read must be the ones `changes` declares and `changes.ts` prints, and the `paths:` of each called
  * workflow's own `push` trigger must be the paths that `changes.ts` decides on.
- *
- * The files are read as text, as `scripts/release-lines/consistency.spec.ts` does: the repository
- * has no YAML parser at the root, and these checks need only the keys at a known indent.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, test } from 'vitest';
+
+import {
+	readEntries,
+	readJob,
+	readJobs,
+	readList,
+	readNeeds,
+	readTopLevel,
+	readTriggers,
+	readValue,
+} from '../../packages/@markuplint/test-tools/src/workflow-reader.ts';
 
 import { RUST_GATES } from './changes.ts';
 
@@ -30,104 +38,50 @@ function read(file: string): string {
 	return readFileSync(path.join(root, file), 'utf8');
 }
 
-const linesOf = (source: string) => source.split(/\r?\n/);
+const jobNames = (source: string): readonly string[] => [...readJobs(source).keys()];
 
-/** A job key at the indent of the files here, with an optional trailing comment. */
-const JOB_KEY = /^ {4}([\w-]+):\s*(?:#.*)?$/;
+const jobLines = (source: string, job: string): readonly string[] => readJob(source, job).lines;
 
-function jobNames(source: string): readonly string[] {
-	const lines = linesOf(source);
-	const start = lines.indexOf('jobs:');
-	if (start === -1) {
-		throw new Error('no `jobs:` in the workflow');
-	}
-	const rest = lines.slice(start + 1);
-	const end = rest.findIndex(line => /^[^\s#]/.test(line));
-	return (end === -1 ? rest : rest.slice(0, end))
-		.map(line => JOB_KEY.exec(line)?.[1])
-		.filter((name): name is string => name !== undefined);
-}
-
-/** The lines of one job, from its key to the next job (or the end of the file). */
-function jobLines(source: string, job: string): readonly string[] {
-	const lines = linesOf(source);
-	const start = lines.findIndex(line => JOB_KEY.exec(line)?.[1] === job);
-	if (start === -1) {
-		throw new Error(`no job \`${job}\` in the workflow`);
-	}
-	const rest = lines.slice(start + 1);
-	const end = rest.findIndex(line => JOB_KEY.test(line) || /^[^\s#]/.test(line));
-	return end === -1 ? rest : rest.slice(0, end);
-}
-
-/** Only the block form of `needs:` is read; a job without one throws, so it never reads another job's. */
+/** Held to the block form of `needs:`, in which a change of the gates is a line of the diff for each job. */
 function jobNeeds(source: string, job: string): readonly string[] {
-	const lines = jobLines(source, job);
-	const needs = lines.findIndex(line => /^ {8}needs:\s*$/.test(line));
-	if (needs === -1) {
+	const block = readJob(source, job);
+	if (readEntries(block).get('needs')?.value !== '') {
 		throw new Error(`job \`${job}\` has no block-form \`needs:\``);
 	}
-	const items: string[] = [];
-	for (const line of lines.slice(needs + 1)) {
-		const item = /^ {12}- ([\w-]+)\s*(?:#.*)?$/.exec(line);
-		if (!item) {
-			break;
-		}
-		items.push(item[1] ?? '');
-	}
-	return items;
+	return readNeeds(block);
 }
 
+/** The workflows that the jobs call: a path from the root for one of this repository, and else as it is written. */
 function calledWorkflows(source: string): readonly string[] {
-	return [...source.matchAll(/^ {8}uses: \.\/(\.github\/workflows\/[\w-]+\.ya?ml)\s*$/gm)].map(
-		([, file = '']) => file,
-	);
+	return [...readJobs(source).values()].flatMap(job => {
+		const uses = readEntries(job).get('uses');
+		return uses ? [readValue(uses).replace(/^\.\//, '')] : [];
+	});
 }
 
-/** The lines of the `on:` block. A flow form (`on: [push]`) throws: it is not read here. */
-function onLines(source: string): readonly string[] {
-	const lines = linesOf(source);
-	const start = lines.indexOf('on:');
-	if (start === -1) {
+/** The triggers, held to the block form: the ones of `on: [push]` have no `paths:` to look at. */
+function triggerEntries(source: string) {
+	if (readTopLevel(source).get('on')?.value !== '') {
 		throw new Error('no block-form `on:` in the workflow');
 	}
-	const rest = lines.slice(start + 1);
-	const end = rest.findIndex(line => /^[^\s#]/.test(line));
-	return end === -1 ? rest : rest.slice(0, end);
+	return readTriggers(source);
 }
 
-const triggersOf = (source: string) =>
-	onLines(source)
-		.map(line => /^ {4}([\w-]+):/.exec(line)?.[1])
-		.filter((name): name is string => name !== undefined);
+const triggersOf = (source: string): readonly string[] => [...triggerEntries(source).keys()];
 
 /** The `paths:` of the `push` trigger. */
 function pushPaths(source: string): readonly string[] {
-	const lines = onLines(source);
-	const push = lines.indexOf('    push:');
-	const rest = push === -1 ? [] : lines.slice(push + 1);
-	const end = rest.findIndex(line => /^ {4}[\w-]+:/.test(line));
-	const own = end === -1 ? rest : rest.slice(0, end);
-	const paths = own.findIndex(line => /^ {8}paths:\s*$/.test(line));
-	if (paths === -1) {
-		return [];
-	}
-	const items: string[] = [];
-	for (const line of own.slice(paths + 1)) {
-		const item = /^ {12}- (?:'([^']+)'|"([^"]+)"|([^\s'"#]+))\s*(?:#.*)?$/.exec(line);
-		if (!item) {
-			break;
-		}
-		items.push(item[1] ?? item[2] ?? item[3] ?? '');
-	}
-	return items;
+	const push = triggerEntries(source).get('push');
+	const paths = push && readEntries(push).get('paths');
+	return paths ? readList(paths) : [];
 }
 
 /** The names under `outputs:` of the `changes` job that carry the output of the same name of its step. */
 function changesOutputs(source: string): readonly string[] {
-	return jobLines(source, 'changes')
-		.map(line => /^ {12}(\w+): \$\{\{ steps\.diff\.outputs\.\1 \}\}\s*$/.exec(line)?.[1])
-		.filter((name): name is string => name !== undefined);
+	const outputs = readEntries(readJob(source, 'changes')).get('outputs');
+	return [...(outputs ? readEntries(outputs) : [])]
+		.filter(([name, output]) => readValue(output) === `\${{ steps.diff.outputs.${name} }}`)
+		.map(([name]) => name);
 }
 
 describe('the readers of a workflow', () => {

@@ -6,6 +6,8 @@ import path from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
+import { readJob } from '../../packages/@markuplint/test-tools/src/workflow-reader.ts';
+
 import { codeOf, NOTICES, packageOf, TARGETS } from './targets.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -91,11 +93,12 @@ describe('the loader', () => {
 
 describe('js-native.yml', () => {
 	const workflow = readWorkflow('js-native.yml');
-	const [beforeRun = '', run = ''] = workflow.split(/^ {4}run:$/m);
+	const textOf = (job: string) => readJob(workflow, job).lines.join('\n');
+	const run = textOf('run');
 	/** The two lists that an expression chooses from: that for a pull request, then that for all others. */
 	const choicesOf = (text: string) =>
 		[...text.matchAll(/'(\[[^']+\])'/g)].map(([, list = '']) => JSON.parse(list) as unknown);
-	const [buildsOnPullRequest = [], builds = []] = choicesOf(beforeRun) as {
+	const [buildsOnPullRequest = [], builds = []] = choicesOf(textOf('build')) as {
 		readonly target: Target;
 		readonly package: string;
 		readonly os: string;

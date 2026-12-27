@@ -8,6 +8,8 @@ import path from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
+import { readEntries, readList, readTriggers } from '../../packages/@markuplint/test-tools/src/workflow-reader.ts';
+
 import { RELEASE_LINES, linesWithRole } from './lines.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -20,33 +22,20 @@ const sorted = (values: Iterable<string>) => [...new Set(values)].toSorted();
 
 const allBranches = sorted(RELEASE_LINES.map(line => line.branch));
 
-/**
- * The branch names under every `branches:` / `branches-ignore:` key of a workflow, in either the
- * block form (`- dev` on the following lines) or the flow form (`[dev, v6]`).
- */
+/** The branch names that the triggers of a workflow have under `branches:` and `branches-ignore:`. */
 function workflowBranches(source: string): readonly string[] {
-	const found: string[] = [];
-	const lines = source.split('\n');
-	for (const [index, line] of lines.entries()) {
-		const key = /^( *)branches(?:-ignore)?:(.*)$/.exec(line);
-		if (!key) {
-			continue;
-		}
-		const [, indent = '', rest = ''] = key;
-		const flow = /^\[(.*)\]/.exec(rest.trim());
-		if (flow) {
-			found.push(...(flow[1] ?? '').split(',').map(unquote).filter(Boolean));
-			continue;
-		}
-		for (const next of lines.slice(index + 1)) {
-			const item = /^( *)- (.*)$/.exec(next);
-			if (!item || (item[1] ?? '').length <= indent.length) {
-				break;
-			}
-			found.push(unquote((item[2] ?? '').replace(/#.*$/, '')));
-		}
-	}
-	return found;
+	return (
+		[...readTriggers(source)]
+			// Its value is a list of times, and it has no branches
+			.filter(([event]) => event !== 'schedule')
+			.flatMap(([, trigger]) => {
+				const entries = readEntries(trigger);
+				return ['branches', 'branches-ignore'].flatMap(name => {
+					const branches = entries.get(name);
+					return branches ? readList(branches) : [];
+				});
+			})
+	);
 }
 
 function unquote(value: string): string {
@@ -66,6 +55,23 @@ describe('workflowBranches', () => {
 			'jobs: {}',
 		].join('\n');
 		expect(workflowBranches(source)).toStrictEqual(['dev', 'v4', 'dev', 'v6']);
+	});
+
+	test('reads a list with a comment in it, a list at the indentation of its key, and no branch of a schedule', () => {
+		const source = [
+			'on:',
+			'  push:',
+			'    branches:',
+			'      # why',
+			'      - dev',
+			'  pull_request:',
+			'    branches-ignore:',
+			'    - v4',
+			'  schedule:',
+			"    - cron: '0 0 * * *'",
+			'jobs: {}',
+		].join('\n');
+		expect(workflowBranches(source)).toStrictEqual(['dev', 'v4']);
 	});
 });
 

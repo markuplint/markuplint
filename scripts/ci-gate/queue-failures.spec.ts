@@ -7,6 +7,13 @@ import path from 'node:path';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import {
+	readEntries,
+	readItems,
+	readJob,
+	readTopLevel,
+} from '../../packages/@markuplint/test-tools/src/workflow-reader.ts';
+
 import { failuresSinceLastPush, verdictOn } from './queue-failures.ts';
 
 const push: TimelineItem = { __typename: 'HeadRefForcePushedEvent' };
@@ -114,19 +121,23 @@ describe.skipIf(process.platform === 'win32')('dequeued.ts', () => {
 });
 
 describe('renovate-dequeued.yml', () => {
-	const lines = readFileSync(
+	const source = readFileSync(
 		path.resolve(import.meta.dirname, '../../.github/workflows/renovate-dequeued.yml'),
 		'utf8',
-	).split(/\r?\n/);
-	/** The lines of a step, from its first to the blank line or the end of the file after it. */
+	);
+	const lines = source.split(/\r?\n/);
+	/** The lines of the step that starts with a text. */
 	const stepOf = (first: string) => {
-		const start = lines.findIndex(line => line.trim().startsWith(`- ${first}`));
-		return lines.slice(start, lines.indexOf('', start)).map(line => line.trim());
+		const steps = readEntries(readJob(source, 'queue-failures')).get('steps');
+		const step = steps && readItems(steps).find(({ lines }) => lines[0]?.trim().startsWith(first));
+		if (!step) {
+			throw new Error(`renovate-dequeued.yml has no step that starts with \`${first}\``);
+		}
+		return step.lines.map(line => line.trim());
 	};
 
 	test('starts when a pull request leaves the queue of dev', () => {
-		const start = lines.indexOf('on:');
-		expect(lines.slice(start + 1, start + 5)).toStrictEqual([
+		expect(readTopLevel(source).get('on')?.lines).toStrictEqual([
 			'    pull_request:',
 			'        types: [dequeued]',
 			'        branches:',
