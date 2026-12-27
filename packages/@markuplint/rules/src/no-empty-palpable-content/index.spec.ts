@@ -670,3 +670,48 @@ describe('content that code or a slot may render', () => {
 		},
 	);
 });
+
+describe('an element whose content model lets it be empty', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
+
+	test.each([
+		'<select><option value="green" label="Green"></option></select>',
+		'<select><option label="Green"></option></select>',
+		'<datalist><option value="green"></option></datalist>',
+		'<datalist><option value="green" label="Green"></option></datalist>',
+		'<datalist><select><option value="green"></option></select></datalist>',
+		'<ruby>a<rp></rp><rt>b</rt><rp></rp></ruby>',
+	])('[no-empty-palpable-content-033] is not reported: %s', async code => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	});
+
+	test('[no-empty-palpable-content-034] is reported when no content model that lets it be empty applies', async () => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<select><option></option><option value="green"></option></select>',
+		);
+		expect(violations).toStrictEqual([
+			{ severity: 'warning', line: 1, col: 9, message: 'The element should not empty', raw: '<option>' },
+			{
+				severity: 'warning',
+				line: 1,
+				col: 26,
+				message: 'The element should not empty',
+				raw: '<option value="green">',
+			},
+		]);
+	});
+
+	test.each([
+		'<select><option {...p}></option></select>',
+		'<select><option label={x}></option></select>',
+		'<X><option value="a"></option></X>',
+	])('[no-empty-palpable-content-035] is not reported when such a content model may apply: %s', async code => {
+		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
+	});
+
+	test('[no-empty-palpable-content-036] is not reported in an svg, where the data does not tell the content model', async () => {
+		const { violations } = await mlRuleTest(rule, '<svg><input><iframe></iframe></svg>');
+		expect(violations).toStrictEqual([]);
+	});
+});

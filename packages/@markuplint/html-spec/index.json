@@ -53413,15 +53413,7 @@
 						]
 					},
 					{
-						"condition": "datalist > :scope",
-						"contents": [
-							{
-								"optional": "#text"
-							}
-						]
-					},
-					{
-						"condition": "datalist > [label]",
+						"condition": ":is(datalist > :scope, datalist :scope)",
 						"contents": [
 							{
 								"optional": "#text"

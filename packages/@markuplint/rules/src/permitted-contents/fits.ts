@@ -18,6 +18,7 @@ import { isChoice, isModel, isTransparent, normalizeModel } from './utils.js';
  * @param nodes - The child nodes that are known, in their order
  * @param specs - The resolved spec data for content model lookups
  * @param mode - The identity of the elements to evaluate
+ * @param ignoresUnresolvedComponents - See `EvaluationOptions`
  * @returns `false` when no content that the model takes has them all in that order
  */
 export function fits(
@@ -26,6 +27,7 @@ export function fits(
 	nodes: readonly ChildNode[],
 	specs: Specs,
 	mode: Mode,
+	ignoresUnresolvedComponents = false,
 ): boolean {
 	return readSequence(contents, new Set([0])).has(nodes.length);
 
@@ -68,9 +70,12 @@ export function fits(
 		const queries = typeof model === 'string' ? [model] : model;
 		return [...from].flatMap(index => {
 			const node = nodes[index];
-			return node && queries.some(query => matchesSelector(query, node, specs, 0, mode).matched.includes(node))
-				? [index + 1]
-				: [];
+			const isTaken =
+				node &&
+				queries.some(query =>
+					matchesSelector(query, node, specs, 0, mode, ignoresUnresolvedComponents).matched.includes(node),
+				);
+			return isTaken ? [index + 1] : [];
 		});
 	}
 }

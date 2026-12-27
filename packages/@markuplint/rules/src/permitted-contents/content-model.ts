@@ -6,6 +6,7 @@ import { getAlternativeContentModels, getContentModel } from '@markuplint/ml-spe
 
 import { isKnownToBeRendered } from '../rendered-children.js';
 
+import { withoutTransparentMode } from './represent-transparent-nodes.js';
 import { getContentOwner, getSlotContent } from './slot-content.js';
 import { start } from './start.js';
 import { getWrittenName } from './utils.js';
@@ -68,7 +69,7 @@ export function contentModel(
 		return result;
 	}
 	const others = alternatives.map(alternative =>
-		start(alternative, el, rules, specs, options, mode, ignoreUnresolvedComponents),
+		withoutTransparentMode(() => start(alternative, el, rules, specs, options, mode, ignoreUnresolvedComponents)),
 	);
 	if (others.some(other => !other.some(o => isViolation(o)))) {
 		return result.filter(r => !isViolation(r));

@@ -106,15 +106,6 @@ export type MissingNodeReason = 'MISSING_NODE_REQUIRED' | 'MISSING_NODE_ONE_OR_M
 export type RepeatSign = '' | '?' | '+' | '*' | `{${number},${number}}`;
 
 /**
- * Describes a transparent content model element along with any additional
- * CSS selector condition that must be satisfied for the transparency to apply.
- */
-export type TransparentModel = {
-	el: Element;
-	additionalCondition: string;
-};
-
-/**
  * A user-defined tag rule that associates an element tag name with
  * its permitted content model definition, used to override or extend
  * the built-in HTML spec content models.
@@ -156,4 +147,16 @@ export type Options = {
 	 * against the content model.
 	 */
 	readonly evaluateConditionalChildNodes: boolean;
+};
+
+/**
+ * {@link Options} with what is decided for the element that is evaluated.
+ */
+export type EvaluationOptions = Options & {
+	/**
+	 * Whether the components that no pretender resolved are left out. What such a component is and what attributes it has in
+	 * the output are not known (the `tabIndex` of `<Icon tabIndex={-1} />` may go nowhere), so nothing is disallowed for the
+	 * component itself, only for what is written in it.
+	 */
+	readonly ignoresUnresolvedComponents?: boolean;
 };

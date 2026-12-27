@@ -1,4 +1,3 @@
-import type { TransparentCache } from './represent-transparent-nodes.js';
 import type { ChildNode, Mode, Options, TagRule } from './types.js';
 import type { Translator } from '@markuplint/i18n';
 
@@ -10,7 +9,7 @@ import { getReportedNode } from '../rendered-children.js';
 import { validateAroundGiven } from './around-given.js';
 import { contentModel, hasTagRule } from './content-model.js';
 import meta from './meta.js';
-import { clearTransparentMode, transparentMode, withTransparentCache } from './represent-transparent-nodes.js';
+import { clearTransparentMode, transparentMode } from './represent-transparent-nodes.js';
 import { getWrittenName } from './utils.js';
 import { getContentOwner, hasMutableChildNodes, isContentMutable } from './slot-content.js';
 
@@ -22,7 +21,6 @@ export default createRule<TagRule[], Options>({
 		evaluateConditionalChildNodes: false,
 	},
 	async verify({ document, report, t }) {
-		const transparentCache: TransparentCache = new WeakMap();
 		await document.walkOn('Element', el => {
 			// Build the mode list. `'pretended'` always runs and preserves the historical
 			// behaviour. `'origin'` additionally fires when the element is pretending and
@@ -46,9 +44,7 @@ export default createRule<TagRule[], Options>({
 
 			for (const mode of modes) {
 				const results = [
-					...withTransparentCache(transparentCache, () =>
-						contentModel(el, el.rule.value, el.rule.options, mode),
-					),
+					...contentModel(el, el.rule.value, el.rule.options, mode),
 					...(mode === 'pretended' ? validateAroundGiven(el, el.rule.value, el.rule.options) : []),
 				];
 				for (const { type, scope, query, hint } of results) {

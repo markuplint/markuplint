@@ -1,4 +1,5 @@
-import type { ChildNode, Mode, Options, Result, Specs, TagRule } from './types.js';
+import type { EvaluationOptions, Mode, Result, Specs, TagRule } from './types.js';
+import type { GivenNodes } from './utils.js';
 import type {
 	PermittedContentOneOrMore,
 	PermittedContentOptional,
@@ -39,10 +40,10 @@ export function countPattern(
 		| ReadonlyDeep<PermittedContentRequire>
 		| ReadonlyDeep<PermittedContentZeroOrMore>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	childNodes: readonly ChildNode[],
+	childNodes: GivenNodes,
 	rules: readonly TagRule[],
 	specs: Specs,
-	options: Options,
+	options: EvaluationOptions,
 	depth: number,
 	mode: Mode,
 ): Result {
@@ -65,7 +66,7 @@ export function countPattern(
 		if (ptEnabled) {
 			ptLog('Check#%s: %s', loopCount, collection);
 		}
-		const result = recursiveBranch(model, collection.unmatched, rules, specs, options, depth, mode);
+		const result = recursiveBranch(model, collection.rest, rules, specs, options, depth, mode);
 		const added = collection.addMatched(result.matched);
 		const { matchedCount } = collection;
 
@@ -81,14 +82,12 @@ export function countPattern(
 			}
 
 			return compereResult(
-				{
+				collection.toResult({
 					type: 'MATCHED_ZERO',
-					matched: collection.matched,
-					unmatched: collection.unmatched,
 					zeroMatch: true,
 					query: result.query,
 					hint: result.hint,
-				},
+				}),
 				barelyResult,
 			);
 		}
@@ -105,14 +104,12 @@ export function countPattern(
 				);
 			}
 			return compereResult(
-				{
+				collection.toResult({
 					type: 'UNEXPECTED_EXTRA_NODE',
-					matched: collection.matched,
-					unmatched: collection.unmatched,
 					zeroMatch: result.zeroMatch,
 					query: result.query,
 					hint: mergeHints(result.hint, { max }),
-				},
+				}),
 				barelyResult,
 			);
 		}
@@ -127,14 +124,12 @@ export function countPattern(
 					ptLog('%s(continued): %s; Needs', result.type, collection, result.query);
 				}
 				return compereResult(
-					{
+					collection.toResult({
 						type: result.type,
-						matched: collection.matched,
-						unmatched: collection.unmatched,
 						zeroMatch: result.zeroMatch,
 						query: result.query,
 						hint: result.hint,
-					},
+					}),
 					barelyResult,
 				);
 			}
@@ -145,16 +140,14 @@ export function countPattern(
 			return compereResult(prevResult, barelyResult);
 		}
 
-		if (added && collection.unmatched.length > 0) {
+		if (added && collection.hasUnmatched) {
 			if (result.type !== 'MISSING_NODE' && result.type !== 'UNMATCHED_SELECTORS') {
-				barelyResult = {
+				barelyResult = collection.toResult({
 					type: result.type,
-					matched: collection.matched,
-					unmatched: collection.unmatched,
 					zeroMatch: result.zeroMatch,
 					query: result.query,
 					hint: result.hint,
-				};
+				});
 			}
 			if (ptEnabled) {
 				ptLog('continue⤴️');
@@ -175,41 +168,37 @@ export function countPattern(
 			}
 
 			return compereResult(
-				{
+				collection.toResult({
 					type: resultType,
-					matched: collection.matched,
-					unmatched: collection.unmatched,
 					zeroMatch: result.zeroMatch,
 					query: result.query,
 					hint: mergeHints(result.hint, {
 						missing: {
-							barelyMatchedElements: collection.matched.length,
+							barelyMatchedElements: collection.matchedCount,
 							need: result.query,
 						},
 					}),
-				},
+				}),
 				barelyResult,
 			);
 		}
 
-		const resultType = collection.matched.length === 0 ? 'MATCHED_ZERO' : 'MATCHED';
+		const resultType = collection.matchedCount === 0 ? 'MATCHED_ZERO' : 'MATCHED';
 		const zeroMatch = result.zeroMatch || min === 0 || resultType === 'MATCHED_ZERO';
 
-		const matchedResult: Result = {
+		const matchedResult: Result = collection.toResult({
 			type: resultType,
-			matched: collection.matched,
-			unmatched: collection.unmatched,
 			zeroMatch,
 			query: result.query,
 			hint: mergeHints(result.hint, {
 				missing: {
-					barelyMatchedElements: collection.matched.length,
+					barelyMatchedElements: collection.matchedCount,
 					need: result.query,
 				},
 			}),
-		};
+		});
 
-		if (collection.unmatched.length > 0) {
+		if (collection.hasUnmatched) {
 			prevResult = matchedResult;
 			if (ptEnabled) {
 				ptLog('continue⤴️ (add prev)');
@@ -239,14 +228,12 @@ export function countPattern(
 				result.type === 'TRANSPARENT_MODEL_DISALLOWS')
 		) {
 			return compereResult(
-				{
+				collection.toResult({
 					type: result.type,
-					matched: collection.matched,
-					unmatched: collection.unmatched,
 					zeroMatch: result.zeroMatch,
 					query: result.query,
 					hint: result.hint,
-				},
+				}),
 				barelyResult,
 			);
 		}

@@ -1,4 +1,5 @@
-import type { ChildNode, Mode, Options, Result, Specs, TagRule } from './types.js';
+import type { EvaluationOptions, Mode, Result, Specs, TagRule } from './types.js';
+import type { GivenNodes } from './utils.js';
 import type { PermittedContentPattern } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
@@ -35,10 +36,10 @@ import { Collection, mergeHints, modelLog } from './utils.js';
 export function order(
 	contents: ReadonlyDeep<PermittedContentPattern[]>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	childNodes: readonly ChildNode[],
+	childNodes: GivenNodes,
 	rules: readonly TagRule[],
 	specs: Specs,
-	options: Options,
+	options: EvaluationOptions,
 	depth: number,
 	mode: Mode,
 ): Result {
@@ -62,7 +63,7 @@ export function order(
 	const unmatchedResults: Result[] = [];
 
 	while (patterns.length > 0 && patterns[0]) {
-		result = complexBranch(patterns[0], collection.unmatched, rules, specs, options, depth, mode);
+		result = complexBranch(patterns[0], collection.rest, rules, specs, options, depth, mode);
 		collection.addMatched(result.matched);
 
 		if (result.type !== 'UNEXPECTED_EXTRA_NODE' && result.type !== 'MATCHED' && result.type !== 'MATCHED_ZERO') {
@@ -95,19 +96,17 @@ export function order(
 				);
 			}
 
-			return {
+			return collection.toResult({
 				type: barelyMatchedResult.type,
-				matched: collection.matched,
-				unmatched: collection.unmatched,
 				zeroMatch: barelyMatchedResult.zeroMatch,
 				query: barelyMatchedResult.query,
 				hint: mergeHints(barelyMatchedResult.hint, {
 					missing: {
-						barelyMatchedElements: collection.matched.length,
+						barelyMatchedElements: collection.matchedCount,
 						need: barelyMatchedResult.query,
 					},
 				}),
-			};
+			});
 		}
 
 		if (afterBacktrack) {
@@ -124,32 +123,28 @@ export function order(
 		patterns.shift();
 	}
 
-	if (collection.unmatched.length > 0) {
+	if (collection.hasUnmatched) {
 		if (orderEnabled) {
 			orderLog('Result (UNEXPECTED_EXTRA_NODE): %s', collection.toString(true));
 		}
-		return {
+		return collection.toResult({
 			type: 'UNEXPECTED_EXTRA_NODE',
-			matched: collection.matched,
-			unmatched: collection.unmatched,
 			zeroMatch: false,
 			query: result?.query ?? 'N/A',
 			hint: result?.hint ?? {},
-		};
+		});
 	}
 
-	const resultType = collection.matched.length > 0 ? 'MATCHED' : 'MATCHED_ZERO';
+	const resultType = collection.matchedCount > 0 ? 'MATCHED' : 'MATCHED_ZERO';
 
 	if (orderEnabled) {
 		orderLog('Result (%s): %s', resultType, collection.toString(true));
 	}
 
-	return {
+	return collection.toResult({
 		type: resultType,
-		matched: collection.matched,
-		unmatched: collection.unmatched,
 		zeroMatch: false,
 		query: result?.query ?? 'N/A',
 		hint: result?.hint ?? {},
-	};
+	});
 }

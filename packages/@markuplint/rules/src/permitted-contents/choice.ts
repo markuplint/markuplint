@@ -1,4 +1,5 @@
-import type { ChildNode, MatchedReason, Mode, Options, Result, Specs, TagRule } from './types.js';
+import type { EvaluationOptions, MatchedReason, Mode, Result, Specs, TagRule } from './types.js';
+import type { GivenNodes } from './utils.js';
 import type { PermittedContentChoice } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
@@ -35,10 +36,10 @@ const indexes = new WeakMap<Result<MatchedReason>, number>();
 export function choice(
 	pattern: ReadonlyDeep<PermittedContentChoice>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	childNodes: readonly ChildNode[],
+	childNodes: GivenNodes,
 	rules: readonly TagRule[],
 	specs: Specs,
-	options: Options,
+	options: EvaluationOptions,
 	depth: number,
 	mode: Mode,
 ): Result {
@@ -53,7 +54,7 @@ export function choice(
 			choiceLog('Patterns[%s]: %s', i, modelLog(some, ''));
 		}
 
-		const result = order(some, collection.unmatched, rules, specs, options, depth + 1, mode);
+		const result = order(some, collection.rest, rules, specs, options, depth + 1, mode);
 
 		if (
 			result.type === 'MATCHED' ||
@@ -64,14 +65,7 @@ export function choice(
 				choiceLog('Results[%s]: %s', i, choiceLogString(pattern.choice, i));
 			}
 
-			return {
-				type: result.type,
-				matched: result.matched,
-				unmatched: result.unmatched,
-				zeroMatch: result.zeroMatch,
-				query: result.query,
-				hint: result.hint,
-			};
+			return result;
 		}
 
 		unmatchedResults.push(result);
@@ -115,14 +109,12 @@ export function choice(
 		}
 	}
 
-	return {
+	return collection.toResult({
 		type: barelyMatchedResult.type,
-		matched: collection.matched,
-		unmatched: collection.unmatched,
 		zeroMatch: barelyMatchedResult.zeroMatch,
 		query: barelyMatchedResult.query,
 		hint: barelyMatchedResult.hint,
-	};
+	});
 }
 
 /**

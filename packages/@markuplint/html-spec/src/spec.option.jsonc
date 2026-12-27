@@ -37,15 +37,10 @@
 			{
 				// @see https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element
 				// > If the element has no label attribute and is a descendant of a datalist element: Text.
-				"condition": "datalist > :scope",
-				"contents": [
-					{
-						"optional": "#text"
-					}
-				]
-			},
-			{
-				"condition": "datalist > [label]",
+				// `datalist :scope` alone is the condition. The form with the child combinator is for an `option` right in a
+				// component, which may render a `datalist`: the selector engine answers "unknown" for a child combinator only.
+				// That is right for the others: `<Form><select><option></option></select></Form>` is reported as empty.
+				"condition": ":is(datalist > :scope, datalist :scope)",
 				"contents": [
 					{
 						"optional": "#text"

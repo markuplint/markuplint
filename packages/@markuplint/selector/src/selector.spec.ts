@@ -1235,3 +1235,15 @@ describe('a sibling of a child of the document that is the scope', () => {
 		expect(createSelector(selector).match(fragment.querySelector('p'), fragment) !== false).toBe(expected);
 	});
 });
+
+test('whether another part fails beside the `:not()`', () => {
+	const el = createTestElement('<div><a></a></div>');
+	const search = (selector: string) =>
+		createSelector(selector)
+			.search(el)
+			.map(({ failsBesideNot, not }) => [not?.length ?? 0, failsBesideNot]);
+	expect(search('div:not(:has(a))')).toStrictEqual([[1, undefined]]);
+	expect(search(':is(p):not(:has(a))')).toStrictEqual([[1, true]]);
+	expect(search(':not(:has(a)):is(p)')).toStrictEqual([[1, true]]);
+	expect(search(':is(p):not(:has(b))')).toStrictEqual([[0, undefined]]);
+});

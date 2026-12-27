@@ -6499,17 +6499,17 @@ describe('an element whose content model is not known, in a transparent element'
 			{
 				severity: 'error',
 				line: 1,
-				col: 60,
-				message:
-					'The "a" element is a transparent model but also disallows the "input" element in this context',
-				raw: '<input/>',
+				col: 22,
+				message: 'The "button" element is not allowed in the "select" element in this context',
+				raw: '<button>',
 			},
 			{
 				severity: 'error',
 				line: 1,
-				col: 22,
-				message: 'The "button" element is not allowed in the "select" element in this context',
-				raw: '<button>',
+				col: 60,
+				message:
+					'The "a" element is a transparent model but also disallows the "input" element in this context',
+				raw: '<input/>',
 			},
 		]);
 	});
@@ -6903,4 +6903,505 @@ describe('content that code or a slot may render', () => {
 			expect(await lint(language, code)).toStrictEqual(expected);
 		},
 	);
+});
+
+describe('what a transparent element disallows is decided by that element alone', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
+	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' }, specs: { '.*': '@markuplint/svelte-spec' } };
+
+	const disallowed = (
+		owner: string,
+		name: string,
+		raw: string,
+		col: number,
+		severity: 'error' | 'warning' = 'error',
+	) => ({
+		severity,
+		line: 1,
+		col,
+		message: `The "${owner}" element is a transparent model but also disallows the "${name}" element in this context`,
+		raw,
+	});
+	const notAllowed = (owner: string, name: string, raw: string, col: number) => ({
+		severity: 'error' as const,
+		line: 1,
+		col,
+		message: `The "${name}" element is not allowed in the "${owner}" element in this context`,
+		raw,
+	});
+
+	test.each([
+		['<canvas content={x}><div><input/></div></canvas>'],
+		['<canvas {...props}><div><input/></div></canvas>'],
+		['<canvas {...props}><div><ins><p><input/></p></ins></div></canvas>'],
+		['<div>{a}<canvas {...props}><input/></canvas></div>'],
+	])(
+		'[permitted-contents-427] nothing is reported at any depth while the element may have a content model that allows it: %s',
+		async code => {
+			expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
+		},
+	);
+
+	test('[permitted-contents-428] it is reported once at any depth when the content model is known', async () => {
+		const { violations } = await mlRuleTest(rule, '<canvas><div><p><input/></p></div></canvas>', jsx);
+		expect(violations).toStrictEqual([disallowed('canvas', 'input', '<input/>', 17)]);
+	});
+
+	test.each([
+		['div', true, 'error'],
+		['div', { severity: 'warning' as const }, 'error'],
+		['div', false, 'error'],
+		['video', { severity: 'warning' as const }, 'warning'],
+	] as const)(
+		'[permitted-contents-429] it is reported once, with the setting of the element: that of "%s" is %o',
+		async (selector, setting, severity) => {
+			const code = '<ins><div>x</div><video><video></video></video></ins>';
+			const { violations } = await mlRuleTest(rule, code, {
+				nodeRule: [{ selector, rule: setting }],
+			});
+			expect(violations).toStrictEqual([disallowed('video', 'video', '<video>', 25, severity)]);
+		},
+	);
+
+	test.each([
+		['<video><audio></audio></video>'],
+		['<video><p>a</p><audio></audio></video>'],
+		['<video><p>a</p><ins><audio></audio></ins></video>'],
+	])('[permitted-contents-430] nothing is reported when the rule is off for the element: %s', async code => {
+		const { violations } = await mlRuleTest(rule, code, { nodeRule: [{ selector: 'video', rule: false }] });
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		['a component', svelte, '<a href="/"><X><a href="/">b</a></X></a>', 'a', '<a href="/">', 16],
+		['a component', svelte, '<a href="/"><X><button>b</button></X></a>', 'button', '<button>', 16],
+		[
+			'an element whose name is not known',
+			svelte,
+			'<a href="/"><svelte:element this={t}><button>b</button></svelte:element></a>',
+			'button',
+			'<button>',
+			38,
+		],
+		[
+			'an element whose name is not known',
+			vue,
+			'<template><a href="/"><component :is="x"><button>b</button></component></a></template>',
+			'button',
+			'<button>',
+			42,
+		],
+		[
+			'a slot of a component',
+			vue,
+			'<template><a href="/"><X><template #x><button>b</button></template></X></a></template>',
+			'button',
+			'<button>',
+			39,
+		],
+	])(
+		'[permitted-contents-431] it is reported when it is given to %s that is the only child',
+		async (_, config, code, name, raw, col) => {
+			expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([disallowed('a', name, raw, col)]);
+		},
+	);
+
+	test('[permitted-contents-432] what each content model that the element may have disallows is reported', async () => {
+		expect((await mlRuleTest(rule, '<audio {...p}><audio/></audio>', jsx)).violations).toStrictEqual([
+			disallowed('audio', 'audio', '<audio/>', 15),
+		]);
+		expect((await mlRuleTest(rule, '<audio {...p}><source/><audio/></audio>', jsx)).violations).toStrictEqual([
+			disallowed('audio', 'audio', '<audio/>', 24),
+		]);
+		const value = [
+			{
+				tag: 'x-b',
+				contents: [{ zeroOrMore: ['ins', 'b'] }],
+				conditional: [{ condition: '[k]', contents: [{ zeroOrMore: ['ins', 'i'] }] }],
+			},
+		];
+		const { violations } = await mlRuleTest(rule, '<x-b {...p}><ins><p>x</p></ins></x-b>', {
+			...jsx,
+			rule: { value },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 18,
+				message:
+					'The "p" element is not allowed in the "x-b" element through the transparent model in this context',
+				raw: '<p>',
+			},
+		]);
+	});
+
+	test('[permitted-contents-433] a child that another entry of the content model takes is not disallowed', async () => {
+		const config = {
+			...svelte,
+			rule: { value: [{ tag: 'x-b', contents: [{ zeroOrMore: 'b' }, { transparent: ':not(b)' }] }] },
+		};
+		expect((await mlRuleTest(rule, '<x-b><b>x</b></x-b>', config)).violations).toStrictEqual([]);
+		expect(
+			(await mlRuleTest(rule, '<x-b>{#if a}<b>x</b>{:else}<b>y</b>{/if}</x-b>', config)).violations,
+		).toStrictEqual([]);
+		expect((await mlRuleTest(rule, '<x-b><i>x</i><b>y</b></x-b>', config)).violations).toStrictEqual([
+			disallowed('x-b', 'b', '<b>', 14),
+		]);
+	});
+
+	test('[permitted-contents-434] what is wrong in every branch of a sibling is reported beside it', async () => {
+		const missing = await mlRuleTest(
+			rule,
+			'<a href="/"><button>b</button><dl>{#if a}<dt>x</dt>{:else}<dt>y</dt>{/if}</dl></a>',
+			svelte,
+		);
+		expect(missing.violations).toStrictEqual([
+			disallowed('a', 'button', '<button>', 13),
+			{
+				severity: 'error',
+				line: 1,
+				col: 31,
+				message: 'Require one or more elements. (Need "dd")',
+				raw: '<dl>',
+			},
+		]);
+		const extra = await mlRuleTest(
+			rule,
+			'<a href="/"><button>b</button><ul>{#if a}<p>x</p>{:else}<p>y</p>{/if}</ul></a>',
+			svelte,
+		);
+		expect(extra.violations).toStrictEqual([
+			disallowed('a', 'button', '<button>', 13),
+			notAllowed('ul', 'p', '<p>', 42),
+			notAllowed('ul', 'p', '<p>', 57),
+		]);
+	});
+
+	test('[permitted-contents-435] it is reported in a `template` and in a component that renders its children in the element', async () => {
+		const template = await mlRuleTest(rule, '<video><video><template><b>a</b></template></video></video>');
+		expect(template.violations).toStrictEqual([disallowed('video', 'video', '<video>', 8)]);
+		const pretenders = [
+			{
+				selector: 'X',
+				as: { element: 'div', contents: [{ element: 'video', contents: [{ slot: true as const }] }] },
+			},
+		];
+		const component = await mlRuleTest(rule, '<div><X><audio></audio></X></div>', { ...svelte, pretenders });
+		expect(component.violations).toStrictEqual([disallowed('video', 'audio', '<audio>', 9)]);
+		const nested = await mlRuleTest(rule, '<div><X><ins><audio></audio></ins></X></div>', {
+			...svelte,
+			pretenders,
+		});
+		expect(nested.violations).toStrictEqual([disallowed('video', 'audio', '<audio>', 14)]);
+	});
+
+	test('[permitted-contents-436] the tag rule of a component decides for the component as it is written', async () => {
+		const pretenders = [{ selector: 'x-a', as: 'div' }];
+		const lint = async (...value: { tag: string; contents: { transparent: string }[] }[]) =>
+			(await mlRuleTest(rule, '<x-a><audio></audio></x-a>', { pretenders, rule: { value } })).violations;
+		expect(await lint()).toStrictEqual([]);
+		expect(await lint({ tag: 'x-a', contents: [{ transparent: ':not(audio)' }] })).toStrictEqual([
+			disallowed('x-a', 'audio', '<audio>', 6),
+		]);
+		expect(await lint({ tag: 'x-a', contents: [{ transparent: ':not(video)' }] })).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-437] it is reported once, however many branches are evaluated', async () => {
+		const config = { ...svelte, rule: { options: { evaluateConditionalChildNodes: true } } };
+		const one = '<video>{#if a}a{:else}<video></video>{/if}<b>c</b></video>';
+		expect((await mlRuleTest(rule, one, config)).violations).toStrictEqual([
+			disallowed('video', 'video', '<video>', 23),
+		]);
+		const nest = `<video><video>${'<div><ins>{#if a}'.repeat(6)}<b>c</b>${'{:else}d{/if}</ins></div>'.repeat(6)}</video></video>`;
+		expect((await mlRuleTest(rule, nest, config)).violations).toStrictEqual([
+			disallowed('video', 'video', '<video>', 8),
+		]);
+	});
+
+	test('[permitted-contents-438] elements that are nested 400 deep are read to the end', async () => {
+		const { violations } = await mlRuleTest(rule, `${'<ins>'.repeat(400)}<li>a</li>${'</ins>'.repeat(400)}`);
+		expect(violations).toStrictEqual([]);
+		const inDiv = await mlRuleTest(rule, `<div>${'<ins>'.repeat(400)}<li>a</li>${'</ins>'.repeat(400)}</div>`);
+		expect(inDiv.violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 2006,
+				message:
+					'The "li" element is not allowed in the "div" element through the transparent model in this context',
+				raw: '<li>',
+			},
+		]);
+	});
+
+	test('[permitted-contents-439] of what is given to a component, the first that the element around it disallows is named', async () => {
+		const pretenders = [
+			{
+				selector: 'Y',
+				as: {
+					element: 'div',
+					contents: [{ element: 'video', contents: [{ element: 'b', contents: [{ slot: true as const }] }] }],
+				},
+			},
+		];
+		const { violations } = await mlRuleTest(rule, '<Y><Y><b>x</b><audio/></Y></Y>', { ...jsx, pretenders });
+		expect(violations).toStrictEqual([
+			notAllowed('b', 'div', '<Y>', 4),
+			disallowed('video', 'video', '<Y>', 4),
+			disallowed('video', 'audio', '<audio/>', 15),
+		]);
+	});
+});
+
+describe('what a component that is not known is given is not an attribute of the output', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
+	const pretenders = [
+		{
+			selector: 'Button',
+			as: { element: 'button', contents: [{ element: 'span', contents: [{ slot: true as const }] }] },
+		},
+	];
+
+	test.each([
+		'<a href="/"><Icon tabIndex={-1} /></a>',
+		'<a href="/"><b /><Icon tabIndex={-1} /></a>',
+		'<a href="/"><div><Icon tabIndex={-1} /></div></a>',
+		'<div><a href="/"><Icon tabIndex={-1} /></a></div>',
+		'<button><span><Icon tabIndex={-1} /></span></button>',
+		'<Button><Icon tabIndex={-1} /></Button>',
+		'<a href="/">{a ? <Icon tabIndex={-1} /> : <b><Icon tabIndex={0} /></b>}</a>',
+	])('[permitted-contents-441] nothing is reported of the component itself: %s', async code => {
+		expect((await mlRuleTest(rule, code, { ...jsx, pretenders })).violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-442] what is written in the component or beside it is reported', async () => {
+		const lint = async (code: string) => (await mlRuleTest(rule, code, { ...jsx, pretenders })).violations;
+		expect(await lint('<a href="/"><Icon tabIndex={-1}><button>b</button></Icon></a>')).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 33,
+				message:
+					'The "a" element is a transparent model but also disallows the "button" element in this context',
+				raw: '<button>',
+			},
+		]);
+		expect(await lint('<button><span><Icon tabIndex={-1} /></span><div>b</div></button>')).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 44,
+				message: 'The "div" element is not allowed in the "button" element in this context',
+				raw: '<div>',
+			},
+		]);
+		expect(await lint('<Button><Icon tabIndex={-1} /><b tabIndex={0}>b</b></Button>')).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 31,
+				message: 'The "b" element is not allowed in the "button" element in this context',
+				raw: '<b tabIndex={0}>',
+			},
+		]);
+	});
+
+	test.each([
+		['<button><div><Icon tabIndex={-1} /></div></button>', 'div', '"button" element'],
+		['<option><p><Icon tabIndex={-1} /></p></option>', 'p', '"option" element'],
+		['<p><ins><div><Icon tabIndex={-1} /></div></ins></p>', 'div', '"p" element through the transparent model'],
+	])(
+		'[permitted-contents-447] an element that has no place is reported with it in it: %s',
+		async (code, child, place) => {
+			const { violations } = await mlRuleTest(rule, code, jsx);
+			expect(violations).toStrictEqual([
+				{
+					severity: 'error',
+					line: 1,
+					col: 9,
+					message: `The "${child}" element is not allowed in the ${place} in this context`,
+					raw: `<${child}>`,
+				},
+			]);
+		},
+	);
+
+	test('[permitted-contents-443] it is reported when a tag rule for the parent names it', async () => {
+		const value = [{ tag: 'x-a', contents: [{ transparent: ':not(Icon)' }] }];
+		const { violations } = await mlRuleTest(rule, '<x-a><Icon /></x-a>', { ...jsx, rule: { value } });
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 6,
+				message:
+					'The "x-a" element is a transparent model but also disallows the "Icon" element in this context',
+				raw: '<Icon />',
+			},
+		]);
+	});
+});
+
+test('[permitted-contents-440] an option without a label takes text alone wherever it is in a datalist', async () => {
+	// The HTML parser drops a `b` in a `select`
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
+	const { violations } = await mlRuleTest(
+		rule,
+		'<datalist><select><option><b>x</b></option></select></datalist>',
+		jsx,
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 27,
+			message: 'The "b" element is not allowed in the "option" element in this context',
+			raw: '<b>',
+		},
+	]);
+	const outside = await mlRuleTest(rule, '<select><option><b>x</b></option></select>', jsx);
+	expect(outside.violations).toStrictEqual([]);
+});
+
+describe('a transparent element is read in each way that the branches are rendered', () => {
+	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+	const svelte = {
+		parser: { '.*': '@markuplint/svelte-parser' },
+		specs: { '.*': '@markuplint/svelte-spec' },
+		rule: { options: { evaluateConditionalChildNodes: true } },
+	};
+
+	test.each([
+		['html', {}, '<ruby><b>1</b><ins>x<rt>y</rt></ins></ruby>'],
+		['vue', vue, '<template><ruby><b v-if="a">1</b><i v-else>2</i><ins>x<rt>y</rt></ins></ruby></template>'],
+		['vue', vue, '<template><ruby><ins><b v-if="a">1</b><i v-else>2</i><rt>y</rt></ins></ruby></template>'],
+		['svelte', svelte, '<ruby>{#if a}<b>1</b>{:else}<i>2</i>{/if}<ins>x<rt>y</rt></ins></ruby>'],
+	])(
+		'[permitted-contents-444] a required child in it is not missing in the ways after the first (%s: %s)',
+		async (_, config, code) => {
+			expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		'<ruby><ins>{#if a}x<rt>y</rt>{:else}<b>2</b>{/if}</ins></ruby>',
+		'<ruby><ins><del>{#if a}x<rt>y</rt>{:else}<b>2</b>{/if}</del></ins></ruby>',
+	])('[permitted-contents-445] a required child that is in one branch of it alone is missing: %s', async code => {
+		const { violations } = await mlRuleTest(rule, code, svelte);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'Require one or more elements. (Need "rt")',
+				raw: '<ruby>',
+			},
+		]);
+	});
+});
+
+describe('what has no name or is not rendered is not asked of a transparent entry', () => {
+	const vue = {
+		parser: { '.*': '@markuplint/vue-parser' },
+		specs: { '.*': '@markuplint/vue-spec' },
+		pretenders: [{ selector: 'F', as: { element: '#fragment', contents: [{ slot: true as const }] } }],
+	};
+
+	test.each([
+		['white space', {}, [{ optional: 'b' }, { transparent: ':not(b)' }], '<x-a>\n<b>1</b></x-a>'],
+		['a comment', {}, [{ optional: 'b' }, { transparent: ':not(b)' }], '<x-a><!-- c --><b>1</b></x-a>'],
+		[
+			'a slot that a pretender does not tell',
+			vue,
+			[{ transparent: 'b' }],
+			'<template><x-a><F><template #x><b>b</b></template></F></x-a></template>',
+		],
+		[
+			'a slot that a pretender does not tell, in a transparent element',
+			vue,
+			[{ zeroOrMore: ['ins', 'b'] }],
+			'<template><x-a><ins><F><template #x><b>b</b></template></F></ins></x-a></template>',
+		],
+	])('[permitted-contents-446] nothing is reported of %s', async (_, config, contents, code) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			...config,
+			rule: { value: [{ tag: 'x-a', contents }] },
+		});
+		expect(violations).toStrictEqual([]);
+	});
+});
+
+describe('a child that is wrong in one branch beside one that is wrong in all', () => {
+	const svelte = {
+		parser: { '.*': '@markuplint/svelte-parser' },
+		rule: { options: { evaluateConditionalChildNodes: true } },
+	};
+	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+	const through = ' through the transparent model';
+
+	test.each<[string, object, string, [col: number, raw: string, name: string, place: string][]]>([
+		[
+			'svelte',
+			svelte,
+			'<div><ins><li>x</li></ins>{#if a}x{:else}<summary>y</summary>{/if}</div>',
+			[
+				[11, '<li>', 'li', `"div" element${through}`],
+				[42, '<summary>', 'summary', '"div" element'],
+			],
+		],
+		[
+			'svelte',
+			svelte,
+			'<div><li>x</li>{#if a}x{:else}<summary>y</summary>{/if}</div>',
+			[
+				[6, '<li>', 'li', '"div" element'],
+				[31, '<summary>', 'summary', '"div" element'],
+			],
+		],
+		[
+			'svelte',
+			svelte,
+			'<div><li>x</li><ins>{#if a}x{:else}<summary>y</summary>{/if}</ins></div>',
+			[
+				[6, '<li>', 'li', '"div" element'],
+				[36, '<summary>', 'summary', `"div" element${through}`],
+			],
+		],
+		[
+			'vue',
+			vue,
+			'<template><div><ins><dt>x</dt></ins><p v-if="a">x</p><legend v-else>y</legend></div></template>',
+			[
+				[21, '<dt>', 'dt', `"div" element${through}`],
+				[54, '<legend v-else>', 'legend', '"div" element'],
+			],
+		],
+		// As without the branches: the first in each way that they are rendered
+		[
+			'svelte',
+			svelte,
+			'<ul><p>1</p><p>2</p>{#if a}<li>3</li>{:else}<li>4</li>{/if}</ul>',
+			[[5, '<p>', 'p', '"ul" element']],
+		],
+		// What a child holds that has no place itself
+		[
+			'svelte',
+			svelte,
+			'<ul><ins>{#if a}<li>1</li>{:else}<p>2</p>{/if}</ins></ul>',
+			[[5, '<ins>', 'ins', '"ul" element']],
+		],
+	])('[permitted-contents-448] is reported too (%s: %s)', async (_, config, code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, config);
+		expect(violations).toStrictEqual(
+			expected.map(([col, raw, name, place]) => ({
+				severity: 'error',
+				line: 1,
+				col,
+				message: `The "${name}" element is not allowed in the ${place} in this context`,
+				raw,
+			})),
+		);
+	});
 });

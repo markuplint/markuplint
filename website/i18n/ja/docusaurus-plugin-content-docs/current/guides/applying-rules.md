@@ -89,7 +89,7 @@ Markuplintは[設定ファイル](/docs/configuration)が見つからない場�
 
 違反には、報告される要素の設定が適用されます。ルールが別の要素をチェックして検出した違反でも同じです。例えば`no-duplicate-dt`は、`<dl>`をチェックして`<dt>`を報告します。`<dt>`に`"no-duplicate-dt": false`を指定すると、その`<dt>`は報告されません。テキストとコメントには、それを含む要素の設定が適用されます。ただし、その要素の`childNodeRules`でテキストやコメントに別の設定を指定している場合は、その設定が適用されます。
 
-例外は2つあります。[`permitted-contents`](/docs/rules/permitted-contents)は、内容をチェックされる要素に対して設定します。無効にするときは、報告された子要素ではなく、親要素（`ul`など）に指定してください。文書そのものに対する違反（`require-doctype`、`no-obsolete-doctype`、`require-h1`、`rules`に書いた`require-element`）には、`rules`の設定が適用されます。
+例外は2つあります。[`permitted-contents`](/docs/rules/permitted-contents)は、内容をチェックされる要素に対して設定します。無効にするときは、報告された子要素ではなく、親要素（`ul`など）に指定してください。`<a>`や`<video>`がどの深さでも許可しない要素が報告された場合は、その`<a>`や`<video>`に指定します。文書そのものに対する違反（`require-doctype`、`no-obsolete-doctype`、`require-h1`、`rules`に書いた`require-element`）には、`rules`の設定が適用されます。
 
 `nodeRules`と`childNodeRules`では、ベースルール名（例: `"no-unknown-role"`）や名前空間のワイルドカード（例: `"a11y/*": false`）も使えます。これらは、プリセットが定義する名前付きルールにも適用されます。詳細は[nodeRulesリファレンス](/docs/configuration/properties#noderules)を参照してください。
 

@@ -618,21 +618,24 @@ export function decodeHref(href: string) {
  * @returns The array of patterns generated from the branches.
  */
 export function branchesToPatterns<T>(branches: ReadonlyArray<Nullable<T> | ReadonlyArray<Nullable<T>>>): T[][] {
-	// eslint-disable-next-line unicorn/no-array-reduce
-	return branches.reduce<T[][]>(
-		(accumulator, current) => {
-			if (Array.isArray(current)) {
-				if (current.length === 0) {
-					return accumulator;
+	let patterns: T[][] = [[]];
+	for (const branch of branches) {
+		const items = (Array.isArray(branch) ? branch : [branch]) as readonly Nullable<T>[];
+		if (items.length === 1) {
+			// Added in place: a copy of the patterns for each branch would take the square of the number of the branches
+			const [item] = items;
+			if (item != null) {
+				for (const pattern of patterns) {
+					pattern.push(item);
 				}
-				return current.flatMap(item =>
-					accumulator.map(pattern => [...pattern, item].filter(nonNullableFilter)),
-				);
 			}
-			return accumulator.map(pattern => [...pattern, current].filter(nonNullableFilter));
-		},
-		[[]],
-	);
+		} else if (items.length > 1) {
+			patterns = items.flatMap(item =>
+				patterns.map(pattern => (item == null ? [...pattern] : [...pattern, item])),
+			);
+		}
+	}
+	return patterns;
 }
 
 /**
