@@ -1,0 +1,64 @@
+name: Renovate dequeued
+
+# Stops Renovate from putting a pull request into the merge queue again and again: Renovate queues only
+# a pull request whose checks are all green, so the job fails when the same head has failed there
+# twice, and takes half an hour after the first failure. Why Renovate would go on otherwise, and why
+# the first failure only waits, is in `scripts/ci-gate/queue-failures.ts`. The check is not a required
+# one, so a person can still queue the pull request.
+#
+# Only the verdict makes the job fail. An error of a step before it, such as an outage of the API, is no
+# failure of the pull request in the queue, so those steps continue on an error, and without a verdict
+# the job passes: the next removal from the queue counts again from the last push.
+#
+# The check is all that is needed, so the token cannot write. Only `dev` is listed, as `v6` and `v4`
+# have no merge queue.
+on:
+    pull_request:
+        types: [dequeued]
+        branches:
+            - dev
+
+permissions:
+    contents: read
+    pull-requests: read
+
+jobs:
+    queue-failures:
+        # A merge takes the pull request out of the queue as well
+        if: ${{ github.event.pull_request.user.login == 'renovate[bot]' && github.event.reason != 'MERGE' }}
+        runs-on: ubuntu-latest
+        # More than the wait below: a job that is cut off is not green either, and nothing runs it again
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              continue-on-error: true
+              with:
+                  # The script of the base, whatever the pull request changes
+                  ref: ${{ github.base_ref }}
+
+            - name: Use Node.js 26
+              continue-on-error: true
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 26
+
+            - name: Count the failures of this head in the merge queue
+              id: count
+              continue-on-error: true
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
+              run: node --experimental-strip-types scripts/ci-gate/dequeued.ts "$PR_NUMBER" >> "$GITHUB_OUTPUT"
+
+            - name: Hold Renovate back after the first failure
+              if: ${{ steps.count.outputs.verdict == 'wait' }}
+              run: sleep 1800
+
+            - name: Stop Renovate after the second failure
+              if: ${{ steps.count.outputs.verdict == 'stop' }}
+              env:
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
+                  RUNS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/test.yml?query=event%3Amerge_group
+              run: |
+                  echo "::error::This head has failed twice in the merge queue, so Renovate does not queue it again. Its failed runs are those of the branches gh-readonly-queue/dev/pr-$PR_NUMBER-* in $RUNS_URL. If the cause was outside the update, or is fixed on dev by now, queue the pull request by hand (this check is not a required one), or tick the rebase box in its description, which drops the commits that others have pushed to it. If the update itself breaks something, fix that on dev first, or close the pull request."
+                  exit 1
