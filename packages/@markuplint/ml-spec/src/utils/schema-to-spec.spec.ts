@@ -337,6 +337,15 @@ describe('schemaToSpec', () => {
 			expect(merged.specs[0].categories).toStrictEqual(['#phrasing', '#flow']);
 		});
 
+		test('a category that the base spec and an extension both have is there once', () => {
+			const withCategories = { ...base, specs: [{ ...base.specs[0], categories: ['#flow', '#phrasing'] }] };
+			const merged = schemaToSpec([
+				withCategories,
+				{ specs: [{ name: 'a', categories: ['#flow', '#palpable'] }] },
+			]);
+			expect(merged.specs[0].categories).toStrictEqual(['#flow', '#phrasing', '#palpable']);
+		});
+
 		test('the categories of the base spec stay when an extension has none', () => {
 			const withCategories = { ...base, specs: [{ ...base.specs[0], categories: ['#phrasing'] }] };
 			const merged = schemaToSpec([withCategories, { specs: [{ name: 'a', attributes: {} }] }]);
