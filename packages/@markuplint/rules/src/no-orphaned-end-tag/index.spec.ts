@@ -703,3 +703,14 @@ test.each([
 		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([orphan(1, col, raw)]);
 	},
 );
+
+test('[no-orphaned-end-tag-045] a `</` that the source ends in is no end tag in a CDATA section', async () => {
+	const php = { parser: { '.*': '@markuplint/php-parser' } };
+	for (const element of ['text', 'title']) {
+		const start = `<svg><${element}>`;
+		expect((await mlRuleTest(rule, `${start}<![CDATA[a</`)).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, `${start}<![CDATA[a<?= $x ?>b</`, php)).violations).toStrictEqual([]);
+		const { violations } = await mlRuleTest(rule, `${start}<![CDATA[a]]></`);
+		expect(violations.map(({ col, raw }) => ({ col, raw }))).toStrictEqual([{ col: start.length + 14, raw: '</' }]);
+	}
+});

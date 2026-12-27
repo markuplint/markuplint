@@ -63,6 +63,14 @@ describe('MLText#data', () => {
 		expect(textIn(code, 'svg').data).toBe(data);
 	});
 
+	test.each([
+		['<svg><title>a&amp;<![CDATA[&amp;]]></title></svg>', 'title'],
+		['<svg><foreignObject>a&amp;<![CDATA[&amp;]]></foreignObject></svg>', 'foreignObject'],
+		['<math><mi>a&amp;<![CDATA[&amp;]]></mi></math>', 'mi'],
+	])('of foreign content that has HTML in it is that of a CDATA section too: %s', (code, selector) => {
+		expect(textIn(code, selector).data).toBe('a&&amp;');
+	});
+
 	test('the content of the `script` and `style` of SVG is not raw text', () => {
 		expect(textIn('<svg><style>a</style></svg>', 'style').isRawTextElementContent()).toBe(false);
 		expect(textIn('<svg><script>a</script></svg>', 'script').isRawTextElementContent()).toBe(false);

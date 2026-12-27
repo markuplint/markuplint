@@ -18,7 +18,7 @@ import { isVoidElement } from '@markuplint/ml-spec';
 
 import { append } from './helpers.js';
 import { mayBeApart } from './render-patterns.js';
-import { getTextKind, HTML_NAMESPACE } from './text-content-elements.js';
+import { getRawWithoutCDATA, getTextKind, HTML_NAMESPACE } from './text-content-elements.js';
 
 type AnyNode<T extends RuleConfigValue, O extends PlainData> = Document<T, O>['nodeList'][number];
 
@@ -470,8 +470,8 @@ export function isTextOfUnclosedEndTag<T extends RuleConfigValue, O extends Plai
 ): boolean {
 	return (
 		!node.isBogus &&
-		node.raw.endsWith(END_TAG_OPEN) &&
 		node.endOffset === node.ownerMLDocument.raw.length &&
-		getTextKind(node) === 'normal'
+		getTextKind(node) === 'normal' &&
+		getRawWithoutCDATA(node).endsWith(END_TAG_OPEN)
 	);
 }
