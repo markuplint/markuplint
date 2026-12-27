@@ -17,6 +17,15 @@ export type Document = _Document<TagRule[], Options>;
  */
 export type ChildNode = _ChildNode<TagRule[], Options>;
 
+/** The entries of a content model definition that is not `true` or `false` */
+export type Contents = Exclude<ReadonlyDeep<ContentModel['contents']>, boolean>;
+
+/**
+ * What of the children of an element the markup does not tell: nothing, texts alone (`{name}` of Svelte, `{{ name }}`), or
+ * anything.
+ */
+export type Unknown = 'none' | 'text' | 'any';
+
 /**
  * A subset of the full ML spec containing only the fields needed
  * for content model validation: citation references, global definitions,

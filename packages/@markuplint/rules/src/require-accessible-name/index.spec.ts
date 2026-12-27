@@ -3239,3 +3239,88 @@ describe('a content that is not known may name an element only where it is rende
 		]);
 	});
 });
+
+describe('what is not rendered in an element is not the name of the one around it', () => {
+	const reported = (raw: string, col = 1) => [
+		{ severity: 'error', line: 1, col, message: 'Require accessible name', raw },
+	];
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+
+	test.each([
+		'<video src="a.mp4">Your browser does not support it.</video>',
+		'<audio src="a.mp3">Your browser does not support it.</audio>',
+		'<iframe src="a.html">Your browser does not support it.</iframe>',
+		'<meter value="1">1</meter>',
+		'<progress value="1">1</progress>',
+		'<object data="a.svg">a</object>',
+		'<video src="a.mp4"><img src="a.png" alt="a"></video>',
+		'<span><video src="a.mp4"><b>a</b></video></span>',
+	])('[require-accessible-name-221] %s', async content => {
+		expect((await mlRuleTest(rule, `<button>${content}</button>`)).violations).toStrictEqual(reported('<button>'));
+	});
+
+	test.each([
+		'<canvas>a</canvas>',
+		'<object>a</object>',
+		'<object data="">a</object>',
+		'<video src="a.mp4" title="a">b</video>',
+		'<video src="a.mp4" aria-label="a">b</video>',
+		'<video src="a.mp4">b</video> a',
+		'<model>a</model>',
+	])('[require-accessible-name-222] but %s has a name', async content => {
+		expect((await mlRuleTest(rule, `<button>${content}</button>`)).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		'<video src="a.mp4">{text}</video>',
+		'<video src="a.mp4"><Icon /></video>',
+		'<video src="a.mp4"><a href={url}>a</a></video>',
+		'<video src="a.mp4"><p dangerouslySetInnerHTML={html} /></video>',
+		'<iframe src="a.html"><b>a</b></iframe>',
+		'<video src="a.mp4" dangerouslySetInnerHTML={html} />',
+		'{a && <video src="a.mp4">{text}</video>}',
+	])('[require-accessible-name-223] whatever code renders there: %s', async content => {
+		const config = { ...jsx, specs: { '.*': '@markuplint/react-spec' } };
+		expect((await mlRuleTest(rule, `<button>${content}</button>`, config)).violations).toStrictEqual(
+			reported('<button>'),
+		);
+	});
+
+	test.each([
+		'<object data={url}>{text}</object>',
+		'<object data={url}>a</object>',
+		'<object {...props}>a</object>',
+		'<video {...props}>a</video>',
+		'<video src="a.mp4">a</video>{text}',
+	])('[require-accessible-name-224] unless code may give a name: %s', async content => {
+		expect((await mlRuleTest(rule, `<button>${content}</button>`, jsx)).violations).toStrictEqual([]);
+	});
+
+	test('[require-accessible-name-225] in Vue and Svelte', async () => {
+		const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+		for (const content of [
+			'<video src="a.mp4">{{ text }}</video>',
+			'<video src="a.mp4"><p v-html="html"></p></video>',
+			'<video src="a.mp4"><slot></slot></video>',
+			'<video src="a.mp4" v-html="html"></video>',
+			'<video src="a.mp4" v-text="text"></video>',
+		]) {
+			const code = `<template><button>${content}</button></template>`;
+			expect((await mlRuleTest(rule, code, vue)).violations).toStrictEqual(reported('<button>', 11));
+		}
+		const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+		const code = '<button><video src="a.mp4">{#if a}{text}{/if}</video></button>';
+		expect((await mlRuleTest(rule, code, svelte)).violations).toStrictEqual(reported('<button>'));
+	});
+
+	test('[require-accessible-name-226] nor of what refers to a video that a pretender declares', async () => {
+		const pretenders = (element: string) => [
+			{ selector: 'Wrap', as: { element: 'div', contents: [{ element, attrs: [{ name: 'id', value: 'v' }] }] } },
+		];
+		const code = '<><button aria-labelledby="v"></button><Wrap /></>';
+		const violations = async (element: string) =>
+			(await mlRuleTest(rule, code, { ...jsx, pretenders: pretenders(element) })).violations;
+		expect(await violations('p')).toStrictEqual([]);
+		expect(await violations('video')).toStrictEqual(reported('<button aria-labelledby="v">', 3));
+	});
+});

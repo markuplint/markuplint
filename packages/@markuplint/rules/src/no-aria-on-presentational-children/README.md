@@ -22,7 +22,7 @@ That text is used when a name or a description is computed from content. It cont
 - an `aria-labelledby` that refers to an element, except while the text is itself being collected for an `aria-labelledby`
 - `role="none"` or `role="presentation"` that removes the text alternative of a descendant, such as the `alt` of an `<img>` or the `<title>` of an `<svg>`
 
-The rule does report them when the computation doesn't reach the descendant. This happens when the ancestor, or an element in between, is hidden or is named by `aria-label` or another source that takes precedence over its content.
+The rule does report them when the computation doesn't reach the descendant. This happens when the ancestor, or an element in between, is hidden or is named by `aria-label` or another source that takes precedence over its content. It also happens for what is written in an element that doesn't render it, such as a `video` or an `iframe`.
 
 The ancestors here are those in the accessibility tree. The content of a `template` element is not rendered where it is written, and the source doesn't show where it is inserted. An element outside the `template` element is therefore not treated as an ancestor of the elements in its content. Its role doesn't exclude them, and their text isn't used for its name or description. The content of a declarative shadow root (`<template shadowrootmode>`) is rendered in its host, so the host and its ancestors are ancestors of the elements in it.
 

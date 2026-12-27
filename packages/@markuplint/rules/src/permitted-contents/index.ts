@@ -8,6 +8,7 @@ import { getReportedNode } from '../rendered-children.js';
 
 import { validateAroundGiven } from './around-given.js';
 import { contentModel, hasTagRule } from './content-model.js';
+import { normalizeTagRules } from './normalize-tag-rules.js';
 import meta from './meta.js';
 import { clearTransparentMode, transparentMode } from './represent-transparent-nodes.js';
 import { getWrittenName } from './utils.js';
@@ -27,8 +28,9 @@ export default createRule<TagRule[], Options>({
 			// the user has declared a content model keyed on its original AST name, so
 			// that user-defined custom-tag rules are not silently bypassed by pretending
 			// (see issue #3739).
+			const tagRules = normalizeTagRules(el.rule.value);
 			const modes: Mode[] = ['pretended'];
-			if (el.pretenderContext?.type === 'pretender' && el.rule.value.some(r => hasTagRule(el, r))) {
+			if (el.pretenderContext?.type === 'pretender' && tagRules.some(r => hasTagRule(el, r))) {
 				modes.push('origin');
 			}
 
@@ -44,8 +46,8 @@ export default createRule<TagRule[], Options>({
 
 			for (const mode of modes) {
 				const results = [
-					...contentModel(el, el.rule.value, el.rule.options, mode),
-					...(mode === 'pretended' ? validateAroundGiven(el, el.rule.value, el.rule.options) : []),
+					...contentModel(el, tagRules, el.rule.options, mode),
+					...(mode === 'pretended' ? validateAroundGiven(el, tagRules, el.rule.options) : []),
 				];
 				for (const { type, scope, query, hint } of results) {
 					let message = '';
