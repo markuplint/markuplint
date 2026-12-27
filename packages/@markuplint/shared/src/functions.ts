@@ -318,6 +318,65 @@ export function readText(raw: string, reading: TextReading = 'html'): readonly T
 	return reading === 'astro' ? pieces.map(piece => writeTabsAsSpaces(piece)) : pieces;
 }
 
+const CDATA_OPEN = '<![CDATA[';
+const CDATA_CLOSE = ']]>';
+
+/**
+ * Reads a text of an element that is not in the HTML namespace (SVG, MathML), where a CDATA section is its characters as
+ * written, without its delimiters, up to the end of the source when it is not closed. The text around the sections is
+ * decoded. The parser makes one text of the character tokens of several sections and the text between them.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#cdata-section-state
+ * @param raw - The text as written
+ * @param startsInSection - Whether the text starts in a section that is opened before it
+ * @returns The pieces that have a character, in the order of the source
+ */
+export function readTextOfForeignElement(raw: string, startsInSection = false): readonly TextPiece[] {
+	const pieces: TextPiece[] = [];
+	for (const { isInSection, start, end } of splitAtCDATASections(raw, startsInSection)) {
+		if (isInSection) {
+			pieces.push({ text: raw.slice(start, end), start, end });
+		} else {
+			readCharacters(raw.slice(start, end), start, 'html', pieces);
+		}
+	}
+	return pieces;
+}
+
+/**
+ * @param raw - A text of an element that is not in the HTML namespace, as written
+ * @param startsInSection - Whether the text starts in a CDATA section that is opened before it
+ * @returns The ranges of it that are in a section and those that are not, without the delimiters and without empty ones
+ */
+export function splitAtCDATASections(
+	raw: string,
+	startsInSection = false,
+): readonly { readonly isInSection: boolean; readonly start: number; readonly end: number }[] {
+	const ranges: { isInSection: boolean; start: number; end: number }[] = [];
+	let isInSection = startsInSection;
+	for (let start = 0; start < raw.length; isInSection = !isInSection) {
+		const delimiter = isInSection ? CDATA_CLOSE : CDATA_OPEN;
+		const index = raw.indexOf(delimiter, start);
+		const end = index === -1 ? raw.length : index;
+		if (start < end) {
+			ranges.push({ isInSection, start, end });
+		}
+		start = end + delimiter.length;
+	}
+	return ranges;
+}
+
+/**
+ * @param raw - A text of an element that is not in the HTML namespace, as written
+ * @param startsInSection - Whether the text starts in a CDATA section that is opened before it
+ * @returns Whether a section is open at the end of it: what the last delimiter does
+ */
+export function endsInCDATASection(raw: string, startsInSection = false): boolean {
+	const open = raw.lastIndexOf(CDATA_OPEN);
+	const close = raw.lastIndexOf(CDATA_CLOSE);
+	return open === close ? startsInSection : open > close;
+}
+
 /** A tab that is written in the source is a space. What a character reference gives stays. */
 function writeTabsAsSpaces(piece: TextPiece): TextPiece {
 	const { text, start, end } = piece;

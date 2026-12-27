@@ -17,6 +17,8 @@ import {
 	parseFloatingPointNumberValue,
 	condenseWhiteSpace,
 	readText,
+	readTextOfForeignElement,
+	endsInCDATASection,
 	normalizeNewlines,
 	replaceWhiteSpaceAt,
 	keepsWhiteSpaceOfAstro,
@@ -493,6 +495,42 @@ test.each([
 ])('keepsWhiteSpaceOfAstro of <%s %s> (is:raw: %s): as parent and further out %j', (elementType, name, isRaw, kept) => {
 	const element = { elementType, name, isRaw };
 	expect([keepsWhiteSpaceOfAstro(element, true), keepsWhiteSpaceOfAstro(element, false)]).toStrictEqual(kept);
+});
+
+describe('readTextOfForeignElement', () => {
+	test('a section is as written, and the text around it is decoded', () => {
+		expect(readTextOfForeignElement('a&lt;<![CDATA[b&lt;]]>&amp;')).toStrictEqual([
+			{ text: 'a', start: 0, end: 1 },
+			{ text: '<', start: 1, end: 5 },
+			{ text: 'b&lt;', start: 14, end: 19 },
+			{ text: '&', start: 22, end: 27 },
+		]);
+	});
+
+	test.each([
+		['an empty section', '<![CDATA[]]>', false, ''],
+		['two sections', '<![CDATA[a]]><![CDATA[b]]>', false, 'ab'],
+		['a start of a section in a section', '<![CDATA[a<![CDATA[b]]>', false, 'a<![CDATA[b'],
+		['a section that is not closed', 'a<![CDATA[&lt;', false, 'a&lt;'],
+		['an end of a section that is not open', 'a]]>&lt;', false, 'a]]><'],
+		['a text that starts in a section', '&lt;]]>&lt;', true, '&lt;<'],
+		['a text that is in a section', '&lt;', true, '&lt;'],
+		['no text', '', true, ''],
+	])('%s', (_, raw, startsInSection, text) => {
+		const pieces = readTextOfForeignElement(raw, startsInSection);
+		expect(pieces.map(piece => piece.text).join('')).toBe(text);
+	});
+});
+
+test.each([
+	['a', false, false],
+	['a', true, true],
+	['<![CDATA[a', false, true],
+	['<![CDATA[a]]>', false, false],
+	['a]]>', true, false],
+	['a]]><![CDATA[b', true, true],
+])('endsInCDATASection: %s, which starts in one: %s', (raw, startsInSection, expected) => {
+	expect(endsInCDATASection(raw, startsInSection)).toBe(expected);
 });
 
 describe('replaceWhiteSpaceAt', () => {
