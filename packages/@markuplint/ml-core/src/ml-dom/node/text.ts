@@ -1,9 +1,12 @@
+import type { FlatBranch } from '../helper/flat-branches.js';
 import type { MLElement } from './element.js';
+import type { MLNode } from './node.js';
 import type { PretenderContextPretended, TextNodeType } from './types.js';
 import type { MLASTInvalid, MLASTText, MLASTTextPiece } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { preservesWhiteSpaceOfSvelte, readAsSvelteRenders, readAsVueRenders } from '../helper/compiler-white-space.js';
+import { getFlatBranches } from '../helper/flat-branches.js';
 import { getAssignedSlot, getFlatTreeSlot } from '../helper/slot-assignment.js';
 
 import { MLCharacterData } from './character-data.js';
@@ -11,10 +14,12 @@ import { hasNoCharacterReference } from '@markuplint/ml-spec';
 import {
 	UnexpectedCallError,
 	decodeEntities,
+	endsInCDATASection,
 	hasText,
 	keepsWhiteSpaceOfAstro,
 	normalizeNewlines,
 	readText,
+	readTextOfForeignElement,
 } from '@markuplint/shared';
 
 /**
@@ -59,7 +64,8 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * The characters of the text, as the DOM has them: the character references of the source (`&#32;`,
 	 * `&nbsp;`, `&lt;`) are decoded, as the tokenizer decodes them in the data and RCDATA states, except in the
 	 * content of an element whose content the tokenizer reads without one (`script`, `style`, …). `raw` stays the
-	 * source text, which a rule that points at a position reads.
+	 * source text, which a rule that points at a position reads. A CDATA section of SVG and MathML is its characters as
+	 * written, without its delimiters, also where code divides it ({@link MLText.startsInCDATASection}).
 	 *
 	 * A text that a template language interpolates (`{{ … }}`, `{…}`) is not a text node: its parser hands it over
 	 * as a block, so it is not decoded here.
@@ -90,7 +96,7 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 			return this.raw;
 		}
 		if (this.#hasCDATASection()) {
-			return textOf(readForeignText(this.raw));
+			return textOf(readTextOfForeignElement(this.raw, this.startsInCDATASection));
 		}
 		return decode(this.raw);
 	}
@@ -135,7 +141,9 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 			return [];
 		}
 		if (data !== raw) {
-			let pieces = this.#hasCDATASection() ? readForeignText(raw) : readText(raw);
+			let pieces = this.#hasCDATASection()
+				? readTextOfForeignElement(raw, this.startsInCDATASection)
+				: readText(raw);
 			// A parser can hand over the data with its newlines normalized (Vue)
 			if (textOf(pieces) !== data) {
 				pieces = normalizeNewlines(pieces);
@@ -205,11 +213,28 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 		return preservesWhiteSpaceOfSvelte(this.ownerMLDocument);
 	}
 
+	/**
+	 * Whether the text is, from its first character on, in a CDATA section that a text before it opens. A parser divides
+	 * a text at the code of a template language (`<![CDATA[a <?= $x ?> b]]>`), so the delimiter of the section is in
+	 * another node.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLText`
+	 */
+	get startsInCDATASection(): boolean {
+		if (!this.#isInForeignElement()) {
+			return false;
+		}
+		const parent = this.syntacticalParentNode;
+		return this._astToken.startsInCDATASection ?? (parent !== null && getTextsInOpenSection(parent).has(this));
+	}
+
 	#hasCDATASection() {
+		return this.startsInCDATASection || (this.raw.includes(CDATA_OPEN) && this.#isInForeignElement());
+	}
+
+	#isInForeignElement() {
 		const parent = this.parentElement;
-		return (
-			parent !== null && parent.namespaceURI !== 'http://www.w3.org/1999/xhtml' && this.raw.includes(CDATA_OPEN)
-		);
+		return parent !== null && parent.namespaceURI !== 'http://www.w3.org/1999/xhtml';
 	}
 
 	/**
@@ -328,7 +353,58 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 }
 
 const CDATA_OPEN = '<![CDATA[';
-const CDATA_CLOSE = ']]>';
+
+/** The texts of each parent that start in a CDATA section: read once, as each text would go through its siblings */
+const textsInOpenSection = new WeakMap<object, ReadonlySet<unknown>>();
+
+/**
+ * A branch of a statement (`<?php else: ?>`) goes on from what is before the statement, not from the branch before it.
+ * What follows the statement goes on from the last delimiter in it, as the parser reads the source.
+ *
+ * @param parent - The parent of texts, which is not in the HTML namespace
+ * @returns Those of its texts that start in a CDATA section that a text before them opens
+ */
+function getTextsInOpenSection<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	parent: MLNode<T, O>,
+): ReadonlySet<unknown> {
+	const known = textsInOpenSection.get(parent);
+	if (known) {
+		return known;
+	}
+	const texts = new Set<unknown>();
+	const statements = new Map<FlatBranch['statement'], { readonly isOpenBefore: boolean; isOpenAfter: boolean }>();
+	let branches: readonly FlatBranch[] = [];
+	let isOpen = false;
+	for (const node of parent.getPureChildNodes()) {
+		if (!node.is(node.TEXT_NODE)) {
+			continue;
+		}
+		const previous = branches;
+		branches = getFlatBranches(node);
+		const left = previous.find((branch, depth) => branch !== branches[depth]);
+		const state = left && statements.get(left.statement);
+		if (state) {
+			const isInOtherBranch = branches.some(({ statement }) => statement === left.statement);
+			isOpen = isInOtherBranch ? state.isOpenBefore : state.isOpenAfter;
+		}
+		for (const { statement } of branches) {
+			if (!statements.has(statement)) {
+				statements.set(statement, { isOpenBefore: isOpen, isOpenAfter: isOpen });
+			}
+		}
+		if (isOpen) {
+			texts.add(node);
+		}
+		isOpen = endsInCDATASection(node.raw, isOpen);
+		for (const { statement } of branches) {
+			const state = statements.get(statement)!;
+			state.isOpenAfter = endsInCDATASection(node.raw, state.isOpenAfter);
+		}
+	}
+	textsInOpenSection.set(parent, texts);
+	return texts;
+}
 
 function decode(raw: string) {
 	return raw.includes('&') ? decodeEntities(raw) : raw;
@@ -336,45 +412,4 @@ function decode(raw: string) {
 
 function textOf(pieces: readonly MLASTTextPiece[]) {
 	return pieces.map(({ text }) => text).join('');
-}
-
-/**
- * The characters of a text of foreign content that has CDATA sections: a section is its characters as written,
- * without its delimiters, up to the end of the source when it is not closed; the text around the sections is
- * decoded. The parser makes one text of the character tokens of several sections and the text between them.
- *
- * @see https://html.spec.whatwg.org/multipage/parsing.html#cdata-section-state
- * @param raw - The source of the text
- * @returns Its characters
- */
-function readForeignText(raw: string): readonly MLASTTextPiece[] {
-	const pieces: MLASTTextPiece[] = [];
-	const appendText = (start: number, end: number) => {
-		for (const piece of readText(raw.slice(start, end))) {
-			pieces.push({ ...piece, start: start + piece.start, end: start + piece.end });
-		}
-	};
-	const appendSection = (start: number, end: number) => {
-		if (start < end) {
-			pieces.push({ text: raw.slice(start, end), start, end });
-		}
-	};
-	let index = 0;
-	while (index < raw.length) {
-		const open = raw.indexOf(CDATA_OPEN, index);
-		if (open === -1) {
-			appendText(index, raw.length);
-			break;
-		}
-		appendText(index, open);
-		const start = open + CDATA_OPEN.length;
-		const close = raw.indexOf(CDATA_CLOSE, start);
-		if (close === -1) {
-			appendSection(start, raw.length);
-			break;
-		}
-		appendSection(start, close);
-		index = close + CDATA_CLOSE.length;
-	}
-	return pieces;
 }
