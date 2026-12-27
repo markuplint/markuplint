@@ -27,10 +27,11 @@ import { mergeArray } from './merge-array.js';
  * would allocate a new `specs` array for an `#extends`-only extension and cool
  * those caches; keeping it only under `def` does not.
  *
- * The merged spec shares the base spec's own `specs` array and `def['#contentModels']` object for as long as no
- * extension changes them (it is a shallow copy; an extension that adds element specs or content models gets a
- * new one). `getARIA` and `contentModelCategoryToTagNames` cache by the identity of these two, so that the caches
- * stay warm across documents when there is no extension, and a copy of either would cool them for every file.
+ * The merged spec shares the base spec's own `specs` array, `def['#contentModels']` object and the definitions of
+ * `def['#aria']` for as long as no extension changes them (it is a shallow copy; an extension that adds element specs,
+ * content models or ARIA definitions gets a new one). `getARIA`, `contentModelCategoryToTagNames` and
+ * `getPermittedRoles` cache by the identity of these three, so that the caches stay warm across documents when there is
+ * no extension, and a copy of any of them would cool them for every file.
  * `schema-to-spec.spec.ts` pins which extensions keep them.
  *
  * @see https://github.com/markuplint/markuplint/issues/3893

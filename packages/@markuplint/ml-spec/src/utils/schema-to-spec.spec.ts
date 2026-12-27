@@ -253,9 +253,9 @@ describe('schemaToSpec', () => {
 	});
 
 	/**
-	 * `getARIA` and `contentModelCategoryToTagNames` cache by the identity of `specs` and of `def['#contentModels']`,
-	 * so the base spec's own objects have to come back whenever no extension changes them: a copy per document would
-	 * leave those caches cold for every file.
+	 * `getARIA`, `contentModelCategoryToTagNames` and `getPermittedRoles` cache by the identity of `specs`, of
+	 * `def['#contentModels']` and of the definitions of `def['#aria']`, so the base spec's own objects have to come back
+	 * whenever no extension changes them: a copy per document would leave those caches cold for every file.
 	 */
 	describe('what the merged spec shares with the base spec', () => {
 		test('the specs and the content models when there is no extension', () => {
@@ -294,6 +294,14 @@ describe('schemaToSpec', () => {
 			const merged = schemaToSpec([htmlSpec, { specs: [{ name: 'my-element', attributes: {} }] }]);
 			expect(merged.specs).not.toBe(htmlSpec.specs);
 			expect(merged.def['#contentModels']).toBe(htmlSpec.def['#contentModels']);
+		});
+
+		test.each([
+			['the element specs', { specs: [{ name: 'my-element', attributes: {} }] }],
+			['the content models', { def: { '#contentModels': { '#flow': ['my-element'] } } }],
+			['the global attributes', { def: { '#globalAttrs': { '#extends': { 'my-attr': { type: 'Any' } } } } }],
+		])('the ARIA definitions when an extension changes only %s', (_name, extension) => {
+			expect(schemaToSpec([htmlSpec, extension]).def['#aria']['1.2']).toBe(htmlSpec.def['#aria']['1.2']);
 		});
 
 		test('the element specs when an extension changes only the content models', () => {
@@ -335,6 +343,15 @@ describe('schemaToSpec', () => {
 			const withCategories = { ...base, specs: [{ ...base.specs[0], categories: ['#phrasing'] }] };
 			const merged = schemaToSpec([withCategories, { specs: [{ name: 'a', categories: ['#flow'] }] }]);
 			expect(merged.specs[0].categories).toStrictEqual(['#phrasing', '#flow']);
+		});
+
+		test('a category that the base spec and an extension both have is there once', () => {
+			const withCategories = { ...base, specs: [{ ...base.specs[0], categories: ['#flow', '#phrasing'] }] };
+			const merged = schemaToSpec([
+				withCategories,
+				{ specs: [{ name: 'a', categories: ['#flow', '#palpable'] }] },
+			]);
+			expect(merged.specs[0].categories).toStrictEqual(['#flow', '#phrasing', '#palpable']);
 		});
 
 		test('the categories of the base spec stay when an extension has none', () => {

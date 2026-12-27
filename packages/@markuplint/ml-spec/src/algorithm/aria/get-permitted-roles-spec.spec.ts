@@ -3,7 +3,7 @@ import type { ARIAVersion } from '../../types/index.js';
 import specs from '@markuplint/html-spec';
 import { createSelector } from '@markuplint/selector';
 import { createJSDOMElement } from '@markuplint/test-tools';
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 
 import { getPermittedRoles } from './get-permitted-roles-spec.js';
 
@@ -667,6 +667,91 @@ describe('getPermittedRoles', () => {
 			expect(c('<select multiple size="0"></select>', '1.2')).toStrictEqual([]);
 			expect(c('<select multiple size="1"></select>', '1.2')).toStrictEqual([]);
 			expect(c('<select multiple size="abc"></select>', '1.2')).toStrictEqual([]);
+		});
+	});
+});
+
+// It has more than a hundred roles, and each cell asks for it when its table has a `role`
+describe('the list of every role', () => {
+	const xhtml = 'http://www.w3.org/1999/xhtml';
+	const noMatch = () => false;
+
+	const aria = specs.def['#aria'];
+	const withARIA = (def: Partial<typeof aria>, elements = specs.specs) =>
+		({ ...specs, specs: elements, def: { ...specs.def, '#aria': { ...aria, ...def } } }) as typeof specs;
+
+	test('is built once for a spec, however many times it is asked', () => {
+		const build = vi.fn(() => aria['1.2'].roles);
+		const spec = withARIA({
+			'1.2': {
+				...aria['1.2'],
+				get roles() {
+					return build();
+				},
+			},
+		});
+		build.mockClear();
+		const table = getPermittedRoles(spec, 'table', xhtml, '1.2', noMatch);
+		expect(table.length).toBeGreaterThan(100);
+		expect(getPermittedRoles(spec, 'table', xhtml, '1.2', noMatch)).toStrictEqual(table);
+		expect(getPermittedRoles(spec, 'table', xhtml, '1.2', noMatch)).toStrictEqual(table);
+		expect(build).toHaveBeenCalledTimes(1);
+	});
+
+	test('is not changed by a caller that changes the list it got', () => {
+		const first = getPermittedRoles(specs, 'table', xhtml, '1.2', noMatch) as { name: string }[];
+		const expected = structuredClone(first);
+		first[0]!.name = 'changed';
+		first.length = 1;
+		expect(getPermittedRoles(specs, 'table', xhtml, '1.2', noMatch)).toStrictEqual(expected);
+	});
+
+	test('is that of the roles that are permitted on the element, whichever element was asked first', () => {
+		const names = (localName: string, namespace: string) =>
+			getPermittedRoles(specs, localName, namespace, '1.2', noMatch).map(role => role.name);
+		const address = names('address', xhtml);
+		const g = names('g', 'http://www.w3.org/2000/svg');
+		expect(address).toContain('doc-abstract');
+		expect(address).not.toContain('graphics-symbol');
+		expect(g).toContain('graphics-symbol');
+		expect(g).not.toContain('doc-abstract');
+	});
+
+	test('is that of the version of ARIA', () => {
+		const names = (version: ARIAVersion) =>
+			getPermittedRoles(specs, 'table', xhtml, version, noMatch).map(role => role.name);
+		expect(names('1.1')).not.toContain('meter');
+		expect(names('1.2')).toContain('meter');
+	});
+
+	describe('of a spec that has other roles', () => {
+		const xRole = { ...aria['1.2'].roles[0]!, name: 'x-role', isAbstract: false };
+		const definition = { ...aria['1.2'], roles: [xRole] };
+		const other = withARIA({ '1.2': definition });
+		const names = (spec: typeof specs, localName: string) =>
+			getPermittedRoles(spec, localName, xhtml, '1.2', noMatch).map(role => role.name);
+
+		test('is not that of the spec that was asked first', () => {
+			expect(names(specs, 'table')).not.toContain('x-role');
+			expect(names(other, 'table')).toContain('x-role');
+		});
+
+		test('has the implicit role of the element that asks', () => {
+			expect(names(other, 'table')).toStrictEqual(['table', 'x-role', ...dpubRoles]);
+			expect(names(other, 'tbody')).toStrictEqual(['rowgroup', 'x-role', ...dpubRoles]);
+		});
+
+		test('has the synonym that ARIA 1.3 adds, also when two versions share a definition', () => {
+			const img = {
+				...specs.specs.find(el => el.name === 'table')!,
+				name: 'x-img',
+				aria: { implicitRole: 'img', permittedRoles: true },
+			};
+			const spec = withARIA({ '1.2': definition, '1.3': definition }, [img] as unknown as typeof specs.specs);
+			const namesOf = (version: ARIAVersion) =>
+				getPermittedRoles(spec, 'x-img', xhtml, version, noMatch).map(role => role.name);
+			expect(namesOf('1.2')).toStrictEqual(['img', 'x-role', ...dpubRoles]);
+			expect(namesOf('1.3')).toStrictEqual(['image', 'img', 'x-role', ...dpubRoles]);
 		});
 	});
 });
