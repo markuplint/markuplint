@@ -40,7 +40,7 @@ test.each([
 	['<a href="#"><iframe title="t">c</iframe></a>', 't'],
 	['<a href="#"><video title="t">c</video></a>', 't'],
 	['<a href="#"><audio title="t">c</audio></a>', 't'],
-	['<a href="#"><object title="t">c</object></a>', 't'],
+	['<a href="#"><object title="t">c</object></a>', 'c'],
 	['<a href="#"><meter title="t">c</meter></a>', 't'],
 	['<a href="#"><progress title="t">c</progress></a>', 't'],
 ])('A tooltip of a descendant gives way to its content: %s', (html, name) => {
@@ -563,4 +563,47 @@ test('a style sheet that hides an element in the details of the named element hi
 		'<div><style>.h{display:none}</style><label><details><summary>S</summary><b class="h">y</b><input></details></label></div>',
 	).querySelector('input')!;
 	expect(getAccname(el, specs, version).trim()).toBe('S');
+});
+
+describe('What is not rendered in an element is no text of a name', () => {
+	const unrendered = [
+		'<video src="a">c</video>',
+		'<audio src="a">c</audio>',
+		'<iframe src="a">c</iframe>',
+		'<meter value="1">c</meter>',
+		'<progress value="1">c</progress>',
+		'<object data="a">c</object>',
+		'<video src="a"><img src="a" alt="c"></video>',
+		'<video src="a"><button>c</button></video>',
+	];
+
+	test.each(unrendered)('%s', html => {
+		expect(getAccname(c(`<button>${html}</button>`), specs, version)).toBe('');
+		expect(getAccname(c(`<button>x<span>${html}</span></button>`), specs, version)).toBe('x');
+		const label = c(`<div><label for="i">x ${html}</label><input id="i"></div>`);
+		expect(getAccname(label.children[1]!, specs, version)).toBe('x');
+		const referenced = c(`<div><button aria-labelledby="t"></button><p id="t">${html}</p></div>`);
+		expect(getAccname(referenced.children[0]!, specs, version)).toBe('');
+	});
+
+	test('nor when a reference is to the element', () => {
+		const el = c('<div><button aria-labelledby="t"></button><video id="t" src="a">c</video></div>');
+		expect(getAccname(el.children[0]!, specs, version)).toBe('');
+	});
+
+	test.each([
+		// The element has a name of its own
+		['<video src="a" aria-label="l">c</video>', 'l'],
+		['<video src="a" title="t">c</video>', 't'],
+		['<object data="a" title="t">c</object>', 't'],
+		// It stands for the element in the accessibility tree
+		['<canvas>c</canvas>', 'c'],
+		// Nothing is rendered in its place
+		['<object>c</object>', 'c'],
+		['<object data="">c</object>', 'c'],
+		// Not the element of HTML
+		['<svg><video>c</video></svg>', 'c'],
+	])('%s has the name "%s"', (html, name) => {
+		expect(getAccname(c(`<button>${html}</button>`), specs, version)).toBe(name);
+	});
 });
