@@ -12,7 +12,7 @@ import { getPermittedRoles as _getPermittedRoles } from './get-permitted-roles-s
  * @param el - The DOM element to determine permitted roles for
  * @param version - The ARIA specification version to use
  * @param specs - The full markup language specification
- * @returns The permitted roles specification, which may be a boolean, an array of role names, or an AAM reference
+ * @returns A list of permitted roles, each with a `name` and optional `deprecated` flag
  */
 export function getPermittedRoles(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
