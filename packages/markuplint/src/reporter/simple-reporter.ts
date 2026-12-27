@@ -3,9 +3,9 @@ import type { MLResultInfo } from '../types.js';
 
 import { name, font, pad, getWidth, messageToString, xterm } from '@markuplint/cli-utils';
 
+import { styleOfSeverity } from './severity-style.js';
+
 const commandName = name.toLowerCase();
-const loggerError = font.red;
-const loggerWarning = xterm(208);
 
 export function simpleReporter(results: MLResultInfo, options: CLIOptions) {
 	const sizes = {
@@ -24,14 +24,14 @@ export function simpleReporter(results: MLResultInfo, options: CLIOptions) {
 	const out: string[] = [];
 
 	if (results.violations.length > 0) {
-		out.push(`<${commandName}> ${font.underline(results.filePath)}: ${loggerError('✗')}`);
+		out.push(`<${commandName}> ${font.underline(results.filePath)}: ${font.red('✗')}`);
 		for (const violation of results.violations) {
-			const s = violation.severity === 'error' ? loggerError('✖') : loggerWarning('⚠️');
+			const { color, mark } = styleOfSeverity(violation.severity);
 			const meg = messageToString(violation.message, violation.specConformance, violation.reason);
 			out.push(
 				`  ${font.cyan(
 					`${pad(violation.line, sizes.line, true)}:${pad(violation.col, sizes.col)}`,
-				)} ${s}  ${pad(meg, sizes.meg)} ${xterm(8)(violation.name ?? violation.ruleId)} `,
+				)} ${color(mark)}  ${pad(meg, sizes.meg)} ${xterm(8)(violation.name ?? violation.ruleId)} `,
 			);
 		}
 	} else if (!options.problemOnly) {
