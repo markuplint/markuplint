@@ -35,6 +35,8 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 };
 
 const EVENT = /^[a-z_]+$/;
+/** An item of a list that is a name, such as that of an event. */
+const ITEM = /^\s*-\s+(['"]?)[\w./-]+\1\s*$/;
 
 /** The events that start a workflow. */
 function eventsOf(source: string): string[] {
@@ -53,7 +55,8 @@ const isPrivileged = (source: string) => eventsOf(source).some(event => PRIVILEG
 
 /**
  * What a workflow runs besides the actions it may: each script, each container, and each other action or workflow. An
- * action has to be pinned to a commit. A flow mapping or an alias could hold any of them, so it is reported too.
+ * action has to be pinned to a commit. A flow mapping, an alias or a key that is not read could hold any of them, so it is
+ * reported too.
  */
 function forbiddenIn(source: string, actions: readonly string[]): string[] {
 	const problems: string[] = [];
@@ -77,7 +80,9 @@ function forbiddenIn(source: string, actions: readonly string[]): string[] {
 				report(`uses ${used}, which is not pinned to a commit`);
 			}
 		}
-		if (/[{}]|^\s*(?:-\s+)*<<|(?:^|[\s:[,-])[*&]\w/.test(line)) {
+		// A key that is not read here (`"r\x75n"`, `? run`) could be any of the above
+		const isRead = line.trim() === '' || name !== undefined || ITEM.test(line);
+		if (!isRead || /[{}]|(?:^|[\s:[,-])[*&]\w/.test(line)) {
 			report('is not written as a block');
 		}
 	}
@@ -148,6 +153,11 @@ describe('the readers of a workflow', () => {
 		['        steps: *steps', 'is not written as a block'],
 		['            - *step', 'is not written as a block'],
 		['              <<: *step', 'is not written as a block'],
+		['            - "r\\x75n": echo', 'is not written as a block'],
+		['            - ? run', 'is not written as a block'],
+		['              : echo', 'is not written as a block'],
+		['            - !!str run: echo', 'is not written as a block'],
+		['              echo', 'is not written as a block'],
 	])('report `%s`', (line, problem) => {
 		expect(forbiddenIn(`jobs:\n${line}`, ['actions/labeler'])).toStrictEqual([`2: ${problem}`]);
 	});
