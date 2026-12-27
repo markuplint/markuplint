@@ -305,3 +305,59 @@ test('[no-unescaped-char-021] a string that names the element is read as any str
 	});
 	expect(violations.map(({ raw }) => raw)).toStrictEqual(['<']);
 });
+
+test('[no-unescaped-char-022] a CDATA section in the title of an SVG has its characters as they are', async () => {
+	const strict = { rule: { options: { strict: true } } };
+	for (const code of [
+		'<svg><title><![CDATA[a < b & "c"]]></title></svg>',
+		'<svg><foreignObject><![CDATA[a < b & "c"]]></foreignObject></svg>',
+		'<math><mtext><![CDATA[a < b & "c"]]></mtext></math>',
+	]) {
+		expect((await mlRuleTest(rule, code, strict)).violations).toStrictEqual([]);
+	}
+	const { violations } = await mlRuleTest(rule, '<svg><title><![CDATA[<]]>a < b</title></svg>');
+	expect(violations.map(({ line, col, raw }) => ({ line, col, raw }))).toStrictEqual([
+		{ line: 1, col: 28, raw: '<' },
+	]);
+});
+
+test('[no-unescaped-char-023] a CDATA section that code divides has its characters as they are', async () => {
+	const located = async (code: string, strict = false) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/php-parser' },
+			rule: { options: { strict } },
+		});
+		return violations.map(({ line, col, raw }) => ({ line, col, raw }));
+	};
+	for (const code of [
+		'<svg><text><![CDATA[a <?= $x ?> b < c]]></text></svg>',
+		'<svg><title><![CDATA[a <?= $x ?> b < c]]></title></svg>',
+		'<svg><script><![CDATA[if (a < <?= $n ?> && b < <?= $m ?> && c > 0) {}]]></script></svg>',
+		'<svg><text><![CDATA[a<?php if ($x): ?>b]]><?php else: ?>c < d]]><?php endif; ?>e</text></svg>',
+	]) {
+		expect(await located(code)).toStrictEqual([]);
+		expect(await located(code, true)).toStrictEqual([]);
+	}
+	// After the end of the section, and where no section is open
+	expect(await located('<svg><text><![CDATA[<?= $x ?><]]>\n< a</text></svg>')).toStrictEqual([
+		{ line: 2, col: 1, raw: '<' },
+	]);
+	expect(await located('<svg><text><![CDATA[a]]><?= $x ?>< b</text></svg>')).toStrictEqual([
+		{ line: 1, col: 34, raw: '<' },
+	]);
+});
+
+test('[no-unescaped-char-024] a CDATA section of Pug has its characters as they are, in a branch as well', async () => {
+	const located = async (code: string) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/pug-parser' } });
+		return violations.map(({ line, col, raw }) => ({ line, col, raw }));
+	};
+	expect(
+		await located(
+			'svg\n  title\n    | <![CDATA[a\n    if x\n      | &amp; < b\n    else\n      | c < d\n    | ]]>',
+		),
+	).toStrictEqual([]);
+	expect(
+		await located('svg\n  title\n    | <![CDATA[a\n    if x\n      | b]]>\n    else\n      | c]]>\n    | a < b'),
+	).toStrictEqual([{ line: 8, col: 9, raw: '<' }]);
+});

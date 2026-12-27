@@ -3324,3 +3324,26 @@ describe('what is not rendered in an element is not the name of the one around i
 		expect(await violations('video')).toStrictEqual(reported('<button aria-labelledby="v">', 3));
 	});
 });
+
+test('[require-accessible-name-227] a CDATA section in the title of an SVG names it', async () => {
+	const code = '<svg role="img"><title><![CDATA[Logo]]></title><path d="M0 0"/></svg>';
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	for (const empty of ['<![CDATA[]]>', '<![CDATA[ ]]>', '<!--Logo-->']) {
+		expect((await mlRuleTest(rule, code.replace('<![CDATA[Logo]]>', empty))).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<svg role="img">' },
+		]);
+	}
+});
+
+test('[require-accessible-name-228] a CDATA section in the title of an SVG of Pug names it', async () => {
+	const pug = { parser: { '.*': '@markuplint/pug-parser' } };
+	expect((await mlRuleTest(rule, 'svg(role="img")\n  title <![CDATA[Logo]]>', pug)).violations).toStrictEqual([]);
+	const violations = [
+		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: 'svg(role="img")' },
+	];
+	expect((await mlRuleTest(rule, 'svg(role="img")\n  title <!--Logo-->', pug)).violations).toStrictEqual(violations);
+	const empty = 'svg(role="img")\n  title\n    | <![CDATA[\n    | ]]>';
+	expect((await mlRuleTest(rule, empty, pug)).violations).toStrictEqual(violations);
+	const unclosed = 'svg(role="img")\n  title <![CDATA[\n  text c]]>';
+	expect((await mlRuleTest(rule, unclosed, pug)).violations).toStrictEqual(violations);
+});
