@@ -131,6 +131,15 @@ describe('nodeRules selector that the selector engine does not support', () => {
 		},
 	);
 
+	test.each(['.a,, .b', 'p >', ':not(> p)', 'div*', ':has(:has(p))', 'foo|div > ul', '[foo|id]'])(
+		'%s, which is not valid, is reported as the parse-error of the configuration, whatever the document has',
+		async selector => {
+			const result = await execWithSelector(selector);
+			expect(result?.violations.map(v => [v.ruleId, v.severity])).toStrictEqual([['parse-error', 'error']]);
+			expect(result?.violations[0]?.message).toContain('in the configuration');
+		},
+	);
+
 	test('an unparsable selector is reported the same way, so the file is not linted with the rest of nodeRules', async () => {
 		const result = await execWithSelector('div[');
 		expect(result?.violations.map(v => [v.ruleId, v.severity])).toStrictEqual([['parse-error', 'error']]);
@@ -217,5 +226,25 @@ describe('nodeRules selector with :heading()', () => {
 		const result = await execWithSelector(':heading(a)');
 		expect(result?.violations.map(v => [v.ruleId, v.severity])).toStrictEqual([['parse-error', 'error']]);
 		expect(result?.violations[0]?.message).toContain('in the configuration');
+	});
+});
+
+describe('a selector in the options of a rule that is not valid', () => {
+	test.each([
+		['require-element', ['.a,']],
+		['no-restricted-element', ['div[']],
+		['permitted-contents', [{ tag: 'x-a', contents: [{ require: 'p >' }] }]],
+	])('is reported as a config-error that names %s, and the other rules go on', async (rule, value) => {
+		const { violations } = await mlTest('<x-a title="t"><p></p></x-a>', {
+			// It does not turn off what is no parse error
+			severity: { parseError: 'off' },
+			rules: { [rule]: value, 'require-attr': 'title' },
+		});
+		const errors = violations.filter(v => v.ruleId === 'config-error');
+		expect(errors.map(v => v.severity)).toStrictEqual(['error']);
+		expect(errors[0]?.message).toMatch(new RegExp(`^Invalid selector: .+ in the "${rule}" rule$`));
+		expect(violations.filter(v => v.ruleId !== 'config-error').map(v => [v.ruleId, v.raw])).toStrictEqual([
+			['require-attr', '<p>'],
+		]);
 	});
 });
