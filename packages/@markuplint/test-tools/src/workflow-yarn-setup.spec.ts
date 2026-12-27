@@ -3,6 +3,8 @@ import path from 'node:path';
 
 import { describe, test, expect } from 'vitest';
 
+import { readJobs } from './workflow-reader.js';
+
 /**
  * Guards how the workflows under `.github/workflows/` get Yarn: through the
  * `./.github/actions/setup-yarn` action, after `actions/setup-node` in the same
@@ -21,9 +23,8 @@ import { describe, test, expect } from 'vitest';
  * step; `cache: yarn` of `actions/setup-node` runs yarn, so it counts as yarn
  * that runs before the action.
  *
- * A job is the block under `jobs:` that starts at a key indented by four
- * spaces, the indentation every workflow here uses, and each workflow is
- * required to have one. Lines that start with `#` and step names are skipped.
+ * Each workflow is required to have a job. Lines that start with `#` and step
+ * names are skipped.
  */
 
 const rootDir = path.resolve(import.meta.dirname, '../../../..');
@@ -34,7 +35,6 @@ const SETUP_NODE = /^\s*(?:-\s+)?uses:\s+actions\/setup-node@/;
 const RUNS_YARN = /(?:^|[\s|;&(])yarn(?:\s|$)/;
 const COREPACK_ENABLE = /\bcorepack\s+enable\b/;
 const STEP_NAME = /^\s*(?:-\s+)?name:/;
-const JOB_KEY = /^ {4}[\w-]+:\s*(?:#.*)?$/;
 
 interface Job {
 	readonly name: string;
@@ -43,28 +43,12 @@ interface Job {
 }
 
 function jobsOf(source: string): Job[] {
-	const jobs: { name: string; lines: { line: number; text: string }[] }[] = [];
-	let inJobs = false;
-	for (const [index, text] of source.split(/\r?\n/).entries()) {
-		if (/^jobs:\s*(?:#.*)?$/.test(text)) {
-			inJobs = true;
-			continue;
-		}
-		if (/^\S/.test(text)) {
-			inJobs = false;
-		}
-		if (!inJobs || /^\s*#/.test(text)) {
-			continue;
-		}
-		if (JOB_KEY.test(text)) {
-			jobs.push({ name: text.trim().replace(/:.*$/, ''), lines: [] });
-			continue;
-		}
-		if (!STEP_NAME.test(text)) {
-			jobs.at(-1)?.lines.push({ line: index + 1, text });
-		}
-	}
-	return jobs;
+	return [...readJobs(source)].map(([name, job]) => ({
+		name,
+		lines: job.lines
+			.map((text, index) => ({ line: job.line + 1 + index, text }))
+			.filter(({ text }) => !/^\s*#/.test(text) && !STEP_NAME.test(text)),
+	}));
 }
 
 /** The problems of one job, as `<line>: <what>`. */

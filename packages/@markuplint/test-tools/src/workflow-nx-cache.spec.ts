@@ -3,6 +3,8 @@ import path from 'node:path';
 
 import { describe, test, expect } from 'vitest';
 
+import { readEntries, readItems, readJobs, readTopLevel, readValue } from './workflow-reader.js';
+
 /**
  * Guards that a workflow which saves or restores the Nx cache tells Nx to
  * keep it where the step looks.
@@ -21,9 +23,8 @@ import { describe, test, expect } from 'vitest';
  * share one cache; the setting is the workflow's, at its top level, and a job
  * or step does not override it.
  *
- * The check reads the workflows line by line: the top-level `env:` block
- * (quotes and trailing comments of a value removed), every `env:` entry
- * named `NX_*` elsewhere, and the `path` and `key` of every step whose paths
+ * The check reads the top-level `env:`, every line elsewhere that sets a
+ * variable named `NX_*`, and the `path` and `key` of every step whose paths
  * name something under `.nx` (a `./` prefix, a trailing `/` and quotes
  * removed).
  */
@@ -61,62 +62,36 @@ function normalized(item: string): string {
 
 function nxCacheUseOf(source: string): NxCacheUse {
 	const lines = source.split(/\r?\n/);
-	const env = new Map<string, string>();
-	const topLevel = new Set<number>();
-	const start = lines.findIndex(line => /^env:\s*(?:#.*)?$/.test(line));
-	if (start !== -1) {
-		for (const [offset, line] of lines.slice(start + 1).entries()) {
-			if (/^\S/.test(line) && !line.startsWith('#')) {
-				break;
-			}
-			const entry = /^\s+([A-Z_][A-Z0-9_]*):(.*)$/.exec(line);
-			if (entry?.[1]) {
-				env.set(entry[1], scalar(entry[2] ?? ''));
-				topLevel.add(start + 1 + offset);
-			}
-		}
-	}
+	const topLevelEnv = readTopLevel(source).get('env');
+	const settings = [...(topLevelEnv ? readEntries(topLevelEnv) : [])];
+	const env = new Map(settings.map(([name, entry]) => [name, readValue(entry)]));
+	const topLevel = new Set(settings.map(([, { line }]) => line));
 	const overrides: number[] = [];
 	for (const [index, line] of lines.entries()) {
-		if (!topLevel.has(index) && /^\s+NX_[A-Z0-9_]*:/.test(line)) {
+		if (!topLevel.has(index + 1) && /^\s+NX_[A-Z0-9_]*:/.test(line)) {
 			overrides.push(index + 1);
 		}
 	}
 	const steps: NxCacheStep[] = [];
-	for (const [index, line] of lines.entries()) {
-		const own = /^(\s*)path:(.*)$/.exec(line);
-		if (!own) {
-			continue;
-		}
-		const indent = (own[1] ?? '').length;
-		const value = scalar(own[2] ?? '');
-		const listed: string[] = [];
-		if (/^[|>][-+]?$/.test(value)) {
-			for (const next of lines.slice(index + 1)) {
-				const item = /^(\s*)(\S.*)$/.exec(next);
-				if (!item || (item[1] ?? '').length <= indent) {
-					break;
-				}
-				listed.push(normalized(item[2] ?? ''));
+	for (const job of readJobs(source).values()) {
+		const own = readEntries(job).get('steps');
+		for (const step of own ? readItems(own) : []) {
+			const inputs = readEntries(step).get('with');
+			const entries = inputs && readEntries(inputs);
+			const paths = entries?.get('path');
+			if (!paths) {
+				continue;
 			}
-		} else {
-			listed.push(normalized(value));
-		}
-		if (!listed.some(item => item === '.nx' || item.startsWith('.nx/'))) {
-			continue;
-		}
-		let key: string | undefined;
-		for (const next of lines.slice(index + 1)) {
-			const sibling = /^(\s*)([^\s:]+):(.*)$/.exec(next);
-			if (sibling && (sibling[1] ?? '').length < indent) {
-				break;
+			const listed = /^[|>]/.test(paths.value)
+				? paths.lines.map(item => item.trim()).filter(item => item !== '')
+				: [readValue(paths)];
+			const names = listed.map(item => normalized(item));
+			if (!names.some(item => item === '.nx' || item.startsWith('.nx/'))) {
+				continue;
 			}
-			if (sibling && (sibling[1] ?? '').length === indent && sibling[2] === 'key') {
-				key = scalar(sibling[3] ?? '');
-				break;
-			}
+			const key = entries?.get('key');
+			steps.push({ line: paths.line, key: key && readValue(key), paths: names });
 		}
-		steps.push({ line: index + 1, key, paths: listed });
 	}
 	return { env, overrides, steps };
 }
@@ -235,6 +210,15 @@ describe('the check of a workflow that caches Nx', () => {
 				'key: nx',
 			]),
 			['11, 17: the steps of key nx list different paths'],
+		],
+		[
+			'a key before its path, and a line of the paths that starts with `#`',
+			workflow(
+				SETTINGS_ENV,
+				['key: nx', ...BOTH.slice(0, 3), '    # a'],
+				['key: nx', ...BOTH.slice(0, 3), '    # b'],
+			),
+			['12, 19: the steps of key nx list different paths'],
 		],
 		[
 			'a job that overrides a setting',

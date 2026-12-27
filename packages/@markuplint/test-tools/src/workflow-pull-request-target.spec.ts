@@ -3,6 +3,8 @@ import path from 'node:path';
 
 import { describe, test, expect } from 'vitest';
 
+import { readTriggers } from './workflow-reader.js';
+
 /**
  * Guards which workflows start on `pull_request_target`, and what they run.
  *
@@ -16,8 +18,7 @@ import { describe, test, expect } from 'vitest';
  * through a checkout, an artifact or a title that is put into a shell. `workflow_run` is not blocked, but gives the
  * same rights, so it is held to the same list.
  *
- * The files are read as text, by the indentation that every workflow here uses, so that no YAML parser is needed. A
- * form of `on:` that the reader does not know throws, and a job or a step that is not written as a block is reported.
+ * A form of `on:` that the reader does not know throws, and a job or a step that is not written as a block is reported.
  *
  * @see https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/
  * @see https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution
@@ -35,40 +36,15 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 
 const EVENT = /^[a-z_]+$/;
 
-function eventName(text: string): string {
-	const name = text.trim().replace(/^(['"])(.*)\1$/, '$2');
-	if (!EVENT.test(name)) {
-		throw new Error(`not the name of an event: ${text}`);
-	}
-	return name;
-}
-
 /** The events that start a workflow. */
 function eventsOf(source: string): string[] {
-	const lines = source.split(/\r?\n/).filter(line => line.trim() !== '' && !/^\s*#/.test(line));
-	const start = lines.findIndex(line => /^(?:on|'on'|"on"):/.test(line));
-	if (start === -1) {
-		throw new Error('no `on:` in the workflow');
-	}
-	const inline = lines[start]!.replace(/^[^:]+:/, '')
-		.replace(/\s#.*$/, '')
-		.trim();
-	if (inline !== '') {
-		const list = /^\[(.*)\]$/.exec(inline)?.[1];
-		return list === undefined ? [eventName(inline)] : list.split(',').map(name => eventName(name));
-	}
-	const rest = lines.slice(start + 1);
-	const end = rest.findIndex(line => /^[^\s-]/.test(line));
-	const block = end === -1 ? rest : rest.slice(0, end);
-	const indent = /^ */.exec(block[0] ?? '')![0].length;
-	const events = block
-		.filter(line => /^ */.exec(line)![0].length === indent)
-		.map(line => {
-			const text = line.replace(/\s#.*$/, '').trim();
-			return eventName(text.startsWith('- ') ? text.slice(2) : text.replace(/:.*$/, ''));
-		});
+	const events = [...readTriggers(source).keys()];
 	if (events.length === 0) {
 		throw new Error('no event in `on:`');
+	}
+	const other = events.find(name => !EVENT.test(name));
+	if (other !== undefined) {
+		throw new Error(`not the name of an event: ${other}`);
 	}
 	return events;
 }
@@ -198,6 +174,11 @@ describe('a workflow with the rights of the base repository', () => {
 	test('is on the list', () => {
 		const privileged = workflows.filter(file => isPrivileged(read(file)));
 		expect(privileged.toSorted()).toStrictEqual(Object.keys(ALLOWED).toSorted());
+	});
+
+	// The error of the reader has the line and not the file, and the test above reads them all
+	test.each(workflows)('has events that can be read: %s', file => {
+		expect(eventsOf(read(file)).length).toBeGreaterThan(0);
 	});
 
 	test.each(Object.entries(ALLOWED))('%s runs only %j', (file, actions) => {
