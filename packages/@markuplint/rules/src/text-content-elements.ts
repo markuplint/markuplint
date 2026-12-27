@@ -56,7 +56,7 @@ export function getContentKind<T extends RuleConfigValue, O extends PlainData>(
 /**
  * The source of a text with each CDATA section in it blanked, for a rule that looks for characters to escape: a section
  * has none, as nothing but `]]>` is read in it. The offsets and the lines stay as they are. HTML has no such section, so
- * a text of it is as written.
+ * a text of it is as written. A text may start in a section, which a text before it opens (`startsInCDATASection`).
  *
  * @param node - A text
  * @returns The source, in which each character of a section but the line breaks is a `*`
@@ -66,7 +66,11 @@ export function getRawWithoutCDATA<T extends RuleConfigValue, O extends PlainDat
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: Text<T, O>,
 ): string {
-	return node.parentElement?.namespaceURI === HTML_NAMESPACE
-		? node.raw
-		: node.raw.replaceAll(/<!\[CDATA\[[\s\S]*?(?:\]\]>|$)/g, section => section.replaceAll(/[^\n\r]/g, '*'));
+	if (node.parentElement?.namespaceURI === HTML_NAMESPACE) {
+		return node.raw;
+	}
+	const sections = node.startsInCDATASection
+		? /(?:^|<!\[CDATA\[)[\s\S]*?(?:\]\]>|$)/g
+		: /<!\[CDATA\[[\s\S]*?(?:\]\]>|$)/g;
+	return node.raw.replaceAll(sections, section => section.replaceAll(/[^\n\r]/g, '*'));
 }

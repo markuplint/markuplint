@@ -57,8 +57,8 @@ const CONTENT_NAMESPACES = new WeakMap<object, html.NS>();
  * `onEndTag` of `Parser`, which is an `@internal` export of parse5 that its semver does not cover; that is why
  * `package.json` takes parse5 with a tilde range (see `findHtmlEndTagAfterFrameset`). The specs of
  * `content-patching.spec.ts` that compare the tree with the one of the same markup written in place fail when an
- * update of parse5 changes what these methods rely on: run them, with `implicit-end-tags.spec.ts` and
- * `tree-of-parse5.spec.ts`, on every update of parse5. A parse5 that patches the content itself makes this class
+ * update of parse5 changes what these methods rely on: run them, with `implicit-end-tags.spec.ts`,
+ * `tree-of-parse5.spec.ts` and `cdata-section.spec.ts`, on every update of parse5. A parse5 that patches the content itself makes this class
  * unnecessary, and it is removed then. The state of the maps of this module is per parser, except `CONTENT_NAMESPACES`,
  * which is keyed by the element and is global for the reason given at it.
  *

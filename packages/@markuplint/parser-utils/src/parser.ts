@@ -2197,6 +2197,16 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		}
 
 		const newNodeList: MLASTNodeTreeItem[] = [];
+		const elements = new Map(
+			nodeList.flatMap(node =>
+				node.type === 'starttag' && node.pairNodeUuid ? [[node.pairNodeUuid, node]] : [],
+			),
+		);
+		/** What is before an end tag is in the element that the tag closes, and not beside the element */
+		const getPlaceBefore = (node: MLASTNodeTreeItem): [depth: number, parentNode: MLASTParentNode | null] => {
+			const element = node.type === 'endtag' ? elements.get(node.uuid) : undefined;
+			return element ? [element.depth + 1, element] : [node.depth, node.parentNode ?? null];
+		};
 		// The raw of a block can have its children and what closes it (`<title>a</title>` in `<svelte:head>`), so what
 		// is after the last child is a remnant only from the end of the block on. The innermost block is the last one.
 		const blockEnds: number[] = [];
@@ -2224,8 +2234,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 					this.#createRemnantNode(
 						prevEndOffset,
 						node.offset,
-						node.depth,
-						node.parentNode ?? null,
+						...getPlaceBefore(node),
 						invalidNode,
 						whitespace,
 					);
@@ -2249,8 +2258,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			this.#createRemnantNode(
 				remnantStart,
 				undefined,
-				lastNode.depth,
-				lastNode.parentNode ?? null,
+				...(this.#isOpenAtEnd(lastNode)
+					? ([lastNode.depth + 1, lastNode] as const)
+					: ([lastNode.depth, lastNode.parentNode ?? null] as const)),
 				invalidNode,
 				whitespace,
 			);
@@ -2262,6 +2272,21 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		newNodeList.push(...remnantNodes);
 
 		return newNodeList;
+	}
+
+	/** Whether the source ends in the content of a node: a start tag that nothing closes, of an element that has content */
+	#isOpenAtEnd(node: MLASTNodeTreeItem): node is MLASTElement {
+		if (node.type !== 'starttag' || node.pairNodeUuid !== null) {
+			return false;
+		}
+		const isSelfClosing = node.tagCloseChar.startsWith('/');
+		if (node.namespace !== 'http://www.w3.org/1999/xhtml') {
+			return !isSelfClosing;
+		}
+		return (
+			!detectVoidElement({ localName: node.nodeName.toLowerCase() }) &&
+			!(isSelfClosing && this.#selfCloseType !== 'html')
+		);
 	}
 
 	/**
