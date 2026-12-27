@@ -15,6 +15,7 @@ Markuplint supports parts of [**W3C Selectors Level 4**](https://www.w3.org/TR/s
 | Type selector                                    | `div`                                                                                     | ✅      |
 | ID selector                                      | `#id`                                                                                     | ✅      |
 | Class selector                                   | `.class`                                                                                  | ✅      |
+| Class prefix selector                            | `.class-*`                                                                                | ❌      |
 | Attribute selector                               | `[data-attr]`                                                                             | ✅      |
 | Attribute selector, Exact match                  | `[data-attr=value]`                                                                       | ✅      |
 | Attribute selector, Include whitespace separated | `[data-attr~=value]`                                                                      | ✅      |
@@ -83,10 +84,25 @@ The following selectors are reported as configuration errors, like a selector th
 
 - A selector that uses a syntax marked ❌.
 - A selector that passes a pseudo-class an argument it does not accept, for example `:aria(foo)`, `:model(foo)` or `:heading(a)`. This includes any argument to `:scope`, `:root` or `:first-child`, which take none, and an empty item in the list of `:not()`, `:has()` or `:closest()`.
+- A selector that the specification does not allow, even if its intent is clear. Rewrite it as follows:
 
-`:is()` and `:where()` take a forgiving selector list: an empty item is dropped, and an empty list matches nothing. An item that cannot be parsed is still an error, so misspelled items are reported.
+| Invalid selector                                                            | Rewrite                                       |
+| --------------------------------------------------------------------------- | --------------------------------------------- |
+| `.a,` `.a,, .b` (an empty item)                                             | `.a` `.a, .b`                                 |
+| `p >` (nothing after the combinator)                                        | `p > *`                                       |
+| `:not(> p)` (starts with a combinator outside `:has()`)                     | `:not(div > p)` (name the parent)             |
+| `p:not` (no parentheses)                                                    | `p:not(.a)`                                   |
+| `p..a` `a#` `.1a` (a name that is not a CSS identifier)                     | `p.a` `a` `.\31 a`                            |
+| `:not(.a)(.b)` `[title*x]` `[title=x y]` (no meaning in CSS)                | `:not(.a, .b)` `[title*="x"]` `[title="x y"]` |
+| `[title]div` `:not(.a)p` `div*` (the tag name or `*` is not at the start)   | `div[title]` `p:not(.a)` `div`                |
+| `ul:has(li:has(a))` `h1:has(~ p:has(~ hr))` (nested `:has()`)               | `ul:has(li a)` `h1:has(~ p ~ hr)`             |
+| `foo\|div` `[foo\|id]` `svg\|.a` (an unknown or misplaced namespace prefix) | `div` `[id]` `svg\|*.a`                       |
 
-Every selector in the configuration is checked, whether it is in `nodeRules`, `childNodeRules`, `pretenders` or `overrides`, and even if the document has no element to match it against.
+You can't declare a namespace prefix. `svg` and `mml` are available for elements (`svg|a`), and `xlink` for attributes (`[xlink|href]`). For `xml:lang`, write the whole name: `[xml\:lang]`. A bar with nothing before it means "without a namespace": `|a` does not match an `<a>` of HTML, and `[|href]` does not match `xlink:href`. If you mean any of them, write `a` and `[href]`.
+
+`:is()` and `:where()` take a forgiving selector list: an empty item is dropped, and an empty list matches nothing. An item that is not valid is still an error, so misspelled items are reported.
+
+Every selector in `nodeRules`, `childNodeRules`, `pretenders` and `overrides` is checked, even if the document has no element to match it against. A selector in the value or options of a rule, such as `require-element`, is reported when the rule uses it.
 
 :::tip
 

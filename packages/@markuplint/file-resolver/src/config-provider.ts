@@ -592,7 +592,8 @@ export class ConfigProvider {
 	#validateConfig(config: Config | OptimizedConfig, filePath: string) {
 		const errors: ConfigParserError[] = [];
 		const check = (selector: string | undefined, from = filePath) => {
-			if (!selector) {
+			// An empty string is a selector that is not valid, not one that is left out
+			if (selector == null) {
 				return;
 			}
 			try {

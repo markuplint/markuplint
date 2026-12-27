@@ -67,9 +67,10 @@ function unmatchable(name: string, content: string) {
  * @param selector - The CSS selector string to parse
  * @param specs - Optional HTML/ARIA specification data for extended pseudo-classes
  * @returns A reusable Selector instance
- * @throws {InvalidSelectorError} When the selector cannot be parsed or uses syntax the engine does not support
- * (a nesting selector, the column combinator, a pseudo-class it does not know), or an extended pseudo-class has
- * a wrong argument. It is thrown here, not when the selector meets an element
+ * @throws {InvalidSelectorError} When the grammar of Selectors does not allow the selector (such as `.a,`, `p >`,
+ * `:not(> p)` or `div*`), it uses syntax the engine does not support (such as a nesting selector, the column
+ * combinator, or a namespace prefix or a pseudo-class it does not know), or an extended pseudo-class has a wrong
+ * argument. It is thrown here, not when the selector meets an element
  */
 export function createSelector(selector: string, specs?: MLMLSpec) {
 	const caches = cachesFor(specs);

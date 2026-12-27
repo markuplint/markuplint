@@ -393,19 +393,21 @@ describe('syntax the engine does not support', () => {
 		expect(() => createSelector('& div', specs)).toThrow(InvalidSelectorError);
 	});
 
-	test.each(['div/* c */', '/* c */div'])('a comment in %s is an invalid selector', selector => {
-		expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
-		expect(() => createSelector(selector, specs)).toThrow(InvalidSelectorError);
+	test.each(['div/* c */', '/* c */div'])('a comment in %s is dropped', selector => {
+		const el = createJSDOMElement('<div></div>');
+		expect(createSelector(selector).match(el)).toStrictEqual([0, 0, 1]);
+		expect(createSelector(selector, specs).match(el)).toStrictEqual([0, 0, 1]);
 	});
 
-	test('an unknown namespace is an invalid selector when it is matched, and the error holds the selector and its own message', () => {
-		const el = createJSDOMElement('<div></div>');
+	test('an unknown namespace is an invalid selector, and the error holds the selector and its own message', () => {
 		expect.assertions(3);
 		try {
-			createSelector('foo|div', specs).match(el);
+			createSelector('foo|div', specs);
 		} catch (error: unknown) {
 			expect(error).toBeInstanceOf(InvalidSelectorError);
-			expect((error as InvalidSelectorError).message).toBe('The foo namespace is not supported');
+			expect((error as InvalidSelectorError).message).toBe(
+				'Invalid selector: "foo|div" (the foo namespace is not supported)',
+			);
 			expect((error as InvalidSelectorError).selector).toBe('foo|div');
 		}
 	});

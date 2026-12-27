@@ -42,6 +42,7 @@ import {
 	isPackageFile,
 	resolveDeclaration,
 	resolveModule,
+	unescapeSelectorIdent,
 } from './dependency-mapper.js';
 import { DEFAULT_LOCAL_NAME } from './export-table.js';
 import {
@@ -54,7 +55,7 @@ import {
 import { normalizePath } from './import-resolver/resolve-module-file.js';
 
 /**
- * A JavaScript identifier, kebab-case included: the selector of a scanned component, the name
+ * A JavaScript identifier, kebab-case included: the name in the selector of a scanned component, the name
  * of a file (`componentNameOfFile`) among them. ZWNJ and ZWJ are `Join_Control`. It is the
  * identifier of `RE_COMPONENT_IDENTIFIER` in `template/derive-name`, kebab-case added: change
  * the two together.
@@ -199,17 +200,19 @@ function groupCandidates(
 		: undefined;
 
 	for (const pretender of pretenders) {
-		if (!pretender.filePath || !RE_SIMPLE_COMPONENT_NAME.test(pretender.selector)) {
+		// The source has the name, not the selector: `$Btn`, where that is `\$Btn`
+		const name = unescapeSelectorIdent(pretender.selector);
+		if (!pretender.filePath || !RE_SIMPLE_COMPONENT_NAME.test(name)) {
 			continue;
 		}
-		if (!namesSelector(identifiers, pretender.selector, getVueNames)) {
+		if (!namesSelector(identifiers, name, getVueNames)) {
 			continue;
 		}
-		const list = bySelector.get(pretender.selector);
+		const list = bySelector.get(name);
 		if (list) {
 			list.push(pretender);
 		} else {
-			bySelector.set(pretender.selector, [pretender]);
+			bySelector.set(name, [pretender]);
 		}
 	}
 
@@ -241,7 +244,7 @@ function resolveWinner(
 ): Pretender | typeof FROM_PACKAGE | { readonly exclude: readonly Pretender[] } | null {
 	// A binding that a tag cannot refer to in the language of the file is not looked at (`isComponentBinding`).
 	const binding = resolveSelectorImport(
-		candidates[0]!.selector,
+		unescapeSelectorIdent(candidates[0]!.selector),
 		bindings.filter(b => isComponentBinding(b, filePath)),
 		filePath,
 	);

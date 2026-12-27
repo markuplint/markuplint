@@ -7854,3 +7854,22 @@ describe('what is written in a tag rule', () => {
 		]);
 	});
 });
+
+test('[permitted-contents-483] :model(nonEmptyText) in the setting is #nonEmptyText', async () => {
+	const violations = async (code: string) =>
+		(
+			await mlRuleTest(rule, code, {
+				rule: { value: [{ tag: 'x-a', contents: [{ require: ':model(nonEmptyText)' }] }] },
+			})
+		).violations;
+	expect(await violations('<x-a>text</x-a>')).toStrictEqual([]);
+	expect(await violations('<x-a> </x-a>')).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require an element. (Need ":model(nonEmptyText)")',
+			raw: '<x-a>',
+		},
+	]);
+});
