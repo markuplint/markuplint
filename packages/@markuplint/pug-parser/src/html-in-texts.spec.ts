@@ -108,6 +108,41 @@ describe('The HTML of a text is read as Pug outputs it', () => {
 		['a tag over two lines', 'p\n  | <b\n  | class="c">a</b>', 'p(b("a"))'],
 		['no element in text only', 'textarea <b>\ntitle a <b>c</b>', 'textarea("<b>") title("a <b>c</b>")'],
 		['an element in the title of SVG', 'svg\n  title a <b>c</b>', 'svg(title("a" b("c")))'],
+		['a CDATA section in SVG', 'svg\n  text <![CDATA[a <b>]]>', 'svg(text("<![CDATA[a <b>]]>"))'],
+		['one in the title of SVG', 'svg\n  title <![CDATA[a <b>]]>', 'svg(title("<![CDATA[a <b>]]>"))'],
+		['one with code in it', 'svg\n  title <![CDATA[a #{x} <b>]]>', 'svg(title("<![CDATA[a" {Code} "<b>]]>"))'],
+		[
+			'one with some tags of Pug in it',
+			'svg\n  foreignObject\n    | <![CDATA[\n    b c\n    i d\n    | ]]><u>e</u>\n    p f',
+			'svg(foreignObject("<b>c</b><i>d</i>" u("e") p("f")))',
+		],
+		[
+			'one with some tags of Pug after code in it',
+			'svg\n  desc\n    | <![CDATA[a\n    = x\n    b c\n    i d\n    | ]]>',
+			'svg(desc("<![CDATA[a" {Code} "<b>c</b><i>d</i>"))',
+		],
+		[
+			'one that is not closed in the element',
+			'svg\n  title <![CDATA[\n  text c]]>',
+			'svg(title("<![CDATA[") text("c]]>"))',
+		],
+		['one in a branch', 'svg\n  title\n    if a\n      | <![CDATA[<b>]]>', 'svg(title({if "<![CDATA[<b>]]>"}))'],
+		[
+			'one and an element in foreignObject',
+			'svg\n  foreignObject\n    | <![CDATA[a]]><b>c</b>\n    p d',
+			'svg(foreignObject("<![CDATA[a]]>" b("c") p("d")))',
+		],
+		['one in the text of MathML', 'math\n  mi <![CDATA[<b>]]>', 'math(mi("<![CDATA[<b>]]>"))'],
+		[
+			'one in an annotation of HTML',
+			'math\n  annotation-xml(encoding="text/html") <![CDATA[<b>]]>',
+			'math(annotation-xml("<![CDATA[<b>]]>"))',
+		],
+		[
+			'one in an element of HTML, which is a comment',
+			'svg\n  title\n    b <![CDATA[a]]>',
+			'svg(title(b(comment:<![CDATA[a]]>)))',
+		],
 	])('%s', (_, code, expected) => {
 		expect(tree(code)).toBe(expected);
 	});
@@ -259,4 +294,47 @@ describe('Codes made at random', () => {
 			}
 		}
 	});
+});
+
+describe('The data of a text over some lines, which has a CDATA section', () => {
+	const dataOf = (code: string) =>
+		parser.parse(code).nodeList.flatMap(node => (node.type === 'text' ? [node.data] : []));
+
+	test.each([
+		['has no delimiter', 'svg\n  title.\n    <![CDATA[a &amp;\n    b]]>', ['\n    a &amp;\nb']],
+		['is empty in an empty section', 'svg\n  title\n    | <![CDATA[\n    | ]]>', ['\n']],
+		['is decoded around the section', 'svg\n  text\n    | &amp;<![CDATA[&amp;\n    | ]]>&amp;', ['&&amp;\n&']],
+		[
+			'is as written after code in the section',
+			'svg\n  title.\n    <![CDATA[a#{x}\n    &amp;]]>\n    &amp;',
+			[undefined, '\n&amp;\n&'],
+		],
+		[
+			'is as written in each branch that closes the section',
+			'svg\n  title\n    | <![CDATA[\n    | a\n    if x\n      | &amp;\n      | ]]>\n    else\n      | &lt;\n      | ]]>',
+			['\na', '&amp;\n', '&lt;\n'],
+		],
+		[
+			'is decoded after a statement that closes the section in one branch only',
+			'svg\n  title\n    | <![CDATA[a\n    if x\n      | b]]>\n    else\n      | &lt;\n      | c\n    | &amp;\n    | d',
+			[undefined, undefined, '&lt;\nc', '&\nd'],
+		],
+		['keeps the delimiters in an element of HTML', 'textarea\n  | <![CDATA[a\n  | ]]>', ['<![CDATA[a\n]]>']],
+	])('%s', (_, code, expected) => {
+		expect(dataOf(code)).toStrictEqual(expected);
+	});
+});
+
+test('A text in a branch tells whether a CDATA section is open where it starts', () => {
+	const code =
+		'svg\n  title\n    | <![CDATA[a\n    if x\n      | b]]>\n    else\n      | c\n      if y\n        | d\n      else\n        | d]]>\n    | e';
+	const texts = parser.parse(code).nodeList.flatMap(node => (node.type === 'text' ? [node] : []));
+	expect(texts.map(({ raw, startsInCDATASection }) => [raw, startsInCDATASection])).toStrictEqual([
+		['<![CDATA[a', false],
+		['b]]>', true],
+		['c', true],
+		['d', true],
+		['d]]>', true],
+		['e', false],
+	]);
 });
