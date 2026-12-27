@@ -63,7 +63,7 @@ npm install -D @markuplint/vue-parser @markuplint/vue-spec
 
 :::caution[未対応の構文]
 
-以下のテンプレートエンジンまたは構文は、複雑な属性記述に対応できていません。
+以下のテンプレートエンジンまたは構文は、複雑な属性記述と、CDATAセクションの中の一部の分岐に対応できていません。
 
 - [PHP](https://www.php.net/)
 - [Smarty](https://www.smarty.net/)
@@ -97,7 +97,14 @@ npm install -D @markuplint/vue-parser @markuplint/vue-spec
 <div attr={{ value }}></div>
 ```
 
-**プルリクエスト募集中**: この問題は開発者も認識しており、Issue [#240](https://github.com/markuplint/markuplint/issues/240)を作成しています。
+SVGやMathMLのCDATAセクションを分岐の中で閉じていて、後の分岐にタグがあるコードです。そのタグは要素としてチェックされます。
+
+<!-- prettier-ignore -->
+```php
+<svg><text><![CDATA[a<?php if ($x): ?>b]]><?php else: ?><b>c</b>]]><?php endif; ?></text></svg>
+```
+
+**プルリクエスト募集中**: これらの問題は開発者も認識しており、Issue [#240](https://github.com/markuplint/markuplint/issues/240)を作成しています。
 
 :::
 
