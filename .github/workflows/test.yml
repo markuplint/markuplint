@@ -187,6 +187,9 @@ jobs:
               run: yarn lint-check:eslint
 
     os-setup:
+        # A runner can stop responding, and a limit inside the job does not end it then
+        # (https://github.com/actions/runner-images/issues/15596). The default is six hours.
+        timeout-minutes: 30
         runs-on: ${{ matrix.os }}
 
         # For PRs from Renovate, update production dependencies only and then run tests.
@@ -200,7 +203,12 @@ jobs:
             fail-fast: false
             matrix:
                 os:
-                    - macos-latest
+                    # Not `macos-latest`, which is arm64: GitHub has too few runners of it, and
+                    # cancels a job that has waited 15 minutes for one
+                    # (https://github.com/actions/runner-images/issues/15291).
+                    # This line has no native code of its own, so it goes without a test on arm64.
+                    # The label names one version of macOS: replace it when GitHub retires that image.
+                    - macos-26-intel
                     - windows-latest
                 node: [24]
                 include:
@@ -250,12 +258,15 @@ jobs:
 
     test:
         needs: [os-setup, build]
+        # As in `os-setup`, with room for the three attempts of the step `Test`
+        timeout-minutes: 45
         runs-on: ${{ matrix.os }}
         strategy:
             fail-fast: false
             matrix:
                 os:
-                    - macos-latest
+                    # The same as in `os-setup`, whose cache this job restores.
+                    - macos-26-intel
                     - windows-latest
                 node: [24]
                 shard: [1/4, 2/4, 3/4, 4/4]
@@ -326,7 +337,7 @@ jobs:
             - name: Test
               uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
               with:
-                  timeout_minutes: 20
+                  timeout_minutes: 10
                   max_attempts: 3
                   shell: bash
                   command: yarn vitest run --shard=${{ matrix.shard }}
