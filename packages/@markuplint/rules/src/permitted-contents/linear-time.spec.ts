@@ -1,4 +1,4 @@
-import type { Element } from './types.js';
+import type { Element, TagRule } from './types.js';
 
 import specs from '@markuplint/html-spec';
 import { createTestElement } from '@markuplint/ml-core';
@@ -151,5 +151,51 @@ describe('the work grows in proportion to the number of the children', () => {
 		const growth = countReadsOf(nest(200)) / countReadsOf(nest(100));
 		expect(growth).toBeGreaterThan(GROWTH.least);
 		expect(growth).toBeLessThan(GROWTH.most);
+	});
+
+	describe('elements whose model is chosen among those of a `choice`', () => {
+		const rules: TagRule[] = [
+			{ tag: 'x-a', contents: [{ choice: [[{ oneOrMore: '#phrasing' }], [{ transparent: ':not(b)' }]] }] },
+			{
+				tag: 'x-b',
+				contents: Array.from({ length: 6 }, () => ({
+					choice: [[{ optional: 'i' }], [{ transparent: ':not(b)' }]],
+				})),
+			},
+		];
+		const countReadsByRules = (html: string, documentOptions: DocumentOptions = {}) => {
+			const elements = inOrder(createTestElement(html, { specs, ...documentOptions }));
+			return countReads(() => {
+				for (const el of elements) {
+					contentModel(
+						el,
+						rules,
+						{ ignoreHasMutableChildren: true, evaluateConditionalChildNodes: false },
+						'pretended',
+					);
+					clearTransparentMode();
+				}
+			});
+		};
+
+		test.each(['x-a', 'x-b'])('the children of <%s>', name => {
+			const create = (size: number) => `<div><${name}>${'<u>a</u>'.repeat(size)}<div>b</div></${name}></div>`;
+			const growth = countReadsByRules(create(600)) / countReadsByRules(create(300));
+			expect(growth).toBeLessThan(GROWTH.most);
+		});
+
+		test('nested templates of Vue, not with the product of their branches', () => {
+			const nest = (depth: number) => {
+				const start = '<template v-if="a"><u v-if="b">a</u><i v-else>b</i>'.repeat(depth);
+				return `<template><x-a>${start}${'</template>'.repeat(depth)}</x-a></template>`;
+			};
+			const count = (depth: number) => countReadsByRules(nest(depth), { parser: vueParser });
+			expect(count(20) / count(10)).toBeLessThan(6);
+		});
+
+		test('nested ones, with the square of the depth at most: each reads what is looked through in it', () => {
+			const nest = (depth: number) => `<div>${'<x-a>'.repeat(depth)}<div>a</div>${'</x-a>'.repeat(depth)}</div>`;
+			expect(countReadsByRules(nest(80)) / countReadsByRules(nest(40))).toBeLessThan(4.5);
+		});
 	});
 });

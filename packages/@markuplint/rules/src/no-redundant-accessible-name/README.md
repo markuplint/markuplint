@@ -21,7 +21,7 @@ The `label` attribute is a source for an `option` and an `optgroup`, because [HT
 
 A `label` is a source only for its [labeled control](https://html.spec.whatwg.org/multipage/forms.html#labeled-control), and only when it has text. It is not a source for a second control in the `label`, or for a control in a `label` whose `for` refers to another element. An empty `label` is not a source.
 
-Text is not a source when the user agent provides the name of the element, as with `install`, whose content is fallback content.
+Text is not a source when the user agent provides the name of the element, as with `install`, whose content is fallback content. Nor is the text in a `video`, `audio`, `iframe`, `meter` or `progress`, or in an `object` that has a `data` attribute with a value, as it is not shown where the element is supported.
 
 > [!WARNING]
 > Default severity is `warning`.

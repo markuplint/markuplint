@@ -120,9 +120,9 @@ description: HTML要素のコンテンツモデルと構造的な制約を検証
 
 許可する要素を配列で指定します。配列の順番は**許可するコンテンツの順番**を意味します。配列に含まれないコンテンツは**許可されません**。
 
-各項目は、`require`、`optional`、`oneOrMore`、`zeroOrMore`、`choice`の5つのキーワードのいずれかを使って定義します。
+各項目は、`require`、`optional`、`oneOrMore`、`zeroOrMore`、`choice`、`transparent`の6つのキーワードのいずれかを使って定義します。
 
-そのうち`require`、`optional`、`oneOrMore`、`zeroOrMore`は要素の個数を表します。キーワードをキーにして、タグ名（テキストノードの場合は`#text`）を指定します。1つの項目に複数のキーワードは指定できません。
+そのうち`require`、`optional`、`oneOrMore`、`zeroOrMore`は要素の個数を表します。キーワードをキーにして、タグ名（テキストノードの場合は`#text`）を指定します。値には、タグ名の配列（いずれかを許可）や、項目の配列（まとめて繰り返すグループ）も指定できます。1つの項目に複数のキーワードは指定できません。
 
 ```json class=config
 {
@@ -187,6 +187,29 @@ description: HTML要素のコンテンツモデルと構造的な制約を検証
   }
 }
 ```
+
+選択肢には、項目を1つ、または順番に並べた項目の配列を指定します（例: `{ "choice": [[{ "require": "x-title" }, { "require": "x-item" }], { "oneOrMore": "y-item" }] }`）。
+
+---
+
+`transparent`キーワードを指定すると、HTMLの`<a>`や`<ins>`と同じように、要素が[トランスペアレント](https://momdo.github.io/html/dom.html#transparent-content-models)になります。ほかの項目に当てはまらない子は、その外側の要素の子としても検査します。値には、それらの子が一致しなければならないセレクタを指定します。すべて許可する場合は`*`を指定します。
+
+```json class=config
+{
+  "rules": {
+    "permitted-contents": [
+      {
+        "tag": "x-container",
+        "contents": [{ "zeroOrMore": "x-header" }, { "transparent": ":not(b)" }]
+      }
+    ]
+  }
+}
+```
+
+`choice`の中では、ほかの選択肢がすべての子に当てはまらない場合だけ、要素をトランスペアレントとして扱います。
+
+次の場合、`transparent`の項目は検査せず、どの子も許可します。繰り返せるグループの中にある場合（`{ "oneOrMore": [{ "transparent": ":not(b)" }] }`）と、`transparent`を含む`choice`の組み合わせが64通りを超える場合です。
 
 ### [`pretenders`](/docs/guides/beyond-html#pretenders)オプションと併用したタグルール
 

@@ -1,5 +1,7 @@
 import type { PretenderContent } from '@markuplint/ml-config';
 
+import type { TagRule } from './types.js';
+
 import { mlRuleTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
 
@@ -7403,5 +7405,452 @@ describe('a child that is wrong in one branch beside one that is wrong in all', 
 				raw,
 			})),
 		);
+	});
+});
+
+describe('a transparent entry of a tag rule that is in a choice or in a group', () => {
+	type Contents = Exclude<TagRule['contents'], boolean>;
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const T = (condition: string) => ({ transparent: condition });
+	const choice = (...branches: readonly Contents[]) => [{ choice: branches }] as unknown as Contents;
+	const lint = async (contents: Contents, code: string, config: object = {}, options: object = {}) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			...config,
+			rule: { value: [{ tag: 'x-a', contents }], options },
+		});
+		return violations.map(({ col, raw, message }) => `${col} ${raw}: ${message}`);
+	};
+	const disallows = (col: number, name: string) => [
+		`${col} <${name}>: The "x-a" element is a transparent model but also disallows the "${name}" element in this context`,
+	];
+	const notAllowed = (col: number, name: string, place: string) => [
+		`${col} <${name}>: The "${name}" element is not allowed in the "${place}" element through the transparent model in this context`,
+	];
+	const evaluated = { evaluateConditionalChildNodes: true };
+	const phrasing = '#phrasing';
+
+	test('[permitted-contents-449] what no branch takes is reported', async () => {
+		const contents = choice([T(':not(b)')], [{ require: 'i' }]);
+		expect(await lint(contents, '<x-a><b>x</b></x-a>')).toStrictEqual(disallows(6, 'b'));
+		expect(await lint(contents, '<x-a><i>x</i><b>x</b></x-a>')).toStrictEqual(disallows(14, 'b'));
+		expect(await lint(contents, '<x-a><u>x</u></x-a>')).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-450] what a branch without the entry takes is not', async () => {
+		expect(await lint(choice([T(':not(i)')], [{ require: 'i' }]), '<x-a><i>x</i></x-a>')).toStrictEqual([]);
+		// In any order of the branches
+		const contents = choice([{ require: 'i' }], [T(':not(b)')]);
+		expect(await lint(contents, '<x-a><i>x</i></x-a>')).toStrictEqual([]);
+		expect(await lint(contents, '<x-a><i>x</i><u>x</u></x-a>')).toStrictEqual([]);
+		expect(await lint(contents, '<x-a><i>x</i><b>x</b></x-a>')).toStrictEqual(disallows(14, 'b'));
+	});
+
+	test('[permitted-contents-451] what the entry takes is judged in the element around', async () => {
+		const contents = choice([T(':not(b)')], [{ require: 'i' }]);
+		expect(await lint(contents, '<span><x-a><div>x</div></x-a></span>')).toStrictEqual(
+			notAllowed(12, 'div', 'span'),
+		);
+		expect(await lint(contents, '<div><x-a><div>x</div></x-a></div>')).toStrictEqual([]);
+		expect(await lint(contents, '<span><x-a><x-a><div>x</div></x-a></x-a></span>')).toStrictEqual(
+			notAllowed(17, 'div', 'span'),
+		);
+	});
+
+	test('[permitted-contents-452] but not when a branch without it takes the same', async () => {
+		const contents = choice([T(':not(b)')], [{ require: 'div' }]);
+		expect(await lint(contents, '<span><x-a><div>x</div></x-a></span>')).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-453] a branch without the entry looks through the transparent elements in it', async () => {
+		const contents = choice([{ oneOrMore: phrasing }], [T(':not(b)')]);
+		expect(await lint(contents, '<x-a><ins><div>x</div></ins></x-a>')).toStrictEqual([]);
+		expect(await lint(contents, '<x-a><ins><div>x</div></ins><b>x</b></x-a>')).toStrictEqual(disallows(29, 'b'));
+	});
+
+	test('[permitted-contents-454] another entry in the branch takes its children first', async () => {
+		const contents = choice([{ zeroOrMore: 'source' }, T(':not(b)')], [{ require: 'i' }]);
+		expect(await lint(contents, '<span><x-a><source src="a"><u>x</u></x-a></span>')).toStrictEqual([]);
+		expect(await lint(contents, '<span><x-a><source src="a"><b>x</b></x-a></span>')).toStrictEqual(
+			disallows(28, 'b'),
+		);
+	});
+
+	test('[permitted-contents-455] in a group that is taken once at most', async () => {
+		expect(await lint([{ require: [T(':not(b)')] }], '<x-a><b>x</b></x-a>')).toStrictEqual(disallows(6, 'b'));
+		expect(await lint([{ optional: [T(':not(b)')] }], '<x-a><b>x</b></x-a>')).toStrictEqual(disallows(6, 'b'));
+		expect(await lint([{ optional: [T(':not(b)')] }], '<span><x-a><div>x</div></x-a></span>')).toStrictEqual(
+			notAllowed(12, 'div', 'span'),
+		);
+		// What a repeated one means is not defined
+		expect(await lint([{ oneOrMore: [T(':not(b)')] }], '<x-a><b>x</b></x-a>')).toStrictEqual([]);
+		const repeated = [{ oneOrMore: choice([T(':not(b)')], [{ require: 'b' }]) }];
+		expect(await lint(repeated, '<x-a><i>x</i><b>x</b></x-a>')).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-456] two of them take what either takes', async () => {
+		for (const contents of [
+			[T(':not(b, u)'), T(':not(i, u)')],
+			choice([T(':not(b, u)'), T(':not(i, u)')], [{ require: 'a' }]),
+		]) {
+			expect(await lint(contents, '<x-a><b>x</b><i>x</i></x-a>')).toStrictEqual([]);
+			expect(await lint(contents, '<x-a><b>x</b><u>x</u></x-a>')).toStrictEqual(disallows(14, 'u'));
+		}
+	});
+
+	const either = choice([T(':not(i)')], [{ require: 'i' }]);
+	test.each([
+		['{#if a}<i>x</i>{:else}<u>x</u>{/if}', {}],
+		['{#if a}<i>x</i>{:else}<u>x</u>{/if}', evaluated],
+	])('[permitted-contents-457] each render may be taken by another branch: %s %j', async (content, options) => {
+		expect(await lint(either, `<x-a>${content}</x-a>`, svelte, options)).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-458] what no branch takes in every render is reported', async () => {
+		const contents = choice([T(':not(b)')], [{ require: 'i' }]);
+		const code = '<x-a>{#if a}<b>x</b>{:else}<b>y</b>{/if}</x-a>';
+		expect(await lint(contents, code, svelte)).toStrictEqual([...disallows(13, 'b'), ...disallows(28, 'b')]);
+		const one = '<x-a>{#if a}<b>x</b>{:else}<u>y</u>{/if}</x-a>';
+		expect(await lint(contents, one, svelte)).toStrictEqual([]);
+		expect(await lint(contents, one, svelte, evaluated)).toStrictEqual(disallows(13, 'b'));
+	});
+
+	test('[permitted-contents-459] only the renders that the entry takes are judged in the element around', async () => {
+		const code = '<span><x-a>{#if a}<div>x</div>{:else}<i>x</i>{/if}</x-a></span>';
+		expect(await lint(either, code, svelte)).toStrictEqual([]);
+		expect(await lint(either, code, svelte, evaluated)).toStrictEqual(notAllowed(19, 'div', 'span'));
+	});
+
+	test('[permitted-contents-460] what a branch requires may be in a conditional block', async () => {
+		const contents = choice([{ require: 'i' }, { require: 'u' }, { require: 's' }], [T(':not(i)')]);
+		const code = '<x-a><i>x</i>{#if a}<u>x</u><s>x</s>{:else}<u>y</u><s>y</s>{/if}</x-a>';
+		expect(await lint(contents, code, svelte)).toStrictEqual([]);
+		expect(await lint(contents, code, svelte, evaluated)).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-461] what is in a template of Vue is read for each branch', async () => {
+		const code = '<template><x-a><template v-if="a"><b>x</b></template></x-a></template>';
+		const excluded = T(':not(b, :has(b))');
+		expect(await lint(choice([excluded], [{ optional: 'b' }]), code, vue)).toStrictEqual([]);
+		expect(await lint(choice([excluded], [{ require: 'i' }]), code, vue)).toStrictEqual(disallows(35, 'b'));
+	});
+
+	test.each([
+		['<i>x</i>{b}', [{ require: 'i' }, { require: 'u' }]],
+		// A component is known by its name when a tag rule is written for the element
+		['<i>x</i><Item />', [{ require: 'i' }, { require: 'Item' }]],
+		['{b}<i>x</i>', [{ optional: 'u' }, { require: 'i' }]],
+	] as [string, Contents][])(
+		'[permitted-contents-462] what code renders may be what a branch requires: %s',
+		async (content, branch) => {
+			const contents = choice([T(':not(i)')], branch);
+			expect(
+				await lint(contents, `<div><x-a>${content}</x-a></div>`, jsx, { ignoreHasMutableChildren: true }),
+			).toStrictEqual([]);
+		},
+	);
+
+	test('[permitted-contents-463] branches whose tags are beside the children are not read together', async () => {
+		const ejs = { parser: { '.*': '@markuplint/ejs-parser' } };
+		const branches = (a: string, b: string) =>
+			`<span><x-a><% if (a) { %>${a}<% } else { %>${b}<% } %></x-a></span>`;
+		expect(await lint(either, branches('<i>x</i>', '<u>x</u>'), ejs)).toStrictEqual([]);
+		const orDiv = choice([T(':not(i)')], [{ require: 'div' }]);
+		expect(await lint(orDiv, branches('<div>x</div>', '<u>x</u>'), ejs)).toStrictEqual([]);
+		expect(await lint(orDiv, branches('<div>x</div>', '<i>x</i>'), ejs)).toStrictEqual(disallows(52, 'i'));
+	});
+
+	test('[permitted-contents-464] the renders of a transparent child may be taken by different branches', async () => {
+		const contents = choice(
+			[{ require: 'ins' }, { require: 'i' }],
+			[{ require: 'ins' }, { require: 'div' }],
+			[T(':not(b)')],
+		);
+		const code = '<span><x-a><ins>{#if a}<i>x</i>{:else}<div>x</div>{/if}</ins></x-a></span>';
+		expect(await lint(contents, code, svelte, evaluated)).toStrictEqual([]);
+		expect(await lint(contents, '<span><x-a><ins><p>x</p></ins></x-a></span>')).toStrictEqual(
+			notAllowed(17, 'p', 'span'),
+		);
+	});
+
+	test('[permitted-contents-465] nor does the limit of the patterns make a branch fail', async () => {
+		const group = { oneOrMore: [{ require: 'ins' }, { choice: [[{ require: 'i' }], [{ require: 'div' }]] }] };
+		const contents = choice([group] as unknown as Contents, [T(':not(b)')]);
+		const inserted = '<ins>{#if a}<i>x</i>{:else}<div>x</div>{/if}</ins>';
+		const code = `<span><x-a>${inserted.repeat(12)}</x-a></span>`;
+		expect(await lint(contents, code, svelte, evaluated)).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-466] what is not known is decided by the option of each element', async () => {
+		const either = choice([T(':not(b)')], [{ require: 'i' }, { require: 'div' }]);
+		const { violations } = await mlRuleTest(rule, '<span><x-b><x-a><i>x</i>{b}<div>y</div></x-a></x-b></span>', {
+			...jsx,
+			rule: {
+				value: [
+					{ tag: 'x-a', contents: either },
+					{ tag: 'x-b', contents: choice([T(':not(x-a, :has(div))')], [{ require: 'x-a' }]) },
+				],
+				options: { ignoreHasMutableChildren: false },
+			},
+			nodeRule: [{ selector: 'x-b', rule: { options: { ignoreHasMutableChildren: true } } }],
+		});
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		['vue', vue, '<template><div><x-a><i>x</i>{{ t }}</x-a></div></template>'],
+		['vue', vue, '<template><div><x-a>{{ t }}</x-a></div></template>'],
+		['svelte', svelte, '<div><x-a><i>x</i>{t}</x-a></div>'],
+		['jsx', jsx, '<div><x-a><i>x</i>{`${t}`}</x-a></div>'],
+	])(
+		'[permitted-contents-467] code that renders a text is no element that a branch requires (%s: %s)',
+		async (_, config, code) => {
+			const contents = choice([{ require: 'i' }, { require: 'u' }], [T(':not(s)')]);
+			expect(await lint(contents, code, config)).toStrictEqual([]);
+			// But it may be the text that one requires
+			const withText = choice([{ optional: 'i' }, { require: '#nonEmptyText' }], [T(':not(i)')]);
+			expect(await lint(withText, code, config)).toStrictEqual([]);
+		},
+	);
+
+	test('[permitted-contents-471] code whose values are told, and a component that a branch names, are known', async () => {
+		const requiresBoth = [{ require: 'i' }, { require: 'u' }];
+		for (const contents of [choice([T(':not(b)')], requiresBoth), choice(requiresBoth, [T(':not(b)')])]) {
+			const code = '<div><x-a>{a ? <i>x</i> : <s>x</s>}</x-a></div>';
+			expect(await lint(contents, code, jsx)).toStrictEqual([]);
+		}
+		const none = '<div><x-a>{a ? <></> : <u>x</u>}</x-a></div>';
+		expect(await lint(choice([T(':not(b)')], [{ require: 'i' }]), none, jsx)).toStrictEqual([]);
+		const named = choice([T(':not(b)')], [{ zeroOrMore: 'Foo' }, { require: 'i' }]);
+		expect(await lint(named, '<div><x-a><Foo/></x-a></div>', jsx)).toStrictEqual([]);
+		expect(await lint(named, '<div><x-a><Foo/></x-a></div>', svelte)).toStrictEqual([]);
+		expect(await lint(named, '<template><div><x-a><Foo/></x-a></div></template>', vue)).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-472] one node of a chain is rendered, a template among them', async () => {
+		const inVue = (content: string) => `<template><x-a>${content}</x-a></template>`;
+		for (const contents of [
+			choice([T(':not(i)')], [{ require: 'i' }]),
+			choice([{ require: 'i' }], [T(':not(i)')]),
+		]) {
+			for (const content of [
+				'<i v-if="a">x</i><template v-else><i>y</i></template>',
+				'<template v-if="a"><i>x</i></template><i v-else>y</i>',
+				'<template v-if="a"><i>x</i></template> <template v-else-if="b"><i>y</i></template> <i v-else>z</i>',
+			]) {
+				expect(await lint(contents, inVue(content), vue)).toStrictEqual([]);
+			}
+		}
+		const withOther = choice([{ optional: 'b' }, { require: 'div' }], [T(':not(b, i)')]);
+		const content = '<b>x</b><template v-if="a"><div>x</div></template><template v-else><div>x</div></template>';
+		expect(await lint(withOther, inVue(content), vue)).toStrictEqual([]);
+		// Two chains are rendered together
+		const two = '<template v-if="a"><i>x</i></template><template v-if="b"><u>y</u></template>';
+		expect(await lint(choice([{ require: 'i' }, { require: 'u' }], [T(':not(i)')]), inVue(two), vue)).toStrictEqual(
+			[],
+		);
+	});
+
+	test('[permitted-contents-473] of two transparent branches, the one that takes more by itself is read', async () => {
+		const other = T(':not(b)');
+		for (const contents of [
+			choice([other], [{ oneOrMore: 'source' }, other]),
+			choice([{ oneOrMore: 'source' }, other], [other]),
+		]) {
+			const code = '<div><x-a><source src="a"><p>x</p></x-a></div>';
+			expect(await lint(contents, code)).toStrictEqual([]);
+			expect(await lint(contents, '<span><x-a><source src="a"><p>x</p></x-a></span>')).toStrictEqual(
+				notAllowed(28, 'p', 'span'),
+			);
+		}
+	});
+
+	test('[permitted-contents-474] a child that is wrong in every render is reported beside a block that may have a required one', async () => {
+		const contents = choice([T(':not(b)')], [{ require: 'i' }, { oneOrMore: phrasing }]);
+		const code = (inBlock: string) => `<x-a><b>x</b>{#if a}${inBlock}{/if}</x-a>`;
+		expect(await lint(contents, code('<u>x</u>'), svelte)).toStrictEqual(disallows(6, 'b'));
+		expect(await lint([{ require: 'i' }, { zeroOrMore: 'u' }], code('<i>x</i>'), svelte)).toStrictEqual([
+			'1 <x-a>: Require an element. (Need "i")',
+		]);
+	});
+
+	test('[permitted-contents-475] a component is known by its name in the element that a tag rule is written for', async () => {
+		const contents = choice([{ require: 'i' }, { require: 'div' }], [T(':not(b)')]);
+		const code = '<span><x-a><Item/><div>x</div></x-a></span>';
+		expect(await lint(contents, code, jsx)).toStrictEqual(notAllowed(19, 'div', 'span'));
+		// Nor is it the `i` that a branch with its name requires
+		const named = choice([{ zeroOrMore: 'Item' }, { require: 'i' }, { zeroOrMore: 'div' }], [T(':not(b)')]);
+		expect(await lint(named, code, jsx)).toStrictEqual(notAllowed(19, 'div', 'span'));
+	});
+
+	test('[permitted-contents-478] a branch that takes the children by itself takes them in a choice', async () => {
+		for (const [branch, code] of [
+			[[{ oneOrMore: '#text' }], '<x-a></x-a>'],
+			[[{ optional: 'b' }, { oneOrMore: '#text' }], '<x-a><b>x</b></x-a>'],
+			[[T(':not(b)'), { oneOrMore: phrasing }], '<x-a><div>x</div><u>x</u></x-a>'],
+		] as const) {
+			expect(await lint([...branch], `<div>${code}</div>`)).toStrictEqual([]);
+			const other = [T(':not(div, b)'), { require: 'i' }];
+			expect(await lint(choice(other, [...branch]), `<div>${code}</div>`)).toStrictEqual([]);
+			expect(await lint(choice([...branch], other), `<div>${code}</div>`)).toStrictEqual([]);
+		}
+	});
+
+	test('[permitted-contents-479] a transparent entry takes what the entries before and after it leave', async () => {
+		const both = [{ require: 'i' }, { require: 'u' }];
+		for (const [contents, code] of [
+			[[T(':not(b)'), { require: 'i' }, T('*')], '<u>1</u><i>2</i><u>3</u>'],
+			[[T(':not(b)'), { require: 'i' }, T('*')], '<i>1</i><b>2</b><i>3</i>'],
+			[[T('*'), { require: 'i' }, T(':not(b)')], '<i>1</i><b>2</b><i>3</i>'],
+			[[{ optional: both }, T(':not(u)')], '<i>1</i><u>2</u>'],
+			[[{ choice: [[{ require: 'i' }], both] }, T(':not(u)')], '<i>1</i><u>2</u>'],
+			[[T(':not(b)'), { require: 'b' }], '<u>1</u><b>2</b>'],
+		] as [Parameters<typeof lint>[0], string][]) {
+			expect(await lint(contents, `<div><x-a>${code}</x-a></div>`)).toStrictEqual([]);
+		}
+		const between = [T(':not(b)'), { require: 'i' }, T(':not(s)')];
+		expect(await lint(between, '<x-a><b>1</b><i>2</i><b>3</b><s>4</s></x-a>')).toStrictEqual([
+			...disallows(6, 'b'),
+			...disallows(30, 's'),
+		]);
+	});
+
+	test('[permitted-contents-480] a branch that takes the children without what a condition renders is enough', async () => {
+		const content = '<i>x</i><template v-if="a"><u>x</u></template>';
+		for (const contents of [
+			choice([{ require: 'i' }], [T(':not(i)')]),
+			choice([T(':not(i)')], [{ require: 'i' }]),
+		]) {
+			expect(await lint(contents, `<template><x-a>${content}</x-a></template>`, vue)).toStrictEqual([]);
+			expect(await lint(contents, '<x-a><i>x</i>{#if a}<u>x</u>{/if}</x-a>', svelte)).toStrictEqual([]);
+		}
+	});
+
+	test('[permitted-contents-481] what a template of a loop holds is read for a branch', async () => {
+		const contents = choice([{ require: 'i', min: 2 }], [T(':not(i)')]);
+		const code = '<template><x-a><i>x</i><template v-for="a in b"><i>x</i></template></x-a></template>';
+		expect(await lint(contents, code, vue)).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-482] a block that may render nothing takes no place of a child', async () => {
+		for (const [contents, code] of [
+			[[{ optional: 'b' }, T(':not(b, i)')], '{#if a}<u>x</u>{/if}<b>x</b>'],
+			[[T(':not(i)'), { require: 'div' }, T(':not(b)')], '<b>x</b>{#if a}<u>x</u>{/if}<div>x</div>'],
+		] as [Parameters<typeof lint>[0], string][]) {
+			expect(await lint(contents, `<span><x-a>${code}</x-a></span>`, svelte)).toStrictEqual([]);
+		}
+	});
+
+	test('[permitted-contents-476] the texts and the code of a branch that has text only are one text', async () => {
+		const { violations } = await mlRuleTest(rule, '<x-o><x-a>a{t}c</x-a></x-o>', {
+			...svelte,
+			rule: {
+				value: [
+					{ tag: 'x-o', contents: [{ require: 'x-a' }] },
+					{ tag: 'x-a', contents: choice([{ require: '#text' }], [T(':not(b)')]) },
+				],
+			},
+		});
+		expect(violations).toStrictEqual([]);
+	});
+});
+
+describe('what is written in a tag rule', () => {
+	test('[permitted-contents-468] a branch of a choice is an entry or an array of entries', async () => {
+		const violations = async (choice: unknown, code: string) =>
+			(
+				await mlRuleTest(rule, code, {
+					rule: { value: [{ tag: 'x-container', contents: [{ choice }] }] as unknown as TagRule[] },
+				})
+			).violations;
+		const notAllowed = 'The "y-item" element is not allowed in the "x-container" element in this context';
+		const tooMany = 'There is more content than it needs. The max number of elements required is one';
+		for (const [choice, message] of [
+			[[{ oneOrMore: 'x-item' }, { oneOrMore: 'y-item' }], notAllowed],
+			[[[{ oneOrMore: 'x-item' }], [{ oneOrMore: 'y-item' }]], notAllowed],
+			[
+				[{ require: [{ choice: [{ oneOrMore: 'x-item' }, { oneOrMore: 'y-item' }] }] }, { require: 'z-item' }],
+				tooMany,
+			],
+		] as const) {
+			expect(await violations(choice, '<x-container><x-item></x-item></x-container>')).toStrictEqual([]);
+			expect(await violations(choice, '<x-container><y-item></y-item></x-container>')).toStrictEqual([]);
+			expect(
+				await violations(choice, '<x-container><x-item></x-item><y-item></y-item></x-container>'),
+			).toStrictEqual([
+				{
+					severity: 'error',
+					line: 1,
+					col: 31,
+					message,
+					raw: '<y-item>',
+				},
+			]);
+		}
+	});
+
+	test('[permitted-contents-469] so is one of a conditional content model', async () => {
+		const value = [
+			{
+				tag: 'x-a',
+				contents: false,
+				conditional: [{ condition: '[open]', contents: [{ choice: [{ require: 'i' }, { require: 'u' }] }] }],
+			},
+		] as unknown as TagRule[];
+		expect((await mlRuleTest(rule, '<x-a open><u>x</u></x-a>', { rule: { value } })).violations).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-470] nodes that are not rendered together are not wrong for that, however many there are', async () => {
+		const config = {
+			parser: { '.*': '@markuplint/svelte-parser' },
+			rule: {
+				value: [
+					{
+						tag: 'x-c',
+						contents: [
+							{ oneOrMore: [{ require: 'ins' }, { choice: [[{ require: 'i' }], [{ require: 'div' }]] }] },
+						],
+					},
+				] as unknown as TagRule[],
+				options: { evaluateConditionalChildNodes: true },
+			},
+		};
+		const inserted = '<ins>{#if a}<i>x</i>{:else}<div>x</div>{/if}</ins>'.repeat(12);
+		expect((await mlRuleTest(rule, `<x-c>${inserted}</x-c>`, config)).violations).toStrictEqual([]);
+		// One that has no place in any render is told
+		const code = `<x-c>${inserted}<s>x</s></x-c>`;
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: code.indexOf('<s>') + 1,
+				message: 'The "s" element is not allowed in the "x-c" element in this context',
+				raw: '<s>',
+			},
+		]);
+	});
+
+	test('[permitted-contents-477] a branch of a choice that takes some of the children gives way to one that takes all', async () => {
+		const violations = async (code: string) =>
+			(
+				await mlRuleTest(rule, code, {
+					rule: {
+						value: [
+							{ tag: 'x-a', contents: [{ choice: [[{ require: 'i' }], [{ oneOrMore: '#phrasing' }]] }] },
+						],
+					},
+				})
+			).violations;
+		expect(await violations('<x-a><i>x</i><u>x</u></x-a>')).toStrictEqual([]);
+		expect(await violations('<x-a><i>x</i><div>x</div></x-a>')).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 14,
+				message: 'The "div" element is not allowed in the "x-a" element in this context',
+				raw: '<div>',
+			},
+		]);
 	});
 });

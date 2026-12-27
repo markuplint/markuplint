@@ -13,7 +13,6 @@ import { asciiLowerCase, hasText, splitOnAsciiWhitespace, trimAsciiWhitespace } 
 
 import {
 	ELEMENT_NODE,
-	FALLBACK_CONTENT_ELEMENTS,
 	INPUT_TYPES_WITHOUT_PLACEHOLDER,
 	LABELABLE_ELEMENTS,
 	SVG_NAMESPACE,
@@ -21,6 +20,7 @@ import {
 	TEXT_NODE,
 	XHTML_NAMESPACE,
 } from '../../../const/index.js';
+import { hasUnrenderedChildren } from '../../dom/has-unrendered-children.js';
 import { getTreeParentElement, isRenderedAway } from '../../dom/tree-boundary.js';
 import { resolveAriaLabelledby } from './aria-steps.js';
 
@@ -79,7 +79,7 @@ export function resolveNameFromContent(
 			} else {
 				const result = computeFn(childEl, resolver, inLabelledbyTraversal, inside);
 				parts.push(
-					descendantText(childEl, result, () =>
+					descendantText(result, () =>
 						collectTextContent(childEl, resolver, inside, computeFn, inLabelledbyTraversal),
 					),
 				);
@@ -98,17 +98,13 @@ export function resolveNameFromContent(
  *
  * > Otherwise, if the current node has a Tooltip attribute, return its value.
  *
- * What the elements of {@link FALLBACK_CONTENT_ELEMENTS} hold is not rendered, so their `title` stays.
- *
  * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2
- * @param el - The descendant
  * @param result - The text alternative that the computation gave it
  * @param readContent - Collects the text of what it holds, for an element whose name is not that text
  * @returns The text to accumulate
  */
-export function descendantText(el: AccnameElement, result: AccnameResult, readContent: () => string): string {
-	const isTooltip = result.source === 'title' && !FALLBACK_CONTENT_ELEMENTS.has(el.localName);
-	if (result.name && !isTooltip) {
+export function descendantText(result: AccnameResult, readContent: () => string): string {
+	if (result.name && result.source !== 'title') {
 		return result.name;
 	}
 	const content = readContent();
@@ -169,7 +165,7 @@ function collectTextContent(
 			} else {
 				const result = computeFn(childEl, resolver, inLabelledbyTraversal, inside);
 				parts.push(
-					descendantText(childEl, result, () =>
+					descendantText(result, () =>
 						collectTextContent(childEl, resolver, inside, computeFn, inLabelledbyTraversal),
 					),
 				);
@@ -374,23 +370,20 @@ export function hidesOwnText(el: AccnameElement, resolver: AccnameResolver): boo
 
 /**
  * The child nodes to traverse for `el`: what the resolver says it renders,
- * or `el.childNodes` when it says nothing.
+ * or `el.childNodes` when it says nothing. An element that renders none of them ({@link hasUnrenderedChildren}) has none.
  */
 export function getChildNodes(el: AccnameElement, resolver: AccnameResolver): Iterable<AccnameNode> {
-	return resolver.getChildNodes?.(el) ?? el.childNodes;
+	return hasUnrenderedChildren(el) ? [] : (resolver.getChildNodes?.(el) ?? el.childNodes);
 }
 
 /**
  * `el.textContent` as the resolver sees the element: the text of the nodes it
- * says the element renders, at any depth. Text written inside a pretended
+ * says the element renders, at any depth ({@link getChildNodes}). Text written inside a pretended
  * component that never renders its children is not among them.
  */
 export function getTextContent(el: AccnameElement, resolver: AccnameResolver): string {
-	if (!resolver.getChildNodes) {
-		return el.textContent ?? '';
-	}
 	let text = '';
-	for (const child of resolver.getChildNodes(el)) {
+	for (const child of getChildNodes(el, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
 			text += child.textContent ?? '';
 		} else if (child.nodeType === ELEMENT_NODE) {

@@ -56,6 +56,7 @@ export * from './algorithm/aria/required-state.js';
 
 // DOM algorithms
 export { hasElementOfUnknownId, labelledbyMayReferToUnknownId } from './algorithm/dom/has-unknown-id.js';
+export { hasUnrenderedChildren } from './algorithm/dom/has-unrendered-children.js';
 export * from './algorithm/dom/tree-boundary.js';
 export { isHiddenFromName } from './algorithm/aria/accname/is-hidden-from-name.js';
 export { hasClosedText } from './algorithm/dom/is-closed-by-markup.js';

@@ -117,9 +117,9 @@ Specify the target element (tag) name. It is case-insensitive. In a Vue template
 
 Specify the allowed elements as an array. The order of the array is the **allowed content order**. Content that is not in the array is **not allowed**.
 
-Use one of the five keywords `require`, `optional`, `oneOrMore`, `zeroOrMore`, and `choice` for each item.
+Use one of the six keywords `require`, `optional`, `oneOrMore`, `zeroOrMore`, `choice` and `transparent` for each item.
 
-`require`, `optional`, `oneOrMore` and `zeroOrMore` set the number of elements. Use the keyword as the key and the tag name (or `#text` for text nodes) as the value. You can't use more than one keyword in an item.
+`require`, `optional`, `oneOrMore` and `zeroOrMore` set the number of elements. Use the keyword as the key and the tag name (or `#text` for text nodes) as the value. The value can also be an array of tag names, any of which is allowed, or an array of items, which are repeated as a group. You can't use more than one keyword in an item.
 
 ```json class=config
 {
@@ -184,6 +184,29 @@ The `choice` keyword takes an array and has the following meaning:
   }
 }
 ```
+
+Each of the choices is an item, or an array of items in order: `{ "choice": [[{ "require": "x-title" }, { "require": "x-item" }], { "oneOrMore": "y-item" }] }`.
+
+---
+
+The `transparent` keyword makes the element [transparent](https://html.spec.whatwg.org/multipage/dom.html#transparent-content-models), as `<a>` and `<ins>` are in HTML. The children that no other item takes are also checked as children of the element around it. The value is the selector that these children have to match. Use `*` to allow any of them.
+
+```json class=config
+{
+  "rules": {
+    "permitted-contents": [
+      {
+        "tag": "x-container",
+        "contents": [{ "zeroOrMore": "x-header" }, { "transparent": ":not(b)" }]
+      }
+    ]
+  }
+}
+```
+
+In a `choice`, the element is transparent only when the other choices don't take all of its children.
+
+A `transparent` item is not checked, and any child is allowed, when it is in a group that can repeat (`{ "oneOrMore": [{ "transparent": ":not(b)" }] }`), or when the `choice` items that have one can be combined in more than 64 ways.
 
 ### Tag rules with the [`pretenders`](/docs/guides/beyond-html#pretenders) option
 

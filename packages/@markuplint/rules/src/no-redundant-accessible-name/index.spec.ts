@@ -1171,3 +1171,48 @@ describe('a text that is not rendered is no source', () => {
 		expect(violations).toStrictEqual([violation('<input aria-label="A"/>', 51, 'aria-label', 'label')]);
 	});
 });
+
+describe('what is not rendered in an element is no source', () => {
+	test.each([
+		'<button aria-label="A"><video src="a.mp4">x</video></button>',
+		'<button aria-label="A"><audio src="a.mp3"><p>x</p></audio></button>',
+		'<button aria-label="A"><iframe src="a.html">x</iframe></button>',
+		'<button aria-label="A"><meter value="1">x</meter></button>',
+		'<button aria-label="A"><progress value="1">x</progress></button>',
+		'<button aria-label="A"><object data="a.svg">x</object></button>',
+		'<fieldset aria-label="A"><legend><video src="a.mp4">x</video></legend></fieldset>',
+	])('[no-redundant-accessible-name-102] %s', async code => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		'<video src="a.mp4">x</video>y',
+		'<canvas>x</canvas>',
+		'<object>x</object>',
+		'<object data="">x</object>',
+	])('[no-redundant-accessible-name-103] but what is rendered is one: %s', async content => {
+		const code = `<button aria-label="A">${content}</button>`;
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 1,
+				message: 'The accessible name from "aria-label" overrides "content"',
+				raw: '<button aria-label="A">',
+			},
+		]);
+	});
+
+	test('[no-redundant-accessible-name-104] nor is what a shadow tree does not render, or renders in such an element', async () => {
+		const violations = async (shadowTree: string) => {
+			const code = `<button aria-label="A"><x-v><template shadowrootmode="open">${shadowTree}</template>x</x-v></button>`;
+			return (await mlRuleTest(rule, code)).violations.map(({ message }) => message);
+		};
+		expect(await violations('<video><slot></slot></video>')).toStrictEqual([]);
+		expect(await violations('<b hidden><slot></slot></b>')).toStrictEqual([]);
+		expect(await violations('<b></b>')).toStrictEqual([]);
+		const reported = ['The accessible name from "aria-label" overrides "content"'];
+		expect(await violations('<b><slot></slot></b>')).toStrictEqual(reported);
+		expect(await violations('<b>y</b>')).toStrictEqual(reported);
+	});
+});
