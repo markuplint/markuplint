@@ -1382,6 +1382,30 @@ describe('dependencyMapper: a component reached through a member tag or a lazy v
 		).toStrictEqual([String.raw`\$Btn`]);
 	});
 
+	test('a digit at the start of a name is escaped by its code point', async () => {
+		await writeFile(path.join(tmpDir, 'a.tsx'), 'export const Item = () => <button />;\nexport default Item;\n');
+
+		const result = dependencyMapper(itemMap(), undefined, {
+			cwd: tmpDir,
+			entry: {
+				filePath: path.join(tmpDir, 'Page.vue'),
+				bindings: [
+					{
+						localName: 'Item',
+						importedName: 'default',
+						source: './a',
+						type: 'default',
+						registeredAs: '2col',
+					},
+				],
+			},
+		});
+
+		expect(result.map(pretender => pretender.selector).filter(selector => selector !== 'Item')).toStrictEqual([
+			String.raw`\32 col`,
+		]);
+	});
+
 	test('a lowercase namespace name is not judged: a tag with a dot is a component', async () => {
 		await writeFile(path.join(tmpDir, 'a.tsx'), 'export const Item = () => <button />;\n');
 
