@@ -5,7 +5,9 @@ name: Test
 # three shards, as does a pull request whose change can affect all of them. A push to `dev` only builds,
 # to fill the caches that the pull requests restore.
 #
-# A change that touches what the Docker image is made from also builds the image (`docker`).
+# A change to the Docker image itself also builds the image (`docker`). In the merge queue, and on a
+# pull request into a branch that has none, so does a change to what is installed and built in it, the
+# dependencies above all.
 #
 # Everything else (macOS, Windows, Node.js 24, isolated-env, Bun, Deno) is in `nightly.yml`, which
 # runs once a day on `dev` and opens an Issue when it fails. Only the native code by itself runs on
@@ -23,11 +25,12 @@ name: Test
 #
 # There is no `paths:` filter: a workflow that a filter skips leaves its checks pending, which
 # blocks a required check, and `merge_group` does not take one. What a change touches is decided
-# in a job (`changes`, the step of `test` that runs the selection, and `docker` for itself), and a job skipped
+# in a job (`changes`, and the step of `test` that runs the selection), and a job skipped
 # by its `if:` reports success. `ci-ok` is the one check to require, so a check outside it cannot
 # block a merge: the three Rust workflows have no `pull_request` trigger of their own, as a red
 # result there would not gate anything. Run by themselves they trigger on a push only, and
-# `cargo-deny.yml` also on a schedule.
+# `cargo-deny.yml` also on a schedule. The one check that is outside it on purpose is that of
+# `renovate-dequeued.yml`, which holds back Renovate and nobody else.
 permissions:
     contents: read
 
@@ -105,16 +108,17 @@ jobs:
             - name: Format (oxfmt)
               run: yarn lint-check:format
 
-    # In how many shards the specs run (`scripts/affected-tests/shards.ts`), and whether the change
-    # touches what each of the Rust workflows gates (`scripts/ci-gate`, whose JSDoc has the list). A
-    # file outside it that matters to them is a miss that shows only at the next change to a file of
-    # the list: the push runs go by the same one. A push is not called for (see the jobs below).
+    # In how many shards the specs run (`scripts/affected-tests/shards.ts`), whether the change
+    # touches what each of the Rust workflows gates, and whether it builds the Docker image
+    # (`scripts/ci-gate`, whose JSDoc has the lists). A file outside the list of a Rust workflow that
+    # matters to it is a miss that shows only at the next change to a file of the list: the push runs
+    # go by the same one. A push is not called for (see the jobs below).
     #
     # What the change is: a pull request is checked out as the merge of its head into the base, so
     # the first parent is the base and `HEAD^1 HEAD` is the pull request, with two commits fetched
     # and not the history; a merge group is `merge_group.base_sha HEAD`. When there is nothing to
-    # diff against (a checkout that is not a merge, an event without a base) every
-    # gate runs, and so does the whole suite, as it always does in a merge group.
+    # diff against (a checkout that is not a merge, an event without a base) every gate runs, the image
+    # is built, and the whole suite runs, as it always does in a merge group.
     # `--no-renames` lists a file moved out of `crates/` under its old path too, and `pipefail`
     # fails the job, and `ci-ok` with it, when `git diff` cannot run, rather than reading it as
     # "nothing touched".
@@ -125,6 +129,7 @@ jobs:
             rust: ${{ steps.diff.outputs.rust }}
             cargo_deny: ${{ steps.diff.outputs.cargo_deny }}
             js_native: ${{ steps.diff.outputs.js_native }}
+            docker: ${{ steps.diff.outputs.docker }}
             shards: ${{ steps.diff.outputs.shards }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,11 +155,16 @@ jobs:
                   elif [ "$EVENT_NAME" = merge_group ] && [ -n "$MERGE_GROUP_BASE_SHA" ]; then
                       base="$MERGE_GROUP_BASE_SHA"
                   fi
+                  # The image can be left to the merge queue only where there is one, which is `dev` alone
+                  gate_options=()
+                  if [ "$EVENT_NAME" = pull_request ] && [ "$BASE_REF" = dev ]; then
+                      gate_options+=(--before-queue)
+                  fi
                   if [ -n "$base" ]; then
-                      git diff -z --name-only --no-renames "$base" HEAD | node --experimental-strip-types scripts/ci-gate/index.ts >> "$GITHUB_OUTPUT"
+                      git diff -z --name-only --no-renames "$base" HEAD | node --experimental-strip-types scripts/ci-gate/index.ts "${gate_options[@]}" >> "$GITHUB_OUTPUT"
                   else
                       echo "Nothing to diff against ($EVENT_NAME): running all of them."
-                      printf 'rust=true\ncargo_deny=true\njs_native=true\n' >> "$GITHUB_OUTPUT"
+                      printf 'rust=true\ncargo_deny=true\njs_native=true\ndocker=true\n' >> "$GITHUB_OUTPUT"
                   fi
                   # A selection is enough only where a merge queue runs the whole suite before the merge
                   if [ -n "$base" ] && [ "$EVENT_NAME" = pull_request ] && [ "$BASE_REF" = dev ]; then
@@ -314,16 +324,14 @@ jobs:
                   command: yarn vitest run --shard=${{ matrix.shard }}
 
     # The image of the `Dockerfile` is built from the checkout and not from the caches above, and
-    # the build takes a few minutes, so a pull request or a queue entry builds it only when the
-    # change touches what the image is made from: the `Dockerfile`, its `.dockerignore`, the root
-    # `package.json` (the Yarn that Corepack installs comes from its `packageManager`), `yarn.lock`,
-    # `.yarnrc.yml`, `.gitattributes` (the line breaks of the `ENTRYPOINT`), the `ENTRYPOINT`
-    # itself, this workflow, the script that checks the image, and what builds the native code in it.
-    # A Renovate update of the Corepack that the `Dockerfile` installs is such a change. `nightly.yml`
-    # builds it every night. The job is skipped on a push, and a skipped job passes `ci-ok`, like the
-    # others.
+    # the build takes a few minutes, so it is built only when `changes` says so: when the change
+    # touches the image itself, and when it touches what is installed and built in it, which a pull
+    # request into `dev` leaves to the merge queue. Which files these are, and why the queue is enough
+    # for the second, is in `scripts/ci-gate/changes.ts`. `nightly.yml` builds it every night. The job is
+    # skipped otherwise, and a skipped job passes `ci-ok`, like the others.
     docker:
-        if: ${{ github.event_name != 'push' }}
+        needs: changes
+        if: ${{ needs.changes.outputs.docker == 'true' }}
         timeout-minutes: 30
         strategy:
             fail-fast: false
@@ -334,39 +342,18 @@ jobs:
         runs-on: ${{ matrix.os }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  fetch-depth: '0'
-
-            # `grep -q` runs on a here-string, not a pipe: with `pipefail` a pipe that `grep -q`
-            # closes early fails the test and skips the build that the change asked for.
-            - name: Decide whether the change reaches the image
-              id: reaches
-              shell: bash
-              env:
-                  BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
-              run: |
-                  files=$(git diff --name-only "$BASE...HEAD")
-                  if grep -qE '^(Dockerfile|\.dockerignore|package\.json|yarn\.lock|\.yarnrc\.yml|\.gitattributes|packages/markuplint/bin/markuplint\.mjs|\.github/workflows/test\.yml|scripts/docker-smoke\.sh|scripts/js-native/.*|(crates/)?\.cargo/config\.toml|crates/(.*/)?(Cargo\.(toml|lock)|build\.rs))$' <<< "$files"; then
-                      echo 'build=true' >> "$GITHUB_OUTPUT"
-                  else
-                      echo 'build=false' >> "$GITHUB_OUTPUT"
-                      echo 'The change does not touch what the Docker image is made from, so it is not built here.' >> "$GITHUB_STEP_SUMMARY"
-                  fi
 
             # The script reads the version of the checkout with `node`.
             - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
-              if: steps.reaches.outputs.build == 'true'
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ env.NODE_BUILD_VERSION }}
 
             - name: Build the image
-              if: steps.reaches.outputs.build == 'true'
               run: docker build -t markuplint .
 
             # What it checks, and why, is in the script, which `nightly.yml` runs too.
             - name: Run the image
-              if: steps.reaches.outputs.build == 'true'
               run: bash scripts/docker-smoke.sh markuplint
 
     # A push to `dev`: build, and save the caches. Nothing is tested here; the pull request and the
@@ -440,8 +427,8 @@ jobs:
                   key: nx-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock') }}-${{ github.sha }}
 
     # The check that the ruleset requires on `dev`, on a pull request and in the queue. It passes when
-    # every job above passed or was skipped on purpose (`test` and `docker` on a push, `build`
-    # elsewhere, a Rust workflow when the change does not touch what it gates), and fails on
+    # every job above passed or was skipped on purpose (`changes` and `test` on a push, `build`
+    # elsewhere, a Rust workflow or `docker` when `changes` does not ask for it), and fails on
     # any other result: why the results that fail are not listed is in the comment of `report` in
     # `nightly.yml`, which has the same lines for its verdict. `always()` makes it run after a
     # failure. Without it the job would be skipped then, and a required check that is skipped does not
@@ -469,9 +456,9 @@ jobs:
                   # A run shows nothing of what it left out, and a green push reads as "tested", so the
                   # summary says it. The list is that of `nightly.yml`: keep them together.
                   if [ "$EVENT_NAME" = pull_request ]; then
-                      echo 'The specs this change cannot reach, other OSes, Node.js 24, isolated-env, Bun and Deno run in the nightly tests on dev, not on a pull request. The Docker image is built here only when the change touches what it is made from, and every night. The native code, when the change touches it, runs here on Linux x64 and as WebAssembly: the merge queue has the other platforms, and the push to dev the run on macOS on arm64.' >> "$GITHUB_STEP_SUMMARY"
+                      echo 'The specs this change cannot reach, other OSes, Node.js 24, isolated-env, Bun and Deno run in the nightly tests on dev, not on a pull request. On a pull request into dev, the Docker image is built only when the image itself changes: the merge queue also builds it for a change to what is installed and built in it, and the nightly tests build it every night. The native code, when the change touches it, runs here on Linux x64 and as WebAssembly: the merge queue has the other platforms, and the push to dev the run on macOS on arm64.' >> "$GITHUB_STEP_SUMMARY"
                   elif [ "$EVENT_NAME" = merge_group ]; then
-                      echo 'The whole suite ran on Linux and Node.js 26. The nightly tests on dev run the rest. The native code, when the change touches it, does not run here on macOS on arm64: the push to dev has that.' >> "$GITHUB_STEP_SUMMARY"
+                      echo 'The whole suite ran on Linux and Node.js 26. The nightly tests on dev run the rest. The Docker image is built here only when the change touches it or what is installed and built in it: the nightly tests build it every night. The native code, when the change touches it, does not run here on macOS on arm64: the push to dev has that.' >> "$GITHUB_STEP_SUMMARY"
                   elif [ "$EVENT_NAME" = push ]; then
                       echo 'A push to dev only builds, to fill the caches. The specs ran on the pull request, and the nightly tests run the rest.' >> "$GITHUB_STEP_SUMMARY"
                   fi
