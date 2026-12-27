@@ -408,7 +408,7 @@ const optConditionSpecsBaseCaches = new WeakMap<Specs, Map<string, Condition>>()
  * @returns A readonly Condition with the resolved selector and flags.
  */
 function optCondition(query: string, specs: Specs): Readonly<Condition> {
-	const condWithoutSpecs = conditionWithoutSpecs[query];
+	const condWithoutSpecs = conditionWithoutSpecs[query === ':model(nonEmptyText)' ? '#nonEmptyText' : query];
 	if (condWithoutSpecs) {
 		return condWithoutSpecs;
 	}
