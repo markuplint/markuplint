@@ -1,11 +1,11 @@
 import type { CLIOptions } from '../cli/bootstrap.js';
 import type { MLResultInfo } from '../types.js';
 
-import { messageToString, font, name, invisibleSpace, space, pad, getWidth, xterm } from '@markuplint/cli-utils';
+import { messageToString, font, name, invisibleSpace, space, pad, getWidth } from '@markuplint/cli-utils';
+
+import { styleOfSeverity } from './severity-style.js';
 
 const commandName = name.toLowerCase();
-const loggerError = font.red;
-const loggerWarning = xterm(208);
 
 export function standardReporter(results: MLResultInfo, options: CLIOptions) {
 	const sizes = {
@@ -26,7 +26,7 @@ export function standardReporter(results: MLResultInfo, options: CLIOptions) {
 	if (results.violations.length > 0) {
 		const lines = results.sourceCode.split(/\r?\n/);
 		for (const violation of results.violations) {
-			const logger = violation.severity === 'error' ? loggerError : loggerWarning;
+			const { color: logger } = styleOfSeverity(violation.severity);
 			const meg = messageToString(violation.message, violation.specConformance, violation.reason);
 			const startLine = violation.line - 1;
 

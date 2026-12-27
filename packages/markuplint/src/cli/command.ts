@@ -3,13 +3,12 @@ import type { APIOptions } from '../api/types.js';
 import type { PositionedNode } from '../suppressions/compute-scope.js';
 import type { SuppressionsData } from '../suppressions/types.js';
 import type { Target } from '@markuplint/file-resolver';
-import type { Severity, SeverityOptions, Violation } from '@markuplint/ml-config';
+import type { SeverityOptions, Violation } from '@markuplint/ml-config';
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
 import { ConfigProvider, resolveFiles } from '@markuplint/file-resolver';
-import { isSeverity } from '@markuplint/ml-config';
 import { ViolationCollector } from '@markuplint/ml-core';
 
 import { MLEngine } from '../api/index.js';
@@ -28,24 +27,8 @@ import {
 import { CONFIG_LEVEL_RULE_IDS, dedupeConfigLevelViolations } from '../dedupe-config-violations.js';
 
 import { outputDryRunDiff } from './dry-run-output.js';
+import { getInvalidFlagMessages, parseFormatFlag, parseSeverityFlag } from './flag-values.js';
 import { output, outputSummary } from './output.js';
-
-/**
- * Validates a `--severity-*` flag's raw string value against the uniform
- * single-value form both `--severity-parse-error` and `--severity-deprecation`
- * accept, shared so adding another such flag doesn't mean copy-pasting this
- * check again.
- *
- * @returns the validated value, or `undefined` if unset or neither a
- * `Severity` nor `"off"`.
- */
-function parseSeverityFlag(value: string | undefined): Severity | 'off' | undefined {
-	const normalized = value?.toLowerCase();
-	if (normalized != null && (normalized === 'off' || isSeverity(normalized))) {
-		return normalized;
-	}
-	return undefined;
-}
 
 /**
  * Applies the suppressions of one file to that file's violations.
@@ -110,6 +93,10 @@ function applyFileSuppressions(
  * a verdict, so they return `false` whatever violations exist.
  */
 export async function command(files: readonly Readonly<Target>[], options: CLIOptions, apiOptions?: APIOptions) {
+	for (const message of getInvalidFlagMessages(options)) {
+		process.stderr.write(`Warning: ${message}\n`);
+	}
+
 	const fixDryRun = options.fixDryRun;
 	if (options.fix && fixDryRun) {
 		log('Both --fix and --fix-dry-run specified; --fix-dry-run takes precedence');
@@ -157,7 +144,7 @@ export async function command(files: readonly Readonly<Target>[], options: CLIOp
 		log('Fix option: %s', fix);
 	}
 
-	const format = options.format?.toLowerCase().trim();
+	const format = parseFormatFlag(options.format);
 
 	let hasError = false;
 	let totalWarningCount = 0;
