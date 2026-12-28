@@ -171,6 +171,15 @@ export interface MLASTElement extends MLASTAbstractNode {
 	 * that the component renders may tell more.
 	 */
 	readonly fragmentNamespace?: NamespaceURI | null;
+	/**
+	 * The namespace that the parser reads the content of the element in, where it is not {@link namespace}: that of the place that
+	 * a `template` element patches (`<template for>`), which is SVG or MathML there. `undefined` for any other element.
+	 *
+	 * The text that is directly in the element needs it: it can have a CDATA section.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/scripting.html#the-template-element
+	 */
+	readonly contentNamespace?: NamespaceURI;
 	/** Whether this element acts as a fragment (no actual DOM node, e.g. a JSX fragment `<>` or a Vue `<template>` wrapper) */
 	readonly isFragment: boolean;
 	/** Attributes on this element */
