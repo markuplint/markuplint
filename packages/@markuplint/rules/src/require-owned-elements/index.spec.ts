@@ -1847,3 +1847,18 @@ describe('a custom element that asks for a slot', () => {
 		},
 	);
 });
+
+test.each([
+	['<ul><template><li>a</li></template></ul>', ['<ul>']],
+	['<ul><template x-ref="row"><li>a</li></template></ul>', ['<ul>']],
+	['<ul><template x-for="a in b"><li>a</li></template></ul>', []],
+])(
+	'[require-owned-elements-136] the content of a template is owned only if a directive renders it: %s',
+	async (code, expected) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(expected);
+	},
+);

@@ -1,6 +1,6 @@
 import type { OriginalNode, PretenderContent } from '@markuplint/ml-config';
 
-import type { TagRule } from './types.js';
+import type { Options, TagRule } from './types.js';
 
 import { mlRuleTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
@@ -8020,5 +8020,83 @@ describe('the tree of the HTML parser', () => {
 		'<fieldset><table><legend>a</legend></table></fieldset>',
 	])('[permitted-contents-489] what is moved out of a table is before it: %s', async code => {
 		expect(await lint(code)).toStrictEqual([]);
+	});
+});
+
+test.each([
+	['vue', '<template><ul><Tmpl><b></b></Tmpl></ul></template>'],
+	['vue', '<template><ul><Tmpl v-for="x in xs"><b></b></Tmpl></ul></template>'],
+	['vue', '<template><ul><Tmpl v-if="x"><b></b></Tmpl></ul></template>'],
+	['svelte', '<ul><Tmpl on:click={f}><b></b></Tmpl></ul>'],
+	['vue', '<template><ul><Pass v-for="x in xs"><b></b></Pass></ul></template>', '<b>'],
+])(
+	'[permitted-contents-491] a directive of a component that stands for a template renders no content of it, unlike one that stands for a fragment (%s): %s',
+	async (language, code, ...raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+			specs: { '.*': `@markuplint/${language}-spec` },
+			pretenders: {
+				data: [
+					{ selector: 'Tmpl', as: { element: 'template', inheritAttrs: true } },
+					{ selector: 'Pass', as: '#fragment' },
+				],
+			},
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);
+
+describe('an attribute of what the output does not have', () => {
+	const lint = async (
+		language: string,
+		code: string,
+		settings: Parameters<typeof mlRuleTest<TagRule[], Options>>[2] = {},
+	) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+			...settings,
+		});
+		return violations.map(({ line, col, raw }) => ({ line, col, raw }));
+	};
+
+	test.each([
+		['astro', '<button><span><slot tabindex="0"></slot></span></button>'],
+		['vue', '<template><button><span><slot tabindex="0"></slot></span></button></template>'],
+		['vue', '<template><button><span><template v-if="x" tabindex="0"></template></span></button></template>'],
+	])('[permitted-contents-492] makes no element interactive (%s): %s', async (language, code) => {
+		expect(await lint(language, code)).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-493] is not one that a component does not pass on either', async () => {
+		const pretenders = {
+			data: [
+				{ selector: 'Item', as: 'ul' },
+				{ selector: 'Push', as: { element: 'button', attrs: [{ name: 'id', value: 'a' }] } },
+			],
+		};
+		// The button has no slot of the name, so it is not told to hold the `ul`
+		expect(await lint('astro', '<Push><Item slot="x" tabindex="0"></Item></Push>', { pretenders })).toStrictEqual(
+			[],
+		);
+		expect(await lint('astro', '<Push><Item></Item></Push>', { pretenders })).toStrictEqual([
+			{ line: 1, col: 7, raw: '<Item>' },
+		]);
+	});
+
+	test('[permitted-contents-494] is not taken for one of what it holds', async () => {
+		expect(await lint('astro', '<button><span><slot><b tabindex="0"></b></slot></span></button>')).toStrictEqual([
+			{ line: 1, col: 21, raw: '<b tabindex="0">' },
+		]);
+	});
+
+	test('[permitted-contents-495] a content model of the user finds a component by its name', async () => {
+		const settings = {
+			rule: { value: [{ tag: 'x-list', contents: [{ zeroOrMore: 'li:has(Icon)' }] }] },
+			pretenders: { data: [{ selector: 'Icon', as: '#fragment' }] },
+		};
+		expect(await lint('jsx', '<x-list><li><Icon /></li></x-list>', settings)).toStrictEqual([]);
+		expect(await lint('jsx', '<x-list><li><b /></li></x-list>', settings)).toStrictEqual([
+			{ line: 1, col: 9, raw: '<li>' },
+		]);
 	});
 });

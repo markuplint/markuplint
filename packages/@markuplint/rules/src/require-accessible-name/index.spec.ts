@@ -3435,3 +3435,17 @@ test.each([
 ])('[require-accessible-name-234] an `image` is an `img` to the HTML parser: %s', async (code, count) => {
 	expect((await mlRuleTest(rule, code)).violations).toHaveLength(count);
 });
+
+test.each([
+	['<button><template x-if="t">a</template></button>', []],
+	['<button><template x-ref="t">a</template></button>', ['<button>']],
+] as const)(
+	'[require-accessible-name-235] the content of a template gives the name only if its directive renders the content: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);
