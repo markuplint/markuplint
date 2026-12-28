@@ -359,7 +359,9 @@ class Ruleset {
 		const siblings = after.length > 0 ? reachFollowing(el) : [];
 		const candidates = [
 			...(inside.length > 0 ? reachDescendants(el) : []).flatMap(reached =>
-				inside.map(selector => ({ selector, reached })),
+				inside
+					.filter(selector => !reached.isInOwnTree || selector.isDeep || selector.headCombinator)
+					.map(selector => ({ selector, reached })),
 			),
 			...after.flatMap(selector =>
 				(selector.isDeep
@@ -729,7 +731,7 @@ class SelectorTarget {
 				this.tag = selector;
 				this.#namespaceURI = readNamespace(selector, ELEMENT_NAMESPACES, source);
 				this.#takesAny = false;
-				this.#add(NAMES_ELEMENT, [0, 0, 1]);
+				this.#add(NAMES_TYPE, [0, 0, 1]);
 				break;
 			}
 			case 'id': {
@@ -1683,6 +1685,7 @@ const NAMES_NOTHING: Names = { least: NAMING.nothing, most: NAMING.nothing };
  * `[v-if]:has(+ li)` is for the `li` after an element with the directive
  */
 const NAMES_SCOPE: Names = { least: NAMING.scope, most: NAMING.directive };
+const NAMES_TYPE: Names = { least: NAMING.type, most: NAMING.type };
 const NAMES_ELEMENT: Names = { least: NAMING.element, most: NAMING.element };
 const NAMES_ATTRIBUTE: Names = { least: NAMING.element, most: NAMING.directive };
 
@@ -1943,7 +1946,7 @@ function compileMatchesAny(list: ReadonlyDeep<parser.Selector[]>, extended: Exte
 		specificity,
 		names: {
 			// An empty list has none, and the lowest of nothing is `Infinity`
-			least: Math.min(NAMING.element, ...names.map(({ least }) => least)) as Naming,
+			least: Math.min(NAMING.type, ...names.map(({ least }) => least)) as Naming,
 			most: Math.max(NAMING.nothing, ...names.map(({ most }) => most)) as Naming,
 		},
 		mayGoToSibling: ruleset.mayGoToSibling,
