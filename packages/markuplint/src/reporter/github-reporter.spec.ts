@@ -136,6 +136,56 @@ describe('githubReporter', () => {
 		expect(result).toEqual(['::warning file=/path/to/file.html,line=1,col=1::Some issue (some-rule)']);
 	});
 
+	it.each([
+		['a line break', 'a\nb', 'a%0Ab'],
+		['CRLF', 'a\r\nb', 'a%0D%0Ab'],
+		['a percent sign', '100%', '100%25'],
+		['what looks like an escape', 'a%0Ab', 'a%250Ab'],
+		['a colon and a comma, which only a property escapes', 'a: b, c', 'a: b, c'],
+	])('escapes a message: %s', (_, message, expected) => {
+		const violation = { severity: 'error', line: 1, col: 1, raw: '', ruleId: 'rule' } as const;
+		const base = { filePath: 'a.html', fixedCode: '', sourceCode: '', status: 'processed' } as const;
+		expect(githubReporter({ ...base, violations: [{ ...violation, message }] })).toEqual([
+			`::error file=a.html,line=1,col=1::${expected} (rule)`,
+		]);
+		expect(githubReporter({ ...base, violations: [{ ...violation, message: 'm', reason: message }] })).toEqual([
+			`::error file=a.html,line=1,col=1::m / ${expected} (rule)`,
+		]);
+		expect(githubReporter({ ...base, violations: [{ ...violation, message: 'm', name: message }] })).toEqual([
+			`::error file=a.html,line=1,col=1::m (${expected})`,
+		]);
+	});
+
+	it.each([
+		['C:\\a,b.html', 'C%3A\\a%2Cb.html'],
+		['100%\r\n.html', '100%25%0D%0A.html'],
+		['a%2Cb.html', 'a%252Cb.html'],
+	])('escapes the path of the file: %j', (filePath, expected) => {
+		const result = githubReporter({
+			filePath,
+			fixedCode: '',
+			sourceCode: '',
+			status: 'processed',
+			violations: [{ severity: 'error', message: 'a', line: 1, col: 1, raw: '', ruleId: 'rule' }],
+		});
+		expect(result).toEqual([`::error file=${expected},line=1,col=1::a (rule)`]);
+	});
+
+	it.each([
+		[0, 0, ''],
+		[2, 0, ',line=2'],
+		[0, 5, ''],
+	])('leaves out a line and a column that are not known: %i:%i', (line, col, expected) => {
+		const result = githubReporter({
+			filePath: 'a.html',
+			fixedCode: '',
+			sourceCode: '',
+			status: 'processed',
+			violations: [{ severity: 'error', message: 'a', line, col, raw: '', ruleId: 'rule' }],
+		});
+		expect(result).toEqual([`::error file=a.html${expected}::a (rule)`]);
+	});
+
 	it('falls back to ruleId when violation.name is undefined', () => {
 		const result = githubReporter({
 			filePath: '/path/to/file.html',
