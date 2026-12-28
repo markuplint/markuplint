@@ -127,7 +127,17 @@ export function rendersSomething<T extends RuleConfigValue, O extends PlainData>
 	);
 }
 
-function mayRenderMoreThan<T extends RuleConfigValue, O extends PlainData>(
+/**
+ * Whether a node that is flattened ({@link isFlattened}) may render something else than the nodes that it holds, so that it
+ * is one of the nodes of {@link getChildNodesWithUnknownOutput} itself.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - The node
+ * @param inner - What it holds, flattened
+ * @returns `true` for one that may
+ */
+export function mayRenderMoreThan<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLChildNode<T, O>,
 	inner: readonly MLChildNode<T, O>[],

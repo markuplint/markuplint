@@ -38,6 +38,7 @@ import {
 	createSelector,
 	matchSelector,
 	typeNameMatches,
+	withOutputOnly,
 	withUnknownTop,
 } from '@markuplint/selector';
 
@@ -65,7 +66,7 @@ import {
 	getFlattenedSlottables,
 } from '../helper/slot-assignment.js';
 import { isConditionInExpression } from '../helper/conditional-block.js';
-import { getTreeChildren, getTreeSiblings, isAfterInTree } from '../helper/rendered-children.js';
+import { getElementsBeside, getPlaceChildren, getTreeChildren, getTreeSiblings } from '../helper/rendered-children.js';
 import { readValuesOfExpression } from '../helper/values-of-expression.js';
 import {
 	createSlotContent,
@@ -326,18 +327,36 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
-	 * Whether another element is one of those before this one in {@link treeSiblings} (`isAfterInTree` of
+	 * {@link treeChildren} with those that are written among them and that the output does not have (`getPlaceChildren` of
 	 * `rendered-children.ts`).
 	 *
-	 * @implements `SelectorElement#isAfterInTree` of `@markuplint/selector`
-	 * @param other - Another element
-	 * @returns `undefined` for an element that the output does not have
+	 * @implements `SelectorElement#placeChildren` of `@markuplint/selector`
 	 */
-	isAfterInTree(
-		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		other: MLElement<T, O>,
-	): boolean | undefined {
-		return isAfterInTree(this, other);
+	get placeChildren(): readonly MLElement<T, O>[] {
+		return getPlaceChildren(this);
+	}
+
+	/**
+	 * The elements on one side of this one in its place, with those that the output does not have (`getElementsBeside` of
+	 * `rendered-children.ts`). They are told for an element that the output does not have as well, where {@link treeSiblings}
+	 * is `undefined`.
+	 *
+	 * @implements `SelectorElement#getElementsBeside` of `@markuplint/selector`
+	 * @param side - The side
+	 * @returns The elements, the nearest first
+	 */
+	getElementsBeside(side: 'before' | 'after'): Iterable<MLElement<T, O>> {
+		return getElementsBeside(this, side);
+	}
+
+	/**
+	 * Whether this element is rendered away, and only tells to which slot of a component what is in it is passed: a
+	 * `<template v-slot:name>` of Vue, a `<Fragment slot="name">` of Astro.
+	 *
+	 * @implements `SelectorElement#tellsSlot` of `@markuplint/selector`
+	 */
+	get tellsSlot(): boolean {
+		return this.slotTarget !== undefined && isRenderedAwayElement(this);
 	}
 
 	/**
@@ -1317,22 +1336,6 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	get autofocus(): boolean {
 		throw new UnexpectedCallError('Not supported "autofocus" property');
 	}
-
-	/**
-	 * The elements that have this one as their `parentElement`, in tree order: `children` with those in a conditional
-	 * block (`{#if}`), of every branch.
-	 *
-	 * @implements `SelectorElement#childElementsOfEveryBranch` of `@markuplint/selector`
-	 */
-	get childElementsOfEveryBranch(): readonly MLElement<T, O>[] {
-		return keepIfSettled(
-			this.ownerMLDocument,
-			this.#childElementsOfEveryBranch,
-			() => getElementsInBlocks(this.childNodes),
-			elements => (this.#childElementsOfEveryBranch = elements),
-		);
-	}
-	#childElementsOfEveryBranch: readonly MLElement<T, O>[] | undefined;
 
 	/**
 	 * @implements DOM API: `Element`
@@ -3582,16 +3585,10 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 
 	/**
 	 * Whether the elements next to this one may be kept. Unlike most of what is read (`isSettled` of `helper/as-written.ts`),
-	 * they are the same ones while an element is read as it is written, unless a component renders this one itself, or that
-	 * element is a loop, whose place its children may have (`isFlattened` of `helper/child-nodes.ts`).
+	 * they are the same ones while an element is read as it is written, unless a component renders this one itself.
 	 */
 	#hasSettledPlace(): boolean {
-		return (
-			isSettled(this.ownerMLDocument) ||
-			(this.ownerMLDocument.hasPretended &&
-				!isRenderedByComponent(this) &&
-				elementsAsWritten.every(({ el }) => el.blockBehavior?.type !== 'each'))
-		);
+		return isSettled(this.ownerMLDocument) || (this.ownerMLDocument.hasPretended && !isRenderedByComponent(this));
 	}
 
 	/**
@@ -3744,8 +3741,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * Whether the framework or the template engine renders this element away and renders its children in
 	 * its place, so that it is no element of the output: a fragment (JSX `<>`, Astro's `<Fragment>`), and a
 	 * `template` that Vue's `v-if`, `v-else-if`, `v-else`, `v-for` or `v-slot` takes. A parser that says
-	 * (`MLASTElement#renderedAway`) is believed; for any other, a `template` that has a directive the spec
-	 * resolves is (`hasDirectiveTemplate`). So is a component that a pretender says to stand for a fragment
+	 * (`MLASTElement#renderedAway`) is believed; for any other, a `template` that has a directive that renders its
+	 * content is (`MLAttr#rendersTemplateContent`). So is a component that a pretender says to stand for a fragment
 	 * (`#fragment`), though it is a node like any other in the syntax tree.
 	 *
 	 * The algorithms of `@markuplint/ml-spec` read it to pass through such an element on the way up the
@@ -5106,7 +5103,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		}
 		const match = () => {
 			// Not `matchSelector`, which asks the component as it is written as well
-			const result = createSelector(selector, this.ownerMLDocument.specs).matchWithUnknown(this);
+			const result = withOutputOnly(() =>
+				createSelector(selector, this.ownerMLDocument.specs).matchWithUnknown(this),
+			);
 			return result === false ? 'unmatched' : 'unknown' in result ? 'unknown' : 'matched';
 		};
 		return this.readAsRendered(() => (options?.isTopUnknown ? withUnknownTop(match) : match()));
@@ -6280,16 +6279,4 @@ function isEditable(
 		current = current.treeParentElement;
 	}
 	return false;
-}
-
-function getElementsInBlocks<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	nodes: Iterable<MLNode<T, O>>,
-): MLElement<T, O>[] {
-	return [...nodes].flatMap(node => {
-		if (node.is(node.ELEMENT_NODE)) {
-			return [node];
-		}
-		return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) ? getElementsInBlocks(node.childNodes) : [];
-	});
 }

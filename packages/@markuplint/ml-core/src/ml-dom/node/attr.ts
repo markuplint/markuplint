@@ -137,6 +137,12 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	readonly togglesDisplay?: true;
 
 	/**
+	 * Whether this attribute makes the framework render the content of a `<template>` that has it (`x-if`:
+	 * `DirectivePattern#rendersTemplateContent`). It says nothing of the attribute on another element.
+	 */
+	readonly rendersTemplateContent?: true;
+
+	/**
 	 * Whether this attribute is not a repeat of an attribute of the same name on the same element (`:class`
 	 * beside `class`, which Vue merges): it is not compared by {@link MLAttr.nameKey}. Whether the same one
 	 * written twice is a repeat is told by {@link MLAttr.duplicateKey}.
@@ -276,6 +282,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 				this.#yieldsToChildren = resolution.yieldsToChildren === true;
 				this.isTextContent = resolution.isTextContent;
 				this.togglesDisplay = resolution.togglesDisplay;
+				this.rendersTemplateContent = resolution.rendersTemplateContent;
 				this.isDuplicatable = resolution.isDuplicatable ?? this._astToken.isDuplicatable;
 				if (resolution.valueType) {
 					this.#valueType = resolution.valueType;

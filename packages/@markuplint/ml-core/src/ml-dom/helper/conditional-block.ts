@@ -54,16 +54,26 @@ export function expandConditionalBlocks<T extends RuleConfigValue, O extends Pla
 ): MLChildNode<T, O>[] {
 	const expanded: MLChildNode<T, O>[] = [];
 	for (const node of nodes) {
-		if (
-			isConditionalBlock(node) ||
-			(node.is(node.ELEMENT_NODE) && node.localName === 'template' && node.isRenderedAway)
-		) {
+		if (isConditionalBlock(node) || isTemplateRenderedAway(node)) {
 			expanded.push(...expandConditionalBlocks(childNodesOf(node), childNodesOf));
 		} else {
 			expanded.push(node);
 		}
 	}
 	return expanded;
+}
+
+/**
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A node
+ * @returns Whether it is a `template` that the framework renders away (`<template v-if>` of Vue)
+ */
+export function isTemplateRenderedAway<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+): boolean {
+	return node.is(node.ELEMENT_NODE) && node.localName === 'template' && node.isRenderedAway;
 }
 
 /**
