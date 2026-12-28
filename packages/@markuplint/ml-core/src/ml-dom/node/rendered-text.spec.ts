@@ -299,6 +299,15 @@ describe('MLText#renderedText of Astro', () => {
 		expect(renderedOf(source, astroParser)).toStrictEqual(['\n  a\n']);
 	});
 
+	test('keeps them in a component with `is:raw`, whatever the component renders', () => {
+		const document = createTestDocument('<Code is:raw><b>\n  a\n</b></Code>', {
+			parser: astroParser,
+			pretenders: [{ selector: 'Code', as: 'div' }],
+		});
+		const text = document.nodeList.find(node => node.is(node.TEXT_NODE));
+		expect(text?.renderedText).toStrictEqual([{ text: '\n  a\n', start: 0, end: 5 }]);
+	});
+
 	test('drops them in an element that a component is given', () => {
 		expect(renderedOf('<Card>\n  <p>\n    a\n  </p>\n</Card>', astroParser)).toStrictEqual(['\n  ', 'a', '\n']);
 	});

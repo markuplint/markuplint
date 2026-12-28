@@ -45,7 +45,7 @@ import { InvalidSelectorError } from '@markuplint/selector';
 import { log as coreLog } from '../../debug.js';
 import { Ruleset } from '../../ruleset/index.js';
 import { searchNodeAtLocation } from '../../utils/search-node-at-location.js';
-import { isSettled } from '../helper/as-written.js';
+import { keepIfSettled } from '../helper/as-written.js';
 import { createNode } from '../helper/create-node.js';
 import { mayBeLeftOut } from '../helper/conditional-block.js';
 import { FlatBranchIndex } from '../helper/flat-branches.js';
@@ -174,19 +174,22 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	 * does not change after it is built.
 	 */
 	get hasConditionalNode(): boolean {
-		if (this.#hasConditionalNode !== undefined) {
-			return this.#hasConditionalNode;
-		}
-		const found =
+		return keepIfSettled(
+			this,
+			this.#hasConditionalNode,
+			() => this.#findConditionalNode(),
+			hasNode => (this.#hasConditionalNode = hasNode),
+		);
+	}
+
+	#findConditionalNode(): boolean {
+		return (
 			this.flatBranches !== null ||
 			this.nodeList.some(node => {
 				const declared = node.is(node.ELEMENT_NODE) ? getPretenderDeclaredElements(node) : null;
 				return [node, ...(declared?.before ?? []), ...(declared?.after ?? [])].some(mayBeLeftOut);
-			});
-		if (isSettled(this)) {
-			this.#hasConditionalNode = found;
-		}
-		return found;
+			})
+		);
 	}
 
 	readonly ontouchcancel?:
@@ -3476,7 +3479,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	/**
 	 * The elements of the tree of the document that a type selector of that name matches, so that a
 	 * name is compared as a selector compares it in the language of the document (the case, and a
-	 * component that a pretender stands for), not as the DOM compares a tag name.
+	 * component that has a pretender), not as the DOM compares a tag name.
 	 *
 	 * @implements DOM API: `Document`
 	 * @see https://dom.spec.whatwg.org/#concept-getelementsbytagname

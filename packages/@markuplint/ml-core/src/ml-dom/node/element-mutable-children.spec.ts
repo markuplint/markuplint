@@ -99,7 +99,7 @@ describe('MLElement#isUnresolvedComponent', () => {
 		expect(document.querySelector('div')?.firstElementChild?.isUnresolvedComponent()).toBe(true);
 	});
 
-	test('a component that a pretender stands for a web component is not', async () => {
+	test('a component that a pretender makes stand for a web component is not', async () => {
 		const document = createTestDocument('<div><Icon /></div>', {
 			parser: await jsxParser(),
 			pretenders: [{ selector: 'Icon', as: 'x-icon' }],
@@ -107,7 +107,7 @@ describe('MLElement#isUnresolvedComponent', () => {
 		expect(document.querySelector('div')?.firstElementChild?.isUnresolvedComponent()).toBe(false);
 	});
 
-	test('a component that a pretender stands for another component is one', async () => {
+	test('a component that a pretender makes stand for another component is one', async () => {
 		const document = createTestDocument('<div><Icon /></div>', {
 			parser: await jsxParser(),
 			pretenders: [{ selector: 'Icon', as: 'Foo.Bar' }],

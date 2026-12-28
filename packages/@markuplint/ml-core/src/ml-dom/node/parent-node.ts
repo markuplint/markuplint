@@ -2,6 +2,7 @@ import type { MLElement } from './element.js';
 import type { MLASTNode } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { keepAsRead, keepIfSettled, readWrittenElements } from '../helper/as-written.js';
 import { getPretenderDeclaredElements, withPretenderDeclaredElements } from '../helper/declared-elements.js';
 import { getDOMValue } from '../helper/tree-scope.js';
 import { walkTree, walkWrittenTree } from '../helper/walkers.js';
@@ -24,15 +25,15 @@ export abstract class MLParentNode<
 	extends MLNode<T, O, A>
 	implements ParentNode
 {
-	#children: HTMLCollectionOf<MLElement<T, O>> | null = null;
+	#children: HTMLCollectionOf<MLElement<T, O>> | undefined;
 
 	#selectedElements = new Map<string, NodeListOf<MLElement<T, O>>>();
 
 	#deepSelectedElements = new Map<string, readonly MLElement<T, O>[]>();
 
-	#idMap: Map<string, MLElement<T, O>> | null = null;
+	#idMap: Map<string, MLElement<T, O>> | undefined;
 
-	#elementsInTreeOrder: readonly MLElement<T, O>[] | null = null;
+	#elementsInTreeOrder: readonly MLElement<T, O>[] | undefined;
 
 	/**
 	 * @implements DOM API: `Element`, `Document`, `DocumentFragment`
@@ -47,12 +48,16 @@ export abstract class MLParentNode<
 	 * @see https://dom.spec.whatwg.org/#dom-parentnode-children
 	 */
 	get children(): HTMLCollectionOf<MLElement<T, O>> {
-		if (this.#children) {
-			return this.#children;
-		}
-		const children: HTMLCollectionOf<MLElement<T, O>> = getChildren(this);
-		this.#children = children;
-		return this.#children;
+		return readWrittenElements(() => this.#readChildren());
+	}
+
+	#readChildren(): HTMLCollectionOf<MLElement<T, O>> {
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#children,
+			() => getChildren(this),
+			children => (this.#children = children),
+		);
 	}
 
 	/**
@@ -119,16 +124,10 @@ export abstract class MLParentNode<
 	 * @see https://dom.spec.whatwg.org/#dom-parentnode-queryselectorall
 	 */
 	querySelectorAll(selectors: string): NodeListOf<MLElement<T, O>> {
-		const selected = this.#selectedElements.get(selectors);
-		if (selected) {
-			return selected;
-		}
-
-		const isTemplate = this.is(this.ELEMENT_NODE) && this.isHTMLTemplateElement;
-		const elements = toNodeList(isTemplate ? [] : this.#select(selectors, false));
-
-		this.#selectedElements.set(selectors, elements);
-		return elements;
+		return keepAsRead(this.#selectedElements, selectors, this.ownerMLDocument, () => {
+			const isTemplate = this.is(this.ELEMENT_NODE) && this.isHTMLTemplateElement;
+			return toNodeList(isTemplate ? [] : this.#select(selectors, false));
+		});
 	}
 
 	/**
@@ -146,14 +145,9 @@ export abstract class MLParentNode<
 	 * @returns The matched elements in the order of the markup
 	 */
 	deepQuerySelectorAll(selectors: string): readonly MLElement<T, O>[] {
-		const selected = this.#deepSelectedElements.get(selectors);
-		if (selected) {
-			return selected;
-		}
-
-		const result = Object.freeze(this.#select(selectors, true));
-		this.#deepSelectedElements.set(selectors, result);
-		return result;
+		return keepAsRead(this.#deepSelectedElements, selectors, this.ownerMLDocument, () =>
+			Object.freeze(this.#select(selectors, true)),
+		);
 	}
 
 	#select(selectors: string, across: boolean): MLElement<T, O>[] {
@@ -181,48 +175,61 @@ export abstract class MLParentNode<
 	 * declares put in where the component renders them (`withPretenderDeclaredElements`), those of this node too: what
 	 * an algorithm that looks the tree up by an id reads (`getElementById`, the ownership of `aria-owns` of
 	 * `@markuplint/ml-spec`), and one that looks for a control in a label.
-	 * Computed once, as the tree does not change while it is linted.
+	 * They are kept, as the tree does not change while it is linted.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLParentNode`
 	 * @returns The elements
 	 */
 	elementsInTreeOrder(): readonly MLElement<T, O>[] {
-		if (!this.#elementsInTreeOrder) {
-			const descendants = this._descendantsToArray<MLElement<T, O>>(node => {
-				if (node.is(node.ELEMENT_NODE)) {
-					return node;
-				}
-			});
-			const declared = this.is(this.ELEMENT_NODE) ? getPretenderDeclaredElements(this) : null;
-			this.#elementsInTreeOrder = Object.freeze([
-				...(declared?.before ?? []),
-				...withPretenderDeclaredElements(descendants),
-				...(declared?.after ?? []),
-			]);
-		}
-		return this.#elementsInTreeOrder;
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#elementsInTreeOrder,
+			() => this.#readElementsInTreeOrder(),
+			elements => (this.#elementsInTreeOrder = elements),
+		);
+	}
+
+	#readElementsInTreeOrder(): readonly MLElement<T, O>[] {
+		const descendants = this._descendantsToArray<MLElement<T, O>>(node => {
+			if (node.is(node.ELEMENT_NODE)) {
+				return node;
+			}
+		});
+		const declared = this.is(this.ELEMENT_NODE) ? getPretenderDeclaredElements(this) : null;
+		return Object.freeze([
+			...(declared?.before ?? []),
+			...withPretenderDeclaredElements(descendants),
+			...(declared?.after ?? []),
+		]);
 	}
 
 	/**
 	 * The first element of the tree whose `id` is `elementId` (the string that the DOM has, with
-	 * character references resolved), found through a map that is built once: a rule resolves one
+	 * character references resolved), found through a map that is kept: a rule resolves one
 	 * reference per attribute.
 	 *
 	 * @param elementId - The id
 	 * @returns The element, or `null`
 	 */
 	protected _getElementById(elementId: string): MLElement<T, O> | null {
-		if (!this.#idMap) {
-			const idMap = new Map<string, MLElement<T, O>>();
-			for (const el of this.elementsInTreeOrder()) {
-				const id = getDOMValue(el.getAttributeNode('id'));
-				if (id != null && id !== '' && !idMap.has(id)) {
-					idMap.set(id, el);
-				}
+		const elements = keepIfSettled(
+			this.ownerMLDocument,
+			this.#idMap,
+			() => this.#readIdMap(),
+			idMap => (this.#idMap = idMap),
+		);
+		return elements.get(elementId) ?? null;
+	}
+
+	#readIdMap(): Map<string, MLElement<T, O>> {
+		const idMap = new Map<string, MLElement<T, O>>();
+		for (const el of this.elementsInTreeOrder()) {
+			const id = getDOMValue(el.getAttributeNode('id'));
+			if (id != null && id !== '' && !idMap.has(id)) {
+				idMap.set(id, el);
 			}
-			this.#idMap = idMap;
 		}
-		return this.#idMap.get(elementId) ?? null;
+		return idMap;
 	}
 
 	/**

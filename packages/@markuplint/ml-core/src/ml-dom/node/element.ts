@@ -54,7 +54,7 @@ import { getLabels } from '../helper/labels.js';
 import { literalToExpression } from '../helper/literal-values.js';
 import type { PretenderFinder } from '../helper/pretender-finder.js';
 import type { DeclaredElement } from '../helper/slot-content.js';
-import { elementsAsWritten, isSettled } from '../helper/as-written.js';
+import { elementsAsWritten, isSettled, keepIfSettled, readAsRendered } from '../helper/as-written.js';
 import { getChildNodesWithText } from '../helper/child-nodes.js';
 import { getReferencedElement } from '../helper/id-reference.js';
 import { markPretendedAttr } from '../helper/pretended-attrs.js';
@@ -65,9 +65,15 @@ import {
 	getFlattenedSlottables,
 } from '../helper/slot-assignment.js';
 import { isConditionInExpression } from '../helper/conditional-block.js';
-import { getTreeChildren, getTreeSiblings } from '../helper/rendered-children.js';
+import { getTreeChildren, getTreeSiblings, isAfterInTree } from '../helper/rendered-children.js';
 import { readValuesOfExpression } from '../helper/values-of-expression.js';
-import { createSlotContent, getSlotWrapper, isUnknownWrapper, UNKNOWN_ELEMENT } from '../helper/slot-content.js';
+import {
+	createSlotContent,
+	getSlotWrapper,
+	isRenderedByComponent,
+	isUnknownWrapper,
+	UNKNOWN_ELEMENT,
+} from '../helper/slot-content.js';
 import {
 	getDeclarativeShadowRootAttachment,
 	getDeclarativeShadowRootMode,
@@ -175,7 +181,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * the name.
 	 */
 	readonly partialName: string | undefined;
-	#getChildElementsAndTextNodeWithoutWhitespacesCache: (MLElement<T, O> | MLText<T, O>)[] | null = null;
+	#getChildElementsAndTextNodeWithoutWhitespacesCache: (MLElement<T, O> | MLText<T, O>)[] | undefined;
 	/**
 	 * Whether this element belongs to a non-HTML namespace (e.g., SVG or MathML).
 	 *
@@ -311,6 +317,21 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
+	 * Whether another element is one of those before this one in {@link treeSiblings} (`isAfterInTree` of
+	 * `rendered-children.ts`).
+	 *
+	 * @implements `SelectorElement#isAfterInTree` of `@markuplint/selector`
+	 * @param other - Another element
+	 * @returns `undefined` for an element that the output does not have
+	 */
+	isAfterInTree(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		other: MLElement<T, O>,
+	): boolean | undefined {
+		return isAfterInTree(this, other);
+	}
+
+	/**
 	 * What this element is for a type selector, in a document that resolves a component by any
 	 * spelling of its name (Vue, see {@link MLDocument.componentNameVariants}); `undefined` in any other.
 	 *
@@ -438,7 +459,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	#nameAnswers: Map<string, unknown> = new Map();
 	#labels: readonly LabelOfControl<MLElement<any, any>>[] | undefined;
 	#normalizedAttrs: Map<MLAttr<T, O>[], MLNamedNodeMap<T, O>> = new Map();
-	#normalizedString: string | null = null;
+	#normalizedString: string | undefined;
 
 	readonly ontouchcancel?:
 		| ((
@@ -1263,11 +1284,12 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @implements `SelectorElement#childElementsOfEveryBranch` of `@markuplint/selector`
 	 */
 	get childElementsOfEveryBranch(): readonly MLElement<T, O>[] {
-		const children = this.#childElementsOfEveryBranch ?? getElementsInBlocks(this.childNodes);
-		if (isSettled(this.ownerMLDocument)) {
-			this.#childElementsOfEveryBranch = children;
-		}
-		return children;
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#childElementsOfEveryBranch,
+			() => getElementsInBlocks(this.childNodes),
+			elements => (this.#childElementsOfEveryBranch = elements),
+		);
 	}
 	#childElementsOfEveryBranch: readonly MLElement<T, O>[] | undefined;
 
@@ -1577,12 +1599,14 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-nondocumenttypechildnode-nextelementsibling%E2%91%A1
 	 */
 	get nextElementSibling(): MLElement<T, O> | null {
-		// Kept, as a sibling combinator (`li ~ li`) goes from one to the next for every element of a list
-		const sibling = this.#nextElementSibling === undefined ? nextElementSibling(this) : this.#nextElementSibling;
-		if (isSettled(this.ownerMLDocument)) {
-			this.#nextElementSibling = sibling;
+		if (!this.#hasSettledPlace()) {
+			return nextElementSibling(this);
 		}
-		return sibling;
+		// Kept, as a sibling combinator (`li ~ li`) goes from one to the next for every element of a list
+		if (this.#nextElementSibling === undefined) {
+			this.#nextElementSibling = nextElementSibling(this);
+		}
+		return this.#nextElementSibling;
 	}
 	#nextElementSibling: MLElement<T, O> | null | undefined;
 
@@ -3503,14 +3527,29 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-nondocumenttypechildnode-previouselementsibling%E2%91%A1
 	 */
 	get previousElementSibling(): MLElement<T, O> | null {
-		const sibling =
-			this.#previousElementSibling === undefined ? previousElementSibling(this) : this.#previousElementSibling;
-		if (isSettled(this.ownerMLDocument)) {
-			this.#previousElementSibling = sibling;
+		if (!this.#hasSettledPlace()) {
+			return previousElementSibling(this);
 		}
-		return sibling;
+		if (this.#previousElementSibling === undefined) {
+			this.#previousElementSibling = previousElementSibling(this);
+		}
+		return this.#previousElementSibling;
 	}
 	#previousElementSibling: MLElement<T, O> | null | undefined;
+
+	/**
+	 * Whether the elements next to this one may be kept. Unlike most of what is read (`isSettled` of `helper/as-written.ts`),
+	 * they are the same ones while an element is read as it is written, unless a component renders this one itself, or that
+	 * element is a loop, whose place its children may have (`isFlattened` of `helper/child-nodes.ts`).
+	 */
+	#hasSettledPlace(): boolean {
+		return (
+			isSettled(this.ownerMLDocument) ||
+			(this.ownerMLDocument.hasPretended &&
+				!isRenderedByComponent(this) &&
+				elementsAsWritten.every(({ el }) => el.blockBehavior?.type !== 'each'))
+		);
+	}
 
 	/**
 	 * Returns the original raw element name exactly as it appears in the source,
@@ -3675,22 +3714,21 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * a fragment, and a `template` that is rendered away (`isRenderedAway`) are not.
 	 *
 	 * The getters about trees (this one, {@link MLElement.declarativeShadowRootAttachment},
-	 * {@link MLElement.content}, `getRootNode()` and the id lookups) keep what they first return: they
-	 * depend on the pretenders, the spec, the parser's declaration and the whole syntax tree, which are all in place once the
-	 * document is built, and the document does not change after that.
+	 * {@link MLElement.content}, `getRootNode()` and the id lookups) keep what they return, except while an element is read
+	 * as it is written (see `isSettled` in `helper/as-written.ts`): they depend on the pretenders, the spec, the parser's
+	 * declaration and the whole syntax tree, which are all in place once the document is built, and the document does not
+	 * change after that.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @see https://html.spec.whatwg.org/multipage/scripting.html#the-template-element
 	 */
 	get isHTMLTemplateElement(): boolean {
-		if (this.#isHTMLTemplateElement !== undefined) {
-			return this.#isHTMLTemplateElement;
-		}
-		const result = isHTMLTemplateElement(this);
-		if (isSettled(this.ownerMLDocument)) {
-			this.#isHTMLTemplateElement = result;
-		}
-		return result;
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#isHTMLTemplateElement,
+			() => isHTMLTemplateElement(this),
+			isTemplate => (this.#isHTMLTemplateElement = isTemplate),
+		);
 	}
 	#isHTMLTemplateElement: boolean | undefined;
 
@@ -3723,14 +3761,12 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 */
 	get declarativeShadowRootAttachment(): DeclarativeShadowRootAttachment {
-		if (this.#declarativeShadowRootAttachment !== undefined) {
-			return this.#declarativeShadowRootAttachment;
-		}
-		const result = getDeclarativeShadowRootAttachment(this);
-		if (isSettled(this.ownerMLDocument)) {
-			this.#declarativeShadowRootAttachment = result;
-		}
-		return result;
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#declarativeShadowRootAttachment,
+			() => getDeclarativeShadowRootAttachment(this),
+			attachment => (this.#declarativeShadowRootAttachment = attachment),
+		);
 	}
 	#declarativeShadowRootAttachment: DeclarativeShadowRootAttachment | undefined;
 
@@ -3744,20 +3780,24 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see https://html.spec.whatwg.org/multipage/scripting.html#dom-template-content
 	 */
 	get content(): MLDocumentFragment<T, O> | null {
-		if (this.#content !== undefined) {
-			return this.#content;
-		}
 		if (!this.isHTMLTemplateElement) {
 			return null;
 		}
-		const astNode = { ...this._astToken, uuid: `${this.uuid}:content` };
-		this.#content =
-			this.declarativeShadowRootAttachment === 'attached'
-				? new MLShadowRoot<T, O>(astNode, this.ownerMLDocument, this)
-				: new MLDocumentFragment<T, O>(astNode, this.ownerMLDocument);
+		// Which of the two it is may differ while an element is read as it is written, but each is always the same object, as
+		// the root of a tree is compared with that of another node
+		if (this.declarativeShadowRootAttachment === 'attached') {
+			this.#attachedShadowRoot ??= new MLShadowRoot<T, O>(this.#contentToken, this.ownerMLDocument, this);
+			return this.#attachedShadowRoot;
+		}
+		this.#content ??= new MLDocumentFragment<T, O>(this.#contentToken, this.ownerMLDocument);
 		return this.#content;
 	}
 	#content: MLDocumentFragment<T, O> | undefined;
+	#attachedShadowRoot: MLShadowRoot<T, O> | undefined;
+
+	get #contentToken() {
+		return { ...this._astToken, uuid: `${this.uuid}:content` };
+	}
 
 	/**
 	 * The shadow root that a `template` element declares on this element, whatever its mode.
@@ -3766,13 +3806,15 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns The shadow root, or `null` when none is attached to this element
 	 */
 	get declarativeShadowRoot(): MLShadowRoot<T, O> | null {
-		if (this.#declarativeShadowRoot !== undefined) {
-			return this.#declarativeShadowRoot;
-		}
-		const template = getShadowRootTemplate(this);
-		const content = template?.content;
-		this.#declarativeShadowRoot = content instanceof MLShadowRoot ? content : null;
-		return this.#declarativeShadowRoot;
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#declarativeShadowRoot,
+			() => {
+				const content = getShadowRootTemplate(this)?.content;
+				return content instanceof MLShadowRoot ? content : null;
+			},
+			root => (this.#declarativeShadowRoot = root),
+		);
 	}
 	#declarativeShadowRoot: MLShadowRoot<T, O> | null | undefined;
 
@@ -4205,11 +4247,12 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns The labels, empty when the element has none
 	 */
 	getLabels(): readonly LabelOfControl<MLElement<any, any>>[] {
-		const labels = this.#labels ?? (getLabelableState(this) === 'unmatched' ? [] : getLabels(this));
-		if (isSettled(this.ownerMLDocument)) {
-			this.#labels = labels;
-		}
-		return labels;
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#labels,
+			() => (getLabelableState(this) === 'unmatched' ? [] : getLabels(this)),
+			labels => (this.#labels = labels),
+		);
 	}
 
 	/**
@@ -4420,9 +4463,15 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns An array of child elements and text nodes that are not of ASCII white space only
 	 */
 	getChildElementsAndTextNodeWithoutWhitespaces() {
-		if (this.#getChildElementsAndTextNodeWithoutWhitespacesCache) {
-			return this.#getChildElementsAndTextNodeWithoutWhitespacesCache;
-		}
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#getChildElementsAndTextNodeWithoutWhitespacesCache,
+			() => this.#readChildElementsAndTextNodeWithoutWhitespaces(),
+			nodes => (this.#getChildElementsAndTextNodeWithoutWhitespacesCache = nodes),
+		);
+	}
+
+	#readChildElementsAndTextNodeWithoutWhitespaces(): (MLElement<T, O> | MLText<T, O>)[] {
 		const filteredNodes: (MLElement<T, O> | MLText<T, O>)[] = [];
 		for (const node of this.childNodes) {
 			if (node.is(node.ELEMENT_NODE)) {
@@ -4437,7 +4486,6 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				filteredNodes.push(node);
 			}
 		}
-		this.#getChildElementsAndTextNodeWithoutWhitespacesCache = filteredNodes;
 		return filteredNodes;
 	}
 
@@ -4583,9 +4631,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 
 	/**
 	 * Checks whether this element is a component whose rendered output is not known: the
-	 * parser sees it as a component (`elementType` is `'authored'`) and no pretender stands
-	 * for an element of HTML, which includes a pretender whose own target is a component
-	 * (the chain of `pretenders.auto` stopped at `Tabs.Root`).
+	 * parser sees it as a component (`elementType` is `'authored'`), and it has no pretender, or
+	 * one that stands for another component (the chain of `pretenders.auto` stopped at `Tabs.Root`).
 	 *
 	 * A web component is not one: it is the element that it is written as. The criterion of
 	 * `isTreatedAsCustom` in `@markuplint/rules` (`permitted-contents`) includes it, because
@@ -4624,15 +4671,13 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			return true;
 		}
 		// Which element this is does not depend on the attribute, and the heading walk asks it for every ancestor of
-		// every heading
-		if (this.#rendersUnknownElement !== undefined) {
-			return this.#rendersUnknownElement;
-		}
-		const answer = this.rendersUnknownElement;
-		if (isSettled(this.ownerMLDocument)) {
-			this.#rendersUnknownElement = answer;
-		}
-		return answer;
+		// every heading. It may still get a pretender while the document is not settled
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#rendersUnknownElement,
+			() => this.rendersUnknownElement,
+			isUnknown => (this.#rendersUnknownElement = isUnknown),
+		);
 	}
 
 	/**
@@ -4696,25 +4741,30 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * What is given to it has parents that are not known, up to the component itself: `@markuplint/ml-spec`, which cannot
 	 * import this class, asks it of the ancestors (`rendersUnknownElement` of `algorithm/dom/tree-boundary.ts`).
 	 *
+	 * What the pretender of a component tells is told as well while the component is read as it is written
+	 * ({@link readAsWritten}): `Card:has(p > b)` is known to fail when nothing but the `Card` is around the `b`.
+	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 */
 	get rendersUnknownElement(): boolean {
-		const isComponent =
-			this.isUnresolvedComponent() ||
-			(this.elementType === 'web-component' &&
-				this.pretenderContext?.type !== 'pretender' &&
-				this.tagNameKind === 'component');
-		return isComponent && !this.isPassThroughComponent;
+		return readAsRendered(() => {
+			const isComponent =
+				this.isUnresolvedComponent() ||
+				(this.elementType === 'web-component' &&
+					this.pretenderContext?.type !== 'pretender' &&
+					this.tagNameKind === 'component');
+			return isComponent && !this.isPassThroughComponent;
+		});
 	}
 
 	/**
 	 * Whether this is a component that the language says renders what it is given (`MLParser#isPassThroughComponent`,
-	 * Vue's built-in components), and that no pretender stands for.
+	 * Vue's built-in components), and that has no pretender.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 */
 	get isPassThroughComponent(): boolean {
-		// The name of an element that a pretender stands for is the pretender's, so only the name written is asked
+		// The name of a component that has a pretender is the pretender's, so only the name written is asked
 		return (
 			this.pretenderContext?.type !== 'pretender' && this.ownerMLDocument.isPassThroughComponent(this.nodeName)
 		);
@@ -4978,13 +5028,13 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
-	 * Whether the element that is rendered matches a selector ({@link MLElement.matchState}). For a component that a
-	 * pretender stands for, that is what it renders alone, and not the component as it is written.
+	 * Whether the element that is rendered matches a selector ({@link MLElement.matchState}). For a component that has a
+	 * pretender, that is what it renders alone, and not the component as it is written.
 	 *
 	 * It is for a condition of a specification (`:where(a[href])`, `[tabindex]`), which is about what is rendered: a
 	 * prop that the component does not pass on (`<Heading tabindex="0">`) is no attribute of any element. A selector
-	 * that a user writes takes {@link MLElement.matches} or {@link MLElement.matchState}, which match either, so that the
-	 * name and the props of a component select it. `getMatchState` of `@markuplint/ml-spec` reads this one.
+	 * that a user writes takes {@link MLElement.matches} or {@link MLElement.matchState}, which also match the component as
+	 * it is written when the selector has its name or a prop of it. `getMatchState` of `@markuplint/ml-spec` reads this one.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @param selector - The CSS selector
@@ -4995,12 +5045,19 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns `'matched'`, `'unmatched'`, or `'unknown'`
 	 */
 	renderedMatchState(selector: string, options?: { readonly isTopUnknown?: boolean }): MatchState {
-		const match = () => toMatchState(matchSelector(this, selector, undefined, this.ownerMLDocument.specs));
+		if (selector === '') {
+			return 'unmatched';
+		}
+		const match = () => {
+			// Not `matchSelector`, which asks the component as it is written as well
+			const result = createSelector(selector, this.ownerMLDocument.specs).matchWithUnknown(this);
+			return result === false ? 'unmatched' : 'unknown' in result ? 'unknown' : 'matched';
+		};
 		return this.readAsRendered(() => (options?.isTopUnknown ? withUnknownTop(match) : match()));
 	}
 
 	/**
-	 * Reads this element as it is written, without the pretender that stands for it. Nothing in `read` may be async.
+	 * Reads this element as it is written, without the pretender that it has. Nothing in `read` may be async.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @template R - What is read
@@ -5034,39 +5091,24 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns What `read` returns
 	 */
 	readAsRendered<R>(read: () => R): R {
-		if (elementsAsWritten.length === 0) {
-			return read();
-		}
-		const written = elementsAsWritten.splice(0);
-		for (const { el, pretender } of written) {
-			el.pretenderContext = pretender;
-		}
-		try {
-			return read();
-		} finally {
-			for (const { el } of written) {
-				el.pretenderContext = null;
-			}
-			elementsAsWritten.push(...written);
-		}
+		return readAsRendered(read);
 	}
 
 	/**
 	 * Matches this element against a CSS selector or regex selector pattern,
-	 * returning detailed match results. When the element is a pretender,
-	 * it attempts to match both as the pretender and as the original element.
+	 * returning detailed match results.
 	 *
-	 * The two-phase strategy lets both targeting styles work: selectors for
-	 * the semantic element (e.g. `button`) match via the pretender identity,
-	 * while selectors for the component name (e.g. `MyButton`) still match
-	 * the original. A pseudo-class that asks what the element is (`:role()`, `:aria()`, `:model()` …)
-	 * asks it of the element that is rendered either way ({@link readAsRendered}), so
-	 * `MyButton:role(button)` matches.
+	 * A component that has a pretender is matched as the element that it stands for (`button`). If the selector names an
+	 * element, the component is matched as it is written, too (`MyButton`), as a combinator matches one that it reaches
+	 * (`combinator.ts` of `@markuplint/selector`). A selector that names nothing (`:not(button)`) is about the
+	 * rendered element alone, or about the component as it is written if it renders no element of its own (a
+	 * `#fragment`). A pseudo-class that asks what the element is (`:role()`, `:aria()`, `:model()` …) asks it of the
+	 * element that is rendered either way ({@link readAsRendered}), so `MyButton:role(button)` matches.
 	 *
 	 * @param selector - The CSS selector string or regex selector to match against
 	 * @param scope - An optional scope node for scoped selector matching
 	 * @returns The detailed match result including captured groups from regex selectors. An unmatched result carries
-	 * `unknown: true` when the markup does not decide the selector for the stand-in or for the original element, and the
+	 * `unknown: true` when the markup does not decide the selector for the rendered element or for the component, and the
 	 * other does not match
 	 */
 	matchMLSelector(
@@ -5074,18 +5116,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		scope?: MLParentNode<T, O>,
 	): SelectorMatches {
-		const match = () => matchSelector(this, selector, scope, this.ownerMLDocument.specs);
-		if (this.pretenderContext?.type !== 'pretender') {
-			return match();
-		}
-		const ofStandIn = match();
-		if (ofStandIn.matched) {
-			return ofStandIn;
-		}
-		const ofOriginal = this.readAsWritten(match);
-		// What the stand-in is not known to match may be matched by the original, and the other way round: an unknown
-		// result of the stand-in stands when the original does not match
-		return ofStandIn.unknown && !ofOriginal.matched && !ofOriginal.unknown ? ofStandIn : ofOriginal;
+		return matchSelector(this, selector, scope, this.ownerMLDocument.specs);
 	}
 
 	/**
@@ -5982,10 +6013,15 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns The normalized HTML string of this element
 	 */
 	toNormalizeString(): string {
-		if (this.#normalizedString) {
-			return this.#normalizedString;
-		}
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#normalizedString,
+			() => this.#readNormalizedString(),
+			html => (this.#normalizedString = html),
+		);
+	}
 
+	#readNormalizedString(): string {
 		const children = this.getChildElementsAndTextNodeWithoutWhitespaces();
 		const attrs = this.attributes.map(attr => attr.toNormalizeString());
 		const attrString = attrs.length > 0 ? ' ' + attrs.join('') : '';
@@ -5997,10 +6033,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			return node.raw;
 		});
 		const endTag = `</${this.nodeName}>`;
-		const normalizedString = `${startTag}${childNodes.join('')}${endTag}`;
-
-		this.#normalizedString = normalizedString;
-		return normalizedString;
+		return `${startTag}${childNodes.join('')}${endTag}`;
 	}
 
 	/**

@@ -81,7 +81,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * @implements `@markuplint/ml-core` API: `MLAttr`
 	 */
 	get isConditional(): boolean {
-		this.#isConditional ??= getFlatBranchesIn(this, this.ownerElement).length > 0;
+		this.#isConditional ??= this.#readOwner(el => getFlatBranchesIn(this, el).length > 0);
 		return this.#isConditional;
 	}
 
@@ -687,7 +687,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 		if (this.isDirective || this.isSpread || this.isDuplicatable) {
 			return false;
 		}
-		const deciding = this.ownerElement.getAttributeNode(this.name);
+		const deciding = this.#readOwner(el => el.getAttributeNode(this.name));
 		// One that the framework merges with this one (`:class`, `class:list`) adds to it, and overrides nothing
 		const overridden = deciding !== null && deciding !== this && !deciding.isDuplicatable && !deciding.isDirective;
 		// Read once the element is complete: which attribute decides depends on its type (`MLElement#elementType`)
@@ -698,6 +698,18 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	#overridden: boolean | undefined;
+
+	/**
+	 * Asks the element that has this attribute about itself as it is written: what a component renders has attributes of
+	 * its own.
+	 */
+	#readOwner<R>(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		read: (el: MLElement<T, O>) => R,
+	): R {
+		const el = this.ownerElement;
+		return el.readAsWritten(() => read(el));
+	}
 
 	/**
 	 * The name that a selector is matched with.
@@ -1045,7 +1057,9 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			// A target of a pretender is made as an element of HTML even when its name is a custom element's
 			isCustomElement:
 				el.elementType === 'web-component' ||
-				(el.elementType === 'html' && !el.isForeignElement && el.localName.includes('-')),
+				(el.elementType === 'html' &&
+					!el.isForeignElement &&
+					this.#readOwner(({ localName }) => localName.includes('-'))),
 			specLiteralValues: specs.literalValues,
 			parserLiteralValues: document.literalValues,
 		};

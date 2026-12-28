@@ -282,6 +282,9 @@ describe('the children and the siblings of an element as it is rendered', () => 
 		['jsx', '<Nav><><li /></><li id="x" /></Nav>', ['li', 'li#x']],
 		// A fragment that a component renders in an element has what is beside the slot
 		['jsx', '<ul><Outer><u id="x" /></Outer></ul>', ['s', 'i', 'u#x']],
+		// So does a component that names the default slot, which the one around it renders it in
+		['svelte', '<Nav><Lead slot="default"><u id="x"></u></Lead></Nav>', ['i', 'u#x', 'b']],
+		['astro', '<Nav><Lead slot="default"><u id="x" /></Lead></Nav>', ['i', 'u#x', 'b']],
 		// What is given to one slot
 		[
 			'vue',
