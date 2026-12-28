@@ -17,6 +17,8 @@ type OpenTable = {
  * A block of a template engine in a table is taken for a text when something is moved: it may render one, which would
  * be moved as well. When nothing is, it is taken for what repeats the rows or chooses between them.
  *
+ * The parser goes by the tags (`Element#writtenTag`): a component that stands for a `table` has nothing moved out of it.
+ *
  * @see https://html.spec.whatwg.org/multipage/parsing.html#foster-parent
  * @param document - The document
  * @returns What is moved, by the table, in the order of the source. It is empty for a language that no parser of HTML
@@ -44,7 +46,7 @@ export function findFosterParented(document: MarkupDocument): ReadonlyMap<Markup
 	/** The tables that the node is written in, the innermost one last */
 	const tables: OpenTable[] = [];
 	for (const node of document.nodeList) {
-		const isTable = node.is(node.ELEMENT_NODE) && node.localName === 'table';
+		const isTable = node.is(node.ELEMENT_NODE) && node.writtenTag.localName === 'table';
 		let current = tables.at(-1);
 		// A table that is written directly in another one ends that one, and so does the end of a branch that has only the start
 		// tag of it (`<% if (a) { %><table class="a"><% } else { %><table><% } %>`)
@@ -88,7 +90,7 @@ function isMoved(node: MarkupNode, isOutside: boolean): boolean {
 }
 
 function isTextless(node: MarkupNode | null): boolean {
-	return node !== null && node.is(node.ELEMENT_NODE) && TEXTLESS.has(node.localName);
+	return node !== null && node.is(node.ELEMENT_NODE) && TEXTLESS.has(node.writtenTag.localName);
 }
 
 /** A table without an end tag goes on until the end of what it is in, whatever other end tags are written in it. */

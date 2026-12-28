@@ -247,6 +247,27 @@ describe('content that HTML moves out of a table, to the place before it', () =>
 		]);
 	});
 
+	test.each(['table', 'tbody', 'tr'])('nothing is moved out of a custom element that stands for a `%s`', as => {
+		const read = (source: string) =>
+			textOf(readProse(createTestDocument(source, { pretenders: [{ selector: 'x-a', as }] })));
+		// The text is where it is written, but its parent is one that has no text of its own
+		expect(read('<div>前<x-a>一<b>二</b></x-a>後</div>')).toStrictEqual([
+			whole('前'),
+			partial('一二'),
+			whole('後'),
+		]);
+	});
+
+	test.each(['table', 'tbody', 'tr'])('nor out of a cell, for a custom element in it that stands for a `%s`', as => {
+		const read = (source: string) =>
+			textOf(readProse(createTestDocument(source, { pretenders: [{ selector: 'x-a', as }] })));
+		expect(read('<div>前<table><tr><td><x-a>一</x-a></td></tr></table>後</div>')).toStrictEqual([
+			whole('前'),
+			partial('一'),
+			whole('後'),
+		]);
+	});
+
 	test.each([
 		[
 			'<div>前{{if}}<table class="a">{{else}}<table>{{end}}<tr><td>中</td></tr></table>後</div>',
