@@ -1,0 +1,7 @@
+{
+	"rules": {
+		"no-obsolete-element": {
+			"severity": "Error"
+		}
+	}
+}

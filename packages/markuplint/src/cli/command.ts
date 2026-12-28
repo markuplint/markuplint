@@ -251,12 +251,17 @@ export async function command(files: readonly Readonly<Target>[], options: CLIOp
 					configurationFile: configurationFile,
 					dependencies,
 					plugins: configSet.plugins,
-					errors: configSet.errs,
+					// The message of an error is not enumerable
+					errors: configSet.errs.map(error => ({ ...error, message: error.message })),
 					ruleDeprecations: configSet.ruleDeprecations,
 					appliedOverrides: configSet.appliedOverrides ?? [],
 				};
 			} else {
 				data = configSet.config;
+				// The configuration alone does not tell what was left out of it. STDOUT has nothing but JSON
+				for (const error of configSet.errs) {
+					process.stderr.write(`Warning: ${error.message}\n`);
+				}
 			}
 
 			process.stdout.write(JSON.stringify(data, null, 2) + '\n');
