@@ -70,4 +70,14 @@ describe('template x-if', () => {
 		const blocks = doc.nodeList.filter(n => n.type === 'psblock');
 		expect(blocks.map(block => block.blockBehavior?.type)).toStrictEqual(['each', 'end']);
 	});
+
+	test.each([
+		'<template x-for="a in b">x</td></template>',
+		'<template x-for="a in b"><b><template x-if="a">x</td></template>',
+	])('a tag that the HTML parser ignores is in the block that it is written in: %s', code => {
+		const { nodeList } = parse(code);
+		const block = nodeList.findLast(node => node.type === 'psblock' && node.blockBehavior?.type !== 'end')!;
+		const ignored = nodeList.find(node => node.type === 'invalid');
+		expect(ignored).toMatchObject({ raw: '</td>', parentNodeUuid: block.uuid, depth: block.depth + 1 });
+	});
 });
