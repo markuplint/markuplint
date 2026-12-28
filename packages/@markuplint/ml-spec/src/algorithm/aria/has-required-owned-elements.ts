@@ -1,5 +1,6 @@
 import type { ARIAVersion, ComputedRole, MLMLSpec } from '../../types/index.js';
 
+import { answerForAnyName } from '../../utils/answer-memo.js';
 import { getOwnedChildElements } from './aria-owns.js';
 import { isTransparentForOwnership } from './is-presentational.js';
 
@@ -71,7 +72,7 @@ export function isRequiredOwnedElement(
 	specs: MLMLSpec,
 	version: ARIAVersion,
 ) {
-	const [baseRole, owningRole] = query.split(' > ') as [string, string | undefined];
+	const [baseRole, owningRole] = parseRequiredOwnedElement(query);
 	if (role?.name !== baseRole) {
 		return false;
 	}
@@ -80,13 +81,42 @@ export function isRequiredOwnedElement(
 		return true;
 	}
 
-	for (const owning of getClosestNonPresentationalDescendants(el, specs, version)) {
-		if (owning.role?.name === owningRole) {
-			return true;
-		}
-	}
+	return hasClosestDescendantOfRole(el, owningRole, specs, version);
+}
 
-	return false;
+/**
+ * Whether one of the closest non-presentational descendants ({@link getClosestNonPresentationalDescendants}) has the role.
+ *
+ * The computation of a role asks it, and the role of each child may depend on a name. Each child is a question of its own
+ * (`answerForAnyName`): the names of the children do not depend on each other, and one question about all of them would
+ * have to be tried with every combination.
+ */
+function hasClosestDescendantOfRole(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	roleName: string,
+	specs: MLMLSpec,
+	version: ARIAVersion,
+): boolean {
+	return getOwnedChildElements(el, specs, version).some(child =>
+		answerForAnyName(() => {
+			const { role } = getRoleAsOwned(child, specs, version);
+			return isTransparentForOwnership(role?.name, version)
+				? hasClosestDescendantOfRole(child, roleName, specs, version)
+				: role?.name === roleName;
+		}),
+	);
+}
+
+/**
+ * Reads a required owned element query (see {@link isRequiredOwnedElement}).
+ *
+ * @param query - The query string
+ * @returns The role of the element, and the role that it has to own if the query has one
+ */
+export function parseRequiredOwnedElement(query: string): readonly [role: string, owned?: string] {
+	const [role = '', owned] = query.split(' > ');
+	return [role, owned];
 }
 
 /**
@@ -114,8 +144,7 @@ function getClosestNonPresentationalDescendants(
 ): ComputedRole[] {
 	const owned: ComputedRole[] = [];
 	for (const child of getOwnedChildElements(el, specs, version)) {
-		const explicitRole = getExplicitRole(specs, child, version);
-		const computed = explicitRole.role ? explicitRole : getImplicitRole(specs, child, version);
+		const computed = getRoleAsOwned(child, specs, version);
 		if (isTransparentForOwnership(computed.role?.name, version)) {
 			owned.push(...getClosestNonPresentationalDescendants(child, specs, version));
 			continue;
@@ -123,4 +152,14 @@ function getClosestNonPresentationalDescendants(
 		owned.push({ ...computed, el: child });
 	}
 	return owned;
+}
+
+function getRoleAsOwned(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	child: Element,
+	specs: MLMLSpec,
+	version: ARIAVersion,
+): ComputedRole {
+	const explicitRole = getExplicitRole(specs, child, version);
+	return explicitRole.role ? explicitRole : getImplicitRole(specs, child, version);
 }

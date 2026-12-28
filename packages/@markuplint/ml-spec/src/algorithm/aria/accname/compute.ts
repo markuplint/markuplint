@@ -5,7 +5,7 @@ import type { AccnameElement, AccnameResolver, AccnameResult, AccnameVisited } f
 import { hasText } from '@markuplint/shared';
 
 import { computeReferenced, resolveAriaLabel, resolveAriaLabelledby } from './aria-steps.js';
-import { getElementSpecificName } from './element-names.js';
+import { getElementSpecificName, mayHaveElementSpecificName } from './element-names.js';
 import { resolveNameFromContent } from './helpers.js';
 import { makeResult } from './result.js';
 
@@ -33,11 +33,13 @@ const EMPTY_RESULT: AccnameResult = { name: '', source: null };
  * 5. **Step 2E — Element-specific name** — Dispatch to HTML-AAM §4.1
  *    element-specific rules (label association, alt, value, legend, caption, figcaption, SVG title),
  *    skipped for an element the resolver reports as exposed as presentational
- *    (`isExposedAsPresentational`).
+ *    (`isExposedAsPresentational`), which is asked only of an element that may have
+ *    such a name (`mayHaveElementSpecificName`).
  * 6. **Step 2F — Name from content** — If the element's role allows
  *    `nameFrom: ["content"]`, or the element is referenced by `aria-labelledby`
  *    (`inLabelledbyTraversal`), recursively collect child text (including
- *    embedded control values per Step 2C).
+ *    embedded control values per Step 2C). The role is not asked for in the
+ *    traversal, as the content is read either way.
  * 7. **Step 2I — Title fallback** — Use the `title` attribute value.
  *
  * @param el - The element to compute the accessible name for
@@ -132,19 +134,20 @@ export function computeAccessibleNameInternal(
 		return ariaLabelResult;
 	}
 
-	// AccName 1.2 §4.3.2 Step 2E: Element-specific name (HTML-AAM §4.1),
-	// "unless the current node is exposed as presentational"
-	const elementResult = resolver.isExposedAsPresentational?.(el)
-		? null
-		: getElementSpecificName(el, resolver, visited, computeAccessibleNameInternal, inLabelledbyTraversal);
+	// AccName 1.2 §4.3.2 Step 2E: Element-specific name (HTML-AAM §4.1), which an element exposed as presentational does not
+	// have. To tell that takes its role and the roles around it, so it is asked only of an element that may have such a name.
+	const elementResult =
+		!mayHaveElementSpecificName(el, resolver) || resolver.isExposedAsPresentational?.(el)
+			? null
+			: getElementSpecificName(el, resolver, visited, computeAccessibleNameInternal, inLabelledbyTraversal);
 	if (elementResult) {
 		return elementResult;
 	}
 
 	// AccName 1.2 §4.3.2 Step 2F/2C: Name from content
-	// Applies when the role allows nameFrom: ["content"] OR when the element is
-	// directly referenced by aria-labelledby (inLabelledbyTraversal).
-	if (resolver.allowsNameFromContent(el) || inLabelledbyTraversal) {
+	// Applies when the element is directly referenced by aria-labelledby (inLabelledbyTraversal) OR when the role allows
+	// nameFrom: ["content"]. The role is not asked for in the former case: it may take the names of other elements.
+	if (inLabelledbyTraversal || resolver.allowsNameFromContent(el)) {
 		const content = resolveNameFromContent(
 			el,
 			resolver,
