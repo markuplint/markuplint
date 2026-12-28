@@ -4,64 +4,9 @@
 
 **Extended [W3C Selectors](https://www.w3.org/TR/selectors-4/) matcher**
 
-Supported selectors and operators:
+The [selectors guide](https://markuplint.dev/docs/guides/selectors) lists the selectors that are supported and how they are matched. This document covers what matters when you use the package on its own.
 
-| Selector Type                                    | Code Example                                                                              | Support |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------- | ------- |
-| Universal selector                               | `*`                                                                                       | ✅      |
-| Type selector                                    | `div`                                                                                     | ✅      |
-| ID selector                                      | `#id`                                                                                     | ✅      |
-| Class selector                                   | `.class`                                                                                  | ✅      |
-| Class prefix selector                            | `.class-*`                                                                                | ❌      |
-| Attribute selector                               | `[data-attr]`                                                                             | ✅      |
-| Attribute selector, Exact match                  | `[data-attr=value]` `[data-attr=value i]`                                                 | ✅      |
-| Attribute selector, Include whitespace separated | `[data-attr~=value]` `[data-attr~=value i]`                                               | ✅      |
-| Attribute selector, Subcode match                | <code>[data-attr\|=value]</code> <code>[data-attr\|=value i]</code>                       | ✅      |
-| Attribute selector, Partial match                | `[data-attr*=value]` `[data-attr*=value i]`                                               | ✅      |
-| Attribute selector, Forward match                | `[data-attr^=value]` `[data-attr^=value i]`                                               | ✅      |
-| Attribute selector, Backward match               | `[data-attr$=value]` `[data-attr$=value i]`                                               | ✅      |
-| Negation pseudo-class                            | `:not(div)`                                                                               | ✅      |
-| Matches-Any pseudo-class                         | `:is(div)`                                                                                | ✅      |
-| Specificity-adjustment pseudo-class              | `:where(div)`                                                                             | ✅      |
-| Relational pseudo-class                          | `:has(div)` `:has(> div)` `:has(+ div)` `:has(~ div)`                                     | ✅      |
-| Directionality pseudo-class                      | `:dir(ltr)`                                                                               | ❌      |
-| Language pseudo-class                            | `:lang(en)`                                                                               | ❌      |
-| Hyperlink pseudo-class                           | `:any-link`                                                                               | ❌      |
-| Link History pseudo-class                        | `:link` `:visited`                                                                        | ❌      |
-| Local link pseudo-class                          | `:local-link`                                                                             | ❌      |
-| Target pseudo-class                              | `:target`                                                                                 | ❌      |
-| Target container pseudo-class                    | `:target-within`                                                                          | ❌      |
-| Reference element pseudo-class                   | `:scope`                                                                                  | ✅      |
-| Current-element pseudo-class                     | `:current` `:current(div)`                                                                | ❌      |
-| Past pseudo-class                                | `:past`                                                                                   | ❌      |
-| Future pseudo-class                              | `:future`                                                                                 | ❌      |
-| Interactive pseudo-class                         | `:active` `:hover` `:focus` `:focus-within` `:focus-visible`                              | ❌      |
-| Enable and disable pseudo-class                  | `:enabled` `:disabled`                                                                    | ❌      |
-| Mutability pseudo-class                          | `:read-write` `:read-only`                                                                | ❌      |
-| Placeholder-shown pseudo-class                   | `:placeholder-shown`                                                                      | ❌      |
-| Default-option pseudo-class                      | `:default`                                                                                | ❌      |
-| Selected-option pseudo-class                     | `:checked`                                                                                | ❌      |
-| Indeterminate value pseudo-class                 | `:indeterminate`                                                                          | ❌      |
-| Validity pseudo-class                            | `:valid` `:invalid`                                                                       | ❌      |
-| Range pseudo-class                               | `:in-range` `:out-of-range`                                                               | ❌      |
-| Optionality pseudo-class                         | `:required` `:optional`                                                                   | ❌      |
-| Empty-Value pseudo-class                         | `:blank`                                                                                  | ❌      |
-| User-interaction pseudo-class                    | `:user-invalid`                                                                           | ❌      |
-| Root pseudo-class                                | `:root`                                                                                   | ✅      |
-| Heading pseudo-class                             | `:heading` `:heading(2, 3)`                                                               | ✅      |
-| Empty pseudo-class                               | `:empty`                                                                                  | ❌      |
-| Nth-child pseudo-class                           | `:first-child`                                                                            | ✅      |
-| Nth-child pseudo-class                           | `:nth-child(2)` `:nth-last-child(2)` `:last-child` `:only-child`                          | ❌      |
-| Nth-child pseudo-class (`of El` Syntax)          | `:nth-child(2 of div)` `:nth-last-child(2 of div)`                                        | ❌      |
-| Nth-of-type pseudo-class                         | `:nth-of-type(2)` `:nth-last-of-type(2)` `:first-of-type` `:last-of-type` `:only-of-type` | ❌      |
-| Nth-col pseudo-class                             | `:nth-col(2)` `:nth-last-col(2)`                                                          | ❌      |
-| Pseudo elements                                  | `::before` `::after`                                                                      | ❌      |
-| Descendant combinator                            | `div span`                                                                                | ✅      |
-| Child combinator                                 | `div > span` (`:has(> span)`)                                                             | ✅      |
-| Next-sibling combinator                          | `div + span` (`:has(+ span)`)                                                             | ✅      |
-| Subsequent-sibling combinator                    | `div ~ span` (`:has(~ span)`)                                                             | ✅      |
-| Column combinator                                | <code>div \|\| span</code>                                                                | ❌      |
-| Multiple selectors                               | `div, span`                                                                               | ✅      |
+## CSS selectors
 
 `:heading()` matches by the [HTML computed heading level](https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional): the rank of `h1`–`h6` plus the `headingoffset` of the element and its ancestors (up to a `headingreset`), capped at 9. It ignores `aria-level` and `role="heading"`. A level that no heading can have (`:heading(0)`, `:heading(10)`) matches nothing. An argument that is not a comma-separated list of integers (`:heading(a)`, `:heading(1,)`) throws `InvalidSelectorError` when the selector is created.
 
@@ -90,20 +35,7 @@ Two kinds of attribute selector are accepted although CSS does not allow them, a
 
 ## Namespaces
 
-You can't declare a namespace prefix. These are available:
-
-| Selector     | Matches                                                              |
-| ------------ | -------------------------------------------------------------------- |
-| `svg\|a`     | `a` in the SVG namespace                                             |
-| `mml\|mi`    | `mi` in the MathML namespace                                         |
-| `*\|a`, `a`  | `a` in any namespace                                                 |
-| `\|a`        | `a` without a namespace, which no element of an HTML document is     |
-| `[xlink\|a]` | An attribute in the namespace (`html`, `svg`, `mml`, `xlink`, `xml`) |
-| `[*\|a]`     | An attribute in any namespace, or without one                        |
-| `[a]`        | The same as `[*\|a]`                                                 |
-| `[\|a]`      | An attribute without a namespace                                     |
-
-Prefixes are case-insensitive. Any other prefix, such as `foo|a`, throws `InvalidSelectorError` when the selector is created, and so does `html|a`: `html` is a prefix for attributes only.
+You can't declare a namespace prefix. The prefixes are `svg` and `mml` for elements, and `html`, `svg`, `mml`, `xlink` and `xml` for attributes, in any case. Any other prefix, such as `foo|a` or `html|a`, throws `InvalidSelectorError` when the selector is created. [Namespaces](https://markuplint.dev/docs/guides/selectors#namespaces) of the guide says what each form matches.
 
 ## Case sensitivity
 
@@ -122,14 +54,7 @@ follow the rules above.
 
 ## Extended selectors
 
-Markuplint adds these pseudo-classes:
-
-| Selector Type              | Code Example          |
-| -------------------------- | --------------------- |
-| ARIA pseudo-class          | `:aria(has name)`     |
-| ARIA Role pseudo-class     | `:role(heading)`      |
-| Content Model pseudo-class | `:model(interactive)` |
-| Display Size pseudo-class  | `:display-size(> 1)`  |
+Markuplint adds pseudo-classes that match by the meaning of an element. The guide describes the syntax and what each of them matches: [`:aria()`](https://markuplint.dev/docs/guides/selectors#ex-selector-aria), [`:role()`](https://markuplint.dev/docs/guides/selectors#ex-selector-role), [`:model()`](https://markuplint.dev/docs/guides/selectors#ex-selector-model) and [`:display-size()`](https://markuplint.dev/docs/guides/selectors#ex-selector-display-size).
 
 An argument that the pseudo-class does not accept throws `InvalidSelectorError` when the selector is created, not when it is matched with an element. Examples are `:aria(foo)`, `:role(button|9.9)`, `:display-size(> a)`, and a `:model()` category that the specification does not define. If the selector is created with `specs`, a `:role()` role that is abstract or that the version of WAI-ARIA does not define is an error too. If it is created without `specs`, only the arguments that can be checked without them are checked at that time, and the others throw `InvalidSelectorError` when the selector is matched.
 
@@ -137,60 +62,7 @@ These pseudo-classes and `:heading` match an element by what it is in the render
 
 Combinators also follow the rendered page. If the markup of the host is a template of a framework, the host describes the rendered tree with the optional members of `SelectorElement` (`treeParentElement`, `treeChildren`, `treeSiblings`, `isRenderedAway`, `isRenderedWith`, `rendersUnknownElement`). A plain DOM needs none of them. If an element has `rendersUnknownElement` (a component whose output can't be determined from the source), the parent of its contents is unknown. The result of `div > p` for those contents is therefore unknown, unless the left side names the element itself.
 
-### ARIA pseudo-class
-
-```
-:aria(syntax)
-```
-
-| Syntax        | Example              | Description                                   |
-| ------------- | -------------------- | --------------------------------------------- |
-| `has name`    | `:aria(has name)`    | Matches an element with an accessible name    |
-| `has no name` | `:aria(has no name)` | Matches an element without an accessible name |
-
-An element may get its name from a branch of a conditional block (`{#if}` in Svelte, `<template x-if>` in Alpine.js, or an element with `v-if`, `v-else-if`, `v-else` or `v-for` in Vue). Because such an element may have a name, `has name` matches it and `has no name` does not. The result is the same for an element whose `aria-labelledby` may refer to an element that can't be determined from the source, such as `aria-labelledby={id}`, or a token that refers to no element in a tree that has `<p id={id}>`.
-
-### ARIA Role pseudo-class
-
-```
-:role(roleName)
-:role(roleName|version)
-```
-
-For example, `:role(button)` matches `<button>` and `<div role="button">`.
-
-You can specify the version of WAI-ARIA after a pipe, like `:role(form|1.1)`.
-
-### Content Model pseudo-class
-
-```
-:model(interactive)
-:model(palpable)
-```
-
-For example, `:model(interactive)` matches `<a>` (with the `href` attribute), `<button>`, and so on.
-
-A category that lists custom elements in the HTML Standard, such as `flow`, `phrasing` and `palpable`, also matches custom elements (`<x-foo>`) and components (`<Foo />`). For a component with a pretender, the element name in the pretender is used, and it is treated as a custom element only when that name contains a hyphen.
-
-An element that the HTML Standard allows only as the first child of its parent matches only there: `:model(flow)` matches `<style>` only as the first child. The first child is determined as in the HTML Standard:
-
-- Non-whitespace text before the element counts, so the `<style>` in `<div>text<style>` does not match. Comments and inter-element whitespace do not count.
-- A template expression before the element (`{{ msg }}`) does not count, because its output is known only at run time.
-- Text and elements inside a conditional block count, because the content of the block is assumed to be present.
-
-`:first-child` written in a selector follows the definition in Selectors, which counts only elements.
-
-### Display Size pseudo-class
-
-```
-:display-size(operator number)
-```
-
-The operator is one of `=`, `>`, `>=`, `<` and `<=`, and the number is a non-negative integer. For example, `select:is([multiple], :display-size(> 1))` matches a `<select>` that has the `multiple` attribute or whose display size is greater than 1.
-
-It matches only a `<select>` element in the HTML namespace, by its [display size](https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-size). The display size is the value of the `size` attribute, parsed with the rules for parsing non-negative integers. If the attribute is absent or cannot be parsed, the display size is 4 when the element has the `multiple` attribute and 1 when it does not. Leading whitespace, a `+` sign, leading zeros and trailing characters are allowed, so `size="01"` is 1, `size="2abc"` is 2, and `size="0"` is 0. An attribute selector cannot do this: `[size]:not([size="1"])` also matches `size="01"`.
-
-The value of `size` is used as it is written. If the host marks `size` as known only when it is rendered (`SelectorAttr#dynamicValue`), or if code may set `size` or `multiple` (`SelectorElement#attributeMayBeSetByCode`), the result is unknown: the pseudo-class returns an unmatched result with `unknown: true`.
+`:display-size()` uses the value of `size` as it is written. If the host marks `size` as known only when it is rendered (`SelectorAttr#dynamicValue`), or if code may set `size` or `multiple` (`SelectorElement#attributeMayBeSetByCode`), the result is unknown: the pseudo-class returns an unmatched result with `unknown: true`.
 
 ## Regex selector
 
