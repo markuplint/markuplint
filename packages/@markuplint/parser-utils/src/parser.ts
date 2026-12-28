@@ -684,14 +684,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			};
 		} catch (error) {
 			const parserError = this.parseError(error);
-			if (strippedBom) {
-				// Only the fields are put back; the message that the library wrote is left as it is.
-				// A column of `0` is a position that is not known.
-				Object.assign(parserError, {
-					...(parserError.line === 1 && parserError.col > 0 ? { col: parserError.col + BOM.length } : {}),
-					// The source an error quotes by default is the one without the BOM
-					...(parserError.raw === this.rawCode && (error as any)?.raw == null ? { raw: rawCode } : {}),
-				});
+			// Only the field is put back; the message that the library wrote is left as it is.
+			// A column of `0` is a position that is not known.
+			if (strippedBom && parserError.line === 1 && parserError.col > 0) {
+				Object.assign(parserError, { col: parserError.col + BOM.length });
 			}
 			throw parserError;
 		} finally {
@@ -724,6 +720,9 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 * that counts columns from 0, that uses other names, or that writes the line or the column alone: on Bun, and in Safari
 	 * and Firefox, the other number may be one in the JavaScript code then.
 	 *
+	 * The text at the position is the `raw` of the error. Without it, the text is empty, which says that only the position is
+	 * known: reports mark what is in it, so it must not be the whole document.
+	 *
 	 * @param error - What was thrown. It may be something other than an error
 	 * @returns A ParserError with the stack and the position of the error. Its message starts with the name of the error
 	 *   (`RangeError: …`)
@@ -731,7 +730,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	parseError(error: any): ParserError {
 		return new ParserError(error, {
 			...readErrorPosition(error),
-			raw: error?.raw ?? this.rawCode,
+			raw: error?.raw,
 			stack: error?.stack,
 		});
 	}
