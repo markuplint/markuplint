@@ -188,10 +188,10 @@ class PugParser extends Parser<ASTNode, State> {
 
 	parseError(error: any) {
 		if (error instanceof Error && 'msg' in error && 'line' in error && 'column' in error) {
+			// The `src` of the error is the whole document, not the text at the position
 			return new ParserError(error.msg as string, {
 				line: error.line as number,
 				col: error.column as number,
-				raw: 'src' in error ? (error.src as string) : this.rawCode,
 			});
 		}
 		return super.parseError(error);
