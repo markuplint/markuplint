@@ -219,6 +219,16 @@ describe('a file that no spec runs by itself', () => {
 	])('%s selects the release-line check', (path, specs) => {
 		expect(affected(modified(path)).toSorted()).toStrictEqual(specs.toSorted());
 	});
+
+	test.each([
+		'website/docs/guides/selectors.md',
+		'website/i18n/ja/docusaurus-plugin-content-docs/current/guides/selectors.md',
+	])('%s selects the spec that checks its tables', path => {
+		// The citation checks read every page of the website docs
+		expect(affected(modified(path)).filter(spec => !spec.startsWith('scripts/spec-citations/'))).toStrictEqual([
+			'packages/@markuplint/selector/src/selectors-guide.spec.ts',
+		]);
+	});
 });
 
 describe('a file that more than one row of the root inputs names', () => {
