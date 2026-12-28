@@ -18,7 +18,7 @@ import type {
 	Violation,
 } from '@markuplint/ml-config';
 
-import { ParserError } from '@markuplint/parser-utils';
+import { ConfigParserError, ParserError } from '@markuplint/parser-utils';
 import { InvalidSelectorError } from '@markuplint/selector';
 
 import { log, enableDebug } from './debug.js';
@@ -27,6 +27,14 @@ import { Document } from './ml-dom/index.js';
 import { expandNamedNodeRules, expandNamedRules } from './virtual-rule.js';
 
 const resultLog = log.extend('result');
+
+/**
+ * What a configuration error says, without the name of the configuration: the document, which does not know the file,
+ * calls it `the configuration`.
+ */
+function faultOf(error: Readonly<ConfigParserError>) {
+	return error.message.slice(0, error.message.lastIndexOf(` in ${error.filePath}`));
+}
 
 /**
  * `ruleId` of a genuinely broken config (unresolved rule reference, plugin
@@ -273,6 +281,7 @@ export class MLCore {
 		schemas,
 		parserOptions,
 		pretenders,
+		severity,
 		configErrors,
 		ruleDeprecations,
 	}: Partial<MLFabric>) {
@@ -280,6 +289,7 @@ export class MLCore {
 		this.#locale = locale ?? this.#locale;
 		this.#schemas = schemas ?? this.#schemas;
 		this.#pretenders = pretenders ? [...pretenders] : this.#pretenders;
+		this.#severity = severity ?? this.#severity;
 		this.#configErrors = [...(configErrors ?? [])];
 		this.#ruleDeprecations = [...(ruleDeprecations ?? [])];
 
@@ -368,11 +378,10 @@ export class MLCore {
 				this.#document.raw,
 			);
 
-			if (!parseError) {
-				return { violations: [], fixedCode: fix ? this.#sourceCode : undefined };
+			if (parseError) {
+				violations.push(parseError);
 			}
-
-			violations.push(parseError);
+			violations.push(...this.#getConfigViolations());
 			if (logEnabled) {
 				log('verify: error %o', this.#document.message);
 			}
@@ -381,69 +390,8 @@ export class MLCore {
 
 		this.#pushNonFatalParseErrors(violations);
 
-		const definedRuleName = new Set(this.#rules.map(rule => rule.name));
-
-		const setRuleNames = new Set([
-			...Object.keys(this.#ruleset.rules),
-			...this.#ruleset.nodeRules.flatMap(nodeRule => Object.keys(nodeRule.rules ?? {})),
-			...this.#ruleset.childNodeRules.flatMap(childNodeRule => Object.keys(childNodeRule.rules ?? {})),
-		]);
-
-		// Config-level violations are independent of the source code, so they are
-		// collected separately to also be included in `finalPassViolations`.
-		const configViolations: Violation[] = [];
-
-		for (const setRuleName of setRuleNames) {
-			// Skip wildcard patterns (e.g., "a11y/*") — they are namespace disable entries, not rule references
-			if (setRuleName.endsWith('/*')) {
-				continue;
-			}
-			// Skip a named rule group disabled via top-level `rules` (e.g. "html-standard/foo": false).
-			// `expandNamedRules` intentionally doesn't instantiate a virtual rule when the merged value
-			// already resolved to `false` (there's nothing to run), so it never appears in `definedRuleName`.
-			// `knownNamedRuleGroupKeys` (threaded from config merge — see its JSDoc) tells a genuine
-			// named-group disable apart from a typo'd/nonexistent rule name that also happens to be
-			// set to `false` with a `/` in its key; only the former is exempt from this check.
-			if (this.#ruleset.rules[setRuleName] === false && this.#ruleset.knownNamedRuleGroupKeys.has(setRuleName)) {
-				continue;
-			}
-			if (!definedRuleName.has(setRuleName)) {
-				configViolations.push({
-					ruleId: CONFIG_ERROR_RULE_ID,
-					severity: 'warning',
-					message: `Rule not found: ${setRuleName}`,
-					col: 1,
-					line: 1,
-					raw: '',
-				});
-			}
-		}
-
-		for (const error of [...this.#configErrors, ...this.#mappingErrors]) {
-			configViolations.push({
-				ruleId: CONFIG_ERROR_RULE_ID,
-				severity: 'warning',
-				message: error.message,
-				col: 1,
-				line: 1,
-				raw: '',
-			});
-		}
-
-		const deprecationSeverity = this.#resolveDeprecationSeverity();
-		if (deprecationSeverity != null) {
-			for (const { deprecatedName, replacedBy } of this.#ruleDeprecations) {
-				configViolations.push({
-					ruleId: RULE_DEPRECATION_RULE_ID,
-					severity: deprecationSeverity,
-					message: `Rule "${deprecatedName}" is deprecated and will be removed in v6. Use ${replacedBy.join(', ')} instead.`,
-					col: 1,
-					line: 1,
-					raw: '',
-				});
-			}
-		}
-
+		// They are independent of the source code, so they are also included in `finalPassViolations`.
+		const configViolations = this.#getConfigViolations();
 		violations.push(...configViolations);
 
 		const ruleViolations = await this.#runAllRules(fix);
@@ -648,6 +596,81 @@ export class MLCore {
 				violations.push(violation);
 			}
 		}
+	}
+
+	/**
+	 * What is wrong with the configuration. It does not depend on the source code, so a file that cannot be parsed has
+	 * it too: the severity of that very error may be what is misspelled.
+	 */
+	#getConfigViolations(): readonly Violation[] {
+		const definedRuleName = new Set(this.#rules.map(rule => rule.name));
+
+		const setRuleNames = new Set([
+			...Object.keys(this.#ruleset.rules),
+			...this.#ruleset.nodeRules.flatMap(nodeRule => Object.keys(nodeRule.rules ?? {})),
+			...this.#ruleset.childNodeRules.flatMap(childNodeRule => Object.keys(childNodeRule.rules ?? {})),
+		]);
+
+		const configViolations: Violation[] = [];
+
+		for (const setRuleName of setRuleNames) {
+			// Skip wildcard patterns (e.g., "a11y/*") — they are namespace disable entries, not rule references
+			if (setRuleName.endsWith('/*')) {
+				continue;
+			}
+			// Skip a named rule group disabled via top-level `rules` (e.g. "html-standard/foo": false).
+			// `expandNamedRules` intentionally doesn't instantiate a virtual rule when the merged value
+			// already resolved to `false` (there's nothing to run), so it never appears in `definedRuleName`.
+			// `knownNamedRuleGroupKeys` (threaded from config merge — see its JSDoc) tells a genuine
+			// named-group disable apart from a typo'd/nonexistent rule name that also happens to be
+			// set to `false` with a `/` in its key; only the former is exempt from this check.
+			if (this.#ruleset.rules[setRuleName] === false && this.#ruleset.knownNamedRuleGroupKeys.has(setRuleName)) {
+				continue;
+			}
+			if (!definedRuleName.has(setRuleName)) {
+				configViolations.push({
+					ruleId: CONFIG_ERROR_RULE_ID,
+					severity: 'warning',
+					message: `Rule not found: ${setRuleName}`,
+					col: 1,
+					line: 1,
+					raw: '',
+				});
+			}
+		}
+
+		// A selector that stops the document is the parse error already
+		const fatal = this.#document instanceof ConfigParserError ? faultOf(this.#document) : null;
+
+		for (const error of [...this.#configErrors, ...this.#mappingErrors]) {
+			if (fatal != null && error instanceof ConfigParserError && faultOf(error) === fatal) {
+				continue;
+			}
+			configViolations.push({
+				ruleId: CONFIG_ERROR_RULE_ID,
+				severity: 'warning',
+				message: error.message,
+				col: 1,
+				line: 1,
+				raw: '',
+			});
+		}
+
+		const deprecationSeverity = this.#resolveDeprecationSeverity();
+		if (deprecationSeverity != null) {
+			for (const { deprecatedName, replacedBy } of this.#ruleDeprecations) {
+				configViolations.push({
+					ruleId: RULE_DEPRECATION_RULE_ID,
+					severity: deprecationSeverity,
+					message: `Rule "${deprecatedName}" is deprecated and will be removed in v6. Use ${replacedBy.join(', ')} instead.`,
+					col: 1,
+					line: 1,
+					raw: '',
+				});
+			}
+		}
+
+		return configViolations;
 	}
 
 	/**
