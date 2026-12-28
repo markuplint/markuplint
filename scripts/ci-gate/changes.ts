@@ -1,13 +1,14 @@
 /**
- * Which of the Rust workflows a change has to run, and whether it has to build the Docker image:
- * decisions of the `changes` job of `.github/workflows/test.yml`, whose other one is
+ * Which of the Rust workflows a change has to run, and whether it has to build the Docker image and to test
+ * the VS Code extension: decisions of the `changes` job of `.github/workflows/test.yml`, whose other one is
  * `scripts/affected-tests/shards.ts`.
  *
  * A job that these decisions skip reports success, and `ci-ok` passes on it, so a path missing here
  * is a gate that silently does not run. The paths of the Rust workflows are therefore the `paths:` of
  * the `push` trigger of each, and `ci-ok.spec.ts` fails when they differ. The image has no such
  * second list to compare with: a path missing from its list shows in the nightly tests of `dev`, which
- * build the image whatever has changed.
+ * build the image whatever has changed. Nor has the extension, which the nightly tests do not run: a path
+ * missing from its list shows only at the next change to a path of it.
  */
 
 /**
@@ -75,6 +76,36 @@ export const IMAGE_PATHS = {
 	],
 } as const;
 
+/**
+ * The paths whose change has to test the VS Code extension (`test-vscode.yml`). An entry reads as in
+ * {@link IMAGE_PATHS}.
+ *
+ * The extension runs the language server of the checkout and, through it, markuplint and the other
+ * packages, so a change to any of them alone can break it. But it seldom does, and nearly every pull
+ * request changes a package: on each push of each of them, the three jobs took about as much time of the
+ * runners as the specs of the packages. So a pull request that the merge queue follows does not run them for
+ * `loaded`, and what breaks in the extension alone is then found in the queue, before the merge.
+ */
+export const EXTENSION_PATHS = {
+	/** The extension, the server that it starts, and what its tests are run with. */
+	itself: [
+		'vscode/**',
+		'packages/@markuplint/language-server/**',
+		'.github/workflows/test-vscode.yml',
+		// Windows is the platform where Yarn is not the one of the runner image, and no other job of a
+		// pull request runs on it
+		'.github/actions/setup-yarn/**',
+	],
+	/** What the server loads. */
+	loaded: ['packages/**'],
+} as const;
+
+/**
+ * Files under {@link EXTENSION_PATHS} that neither the extension nor its tests load: documents, and the specs of the
+ * packages. Those in `vscode/test` are the tests of the extension.
+ */
+const NOT_IN_EXTENSION = /\.md$|^packages\/.*\.spec\.[cm]?[jt]s$/;
+
 /** The name of a workflow as an output of the `changes` job. */
 export type RustGate = keyof typeof RUST_GATES;
 
@@ -92,7 +123,7 @@ export function splitPaths(output: string): string[] {
  * Tells whether an entry of a list stands for a path.
  *
  * @param file - The path, relative to the repository root
- * @param entry - An entry of {@link RUST_GATES} or {@link IMAGE_PATHS}
+ * @param entry - An entry of {@link RUST_GATES}, {@link IMAGE_PATHS} or {@link EXTENSION_PATHS}
  * @returns Whether the entry stands for the path
  */
 export function matches(file: string, entry: string | RegExp): boolean {
@@ -126,4 +157,21 @@ export function touchedGates(files: readonly string[]): Record<RustGate, boolean
 export function touchesImage(files: readonly string[], { beforeQueue }: { readonly beforeQueue: boolean }): boolean {
 	const paths = beforeQueue ? IMAGE_PATHS.itself : [...IMAGE_PATHS.itself, ...IMAGE_PATHS.installed];
 	return files.some(file => paths.some(entry => matches(file, entry)));
+}
+
+/**
+ * Decides whether a change has to test the VS Code extension.
+ *
+ * @param files - The paths a change touches, as {@link touchedGates} takes them
+ * @param options - How the run that asks stands to the merge queue
+ * @param options.beforeQueue - Whether the merge queue runs after this and before the merge, so that
+ *   the tests can be left to it unless the extension itself changes
+ * @returns Whether this run tests the extension
+ */
+export function touchesExtension(
+	files: readonly string[],
+	{ beforeQueue }: { readonly beforeQueue: boolean },
+): boolean {
+	const paths = beforeQueue ? EXTENSION_PATHS.itself : [...EXTENSION_PATHS.itself, ...EXTENSION_PATHS.loaded];
+	return files.some(file => !NOT_IN_EXTENSION.test(file) && paths.some(entry => matches(file, entry)));
 }

@@ -10,8 +10,8 @@
  * and no other check here would notice.
  *
  * A job that `changes` skips reports success, so a mistake in how `changes` reaches the jobs that wait
- * for it (the called workflows and `docker`) is a gate that silently never runs: the outputs the jobs
- * read must be the ones `changes` declares and `changes.ts` prints, and the `paths:` of each called
+ * for it (the called workflows, `vscode` among them, and `docker`) is a gate that silently never runs: the outputs the jobs
+ * read must be the ones `changes` declares and `changes.ts` prints, and the `paths:` of each called Rust
  * workflow's own `push` trigger must be the paths that `changes.ts` decides on.
  */
 import { readFileSync } from 'node:fs';
@@ -170,15 +170,16 @@ describe('test.yml', () => {
 		expect(jobNeeds(source, 'ci-ok').toSorted()).toStrictEqual(others.toSorted());
 	});
 
-	test('calls the Rust workflows', () => {
+	test('calls the Rust workflows and the one of the VS Code extension', () => {
 		expect(calledWorkflows(source).toSorted()).toStrictEqual([
 			'.github/workflows/cargo-deny.yml',
 			'.github/workflows/js-native.yml',
 			'.github/workflows/rust.yml',
+			'.github/workflows/test-vscode.yml',
 		]);
 	});
 
-	test.each(['rust', 'cargo-deny', 'js-native', 'docker'])(
+	test.each(['rust', 'cargo-deny', 'js-native', 'docker', 'vscode'])(
 		'%s waits for changes and reads an output that changes declares',
 		job => {
 			const lines = jobLines(source, job);
@@ -197,6 +198,12 @@ describe('test.yml', () => {
 			"        if: ${{ needs.changes.outputs.docker == 'true' }}",
 		]);
 		expect(lines.filter(line => /^ {12,}(?:- )?if:/.test(line))).toStrictEqual([]);
+	});
+
+	test('tests the extension when changes says so, in the merge queue and on a pull request into dev', () => {
+		expect(jobLines(source, 'vscode').filter(line => /^ {8}if:/.test(line))).toStrictEqual([
+			"        if: ${{ needs.changes.outputs.vscode == 'true' && (github.event_name == 'merge_group' || github.base_ref == 'dev') }}",
+		]);
 	});
 
 	test('leaves a build of the image to the queue only on a pull request into dev, which has one', () => {
@@ -269,14 +276,14 @@ describe('test.yml', () => {
 		expect(fallback).toHaveLength(1);
 		expect(
 			[...(fallback[0] ?? '').matchAll(/(\w+)=true/g)]
-				.map(([, name = '']) => name.replace(/^n(?=rust|cargo|js|docker)/, ''))
+				.map(([, name = '']) => name.replace(/^n(?=rust|cargo|js|docker|vscode)/, ''))
 				.toSorted(),
-		).toStrictEqual([...Object.keys(RUST_GATES), 'docker'].toSorted());
+		).toStrictEqual([...Object.keys(RUST_GATES), 'docker', 'vscode'].toSorted());
 	});
 
 	test('declares the outputs that changes.ts prints', () => {
 		expect(changesOutputs(source).toSorted()).toStrictEqual(
-			[...Object.keys(RUST_GATES), 'docker', 'shards'].toSorted(),
+			[...Object.keys(RUST_GATES), 'docker', 'vscode', 'shards'].toSorted(),
 		);
 	});
 });
@@ -292,8 +299,18 @@ describe('a workflow that test.yml calls', () => {
 		expect(triggers).not.toContain('workflow_run');
 	});
 
-	test.each(called)('%s has the push paths that changes.ts decides on', file => {
-		const gate = path.basename(file, '.yml').replaceAll('-', '_') as keyof typeof RUST_GATES;
-		expect(pushPaths(read(file)).toSorted()).toStrictEqual([...RUST_GATES[gate]].toSorted());
+	const rustGateOf = (file: string) => path.basename(file, '.yml').replaceAll('-', '_') as keyof typeof RUST_GATES;
+
+	test.each(called.filter(file => rustGateOf(file) in RUST_GATES))(
+		'%s has the push paths that changes.ts decides on',
+		file => {
+			const gate = rustGateOf(file);
+			expect(pushPaths(read(file)).toSorted()).toStrictEqual([...RUST_GATES[gate]].toSorted());
+		},
+	);
+
+	test('any other runs only when it is called, so that no list of paths beside that of changes.ts decides on it', () => {
+		const others = called.filter(file => !(rustGateOf(file) in RUST_GATES));
+		expect(others.map(file => triggersOf(read(file)))).toStrictEqual([['workflow_call']]);
 	});
 });

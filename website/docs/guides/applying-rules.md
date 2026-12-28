@@ -14,7 +14,7 @@ If you're using a [preset](/docs/guides/presets), you can still override individ
     "a11y/html-lang": false,
 
     // Change severity of a named rule
-    "a11y/no-autofocus-outside-dialog": "warning",
+    "a11y/no-autofocus-outside-dialog": { "severity": "warning" },
 
     // Disable all named rules in a namespace
     "a11y/*": false,

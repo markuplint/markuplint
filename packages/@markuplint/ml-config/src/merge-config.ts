@@ -8,9 +8,13 @@ import type {
 	OptimizedOverrideConfig,
 	PretenderDetails,
 	Pretender,
+	SeverityOptions,
 } from './types.js';
 import type { Nullable } from '@markuplint/shared';
 import type { Writable } from 'type-fest';
+
+// @ts-ignore
+import { isPlainObject } from 'is-plain-object';
 
 import { deleteUndefProp, cleanOptions, isRuleConfigValue, isNamedRuleGroup } from './utils.js';
 
@@ -60,7 +64,7 @@ export function mergeConfig(a: Config, b?: Config): OptimizedConfig {
 		parserOptions: mergeObject(a.parserOptions, b.parserOptions),
 		specs: mergeObject(toSpecPatterns(a.specs), toSpecPatterns(b.specs)),
 		excludeFiles: concatArray(a.excludeFiles, b.excludeFiles, true),
-		severity: mergeObject(a.severity, b.severity),
+		severity: mergeSeverity(a.severity, b.severity),
 		pretenders: mergePretenders(a.pretenders, b.pretenders),
 		rules: mergedRules.rules,
 		knownNamedRuleGroupKeys: mergeKnownNamedRuleGroupKeys(
@@ -213,6 +217,31 @@ function mergeOverrides(
 	}
 
 	return result;
+}
+
+/**
+ * Merges the property `severity` of two configurations. The severities by code (`parseError`) take the place of those of
+ * the left side as a whole: a code that is not among them is off. One that is there without a value is not set, and has
+ * the severity of the left side.
+ *
+ * @param a - The left side
+ * @param b - The right side, which wins
+ * @returns The merged options
+ */
+export function mergeSeverity(a: Nullable<SeverityOptions>, b: Nullable<SeverityOptions>): SeverityOptions | undefined {
+	const merged = mergeObject(a, b);
+	const base = a?.parseError;
+	const codes = b?.parseError;
+	if (base == null || !isPlainObject(codes)) {
+		return merged;
+	}
+	const parseError = Object.fromEntries(
+		Object.entries(codes).map(([code, severity]) => [
+			code,
+			severity ?? (isPlainObject(base) ? (base as Readonly<Record<string, unknown>>)[code] : base),
+		]),
+	) as SeverityOptions['parseError'];
+	return { ...merged, parseError };
 }
 
 /**

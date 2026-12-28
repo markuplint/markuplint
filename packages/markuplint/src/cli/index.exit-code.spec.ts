@@ -43,3 +43,60 @@ describe('--format JSON exit code', () => {
 		expect(exitCode).toBe(1);
 	});
 });
+
+describe('a severity of the configuration that is not one', () => {
+	const fixtureDir = path.resolve(import.meta.dirname, '../../test/exit-code');
+	const run = (target: string, config: string, ...flags: readonly string[]) =>
+		execa(
+			entryFilePath,
+			[
+				escape(path.join(fixtureDir, target)),
+				'--config',
+				escape(path.join(fixtureDir, config)),
+				'--no-search-config',
+				...flags,
+			],
+			{ reject: false, env: { LANG: 'en' } },
+		);
+
+	test.each(['invalid-severity-name.json', 'invalid-severity-case.json'])(
+		'%s: the severity of the violation is the default one, an error',
+		async config => {
+			const { stderr, exitCode } = await run('obsolete.html', config, '--format', 'GitHub');
+			expect(stderr).toMatch(/^::error .*\(no-obsolete-element\)$/m);
+			expect(stderr).toMatch(/^::warning .*Invalid severity.*\(config-error\)$/m);
+			expect(exitCode).toBe(1);
+		},
+	);
+
+	test.each([
+		[[], 0],
+		[['--no-allow-warnings'], 1],
+		[['--max-warnings', '0'], 1],
+	])('without a violation, the report of it counts as a warning: %j', async (flags, expected) => {
+		const { exitCode } = await run('fragment.html', 'invalid-severity-name.json', ...flags);
+		expect(exitCode).toBe(expected);
+	});
+
+	test('--show-config details has the message, as the value is not in the configuration', async () => {
+		const { stdout } = await run('fragment.html', 'invalid-severity-name.json', '--show-config', 'details');
+		expect(JSON.parse(stdout)).toMatchObject({
+			computedConfig: { rules: { 'no-obsolete-element': {} } },
+			errors: [
+				{
+					message: expect.stringContaining(
+						'Invalid severity: "warn" at rules["no-obsolete-element"].severity',
+					),
+					filePath: path.join(fixtureDir, 'invalid-severity-name.json'),
+				},
+			],
+		});
+	});
+
+	test('--show-config tells it on STDERR, and STDOUT has the configuration alone', async () => {
+		const { exitCode, stdout, stderr } = await run('fragment.html', 'invalid-severity-name.json', '--show-config');
+		expect(JSON.parse(stdout)).toMatchObject({ rules: { 'no-obsolete-element': {} } });
+		expect(stderr).toContain('Warning: Invalid severity: "warn" at rules["no-obsolete-element"].severity');
+		expect(exitCode).toBe(0);
+	});
+});
