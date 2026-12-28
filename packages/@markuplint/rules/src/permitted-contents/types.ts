@@ -116,27 +116,31 @@ export type RepeatSign = '' | '?' | '+' | '*' | `{${number},${number}}`;
 
 /**
  * A user-defined tag rule that associates an element tag name with
- * its permitted content model definition, used to override or extend
- * the built-in HTML spec content models.
+ * its permitted content model definition. An element that the specification has is checked by both, each on its own: the
+ * rule limits what the specification allows and does not loosen it.
  */
 export type TagRule = {
 	readonly tag: string;
 } & ReadonlyDeep<ContentModel>;
 
 /**
- * Which identity of a pretendered element is being evaluated during a
- * content-model check. `'pretended'` is the default view: the element is
- * validated against the HTML spec for the pretender target name (e.g. a
- * `<Breadcrumbs>` pretending to `<nav>` is validated as `<nav>`).
+ * Which identity of an element is being evaluated during a
+ * content-model check, and by what. `'pretended'` is the default view: the element is
+ * validated against the HTML spec for the name that it has in the DOM (e.g. a
+ * `<Breadcrumbs>` pretending to `<nav>` is validated as `<nav>`). An element that the specification does not have is
+ * evaluated in the mode `'tag-rule'` instead.
  * `'origin'` re-runs the validation with the element as it is written, so it
  * is validated against any user-defined tag rule keyed on the original AST
  * name (e.g. `Breadcrumbs`).
+ * `'tag-rule'` validates the same element as `'pretended'` does, whether it has a pretender or not, against the
+ * user-defined tag rule for its name in the DOM (e.g. `nav`), and takes a child by either of its names (`BreadcrumbList`
+ * and `ol`).
  *
  * The mode is threaded through every helper so that selector matching,
  * transparent-model resolution, and content-model lookups all agree on the
  * same view of the element identity.
  */
-export type Mode = 'origin' | 'pretended';
+export type Mode = 'origin' | 'pretended' | 'tag-rule';
 
 /**
  * Options for the permitted-contents rule that control validation behavior.
@@ -169,8 +173,10 @@ export type EvaluationOptions = Options & {
 	 */
 	readonly ignoresUnresolvedComponents?: boolean;
 	/**
-	 * Whether the content model is one that the user wrote, which takes an `<image>` as the `img` that the parser makes of it.
-	 * No model of the specification takes it.
+	 * Which of the content models that the markup leaves open an element in the one that is evaluated is looked through by
+	 * (`resolveContentModelsOfChild`): the first when it is not given, and the last when the element has fewer.
 	 */
-	readonly isModelOfUser?: boolean;
+	readonly modelOfChild?: number;
+	/** Takes the elements that are looked through and have more than one such content model, with how many they have */
+	readonly undecided?: Map<Element, number>;
 };

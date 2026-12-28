@@ -25,7 +25,7 @@ import { Collection, isModel } from './utils.js';
  * @param specs - The resolved spec data for content model lookups.
  * @param options - Validation behavior options.
  * @param depth - The current recursion depth, used for debug logging and nested evaluation.
- * @param mode - Whether we are evaluating the element's `'origin'` or `'pretended'` identity.
+ * @param mode - Which identity we are evaluating (see `Mode`).
  * @returns A selector result indicating whether the first unmatched child node matches the model.
  */
 export function recursiveBranch(
@@ -45,15 +45,7 @@ export function recursiveBranch(
 	const collection = new Collection(childNodes);
 
 	if (typeof model === 'string') {
-		return matchesSelector(
-			model,
-			collection.first,
-			specs,
-			depth,
-			mode,
-			options.ignoresUnresolvedComponents,
-			options.isModelOfUser,
-		);
+		return matchesSelector(model, collection.first, specs, depth, mode, options.ignoresUnresolvedComponents);
 	}
 
 	let lastUnmatched: SelectorResult | null = null;
@@ -65,7 +57,6 @@ export function recursiveBranch(
 			depth,
 			mode,
 			options.ignoresUnresolvedComponents,
-			options.isModelOfUser,
 		);
 		collection.addMatched(result.matched);
 

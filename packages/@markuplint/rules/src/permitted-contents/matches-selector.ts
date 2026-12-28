@@ -2,7 +2,12 @@ import type { ChildNode, Element, Mode, Result, Specs } from './types.js';
 import type { Category } from '@markuplint/ml-spec';
 
 import { contentModelCategoryToTagNames } from '@markuplint/ml-spec';
-import { contentModelFirstChildBase, isContentModelFirstChild, isInterElementWhitespace } from '@markuplint/selector';
+import {
+	contentModelFirstChildBase,
+	InvalidSelectorError,
+	isContentModelFirstChild,
+	isInterElementWhitespace,
+} from '@markuplint/selector';
 
 import { getTextOfEveryRender, isUnknownText } from '../helpers.js';
 import { standsForBranch } from '../render-patterns.js';
@@ -70,7 +75,6 @@ export function acceptsText(query: string, specs: Specs): boolean {
  * @param depth - The current recursion depth, used for debug logging namespacing.
  * @param mode - The identity of the element to evaluate
  * @param ignoresUnresolvedComponents - See `EvaluationOptions`
- * @param isModelOfUser - See `EvaluationOptions`
  * @returns A selector result indicating match status with diagnostic hints.
  */
 export function matchesSelector(
@@ -81,7 +85,6 @@ export function matchesSelector(
 	depth: number,
 	mode: Mode,
 	ignoresUnresolvedComponents = false,
-	isModelOfUser = false,
 ): SelectorResult {
 	const nodeLog = depthLog('node', depth);
 	const nodeEnabled = nodeLog.enabled;
@@ -229,9 +232,9 @@ export function matchesSelector(
 		}
 
 		// `<image>` is a parse error that the parser has no code for, so it is reported here: no content model of the
-		// specification takes it, though the parser makes it an `img`
+		// specification takes it, though the parser makes it an `img`. One that the user wrote does
 		const isTaken = (selector: string) =>
-			childNode.renamedFrom === undefined || isModelOfUser
+			childNode.renamedFrom === undefined || mode !== 'pretended'
 				? matches(selector, childNode, specs, mode, ignoresUnresolvedComponents)
 				: { matched: false };
 		let result = isTaken(customQuery ?? selector);
@@ -320,8 +323,8 @@ export function isExcluded(
  *
  * `elementType` comes from the parser and does not change when the element is
  * pretended, so a component that stands for `<section>` would still look
- * authored and slip through `<p>`, `<span>` and `<button>`. In `'pretended'`
- * mode such an element is judged by what it stands for instead, exactly as if
+ * authored and slip through `<p>`, `<span>` and `<button>`. Except in the
+ * mode `'origin'`, such an element is judged by what it stands for instead, exactly as if
  * the user had written that element, and that comes first: a parser that cannot
  * tell a component from an element (HTML sees `<MyTabs>` as `html`) still gives a
  * pretender. The pretender target is created with `elementType: 'html'`, so a
@@ -334,7 +337,7 @@ export function isExcluded(
  * {@link matches}), under its authored name, so it stays accepted as a custom
  * element.
  *
- * The `'pretended'` criterion is the one `MLElement.isCustomElement` gives a
+ * The criterion of the other modes is the one `MLElement.isCustomElement` gives a
  * `:model()` selector; change them together.
  *
  * What a component renders is not known only when no pretender resolved it, and
@@ -347,7 +350,7 @@ function isTreatedAsCustom(
 	mode: Mode,
 ): boolean {
 	const pretenderContext = element.pretenderContext;
-	if (mode === 'pretended' && pretenderContext?.type === 'pretender') {
+	if (mode !== 'origin' && pretenderContext?.type === 'pretender') {
 		const { as } = pretenderContext;
 		return as.elementType === 'authored' || as.localName.includes('-');
 	}
@@ -363,7 +366,7 @@ function isCustomElement(
 	element: Element,
 	mode: Mode,
 ): boolean {
-	return !element.rendersUnknownElement && (mode === 'pretended' || element.elementType === 'web-component');
+	return !element.rendersUnknownElement && (mode !== 'origin' || element.elementType === 'web-component');
 }
 
 /**
@@ -441,7 +444,7 @@ function optCondition(query: string, specs: Specs): Readonly<Condition> {
 		}
 		const _selectors = contentModelCategoryToTagNames(tag as Category, specs.def);
 		if (_selectors.length === 0) {
-			throw new Error(`${$model ?? _model} is empty`);
+			throw new InvalidSelectorError(query, `Unknown category of the content model: "${tag}"`);
 		}
 
 		const selectors: string[] = [];

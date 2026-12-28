@@ -1,28 +1,35 @@
-import type { ContentModelResult, Element, EvaluationOptions, Mode, Options, Specs, TagRule } from './types.js';
-import type { ContentModel, MLMLSpec } from '@markuplint/ml-spec';
+import type { ContentModelResult, Element, Mode, Options, TagRule } from './types.js';
+import type { ContentModel } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
-import { getAlternativeContentModels, getContentModel, getSpec } from '@markuplint/ml-spec';
+import {
+	getAlternativeContentModels,
+	getContentModel,
+	getSpec,
+	getSpecByTagName,
+	resolveNamespace,
+} from '@markuplint/ml-spec';
+import { typeNameMatches } from '@markuplint/selector';
+import { asciiLowerCase } from '@markuplint/shared';
 
 import { isKnownToBeRendered } from '../rendered-children.js';
+import { HTML_NAMESPACE } from '../text-content-elements.js';
 
-import { withoutTransparentMode } from './represent-transparent-nodes.js';
+import { mayBeTransparent, withoutTransparentMode } from './represent-transparent-nodes.js';
 import { getContentOwner, getSlotContent } from './slot-content.js';
 import { start } from './start.js';
 import { getWrittenName } from './utils.js';
 
 /**
  * Top-level entry point for content model validation of a single element.
- * Resolves the element's content model from the spec (possibly augmented
- * by user-defined tag rules), then delegates to `start` to validate
+ * Resolves the element's content model from the specification or from a
+ * user-defined tag rule, then delegates to `start` to validate
  * the element's child nodes against that model.
  *
  * @param el - The element whose children are to be validated against its content model.
- * @param rules - User-defined tag rules that can override or extend built-in content models.
+ * @param rules - User-defined tag rules.
  * @param options - Validation behavior options (e.g., whether to ignore mutable children).
- * @param mode - Which identity to evaluate the element as (`'origin'` consults user
- *               rules keyed on the pre-pretender AST name; `'pretended'` uses the
- *               HTML spec for the pretender target).
+ * @param givenMode - Which identity to evaluate the element as, and by what.
  * @returns An array of content model results, one per child node issue found (empty if all valid).
  */
 export function contentModel(
@@ -30,10 +37,11 @@ export function contentModel(
 	el: Element,
 	rules: readonly TagRule[],
 	options: Options,
-	mode: Mode,
+	givenMode: Mode,
 ): ContentModelResult[] {
-	const slotContent = getSlotContent(el, mode);
-	const owner = getContentOwner(el, mode);
+	const slotContent = getSlotContent(el, givenMode);
+	const owner = getContentOwner(el, givenMode);
+	const mode = givenMode === 'pretended' && !hasSpec(owner) ? 'tag-rule' : givenMode;
 	if ((slotContent && !slotContent.wrapper) || !isKnownToBeRendered(owner)) {
 		// Several slot wrappers: which one a given child belongs to is unknown. Or a slot wrapper that the component
 		// may not render, as nothing is given to it.
@@ -46,7 +54,8 @@ export function contentModel(
 			},
 		];
 	}
-	const { model, specs } = createModel(owner, rules, mode);
+	const model = resolveContentModel(owner, rules, mode);
+	const { specs } = el.ownerMLDocument;
 	if (model == null) {
 		return [
 			{
@@ -57,31 +66,39 @@ export function contentModel(
 			},
 		];
 	}
-	const ignoreUnresolvedComponents = options.ignoreHasMutableChildren && !hasUserTagRule(el, rules, mode);
-	const evaluationOptions: EvaluationOptions = {
-		...options,
-		isModelOfUser: isModelOfUser(owner, mode),
-	};
-	const result = start(model, el, rules, specs, evaluationOptions, mode, ignoreUnresolvedComponents);
+	// A tag rule lists the components that the element takes by the name that they are written with, and they are evaluated by
+	// it. For the specification, a component that no pretender resolved renders something that is not known, and what holds
+	// whatever it renders is the only thing to report
+	const ignoreUnresolvedComponents = options.ignoreHasMutableChildren && mode === 'pretended';
+	const undecided = new Map<Element, number>();
+	const evaluate = (contents: ReadonlyDeep<ContentModel['contents']>, modelOfChild: number) =>
+		start(contents, el, rules, specs, { ...options, modelOfChild, undecided }, mode, ignoreUnresolvedComponents);
+	const result = evaluate(model, 0);
 
 	// A condition of the content model that the markup does not decide (a value known only when it is rendered, an
 	// attribute that a spread attribute may set) is read as not met above. What the element has if it were met is
 	// read as well, and a child is reported when both disallow it: the markup does not tell that the element has the one
 	// model and not the other. When the two disallow different children, something is wrong whichever the element has.
-	const alternatives = resolveAlternativeContentModels(owner, rules, specs, mode);
-	if (alternatives.length === 0 || result.every(r => !isViolation(r))) {
+	// It is the same for a condition that decides whether an element in it is transparent.
+	if (result.every(r => !isViolation(r))) {
 		return result;
 	}
-	const others = alternatives.map(alternative =>
-		withoutTransparentMode(() =>
-			start(alternative, el, rules, specs, evaluationOptions, mode, ignoreUnresolvedComponents),
-		),
+	const models = [model, ...resolveAlternativeContentModels(owner, rules, mode)];
+	const countOfModelsOfChild = Math.max(1, ...undecided.values());
+	const others = models.flatMap((contents, i) =>
+		Array.from({ length: countOfModelsOfChild }, (_, modelOfChild) => modelOfChild)
+			.filter(modelOfChild => i > 0 || modelOfChild > 0)
+			.map(modelOfChild => withoutTransparentMode(() => evaluate(contents, modelOfChild))),
 	);
+	if (others.length === 0) {
+		return result;
+	}
 	if (others.some(other => !other.some(o => isViolation(o)))) {
 		return result.filter(r => !isViolation(r));
 	}
 	const common = result.filter(r => !isViolation(r) || others.every(other => other.some(o => isOnSameNode(r, o))));
-	return common.some(r => isViolation(r)) ? common : result;
+	// The conditions of two elements may be met in ways that are not read
+	return common.some(r => isViolation(r)) || undecided.size > 1 ? common : result;
 }
 
 /**
@@ -106,83 +123,173 @@ function isOnSameNode(a: ContentModelResult, b: ContentModelResult) {
 }
 
 /**
- * Builds the content model and merged specs for a given element.
- * Combines the element's document-level specs with any user-defined
- * tag rules, then resolves the content model for the current {@link Mode}.
+ * Resolves the content model that an element has in a {@link Mode}: that of the specification, or that of a tag rule
+ * ({@link isReadByTagRule}).
  *
- * @param el - The element to look up the content model for.
- * @param rules - User-defined tag rules to merge into the spec.
- * @param mode - Which identity to resolve against.
- * @returns An object containing the resolved content model and merged specs.
- */
-export function createModel(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: Element,
-	rules: readonly TagRule[],
-	mode: Mode,
-) {
-	const specs = cachedSpecs(el.ownerMLDocument.specs, rules);
-	const model = resolveContentModel(el, rules, specs, mode);
-	return {
-		model,
-		specs,
-	};
-}
-
-/**
- * Resolves the content model for an element while honoring the current
- * {@link Mode}. In `'origin'` mode for a pretendered element, the lookup
- * first consults user-defined tag rules keyed on the element's original AST
- * name (`rawName`); if no such rule exists the returned model is `null`,
- * which signals the caller to skip validation for this mode. In all other
- * cases the standard spec lookup (`getContentModel`) is used, which keys on
- * the visible `localName` — i.e. the pretender target when pretending is
- * active.
- *
- * Exported so that {@link representTransparentNodes} can reuse the same
- * resolution logic when recursing into child content models.
+ * @param el - The element to look up the content model for
+ * @param rules - The user's tag rules
+ * @param mode - Which identity to resolve against
+ * @returns The contents, or `null` when nothing tells what the element may contain, so that it is not validated: an element
+ *   that is unknown to both, or a component without a tag rule for its name in the mode `'origin'`
  */
 export function resolveContentModel(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 	rules: readonly TagRule[],
-	specs: Specs,
 	mode: Mode,
 ): ReadonlyDeep<ContentModel['contents']> | null {
-	if (mode === 'origin' && el.pretenderContext?.type === 'pretender') {
-		const userRule = rules.find(r => hasTagRule(el, r));
-		return userRule ? contentsOfTagRule(el, userRule) : null;
+	if (isReadByTagRule(el, rules, mode)) {
+		return contentsOfTagRule(el, getTagRule(el, rules, mode)!, mode);
 	}
-	const model = getContentModel(el, specs.specs);
-	if (model != null || el.pretenderContext?.type === 'pretender') {
-		return model;
-	}
-	// A rule written for a component under another spelling of its name (`FooBar` for `<foo-bar>`):
-	// the lookup of the spec is by the name as written, which the element does not have.
-	const userRule = rules.find(r => el.matchesTagNameVariant(r.tag));
-	if (!userRule) {
-		return null;
-	}
-	return contentsOfTagRule(el, userRule);
+	return isWritten(el, mode) ? null : getContentModel(el, el.ownerMLDocument.specs.specs);
 }
 
-/**
- * Whether the content model that {@link resolveContentModel} gives an element is of a tag rule: the specification is asked
- * first, so it is when the specification does not have the element, or when a component is read as it is written.
- *
- * @param el - An element that has a content model
- * @param mode - Which identity it is resolved against
- * @returns `true` if the user wrote it
- */
-function isModelOfUser(
+/** Whether an element is a component that is read as it is written, which the specification does not have */
+function isWritten(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 	mode: Mode,
 ): boolean {
-	return (
-		(mode === 'origin' && el.pretenderContext?.type === 'pretender') ||
-		getSpec(el, el.ownerMLDocument.specs.specs) === null
-	);
+	return mode === 'origin' && el.isPretending;
+}
+
+/** The tag rule for the name that the element has in a mode */
+function getTagRule(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	rules: readonly TagRule[],
+	mode: Mode,
+): TagRule | undefined {
+	return isWritten(el, mode) ? rules.find(rule => hasTagRule(el, rule)) : findTagRule(el, rules);
+}
+
+/**
+ * Whether the content model that {@link resolveContentModel} gives an element is the one of a tag rule.
+ *
+ * @param el - The element
+ * @param rules - The user's tag rules
+ * @param mode - Which identity it is resolved against
+ * @returns `true` if the user wrote it
+ */
+function isReadByTagRule(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	rules: readonly TagRule[],
+	mode: Mode,
+): boolean {
+	return !!getTagRule(el, rules, mode) && (mode === 'tag-rule' || isWritten(el, mode) || !hasSpec(el));
+}
+
+/**
+ * The content models that an element may have when the one around it is evaluated: the one that the markup tells, then those
+ * that it has when a condition that the markup does not decide is met.
+ *
+ * An element of the specification is looked through by its own tag rule only when that makes it transparent, and the element
+ * around it is not evaluated by the specification. So an `a` stays transparent even if a rule limits its contents.
+ *
+ * @param el - The element in the one that is evaluated
+ * @param rules - The user's tag rules
+ * @param mode - Which identity to resolve against ({@link getModeOfChild})
+ * @returns The content models; empty when nothing tells what the element may contain
+ */
+export function resolveContentModelsOfChild(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	rules: readonly TagRule[],
+	mode: Mode,
+): readonly ReadonlyDeep<ContentModel['contents']>[] {
+	const specs = isWritten(el, mode) || !hasSpec(el) ? null : el.ownerMLDocument.specs.specs;
+	const bySpec = specs
+		? [getContentModel(el, specs), ...getAlternativeContentModels(el, specs)].filter(model => model != null)
+		: [];
+	const rule = mode === 'pretended' && specs ? undefined : getTagRule(el, rules, mode);
+	if (!rule) {
+		return bySpec;
+	}
+	const byRule = [contentsOfTagRule(el, rule, mode), ...alternativeContentsOfTagRule(el, rule, mode)];
+	return specs ? byRule.flatMap(model => (isTransparentModel(model) ? [model] : bySpec)) : byRule;
+}
+
+function isTransparentModel(contents: ReadonlyDeep<ContentModel['contents']>): boolean {
+	return typeof contents !== 'boolean' && mayBeTransparent(contents);
+}
+
+/**
+ * The mode that a child is looked through in: an element that the specification does not have is read by its tag rule, which
+ * names components as they are written, also when the element around it is read by the specification.
+ *
+ * @param el - The child
+ * @param rules - The user's tag rules
+ * @param mode - The mode that the element around it is evaluated in
+ * @returns The mode
+ */
+export function getModeOfChild(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	rules: readonly TagRule[],
+	mode: Mode,
+): Mode {
+	return mode === 'pretended' && isReadByTagRule(el, rules, mode) ? 'tag-rule' : mode;
+}
+
+/**
+ * Whether the specification has the element.
+ *
+ * @param el - The element
+ * @returns `true` if it does
+ */
+export function hasSpec(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): boolean {
+	return getSpec(el, el.ownerMLDocument.specs.specs) !== null;
+}
+
+/**
+ * The user's tag rule for the name that the element has in the DOM: the first one, when there are more. In the mode
+ * `'origin'` it is the name in the source that counts ({@link hasTagRule}).
+ *
+ * A `template` that the framework renders away (`v-if`) is syntax, and not the `template` that a rule names.
+ *
+ * @param el - The element
+ * @param rules - The user's tag rules
+ * @returns The tag rule, or `undefined` when there is none
+ */
+export function findTagRule(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	rules: readonly TagRule[],
+): TagRule | undefined {
+	return el.isRenderedAway && hasSpec(el) ? undefined : rules.find(({ tag }) => isNameOf(tag, el));
+}
+
+/**
+ * Whether the name of a tag rule is that of an element: what the type selector of the name matches. In a document that does
+ * not tell the case of names apart, neither is that of a custom element or of an element of SVG.
+ *
+ * A name that HTML has is the element of HTML, as the specification names it: `a` is not the one of SVG, which is `svg:a`.
+ */
+function isNameOf(
+	tag: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): boolean {
+	const { localName, namespaceURI, ownerMLDocument: document } = el;
+	const tellsCaseApart = document.tagNameCaseSensitive || document.componentNameVariants;
+	const isSame = (name: string, nameOfElement: string) =>
+		name === nameOfElement ||
+		(!tellsCaseApart && el.elementType !== 'authored' && asciiLowerCase(name) === asciiLowerCase(nameOfElement));
+	if (namespaceURI !== HTML_NAMESPACE) {
+		// The name of the element is not asked: `foo:a` is no `a` of SVG
+		const { namespace } = resolveNamespace('', namespaceURI);
+		if (isSame(tag, `${namespace}:${localName}`)) {
+			return true;
+		}
+		if (getSpecByTagName(document.specs.specs, tellsCaseApart ? tag : asciiLowerCase(tag), HTML_NAMESPACE)) {
+			return false;
+		}
+	}
+	return isSame(tag, localName) || typeNameMatches(tag, el);
 }
 
 /**
@@ -191,7 +298,6 @@ function isModelOfUser(
  *
  * @param el - The element whose content model is looked up
  * @param rules - The user's tag rules
- * @param specs - The specs merged with the tag rules
  * @param mode - Which identity to resolve against
  * @returns The other models; empty when every condition is decided
  */
@@ -199,42 +305,40 @@ export function resolveAlternativeContentModels(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 	rules: readonly TagRule[],
-	specs: Specs,
 	mode: Mode,
 ): readonly ReadonlyDeep<ContentModel['contents']>[] {
-	if (mode === 'origin' && el.pretenderContext?.type === 'pretender') {
-		const userRule = rules.find(r => hasTagRule(el, r));
-		return userRule ? alternativeContentsOfTagRule(el, userRule) : [];
+	if (isReadByTagRule(el, rules, mode)) {
+		return alternativeContentsOfTagRule(el, getTagRule(el, rules, mode)!, mode);
 	}
-	if (getContentModel(el, specs.specs) != null || el.pretenderContext?.type === 'pretender') {
-		return getAlternativeContentModels(el, specs.specs).filter(
-			(model): model is ReadonlyDeep<ContentModel['contents']> => model != null,
-		);
-	}
-	const userRule = rules.find(r => el.matchesTagNameVariant(r.tag));
-	return userRule ? alternativeContentsOfTagRule(el, userRule) : [];
+	return isWritten(el, mode)
+		? []
+		: getAlternativeContentModels(el, el.ownerMLDocument.specs.specs).filter(
+				(model): model is ReadonlyDeep<ContentModel['contents']> => model != null,
+			);
 }
 
 /**
  * The contents of a user's tag rule for the element: those of the first `conditional` entry whose
  * condition the element meets, or else the rule's own, as `getContentModel` of `@markuplint/ml-spec`
- * reads a spec. It is for the lookups that find the rule without `getContentModel`.
+ * reads a spec.
  *
- * The rule is found by the name that the element is written with, and a condition of it is about the element as it is
- * written as well. `[title]` is met by an attribute that is written on the component, not by one that only the pretender
+ * In `'origin'` mode the rule is found by the name that the element is written with, and a condition of it is about the
+ * element as it is written as well. `[title]` is met by an attribute that is written on the component, not by one that only the pretender
  * gives. `:has(i)` is met by an `i` that is written in it, even if the component stands for a `template`, which holds its
  * contents in a tree of their own.
  *
  * @param el - The element
  * @param rule - The user's tag rule written for the element
+ * @param mode - Which identity the rule is found by
  * @returns The contents that apply to the element
  */
 function contentsOfTagRule(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 	rule: TagRule,
+	mode: Mode,
 ): ReadonlyDeep<ContentModel['contents']> {
-	const met = el.readAsWritten(() => rule.conditional?.find(({ condition }) => el.matches(condition)));
+	const met = rule.conditional?.find(({ condition }) => matchCondition(el, condition, mode) === 'matched');
 	return met?.contents ?? rule.contents;
 }
 
@@ -245,16 +349,18 @@ function contentsOfTagRule(
  *
  * @param el - The element
  * @param rule - The user's tag rule written for the element
+ * @param mode - Which identity the rule is found by
  * @returns The other contents; empty when every condition is decided
  */
 function alternativeContentsOfTagRule(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 	rule: TagRule,
+	mode: Mode,
 ): readonly ReadonlyDeep<ContentModel['contents']>[] {
 	const alternatives: ReadonlyDeep<ContentModel['contents']>[] = [];
 	for (const { condition, contents } of rule.conditional ?? []) {
-		const state = el.readAsWritten(() => el.matchState(condition));
+		const state = matchCondition(el, condition, mode);
 		if (state === 'matched') {
 			break;
 		}
@@ -265,10 +371,18 @@ function alternativeContentsOfTagRule(
 	return alternatives;
 }
 
+function matchCondition(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	condition: string,
+	mode: Mode,
+) {
+	return mode === 'origin' ? el.readAsWritten(() => el.matchState(condition)) : el.matchState(condition);
+}
+
 /**
- * Whether the user's tag rule is written for the element: the name of the rule is the name
- * the element is written with, or another spelling of it that the document resolves to the
- * same component (see `MLElement#matchesTagNameVariant`).
+ * Whether the user's tag rule is written for the element as it is in the source: what the mode `'origin'` asks of a component,
+ * whose name in the DOM is that of the element it stands for ({@link findTagRule}).
  *
  * @param el - The element
  * @param rule - The user's tag rule
@@ -279,79 +393,5 @@ export function hasTagRule(
 	el: Element,
 	rule: TagRule,
 ): boolean {
-	return rule.tag === getWrittenName(el) || el.matchesTagNameVariant(rule.tag);
-}
-
-/**
- * Whether the user's tag rules include one written for the element whose content model governs
- * the children of `el` (see {@link getContentOwner}).
- *
- * Such a rule lists the components that the element takes by the name that they are written with,
- * and the components are evaluated by it. Without one, a component that no pretender resolved renders
- * something that is not known, and what holds whatever it renders is the only thing to report.
- *
- * @param el - The element whose children are validated
- * @param rules - The user's tag rules
- * @param mode - Which identity to resolve against
- * @returns Whether a tag rule is written for the element
- */
-export function hasUserTagRule(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: Element,
-	rules: readonly TagRule[],
-	mode: Mode,
-): boolean {
-	const owner = getContentOwner(el, mode);
-	return rules.some(rule => hasTagRule(owner, rule));
-}
-
-/**
- * Cache for merged specs: for each base spec of a document, keyed by the JSON-serialized tag rules.
- * Avoids re-merging the same set of user-defined tag rules on every element check.
- */
-const caches = new WeakMap<MLMLSpec, Map<string, Specs>>();
-
-/**
- * Returns a Specs object that merges the base ML spec with user-defined
- * tag rules. Results are cached by the specs of the document and the serialized rules to avoid redundant
- * merging: the specs differ by document (the `specs` of the config is by file), so what is merged
- * for one must not be given to another.
- *
- * Exported for the spec of the cache.
- *
- * @param specs - The base ML spec from the document.
- * @param rules - User-defined tag rules to merge.
- * @returns The merged Specs, either from cache or freshly computed.
- */
-export function cachedSpecs(specs: MLMLSpec, rules: readonly TagRule[]): Specs {
-	if (rules.length === 0) {
-		return specs;
-	}
-
-	const key = JSON.stringify(rules);
-
-	let cache = caches.get(specs);
-	if (!cache) {
-		cache = new Map<string, Specs>();
-		caches.set(specs, cache);
-	}
-	const cached = cache.get(key);
-	if (cached) {
-		return cached;
-	}
-
-	const merged: Specs = {
-		...specs,
-		specs: [
-			...specs.specs,
-			...rules.map(tag => ({
-				name: tag.tag,
-				contentModel: tag,
-			})),
-		],
-	};
-
-	cache.set(key, merged);
-
-	return merged;
+	return rule.tag === getWrittenName(el) || el.readAsWritten(() => isNameOf(rule.tag, el));
 }

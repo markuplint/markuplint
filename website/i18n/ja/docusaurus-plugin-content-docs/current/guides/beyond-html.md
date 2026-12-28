@@ -269,7 +269,7 @@ ReactやVueなどのカスタムコンポーネントは、実際に何をレン
 
 詳しくは、設定の[`pretenders`](/docs/configuration/properties#pretenders)プロパティを参照してください。
 
-コンポーネントどうしの構造上の関係（たとえば`<Breadcrumbs>`の中に必ず`<BreadcrumbList>`を置くなど）を検証するには、`pretenders`を[`permitted-contents`](/docs/rules/permitted-contents)ルールと組み合わせてください。このルールに指定したタグの条件は、プリテンダーで指定した要素のコンテンツモデルに加えて、ソースコード上のコンポーネント名に対しても評価されます。そのため、元のHTMLと併せてコンポーネントの構造も検証できます。
+コンポーネントどうしの構造上の関係（たとえば`<Breadcrumbs>`の中に必ず`<BreadcrumbList>`を置くなど）を検証するには、`pretenders`を[`permitted-contents`](/docs/rules/permitted-contents)ルールと組み合わせてください。このルールに指定したタグの条件は、プリテンダーで指定した要素のコンテンツモデルに加えて、ソースコード上のコンポーネント名に対しても評価されます。そのため、元のHTMLと併せてコンポーネントの構造も検証できます。プリテンダーで指定した要素（例: `nav`）に対する条件も、コンポーネントに適用されます。
 
 ### コンポーネントと条件分岐の扱い {#what-the-rules-read}
 
