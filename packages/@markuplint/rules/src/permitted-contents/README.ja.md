@@ -118,7 +118,7 @@ description: HTML要素のコンテンツモデルと構造的な制約を検証
 
 #### `contents`
 
-許可する要素を配列で指定します。配列の順番は**許可するコンテンツの順番**を意味します。配列に含まれないコンテンツは**許可されません**。
+許可する要素を配列で指定します。配列の順番は**許可するコンテンツの順番**を意味します。配列に含まれないコンテンツは**許可されません**。配列の代わりに`true`を指定するとすべてのコンテンツを許可し、`false`を指定するとどのコンテンツも許可しません。
 
 各項目は、`require`、`optional`、`oneOrMore`、`zeroOrMore`、`choice`、`transparent`の6つのキーワードのいずれかを使って定義します。
 
@@ -211,12 +211,35 @@ description: HTML要素のコンテンツモデルと構造的な制約を検証
 
 次の場合、`transparent`の項目は検査せず、どの子も許可します。繰り返せるグループの中にある場合（`{ "oneOrMore": [{ "transparent": ":not(b)" }] }`）と、`transparent`を含む`choice`の組み合わせが64通りを超える場合です。
 
-### [`pretenders`](/docs/guides/beyond-html#pretenders)オプションと併用したタグルール
+#### `conditional`
+
+- 型: `Array`
+- 省略可
+
+セレクタに一致する要素だけ、`contents`を変えます。セレクタは`condition`に指定します。`condition`が最初に一致した項目の`contents`を、タグルールの`contents`の代わりに使います。
+
+```json class=config
+{
+  "rules": {
+    "permitted-contents": [
+      {
+        "tag": "x-list",
+        "contents": [{ "oneOrMore": "x-item" }],
+        "conditional": [{ "condition": "[empty]", "contents": [{ "require": "x-message" }] }]
+      }
+    ]
+  }
+}
+```
+
+要素が`condition`に一致するかどうかをソースコードから判別できない場合（[静的に判定できないセレクタ](/docs/guides/selectors#selectors-that-the-markup-does-not-decide)）は、どちらの場合にも許可されないコンテンツだけを報告します。
+
+### [`pretenders`](/docs/guides/beyond-html#pretenders)オプションと併用したタグルール {#tag-rules-with-the-pretenders-option}
 
 [`pretenders`](/docs/guides/beyond-html#pretenders)設定によって要素がHTML要素にマッピングされている場合（たとえばJSXコンポーネントの`<Breadcrumbs>`を`<nav>`として扱う場合）、このルールは要素を次の2通りで検査します。
 
 1. HTML要素としての検査。マッピング先の要素（例: `<nav>`）のHTMLコンテンツモデルに基づいて検査します。ほかのルールも、すべてこの方法で要素を扱います。
-2. コンポーネント名による検査。コンポーネントの元の名前（ソースコードに書かれている名前）に対するタグルールがある場合は、そのルールでも検査します。このとき子要素もコンポーネント名で照合します。たとえば`BreadcrumbList`は、マッピング先の`<ol>`ではなく`<BreadcrumbList>`に一致します。
+2. コンポーネント名による検査。コンポーネントの元の名前（ソースコードに書かれている名前）に対するタグルールがある場合は、そのルールでも検査します。このとき子要素もコンポーネント名で照合します。たとえば`BreadcrumbList`は、マッピング先の`<ol>`ではなく`<BreadcrumbList>`に一致します。`condition`も、ソースコードに書かれているコンポーネントについて判定します。`[title]`が一致するのは、コンポーネントに`title`属性が書かれているときだけです。プリテンダーだけが加える属性には一致しません。コンポーネントの中にある要素は、`condition`ではどちらの名前でも一致します。中に`<BreadcrumbList>`があれば、`:has(ol)`も`:has(BreadcrumbList)`も一致します。
 
 2つ目の検査は、次の条件を**両方**満たすときだけ実行されます。
 

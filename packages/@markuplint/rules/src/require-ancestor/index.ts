@@ -23,11 +23,11 @@ import meta from './meta.js';
  * or the `template` of a framework whose spec puts the children in the element itself) is not an HTML
  * `template` element, and the climb goes through it as through any other element.
  *
- * A component whose output is not known (`MLElement#isUnresolvedComponent`: no pretender stands for
- * it) may render the ancestor, so an element with such a component above it, up to the top of its
- * tree, is not reported: the rule does not decide what the file does not tell. A pretender that
- * says what the component renders is read as that element, and a web component is the element
- * that it is written as. What renders its children in place is no ancestor (`MLElement#isRenderedAway`),
+ * A component whose output is not known (`MLElement#isUnresolvedComponent`: it has no pretender, or
+ * one that stands for another component) may render the ancestor, so an element with such a component
+ * above it, up to the top of its tree, is not reported: the rule does not decide what the file does
+ * not tell. A component whose pretender says what it renders is read as that element, and a web
+ * component is the element that it is written as. What renders its children in place is no ancestor (`MLElement#isRenderedAway`),
  * even where the parser sees it as a component: a fragment (Vue's `slot` is one to its parser) and a
  * `template` with a directive.
  *
