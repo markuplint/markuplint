@@ -16,6 +16,7 @@ import { Parser, PositionFinder } from '@markuplint/parser-utils';
 import { html } from 'parse5';
 
 import { ELEMENTS_OF_DOCUMENT } from './branches.js';
+import { getContentNamespace } from './content-patching.js';
 import { findHtmlEndTagAfterFrameset } from './find-html-end-tag-after-frameset.js';
 import { parseSource } from './implicit-end-tags.js';
 import { isDocumentFragment } from './is-document-fragment.js';
@@ -340,6 +341,10 @@ export class HtmlParser extends Parser<Node, State> {
 		const element = nodes[0];
 		if (element?.type === 'starttag') {
 			this.state.elements.set(originNode, element);
+			const contentNamespace = getContentNamespace(originNode);
+			if (contentNamespace !== undefined) {
+				Object.assign(element, { contentNamespace });
+			}
 			if (this.state.source?.sharesEndTag(originNode)) {
 				Object.assign(element, { sharesEndTag: true });
 			}
