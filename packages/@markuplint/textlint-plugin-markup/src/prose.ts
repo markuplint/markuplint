@@ -559,9 +559,20 @@ function headingLevelOf(localName: string): HeadingLevel | undefined {
 	return level === undefined ? undefined : (Number(level) as HeadingLevel);
 }
 
+/** The last child in the source. The last one in the tree is the table, where the parser moves a node out of one. */
+function lastWrittenChildOf(node: MarkupNode): MarkupNode | undefined {
+	let last: MarkupNode | undefined;
+	for (const child of node.getPureChildNodes()) {
+		if (!last || last.startOffset <= child.startOffset) {
+			last = child;
+		}
+	}
+	return last;
+}
+
 /** Whether a node that starts in a branch does not end in it: `<div>` in `<% if (a) { %><div><% } %>…</div>`. */
 function goesOnAfter(node: MarkupNode, branch: FlatBranch): boolean {
-	const lastChild = [...node.getPureChildNodes()].at(-1);
+	const lastChild = lastWrittenChildOf(node);
 	return (
 		!getFlatBranchesIn(node, node.ownerMLDocument).includes(branch) ||
 		(!!lastChild && goesOnAfter(lastChild, branch))
@@ -574,14 +585,15 @@ function goesOnAfter(node: MarkupNode, branch: FlatBranch): boolean {
  */
 function branchesOf(block: MarkupBlock): readonly (readonly MarkupNode[])[] {
 	const branches: MarkupNode[][] = [];
-	let end: number | undefined;
-	for (const node of block.getPureChildNodes()) {
-		if (node.startOffset === end) {
+	let end = Number.NEGATIVE_INFINITY;
+	for (const node of [...block.getPureChildNodes()].toSorted((a, b) => a.startOffset - b.startOffset)) {
+		// What the parser moves out of a table starts in the source of the table
+		if (node.startOffset <= end) {
 			branches.at(-1)!.push(node);
 		} else {
 			branches.push([node]);
 		}
-		end = endOf(node);
+		end = Math.max(end, endOf(node));
 	}
 	return branches;
 }
@@ -655,6 +667,6 @@ function endOf(node: MarkupNode): number {
 	if (node.is(node.ELEMENT_NODE) && node.closeTag) {
 		return node.closeTag.endOffset;
 	}
-	const lastChild = [...node.getPureChildNodes()].at(-1);
+	const lastChild = lastWrittenChildOf(node);
 	return lastChild ? Math.max(node.endOffset, endOf(lastChild)) : node.endOffset;
 }
