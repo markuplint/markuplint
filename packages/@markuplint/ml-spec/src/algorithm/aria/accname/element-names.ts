@@ -48,71 +48,83 @@ export function getElementSpecificName(
 		return handleSvgElement(el, resolver);
 	}
 
-	const { localName } = el;
+	return RULES.get(el.localName)?.(el, resolver, visited, computeFn, inLabelledbyTraversal) ?? null;
+}
 
-	switch (localName) {
-		case 'input': {
-			return handleInput(el, resolver, visited, computeFn, inLabelledbyTraversal);
-		}
-		case 'textarea': {
-			return handleTextField(el, resolver, visited, computeFn, inLabelledbyTraversal);
-		}
-		case 'select':
-		case 'meter':
-		case 'progress':
-		case 'output': {
-			return handleLabelable(el, resolver, visited, computeFn, inLabelledbyTraversal);
-		}
-		case 'button': {
-			return handleButton(el, resolver, visited, computeFn, inLabelledbyTraversal);
-		}
-		case 'fieldset':
-		case 'toolbar': {
-			return handleFieldset(el, resolver, visited, computeFn, inLabelledbyTraversal);
-		}
-		case 'option': {
-			return handleOption(el);
-		}
-		case 'optgroup': {
-			return handleOptgroup(el, resolver, visited, computeFn, inLabelledbyTraversal);
-		}
-		case 'table': {
-			return handleTable(el, resolver, visited, computeFn, inLabelledbyTraversal);
-		}
-		case 'img': {
-			return handleImg(el, resolver, visited, computeFn, inLabelledbyTraversal);
-		}
-		case 'area': {
-			return handleArea(el);
-		}
-		case 'figure': {
-			return handleFigure(el);
-		}
-		case 'install': {
-			// Its fallback content is not its name: the user agent names the control it draws. The steps before 2E
-			// (`aria-labelledby`, `aria-label`) still come first, as the element sends implementers to HTML-AAM.
-			// @see https://wicg.github.io/install-element/#install-element
-			// > Accessibility considerations: For authors: none. For implementers: see [HTML-AAM] and Accessibility considerations.
-			return makeResult(DEFAULT_INSTALL_LABEL, 'default');
-		}
-		case 'summary': {
-			return handleSummary(el, resolver, visited, computeFn, inLabelledbyTraversal);
-		}
-		case 'a': {
-			if (el.hasAttribute('href')) {
-				return handleAnchor(el, resolver, visited, computeFn, inLabelledbyTraversal);
-			}
-			return null;
-		}
-		case 'iframe': {
-			return handleTitleOnly(el);
-		}
-		default: {
-			// All other elements (tr, td, th, section, div, span, p, h1-h6, etc.)
-			// only get name from title (handled by caller's title fallback)
-			return null;
-		}
+/**
+ * Whether {@link getElementSpecificName} may give the element a name: it has a rule for the element, and the element has
+ * something that the rule reads. It is told without the computation of any name or role.
+ *
+ * @param el - The element
+ * @param resolver - The resolver of the computation
+ * @returns `false` for an element that {@link getElementSpecificName} gives `null` for
+ */
+export function mayHaveElementSpecificName(el: AccnameElement, resolver: AccnameResolver): boolean {
+	if (isSvgElement(el)) {
+		return findChildrenByLocalName(el, 'title', resolver).length > 0;
 	}
+	if (!RULES.has(el.localName)) {
+		return false;
+	}
+	const sources = SOURCES_OF_RULES.get(el.localName);
+	return (
+		!sources ||
+		!!sources.attrs?.some(name => el.hasAttribute(name)) ||
+		(!!sources.child && findChildrenByLocalName(el, sources.child, resolver).length > 0)
+	);
+}
+
+/**
+ * What the rules of {@link RULES} read that do not give a name to an element without it. A rule that is not here may give
+ * one to any element: from its content, what labels it, or a default.
+ */
+const SOURCES_OF_RULES: ReadonlyMap<string, { readonly attrs?: readonly string[]; readonly child?: string }> = new Map([
+	['a', { attrs: ['href'] }],
+	['fieldset', { attrs: ['title'], child: 'legend' }],
+	['figure', { attrs: ['title'] }],
+	['iframe', { attrs: ['title'] }],
+	['optgroup', { attrs: ['label'], child: 'legend' }],
+	['option', { attrs: ['label'] }],
+	['table', { attrs: ['title'], child: 'caption' }],
+	['toolbar', { attrs: ['title'], child: 'legend' }],
+]);
+
+/**
+ * The rules by the name of the element. An element without one (`tr`, `td`, `section`, `div`, `span`, `p`, `h1`) is left to
+ * the caller, which goes on with its content (Step 2F) and its `title` (Step 2I).
+ */
+const RULES: ReadonlyMap<string, typeof getElementSpecificName> = new Map<string, typeof getElementSpecificName>([
+	['input', handleInput],
+	['textarea', handleTextField],
+	['select', handleLabelable],
+	['meter', handleLabelable],
+	['progress', handleLabelable],
+	['output', handleLabelable],
+	['button', handleButton],
+	['fieldset', handleFieldset],
+	['toolbar', handleFieldset],
+	['option', handleOption],
+	['optgroup', handleOptgroup],
+	['table', handleTable],
+	['img', handleImg],
+	['area', handleArea],
+	['figure', handleFigure],
+	['install', handleInstall],
+	['summary', handleSummary],
+	['a', handleAnchor],
+	['iframe', handleTitleOnly],
+]);
+
+/**
+ * The fallback content of `install` is not its name: the user agent names the control it draws. The steps before 2E
+ * (`aria-labelledby`, `aria-label`) still come first, as the element sends implementers to HTML-AAM.
+ *
+ * @see https://wicg.github.io/install-element/#install-element
+ *
+ * > Accessibility considerations: For authors: none. For implementers: see [HTML-AAM] and Accessibility considerations.
+ */
+function handleInstall(): AccnameResult {
+	return makeResult(DEFAULT_INSTALL_LABEL, 'default');
 }
 
 /**
@@ -529,6 +541,10 @@ function handleAnchor(
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): AccnameResult | null {
+	if (!el.hasAttribute('href')) {
+		return null;
+	}
+
 	const content = resolveNameFromContent(el, resolver, visited, computeFn, inLabelledbyTraversal);
 	if (hasText(content)) {
 		return makeResult(content, 'content');

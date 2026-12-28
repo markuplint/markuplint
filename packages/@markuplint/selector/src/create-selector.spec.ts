@@ -1,4 +1,5 @@
 import specs from '@markuplint/html-spec';
+import { answerForAnyName } from '@markuplint/ml-spec';
 import { createJSDOMElement, markAttrAsDynamic } from '@markuplint/test-tools';
 import { describe, test, expect } from 'vitest';
 
@@ -14,6 +15,15 @@ describe('Extended Selector', () => {
 		expect(c(':aria(has name)', '<button>foo</button>')).toBeTruthy();
 		expect(c(':aria(has name|1.1)', '<button>foo</button>')).toBeTruthy();
 		expect(c(':aria(has name|1.2)', '<button>foo</button>')).toBeTruthy();
+	});
+
+	test(':aria tells a question about any name which version of ARIA the name is computed with', () => {
+		const el = Object.assign(createJSDOMElement('<div></div>'), {
+			getAccessibleName: (version: string) => (version === '1.1' ? '' : 'name'),
+		});
+		const selectors = ['1.1', '1.2'].map(version => createSelector(`:aria(has name|${version})`, specs));
+		const isSame = () => new Set(selectors.map(selector => JSON.stringify(selector.match(el)))).size === 1;
+		expect(answerForAnyName(isSame)).toBe(false);
 	});
 
 	test(':aria with an element whose name may be in a branch of a conditional block', () => {

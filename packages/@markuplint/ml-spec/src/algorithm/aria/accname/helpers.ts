@@ -26,6 +26,22 @@ import { resolveAriaLabelledby } from './aria-steps.js';
 
 export { EMBEDDED_CONTROL_ROLES } from '../../../const/index.js';
 
+type ContentText = {
+	readonly resolver: AccnameResolver;
+	readonly inLabelledbyTraversal: boolean;
+	readonly text: string;
+};
+
+/**
+ * The text of what the computation has read, by what it was read with. A computation starts with a set of its own, so
+ * nothing outlives it.
+ *
+ * What an element holds is asked for more than once: for its name, then, when that is empty or its `title`, for the text
+ * that it adds to the name of what holds it, and a `legend` or a `caption` with no text again as a part of the content.
+ * Read again each time, every level of nested elements would double the time.
+ */
+const contentTexts = new WeakMap<AccnameVisited, Map<AccnameElement, ContentText>>();
+
 /**
  * Implements AccName 1.2 §4.3.2 Steps 2F and 2C:
  *
@@ -62,6 +78,11 @@ export function resolveNameFromContent(
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): string {
+	const read = contentTexts.get(visited)?.get(el);
+	if (read && read.resolver === resolver && read.inLabelledbyTraversal === inLabelledbyTraversal) {
+		return read.text;
+	}
+
 	const inside = visitedInside(el, visited);
 	const readsText = !hidesOwnText(el, resolver);
 	const parts: string[] = [];
@@ -86,7 +107,12 @@ export function resolveNameFromContent(
 			}
 		}
 	}
-	return parts.join(' ');
+
+	const text = parts.join(' ');
+	const texts = contentTexts.get(visited) ?? new Map<AccnameElement, ContentText>();
+	texts.set(el, { resolver, inLabelledbyTraversal, text });
+	contentTexts.set(visited, texts);
+	return text;
 }
 
 /**
@@ -146,33 +172,7 @@ function collectTextContent(
 	computeFn: AccnameComputeFn,
 	inLabelledbyTraversal: boolean,
 ): string {
-	if (resolver.isHidden(el)) {
-		return '';
-	}
-	const inside = visitedInside(el, visited);
-	const readsText = !hidesOwnText(el, resolver);
-	const parts: string[] = [];
-	for (const child of getChildNodes(el, resolver)) {
-		if (child.nodeType === TEXT_NODE) {
-			parts.push(readsText ? (child.textContent ?? '') : '');
-		} else if (child.nodeType === ELEMENT_NODE) {
-			const childEl = child as AccnameElement;
-			if (isSvgDescriptiveElement(childEl)) {
-				continue;
-			}
-			if (resolver.isEmbeddedControl(childEl)) {
-				parts.push(embeddedControlText(childEl, resolver, inside, computeFn, inLabelledbyTraversal));
-			} else {
-				const result = computeFn(childEl, resolver, inLabelledbyTraversal, inside);
-				parts.push(
-					descendantText(result, () =>
-						collectTextContent(childEl, resolver, inside, computeFn, inLabelledbyTraversal),
-					),
-				);
-			}
-		}
-	}
-	return parts.join(' ');
+	return resolver.isHidden(el) ? '' : resolveNameFromContent(el, resolver, visited, computeFn, inLabelledbyTraversal);
 }
 
 /**
