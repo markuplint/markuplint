@@ -152,4 +152,15 @@ describe('the options of severity', () => {
 			reported,
 		]);
 	});
+
+	test.each(['off', false] as const)(
+		'with parseError: %j, a selector that stops the document is a config-error',
+		async parseError => {
+			const [result] = await lint([{ sourceCode: '<p>a</p>', name: 'a.html' }], {
+				config: { severity: { parseError }, nodeRules: [{ selector: 'div:hover', rules: {} }] },
+				noSearchConfig: true,
+			});
+			expect(result?.violations.map(({ ruleId, severity }) => [ruleId, severity])).toStrictEqual([reported]);
+		},
+	);
 });
