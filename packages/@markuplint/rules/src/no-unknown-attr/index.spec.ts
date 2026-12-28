@@ -2088,3 +2088,8 @@ test('[no-unknown-attr-117] Vue: the options name a bound attribute as it is wri
 	expect(await lint({ allowAttrs: [':bar'] })).toBe(1);
 	expect(await lint({ ignoreAttrNamePrefix: [':'] })).toBe(0);
 });
+
+test('[no-unknown-attr-118] an `image` has the attributes of an `img`', async () => {
+	const raws = async (code: string) => (await mlRuleTest(rule, code)).violations.map(({ raw }) => raw);
+	expect(await raws('<image src="a" alt="b" foo="c">')).toStrictEqual(['foo']);
+});

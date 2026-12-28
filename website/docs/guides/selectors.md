@@ -428,6 +428,8 @@ Type selectors compare the tag names of HTML elements case-insensitively, as in 
 
 In languages whose parser distinguishes the case (JSX, Svelte, Astro, and MDX), names are compared as written: `FooBar` matches `<FooBar>` but not `<foobar>`, and `DIV` does not match `<div>`. Write the selector in the same case as the tag. Vue has [its own rule](#case-of-tag-names-in-vue).
 
+The HTML parser changes one name: `<image>` in HTML is an `img` element, so `img` matches it and `image` does not. `image` matches the element of SVG, and the `<image>` of JSX, Vue and Svelte.
+
 #### Names with a prefix {#names-with-a-prefix}
 
 A name with a colon is a single name in HTML, so write the whole name: `th\:block` matches `<th:block>`, and `block` does not. In JSX and Vue, an SVG or MathML element with a prefix is matched by the name after the prefix, as in the DOM: `rect` matches `<svg:rect>`.

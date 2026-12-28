@@ -12,6 +12,8 @@ This rule warns when:
 - A child element or text node is not allowed by the parent's content model
 - An element that requires non-empty text content is empty or contains only whitespace (e.g., `<title>`)
 
+The HTML parser makes `<image>` an `img`, but no element may contain it as it is written, so it is reported as `image`. Write `<img>`.
+
 You can also define the content models of custom elements and of components in template engines such as Vue.
 
 Other rules check these related constraints:

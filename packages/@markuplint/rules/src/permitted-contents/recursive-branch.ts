@@ -45,7 +45,15 @@ export function recursiveBranch(
 	const collection = new Collection(childNodes);
 
 	if (typeof model === 'string') {
-		return matchesSelector(model, collection.first, specs, depth, mode, options.ignoresUnresolvedComponents);
+		return matchesSelector(
+			model,
+			collection.first,
+			specs,
+			depth,
+			mode,
+			options.ignoresUnresolvedComponents,
+			options.isModelOfUser,
+		);
 	}
 
 	let lastUnmatched: SelectorResult | null = null;
@@ -57,6 +65,7 @@ export function recursiveBranch(
 			depth,
 			mode,
 			options.ignoresUnresolvedComponents,
+			options.isModelOfUser,
 		);
 		collection.addMatched(result.matched);
 

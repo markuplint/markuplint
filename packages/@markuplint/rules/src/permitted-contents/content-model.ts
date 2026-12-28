@@ -1,8 +1,8 @@
-import type { ContentModelResult, Element, Mode, Options, Specs, TagRule } from './types.js';
+import type { ContentModelResult, Element, EvaluationOptions, Mode, Options, Specs, TagRule } from './types.js';
 import type { ContentModel, MLMLSpec } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
-import { getAlternativeContentModels, getContentModel } from '@markuplint/ml-spec';
+import { getAlternativeContentModels, getContentModel, getSpec } from '@markuplint/ml-spec';
 
 import { isKnownToBeRendered } from '../rendered-children.js';
 
@@ -58,7 +58,11 @@ export function contentModel(
 		];
 	}
 	const ignoreUnresolvedComponents = options.ignoreHasMutableChildren && !hasUserTagRule(el, rules, mode);
-	const result = start(model, el, rules, specs, options, mode, ignoreUnresolvedComponents);
+	const evaluationOptions: EvaluationOptions = {
+		...options,
+		isModelOfUser: isModelOfUser(owner, mode),
+	};
+	const result = start(model, el, rules, specs, evaluationOptions, mode, ignoreUnresolvedComponents);
 
 	// A condition of the content model that the markup does not decide (a value known only when it is rendered, an
 	// attribute that a spread attribute may set) is read as not met above. What the element has if it were met is
@@ -69,7 +73,9 @@ export function contentModel(
 		return result;
 	}
 	const others = alternatives.map(alternative =>
-		withoutTransparentMode(() => start(alternative, el, rules, specs, options, mode, ignoreUnresolvedComponents)),
+		withoutTransparentMode(() =>
+			start(alternative, el, rules, specs, evaluationOptions, mode, ignoreUnresolvedComponents),
+		),
 	);
 	if (others.some(other => !other.some(o => isViolation(o)))) {
 		return result.filter(r => !isViolation(r));
@@ -158,6 +164,25 @@ export function resolveContentModel(
 		return null;
 	}
 	return contentsOfTagRule(el, userRule);
+}
+
+/**
+ * Whether the content model that {@link resolveContentModel} gives an element is of a tag rule: the specification is asked
+ * first, so it is when the specification does not have the element, or when a component is read as it is written.
+ *
+ * @param el - An element that has a content model
+ * @param mode - Which identity it is resolved against
+ * @returns `true` if the user wrote it
+ */
+function isModelOfUser(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	mode: Mode,
+): boolean {
+	return (
+		(mode === 'origin' && el.pretenderContext?.type === 'pretender') ||
+		getSpec(el, el.ownerMLDocument.specs.specs) === null
+	);
 }
 
 /**

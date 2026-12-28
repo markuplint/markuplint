@@ -763,3 +763,27 @@ describe('a component that has a pretender', () => {
 		]);
 	});
 });
+
+test.each([
+	['<div><table><p>a</p><tr><td>b</td></tr></table></div>', []],
+	['<table><tr><td>a</td></tr><% if (x) { %><li>b<% } %></li></table>', [orphan(1, 53, '</li>')]],
+	['<table><li>a<% if (x) { %><li><% } %>c</li><tr><td>b</td></tr></table>', []],
+])('[no-orphaned-end-tag-050] an element that is moved out of a table: %s', async (code, expected) => {
+	const parser = { '.*': '@markuplint/ejs-parser' };
+	expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(expected);
+});
+
+test('[no-orphaned-end-tag-051] a table that the parser moves an element out of does not hide an end tag', async () => {
+	const parser = { '.*': '@markuplint/ejs-parser' };
+	const cols = async (code: string) => (await mlRuleTest(rule, code, { parser })).violations.map(({ col }) => col);
+	const page = '<!doctype html><body><p>q<table><% if(a){ %><p>b<% } %></p></table></body>';
+	expect(await cols(page)).toStrictEqual([56]);
+	expect(await cols('<ul></p></div><table><% if(a){ %>x</p><table><% } %></table>')).toContain(53);
+});
+
+test('[no-orphaned-end-tag-052] the parser makes a `p` of each `</p>`, and both are reported', async () => {
+	expect((await mlRuleTest(rule, '<div></p></p></div>')).violations).toStrictEqual([
+		orphan(1, 6, '</p>'),
+		orphan(1, 10, '</p>'),
+	]);
+});

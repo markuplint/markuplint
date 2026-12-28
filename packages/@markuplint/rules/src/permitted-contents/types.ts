@@ -168,4 +168,9 @@ export type EvaluationOptions = Options & {
 	 * component itself, only for what is written in it.
 	 */
 	readonly ignoresUnresolvedComponents?: boolean;
+	/**
+	 * Whether the content model is one that the user wrote, which takes an `<image>` as the `img` that the parser makes of it.
+	 * No model of the specification takes it.
+	 */
+	readonly isModelOfUser?: boolean;
 };

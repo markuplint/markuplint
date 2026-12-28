@@ -470,7 +470,7 @@ function buildSegmentWithNth(node: ScopedNode): string {
  * server share: a violation reported at an attribute (`no-duplicate-attr`),
  * inside its value or at an end tag is the element that has it, and of several
  * nodes that hold the position the innermost is taken. A non-element is
- * resolved to its nearest element ancestor. `nodeList` is in document order.
+ * resolved to its nearest element ancestor. `nodeList` is in the order of the source.
  *
  * The O(n) linear search per violation is deliberate — acceptable for
  * typical document sizes; build a position index only if very large

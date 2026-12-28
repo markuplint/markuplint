@@ -7970,3 +7970,55 @@ test('[permitted-contents-483] :model(nonEmptyText) in the setting is #nonEmptyT
 		},
 	]);
 });
+
+describe('the tree of the HTML parser', () => {
+	const lint = async (code: string, config: object = {}) =>
+		(await mlRuleTest(rule, code, { ...config })).violations.map(({ col, message }) => ({ col, message }));
+
+	test.each([
+		['<div><image src="a"></div>', 6, 'div'],
+		['<div><IMAGE src="a"></div>', 6, 'div'],
+		['<ul><image src="a"></ul>', 5, 'ul'],
+	])(
+		'[permitted-contents-487] no content model has an `image`, though the parser makes it an `img`: %s',
+		async (code, col, parent) => {
+			expect(await lint(code)).toStrictEqual([
+				{
+					col,
+					message: `The "image" element is not allowed in the "${parent}" element in this context`,
+				},
+			]);
+		},
+	);
+
+	test('[permitted-contents-488] it is not the transparent element around an `image` that disallows it', async () => {
+		expect(await lint('<div><a href="#"><image src="a"></a></div>')).toStrictEqual([
+			{
+				col: 18,
+				message:
+					'The "image" element is not allowed in the "div" element through the transparent model in this context',
+			},
+		]);
+	});
+
+	test.each([
+		['img', []],
+		['*', []],
+		['image', [{ col: 1, message: 'Require one or more elements. (Need "image")' }]],
+	])(
+		'[permitted-contents-490] a content model of the user takes an `image` as the element of the DOM: %s',
+		async (oneOrMore, expected) => {
+			const value = [{ tag: 'x-a', contents: [{ oneOrMore }] }];
+			expect(await lint('<x-a><image src="a"></x-a>', { rule: { value } })).toStrictEqual(expected);
+			// The model of another element is still that of the specification
+			expect(await lint('<div><image src="a"></div>', { rule: { value } })).toHaveLength(1);
+		},
+	);
+
+	test.each([
+		'<details><table><summary>a</summary></table></details>',
+		'<fieldset><table><legend>a</legend></table></fieldset>',
+	])('[permitted-contents-489] what is moved out of a table is before it: %s', async code => {
+		expect(await lint(code)).toStrictEqual([]);
+	});
+});

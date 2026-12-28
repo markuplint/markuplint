@@ -352,8 +352,8 @@ describe('parser', () => {
 			// and act as described in the next entry;
 			// i.e. act as if this was a "br" start tag token with no attributes,
 			// rather than the end tag token that it actually is.
-			'[1:6]>[1:6](5,5)br(👻): ',
 			'[1:6]>[1:10](5,9)#invalid(👿): </p>',
+			'[1:10]>[1:10](9,9)br(👻): ',
 			'[1:10]>[1:15](9,14)#invalid(👿): </br>',
 			'[1:15]>[1:22](14,21)#invalid(👿): </span>',
 			'[1:22]>[1:28](21,27)div: </div>',
@@ -374,8 +374,8 @@ describe('parser', () => {
 			// and act as described in the next entry;
 			// i.e. act as if this was a "br" start tag token with no attributes,
 			// rather than the end tag token that it actually is.
-			'[1:6]>[1:6](5,5)br(👻): ',
 			'[1:6]>[1:10](5,9)#invalid(👿): </p>',
+			'[1:10]>[1:10](9,9)br(👻): ',
 			'[1:10]>[1:15](9,14)#invalid(👿): </br>',
 			'[1:15]>[1:18](14,17)p: <p>',
 			'[1:18]>[1:25](17,24)#invalid(👿): </span>',
@@ -1581,3 +1581,17 @@ test.each([
 		]);
 	},
 );
+
+test.each([
+	'<template><template></template>',
+	'<template><template></template>\n',
+	'<template><template><template></template>',
+])('the end tag of the innermost `template` is not that of the ones around it, which are not closed: %j', code => {
+	const { nodeList } = parse(code);
+	const endTag = nodeList.find(node => node.type === 'endtag');
+	const templates = nodeList.filter(node => node.type === 'starttag');
+	expect(templates.map(node => node.pairNodeUuid)).toStrictEqual([
+		...templates.slice(1).map(() => null),
+		endTag?.uuid,
+	]);
+});

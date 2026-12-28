@@ -29,7 +29,7 @@ import meta from './meta.js';
  */
 export default createRule({
 	meta: meta,
-	async verify({ document, report, t }) {
+	verify({ document, report, t }) {
 		const message = t(
 			'{0} is {1:c}',
 			t('{0} of {1}', t('the {0}', 'value'), t('the "{0*}" {1}', 'id', 'attribute')),
@@ -37,15 +37,11 @@ export default createRule({
 		);
 		const elementsOfTree = new Map<object, Map<string, Element<any, any>[]>>();
 		const elements: Element<any, any>[] = [];
-		await document.walkOn(
-			'Element',
-			node => {
-				if (!isTurnedOff(node)) {
-					elements.push(node);
-				}
-			},
-			false,
-		);
+		for (const node of document.nodesInTreeOrder) {
+			if (node.is(node.ELEMENT_NODE) && !isTurnedOff(node)) {
+				elements.push(node);
+			}
+		}
 		for (const node of withPretenderDeclaredElements(elements)) {
 			// A declared element is not in the source: it is reported where the component is written
 			const context = node.pretenderContext;

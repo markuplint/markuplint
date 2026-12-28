@@ -86,8 +86,14 @@ export default createRule<Value>({
 			return;
 		}
 		// Nor is it given when the place of a child is not to be checked: it would move that child as well
+		// Nor is it given when a child is written out of the tags of `head`: the parser takes `<script>` after `</head>` into it,
+		// and what is written between the tags would have it twice
+		const endOfHead = head.closeTag?.startOffset ?? Infinity;
 		const fixable =
 			known.length === children.length &&
+			children.every(
+				child => child.startOffset >= head.startOffset + head.raw.length && child.startOffset < endOfHead,
+			) &&
 			!children.some(child => isTurnedOff(child) || getFlatBranchesIn(child, head).length > 0);
 
 		// Use entries.length as the unmatched group index instead of Infinity
