@@ -226,7 +226,8 @@ export interface MLASTElement extends MLASTAbstractNode {
 	 * `<template>` that has `v-if`, `v-else-if`, `v-else`, `v-for` or `v-slot`. The parser says it for
 	 * every `template` element of such a language, `false` for one that stays an element (a `template`
 	 * without those, or with `v-show`, `:id`), so that it holds without the spec of the framework.
-	 * `undefined` for a parser that does not say: the directive attributes that the spec resolves tell.
+	 * `undefined` for a parser that does not say: the directives that the spec declares to render the content of a
+	 * `template` tell (`DirectivePattern#rendersTemplateContent` of `@markuplint/ml-spec`).
 	 *
 	 * Unlike {@link MLASTElement.isFragment} it does not flatten the element out of the child nodes:
 	 * what a rule reads as the children of the parent (`MLNode#childNodes`) is decided by
