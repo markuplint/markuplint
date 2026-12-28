@@ -94,7 +94,7 @@ class MDXParser extends MarkdownAwareParser {
 		if (error?.ruleId === 'end-tag-mismatch' && !error.place) {
 			const [, line, col] = /\((\d+):(\d+)-\d+:\d+\)$/.exec(error.reason) ?? [];
 			if (line && col) {
-				return new ParserError(error.reason, { line: Number(line), col: Number(col), raw: this.rawCode });
+				return new ParserError(error.reason, { line: Number(line), col: Number(col) });
 			}
 		}
 		return super.parseError(error);

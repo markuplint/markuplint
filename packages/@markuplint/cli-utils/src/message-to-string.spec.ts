@@ -7,6 +7,12 @@ describe('messageToString', () => {
 		expect(messageToString('error')).toBe('error');
 	});
 
+	it('with a control character from the document', () => {
+		expect(messageToString('The "\u001B[31ma" attribute\nis\u009B0m wrong')).toBe(
+			'The "␛[31ma" attribute\nis\uFFFD0m wrong',
+		);
+	});
+
 	it('includes specConformance tag', () => {
 		expect(messageToString('error', 'normative')).toBe('error [normative]');
 	});

@@ -16,6 +16,7 @@ export { getWidth } from './get-width.js';
 export { header } from './header.js';
 export { invisibleSpace } from './invisible-space.js';
 export { messageToString } from './message-to-string.js';
+export { showControlCharacters } from './show-control-characters.js';
 export { name } from './name.js';
 export { pad } from './pad.js';
 export { space } from './space.js';

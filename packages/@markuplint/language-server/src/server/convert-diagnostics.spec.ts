@@ -30,6 +30,20 @@ describe('convertDiagnostics', () => {
 		expect(diagnostics[1]!.data).toEqual({ violationIndex: 1 });
 	});
 
+	test.each([
+		[3, 5, { line: 2, character: 4 }],
+		[0, 0, { line: 0, character: 0 }],
+	])('a violation with only a position is an empty range: %i:%i', (line, col, position) => {
+		const [diagnostic] = convertDiagnostics({
+			filePath: '/test.pug',
+			sourceCode: '',
+			violations: [{ ruleId: 'parse-error', severity: 'error', message: 'Error', line, col, raw: '' }],
+			fixedCode: '',
+			status: 'processed',
+		});
+		expect(diagnostic!.range).toEqual({ start: position, end: position });
+	});
+
 	test('formats message with specConformance and unified separator', () => {
 		const result = {
 			filePath: '/test.html',

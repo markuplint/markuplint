@@ -958,6 +958,7 @@ export type Report2 = {
 	readonly message: string;
 	readonly line: number;
 	readonly col: number;
+	/** The text of the source at the position, which reports mark. Empty when there is only the position */
 	readonly raw: string;
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	readonly fix?: (fixer: IRuleFixer) => TextEdit | readonly TextEdit[];
@@ -1082,6 +1083,7 @@ export type Violation = {
 	readonly line: number;
 	/** 1-based. `0` when it is not known */
 	readonly col: number;
+	/** The text of the source at the position. Empty when only the position is known */
 	readonly raw: string;
 	/** Fix information for autofix. Present only when the rule provides a fix callback. */
 	readonly fix?: FixData;

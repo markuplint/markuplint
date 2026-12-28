@@ -216,6 +216,14 @@ describe('MDXParser', () => {
 			);
 		});
 
+		test.each([
+			['a tag that is open at the end of the document', 'a\n\n<b>\n\nc\n'],
+			['a tag of another name', 'a\n\n<b></c>\n\nd\n'],
+			['an expression that is open', 'a {b\n\nc\n'],
+		])('the error does not have the document as its text: %s', (_, code) => {
+			expect(() => parse(code)).toThrow(expect.objectContaining({ name: 'ParserError', raw: '' }));
+		});
+
 		test('empty input returns empty nodeList without throwing', () => {
 			const doc = parse('');
 			expect(doc.nodeList).toStrictEqual([]);
@@ -1084,7 +1092,7 @@ describe('a leading BOM', () => {
 
 	test('is counted in the position of a tag that is not closed', () => {
 		expect(() => parse('<div>')).toThrow(expect.objectContaining({ line: 1, col: 1 }));
-		expect(() => parse('\uFEFF<div>')).toThrow(expect.objectContaining({ line: 1, col: 2, raw: '\uFEFF<div>' }));
+		expect(() => parse('\uFEFF<div>')).toThrow(expect.objectContaining({ line: 1, col: 2, raw: '' }));
 	});
 });
 

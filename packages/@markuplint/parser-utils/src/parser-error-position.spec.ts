@@ -58,13 +58,20 @@ describe('the error that a parser throws', () => {
 	test('is at `0:0` when its cause has no position in the document', () => {
 		const error = errorOf(withoutPosition);
 		expect(error).toBeInstanceOf(ParserError);
-		expect(error).toMatchObject({ message: 'RangeError: a', line: 0, col: 0, raw: '<a>' });
+		expect(error).toMatchObject({ message: 'RangeError: a', line: 0, col: 0, raw: '' });
 	});
 
 	test('is at the position that a library has written on its cause', () => {
 		const error = errorOf(withPosition);
 		expect(error).toBeInstanceOf(ParserError);
-		expect(error).toMatchObject({ message: 'RangeError: a', line: 1, col: 3, raw: '<a>' });
+		expect(error).toMatchObject({ message: 'RangeError: a', line: 1, col: 3, raw: '' });
+	});
+
+	test('has the text that a library has written on its cause', () => {
+		const error = errorOf(() => {
+			throw Object.assign(new RangeError('a'), { line: 1, column: 2, raw: 'a' });
+		});
+		expect(error).toMatchObject({ line: 1, col: 2, raw: 'a' });
 	});
 
 	test('has the `stack` of its cause', () => {
