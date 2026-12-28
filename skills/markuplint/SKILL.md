@@ -78,7 +78,7 @@ Always quote glob patterns to prevent shell expansion.
 ### Change severity
 
 ```json
-{ "rules": { "a11y/html-lang": "warning" } }
+{ "rules": { "a11y/html-lang": { "severity": "warning" } } }
 ```
 
 ### Element-specific rules

@@ -247,6 +247,25 @@ describe('content that HTML moves out of a table, to the place before it', () =>
 		]);
 	});
 
+	test.each([
+		['一<table>二<tr><td>中</td></tr></table>三', [partial('一二'), whole('中'), partial('三')]],
+		// The tags that the parser ignores are no gap between the texts
+		['<tr>一</tr>二', [partial('一二')]],
+	])('%s: in a block that has it as its content', async (source, blocks) => {
+		expect(textOf(await readWithSpec('alpine', `<template x-for="a in b">${source}</template>`))).toStrictEqual(
+			blocks,
+		);
+	});
+
+	test('an element that is moved out of a table goes on after the branch that it starts in', async () => {
+		const { parser } = await import('@markuplint/ejs-parser');
+		const source = '一<% if(a){ %>二<b><table></td>三<% } %></table>';
+		expect(textOf(readProse(createTestDocument(source, { parser })))).toStrictEqual([
+			partial('一'),
+			partial('二三'),
+		]);
+	});
+
 	test.each(['table', 'tbody', 'tr'])('nothing is moved out of a custom element that stands for a `%s`', as => {
 		const read = (source: string) =>
 			textOf(readProse(createTestDocument(source, { pretenders: [{ selector: 'x-a', as }] })));

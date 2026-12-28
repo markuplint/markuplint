@@ -564,3 +564,9 @@ test('[require-adjacent-popover-033] the target is the popover of the component 
 		},
 	]);
 });
+
+test('[require-adjacent-popover-034] a tag that the HTML parser ignores renders nothing', async () => {
+	const code = '<div><button popovertarget="z">w</button></i><tr><div id="z" popover>p</div></div>';
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, code.replace('</i>', 'a'))).violations).toHaveLength(1);
+});

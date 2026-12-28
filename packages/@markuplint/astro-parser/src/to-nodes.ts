@@ -44,6 +44,8 @@ export type Node =
 				readonly name?: string;
 				/** Whether the element is no part of what the component renders ({@link isBundled}) */
 				readonly isBundled?: true;
+				/** Whether the element is an `<image>` that is no `image` of SVG ({@link isImageOfHTML}) */
+				readonly isImageOfHTML?: true;
 				readonly children: readonly Node[];
 			})
 	| (Range &
@@ -128,6 +130,7 @@ function convert(node: ConvertibleNode): readonly Node[] {
 					end,
 					name: getName(node.openingElement.name),
 					...(isBundledElement(node.openingElement) ? { isBundled: true } : {}),
+					...(isImageOfHTML(node.openingElement) ? { isImageOfHTML: true } : {}),
 					...toSlotTarget(getSlotName(node)),
 					children: node.children.flatMap(child => {
 						if (child.type !== 'AstroScript') {
@@ -272,11 +275,27 @@ export function isBundled(name: string, attrNames: readonly (string | null)[]): 
 		: name === 'script' && attrNames.every(attrName => attrName === 'src');
 }
 
-function isBundledElement({ name, attributes }: JsxElement['openingElement']): boolean {
-	return isBundled(
-		getName(name),
-		attributes.map(attr => (attr.type === 'JSXSpreadAttribute' ? null : getName(attr.name))),
+function isBundledElement(tag: JsxElement['openingElement']): boolean {
+	return isBundled(getName(tag.name), getAttrNames(tag));
+}
+
+/**
+ * Whether an `<image>` is meant for the `img` that the HTML parser makes of it: it has a `src`, and an `image` of SVG has
+ * a `href`.
+ */
+function isImageOfHTML(tag: JsxElement['openingElement']): boolean {
+	const attrNames = getAttrNames(tag);
+	return (
+		getName(tag.name) === 'image' &&
+		attrNames.includes('src') &&
+		!attrNames.includes('href') &&
+		!attrNames.includes('xlink:href')
 	);
+}
+
+/** The names of the attributes, with `null` for what is spread */
+function getAttrNames({ attributes }: JsxElement['openingElement']): readonly (string | null)[] {
+	return attributes.map(attr => (attr.type === 'JSXSpreadAttribute' ? null : getName(attr.name)));
 }
 
 /** Whether a node is the `JSXFragment` that stands for nodes written side by side, which the source does not have */

@@ -266,3 +266,9 @@ test('[case-sensitive-tag-name-024] what a tag of a template language has in it 
 	expect(await lint('<my:icon><Path></Path></my:icon>', 'my\\:icon')).toStrictEqual([]);
 	expect(await lint('<my:icon><Path></Path></my:icon>', 'other')).toStrictEqual(reports);
 });
+
+test('[case-sensitive-tag-name-025] the name of an `image`, which the HTML parser makes an `img`, is the one that is written', async () => {
+	const raws = async (code: string) => (await mlRuleTest(rule, code)).violations.map(({ raw }) => raw);
+	expect(await raws('<div><IMAGE src="a"></div>')).toStrictEqual(['IMAGE']);
+	expect(await raws('<div><image src="a"></div>')).toStrictEqual([]);
+});

@@ -370,3 +370,9 @@ test.each(['div', 'table', 'template', 'svg', 'html'])(
 		]);
 	},
 );
+
+test('[no-stray-start-tag-or-doctype-026] an `image` is an `img`, which opens no table for the tags after it', async () => {
+	expect(await lint('<div><image src="a"><tr></div>', { rule: true })).toStrictEqual([
+		detected(1, 21, 'A stray "tr" start tag', '<tr>'),
+	]);
+});

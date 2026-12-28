@@ -12,7 +12,7 @@ import type {
 import type { ChildToken, ParseOptions, ParserOptions } from '@markuplint/parser-utils';
 import type { ParserError as Parse5ParserError } from 'parse5';
 
-import { Parser, PositionFinder } from '@markuplint/parser-utils';
+import { Parser, PositionFinder, renameAsHTMLParser } from '@markuplint/parser-utils';
 import { html } from 'parse5';
 
 import { ELEMENTS_OF_DOCUMENT } from './branches.js';
@@ -21,6 +21,7 @@ import { findHtmlEndTagAfterFrameset } from './find-html-end-tag-after-frameset.
 import { parseSource } from './implicit-end-tags.js';
 import { isDocumentFragment } from './is-document-fragment.js';
 import { isProcessingInstructionAt } from './processing-instruction.js';
+import { markMovedNodes } from './moved-nodes.js';
 import { optimizeStartsHeadTagOrBodyTagSetup } from './optimize-starts-head-or-body.js';
 import { findParseErrorRange, isUnfinishedNumber } from './parse-errors.js';
 import { getEndPosition } from '@markuplint/parser-utils/location';
@@ -40,6 +41,11 @@ type State = {
 	ignoredTags: readonly IgnoredTag[];
 	/** The elements of this parse, by the element of parse5 that they are made from */
 	elements: Map<Node, MLASTElement>;
+	/**
+	 * The nodes of this parse that stand for an element, by the element of parse5. A subclass can make another node than
+	 * an element of it: the block of `<template x-for>` in Alpine.js.
+	 */
+	nodes: Map<Node, MLASTNodeTreeItem>;
 	/** The first one of those that share an array of attributes in parse5, by that array (see `#visitElementOf`) */
 	firstElements: Map<Element['attrs'], MLASTElement>;
 	/** Whether the source is read as a fragment (set by `tokenize`) */
@@ -73,6 +79,7 @@ export class HtmlParser extends Parser<Node, State> {
 				source: null,
 				ignoredTags: [],
 				elements: new Map(),
+				nodes: new Map(),
 				firstElements: new Map(),
 				isFragment: false,
 				rootDepth: 0,
@@ -213,6 +220,27 @@ export class HtmlParser extends Parser<Node, State> {
 		return ignored.length > 0 ? super.afterFlattenNodes(ignored, options) : [];
 	}
 
+	/**
+	 * Tells the order of the tree where it is not that of the source. It is the last step, since a text gets another
+	 * uuid when it is joined with the next one, and when the blocks of a template language in it are restored.
+	 *
+	 * @param nodeList - The flat list of the nodes
+	 * @param options - The options of the parse
+	 * @returns The node list
+	 */
+	afterParse(nodeList: readonly MLASTNodeTreeItem[], options?: ParseOptions): readonly MLASTNodeTreeItem[] {
+		const nodes = super.afterParse(nodeList, options);
+		const { source } = this.state;
+		if (source) {
+			markMovedNodes(nodes, {
+				root: source.root,
+				getNode: element => this.state.nodes.get(element),
+				getTextRanges: text => source.getTextRanges(text),
+			});
+		}
+		return nodes;
+	}
+
 	nodeize(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		originNode: Node,
@@ -339,8 +367,14 @@ export class HtmlParser extends Parser<Node, State> {
 	) {
 		const nodes = this.visitElement(...args);
 		const element = nodes[0];
+		if (element) {
+			this.state.nodes.set(originNode, element);
+		}
 		if (element?.type === 'starttag') {
 			this.state.elements.set(originNode, element);
+			if (originNode.nodeName === 'img') {
+				renameAsHTMLParser(element);
+			}
 			const contentNamespace = getContentNamespace(originNode);
 			if (contentNamespace !== undefined) {
 				Object.assign(element, { contentNamespace });
@@ -427,9 +461,11 @@ export class HtmlParser extends Parser<Node, State> {
 				: parentNode
 					? getEndPosition(parentNode.raw, parentNode.offset, parentNode.line, parentNode.col)
 					: null;
-		const offset = afterNode?.endOffset ?? 0;
-		const line = afterNode?.endLine ?? 0;
-		const col = afterNode?.endCol ?? 0;
+		// `</br>` and `</p>` make an element where they are, whatever is before them
+		const endTag = this.state.source?.getEndTagThatMakes(originNode);
+		const { offset, line, col } = endTag
+			? this.sliceFragment(endTag.startOffset, endTag.startOffset)
+			: { offset: afterNode?.endOffset ?? 0, line: afterNode?.endLine ?? 0, col: afterNode?.endCol ?? 0 };
 
 		const childNodes = 'childNodes' in originNode ? originNode.childNodes : [];
 
@@ -555,7 +591,9 @@ export class HtmlParser extends Parser<Node, State> {
 		) {
 			return [];
 		}
-		const parentNode = (tag.writtenIn && this.state.elements.get(tag.writtenIn)) ?? null;
+		// A parser of a language can make a block of an element (`<template x-for>` of Alpine.js)
+		const node = tag.writtenIn && this.state.nodes.get(tag.writtenIn);
+		const parentNode = node?.type === 'starttag' || node?.type === 'psblock' ? node : null;
 		const place = { parentNode, depth: parentNode ? parentNode.depth + 1 : this.state.rootDepth };
 		const token = { ...this.sliceFragment(tag.startOffset, tag.endOffset), ...place };
 		if (tag.isCut) {

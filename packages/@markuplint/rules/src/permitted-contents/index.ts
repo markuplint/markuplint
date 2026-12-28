@@ -196,7 +196,7 @@ function name(
 	mode: Mode,
 ) {
 	if (scope.is(scope.ELEMENT_NODE)) {
-		const displayName = mode === 'origin' ? getWrittenName(scope) : scope.localName;
+		const displayName = mode === 'origin' || scope.renamedFrom ? getWrittenName(scope) : scope.localName;
 		return t('the "{0*}" {1}', displayName, 'element');
 	}
 	if (getTextOfEveryRender(scope) !== null) {

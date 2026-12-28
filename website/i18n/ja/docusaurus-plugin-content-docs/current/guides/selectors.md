@@ -433,6 +433,8 @@ CSSセレクタと同じく**詳細度**が適用されるため、ルールを�
 
 JSX、Svelte、Astro、MDXのように、パーサーがタグ名の大文字・小文字を区別する言語では、書かれたとおりに比較します。`FooBar`は`<FooBar>`に一致しますが`<foobar>`には一致せず、`DIV`は`<div>`に一致しません。セレクタは、タグと同じ大文字・小文字で書いてください。Vueには[独自の規則](#case-of-tag-names-in-vue)があります。
 
+HTMLのパーサーが別の名前に変える要素が1つあります。HTMLの`<image>`は`img`要素になるため、`img`が一致し、`image`は一致しません。`image`は、SVGの要素と、JSX、Vue、Svelteの`<image>`に一致します。
+
 #### 接頭辞のある名前 {#names-with-a-prefix}
 
 HTMLでは、コロンを含む名前は全体で1つの名前です。セレクタにも全体を書きます。`th\:block`は`<th:block>`に一致し、`block`は一致しません。JSXとVueでは、接頭辞のあるSVG・MathML要素は、DOMと同じく接頭辞の後ろの名前で照合されます。`rect`は`<svg:rect>`に一致します。

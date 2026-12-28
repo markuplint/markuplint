@@ -347,6 +347,87 @@ export function closestMayMatch<T extends RuleConfigValue, O extends PlainData>(
 	return false;
 }
 
+/** The elements in a table that are no place for a node that is not of the table: the HTML parser puts it before the table */
+const PARTS_OF_TABLE = new Set(['colgroup', 'thead', 'tbody', 'tfoot', 'tr']);
+
+/** A block that is written directly in a table, or in a part of it that has no content of its own */
+interface CodeInTable {
+	readonly code: ChildNode<any, any>;
+	readonly table: Element<any, any>;
+}
+
+/** What {@link getMovableCodeBetween} reads of a document: its blocks in tables, and the place of each node in the tree */
+const codesInTables = new WeakMap<
+	Document<any, any>,
+	{ readonly codes: readonly CodeInTable[]; readonly order: ReadonlyMap<string, number> }
+>();
+
+function getCodesInTables(document: Document<any, any>) {
+	const cached = codesInTables.get(document);
+	if (cached) {
+		return cached;
+	}
+	const codes = document.nodeList.flatMap(node => {
+		if (!node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+			return [];
+		}
+		let parent = node.parentElement;
+		while (parent && isHTMLElementOf(parent, name => PARTS_OF_TABLE.has(name))) {
+			parent = parent.parentElement;
+		}
+		return parent && isHTMLElementOf(parent, name => name === 'table') ? [{ code: node, table: parent }] : [];
+	});
+	const order = new Map(document.nodesInTreeOrder.map((node, i) => [node.uuid, i]));
+	const result = { codes, order };
+	codesInTables.set(document, result);
+	return result;
+}
+
+function isHTMLElementOf(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	{ writtenTag: { localName, namespaceURI } }: Element<any, any>,
+	is: (name: string) => boolean,
+) {
+	return namespaceURI === HTML_NAMESPACE && is(localName);
+}
+
+/**
+ * The code directly in a table whose output may come between two nodes, one of which the HTML parser moves out of that
+ * table. What it renders is put before the table as they are, unless it is of a table, though the block stays in the table
+ * (`MLNode#movedBeforeUuid`). When neither is moved, the table is taken for one that has only its own content.
+ *
+ * @param before - A node
+ * @param after - A node that is after it in the tree
+ * @returns The blocks
+ */
+export function getMovableCodeBetween<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	before: Element<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	after: Element<T, O>,
+): readonly ChildNode<T, O>[] {
+	const { nodeList, nodesInTreeOrder } = before.ownerMLDocument;
+	if (nodeList === nodesInTreeOrder) {
+		return [];
+	}
+	const { codes, order } = getCodesInTables(before.ownerMLDocument);
+	return codes
+		.filter(({ code, table }) => {
+			const orderOfTable = order.get(table.uuid)!;
+			const isBeforeTable = (node: Element<T, O>) => (order.get(node.uuid) ?? Infinity) < orderOfTable;
+			// What is before a sibling that it is written after is moved out of that one
+			const isMovedOut = (node: Element<T, O>) =>
+				isBeforeTable(node) &&
+				node.startOffset > table.startOffset &&
+				(table.parentElement?.contains(node) ?? true);
+			// What the block renders is after what is moved out of the table before it, and before the table
+			const isBeforeOutput = (node: Element<T, O>) =>
+				isBeforeTable(node) && !(isMovedOut(node) && node.startOffset > code.startOffset);
+			return (isMovedOut(before) || isMovedOut(after)) && isBeforeOutput(before) && !isBeforeOutput(after);
+		})
+		.map(({ code }) => code);
+}
+
 /**
  * The elements that match the selector in the tree `el` is in (`MLNode#getRootNode`), those that components render by
  * themselves included.
@@ -355,7 +436,7 @@ export function closestMayMatch<T extends RuleConfigValue, O extends PlainData>(
  * @template O - The rule options type
  * @param el - An element of the tree
  * @param selectors - A selector
- * @returns The elements in the order of the markup, none when `el` is in no tree
+ * @returns The elements in tree order, none when `el` is in no tree
  */
 export function querySelectorAllInTree<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

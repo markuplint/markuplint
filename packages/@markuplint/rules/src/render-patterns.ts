@@ -187,7 +187,7 @@ function standsForContent<T extends RuleConfigValue, O extends PlainData>(
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param parent - The node whose children are read
- * @returns The nodes, in the order they are written
+ * @returns The nodes, in tree order
  */
 export function getPureNodesOfBranches<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -207,7 +207,7 @@ export function getPureNodesOfBranches<T extends RuleConfigValue, O extends Plai
  * @template O - The rule options type
  * @param parent - The node whose children are read
  * @param isInLoop - Whether the node is a loop or in one, so that all its children are read
- * @returns The nodes, in the order they are written
+ * @returns The nodes, in tree order
  */
 export function getNodesOfLoops<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

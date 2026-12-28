@@ -6,7 +6,6 @@ import type {
 	Element,
 	EvaluationOptions,
 	Mode,
-	Options,
 	Specs,
 	TagRule,
 } from './types.js';
@@ -100,7 +99,7 @@ export function start(
 	el: Element,
 	rules: readonly TagRule[],
 	specs: Specs,
-	givenOptions: Options,
+	givenOptions: EvaluationOptions,
 	mode: Mode,
 	ignoreUnresolvedComponents = false,
 ): ContentModelResult[] {

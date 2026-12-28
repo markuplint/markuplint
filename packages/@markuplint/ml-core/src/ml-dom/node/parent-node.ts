@@ -142,7 +142,7 @@ export abstract class MLParentNode<
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLParentNode`
 	 * @param selectors - A selector
-	 * @returns The matched elements in the order of the markup
+	 * @returns The matched elements in tree order, the content of a `template` in the place of the element
 	 */
 	deepQuerySelectorAll(selectors: string): readonly MLElement<T, O>[] {
 		return keepAsRead(this.#deepSelectedElements, selectors, this.ownerMLDocument, () =>

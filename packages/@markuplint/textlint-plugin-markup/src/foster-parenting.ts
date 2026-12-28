@@ -11,11 +11,12 @@ type OpenTable = {
 
 /**
  * Finds what the parser of HTML moves out of a table, to the place before the table, as the table cannot have it: a
- * text or an element that is written directly in it. The tree of markuplint has it where the source has it, and the
- * parent of a text of it is not the one in the DOM.
+ * text or an element that is written directly in it. `getPureChildNodes` has it in the place that the DOM has it, but
+ * `nodeList` and the offsets, by which a paragraph is read, are those of the source.
  *
  * A block of a template engine in a table is taken for a text when something is moved: it may render one, which would
- * be moved as well. When nothing is, it is taken for what repeats the rows or chooses between them.
+ * be moved as well. When nothing is, it is taken for what repeats the rows or chooses between them. This is why it does not
+ * read `movedBeforeUuid`, which no such block has.
  *
  * The parser goes by the tags (`Element#writtenTag`): a component that stands for a `table` has nothing moved out of it.
  *
