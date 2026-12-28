@@ -136,6 +136,8 @@ report({
 });
 ```
 
+Set `raw` to the text of the source that starts at the position. The report marks as much of the line as `raw` is long. If you only have a position, set it to `''`, and the report marks one character.
+
 ### Components
 
 A component with a matching [pretender](/docs/guides/beyond-html#pretenders) has the `localName` and the attributes of the element in the pretender. `matches()`, `closest()` and `querySelector()` find it by its own name too: `MyButton` and `button` both match a `<MyButton>` whose pretender is a `button` (see [Components](/docs/guides/selectors#components) in the selector guide).

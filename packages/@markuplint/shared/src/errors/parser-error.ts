@@ -10,6 +10,10 @@ export type ParserErrorInfo = {
 	 * column of an upstream parser that counts from 0, as those of TypeScript and Astro do
 	 */
 	readonly col?: number;
+	/**
+	 * The text at the position, which reports mark. Leave it out when only the position is known, and do not give the whole
+	 * document instead. An error without a position may have another text, which tells what it is about
+	 */
 	readonly raw?: string;
 	/** The stack of the error that this one is made from. When it is left out, this error keeps its own */
 	readonly stack?: string;

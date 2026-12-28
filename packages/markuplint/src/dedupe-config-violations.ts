@@ -9,6 +9,9 @@ import { CONFIG_ERROR_RULE_ID, RULE_DEPRECATION_RULE_ID } from '@markuplint/ml-c
  * file that shares the same config, so both need the same per-run dedupe —
  * see {@link dedupeConfigLevelViolations} — and the same exclusion from
  * per-file failure counting (`packages/markuplint/src/cli/command.ts`).
+ *
+ * None has a place in the document: its `1:1` is a placeholder, which the
+ * Standard format does not mark (`reporter/standard-reporter.ts`).
  */
 export const CONFIG_LEVEL_RULE_IDS = new Set([CONFIG_ERROR_RULE_ID, RULE_DEPRECATION_RULE_ID]);
 

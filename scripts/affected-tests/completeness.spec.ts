@@ -122,6 +122,8 @@ describe('a spec that reads outside its own package', () => {
 describe('a spec that names a Markdown file', () => {
 	const KNOWN_READERS = [
 		'packages/@markuplint/create-rule/',
+		// Reads the selectors guide of the website: `ROOT_INPUTS` in `classify.ts`.
+		'packages/@markuplint/selector/src/selectors-guide.spec.ts',
 		'packages/markuplint/src/cli/readme-help.spec.ts',
 		'scripts/spec-citations/',
 		'scripts/affected-tests/',

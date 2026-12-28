@@ -146,6 +146,8 @@ report({
 });
 ```
 
+`raw`には、その位置から始まるソースコードの文字列を設定します。レポートでは、`raw`の長さの分だけ行に印が付きます。位置しかわからないときは`''`を設定します。その場合は1文字に印が付きます。
+
 ### コンポーネント
 
 対応する[プリテンダー](/docs/guides/beyond-html#pretenders)のあるコンポーネントの`localName`と属性は、プリテンダーで指定した要素のものです。`matches()`、`closest()`、`querySelector()`では、コンポーネントの名前でも見つかります。プリテンダーが`button`なら、`MyButton`も`button`も`<MyButton>`に一致します（セレクタのガイドの[コンポーネント](/docs/guides/selectors#components)を参照）。

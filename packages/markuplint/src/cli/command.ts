@@ -164,6 +164,7 @@ export async function command(files: readonly Readonly<Target>[], options: CLIOp
 	// config-level message counts once for the run's verdict, not once per
 	// skipped file, and the report's own Set is left as it is.
 	let seenConfigMessagesOfSkipped: Set<string> | undefined;
+	/** `sourceCode` is the code that the reported violations are in: with `--fix`, the fixed one */
 	const filesContent = new Map<string, { sourceCode: string; fixedCode: string }>();
 	// Suppressions scope computation is the only consumer of the parsed
 	// documents. A normal run applies a file's suppressions while that file is
@@ -268,12 +269,19 @@ export async function command(files: readonly Readonly<Target>[], options: CLIOp
 			continue;
 		}
 
+		// In fix mode, report the violations remaining in the FIXED code
+		// (re-verified by ml-core) instead of the pre-fix violations, so that
+		// the exit code and suppressions reflect the written output.
+		// With --fix-dry-run the file is NOT modified, so keep the first-pass
+		// violations, which match the file on disk.
+		const finalPassViolations = fixDryRun ? undefined : result.fixSummary?.finalPassViolations;
+		const violationsBeforeDedupe = finalPassViolations ?? result.violations;
+		/** The code that the positions of these violations are in */
+		const reportedCode = finalPassViolations ? result.fixedCode : result.sourceCode;
+
 		if (!skipped) {
 			processedFiles.push(result.filePath);
-			filesContent.set(result.filePath, {
-				sourceCode: result.sourceCode,
-				fixedCode: result.fixedCode,
-			});
+			filesContent.set(result.filePath, { sourceCode: reportedCode, fixedCode: result.fixedCode });
 		}
 
 		let nodeList: readonly PositionedNode[] | undefined;
@@ -284,7 +292,7 @@ export async function command(files: readonly Readonly<Target>[], options: CLIOp
 			// that of the fixed code, which a file-based engine cannot be moved onto
 			// (its file is read-only), so the fixed code is parsed by an engine of its own.
 			let scopeEngine = engine;
-			if (!fixDryRun && result.fixSummary?.finalPassViolations) {
+			if (finalPassViolations) {
 				const [fixedFile] = await resolveFiles([{ sourceCode: result.fixedCode, name: result.filePath }]);
 				scopeEngine = new MLEngine(fixedFile!, { ...engineOptions, fix: false });
 				await scopeEngine.exec();
@@ -302,15 +310,6 @@ export async function command(files: readonly Readonly<Target>[], options: CLIOp
 				}
 			}
 		}
-
-		// In fix mode, report the violations remaining in the FIXED code
-		// (re-verified by ml-core) instead of the pre-fix violations, so that
-		// the exit code and suppressions reflect the written output.
-		// With --fix-dry-run the file is NOT modified, so keep the first-pass
-		// violations, which match the file on disk.
-		const violationsBeforeDedupe = fixDryRun
-			? result.violations
-			: (result.fixSummary?.finalPassViolations ?? result.violations);
 
 		// Once the limit is hit every later file is skipped, so the seed below
 		// is complete: nothing adds to `seenConfigMessages` after this point.
@@ -341,7 +340,7 @@ export async function command(files: readonly Readonly<Target>[], options: CLIOp
 				{
 					violations: [...keptViolations],
 					filePath: result.filePath,
-					sourceCode: result.sourceCode,
+					sourceCode: reportedCode,
 					fixedCode: result.fixedCode,
 					status: 'processed',
 				},

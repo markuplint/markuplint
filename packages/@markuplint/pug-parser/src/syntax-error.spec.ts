@@ -18,3 +18,7 @@ test.each([
 ])('%j is an error at %i:%i', (code, line, col, message) => {
 	expect(() => parser.parse(code)).toThrow(expect.objectContaining({ name: 'ParserError', line, col, message }));
 });
+
+test.each(['p\na(\nb', 'p\n  a#\nb', 'a: .\nb'])('the error of %j does not have the document as its text', code => {
+	expect(() => parser.parse(code)).toThrow(expect.objectContaining({ name: 'ParserError', raw: '' }));
+});
