@@ -486,3 +486,9 @@ test('[no-consecutive-br-029] the parser makes a `br` of each `</br>`, where it 
 	const { violations } = await mlRuleTest(rule, '<div></br></br></br>x</div>');
 	expect(violations.map(({ col }) => col)).toStrictEqual([11, 16]);
 });
+
+test('[no-consecutive-br-030] what a block renders in a table in a cell stays in the cell', async () => {
+	const code = '<table><br><tr><td><table><%- x %></table></td></tr><br></table>';
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/ejs-parser' } });
+	expect(violations.map(({ col }) => col)).toStrictEqual([53]);
+});

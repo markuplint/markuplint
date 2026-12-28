@@ -1019,4 +1019,18 @@ describe('the order of the tree', () => {
 		expect(await raws('<table><h1>a</h1><tr><%- x %></tr><h3>c</h3></table>', 'ejs')).toStrictEqual([]);
 		expect(await raws('<table><%- x %><h1>a</h1><h3>c</h3></table>', 'ejs')).toStrictEqual(['<h3>']);
 	});
+
+	test('[no-skipped-heading-level-064] what a block renders in a table in a cell stays in the cell', async () => {
+		expect(
+			await raws('<table><h1>a</h1><tr><td><table><%- x %></table></td></tr><h3>c</h3></table>', 'ejs'),
+		).toStrictEqual(['<h3>']);
+	});
+
+	test('[no-skipped-heading-level-065] what a block renders after a moved heading is before a heading in a cell', async () => {
+		const cell = '<tr><td><h3>c</h3></td></tr>';
+		expect(await raws(`<table>${cell}<h1>a</h1><%- x %></table>`, 'ejs')).toStrictEqual([]);
+		expect(await raws(`<table>${cell}<%- x %><h1>a</h1></table>`, 'ejs')).toStrictEqual(['<h3>']);
+		// Neither is moved, so nothing tells that the block renders more than rows
+		expect(await raws(`<h1>a</h1><table>${cell}<%- x %><p>b</p></table>`, 'ejs')).toStrictEqual(['<h3>']);
+	});
 });
