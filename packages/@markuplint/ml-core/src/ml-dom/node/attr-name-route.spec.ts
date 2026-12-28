@@ -498,3 +498,150 @@ describe('the attribute node of a name that is written twice', () => {
 		expect(el?.getAttributeNode('id')?.value).toBe('a');
 	});
 });
+
+describe('the namespace and the local name of an attribute', () => {
+	const XLINK = 'http://www.w3.org/1999/xlink';
+	const NAMES = [
+		'xlink:href',
+		'XLINK:TITLE',
+		'xlink:foo',
+		'xml:lang',
+		'XML:SPACE',
+		'xml:base',
+		'xmlns',
+		'xmlns:xlink',
+		'svg:href',
+		'foo:aria-label',
+		'href',
+	];
+
+	test.each(['p', 'svg', 'math'])(
+		'[ml-attr-name-route-041] are those that jsdom gives the attributes of <%s>',
+		async name => {
+			const { JSDOM } = await import('jsdom');
+			const source = `<${name} ${NAMES.map(attr => `${attr}="x"`).join(' ')}></${name}>`;
+			const expected = new JSDOM(source).window.document.querySelector(name)!;
+			const actual = html(source).querySelector(name)!;
+			const namesOf = (attrs: Iterable<Attr>) =>
+				Array.from(attrs, ({ namespaceURI, localName }) => ({ namespaceURI, localName }));
+			expect(namesOf(actual.attributes)).toStrictEqual(namesOf(expected.attributes));
+			expect(actual.attributes).toHaveLength(NAMES.length);
+		},
+	);
+
+	test('[ml-attr-name-route-042] follow the element that a pretender puts there', async () => {
+		const { createTestDocument } = await import('../../test/index.js');
+		const document = createTestDocument('<x-icon xlink:href="#a"></x-icon><x-link xlink:href="#a"></x-link>', {
+			pretenders: [
+				{ selector: 'x-icon', as: { element: 'svg', inheritAttrs: true } },
+				{ selector: 'x-link', as: { element: 'a', inheritAttrs: true } },
+			],
+		});
+		expect(document.querySelector('svg')?.matches('[xlink|href]')).toBe(true);
+		expect(document.querySelector('a')?.matches('[xlink|href]')).toBe(false);
+	});
+
+	test('[ml-attr-name-route-043] of a prop follow the place of a component that nothing resolves', async () => {
+		const document = await jsx('<div><Foo xlink:href="#a" /><svg><Bar xlink:href="#a" /></svg></div>');
+		expect(attrOf(document, 'Foo').namespaceURI).toBeNull();
+		expect(attrOf(document, 'Foo').localName).toBe('xlink:href');
+		expect(attrOf(document, 'Bar').namespaceURI).toBe(XLINK);
+		expect(attrOf(document, 'Bar').localName).toBe('href');
+	});
+
+	const source =
+		'<div><a xlink:href="x" xml:lang="en"></a><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="x"/><g xml:lang="en"/><text xml:space="preserve"/><path xlink:title="t"/></svg></div>';
+
+	const table: [string, string[]][] = [
+		['[href]', ['use']],
+		['[*|href]', ['use']],
+		['[xlink|href]', ['use']],
+		['[|href]', []],
+		[String.raw`[xlink\:href]`, ['a', 'use']],
+		['[xml|lang]', ['g']],
+		['[*|lang]', ['g']],
+		['[lang]', []],
+		['[|lang]', []],
+		[String.raw`[xml\:lang]`, ['a', 'g']],
+		[String.raw`[|xml\:lang]`, ['a']],
+		['[xml|space]', ['text']],
+		['[xmlns]', ['svg']],
+		['[|xmlns]', []],
+		['[*|xlink]', ['svg']],
+		['[xlink]', []],
+		['[title]', []],
+		['[*|title]', ['path']],
+		[String.raw`[xlink\:title]`, ['path']],
+	];
+
+	test.each(table)('[ml-attr-name-route-044] %s matches %j in HTML', (selector, expected) => {
+		expect(Array.from(html(source).querySelectorAll(selector), el => el.localName)).toStrictEqual(expected);
+	});
+
+	test.each(table)('[ml-attr-name-route-045] %s matches %j in JSX', async (selector, expected) => {
+		const document = await jsx(source);
+		expect(Array.from(document.querySelectorAll(selector), el => el.localName)).toStrictEqual(expected);
+	});
+});
+
+describe('the name of a directive as it is written', () => {
+	const directivePatterns = [
+		{ pattern: '^(?:data-)?hx-on[:-]([a-z]+)$', potentialName: 'on$1', isDirective: true as const },
+		{ pattern: '^(?:v-bind:|:)(.+)$', potentialName: '$1', isDynamicValue: true as const },
+	];
+	const documentOf = (source: string, options?: Options) =>
+		new MLDocument(
+			htmlParser.parse(source),
+			convertRuleset(),
+			[spec as unknown as MLMLSpec, { directivePatterns }],
+			{ ariaVersion: ARIA_RECOMMENDED_VERSION },
+			{ attrNameRoute: options?.route },
+		);
+
+	test('[ml-attr-name-route-046] is a name of the attribute, beside the one that it resolves to', () => {
+		const attr = attrOf(documentOf('<b data-hx-on:click="a"></b>'), 'b');
+		expect(attr.name).toBe('onclick');
+		expect(attr.isNamedBy('onclick')).toBe(true);
+		expect(attr.isNamedBy('data-hx-on:click')).toBe(true);
+		expect(attr.isNamedBy('hx-on:click')).toBe(false);
+		expect(attr.isPrefixedBy('data-')).toBe(true);
+		expect(attr.isPrefixedBy('on')).toBe(true);
+		expect(attr.isPrefixedBy('hx-')).toBe(false);
+	});
+
+	test('[ml-attr-name-route-047] is folded where the HTML parser folds a name, and not where code sets it', () => {
+		const parsed = attrOf(documentOf('<b DATA-HX-ON:click="a"></b>'), 'b');
+		expect(parsed.isNamedBy('data-hx-on:click')).toBe(true);
+		expect(parsed.isPrefixedBy('data-hx-')).toBe(true);
+		const set = attrOf(documentOf('<b :TITLE="a"></b>', { route: 'dom-api' }), 'b');
+		expect(set.isNamedBy(':TITLE')).toBe(true);
+		expect(set.isNamedBy(':title')).toBe(false);
+	});
+
+	test('[ml-attr-name-route-048] is not a name that a selector finds', () => {
+		const b = documentOf('<b data-hx-on:click="a"></b>').querySelector('b');
+		expect(b?.matches('[onclick]')).toBe(true);
+		expect(b?.matches(String.raw`[data-hx-on\:click]`)).toBe(false);
+	});
+
+	test('[ml-attr-name-route-049] of one that the spec calls a spread is its local name', () => {
+		const spread = new MLDocument(
+			htmlParser.parse('<b v-bind="a"></b>'),
+			convertRuleset(),
+			[spec as unknown as MLMLSpec, { directivePatterns: [{ pattern: '^v-bind$', isSpread: true }] }],
+			{ ariaVersion: ARIA_RECOMMENDED_VERSION },
+		);
+		expect(attrOf(spread, 'b').isSpread).toBe(true);
+		expect(attrOf(spread, 'b').localName).toBe('v-bind');
+	});
+
+	test('[ml-attr-name-route-050] is a name of a directive that the parser of the language knows', async () => {
+		const astroParser = await import('@markuplint/astro-parser');
+		const { createTestDocument } = await import('../../test/index.js');
+		const document = createTestDocument('<b class:list={a} set:html={b} title="c"></b>', { parser: astroParser });
+		expect(attrOf(document, 'b', 0).isWrittenAs('class:list')).toBe(true);
+		expect(attrOf(document, 'b', 0).isNamedBy('class')).toBe(true);
+		expect(attrOf(document, 'b', 1).isWrittenAs('set:html')).toBe(true);
+		expect(attrOf(document, 'b', 2).isWrittenAs('title')).toBe(false);
+	});
+});
