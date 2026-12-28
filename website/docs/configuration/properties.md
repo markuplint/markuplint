@@ -970,6 +970,7 @@ Elements in the [`slots`](#pretenders/as-slots) array are assumed to be directly
 Specify a boolean that says whether the rendered element has the attributes written on the component.
 Optional. The default is `false`.
 Rules that use the attributes of an element, such as `meter-value-bounds` and `label-for-references-labelable`, check the pretended element only when this is `true`. Otherwise, Markuplint can't tell whether the attributes written on the component reach the element. This is the case whether `element` or [`as.elementFromAttr`](#pretenders/as-element-from-attr) specifies the element.
+The `slot` attribute of a custom element is an exception. The browser reads it on the custom element itself, so it's used either way.
 
 ```jsx
 const MyComponent = props => {

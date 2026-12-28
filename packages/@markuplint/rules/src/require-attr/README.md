@@ -15,6 +15,8 @@ When at least one of several attributes is required (`"requiredEither":`, such a
 
 The `<img>` element's `src` attribute is required by the [HTML Living Standard](https://html.spec.whatwg.org/).
 
+When your configuration requires an attribute, a directive of a framework satisfies both the name as written and the name that it resolves to: `:title` of Vue satisfies a required `:title` and a required `title`.
+
 ❌ Examples of **incorrect** code for this rule
 
 ```html

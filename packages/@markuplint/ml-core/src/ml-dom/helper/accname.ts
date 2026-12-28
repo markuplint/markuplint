@@ -13,6 +13,7 @@ import type {
 } from '@markuplint/ml-spec';
 
 import {
+	answerForAnyName,
 	ARIA_RECOMMENDED_VERSION,
 	computeAccessibleName,
 	computeHostLanguageLabel,
@@ -374,8 +375,9 @@ function createMLCoreResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		allowsNameFromContent(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			const role = getComputedRole(doc.specs, target as Element, version);
-			return !!role.role?.accessibleNameFromContent;
+			return answerForAnyName(
+				() => !!getComputedRole(doc.specs, target as Element, version).role?.accessibleNameFromContent,
+			);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		hidesText(target: AccnameElement): boolean {
@@ -393,16 +395,17 @@ function createMLCoreResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isEmbeddedControl(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			const role = getComputedRole(doc.specs, target as Element, version);
-			if (role.role?.name) {
-				return EMBEDDED_CONTROL_ROLES.has(role.role.name);
-			}
-			return isNativeEmbeddedControl(target);
+			return answerForAnyName(() => {
+				const { role } = getComputedRole(doc.specs, target as Element, version);
+				return role?.name ? EMBEDDED_CONTROL_ROLES.has(role.name) : isNativeEmbeddedControl(target);
+			});
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isExposedAsPresentational(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			return isExposedAsPresentational(getComputedRole(doc.specs, target as Element, version));
+			return answerForAnyName(() =>
+				isExposedAsPresentational(getComputedRole(doc.specs, target as Element, version)),
+			);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		getPrecomputedName(target: AccnameElement): string | null {

@@ -1,4 +1,6 @@
-import { describe, expect, test } from 'vitest';
+import type { AccnameElement } from '../types.js';
+
+import { describe, expect, test, vi } from 'vitest';
 
 import { computeAccessibleName } from '../compute.js';
 
@@ -994,5 +996,68 @@ describe('aria-labelledby enables name-from-content regardless of role', () => {
 		const result = computeAccessibleName(input, resolver);
 		expect(result.name).toBe('Description text');
 		expect(result.source).toBe('aria-labelledby');
+	});
+});
+
+describe('what an element holds is read once', () => {
+	/** How many times the computation reaches an element, and the name */
+	function visit(content: AccnameElement, allowsNameFromContent = false) {
+		const button = element('button', { attrs: { 'aria-labelledby': 'x' } });
+		const referenced = element('div', { attrs: { id: 'x' }, children: [textNode('a'), content, textNode('b')] });
+		const onVisit = vi.fn();
+		const { name } = computeAccessibleName(allowsNameFromContent ? referenced : button, {
+			...createTestResolver({
+				elements: new Map([['x', referenced]]),
+				allowsNameFromContentFn: () => allowsNameFromContent,
+			}),
+			onVisit,
+		});
+		return { name, count: onVisit.mock.calls.length };
+	}
+
+	function nest(localName: string, depth: number, attrs: Record<string, string>, innermost: string) {
+		let el = element(localName, { attrs, children: [textNode(innermost)] });
+		for (let i = 1; i < depth; i++) {
+			el = element(localName, { attrs, children: [el] });
+		}
+		return el;
+	}
+
+	test.each([
+		['no text', 'div', {}, '', 'a b'],
+		['white space', 'div', {}, ' \n', 'a b'],
+		['a no-break space', 'div', {}, '\u00A0', 'a \u00A0 b'],
+		['a text', 'div', {}, 'c', 'a c b'],
+		['no text and a title', 'div', { title: 't' }, '', 'a t b'],
+		['a link with no text', 'a', { href: '#' }, '', 'a b'],
+		['a link with no text and a title', 'a', { href: '#', title: 't' }, '', 'a t b'],
+		['a summary with no text', 'summary', {}, '', 'a b'],
+	])('nested elements with %s', (_, localName, attrs, innermost, name) => {
+		const depth = 12;
+		const inReference = visit(nest(localName, depth, attrs, innermost));
+		expect(inReference.name).toBe(name);
+		expect(inReference.count).toBeLessThanOrEqual(depth + 2);
+		const inContent = visit(nest(localName, depth, attrs, innermost), true);
+		expect(inContent.name).toBe(name);
+		expect(inContent.count).toBeLessThanOrEqual(depth + 2);
+	});
+
+	test.each([
+		['fieldset', 'legend'],
+		['toolbar', 'legend'],
+		['optgroup', 'legend'],
+		['table', 'caption'],
+	])('nested %s with an empty %s', (localName, naming) => {
+		const depth = 12;
+		let el = element('p');
+		for (let i = 0; i < depth; i++) {
+			el = element(localName, { children: [element(naming, { children: [el] })] });
+		}
+		for (const allowsNameFromContent of [false, true]) {
+			const { name, count } = visit(el, allowsNameFromContent);
+			expect(name).toBe('a b');
+			// Each is reached for the name of what holds it, and as a part of the content
+			expect(count).toBeLessThanOrEqual(depth * 4);
+		}
 	});
 });

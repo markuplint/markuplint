@@ -2901,17 +2901,21 @@ describe('content that is known in part', () => {
 		['vue', '<template><button :title="a"></button></template>'],
 		['pug', 'button= "a"'],
 		['svelte', '<fieldset role="img">{@html a}</fieldset>'],
-		['svelte', '<figure role="img">{@html a}</figure>'],
+		// The rule of the element gives it its `title` only
+		['svelte', '<figure role="img">{@html a}</figure>', '<figure role="img">'],
 		['svelte', '<table role="img">{@html a}</table>'],
 		['svelte', '<optgroup role="img">{@html a}</optgroup>'],
-		['svelte', '<option role="img">{@html a}</option>'],
+		// The rule of the element gives it its `label` attribute only: the content is for the role `option`
+		['svelte', '<option role="img">{@html a}</option>', '<option role="img">'],
 		['svelte', '<summary role="img">{@html a}</summary>'],
 		['svelte', '<a role="img">{@html a}</a>'],
 		['svelte', '<button role="img">{@html a}</button>'],
 	])(
-		'[require-accessible-name-206] nothing is reported of what the markup does not tell (%s: %s)',
-		async (language, code) => {
-			expect(await lint(language, code)).toStrictEqual([]);
+		'[require-accessible-name-206] nothing is reported of what the markup does not tell, unless it cannot be the name (%s: %s)',
+		async (language, code, raw?: string) => {
+			expect(await lint(language, code)).toStrictEqual(
+				raw ? [{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw }] : [],
+			);
 		},
 	);
 
@@ -3346,4 +3350,79 @@ test('[require-accessible-name-228] a CDATA section in the title of an SVG of Pu
 	expect((await mlRuleTest(rule, empty, pug)).violations).toStrictEqual(violations);
 	const unclosed = 'svg(role="img")\n  title <![CDATA[\n  text c]]>';
 	expect((await mlRuleTest(rule, unclosed, pug)).violations).toStrictEqual(violations);
+});
+
+test('[require-accessible-name-229] a content that the markup does not tell names no element that is named by its attribute only', async () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const violations = async (code: string) => (await mlRuleTest(rule, code, jsx)).violations.map(({ raw }) => raw);
+	expect(await violations('<figure role="img">{x}</figure>')).toStrictEqual(['<figure role="img">']);
+	expect(await violations('<option role="img">{x}</option>')).toStrictEqual(['<option role="img">']);
+	expect(await violations('<figure role="img" title={x}>a</figure>')).toStrictEqual([]);
+	expect(await violations('<fieldset role="img">{x}</fieldset>')).toStrictEqual([]);
+	expect(await violations('<select><option>{x}</option></select>')).not.toContain('<option>');
+});
+
+describe('Svelte, with its spec: a style directive', () => {
+	const svelte = {
+		parser: { '.*': '@markuplint/svelte-parser' },
+		specs: { '.*': '@markuplint/svelte-spec' },
+	};
+	const violations = async (code: string) => (await mlRuleTest(rule, code, svelte)).violations.map(({ raw }) => raw);
+
+	test.each([
+		'<button hidden style:display="block"></button>',
+		'<button hidden style:display={a}></button>',
+		'<button hidden style:display></button>',
+		'<button style:display={a}></button>',
+		"<button style:display={'block'}></button>",
+		'<button style:display="{a}none"></button>',
+		'<button style="display:none" style:display={null}></button>',
+		'<button style="display:none" style:display|important="block"></button>',
+		'<button style:display="block"></button>',
+		'<button style="display:none" style:display="block"></button>',
+		'<button style:color="red"></button>',
+	])('[require-accessible-name-230] shows the element: %s', async code => {
+		expect(await violations(code)).toStrictEqual([code.replace('</button>', '')]);
+	});
+
+	test.each([
+		'<button style:display="none"></button>',
+		'<button style:visibility="hidden"></button>',
+		"<button style:display={'none'}></button>",
+		'<button style="{a}" style:display="none"></button>',
+		'<button style:content-visibility="hidden"></button>',
+		"<button hidden style:display={'none'}></button>",
+		'<button hidden style:display={null}></button>',
+		'<button hidden style:display={undefined}></button>',
+		'<button hidden style:display=""></button>',
+		'<div style="visibility:hidden"><button style:visibility="bogus"></button></div>',
+		"<div style='visibility:hidden'><button style:visibility={'bogus'}></button></div>",
+		'<button style:display="{\'none\'}"></button>',
+		'<button hidden style:display="none"></button>',
+		'<button hidden style:color={a}></button>',
+		'<button style:color="red" style="display:none"></button>',
+		'<button style="display:none" style:color={a}></button>',
+	])('[require-accessible-name-231] hides the element, or does not show it: %s', async code => {
+		expect(await violations(code)).toStrictEqual([]);
+	});
+});
+
+test.each([
+	['@markuplint/html-parser', '<button hidden style:display="block"></button>'],
+	['@markuplint/vue-parser', '<template><button hidden style:display="block"></button></template>'],
+])('[require-accessible-name-232] style:display is an attribute that shows nothing: %s', async (parser, code) => {
+	expect((await mlRuleTest(rule, code, { parser: { '.*': parser } })).violations).toStrictEqual([]);
+});
+
+test.each([
+	'<button data-hx-on::load="a">',
+	'<button data-hx-on:htmx:load="a">',
+	'<button data-hx-on:click="a">',
+	'<button DATA-HX-ON--load="a">',
+	'<button hx-on::load="a">',
+])('[require-accessible-name-233] an event of htmx gives no name: %s', async code => {
+	const { violations } = await mlRuleTest(rule, `${code}</button>`, { specs: { '.*': '@markuplint/htmx-spec' } });
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: code },
+	]);
 });

@@ -3,7 +3,7 @@
 [![npm version](https://badge.fury.io/js/%40markuplint%2Fhtmx-spec.svg)](https://www.npmjs.com/package/@markuplint/htmx-spec)
 
 Use **markuplint** with [**htmx**](https://htmx.org/).
-It adds the htmx attributes to the schema.
+It adds the attributes of htmx 2 to the schema, `data-hx-*` included.
 
 ## Install
 

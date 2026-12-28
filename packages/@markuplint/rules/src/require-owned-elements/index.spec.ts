@@ -1827,3 +1827,23 @@ test.each([
 ])('[require-owned-elements-134] an element keeps its role when its `none` is ignored: %s', async code => {
 	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
 });
+
+describe('a custom element that asks for a slot', () => {
+	const lint = async (shadowRoot: string, inheritAttrs: boolean) => {
+		const code = `<div><template shadowrootmode="open">${shadowRoot}</template><x-item slot="q">x</x-item></div>`;
+		const { violations } = await mlRuleTest(rule, code, {
+			pretenders: { data: [{ selector: 'x-item', as: { element: 'li', inheritAttrs } }] },
+		});
+		return violations.map(({ line, col, raw }) => ({ line, col, raw }));
+	};
+
+	test.each([true, false])(
+		'[require-owned-elements-135] is in the slot of that name, whether its pretender passes the attributes on (%s) or not',
+		async inheritAttrs => {
+			expect(await lint('<ul><slot name="q"></slot></ul>', inheritAttrs)).toStrictEqual([]);
+			expect(await lint('<ul><slot></slot></ul><slot name="q"></slot>', inheritAttrs)).toStrictEqual([
+				{ line: 1, col: 38, raw: '<ul>' },
+			]);
+		},
+	);
+});

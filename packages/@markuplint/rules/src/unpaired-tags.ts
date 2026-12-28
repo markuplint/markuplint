@@ -123,7 +123,7 @@ export function getUnpairedTags<T extends RuleConfigValue, O extends PlainData =
 			continue;
 		}
 		const { closeTag, otherCloseTags } = node;
-		const name = node.localName.toLowerCase();
+		const name = node.writtenTag.localName.toLowerCase();
 		for (const endTag of closeTag ? [...otherCloseTags, closeTag] : []) {
 			if (endTag.isOrphanedInBranch) {
 				endTags.set(endTag.startOffset, { el: node, endTag });
@@ -169,7 +169,9 @@ export function getUnpairedTags<T extends RuleConfigValue, O extends PlainData =
 			endTags.set(tag.endTag.startOffset, tag);
 		}
 		if (lacksEndTag) {
-			const needEndTag = openElements.filter(open => !ELEMENTS_WITH_OPTIONAL_END_TAG.has(open.localName));
+			const needEndTag = openElements.filter(
+				open => !ELEMENTS_WITH_OPTIONAL_END_TAG.has(open.writtenTag.localName),
+			);
 			elements.push(
 				...getEndTagsOf(needEndTag)
 					.filter(tag => isOpenAtEndWithoutEndTag(tag, ignored, document))
@@ -192,7 +194,10 @@ function hasOwnStartTagInText<T extends RuleConfigValue, O extends PlainData>(
 ): boolean {
 	return (
 		getContentKind(el) !== 'normal' &&
-		el.ownerMLDocument.raw.slice(el.endOffset, endTag.startOffset).toLowerCase().includes(`<${el.localName}`)
+		el.ownerMLDocument.raw
+			.slice(el.endOffset, endTag.startOffset)
+			.toLowerCase()
+			.includes(`<${el.writtenTag.localName}`)
 	);
 }
 
@@ -206,12 +211,13 @@ function mayTakeEndTag<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	document: Document<T, O>,
 ): boolean {
-	const contents = ELEMENTS_WITH_OPTIONAL_START_TAG.get(el.localName);
-	if (contents?.some(name => [...el.children].some(child => child.localName === name))) {
+	const { localName } = el.writtenTag;
+	const contents = ELEMENTS_WITH_OPTIONAL_START_TAG.get(localName);
+	if (contents?.some(name => [...el.children].some(child => child.writtenTag.localName === name))) {
 		return true;
 	}
 	for (let before = el.previousElementSibling; before; before = before.previousElementSibling) {
-		if (before.localName === el.localName && !before.closeTag) {
+		if (before.writtenTag.localName === localName && !before.closeTag) {
 			return true;
 		}
 		if (getFlatBranchesIn(before, el).length === 0) {
@@ -280,7 +286,7 @@ function closeAll<T extends RuleConfigValue, O extends PlainData>(
 	const ignored: TagOfElement<T, O>[] = [];
 	let rest = openElements;
 	for (const tag of tags) {
-		const closed = closeByEndTag(rest, tag.el.localName);
+		const closed = closeByEndTag(rest, tag.el.writtenTag.localName);
 		if (closed) {
 			rest = closed;
 		} else {
@@ -309,12 +315,13 @@ function isOpenAtEndWithoutEndTag<T extends RuleConfigValue, O extends PlainData
 	}
 	const around = new Set<object | null>([document, ...elementsAround]);
 	// What leaves SVG or MathML is not told
-	const closing = el.namespaceURI === HTML_NAMESPACE ? (START_TAGS_THAT_CLOSE.get(el.localName) ?? []) : 'any';
+	const { localName, namespaceURI } = el.writtenTag;
+	const closing = namespaceURI === HTML_NAMESPACE ? (START_TAGS_THAT_CLOSE.get(localName) ?? []) : 'any';
 	return document.nodeList.every(
 		node =>
 			node.startOffset < endTag.endOffset ||
 			(node.is(node.ELEMENT_NODE)
-				? closing !== 'any' && !closing.includes(node.localName)
+				? closing !== 'any' && !closing.includes(node.writtenTag.localName)
 				: !node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) ||
 					node.rendersNothing ||
 					!around.has(node.syntacticalParentNode)),

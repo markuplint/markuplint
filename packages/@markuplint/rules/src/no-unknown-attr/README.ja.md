@@ -37,7 +37,7 @@ description: 属性がその要素の仕様（あるいはカスタムルール�
 - コードがDOM APIを通して名前を設定する場合（JSX、MDX、Vue、Svelteの動的な属性）、HTML要素では名前が小文字に変換されるため、`<div DATA-VALUE>`は`data-value`です。SVG要素とMathML要素では書かれたままの名前になるため、`<svg ROLE>`は`role`ではなく、未知の属性として報告します。
 - コンポーネントのpropsは小文字に変換されません。Vueでは`my-label`と`myLabel`は同じpropです。
 
-オプション（`allowAttrs`、`ignoreAttrNamePrefix`）の名前と接頭辞も、同じ方法で比較します。DOMで同じ属性として扱われる名前どうしが一致します。
+オプション（`allowAttrs`、`ignoreAttrNamePrefix`）の名前と接頭辞も、同じ方法で比較します。DOMで同じ属性として扱われる名前どうしが一致します。フレームワークのディレクティブには、書かれたとおりの名前も一致します。たとえばVueの`:title`には、`title`も`:title`も一致します。
 
 ### `allowAttrs`オプションの設定 {#setting-allow-attrs-option}
 

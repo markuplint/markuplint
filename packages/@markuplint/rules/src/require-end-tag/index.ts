@@ -16,7 +16,7 @@ export default createRule<boolean>({
 			if (el.isOmitted) {
 				return;
 			}
-			if (isVoidElement(el)) {
+			if (isVoidElement(el.writtenTag)) {
 				return;
 			}
 			if (el.closeTag != null || el.sharesEndTag) {

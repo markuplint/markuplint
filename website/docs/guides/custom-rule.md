@@ -144,6 +144,8 @@ A component with a matching [pretender](/docs/guides/beyond-html#pretenders) has
 
 `rawName` is the name in the source code. The attributes written on the component are in `attributes` only if the pretender has [`inheritAttrs`](/docs/configuration/properties#asinheritattrs). Without it, `matches('[class]')` returns `true` for `<MyButton class="a">`, but `getAttribute('class')` returns `null`.
 
+A pretender doesn't change how the source is read. A rule about the source, such as whether a tag needs an end tag or a character needs to be escaped, uses `writtenTag`. Its `localName` and `namespaceURI` are those of the tag: `x-field` for an `<x-field>` whose pretender is a `textarea`.
+
 ### Trees
 
 As in the DOM, the content of a `<template>` element and a declarative shadow root are separate trees.

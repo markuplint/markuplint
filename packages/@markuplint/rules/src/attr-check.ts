@@ -45,8 +45,8 @@ export function attrCheck(
 	allAttrNames?: readonly string[],
 ): Invalid | Invalid<'invalid-value'>[] | false {
 	if (!isCustomRule) {
-		if (/^data-.+$/.test(name)) {
-			// Ignore checking because "data-*" attribute is any type
+		if (!spec && /^data-.+$/.test(name)) {
+			// Ignore checking because "data-*" attribute is any type, unless a spec has one (`data-hx-boost` of htmx)
 			return false;
 		}
 

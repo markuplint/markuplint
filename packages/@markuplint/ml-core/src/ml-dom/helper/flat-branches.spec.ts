@@ -196,10 +196,10 @@ describe('whether two elements may be rendered together', () => {
 		expect(mayBeRenderedTogether(get(doc, '#a'), get(doc, '#b'))).toBe(false);
 	});
 
-	test('an element that a pretender declares is where the component is written', () => {
+	test.each(['h1', 'html', 'head', 'body'])('a component is where it is written, though it stands for a `%s`', as => {
 		const doc = createTestDocument(ejs('{if x}<x-a></x-a>{else}<x-b></x-b>{/}'), {
 			parser: ejsParser,
-			config: { pretenders: { data: [{ selector: 'x-a, x-b', as: 'h1' }] } },
+			config: { pretenders: { data: [{ selector: 'x-a, x-b', as }] } },
 		});
 		expect(mayBeRenderedTogether(get(doc, 'x-a'), get(doc, 'x-b'))).toBe(false);
 	});

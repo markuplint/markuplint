@@ -4,7 +4,7 @@ import type { ReadonlyDeep } from 'type-fest';
 
 import { isFatalError } from '@markuplint/shared';
 
-import { getAnswers, memoizeAnswer } from '../../utils/answer-memo.js';
+import { answerForAnyName, getAnswers, memoizeAnswer } from '../../utils/answer-memo.js';
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
 import { getTreeParentElement, rendersUnknownElement } from '../dom/tree-boundary.js';
 import { getMatchState } from '../../utils/match-state.js';
@@ -185,7 +185,11 @@ function findUnknownARIAConditions(
 				continue;
 			}
 			try {
-				if (getMatchState(el, selector) === 'unknown' || namesConsumedAttr(el, selector)) {
+				// Whether a condition is undecided seldom depends on a name, and a name may be what asks
+				if (
+					answerForAnyName(() => getMatchState(el, selector) === 'unknown') ||
+					namesConsumedAttr(el, selector)
+				) {
 					unknown.push(selector);
 				}
 			} catch (error: unknown) {

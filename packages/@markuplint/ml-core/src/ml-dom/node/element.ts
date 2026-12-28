@@ -7,7 +7,7 @@ import type { MLChildNode } from './child-node.js';
 import type { MLDocument } from './document.js';
 import type { MLNamedNodeMap } from './named-node-map.js';
 import type { MLNode } from './node.js';
-import type { ElementNodeType, KnownChildren, PretenderContext, PretenderSlotContent } from './types.js';
+import type { ElementNodeType, KnownChildren, PretenderContext, PretenderSlotContent, WrittenTag } from './types.js';
 import type {
 	ElementType,
 	MLASTAttr,
@@ -185,10 +185,12 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	/**
 	 * Whether this element belongs to a non-HTML namespace (e.g., SVG or MathML).
 	 *
-	 * Unlike {@link namespaceURI}, it does not follow the pretender: it says how the tag
-	 * written here is parsed (whether the case of its name is kept, whether `/>` closes
-	 * it), and the tag of a component is not parsed as the element it renders. An element
-	 * given to a component as a child is, as it ends up inside what the component renders.
+	 * Unlike {@link namespaceURI}, it does not follow the pretender of the element: the tag of
+	 * a component is not that of the element it renders. It does follow the pretender of what
+	 * the element is in, as an element given to a component as a child ends up inside what the
+	 * component renders: whether the case of the name is kept there, and whether `/>` closes the
+	 * element, as in `<my:icon><path /></my:icon>` of a template language, whose page has the
+	 * `path` in an `svg`. How the tag is read in the source alone is told by {@link writtenTag}.
 	 */
 	get isForeignElement(): boolean {
 		return this.#namespaceURI !== HTML_NAMESPACE;
@@ -215,8 +217,12 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see https://html.spec.whatwg.org/multipage/parsing.html#create-an-element-for-the-token
 	 */
 	get #localName(): string {
+		return this.#getLocalNameIn(this.#namespaceURI);
+	}
+
+	#getLocalNameIn(namespace: NamespaceURI): string {
 		const name = this._astToken.nodeName;
-		return this.isForeignElement && this.ownerMLDocument.attrNameRoute === 'dom-api'
+		return namespace !== HTML_NAMESPACE && this.ownerMLDocument.attrNameRoute === 'dom-api'
 			? name.split(':')[1] || name
 			: name;
 	}
@@ -224,7 +230,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	/**
 	 * Whether two names would be one attribute on this element, for names that no attribute of the
 	 * element stands behind (the names of a spec, of an option or of a rule value, where the
-	 * attribute may be missing). It is {@link MLAttr.isNamedBy} without an attribute.
+	 * attribute may be missing). It is {@link MLAttr.isNamedBy} without an attribute, so it does not know the
+	 * name that a directive is written with.
 	 *
 	 * The HTML syntax folds the ASCII case. A name that code sets through the DOM API is folded
 	 * only on an element of the HTML namespace: on an SVG or MathML element it keeps its spelling,
@@ -571,6 +578,37 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * The tag close character string (e.g., `>` or `/>` or `%>`).
 	 */
 	readonly tagCloseChar: string;
+
+	/**
+	 * The tag as what reads the source takes it, which is not always the element that {@link localName} and
+	 * {@link namespaceURI} tell: a pretender changes nothing of how its tag, its end tag and the characters in it are read, nor
+	 * does the namespace of where a component renders the element. To a compiler (`TextReading`),
+	 * `<component is="textarea">` is a `component`. The HTML parser reads what `#{"textarea"}` of Pug renders, so that is a
+	 * `textarea`.
+	 *
+	 * A rule about the source asks it: whether a tag needs an end tag, or a character has to be escaped. {@link rawName} is the
+	 * name without its case folded. {@link readAsWritten} reads the element that is written without its pretender, which is a
+	 * `textarea` for that `<component>`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 */
+	get writtenTag(): WrittenTag {
+		// Nothing of it changes after the document is parsed
+		this.#writtenTag ??= this.#readWrittenTag();
+		return this.#writtenTag;
+	}
+	#writtenTag: WrittenTag | undefined;
+
+	#readWrittenTag(): WrittenTag {
+		const { namespace, contentNamespace } = this._astToken;
+		const document = this.ownerMLDocument;
+		const isReadByCompiler = this.isNamedByValue && document.textReading !== 'html';
+		return {
+			localName: isReadByCompiler ? this.rawName : this.#foldName(this.#getLocalNameIn(namespace), namespace),
+			namespaceURI: namespace,
+			contentNamespaceURI: contentNamespace ?? namespace,
+		};
+	}
 
 	/**
 	 * The tag open character string (e.g., `<` or `<%`).
@@ -1577,18 +1615,20 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		}
 		if (this.isForeignElement) {
 			// The name, the namespace and the language do not change, so the name is worked out once.
-			this.#foreignLocalName ??= this.#isNamedByHTMLParser
-				? adjustForeignTagName(asciiLowerCase(this.#localName), this.#namespaceURI)
-				: this.#localName;
+			this.#foreignLocalName ??= this.#foldName(this.#localName, this.#namespaceURI);
 			return this.#foreignLocalName;
 		}
-		if (this.elementType !== 'html') {
-			return this.#localName;
+		return this.#foldName(this.#localName, this.#namespaceURI);
+	}
+
+	/**
+	 * Folds the case of the name of this element as the language does in a namespace.
+	 */
+	#foldName(name: string, namespace: NamespaceURI): string {
+		if (namespace !== HTML_NAMESPACE) {
+			return this.#isNamedByHTMLParser ? adjustForeignTagName(asciiLowerCase(name), namespace) : name;
 		}
-		if (this.ownerMLDocument.tagNameCaseSensitive) {
-			return this.#localName;
-		}
-		return this.#localName.toLowerCase();
+		return this.elementType !== 'html' || this.ownerMLDocument.tagNameCaseSensitive ? name : name.toLowerCase();
 	}
 
 	/**
@@ -4167,8 +4207,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	#accessibleNameResult(version: ARIAVersion): AccnameResult {
-		// A role that depends on whether the element has a name (`:aria(has name)` of the spec) is asked by the
-		// computation of the name itself: no name is known then
+		// A role that depends on whether the element has a name (`:aria(has name)` of the spec) may be asked by the
+		// computation of the name itself, when the answer is not the same with and without one (`answerForAnyName`): no
+		// name is known then
 		return this.#answerOfName<AccnameResult>(
 			`name:${version}`,
 			() => getAccnameResult(this, version),
@@ -4338,7 +4379,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 
 	/**
 	 * Whether `attrName` is the name of an attribute of this element is what {@link MLAttr.isNamedBy}
-	 * says: `ROLE` is `role` on a `<div>` and, in JSX, is not on an `<svg>`. `hasAttribute`,
+	 * says: `ROLE` is `role` on a `<div>` and, in JSX, is not on an `<svg>`, and `:title` of Vue is found by
+	 * `title` and by `:title`. `hasAttribute`,
 	 * `getAttributeToken`, `getAttributePretended`, a pretender's `fromAttr` and `getNamedItem` ask the same.
 	 *
 	 * @implements DOM API: `Element`
@@ -4400,7 +4442,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * the original component element, not on the virtual pretender element.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
-	 * @param attrName - The attribute name to look up (see {@link MLAttr.isNamedBy} for how its case is compared)
+	 * @param attrName - The attribute name to look up (see {@link MLAttr.isNamedBy} for which names an attribute has)
 	 * @returns The attribute value, or null if the attribute is not found
 	 */
 	getAttributePretended(attrName: string) {
@@ -4415,7 +4457,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * framework does not output (`MLAttr#isAbsent`) is not one of them, as it is not for `getAttribute`.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
-	 * @param attrName - The attribute name to look up (see {@link MLAttr.isNamedBy} for how its case is compared)
+	 * @param attrName - The attribute name to look up (see {@link MLAttr.isNamedBy} for which names an attribute has)
 	 * @returns An array of matching attribute tokens
 	 */
 	getAttributeToken(attrName: string) {
@@ -5424,6 +5466,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				nodeName,
 				writtenName: undefined,
 				fragmentNamespace: undefined,
+				contentNamespace: undefined,
 				namespace,
 				elementType: isComponent ? 'authored' : 'html',
 				attributes,
@@ -5706,6 +5749,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				...this._astToken,
 				writtenName: undefined,
 				fragmentNamespace: undefined,
+				contentNamespace: undefined,
 				childNodes: [],
 				pairNodeUuid: null,
 				renderedAway: undefined,
@@ -6091,12 +6135,12 @@ function toMatchState(result: SelectorMatches): MatchState {
  * The attributes that say nothing of what the element is or has, by the name that is written:
  *
  * - The conditions and the loops of Vue, and `v-show`, which shows the element or not
- * - The events (`onClick` of React, `@click` and `v-on` of Vue and Alpine, `on:click` of Svelte)
+ * - The events (`onClick` of React, `@click` and `v-on` of Vue and Alpine, `on:click` of Svelte, `hx-on::load` of htmx)
  * - What tells the framework which element it is (`key`, `ref`, `bind:this`)
  * - What styles it (`class`, `className`, `class:a`, `style:color`)
  */
 const TELLS_NO_PROPERTY =
-	/^(?:v-(?:if|else-if|else|for|show)$|[Oo][Nn][:A-Z]|@|v-on(?:[.:]|$)|x-(?:on:|show$)|bind:this$|(?:class|style):)/;
+	/^(?:v-(?:if|else-if|else|for|show)$|[Oo][Nn][:A-Z]|@|v-on(?:[.:]|$)|(?:data-)?hx-on[:-]|x-(?:on:|show$)|bind:this$|(?:class|style):)/;
 
 /** The same, by the name of the attribute that is meant: `class` of `:class`, `onclick` of `{onclick}` */
 const NAMES_OF_NO_PROPERTY: ReadonlySet<string> = new Set(['key', 'ref', 'class', 'classname', 'style']);

@@ -3,7 +3,7 @@ import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
 import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
-import { getAnswers, keepIfSettled, memoizeAnswer } from '../../utils/answer-memo.js';
+import { answerForAnyName, getAnswers, keepIfSettled, memoizeAnswer } from '../../utils/answer-memo.js';
 import { isWrittenAttrUnknown, mayAttrBeSetByCode } from '../dom/has-unknown-id.js';
 import { isInvisibleByStyle } from '../dom/inline-style.js';
 import { hidesSubtreeByMarkup } from '../dom/is-hidden-by-markup.js';
@@ -63,7 +63,9 @@ import { isAriaTrue } from './is-aria-true.js';
  * owner; `aria-hidden` does not hide the element an `aria-owns` refers to, as it does not hide an
  * element from all users. A style sheet is not read. The role of an ancestor is its explicit role, or
  * its implicit role when it has none or has `none` / `presentation`: the presentational children of a
- * role come from the role alone, and reading the computed role would ask for this ownership again.
+ * role come from the role alone, and reading the computed role would ask for this ownership again. An implicit role asks for
+ * it all the same when a condition of the ARIA spec reads the role of an ancestor (`:role(table) td`): that role is computed
+ * as if there were no `aria-owns`, whose ownership is what is being told.
  *
  * The ownership of a tree is computed once and kept for its root as soon as the elements of the tree
  * are settled (`answer-memo.ts`): the tree that `@markuplint/ml-core` builds does not change while it
@@ -120,6 +122,11 @@ type Ownership = {
 	/** The elements each owner owns, in the order its `aria-owns` lists them */
 	readonly ownedBy: ReadonlyMap<Element, readonly Element[]>;
 };
+
+/**
+ * The ownership while it is being computed: the tree as the DOM gives it.
+ */
+const NO_OWNERSHIP: Ownership = { ownersOf: new Map(), ownedBy: new Map() };
 
 /**
  * The owners of each owned element, in tree order: more than one only when no render has to have them all
@@ -424,8 +431,12 @@ function getOwnership(
 	}
 	const ofSpecs = keepIfSettled(ownershipOfRoot, root, el, () => new WeakMap());
 	// The computation of a name may be what asks first: the role of an owner may depend on that name
-	return memoizeAnswer(getAnswers(ofSpecs, specs, el), root, `ownership:${version}`, () =>
-		computeOwnership(getReferrers(el)?.elements ?? [], specs, version),
+	return memoizeAnswer(
+		getAnswers(ofSpecs, specs, el),
+		root,
+		`ownership:${version}`,
+		() => computeOwnership(getReferrers(el)?.elements ?? [], specs, version),
+		() => NO_OWNERSHIP,
 	);
 }
 
@@ -648,7 +659,9 @@ function hasPresentationalChildren(
 	specs: MLMLSpec,
 	version: ARIAVersion,
 ): boolean {
-	const explicit = getExplicitRole(specs, el, version).role;
-	const role = explicit && !isPresentational(explicit.name) ? explicit : getImplicitRole(specs, el, version).role;
-	return role?.childrenPresentational ?? false;
+	return answerForAnyName(() => {
+		const explicit = getExplicitRole(specs, el, version).role;
+		const role = explicit && !isPresentational(explicit.name) ? explicit : getImplicitRole(specs, el, version).role;
+		return role?.childrenPresentational ?? false;
+	});
 }

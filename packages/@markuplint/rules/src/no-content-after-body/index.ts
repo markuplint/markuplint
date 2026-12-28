@@ -61,7 +61,10 @@ export default createRule<boolean>({
 
 		// Each branch may have one
 		const closeTags = [...closedBy.otherCloseTags, closedBy.closeTag];
-		const message = t('Content after the end tag of the "{0*}" element is not allowed', closedBy.localName);
+		const message = t(
+			'Content after the end tag of the "{0*}" element is not allowed',
+			closedBy.writtenTag.localName,
+		);
 
 		// The outermost nodes that start after the boundary: a child of `body`, or of an element that was still open at
 		// the end tag (the reprocessed content is inserted into the current node, which that element is)
@@ -97,8 +100,9 @@ function closingElement(body: Element<boolean, undefined>): Element<boolean, und
 		return body;
 	}
 	const parent = body.parentElement;
-	if (parent?.localName === 'html' && parent.namespaceURI === 'http://www.w3.org/1999/xhtml' && parent.closeTag) {
-		return parent;
-	}
-	return null;
+	return parent?.closeTag &&
+		parent.writtenTag.localName === 'html' &&
+		parent.writtenTag.namespaceURI === 'http://www.w3.org/1999/xhtml'
+		? parent
+		: null;
 }
