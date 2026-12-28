@@ -2,6 +2,7 @@ import type { MLDocument } from '../node/document.js';
 import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { keepAsRead } from './as-written.js';
 import { getPretenderDeclaredElements } from './declared-elements.js';
 import { rendersUnknownNode } from './unknown-content.js';
 
@@ -56,7 +57,7 @@ import { rendersUnknownNode } from './unknown-content.js';
 
 /**
  * The trees of each document that may hold such an element. The nodes of a document do not change after it
- * is parsed, so the answer is computed once.
+ * is parsed, so the answer is kept.
  */
 const cache = new WeakMap<object, ReadonlySet<object>>();
 
@@ -73,12 +74,7 @@ export function treeMayHoldUnknownId<T extends RuleConfigValue, O extends PlainD
 	node: MLNode<T, O>,
 ): boolean {
 	const document = node.ownerMLDocument;
-	let trees = cache.get(document);
-	if (!trees) {
-		trees = collectTrees(document);
-		cache.set(document, trees);
-	}
-	return trees.has(node.getRootNode());
+	return keepAsRead(cache, document, document, () => collectTrees(document)).has(node.getRootNode());
 }
 
 function collectTrees<T extends RuleConfigValue, O extends PlainData>(

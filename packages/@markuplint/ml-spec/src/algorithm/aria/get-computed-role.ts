@@ -5,7 +5,7 @@ import { isPresentational } from './is-presentational.js';
 
 import { SVG_NAMESPACE } from '../../const/index.js';
 import { hasSvgAccessibleNameSource } from './accname/svg-helpers.js';
-import { memoizeAnswer } from '../../utils/answer-memo.js';
+import { getAnswers, memoizeAnswer } from '../../utils/answer-memo.js';
 import { getAttrSpecs } from '../../utils/get-attr-specs.js';
 import { getComposedParentElement } from '../dom/tree-boundary.js';
 import { getOwningParentElement } from './aria-owns.js';
@@ -37,7 +37,8 @@ import { mayBeFocusable } from '../html/may-be-focusable.js';
  *   role computed within it is not kept here.
  * - Cache entries become stale if an element's attributes are mutated after
  *   computation. This is acceptable because markuplint operates on a static
- *   document snapshot. External consumers that use the algorithm on a live
+ *   document snapshot, whose elements say when they are settled (`getAnswers`):
+ *   nothing is kept before. External consumers that use the algorithm on a live
  *   DOM with dynamic attribute mutations should be aware of this limitation.
  */
 const computedRoleCache = new WeakMap<Element, Map<string, ComputedRole>>();
@@ -61,12 +62,7 @@ export function getComputedRole(
 	version: ARIAVersion,
 	assumeSingleNode = false,
 ): ComputedRole {
-	let cache = computedRoleCache.get(el);
-	if (!cache) {
-		cache = new Map();
-		computedRoleCache.set(el, cache);
-	}
-	return memoizeAnswer(cache, el, `role:${version}:${assumeSingleNode}`, () =>
+	return memoizeAnswer(getAnswers(computedRoleCache, el, el), el, `role:${version}:${assumeSingleNode}`, () =>
 		computeRole(specs, el, version, assumeSingleNode),
 	);
 }

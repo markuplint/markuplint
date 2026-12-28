@@ -1,6 +1,7 @@
 import type { MLElement } from '../node/element.js';
 import type { MLNode } from '../node/node.js';
 import type { MLParser } from '@markuplint/ml-ast';
+import type { Pretender } from '@markuplint/ml-config';
 
 import { describe, expect, test } from 'vitest';
 
@@ -18,9 +19,10 @@ const parsers = {
 
 type Language = keyof typeof parsers;
 
-async function load(language: Language, code: string) {
+async function load(language: Language, code: string, pretenders: readonly Pretender[] = []) {
 	const document = createTestDocument(language === 'vue' ? `<template>${code}</template>` : code, {
 		parser: await parsers[language](),
+		pretenders,
 	});
 	const host = document.nodeList.find(
 		(node): node is MLElement<any, any> => node.is(node.ELEMENT_NODE) && node.elementType !== 'html',
@@ -98,6 +100,37 @@ describe('what is given to each slot', () => {
 		expect(namesOf(given.toDefaultSlot)).toStrictEqual(toDefaultSlot);
 		expect(given.toOtherSlots.map(nodes => namesOf(nodes))).toStrictEqual(toOtherSlots);
 	});
+
+	test.each<readonly [Language, string, readonly string[], readonly (readonly string[])[]]>([
+		['html', '<x-card><x-item slot="x"></x-item><p></p></x-card>', ['p'], [['x-item']]],
+		['html', '<x-card><x-pass slot="x"><b></b></x-pass><p></p></x-card>', ['p'], [['x-pass']]],
+		['html', '<x-card><x-named></x-named><p slot="x"></p></x-card>', ['x-named'], [['p']]],
+		// The `{/if}` is a block as well
+		[
+			'svelte',
+			'<x-card>{#if a}<x-item slot="x"></x-item>{/if}<p></p></x-card>',
+			['#ml-block', 'p'],
+			[['#ml-block']],
+		],
+	])(
+		'of a custom element goes by what is written on another one in it, which a pretender is for, %s: %s',
+		async (language, code, toDefaultSlot, toOtherSlots) => {
+			const { document, host } = await load(language, code, [
+				{ selector: 'x-item', as: 'li' },
+				{ selector: 'x-pass', as: '#fragment' },
+				{ selector: 'x-named', as: { element: 'li', attrs: [{ name: 'slot', value: 'x' }] } },
+			]);
+			const component = document.nodeList.find(
+				node => node.is(node.ELEMENT_NODE) && node.pretenderContext?.type === 'pretender',
+			) as MLElement<any, any>;
+			const given = getGivenNodes(host);
+			const rawNamesOf = (nodes: readonly MLNode<any, any>[]) =>
+				nodes.map(node => (node.is(node.ELEMENT_NODE) ? node.rawName : node.nodeName));
+			expect(component.localName).not.toBe(component.rawName);
+			expect(rawNamesOf(given.toDefaultSlot)).toStrictEqual(toDefaultSlot);
+			expect(given.toOtherSlots.map(nodes => rawNamesOf(nodes))).toStrictEqual(toOtherSlots);
+		},
+	);
 
 	test('is found from a node at any depth', async () => {
 		const { document, host } = await load(

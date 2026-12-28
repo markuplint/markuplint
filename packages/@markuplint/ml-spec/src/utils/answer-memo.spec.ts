@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { memoizeAnswer } from './answer-memo.js';
+import { getAnswers, keepIfSettled, memoizeAnswer } from './answer-memo.js';
 
 /**
  * An element of a graph whose answers are computed from those of other elements.
@@ -57,6 +57,40 @@ describe('memoizeAnswer', () => {
 		expect(compute).toHaveBeenCalledTimes(2);
 	});
 
+	test('keeps an answer without a cache until the outermost question is answered', () => {
+		// n1 ⇒ n2 ⇒ … ⇒ n20, each asking for the next one twice: 2^20 computations if none is kept
+		const computed = vi.fn();
+		const ask = (i: number): string =>
+			memoizeAnswer(null, chain[i]!, 'q', () => {
+				computed();
+				return i + 1 < chain.length ? `${ask(i + 1)}${ask(i + 1)}`.slice(0, 2) : 'x';
+			});
+		const chain = Array.from({ length: 20 }, () => ({}));
+		expect(ask(0)).toBe('xx');
+		expect(computed).toHaveBeenCalledTimes(20);
+		expect(ask(0)).toBe('xx');
+		expect(computed).toHaveBeenCalledTimes(40);
+	});
+
+	test('takes the question that has a cache for another one than that without it', () => {
+		const a = createNode('a');
+		const b = createNode('b');
+		const { ask } = createAsk({ a: [b], b: [a] });
+		const askNow = (node: Node, read: () => string): string =>
+			memoizeAnswer(
+				null,
+				node,
+				'q',
+				() => `now ${node.name}(${read()})`,
+				() => '? now',
+			);
+		expect(askNow(a, () => ask(a))).toBe('now a(a(b(?)))');
+		// What was computed for `b` from the provisional answer of `a` is not the answer that is kept
+		expect(askNow(a, () => `${askNow(b, () => askNow(a, () => ''))},${ask(b)}`)).toBe(
+			'now a(now b(? now),b(a(b(?))))',
+		);
+	});
+
 	test('ends for an answer that asks for itself, and keeps it', () => {
 		const a = createNode('a');
 		const { ask, computed } = createAsk({ a: [a] });
@@ -75,6 +109,14 @@ describe('memoizeAnswer', () => {
 		expect(b.cache.size).toBe(0);
 		expect(ask(b)).toBe('b(a(b(?)))');
 		expect(b.cache.get('q')).toBe('b(a(b(?)))');
+	});
+
+	test('does not keep what was computed from such an answer either', () => {
+		const [a, b, c] = [createNode('a'), createNode('b'), createNode('c')];
+		const { ask } = createAsk({ a: [b], b: [c], c: [a] });
+		expect(ask(a)).toBe('a(b(c(?)))');
+		expect([b, c].map(node => node.cache.size)).toStrictEqual([0, 0]);
+		expect(ask(b)).toBe('b(c(a(b(c(?)))))');
 	});
 
 	test('does not keep it either when it passes through an answer that has no provisional one', () => {
@@ -131,6 +173,13 @@ describe('memoizeAnswer', () => {
 		expect(computed.mock.calls.flat()).toStrictEqual(['outer', 'inner', 'b', 'b']);
 	});
 
+	test('drops a provisional answer that depends on two computations with the inner one', () => {
+		const [outer, inner, b] = [createNode('outer'), createNode('inner'), createNode('b')];
+		const { ask } = createAsk({ outer: [inner, b], inner: [b], b: [inner, outer] });
+		expect(ask(outer)).toBe('outer(inner(b(?,?)),b(inner(b(?,?)),?))');
+		expect([inner, b].map(node => node.cache.size)).toStrictEqual([0, 0]);
+	});
+
 	test('is not left in progress by an error', () => {
 		const a = createNode('a');
 		let fails = true;
@@ -167,5 +216,43 @@ describe('memoizeAnswer', () => {
 		const { ask } = createAsk({ a: [a] });
 		expect(ask(a)).toBe('a(?)');
 		expect(a.cache.get('q')).toBe('a(?)');
+	});
+});
+
+describe('an element that is not settled', () => {
+	const settled = { isSettled: true } as unknown as Element;
+	const unsettled = { isSettled: false } as unknown as Element;
+	const ofDOM = {} as unknown as Element;
+
+	test.each([
+		['is settled', settled, ['1', '1']],
+		['is of a DOM', ofDOM, ['1', '1']],
+		['is not settled', unsettled, ['1', '2']],
+	])('what is read of an element that %s', (_, el, expected) => {
+		const kept = new WeakMap<object, string>();
+		let count = 0;
+		const read = () => keepIfSettled(kept, {}, el, () => `${++count}`);
+		const key = {};
+		const readTwice = () => [1, 2].map(() => keepIfSettled(kept, key, el, () => `${++count}`));
+		expect(readTwice()).toStrictEqual(expected);
+		expect(read()).toBe(`${Number(expected[1]) + 1}`);
+	});
+
+	test('what was kept is not given while it is not settled', () => {
+		const kept = new WeakMap<object, string>();
+		const key = {};
+		expect(keepIfSettled(kept, key, settled, () => 'settled')).toBe('settled');
+		expect(keepIfSettled(kept, key, unsettled, () => 'now')).toBe('now');
+		expect(keepIfSettled(kept, key, settled, () => 'again')).toBe('settled');
+	});
+
+	test('its answers have no cache', () => {
+		const kept = new WeakMap<object, Map<string, string>>();
+		const key = {};
+		const answers = getAnswers(kept, key, settled);
+		expect(answers).toBeInstanceOf(Map);
+		expect(getAnswers(kept, key, settled)).toBe(answers);
+		expect(getAnswers(kept, {}, settled)).not.toBe(answers);
+		expect(getAnswers(kept, key, unsettled)).toBeNull();
 	});
 });

@@ -5,6 +5,7 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { isShadowRoot } from '@markuplint/ml-spec';
 
+import { keepAsRead } from './as-written.js';
 import { getChildNodesWithText } from './child-nodes.js';
 import { getFlatBranchesIn } from './flat-branches.js';
 import { getSlotName } from './given-slot.js';
@@ -298,13 +299,8 @@ function getSlotAssignment<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	host: MLElement<T, O>,
 ): SlotAssignment<T, O> | null {
-	if (cache.has(host)) {
-		return cache.get(host) ?? null;
-	}
 	// The document does not change once it is built, as the other getters about trees assume
-	const assignment = compute(host);
-	cache.set(host, assignment);
-	return assignment;
+	return keepAsRead(cache, host, host.ownerMLDocument, () => compute(host));
 }
 
 /**

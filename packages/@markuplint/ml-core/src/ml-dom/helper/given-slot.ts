@@ -11,7 +11,7 @@ import { getDOMValue, keepsLightChildren } from './tree-scope.js';
  *
  * Which slot the nodes written in a component are passed to. The parser of a language tells it for a component
  * (`MLASTElement#slotTarget`, `MLASTElement#childrenSlotTarget`, `MLASTPreprocessorSpecificBlock#slotTarget`), and a
- * child of a custom element has the `slot` attribute of HTML.
+ * child of a custom element has the `slot` attribute of HTML. Neither depends on what a pretender says of the child.
  *
  * A pretender tells the place of the default slot alone (`{ slot: true }`), so what is passed to another one is kept
  * apart from it.
@@ -40,6 +40,10 @@ type SlotKey = string | symbol;
 
 const DEFAULT_SLOT = Symbol('default');
 
+/**
+ * It is what is written, so it is the same however the elements are read at the moment (`as-written.ts`). Each list has to be
+ * the same object every time: `PretenderSlotContent#unknownWrappers` finds the element of a slot by it.
+ */
 const givenNodesOf = new WeakMap<MLElement<any, any>, GivenNodes<any, any>>();
 
 /**
@@ -169,22 +173,32 @@ export function passesItsContent<T extends RuleConfigValue, O extends PlainData>
  * The name of the slot that the nodes of a custom element are assigned to by the `slot` attribute: that of an element, and
  * that of all the elements in what the language renders away.
  *
+ * An element is read as it is written. One that a pretender is for is a custom element, which the browser has with its
+ * attributes, or a component, of which it is not told what it does with a `slot`.
+ *
  * @returns `''` for the default slot, and `null` when it is written as code, or the elements do not have the same one
  */
 function getSlotAttributeOf<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLChildNode<T, O>,
 ): string | null {
-	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) || (node.is(node.ELEMENT_NODE) && node.isRenderedAway)) {
-		const names = new Set(
-			[...node.getPureChildNodes()]
-				.filter(child => rendersSomething(child))
-				.map(child => getSlotAttributeOf(child)),
+	if (node.is(node.ELEMENT_NODE)) {
+		return node.readAsWritten(() =>
+			node.isRenderedAway ? getSlotAttributeOfChildren(node) : getSlotName(node, 'slot'),
 		);
-		const [name = ''] = names;
-		return names.size > 1 ? null : name;
 	}
-	return node.is(node.ELEMENT_NODE) ? getSlotName(node, 'slot') : '';
+	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) ? getSlotAttributeOfChildren(node) : '';
+}
+
+function getSlotAttributeOfChildren<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLChildNode<T, O>,
+): string | null {
+	const names = new Set(
+		[...node.getPureChildNodes()].filter(child => rendersSomething(child)).map(child => getSlotAttributeOf(child)),
+	);
+	const [name = ''] = names;
+	return names.size > 1 ? null : name;
 }
 
 function toKeyOfAttribute(name: string | null): SlotKey {

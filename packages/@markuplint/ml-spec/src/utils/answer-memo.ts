@@ -12,6 +12,13 @@
  *    elements are asked. It is kept until that computation ends, as the same question comes many times within
  *    it: without that, the time would grow exponentially with the depth of the elements.
  *
+ * An answer is not kept either when what it is about may change: an element of a live DOM, and one of
+ * `@markuplint/ml-core` while a component is read as it is written (`MLElement#readAsWritten`) and not as the element that
+ * it stands for, or while the pretenders are applied to one element after another. Such an element says so
+ * (`MLNode#isSettled`), and {@link getAnswers} and {@link keepIfSettled} neither keep what is read of it nor give what was
+ * kept. Nothing changes while a question is answered, so what was computed for it is kept until then: the time would grow
+ * exponentially otherwise, as above.
+ *
  * The state is module-level on purpose: a computation is synchronous and runs on one thread, so what is in progress
  * is a property of the call stack, whichever document the elements belong to.
  *
@@ -22,7 +29,11 @@
  * A computation in progress whose answer another one may depend on.
  */
 type Computation = {
-	readonly subject: object;
+	/**
+	 * The cache of the answers about the element, or the element when there is none: an element that is asked about as it
+	 * is written, and as it is rendered in the course of it, is not asked the same question.
+	 */
+	readonly about: object;
 	readonly question: string;
 	/**
 	 * The answers that hold only until this computation ends.
@@ -46,6 +57,11 @@ const inProgress: Computation[] = [];
 let currentDependencies: Set<Computation> | null = null;
 
 /**
+ * The final answers that have no cache. They hold until the outermost question is answered.
+ */
+let passingAnswers: Map<object, Map<string, unknown>> | null = null;
+
+/**
  * Returns the answer to a question about an element, from the cache or computed. It is for `@markuplint/ml-core`, which
  * shares what is in progress with the algorithms of this package, and is not meant for the author of a rule.
  *
@@ -54,8 +70,8 @@ let currentDependencies: Set<Computation> | null = null;
  * is part of how the answer is defined.
  *
  * @template T - The type of the answer
- * @param cache - Where the final answers about the element are kept, or `null` to keep none (an element of a live
- * DOM, which may change)
+ * @param cache - Where the final answers about the element are kept, or `null` when it may change ({@link getAnswers}, an
+ * element of a live DOM), so that they are kept only until the outermost question is answered
  * @param subject - The element
  * @param question - The question, unique among all the questions about elements (`role:1.2`)
  * @param compute - Computes the answer
@@ -70,13 +86,15 @@ export function memoizeAnswer<T>(
 	compute: () => T,
 	whenInProgress?: () => T,
 ): T {
-	const cached = cache?.get(question);
-	if (cached !== undefined || cache?.has(question)) {
+	const kept = cache ?? passingAnswers?.get(subject);
+	const cached = kept?.get(question);
+	if (cached !== undefined || kept?.has(question)) {
 		return cached as T;
 	}
 
+	const about = cache ?? subject;
 	for (const computation of inProgress) {
-		const provisional = computation.provisionals?.get(subject)?.get(question);
+		const provisional = computation.provisionals?.get(about)?.get(question);
 		if (provisional) {
 			dependOn(provisional.dependencies);
 			return provisional.answer as T;
@@ -84,16 +102,14 @@ export function memoizeAnswer<T>(
 	}
 
 	if (whenInProgress) {
-		const same = inProgress.find(
-			computation => computation.subject === subject && computation.question === question,
-		);
+		const same = inProgress.find(computation => computation.about === about && computation.question === question);
 		if (same) {
 			currentDependencies?.add(same);
 			return whenInProgress();
 		}
 	}
 
-	const own: Computation | null = whenInProgress ? { subject, question } : null;
+	const own: Computation | null = whenInProgress ? { about, question } : null;
 	const dependencies = new Set<Computation>();
 	const depth = inProgress.length;
 	const outerDependencies = currentDependencies;
@@ -109,6 +125,9 @@ export function memoizeAnswer<T>(
 		// and what is left would be taken for in progress ever after
 		inProgress.length = depth;
 		currentDependencies = outerDependencies;
+		if (!outerDependencies) {
+			passingAnswers = null;
+		}
 	}
 
 	if (own) {
@@ -117,16 +136,25 @@ export function memoizeAnswer<T>(
 
 	const innermost = inProgress.findLast(computation => dependencies.has(computation));
 	if (!innermost) {
-		cache?.set(question, answer);
+		if (cache) {
+			cache.set(question, answer);
+		} else if (outerDependencies) {
+			passingAnswers ??= new Map();
+			keep(passingAnswers, subject, question, answer);
+		}
 		return answer;
 	}
 
 	dependOn(dependencies);
 	innermost.provisionals ??= new Map();
-	const answers = innermost.provisionals.get(subject) ?? new Map<string, Provisional>();
-	answers.set(question, { answer, dependencies });
-	innermost.provisionals.set(subject, answers);
+	keep(innermost.provisionals, about, question, { answer, dependencies });
 	return answer;
+}
+
+function keep<T>(answers: Map<object, Map<string, T>>, about: object, question: string, answer: T) {
+	const answersAbout = answers.get(about) ?? new Map<string, T>();
+	answersAbout.set(question, answer);
+	answers.set(about, answersAbout);
 }
 
 function dependOn(dependencies: ReadonlySet<Computation>) {
@@ -137,3 +165,54 @@ function dependOn(dependencies: ReadonlySet<Computation>) {
 		currentDependencies.add(computation);
 	}
 }
+
+/**
+ * Finds the cache for {@link memoizeAnswer}.
+ *
+ * @template K - What the answers are kept by
+ * @template T - The type of the answers
+ * @param kept - The caches
+ * @param key - What the answers are kept by: the element, or the root of its tree
+ * @param el - The element
+ * @returns The cache, or `null` while the element is not settled (see the module comment)
+ */
+export function getAnswers<K extends object, T>(
+	kept: Pick<WeakMap<K, Map<string, T>>, 'get' | 'set'>,
+	key: K,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: ElementOfMLCore,
+): Map<string, T> | null {
+	return el.isSettled === false ? null : keepIfSettled(kept, key, el, () => new Map());
+}
+
+/**
+ * Reads something of an element that no other answer depends on in turn, and keeps it.
+ *
+ * @template K - What it is kept by
+ * @template V - What is read
+ * @param kept - Where it is kept
+ * @param key - What it is kept by: the element, or the root of its tree
+ * @param el - The element
+ * @param read - Reads it
+ * @returns What `read` returns: at this moment while the element is not settled (see the module comment)
+ */
+export function keepIfSettled<K extends object, V extends {}>(
+	kept: Pick<WeakMap<K, V>, 'get' | 'set'>,
+	key: K,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: ElementOfMLCore,
+	read: () => V,
+): V {
+	if (el.isSettled === false) {
+		return read();
+	}
+	let value = kept.get(key);
+	if (value === undefined) {
+		value = read();
+		kept.set(key, value);
+	}
+	return value;
+}
+
+/** An element, which has the member when it is one of `@markuplint/ml-core` */
+type ElementOfMLCore = Element & { readonly isSettled?: boolean };

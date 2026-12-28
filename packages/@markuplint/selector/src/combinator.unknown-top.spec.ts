@@ -30,6 +30,10 @@ describe('what is above a piece of a page is not known', () => {
 		['<li id="a"></li>', 'ol > li', 'unknown'],
 		['<li id="a"></li>', ':not(ul, menu) > li', 'unknown'],
 		['<li id="a"></li>', '* > li', 'unknown'],
+		['<li id="a"></li>', '* > * > li', 'unknown'],
+		['<li id="a"></li>', ':not(*) > li', 'unmatched'],
+		['<li id="a"></li>', 'ol > :not(*) > li', 'unmatched'],
+		['<li id="a"></li>', 'ol:scope > li', 'unmatched'],
 		['<li id="a"></li>', ':not(ol > :scope)', 'unknown'],
 		['<ol><li id="a"></li></ol>', 'ol > li', 'matched'],
 		['<ul><li id="a"></li></ul>', 'ol > li', 'unmatched'],
@@ -97,5 +101,23 @@ describe('a selector is about the markup as it is unless it is asked for', () =>
 	test('the scoping root is an element of the markup, never what is above it', () => {
 		const el = select('<li id="a"></li>', 'a', PIECE);
 		expect(withUnknownTop(() => matchSelector(el, ':scope > li', el))).toStrictEqual({ matched: false });
+	});
+
+	test.each([
+		// What has the scoping root before it is in the markup as well
+		['<b id="a"><i></i></b>', ':has(u i)', 'unmatched'],
+		['<b id="a"><i></i></b>', ':has(u > i)', 'unmatched'],
+		['<b id="a"><p><i></i></p></b>', ':has(u p i)', 'unmatched'],
+		['<b id="a"><i></i></b>', ':has(:scope u i)', 'unmatched'],
+		['<b id="a"><i></i></b>', ':not(:has(u i))', 'matched'],
+		['<b id="a"></b><i></i>', ':has(+ u i)', 'unmatched'],
+		['<b id="a"></b><p><i></i></p>', ':has(~ u i)', 'unmatched'],
+		// An element in it may be in anything besides
+		['<b id="a"><i></i></b>', ':has(:is(u i))', 'unknown'],
+		['<b id="a"><i></i></b>', ':has(i:not(u i))', 'unknown'],
+		['<b id="a"><i></i></b>', 'u :has(i)', 'unknown'],
+	])('%s: %s is %s', (html, selector, expected) => {
+		const el = select(html, 'a', PIECE);
+		expect(withUnknownTop(() => state(el, selector))).toBe(expected);
 	});
 });

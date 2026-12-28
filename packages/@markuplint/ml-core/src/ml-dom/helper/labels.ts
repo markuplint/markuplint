@@ -195,8 +195,8 @@ function mayRenderControl(
 }
 
 /**
- * What the element holds as it is rendered, in tree order: of a component that a pretender stands for, what it renders
- * around the children given to it. The content of a `template` element is a tree of its own.
+ * What the element holds as it is rendered, in tree order: of a component that has a pretender, what it renders around the
+ * children given to it. The content of a `template` element is a tree of its own.
  */
 function* getRenderedDescendants(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

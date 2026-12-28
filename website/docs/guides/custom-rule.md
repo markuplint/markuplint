@@ -136,6 +136,12 @@ report({
 });
 ```
 
+### Components
+
+A component with a matching [pretender](/docs/guides/beyond-html#pretenders) has the `localName` and the attributes of the element in the pretender. `matches()`, `closest()` and `querySelector()` find it by its own name too: `MyButton` and `button` both match a `<MyButton>` whose pretender is a `button` (see [Components](/docs/guides/selectors#components) in the selector guide).
+
+`rawName` is the name in the source code. The attributes written on the component are in `attributes` only if the pretender has [`inheritAttrs`](/docs/configuration/properties#asinheritattrs). Without it, `matches('[class]')` returns `true` for `<MyButton class="a">`, but `getAttribute('class')` returns `null`.
+
 ### Trees
 
 As in the DOM, the content of a `<template>` element and a declarative shadow root are separate trees.

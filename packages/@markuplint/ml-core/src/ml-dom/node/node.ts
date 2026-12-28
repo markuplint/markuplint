@@ -11,7 +11,7 @@ import type { RenderedWith } from '@markuplint/selector';
 
 import { branchesToPatterns, UnexpectedCallError } from '@markuplint/shared';
 
-import { isSettled } from '../helper/as-written.js';
+import { isSettled, keepIfSettled } from '../helper/as-written.js';
 import { getChildNodesWithText, isFlattened, writesToldText } from '../helper/child-nodes.js';
 import { combineChoices } from '../helper/combine-choices.js';
 import { getValuesOfExpression, isRenderedWith, isUnreadExpression } from '../helper/conditional-block.js';
@@ -791,11 +791,20 @@ export abstract class MLNode<
 	 * @implements `@markuplint/ml-core` API: `MLNode`
 	 */
 	conditionalChildNodes(): NodeListOf<MLChildNode<T, O>>[] {
-		this.#conditionalChildNodes ??=
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#conditionalChildNodes,
+			() => this.#readConditionalChildNodes(),
+			patterns => (this.#conditionalChildNodes = patterns),
+		);
+	}
+
+	#readConditionalChildNodes(): NodeListOf<MLChildNode<T, O>>[] {
+		return (
 			this.#valuePatterns()?.map(nodes =>
 				toNodeList(nodes.filter(node => !(node.is(node.TEXT_NODE) && node.isWhitespace()))),
-			) ?? this.#flatPatterns(true).flatMap(nodes => this.#childNodePatterns(nodes, true));
-		return this.#conditionalChildNodes;
+			) ?? this.#flatPatterns(true).flatMap(nodes => this.#childNodePatterns(nodes, true))
+		);
 	}
 
 	/**
@@ -820,22 +829,27 @@ export abstract class MLNode<
 	 * @see https://vuejs.org/guide/essentials/conditional.html#v-else
 	 */
 	alternativeChildNodes(): NodeListOf<MLChildNode<T, O>>[] {
-		if (this.#alternativeChildNodes === undefined) {
-			const childNodes = this.#childNodesWithToldText();
-			// Most elements have no chain: their children are the one pattern, as written
-			const hasChain = childNodes.some(
-				child =>
-					child.is(child.ELEMENT_NODE) &&
-					!isRenderedAwayElement(child) &&
-					['if', 'if:elseif', 'if:else'].includes(child.blockBehavior?.type ?? ''),
-			);
-			const flatPatterns = this.#flatPatterns(false);
-			this.#alternativeChildNodes = hasChain
-				? flatPatterns.flatMap(nodes => this.#childNodePatterns(nodes, false))
-				: (this.#valuePatterns()?.map(nodes => toNodeList(nodes)) ??
-					flatPatterns.map(nodes => toNodeList(nodes)));
-		}
-		return this.#alternativeChildNodes;
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#alternativeChildNodes,
+			() => this.#readAlternativeChildNodes(),
+			patterns => (this.#alternativeChildNodes = patterns),
+		);
+	}
+
+	#readAlternativeChildNodes(): NodeListOf<MLChildNode<T, O>>[] {
+		const childNodes = this.#childNodesWithToldText();
+		// Most elements have no chain: their children are the one pattern, as written
+		const hasChain = childNodes.some(
+			child =>
+				child.is(child.ELEMENT_NODE) &&
+				!isRenderedAwayElement(child) &&
+				['if', 'if:elseif', 'if:else'].includes(child.blockBehavior?.type ?? ''),
+		);
+		const flatPatterns = this.#flatPatterns(false);
+		return hasChain
+			? flatPatterns.flatMap(nodes => this.#childNodePatterns(nodes, false))
+			: (this.#valuePatterns()?.map(nodes => toNodeList(nodes)) ?? flatPatterns.map(nodes => toNodeList(nodes)));
 	}
 
 	/**
@@ -1222,14 +1236,12 @@ export abstract class MLNode<
 	#treeRoot: MLNode<T, O> | undefined;
 
 	#getTreeRoot(): MLNode<T, O> {
-		if (this.#treeRoot) {
-			return this.#treeRoot;
-		}
-		const root = this.#findTreeRoot();
-		if (isSettled(this.ownerMLDocument)) {
-			this.#treeRoot = root;
-		}
-		return root;
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#treeRoot,
+			() => this.#findTreeRoot(),
+			root => (this.#treeRoot = root),
+		);
 	}
 
 	#findTreeRoot(): MLNode<T, O> {
@@ -1350,7 +1362,7 @@ export abstract class MLNode<
 
 	/**
 	 * Whether what is read of this node and of its tree stays so (`isSettled` of `helper/as-written.ts`), so that
-	 * `@markuplint/selector` may keep what it finds.
+	 * `@markuplint/selector` and `@markuplint/ml-spec` may keep what they find.
 	 *
 	 * @implements `SelectorNode#isSettled` of `@markuplint/selector`
 	 */

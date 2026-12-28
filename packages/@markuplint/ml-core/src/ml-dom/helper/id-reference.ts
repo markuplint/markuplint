@@ -4,6 +4,7 @@ import type { MLElement } from '../node/element.js';
 import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { keepAsRead } from './as-written.js';
 import { getMarkupPiece } from './markup-piece.js';
 import { getDOMValue } from './tree-scope.js';
 
@@ -153,23 +154,20 @@ function lookUp(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	getId: (el: MLElement<any, any>) => string | null,
 ): Lookup {
-	const cached = cache.get(tree);
-	if (cached) {
-		return cached;
-	}
-	const lookup = new Map<string, Map<MLNode<any, any>, MLElement<any, any>[]>>();
-	for (const el of tree.elementsInTreeOrder()) {
-		const id = getId(el);
-		if (!id) {
-			continue;
+	return keepAsRead(cache, tree, tree.ownerMLDocument, () => {
+		const lookup = new Map<string, Map<MLNode<any, any>, MLElement<any, any>[]>>();
+		for (const el of tree.elementsInTreeOrder()) {
+			const id = getId(el);
+			if (!id) {
+				continue;
+			}
+			const byPiece = lookup.get(id) ?? new Map<MLNode<any, any>, MLElement<any, any>[]>();
+			lookup.set(id, byPiece);
+			const piece = getMarkupPiece(el);
+			const elements = byPiece.get(piece) ?? [];
+			byPiece.set(piece, elements);
+			elements.push(el);
 		}
-		const byPiece = lookup.get(id) ?? new Map<MLNode<any, any>, MLElement<any, any>[]>();
-		lookup.set(id, byPiece);
-		const piece = getMarkupPiece(el);
-		const elements = byPiece.get(piece) ?? [];
-		byPiece.set(piece, elements);
-		elements.push(el);
-	}
-	cache.set(tree, lookup);
-	return lookup;
+		return lookup;
+	});
 }

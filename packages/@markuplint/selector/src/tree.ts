@@ -64,6 +64,32 @@ export function* getSiblingElements(
 }
 
 /**
+ * Whether an element is one of those that {@link getSiblingElements} gives before another one. A `:has(~ …)` asks it of
+ * every two elements of a list, so the host may tell it (`SelectorElement#isAfterInTree`).
+ *
+ * @param other - The element that may be before
+ * @param el - An element
+ * @returns `true` if it is before
+ */
+export function isSiblingBefore(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	other: SelectorElement,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): boolean {
+	const isAfter = el.isAfterInTree?.(other);
+	if (isAfter !== undefined) {
+		return isAfter && !other.isRenderedAway;
+	}
+	for (const sibling of getSiblingElements(el, 'before')) {
+		if (sibling === other) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
  * The nodes before an element in its tree, a text included.
  *
  * @param el - An element
@@ -87,6 +113,25 @@ export function* getPrecedingNodes(
 }
 
 /**
+ * @param el - An element
+ * @returns What the element is written in
+ */
+export function getWrittenHolder(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): SelectorNode | null {
+	return el.parentElement ?? el.getRootNode?.() ?? null;
+}
+
+/**
+ * @param holder - What an element is written in ({@link getWrittenHolder})
+ * @returns The child elements of it. They may lack the element, when it is in a condition
+ */
+export function getHeldElements(holder: SelectorNode | null): readonly SelectorElement[] {
+	return holder && 'children' in holder ? toArray(holder.children as Iterable<SelectorElement>) : [];
+}
+
+/**
  * The siblings that an element is written with, which its tree may not have.
  *
  * @param el - An element
@@ -99,8 +144,7 @@ export function* getWrittenSiblingElements(
 	side: Side,
 ): Generator<SelectorElement, undefined> {
 	// A host may look for the place of an element among its siblings each time that it is asked for the next one
-	const holder: SelectorNode | null = el.parentElement ?? el.getRootNode?.() ?? null;
-	const siblings = holder && 'children' in holder ? toArray(holder.children as Iterable<SelectorElement>) : [];
+	const siblings = getHeldElements(getWrittenHolder(el));
 	if (siblings.includes(el)) {
 		yield* walk(siblings, el, side);
 		return;

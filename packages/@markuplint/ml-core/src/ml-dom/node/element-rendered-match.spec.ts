@@ -7,8 +7,8 @@ import { describe, test, expect } from 'vitest';
 import { createTestDocument } from '../../test/index.js';
 
 /**
- * A component that a pretender stands for is matched as what it is rendered as, and as it is written. A condition of a
- * specification and the role are about the rendered one alone.
+ * A component that has a pretender is matched as what it is rendered as, and as it is written when the selector names an
+ * element. A condition of a specification and the role are about the rendered one alone.
  */
 function create(code: string, as: Pretender['as'], selector = 'x-a'): MLElement<any, any> {
 	const doc = createTestDocument(code, { pretenders: [{ selector, as }] });
@@ -27,10 +27,18 @@ describe('renderedMatchState', () => {
 		expect(el.renderedMatchState('div')).toBe('matched');
 	});
 
-	test('an element that no pretender stands for is matched as it is', () => {
+	test('an element that has no pretender is matched as it is', () => {
 		const el = create('<x-a></x-a><b tabindex="0"></b>', 'div').nextElementSibling!;
 		expect(el.renderedMatchState('b[tabindex]')).toBe('matched');
 		expect(el.renderedMatchState('i')).toBe('unmatched');
+	});
+
+	test('an empty selector matches no element, as with the other methods', () => {
+		const el = create('<x-a></x-a>', 'div');
+		expect(el.matches('')).toBe(false);
+		expect(el.matchState('')).toBe('unmatched');
+		expect(el.renderedMatchState('')).toBe('unmatched');
+		expect(el.renderedMatchState('', { isTopUnknown: true })).toBe('unmatched');
 	});
 
 	test.each([

@@ -11,7 +11,17 @@ import type {
 import type { Writable } from 'type-fest';
 import type { MLMLSpec } from '@markuplint/ml-spec';
 
-import { findByCombinator } from './combinator.js';
+import { regexParser } from '@markuplint/shared';
+
+import {
+	NAMING,
+	findByCombinator,
+	getCurrentResults,
+	joinNotTold,
+	matchOnce,
+	matchReached,
+	withoutAnchor,
+} from './combinator.js';
 import { isElement, isNonDocumentTypeChildNode, isPureHTMLElement } from './is.js';
 import { regexSelectorMatches } from './regex-selector-matches.js';
 import { createSelector } from './create-selector.js';
@@ -46,6 +56,12 @@ type SelectorUnmatched = {
  * Supports both standard CSS selectors (as strings) and markuplint's
  * {@link RegexSelector} for pattern-based matching with captured groups.
  *
+ * A component that stands for another element (`SelectorElement#isPretending`) is matched as that element. It is matched as
+ * it is written as well, if the compound selector has a type, an ID, a class or an attribute selector (one in `:not()` or
+ * `:has()` does not count), or if a {@link RegexSelector} has a pattern of some names or of an attribute. When `Card` stands
+ * for a `section`, `Card` and `section` match it, and `:not(section)` does not. One that renders no element of its own
+ * (`SelectorElement#isRenderedAway`) is matched as it is written by any selector.
+ *
  * @param el - The node to test
  * @param selector - A CSS selector string, a regex selector object, or `undefined`
  * @param scope - The scope element for `:scope` pseudo-class resolution
@@ -67,7 +83,7 @@ export function matchSelector(
 
 	if (typeof selector === 'string') {
 		const sel = createSelector(selector, specs);
-		const specificity = sel.matchWithUnknown(el, scope);
+		const specificity = sel.matchSubject(el, scope);
 		if (specificity !== false && 'unknown' in specificity) {
 			return {
 				matched: false,
@@ -100,7 +116,8 @@ function regexSelect(el: SelectorNode, selector: RegexSelector): SelectorMatches
 		edgeSelector = edgeSelector.combination;
 	}
 
-	return edge.match(el);
+	const matches = withoutAnchor(() => matchReached({ node: el, written: false, isSubject: true }, edge.toStep()));
+	return matches ?? { matched: false };
 }
 
 class SelectorTarget {
@@ -151,7 +168,7 @@ class SelectorTarget {
 		if (!separator) {
 			throw new Error(`Unsupported ${combinator as string} combinator in selector`);
 		}
-		const { match, unknown } = findByCombinator(combinator, el, null, this.namesDirectiveOf(el), target.toStep());
+		const { match, unknown } = findByCombinator(combinator, el, null, this.#namesDirectiveOf(el), target.toStep());
 		if (match?.matched) {
 			return mergeMatches(match, unitCheck, ...separator);
 		}
@@ -161,25 +178,42 @@ class SelectorTarget {
 	/** The matching of an element that a combinator leads to */
 	toStep(): Step<SelectorMatches> {
 		const { nodeName, attrName, attrValue } = this.#selector;
+		const names =
+			attrName || attrValue || (nodeName && !matchesAnyName(nodeName)) ? NAMING.element : NAMING.nothing;
 		return {
-			names: attrName || attrValue || (nodeName && !matchesAnyName(nodeName)) ? 'element' : null,
+			names: { least: names, most: attrName ? NAMING.directive : names },
 			isScope: false,
-			takesAny: !nodeName && !attrName && !attrValue,
-			namesDirectiveOf: el => this.namesDirectiveOf(el),
-			match: node => this.match(node),
+			isAnchor: false,
+			matchNotTold: component => {
+				const before = this.#combinedFrom && {
+					combinator: this.#combinedFrom.combinator,
+					step: this.#combinedFrom.target.toStep(),
+				};
+				const takesAny = !attrName && !attrValue && (!nodeName || matchesEveryName(nodeName));
+				return joinNotTold(takesAny ? 'always' : 'maybe', before, component, null);
+			},
+			match: (node, least, { isAsWritten }) => {
+				if (!isElement(node)) {
+					return this.match(node);
+				}
+				if (least === NAMING.directive && !this.#namesDirectiveOf(node)) {
+					return { matched: false };
+				}
+				const match = () => this.match(node);
+				return this.#combinedFrom
+					? matchOnce(getCurrentResults(this), node, least, isAsWritten, match)
+					: match();
+			},
 		};
 	}
 
-	/** See {@link Step#namesDirectiveOf} */
-	namesDirectiveOf(
+	/** Whether the pattern of an attribute name is the one of a directive of the element */
+	#namesDirectiveOf(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		el: SelectorElement,
 	): boolean {
 		const { attrName } = this.#selector;
-		return (
-			!!attrName &&
-			[...el.attributes].some(attr => attr.isDirective && !attr.absent && !!matchAttrName(attrName, attr, el))
-		);
+		return !!attrName && [...el.attributes].some(attr => attr.isDirective && !!matchAttrName(attrName, attr, el));
 	}
 
 	#matchWithoutCombineChecking(el: SelectorNode) {
@@ -197,12 +231,34 @@ const SEPARATORS: Readonly<Record<RegexSelectorCombinator, readonly [separator: 
 	':has(~)': [':has(~ ', true],
 };
 
+/** Names that no element has. No letter is in two of them, or twice in one */
+const NAMES_OF_NO_ELEMENT = ['qi', 'zu', 'jax', 'vow', 'fek', 'glyb', 'nth', 'dmcrps'];
+
 /**
- * Whether a pattern of an element name stands for any name, as `/.+/` and `/^(?!ul$)/` do, and so names none: it matches
- * `x`, which is the name of no element.
+ * Whether a pattern of an element name matches nearly every name, as `/.+/` and `/^(?!ul$)/` do, and so names no element.
+ * It is tried on {@link NAMES_OF_NO_ELEMENT}, and may miss one of them (`/^[^z]/`). A pattern that misses more counts as one
+ * of some names (`/^x/`, `/u|z/`): a component that it is for would be lost otherwise.
  */
 function matchesAnyName(nodeName: string): boolean {
-	return regexSelectorMatches(nodeName, 'x', false) !== null;
+	let matches = patternsOfAnyName.get(nodeName);
+	if (matches === undefined) {
+		matches = NAMES_OF_NO_ELEMENT.filter(name => !regexSelectorMatches(nodeName, name, false)).length <= 1;
+		patternsOfAnyName.set(nodeName, matches);
+	}
+	return matches;
+}
+
+/** What {@link matchesAnyName} has told of each pattern: a selector is matched for every element of a document */
+const patternsOfAnyName = new Map<string, boolean>();
+
+/**
+ * Whether a pattern of an element name matches every name for certain, as `/.+/` and `/^(?<name>.*)$/` do: it has nothing but
+ * `.` and the two ends. {@link matchesAnyName} takes patterns of nearly every name as well (`/^(?!ul$)/`).
+ */
+function matchesEveryName(nodeName: string): boolean {
+	const pattern = regexParser(nodeName)?.source ?? `^${nodeName.trim()}$`;
+	const withoutGroups = pattern.replaceAll(/\((?:\?(?::|<[^>=!]+>))?|\)/g, '');
+	return /^(?:\^?\.?|\.?\$|\^?\.[+*]\??\$?)$/.test(withoutGroups);
 }
 
 function matchAttrName(
