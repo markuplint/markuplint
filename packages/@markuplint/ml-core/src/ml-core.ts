@@ -381,7 +381,9 @@ export class MLCore {
 			if (parseError) {
 				violations.push(parseError);
 			}
-			violations.push(...this.#getConfigViolations());
+			// A selector that stops the document is not told twice
+			const reported = parseError && this.#document instanceof ConfigParserError ? faultOf(this.#document) : null;
+			violations.push(...this.#getConfigViolations(reported));
 			if (logEnabled) {
 				log('verify: error %o', this.#document.message);
 			}
@@ -601,8 +603,10 @@ export class MLCore {
 	/**
 	 * What is wrong with the configuration. It does not depend on the source code, so a file that cannot be parsed has
 	 * it too: the severity of that very error may be what is misspelled.
+	 *
+	 * @param reported - The fault ({@link faultOf}) that is reported already
 	 */
-	#getConfigViolations(): readonly Violation[] {
+	#getConfigViolations(reported: string | null = null): readonly Violation[] {
 		const definedRuleName = new Set(this.#rules.map(rule => rule.name));
 
 		const setRuleNames = new Set([
@@ -639,11 +643,8 @@ export class MLCore {
 			}
 		}
 
-		// A selector that stops the document is the parse error already
-		const fatal = this.#document instanceof ConfigParserError ? faultOf(this.#document) : null;
-
 		for (const error of [...this.#configErrors, ...this.#mappingErrors]) {
-			if (fatal != null && error instanceof ConfigParserError && faultOf(error) === fatal) {
+			if (reported != null && error instanceof ConfigParserError && faultOf(error) === reported) {
 				continue;
 			}
 			configViolations.push({
