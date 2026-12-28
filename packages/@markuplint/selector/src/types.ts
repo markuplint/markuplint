@@ -105,8 +105,10 @@ export interface SelectorNode {
 	 */
 	isRenderedWith?(other: SelectorNode): RenderedWith;
 	/**
-	 * Whether what the host says of the node and of its tree stays so, so that the engine may keep what it finds of them
-	 * for the next match. Absent, or `false` for the moment, means that nothing is kept (a plain DOM changes).
+	 * Whether what the host says of the node and of its tree stays so, and every element is read as it is rendered, so that
+	 * the engine may keep what it finds of them for the next match. Absent, or `false`, means that nothing is kept: a plain
+	 * DOM changes. It only saves time, but a host that has {@link SelectorElement#readAsWritten} must not give `true` while an
+	 * element is read so: `main:has(> section) > Card` would not match a `Card` that stands for a `section`.
 	 */
 	readonly isSettled?: boolean;
 }
@@ -161,13 +163,16 @@ export interface SelectorElement extends SelectorNode {
 	 *   when it has one (`MLParser#isNativeTag`; Vue's lists differ from the specification), else the specification
 	 * - `unknown-html`: an HTML element that it does not (`<foobar>`, and in Vue `<marquee>`)
 	 *
-	 * An element that a pretender stands for is what the pretender makes it, as `localName` is.
+	 * An element that has a pretender is what the pretender makes it, as `localName` is.
 	 * An element of the SVG or MathML namespace has none: it keeps the case of its name.
 	 */
 	readonly tagNameKind?: 'component' | 'native' | 'unknown-html';
 	/**
 	 * Whether the element is a component that stands for another element (a pretender), so that it is matched as both:
-	 * `Card > p` and `section > p` match a `p` in a `Card` that renders a `section`. Absent means that it is not.
+	 * `Card > p` and `section > p` match a `p` in a `Card` that renders a `section`. It is `false` while the element is read
+	 * as it is written ({@link SelectorElement#readAsWritten}). A host that has it has {@link SelectorElement#readAsWritten}
+	 * and {@link SelectorElement#readAsRendered} too: without either, one of the two names does not match. Absent means that
+	 * it is not.
 	 */
 	readonly isPretending?: boolean;
 	/**
@@ -179,12 +184,13 @@ export interface SelectorElement extends SelectorNode {
 	 */
 	readonly readAsWritten?: <R>(read: () => R) => R;
 	/**
-	 * Reads the element as it is rendered while a selector is matched with it as it is written: a component that is
+	 * Reads the elements as they are rendered while a selector is matched with one as it is written: a component that is
 	 * rendered as another element (a pretender) is matched as both. A pseudo-class that asks what an element is (its
 	 * role, its name, its content model category …) reads through it, as that does not depend on which name the rest of
-	 * the selector has: `Button:role(button)`. Absent means the host has no such element (a plain DOM).
+	 * the selector has: `Button:role(button)`. So does what a combinator leads to: `main:has(> button) > Button`. Absent
+	 * means the host has no such element (a plain DOM).
 	 *
-	 * @param read - Reads the element
+	 * @param read - Reads the elements
 	 * @returns What `read` returns
 	 */
 	readonly readAsRendered?: <R>(read: () => R) => R;
@@ -209,7 +215,8 @@ export interface SelectorElement extends SelectorNode {
 	/**
 	 * Whether the element is a component whose output the markup does not tell. What it holds has a parent in the output,
 	 * so a condition on that one (`dl > div`) is neither known to hold nor known to fail
-	 * ({@link SelectorUnmatchedResult#unknown}), but one that names the component. Absent means that it is not.
+	 * ({@link SelectorUnmatchedResult#unknown}), unless it names the component (`Card > div`) or gives the same whichever
+	 * element that is (`* > div`). Absent means that it is not.
 	 */
 	readonly rendersUnknownElement?: boolean;
 	/**
@@ -237,6 +244,14 @@ export interface SelectorElement extends SelectorNode {
 	 * and `previousElementSibling`, `nextElementSibling` and `previousSibling` are read.
 	 */
 	readonly treeSiblings?: Iterable<SelectorNode>;
+	/**
+	 * Whether another element is one of those before this one in {@link treeSiblings}. A `:has(~ …)` asks it of every two
+	 * elements of a list, and to look through a long list for each takes long. Absent, or `undefined`, means that the host
+	 * does not tell, or that there is no such list, and the siblings are read.
+	 *
+	 * @param other - Another element
+	 */
+	isAfterInTree?(other: SelectorElement): boolean | undefined;
 	/**
 	 * The elements whose `parentElement` is this one, in tree order, where `children` leaves some of them out: those in a
 	 * conditional block of a template language, of every branch. `:has()` looks into them, as `section b` matches a `b`

@@ -12,17 +12,26 @@
  *   that matches when the condition holds matches.
  * - What an expression renders that the markup does not tell is not looked for. But a child of a component that nothing
  *   resolves has a parent, and which one it is the markup does not tell: neither is the result of `>` known, whether the
- *   selector is about what the parent is (`dl > div`) or what it is not (`:not(ul) > li`), unless it is the component
- *   that is named (`Card > p`).
+ *   selector is about what the parent is (`dl > div`) or what it is not (`:not(ul) > li`). It is known when the selector
+ *   names the component (`Card > p`), and when it is the same whichever element the parent is: `* > p` matches, and so does
+ *   `main * > p` for a component in a `div` in a `main`. The component may render no element of its own, and what it is in
+ *   is the parent then: `div:has(> p)` is not known for a `div` that has the component with the `p`.
  * - An element at the top of a file that is a part of a page, or of the content of a `<template>`, has no parent: a
  *   selector that a user writes is about the markup that there is. A caller whose selector is about the page asks for
  *   what is above it to be not known ({@link withUnknownTop}).
  *
- * A selector may be about what is written instead, and says so by naming it. A compound selector that names an element
- * ({@link Step#names}) finds one that is rendered away, or a component, where it is written: `template > li`,
- * `Card > p`. One that names a directive ({@link Step#namesDirectiveOf}) finds a sibling of another branch as well:
- * `[v-if] + [v-else]`. One that names nothing, such as `*` or `:not(ul)`, does not: a `li` in a `<template v-if>` in a `ul`
- * is not matched by `:not(ul) > li`.
+ * A selector may be about what is written instead, and says so by naming it ({@link NAMING}). A compound selector that names
+ * an element finds one that is rendered away, or a component, where it is written: `template > li`, `Card > p`. One that
+ * names nothing, such as `*` or `:not(ul)`, does not: a `li` in a `<template v-if>` in a `ul` is not matched by
+ * `:not(ul) > li`. When one of the two that a sibling combinator joins names a directive, the other may be in another
+ * branch if the two are written side by side: `[v-if] + li`, `li + [v-else]`, `[v-if]:has(+ li)`.
+ *
+ * Such a compound selector is about the component as it is written as a whole, with the argument of its `:has()`
+ * (`Card:has(> p)`). Those that a combinator joins to it are not: `main:has(> section) > Card` matches a `Card` that stands
+ * for a `section`.
+ *
+ * In a list, this is so for each selector: `:is(Card, :not(ul)) > p` matches what `Card > p` and `:not(ul) > p` do. Each is
+ * one compound selector with what the list is written in: `li:is([v-else]):is(ol + li)` matches what `ol + li[v-else]` does.
  *
  * @module
  */
@@ -30,34 +39,93 @@
 import type { RegexSelectorCombinator, RenderedWith, SelectorElement, SelectorNode } from './types.js';
 
 import { isElement } from './is.js';
-import { getChildElements, getParentElement, getSiblingElements, getWrittenSiblingElements } from './tree.js';
+import {
+	getChildElements,
+	getHeldElements,
+	getParentElement,
+	getSiblingElements,
+	getWrittenHolder,
+	getWrittenSiblingElements,
+	isSiblingBefore,
+} from './tree.js';
 import type { Side } from './tree.js';
 
 /** What a match gives, as much as is read of it here (`SelectorResult`, `SelectorMatches`) */
 type Outcome = { readonly matched: boolean; readonly unknown?: true };
 
-/** The part of a selector that a combinator leads to: a compound selector, with all that is before it. */
-export interface Step<R extends Outcome> {
-	/**
-	 * What the compound selector names: an element, by its type, an id, a class or an attribute, or only the scoping root
-	 * (`:scope`, and what the argument of `:has()` is relative to). It is `null` if it tells only what an element is not or
-	 * what is around it.
-	 */
-	readonly names: 'element' | 'scope' | null;
-	/** Whether the compound selector takes every element there may be: `*` with no more */
-	readonly takesAny: boolean;
-	/** Whether the compound selector matches nothing but the scoping root: `:scope` with no more, implied or written */
-	readonly isScope: boolean;
-	/** Whether the compound selector, which matches the element, names a directive of it */
-	namesDirectiveOf(el: SelectorElement): boolean;
-	match(node: SelectorNode): R;
+/** What a compound selector names, from the least to the most */
+export const NAMING = {
+	/** Nothing: `*`, or pseudo-classes alone, such as `:not(ul)`, `:has(b)` and `:role(button)` */
+	nothing: 0,
+	/** Only the scoping root: `:scope`, and what the argument of `:has()` is relative to */
+	scope: 1,
+	/** An element, by its type, an id, a class or an attribute */
+	element: 2,
+	/** An element, by a directive of it */
+	directive: 3,
+} as const;
+
+/** One of {@link NAMING} */
+export type Naming = (typeof NAMING)[keyof typeof NAMING];
+
+/**
+ * @param a - One of the two
+ * @param b - The other
+ * @returns The one that names more
+ */
+export function higher(a: Naming, b: Naming): Naming {
+	return a > b ? a : b;
 }
 
-/** An element that a selector gets to, or the root of a tree */
+/**
+ * What a compound selector names, as the lowest and the highest {@link NAMING}. The two differ for a list, as
+ * `:is(Card, :not(ul))` is `Card` and `:not(ul)` in one, and for an attribute selector: which attribute is a directive
+ * depends on the element.
+ */
+export type Names = { readonly least: Naming; readonly most: Naming };
+
+/** Whether something is so of an element that the markup does not tell: whichever it is, for some that it may be, or not */
+export type Likelihood = 'always' | 'maybe' | 'never';
+
+/** How the elements are read while a compound selector is matched against one of them */
+export type Reading = {
+	/** Whether the element is read as it is written, for this compound selector alone */
+	readonly isAsWritten: boolean;
+	/** Whether the others are read as they are rendered, and each is from now on what it is now (`SelectorNode#isSettled`) */
+	readonly isSettled: boolean;
+};
+
+/** The part of a selector that a combinator leads to: a compound selector, with all that is before it. */
+export interface Step<R extends Outcome> {
+	/** What the compound selector names */
+	readonly names: Names;
+	/** Whether the compound selector matches nothing but the scoping root: `:scope` with no more, implied or written */
+	readonly isScope: boolean;
+	/** Whether it is the implied one: the element that the argument of `:has()` is relative to */
+	readonly isAnchor: boolean;
+	/**
+	 * Whether it matches an element that the markup does not tell. The scoping root is one of the markup.
+	 *
+	 * @param component - The component that renders the element around what it is given, or `null` for an element of the page
+	 *   that a file is a part of
+	 */
+	matchNotTold(component: SelectorElement | null): Likelihood;
+	/**
+	 * @param node - The node
+	 * @param least - What has to be named at least: `:is(Card, :not(ul))` is matched as `Card` for `NAMING.element`. It is
+	 *   not more than the most that is named ({@link Step#names})
+	 * @param reading - How the elements are read
+	 */
+	match(node: SelectorNode, least: Naming, reading: Reading): R;
+}
+
+/** An element that a selector is asked about or gets to, or the root of a tree */
 export type Reached = {
 	readonly node: SelectorNode;
 	/** It is reached where it is written, and is not there in the output: it is found only by its name */
 	readonly written: boolean;
+	/** The selector is asked about it, and no combinator leads to it */
+	readonly isSubject?: true;
 };
 
 /**
@@ -87,7 +155,7 @@ export function isUnknown(res: Outcome): boolean {
  * @param combinator - The combinator. `:has(+)` and `:has(~)` look at the siblings after the element
  * @param el - The element that the compound selector after the combinator matches
  * @param scope - The scoping root, which may be the parent of an element without being one (a document)
- * @param namesDirective - Whether the compound selector after the combinator names a directive of `el`
+ * @param isByDirective - Whether the compound selector after the combinator names a directive of `el`
  * @param step - What is before the combinator
  * @returns What is found
  */
@@ -97,35 +165,34 @@ export function findByCombinator<R extends Outcome>(
 	el: SelectorElement,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	scope: SelectorNode | null,
-	namesDirective: boolean,
+	isByDirective: boolean,
 	step: Step<R>,
 ): Found<R> {
+	const anchor = step.isScope ? currentAnchor : null;
 	switch (combinator) {
 		case ' ': {
 			return orUnknownTop(findFirst(reachAncestors(el, scope), step), el, true, step);
 		}
 		case '>': {
-			return orUnknownTop(findFirst(reachParents(el, scope), step, isNotToldAsParent), el, false, step);
+			return orUnknownTop(findParent(el, scope, step), el, false, step);
 		}
 		case '+':
 		case ':has(+)': {
 			const side = combinator === '+' ? 'before' : 'after';
-			return orElse(findAdjacent(getAdjoining(el, side), scope, step), () => {
+			return orElse(anchor ? findAdjacentAnchor(anchor, el, step) : findAdjacent(el, side, step), () => {
 				const [nearest] = getWrittenSiblingElements(el, side);
-				return findWritten(nearest ? [nearest] : [], el, namesDirective, step);
+				return findWritten(nearest ? [nearest] : [], el, isByDirective, step);
 			});
 		}
 		case '~':
 		case ':has(~)': {
-			if (combinator === '~' && step.isScope && !namesDirective && currentAnchor?.el === scope) {
-				const isFollowing = isFollowingAnchor(el);
-				if (isFollowing !== null) {
-					return isFollowing ? findSibling([currentAnchor.el], el, step) : { match: null, unknown: false };
-				}
+			if (anchor) {
+				return findAnchor(anchor, el, isByDirective, step);
 			}
 			const side = combinator === '~' ? 'before' : 'after';
-			return orElse(findSibling(getSiblingElements(el, side), el, step), () =>
-				findWritten(getWrittenSiblingElements(el, side), el, namesDirective, step),
+			const unmatched = new Set<SelectorElement>();
+			return orElse(findSibling(getSiblingElements(el, side), el, step, unmatched), () =>
+				findWritten(getWrittenSiblingElements(el, side), el, isByDirective, step, unmatched),
 			);
 		}
 	}
@@ -157,16 +224,11 @@ export function withUnknownTop<R>(match: () => R): R {
 	}
 }
 
-/** Whether the match that is made is one of {@link withUnknownTop}, whose results are not those of another match */
-export function isMatchOfUnknownTop(): boolean {
-	return isTopUnknown;
-}
-
 /**
  * @param found - What a combinator finds among the elements that the markup tells
  * @param el - The element that it goes from
  * @param isDeep - Whether it goes to every ancestor, or to the parent alone
- * @param step - What is before the combinator. The scoping root is an element of the markup, never one above it
+ * @param step - What is before the combinator
  * @returns `found`, or that it is not known when the combinator finds none and goes above the top
  */
 function orUnknownTop<R extends Outcome>(
@@ -176,7 +238,7 @@ function orUnknownTop<R extends Outcome>(
 	isDeep: boolean,
 	step: Step<R>,
 ): Found<R> {
-	if (!isTopUnknown || found.match || found.unknown || step.names === 'scope') {
+	if (!isTopUnknown || found.match || found.unknown || step.matchNotTold(null) === 'never') {
 		return found;
 	}
 	let top = el;
@@ -190,74 +252,335 @@ function orUnknownTop<R extends Outcome>(
 	return root?.isFragment || root?.isTemplateContent ? { match: null, unknown: true } : found;
 }
 
-/**
- * The element that the innermost `:has()` which is being matched is about, with the siblings after it. Every one of them
- * is a candidate of `:has(~ …)`, and none has to look for the element among those before it. It is module-level as a match
- * is synchronous, and the selectors in the argument, which are made once for every element, have no other way to it.
- */
-let currentAnchor: { readonly el: SelectorElement; following: ReadonlySet<SelectorElement> | null } | null = null;
+/** The element that a `:has()` is about, with the siblings after it */
+type Anchor = {
+	readonly el: SelectorElement;
+	/** Whether it is read as it is written for the compound selector that has the `:has()`, and so for the argument */
+	readonly isAsWritten: boolean;
+	/** Whether that compound selector names a directive of it */
+	readonly isByDirective: boolean;
+	readonly siblings: readonly Reached[];
+	/** Those of the siblings that are in the tree, made when it is asked for */
+	following: ReadonlySet<SelectorNode> | null;
+	/** What it is written in, and the place of each element there, made when it is asked for */
+	written: { readonly holder: SelectorNode | null; readonly places: ReadonlyMap<SelectorElement, number> } | null;
+	/** Whether a candidate matches, or may match. After that, the `:has()` depends only on those that match for certain */
+	hasCandidate: boolean;
+};
 
 /**
- * @template R - What `match` returns
- * @param el - The element that a `:has()` is about
- * @param match - Matches the selectors in its argument, which must not be asynchronous
- * @returns What `match` returns
+ * The anchor of the `:has()` that is being matched, the scoping root of the selectors in its argument. None of them has
+ * another `:has()`, which Selectors does not allow. Every one of the siblings is a candidate of `:has(~ …)`, and none has to
+ * look for the anchor among those before it. It is module-level as a match is synchronous, and the selectors in the
+ * argument, which are created once and used for every element, have no other way to it. A selector that is matched on its
+ * own has none ({@link withoutAnchor}).
  */
-export function withAnchor<R>(
+let currentAnchor: Anchor | null = null;
+
+/**
+ * What a compound selector has given for elements, together with what is before it: a map for each way of matching it.
+ *
+ * @template R - What a match gives
+ */
+export type Results<R extends Outcome> = WeakMap<SelectorElement, R>[];
+
+/**
+ * The results of each compound selector in the match that is made: that of a selector on its own, or of the argument of a
+ * `:has()`. Nothing that they depend on changes before it ends: the anchor, the scoping root, and what is being computed
+ * (`:aria(has name)`). It is module-level for the reason of {@link currentAnchor}.
+ */
+let currentResults: Map<object, Results<Outcome>> | null = null;
+
+/**
+ * @template R - What a match gives
+ * @param selector - A compound selector
+ * @returns Its results in the match that is made, to be kept with {@link matchOnce}
+ */
+export function getCurrentResults<R extends Outcome>(selector: object): Results<R> {
+	currentResults ??= new Map();
+	const results = currentResults.get(selector) ?? [];
+	currentResults.set(selector, results);
+	return results as Results<R>;
+}
+
+/**
+ * Matches a compound selector once against each element: every element of a long list may lead to all those before it, and
+ * each of these would do so again for the next combinator (`li ~ li ~ li ~ li`).
+ *
+ * @template R - What a match gives
+ * @param results - The results of the compound selector, where this one is kept
+ * @param el - The element
+ * @param least - See {@link Step#match}
+ * @param isAsWritten - See {@link Reading}
+ * @param match - Matches it
+ * @returns What `match` returns, or has returned before
+ */
+export function matchOnce<R extends Outcome>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	results: Results<R>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
+	least: Naming,
+	isAsWritten: boolean,
 	match: () => R,
 ): R {
-	const outer = currentAnchor;
-	currentAnchor = { el, following: null };
+	const kept = (results[least * 4 + (isAsWritten ? 2 : 0) + (isTopUnknown ? 1 : 0)] ??= new WeakMap());
+	const result = kept.get(el) ?? match();
+	kept.set(el, result);
+	return result;
+}
+
+/**
+ * Makes a match, for which nothing is kept yet.
+ *
+ * @template R - What `match` returns
+ * @param anchor - The scoping root of the selectors, if they are in the argument of a `:has()`
+ * @param match - Matches them, which must not be asynchronous
+ * @returns What `match` returns
+ */
+function startMatch<R>(anchor: Anchor | null, match: () => R): R {
+	const outer = { anchor: currentAnchor, results: currentResults };
+	currentAnchor = anchor;
+	currentResults = null;
 	try {
 		return match();
 	} finally {
-		currentAnchor = outer;
+		currentAnchor = outer.anchor;
+		currentResults = outer.results;
 	}
 }
 
 /**
- * @returns Whether {@link currentAnchor} is before the element among its siblings, or `null` when one of the two is
- *   rendered away: it has no siblings but those that it is written with, which only a walk from the element tells
+ * Matches the candidates of a `:has()`.
+ *
+ * @template C - A candidate: an element, and the selector of the argument that may match it
+ * @template R - What a match gives
+ * @param el - The element that the `:has()` is about
+ * @param isByDirective - Whether the compound selector that has the `:has()` names a directive of it
+ * @param siblings - What {@link reachFollowing} gives for it, if a selector in the argument is about siblings
+ * @param candidates - The candidates
+ * @param match - Matches one of them, which must not be asynchronous
+ * @returns What each of them gives. Once one matches or may match, those after it that do not match may be given as if
+ *   they might ({@link Anchor.hasCandidate}), which changes nothing for the `:has()`
  */
-function isFollowingAnchor(
+export function matchCandidates<C, R extends Outcome>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
-): boolean | null {
-	if (!currentAnchor || currentAnchor.el.isRenderedAway || el.isRenderedAway) {
-		return null;
-	}
-	currentAnchor.following ??= new Set(getSiblingElements(currentAnchor.el, 'after'));
-	return currentAnchor.following.has(el);
+	isByDirective: boolean,
+	siblings: readonly Reached[],
+	candidates: readonly C[],
+	match: (candidate: C) => R,
+): readonly R[] {
+	// A component does not say that it stands for another element while it is read as it is written
+	const isAsWritten = !el.isPretending && !!el.readAsRendered?.(() => el.isPretending);
+	const anchor: Anchor = {
+		el,
+		isAsWritten,
+		isByDirective,
+		siblings,
+		following: null,
+		written: null,
+		hasCandidate: false,
+	};
+	return startMatch(anchor, () =>
+		candidates.map(candidate => {
+			const result = match(candidate);
+			anchor.hasCandidate ||= mayMatch(result);
+			return result;
+		}),
+	);
 }
 
 /**
- * Matches an element that is reached: a component as the element that it stands for, and as it is written if the
- * selector names it.
+ * @returns Whether the element that the `:has()` is about is named by a directive, for the selectors in the argument: the
+ *   compound selector that has the `:has()` names one in `[v-if]:has(+ li)`
+ */
+export function isAnchorByDirective(): boolean {
+	return currentAnchor?.isByDirective ?? false;
+}
+
+/**
+ * Matches a selector that is asked for on its own. It is in no argument of a `:has()`, though one may be being matched: a
+ * pseudo-class in the argument matches selectors itself, as `:role()` does.
+ *
+ * @template R - What `match` returns
+ * @param match - Matches the selector, which must not be asynchronous
+ * @returns What `match` returns
+ */
+export function withoutAnchor<R>(match: () => R): R {
+	return startMatch(null, match);
+}
+
+/**
+ * Reads the elements as the selector that is being matched reads them, whichever of them one of its compound selectors reads
+ * as it is written for itself: as they are rendered, and in the argument of a `:has()` with the anchor as it is read there.
+ *
+ * @param el - Any element
+ * @param read - Reads the elements
+ */
+function readForSelector<R>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	read: () => R,
+): R {
+	const anchor = currentAnchor;
+	const readWithAnchor = anchor?.isAsWritten ? () => anchor.el.readAsWritten!(read) : read;
+	return el.readAsRendered ? el.readAsRendered(readWithAnchor) : readWithAnchor();
+}
+
+/**
+ * What `~` finds when the compound selector before it is the scoping root alone, which no other sibling matches.
+ *
+ * @param anchor - The scoping root
+ */
+function findAnchor<R extends Outcome>(
+	anchor: Anchor,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	isByDirective: boolean,
+	step: Step<R>,
+): Found<R> {
+	const none: Found<R> = { match: null, unknown: false };
+	return orElse(isInTreeBefore(anchor, el) ? findSibling([anchor.el], el, step) : none, () => {
+		const found = findWritten([anchor.el], el, isByDirective, step);
+		return (found.match || found.unknown) && isWrittenBefore(anchor, el) ? found : none;
+	});
+}
+
+/**
+ * What `+` finds when the compound selector before it is the scoping root alone.
+ *
+ * @param anchor - The scoping root
+ */
+function findAdjacentAnchor<R extends Outcome>(
+	anchor: Anchor,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	step: Step<R>,
+): Found<R> {
+	let isNearest = true;
+	for (const node of getAdjoining(el, 'before')) {
+		if (node === anchor.el) {
+			return isNearest && areTogether(el, node) === 'always'
+				? { match: matchReached({ node, written: false }, step), unknown: false }
+				: { match: null, unknown: true };
+		}
+		// It is not next to the element for certain. In a long list whose items are all in conditions it may be next to each of
+		// them, so it is not looked for again and again when that does not matter
+		if (step.isAnchor && anchor.hasCandidate) {
+			return { match: null, unknown: true };
+		}
+		if (isNearest && !isInTreeBefore(anchor, el)) {
+			break;
+		}
+		isNearest = false;
+	}
+	return { match: null, unknown: false };
+}
+
+/** @returns Whether the anchor is before the element among its siblings in the tree ({@link getSiblingElements}) */
+function isInTreeBefore(
+	anchor: Anchor,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): boolean {
+	const isAway = () => !!anchor.el.isRenderedAway || !!el.isRenderedAway;
+	if (!isAway()) {
+		anchor.following ??= new Set(anchor.siblings.filter(({ written }) => !written).map(({ node }) => node));
+		// A component does not say that it is rendered away while it is read as it is written
+		if (anchor.following.has(el) || !el.readAsRendered?.(isAway)) {
+			return anchor.following.has(el);
+		}
+	}
+	// An element that is rendered away has no siblings in the tree, only those that it is written with
+	return isSiblingBefore(anchor.el, el);
+}
+
+/** @returns Whether the anchor is before the element among those that it is written with ({@link getWrittenSiblingElements}) */
+function isWrittenBefore(
+	anchor: Anchor,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): boolean {
+	if (!anchor.written) {
+		const holder = getWrittenHolder(anchor.el);
+		anchor.written = { holder, places: new Map(getHeldElements(holder).map((node, place) => [node, place])) };
+	}
+	const { holder, places } = anchor.written;
+	const placeOfAnchor = places.get(anchor.el);
+	const place = places.get(el);
+	// The parent of a `<template v-for>` holds the elements in it as well, so an element that is written in the `<template>`
+	// may have a place here
+	return placeOfAnchor === undefined || place === undefined || getWrittenHolder(el) !== holder
+		? [...getWrittenSiblingElements(el, 'before')].includes(anchor.el)
+		: placeOfAnchor < place;
+}
+
+/**
+ * Matches an element that is reached, or that a selector is asked about: a component as the element that it stands for,
+ * and as it is written if the selector names an element. Each time, the whole compound selector is about the one or the
+ * other: `section[kind]` does not match a `<Card kind>` that stands for a `section` without the attribute.
+ *
+ * A component that a selector is asked about is matched as it is written whatever the selector names, if it renders no
+ * element of its own: the output has nothing else that the selector could be about.
+ *
+ * The element that a combinator goes from may be read as it is written, but for its own compound selector alone.
  *
  * @template R - What a match gives
  * @param reached - The element
  * @param step - The compound selector
- * @returns What the match gives, or `null` for an element that the output does not have there and the selector does not name
+ * @param least - What it has to name at least to match the element as it is rendered. Apart from the subject above, a
+ *   component is matched as it is written only by one that names an element, whatever this is
+ * @returns What the match gives: a match in either way, or else a result that the markup does not decide in either way. It
+ *   is `null` for an element that the output does not have there and the selector does not name
  */
 export function matchReached<R extends Outcome>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	{ node, written }: Reached,
+	reached: Reached,
 	step: Step<R>,
+	least: Naming = reached.written ? NAMING.scope : NAMING.nothing,
 ): R | null {
+	const { node, isSubject } = reached;
+	return !isElement(node) || isSubject || node.isSettled
+		? matchInBothWays(reached, step, least)
+		: readForSelector(node, () => matchInBothWays(reached, step, least));
+}
+
+function matchInBothWays<R extends Outcome>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	{ node, written, isSubject }: Reached,
+	step: Step<R>,
+	least: Naming,
+): R | null {
+	const isSettled = !!node.isSettled;
 	if (!isElement(node)) {
-		return step.match(node);
+		return step.match(node, NAMING.nothing, { isAsWritten: false, isSettled });
 	}
-	const isThere = !written || (step.names && node.isRenderedAway);
-	const ofRendered = isThere ? step.match(node) : null;
-	if (ofRendered?.matched || step.names !== 'element' || !node.isPretending || !node.readAsWritten) {
+	const { most } = step.names;
+	const isThere = !written || node.isRenderedAway;
+	const ofRendered = isThere && most >= least ? step.match(node, least, { isAsWritten: false, isSettled }) : null;
+	if (ofRendered?.matched || !node.isPretending || !node.readAsWritten) {
 		return ofRendered;
 	}
-	const ofWritten = node.readAsWritten(() => step.match(node));
-	return ofWritten.matched || !ofRendered || (isUnknown(ofWritten) && !isUnknown(ofRendered))
-		? ofWritten
-		: ofRendered;
+	const leastAsWritten = isSubject && node.isRenderedAway ? least : higher(least, NAMING.element);
+	if (most < leastAsWritten) {
+		return ofRendered;
+	}
+	const ofWritten = node.readAsWritten(() => step.match(node, leastAsWritten, { isAsWritten: true, isSettled }));
+	return ofWritten.matched || !ofRendered || isUnknown(ofWritten) ? ofWritten : ofRendered;
+}
+
+/** Matches an element only by a selector that names a directive of it */
+function matchByDirective<R extends Outcome>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: SelectorElement,
+	step: Step<R>,
+): R | null {
+	return matchReached({ node, written: false }, step, NAMING.directive);
+}
+
+function mayMatch(res: Outcome | null): boolean {
+	return !!res && (res.matched || isUnknown(res));
 }
 
 /**
@@ -310,22 +633,58 @@ function reachChildren(
  * The siblings after an element, for `:has(+ …)` and `:has(~ …)`.
  *
  * @param el - An element
- * @param deep - Whether the elements in the siblings are wanted too (`:has(+ li a)`)
- * @returns The elements
+ * @returns Those in the tree, then those that are written beside it and are rendered away
  */
 export function reachFollowing(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
-	deep: boolean,
-): readonly Reached[] {
+): readonly ReachedElement[] {
 	const siblings = [...getSiblingElements(el, 'after')].map(node => ({ node, written: false }));
 	const renderedAway = el.treeSiblings
 		? [...getWrittenSiblingElements(el, 'after')]
 				.filter(node => node.isRenderedAway)
 				.map(node => ({ node, written: true }))
 		: [];
-	const following = [...siblings, ...renderedAway];
-	return deep ? following.flatMap(reached => [reached, ...reachDescendants(reached.node)]) : following;
+	return [...siblings, ...renderedAway];
+}
+
+/**
+ * The siblings after an element that may be next to it, for `:has(+ …)`. The first one that is there whenever their
+ * parent is comes between the element and all those after that one. Without this, `li:has(+ li)` would match every two
+ * elements of a long list.
+ *
+ * @param el - An element
+ * @param siblings - What {@link reachFollowing} gives for it
+ * @returns Those up to that one, in the tree or where they are written: there it may be in a component that is rendered away
+ */
+export function pickNext(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	siblings: readonly ReachedElement[],
+): readonly ReachedElement[] {
+	// At the top of a file, an element that is rendered away has those of every piece of markup, and that all of these are
+	// there in the file does not tell which are rendered together
+	const parent = getParentElement(el) ?? (el.isRenderedAway ? null : el.getRootNode?.());
+	const last = siblings.findIndex(
+		({ node, written }) =>
+			!written && (!node.isRenderedWith || (!!parent && node.isRenderedWith(parent) === 'always')),
+	);
+	if (last === -1) {
+		return siblings;
+	}
+	const holders = new Set<SelectorElement>();
+	for (let node: SelectorElement | null = siblings[last]!.node; node; node = node.parentElement) {
+		holders.add(node);
+	}
+	const next = new Set<SelectorElement>();
+	for (const node of getWrittenSiblingElements(el, 'after')) {
+		next.add(node);
+		if (holders.has(node)) {
+			break;
+		}
+	}
+	return siblings.filter(({ node }, i) => i <= last || next.has(node));
 }
 
 /**
@@ -442,55 +801,132 @@ export function* reachAncestors(
 	}
 }
 
-/**
- * @param isNotTold - Whether a candidate stands for an element that the markup does not tell, which is asked when it does
- *   not match by a name
- */
-function findFirst<R extends Outcome>(
-	candidates: Iterable<Reached>,
-	step: Step<R>,
-	isNotTold?: (reached: Reached, step: Step<R>) => boolean,
-): Found<R> {
+function findFirst<R extends Outcome>(candidates: Iterable<Reached>, step: Step<R>): Found<R> {
 	let unknown = false;
 	for (const reached of candidates) {
 		const match = matchReached(reached, step);
-		if (match?.matched && (step.names || step.takesAny || !isNotTold?.(reached, step))) {
+		if (match?.matched) {
 			return { match, unknown: false };
 		}
-		unknown ||= (!!match && isUnknown(match)) || !!isNotTold?.(reached, step);
+		unknown ||= !!match && isUnknown(match);
+	}
+	return { match: null, unknown };
+}
+
+/** What `>` finds: the parent, or one that is found by its name ({@link reachParents}) */
+function findParent<R extends Outcome>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	scope: SelectorNode | null,
+	step: Step<R>,
+): Found<R> {
+	let unknown = false;
+	for (const reached of reachParents(el, scope)) {
+		const { node, written } = reached;
+		const found =
+			!written && isElement(node) && node.rendersUnknownElement
+				? findParentNotTold(node, scope, step)
+				: findFirst([reached], step);
+		if (found.match) {
+			return found;
+		}
+		unknown ||= found.unknown;
 	}
 	return { match: null, unknown };
 }
 
 /**
- * Whether the parent of an element is a component whose output the markup does not tell. It is never the scoping root that
- * a compound selector asks for: that is an element of the markup.
+ * What `>` finds for an element that is given to a component whose output is not known. The parent is one that the component
+ * renders, or what the component is in, if it renders none.
+ *
+ * @param component - The component, which is found by its own name as well
  */
-function isNotToldAsParent<R extends Outcome>(
+function findParentNotTold<R extends Outcome>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	{ node }: Reached,
+	component: SelectorElement,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	scope: SelectorNode | null,
 	step: Step<R>,
-): boolean {
-	return step.names !== 'scope' && isElement(node) && !!node.rendersUnknownElement;
+): Found<R> {
+	const named = matchReached({ node: component, written: false }, step, NAMING.scope);
+	if (named?.matched) {
+		return { match: named, unknown: false };
+	}
+	const rendered = step.matchNotTold(component);
+	if (rendered === 'maybe') {
+		return { match: null, unknown: true };
+	}
+	const around = findByCombinator('>', component, scope, false, step);
+	// A component that nothing is around is taken as an element
+	if (rendered === 'always' && (around.match || !getParentElement(component))) {
+		return { match: matchReached({ node: component, written: false }, step), unknown: false };
+	}
+	return { match: null, unknown: rendered === 'always' || !!around.match || around.unknown };
+}
+
+/**
+ * Whether a compound selector matches an element that the markup does not tell, together with what is before it
+ * ({@link Step#matchNotTold}).
+ *
+ * @template R - What a match gives
+ * @param compound - Whether the compound selector alone does
+ * @param before - What is before it, or `null`
+ * @param component - The component that renders the element, or `null` for an element of the page
+ * @param scope - The scoping root
+ * @returns `'always'` if the two match whichever element it is, `'never'` if they match none, and `'maybe'` otherwise
+ */
+export function joinNotTold<R extends Outcome>(
+	compound: Likelihood,
+	before: { readonly combinator: RegexSelectorCombinator; readonly step: Step<R> } | null,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	component: SelectorElement | null,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	scope: SelectorNode | null,
+): Likelihood {
+	if (compound === 'never' || !before) {
+		return compound;
+	}
+	const { combinator, step } = before;
+	// The combinator may lead to another element that the markup does not tell
+	const another = step.matchNotTold(component);
+	if (another !== 'never' && (!component || compound === 'maybe')) {
+		return 'maybe';
+	}
+	if (!component) {
+		return 'never';
+	}
+	const { match, unknown } = findByCombinator(combinator, component, scope, false, step);
+	if (another === 'never' && !match && !unknown) {
+		return 'never';
+	}
+	// Every ancestor of the component is one of what it renders. The parent is the one of the component, or another element
+	// that it renders
+	const isBefore = !!match && (combinator === ' ' || (combinator === '>' && another === 'always'));
+	return compound === 'always' && isBefore ? 'always' : 'maybe';
 }
 
 /**
  * Any of the siblings. The two are asked whether they are rendered together only when the sibling matches: most do not.
+ *
+ * @param unmatched - Gets the siblings that do not match
  */
 function findSibling<R extends Outcome>(
 	siblings: Iterable<SelectorElement>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 	step: Step<R>,
+	unmatched?: Set<SelectorElement>,
 ): Found<R> {
 	let unknown = false;
 	for (const node of siblings) {
 		const match = matchReached({ node, written: false }, step);
-		if (!match || (!match.matched && !isUnknown(match))) {
+		if (!mayMatch(match)) {
+			unmatched?.add(node);
 			continue;
 		}
 		const together = areTogether(el, node);
-		if (together === 'always' && match.matched) {
+		if (together === 'always' && match?.matched) {
 			return { match, unknown: false };
 		}
 		unknown ||= together !== 'never';
@@ -498,50 +934,47 @@ function findSibling<R extends Outcome>(
 	return { match: null, unknown };
 }
 
-/** The siblings on one side of an element that may be next to it, as conditions may leave out those between */
-type Adjoining = {
-	/** The nearest first */
-	readonly siblings: readonly SelectorElement[];
-	/** Whether the last of them is there whenever the element is: one of them is next to it then */
-	readonly isAlwaysOne: boolean;
-};
+/**
+ * @yields The siblings on one side of an element that may be next to it, as conditions may leave out those between: the
+ * nearest first, up to one that is there whenever the element is
+ */
+function* reachAdjoining(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	side: Side,
+): Generator<SelectorElement, undefined> {
+	for (const sibling of getSiblingElements(el, side)) {
+		const together = areTogether(el, sibling);
+		if (together !== 'never') {
+			yield sibling;
+		}
+		if (together === 'always') {
+			return;
+		}
+	}
+}
 
 const adjoiningOf = {
-	before: new WeakMap<SelectorElement, Adjoining>(),
-	after: new WeakMap<SelectorElement, Adjoining>(),
+	before: new WeakMap<SelectorElement, readonly SelectorElement[]>(),
+	after: new WeakMap<SelectorElement, readonly SelectorElement[]>(),
 };
 
 /**
- * They are kept for a host that says so (`SelectorNode#isSettled`): in a long list whose items are all in conditions,
- * every item has all those before it here, and a selector asks for them from each item after them.
+ * What {@link reachAdjoining} gives. It is kept for a host that says so (`SelectorNode#isSettled`): in a long list whose
+ * items are all in conditions, every item has all those before it here, and a selector asks for them from each item after
+ * them.
  */
 function getAdjoining(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 	side: Side,
-): Adjoining {
-	const kept = el.isSettled ? adjoiningOf[side].get(el) : undefined;
-	if (kept) {
-		return kept;
+): Iterable<SelectorElement> {
+	if (!el.isSettled) {
+		return reachAdjoining(el, side);
 	}
-	const siblings: SelectorElement[] = [];
-	let isAlwaysOne = false;
-	for (const sibling of getSiblingElements(el, side)) {
-		const together = areTogether(el, sibling);
-		if (together === 'never') {
-			continue;
-		}
-		siblings.push(sibling);
-		if (together === 'always') {
-			isAlwaysOne = true;
-			break;
-		}
-	}
-	const adjoining: Adjoining = { siblings, isAlwaysOne };
-	if (el.isSettled) {
-		adjoiningOf[side].set(el, adjoining);
-	}
-	return adjoining;
+	const kept = adjoiningOf[side].get(el) ?? [...reachAdjoining(el, side)];
+	adjoiningOf[side].set(el, kept);
+	return kept;
 }
 
 /**
@@ -549,51 +982,59 @@ function getAdjoining(
  * that may be there as well would be in its place: all of them must match.
  */
 function findAdjacent<R extends Outcome>(
-	{ siblings, isAlwaysOne }: Adjoining,
-	scope: SelectorNode | null,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	side: Side,
 	step: Step<R>,
 ): Found<R> {
-	if (step.isScope && currentAnchor && currentAnchor.el === scope && (siblings.length > 1 || !isAlwaysOne)) {
-		// Only one of them can match
-		return { match: null, unknown: siblings.includes(currentAnchor.el) };
-	}
 	let some = false;
 	let every = true;
-	let last: R | null = null;
-	for (const node of siblings) {
-		last = matchReached({ node, written: false }, step);
-		some ||= !!last && (last.matched || isUnknown(last));
-		every &&= !!last?.matched;
+	let last: SelectorElement | null = null;
+	let match: R | null = null;
+	for (const node of getAdjoining(el, side)) {
+		last = node;
+		match = matchReached({ node, written: false }, step);
+		some ||= mayMatch(match);
+		every &&= !!match?.matched;
 		if (some && !every) {
 			return { match: null, unknown: true };
 		}
 	}
-	return isAlwaysOne && every ? { match: last, unknown: false } : { match: null, unknown: some };
+	return last && every && areTogether(el, last) === 'always'
+		? { match, unknown: false }
+		: { match: null, unknown: some };
 }
 
 /**
- * A sibling where it is written: one that is rendered away, if the selector names it, or any one if the selector names a
- * directive.
+ * A sibling where it is written: one that is rendered away, if the selector names it, or any one, if the selector names a
+ * directive of it or of the element.
+ *
+ * @param unmatched - Siblings that do not match when nothing has to be named, so neither do they when something has
  */
 function findWritten<R extends Outcome>(
 	siblings: Iterable<SelectorElement>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
-	namesDirective: boolean,
+	isByDirective: boolean,
 	step: Step<R>,
+	unmatched?: ReadonlySet<SelectorElement>,
 ): Found<R> {
 	let unknown = false;
 	for (const node of siblings) {
-		const isAboutDirective = namesDirective || step.namesDirectiveOf(node);
-		if (!isAboutDirective && !node.isRenderedAway) {
+		if (unmatched?.has(node)) {
 			continue;
 		}
-		const match = matchReached({ node, written: !isAboutDirective }, step);
-		if (!match || (!match.matched && !isUnknown(match))) {
+		const inSource = isByDirective ? matchReached({ node, written: false }, step) : matchByDirective(node, step);
+		if (inSource?.matched) {
+			return { match: inSource, unknown: false };
+		}
+		unknown ||= mayMatch(inSource);
+		const match = node.isRenderedAway ? matchReached({ node, written: true }, step) : null;
+		if (!mayMatch(match)) {
 			continue;
 		}
-		const together = isAboutDirective ? 'always' : areTogether(el, node);
-		if (together === 'always' && match.matched) {
+		const together = areTogether(el, node);
+		if (together === 'always' && match?.matched) {
 			return { match, unknown: false };
 		}
 		unknown ||= together !== 'never';
