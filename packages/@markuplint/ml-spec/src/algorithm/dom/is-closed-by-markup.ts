@@ -168,7 +168,7 @@ function isKnownAbsent(
 }
 
 /**
- * Whether a pretender stands for the element (`MLElement#pretenderContext` of `@markuplint/ml-core`). A DOM has none.
+ * Whether the element has a pretender (`MLElement#pretenderContext` of `@markuplint/ml-core`). None of a DOM has one.
  */
 function isPretended(el: object): boolean {
 	return (

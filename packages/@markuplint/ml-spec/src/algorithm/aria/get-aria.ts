@@ -4,7 +4,7 @@ import type { ReadonlyDeep } from 'type-fest';
 
 import { isFatalError } from '@markuplint/shared';
 
-import { memoizeAnswer } from '../../utils/answer-memo.js';
+import { getAnswers, memoizeAnswer } from '../../utils/answer-memo.js';
 import { getSpecByTagName } from '../../utils/get-spec-by-tag-name.js';
 import { getTreeParentElement, rendersUnknownElement } from '../dom/tree-boundary.js';
 import { getMatchState } from '../../utils/match-state.js';
@@ -142,8 +142,8 @@ const ARIA_VERSIONS = ['1.1', '1.2', '1.3'] as const;
  * condition may take it away (`select > button:first-child`): every element in such a component would have none
  * otherwise, for a parent that few of them have.
  *
- * The answer is kept per element: it holds as long as the element and its attributes are the ones it was asked of (a
- * verification parses its document anew, so a fix pass asks new elements).
+ * The answer is kept per element once it is settled (`getAnswers`): it holds as long as the element and its attributes are
+ * the ones it was asked of (a verification parses its document anew, so a fix pass asks new elements).
  *
  * @param specs - The full markup language specification
  * @param el - The DOM element
@@ -154,12 +154,9 @@ export function getUnknownARIAConditions(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): readonly string[] {
-	let cache = unknownConditionCache.get(el);
-	if (!cache) {
-		cache = new Map();
-		unknownConditionCache.set(el, cache);
-	}
-	return memoizeAnswer(cache, el, 'unknown-aria-conditions', () => findUnknownARIAConditions(specs, el));
+	return memoizeAnswer(getAnswers(unknownConditionCache, el, el), el, 'unknown-aria-conditions', () =>
+		findUnknownARIAConditions(specs, el),
+	);
 }
 
 function findUnknownARIAConditions(

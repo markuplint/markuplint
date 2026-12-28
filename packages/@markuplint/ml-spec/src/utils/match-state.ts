@@ -10,10 +10,10 @@ export type MatchState = 'matched' | 'unmatched' | 'unknown';
  * the role of an `a`), with the answer that the markup does not decide where the element can tell it. A DOM `Element`
  * has no such answer: the markup is what it has, so it matches or it does not.
  *
- * The specification is about the element that is rendered. A component that a pretender stands for is asked as what it
- * is rendered as alone (`MLElement#renderedMatchState`), where `matches()` and `matchState()` of
- * `@markuplint/ml-core` also try the component as it is written, which is for a selector that a user writes
- * (`Button[variant="primary"]`): a `tabindex` that the component does not pass on makes nothing focusable.
+ * The specification is about the element that is rendered. A component that has a pretender is asked only as what it is
+ * rendered as (`MLElement#renderedMatchState`): a `tabindex` that the component does not pass on makes nothing focusable.
+ * `matches()` and `matchState()` of `@markuplint/ml-core` are for a selector that a user writes, and also match the
+ * component as it is written when the selector names an element (`Button[variant="primary"]`).
  *
  * This package takes the elements of a DOM and those of `@markuplint/ml-core`, which it cannot import: the answer is
  * read from `renderedMatchState`, or else from `matchState`, when the element has it.

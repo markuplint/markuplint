@@ -3,7 +3,7 @@ import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
 
 import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
-import { memoizeAnswer } from '../../utils/answer-memo.js';
+import { getAnswers, keepIfSettled, memoizeAnswer } from '../../utils/answer-memo.js';
 import { isWrittenAttrUnknown, mayAttrBeSetByCode } from '../dom/has-unknown-id.js';
 import { isInvisibleByStyle } from '../dom/inline-style.js';
 import { hidesSubtreeByMarkup } from '../dom/is-hidden-by-markup.js';
@@ -65,21 +65,29 @@ import { isAriaTrue } from './is-aria-true.js';
  * its implicit role when it has none or has `none` / `presentation`: the presentational children of a
  * role come from the role alone, and reading the computed role would ask for this ownership again.
  *
- * The ownership of a tree is computed once and kept for its root: the tree that `@markuplint/ml-core`
- * builds does not change while it is linted (a fix edits the source, which is parsed again into a new
- * tree), and every walk of the accessibility tree asks for it. The references as they are written,
- * which do not depend on the specification, are kept apart from the ownership a user agent resolves,
- * which does.
+ * The ownership of a tree is computed once and kept for its root as soon as the elements of the tree
+ * are settled (`answer-memo.ts`): the tree that `@markuplint/ml-core` builds does not change while it
+ * is linted (a fix edits the source, which is parsed again into a new tree), and every walk of the
+ * accessibility tree asks for it. The references as they are written, which do not depend on the
+ * specification, are kept apart from the ownership a user agent resolves, which does.
  *
  * @see https://w3c.github.io/aria/#aria-owns
  */
 
 /**
+ * What of one tree refers to others.
+ */
+type Referrers = {
+	/** The elements with `aria-owns`, in tree order */
+	readonly elements: readonly Element[];
+	/** Every ID that they list */
+	readonly ids: ReadonlySet<string>;
+};
+
+/**
  * The references of one tree as the markup writes them.
  */
 type WrittenReferences = {
-	/** The elements with `aria-owns`, in tree order */
-	readonly referrers: readonly Element[];
 	/** The first element in tree order whose `aria-owns` lists each element, hidden or not */
 	readonly writtenOwnerOf: ReadonlyMap<Element, Element>;
 	/**
@@ -118,6 +126,7 @@ type Ownership = {
  */
 type OwnersOf = ReadonlyMap<Element, readonly Element[]>;
 
+const referrersOfRoot = new WeakMap<QueryableRoot, Map<string, Referrers>>();
 const writtenOfRoot = new WeakMap<QueryableRoot, WrittenReferences>();
 const ownershipOfRoot = new WeakMap<QueryableRoot, WeakMap<MLMLSpec, Map<string, Ownership>>>();
 
@@ -136,7 +145,12 @@ export function getAriaOwner(
 	specs: MLMLSpec,
 	version: ARIAVersion,
 ): Element | null {
-	return getOwnership(el, specs, version)?.ownersOf.get(el)?.[0] ?? null;
+	// Most elements are not referred to, which is told without the references being resolved: every ancestor of an element
+	// is asked, and until the elements are settled the references would be resolved again for each
+	const id = el.getAttribute('id');
+	return id && getReferrers(el)?.ids.has(id)
+		? (getOwnership(el, specs, version)?.ownersOf.get(el)?.[0] ?? null)
+		: null;
 }
 
 /**
@@ -155,7 +169,7 @@ export function getAriaOwnedElements(
 	specs: MLMLSpec,
 	version: ARIAVersion,
 ): Element[] {
-	return [...(getOwnership(el, specs, version)?.ownedBy.get(el) ?? [])];
+	return el.hasAttribute('aria-owns') ? [...(getOwnership(el, specs, version)?.ownedBy.get(el) ?? [])] : [];
 }
 
 /**
@@ -368,15 +382,34 @@ function getWrittenReferences(
 	el: Element,
 ): WrittenReferences | null {
 	const root = getQueryableRoot(el);
-	if (!root) {
-		return null;
-	}
-	let written = writtenOfRoot.get(root);
-	if (!written) {
-		written = computeWrittenReferences(root);
-		writtenOfRoot.set(root, written);
-	}
-	return written;
+	return (
+		root &&
+		keepIfSettled(writtenOfRoot, root, el, () => computeWrittenReferences(root, getReferrers(el)?.elements ?? []))
+	);
+}
+
+function getReferrers(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): Referrers | null {
+	const root = getQueryableRoot(el);
+	return (
+		root &&
+		memoizeAnswer(getAnswers(referrersOfRoot, root, el), root, 'referrers', () => {
+			// The elements that a component renders are elements of the tree as well, in the order it renders them
+			const elements = [...getElementsInTreeOrder(root)].filter(
+				el => el.hasAttribute('aria-owns') && el.getRootNode() === root,
+			);
+			return { elements, ids: new Set(elements.flatMap(el => getOwnedIds(el))) };
+		})
+	);
+}
+
+function getOwnedIds(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	referrer: Element,
+): readonly string[] {
+	return splitOnAsciiWhitespace(referrer.getAttribute('aria-owns') ?? '');
 }
 
 function getOwnership(
@@ -386,30 +419,17 @@ function getOwnership(
 	version: ARIAVersion,
 ): Ownership | null {
 	const root = getQueryableRoot(el);
-	const written = getWrittenReferences(el);
-	if (!root || !written) {
+	if (!root) {
 		return null;
 	}
-	let ofSpecs = ownershipOfRoot.get(root);
-	if (!ofSpecs) {
-		ofSpecs = new WeakMap();
-		ownershipOfRoot.set(root, ofSpecs);
-	}
-	let cache = ofSpecs.get(specs);
-	if (!cache) {
-		cache = new Map();
-		ofSpecs.set(specs, cache);
-	}
+	const ofSpecs = keepIfSettled(ownershipOfRoot, root, el, () => new WeakMap());
 	// The computation of a name may be what asks first: the role of an owner may depend on that name
-	return memoizeAnswer(cache, root, `ownership:${version}`, () => computeOwnership(written, specs, version));
+	return memoizeAnswer(getAnswers(ofSpecs, specs, el), root, `ownership:${version}`, () =>
+		computeOwnership(getReferrers(el)?.elements ?? [], specs, version),
+	);
 }
 
-function computeWrittenReferences(root: QueryableRoot): WrittenReferences {
-	// The elements that a component renders are elements of the tree as well, in the order it renders them
-	const elements = [...getElementsInTreeOrder(root)].filter(el => el.getRootNode() === root);
-
-	const referrers = elements.filter(el => el.hasAttribute('aria-owns'));
-
+function computeWrittenReferences(root: QueryableRoot, referrers: readonly Element[]): WrittenReferences {
 	const writtenOwnerOf = new Map<Element, Element>();
 	const knownReferrersOf = new Map<Element, Element[]>();
 	const mayBeOwnedByUnknown = new Set<Element>();
@@ -421,7 +441,7 @@ function computeWrittenReferences(root: QueryableRoot): WrittenReferences {
 		if (ownsUnknown) {
 			unknownIdsMayBeOwned = true;
 		}
-		for (const id of splitOnAsciiWhitespace(referrer.getAttribute('aria-owns') ?? '')) {
+		for (const id of getOwnedIds(referrer)) {
 			const target = getReferencedElement(referrer, id);
 			if (!target || target === referrer) {
 				continue;
@@ -436,7 +456,8 @@ function computeWrittenReferences(root: QueryableRoot): WrittenReferences {
 			}
 		}
 	}
-	if (elements.some(el => !el.hasAttribute('aria-owns') && mayAttrBeSetByCode(el, 'aria-owns'))) {
+	const mayOwnUnknown = (el: Element) => !el.hasAttribute('aria-owns') && mayAttrBeSetByCode(el, 'aria-owns');
+	if ([...getElementsInTreeOrder(root)].some(el => mayOwnUnknown(el) && el.getRootNode() === root)) {
 		unknownIdsMayBeOwned = true;
 	}
 
@@ -449,7 +470,6 @@ function computeWrittenReferences(root: QueryableRoot): WrittenReferences {
 	);
 
 	return {
-		referrers,
 		writtenOwnerOf,
 		knownOwnerOf,
 		knownReferrersOf,
@@ -460,14 +480,14 @@ function computeWrittenReferences(root: QueryableRoot): WrittenReferences {
 	};
 }
 
-function computeOwnership(written: WrittenReferences, specs: MLMLSpec, version: ARIAVersion): Ownership {
+function computeOwnership(referrers: readonly Element[], specs: MLMLSpec, version: ARIAVersion): Ownership {
 	const ownersOf = new Map<Element, readonly Element[]>();
-	for (const referrer of written.referrers) {
+	for (const referrer of referrers) {
 		// The `aria-owns` of an excluded element is not resolved, so it takes no part in the order
 		if (isExcludedOwner(referrer, specs, version)) {
 			continue;
 		}
-		for (const id of splitOnAsciiWhitespace(referrer.getAttribute('aria-owns') ?? '')) {
+		for (const id of getOwnedIds(referrer)) {
 			const target = getReferencedElement(referrer, id);
 			if (!target || target === referrer || isHiddenFromAllUsers(target)) {
 				continue;
@@ -482,8 +502,8 @@ function computeOwnership(written: WrittenReferences, specs: MLMLSpec, version: 
 	removeCycles(ownersOf);
 
 	const ownedBy = new Map<Element, Element[]>();
-	for (const referrer of written.referrers) {
-		for (const id of splitOnAsciiWhitespace(referrer.getAttribute('aria-owns') ?? '')) {
+	for (const referrer of referrers) {
+		for (const id of getOwnedIds(referrer)) {
 			const target = getReferencedElement(referrer, id);
 			if (!target || !ownersOf.get(target)?.includes(referrer)) {
 				continue;
