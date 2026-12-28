@@ -370,17 +370,9 @@ export function getMovableCodeBetween<T extends RuleConfigValue, O extends Plain
 		return [];
 	}
 	return nodeList.slice(nodeList.indexOf(before) + 1, Math.max(0, nodeList.indexOf(after))).flatMap(node => {
-		if (!node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-			return [];
-		}
-		let parent = node.syntacticalParentNode;
-		while (parent?.is(parent.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-			parent = parent.syntacticalParentNode;
-		}
-		return parent?.is(parent.ELEMENT_NODE) &&
-			parent.writtenTag.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
-			PARTS_OF_TABLE.has(parent.writtenTag.localName)
-			? [node]
+		const tag = node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) ? node.parentElement?.writtenTag : undefined;
+		return tag?.namespaceURI === HTML_NAMESPACE && PARTS_OF_TABLE.has(tag.localName)
+			? [node as ChildNode<T, O>]
 			: [];
 	});
 }
