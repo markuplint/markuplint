@@ -43,7 +43,6 @@ const UNIT_SPECS: ReadonlySet<string> = new Set([
 	'no-unsupported-browser-features/resolve-browsers.spec.ts',
 	'permitted-contents/choice.spec.ts',
 	'permitted-contents/choose-contents.spec.ts',
-	'permitted-contents/content-model.cache.spec.ts',
 	'permitted-contents/count-pattern.spec.ts',
 	'permitted-contents/debug.spec.ts',
 	'permitted-contents/fits.spec.ts',

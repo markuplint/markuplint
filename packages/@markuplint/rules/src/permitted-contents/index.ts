@@ -7,7 +7,7 @@ import { getTextOfEveryRender, isTurnedOff, scopeAt } from '../helpers.js';
 import { getReportedNode } from '../rendered-children.js';
 
 import { validateAroundGiven } from './around-given.js';
-import { contentModel, hasTagRule } from './content-model.js';
+import { contentModel, findTagRule, hasSpec, hasTagRule } from './content-model.js';
 import { normalizeTagRules } from './normalize-tag-rules.js';
 import meta from './meta.js';
 import { clearTransparentMode, transparentMode } from './represent-transparent-nodes.js';
@@ -23,13 +23,20 @@ export default createRule<TagRule[], Options>({
 	},
 	async verify({ document, report, t }) {
 		await document.walkOn('Element', el => {
-			// Build the mode list. `'pretended'` always runs and preserves the historical
-			// behaviour. `'origin'` additionally fires when the element is pretending and
+			// Build the mode list. `'pretended'` always runs.
+			// `'tag-rule'` additionally fires when the user has declared a content model for an element that the
+			// specification has: the setting limits the content model of the specification and does not replace it, so each
+			// is checked on its own. What both tell of a node is reported once, as `report` leaves out a repeated message.
+			// `'origin'` additionally fires when the element is pretending and
 			// the user has declared a content model keyed on its original AST name, so
 			// that user-defined custom-tag rules are not silently bypassed by pretending
 			// (see issue #3739).
 			const tagRules = normalizeTagRules(el.rule.value);
 			const modes: Mode[] = ['pretended'];
+			const owner = getContentOwner(el, 'pretended');
+			if (hasSpec(owner) && findTagRule(owner, tagRules)) {
+				modes.push('tag-rule');
+			}
 			if (el.pretenderContext?.type === 'pretender' && tagRules.some(r => hasTagRule(el, r))) {
 				modes.push('origin');
 			}
@@ -181,8 +188,7 @@ export default createRule<TagRule[], Options>({
  *
  * In `'origin'` mode, uses {@link getWrittenName} so that the diagnostic refers
  * to the original AST identity (e.g. the component name `"Breadcrumbs"`) rather
- * than the pretender target (`"nav"`). `'pretended'` mode preserves the historical
- * behaviour and prints the visible `localName`.
+ * than the pretender target (`"nav"`). The other modes print the visible `localName`.
  *
  * @param scope - The child node to generate a name for.
  * @param t - The translator function for localized message formatting.

@@ -32,7 +32,7 @@ import {
 } from '../render-patterns.js';
 
 import { chooseContents, isTakenByAnyModel } from './choose-contents.js';
-import { resolveContentModel } from './content-model.js';
+import { findTagRule, getModeOfChild, resolveContentModelsOfChild } from './content-model.js';
 import { fits } from './fits.js';
 import { acceptsText, isExcluded, matchesSelector } from './matches-selector.js';
 import { order } from './order.js';
@@ -45,6 +45,7 @@ import {
 	isMatched,
 	isNotRendered,
 	isTextOnly,
+	isShadowTree,
 	isTransparent,
 	isUnknownCode,
 	joinTexts,
@@ -132,8 +133,14 @@ export function start(
 		result =>
 			!(el.isCutByBranch && isMissing(result)) && !mayBeApart(result.scope, el, ({ localName }) => localName),
 	);
-	if ((hasOpaqueBranches || hasUnknownCode) && found.some(result => isExtra(result)) && !mayHaveExtraNode()) {
-		found = found.filter(result => !isExtra(result));
+	if (hasOpaqueBranches || hasUnknownCode) {
+		for (const isInBranch of [true, false]) {
+			const isAsked = (result: ContentModelResult) =>
+				isExtra(result) && isInOpaqueBranch(result.hint.not ?? result.scope) === isInBranch;
+			if (found.some(result => isAsked(result)) && !mayHaveExtraNode(isInBranch)) {
+				found = found.filter(result => !isAsked(result));
+			}
+		}
 	}
 	if (hasOpaqueBranches && found.some(result => isMissing(result))) {
 		const isMissingInEveryBranch = readEveryBranch();
@@ -152,17 +159,59 @@ export function start(
 	/**
 	 * Whether a render has a child that the content model does not take, whatever the code renders whose output is not
 	 * known ({@link fits}). With more branches than can be read in each way that they are rendered, they are not known.
+	 *
+	 * One render with a child too many is enough (`<h1 />{#if a}<h1 />{/if}` where one `h1` is allowed). But what a branch has
+	 * that has no place even by itself is told only when every render has such a child. Otherwise it is left out here, as the
+	 * children beside it are right: the `h1` of `{#if a}<p />{/if}<h1 />`, and of `{#if a}<h1 />{:else}<p />{/if}`, whose
+	 * second block is left over because each branch counts for a node.
+	 *
+	 * @param isInBranch - Whether the child is one in an element that stands for a branch (`<template v-if>`), which is found
+	 *   only when the element disallows it at any depth: such a child is told when one render has it
 	 */
-	function mayHaveExtraNode(): boolean {
+	function mayHaveExtraNode(isInBranch: boolean): boolean {
 		if (typeof contents === 'boolean') {
 			return !contents;
 		}
 		const patterns = hasOpaqueBranches ? (getRenderPatterns(el) ?? getKnownParts(el)) : givenPatterns;
-		return withoutTransparentMode(() =>
-			patterns.some(
-				pattern => !hasPlaceForAll(choose(contents, expandChildren(el, [...pattern], mode), options), pattern),
-			),
-		);
+		const written = new Set(children);
+		const hasPlace = (pattern: readonly ChildNode[]) =>
+			hasPlaceForAll(choose(contents, readChildren(pattern), options), pattern);
+		return withoutTransparentMode(() => {
+			const extra = patterns.filter(pattern => !hasPlace(pattern));
+			return (
+				extra.length > 0 &&
+				(isInBranch ||
+					extra.length === patterns.length ||
+					extra.some(pattern => {
+						const others = pattern.filter(node => written.has(node) || hasPlace([node]));
+						return others.length === pattern.length || !hasPlace(others);
+					}))
+			);
+		});
+	}
+
+	/**
+	 * Whether a component that is left out ({@link isIgnoredComponent}) has a tag rule, which may make it transparent: then
+	 * what it has is a child of `el` (`representTransparentNodes`).
+	 */
+	function mayPassItsContent(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		child: ChildNode,
+	): boolean {
+		return child.is(child.ELEMENT_NODE) && !isUnknownWrapper(child) && !!findTagRule(child, rules);
+	}
+
+	/** Whether the node is in an element that stands for a branch, in `el` */
+	function isInOpaqueBranch(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		node: ChildNode,
+	): boolean {
+		for (let parent = node.parentElement; parent && parent !== el; parent = parent.parentElement) {
+			if (standsForBranch(parent)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** The model that `el` has when a pattern of its children is rendered, which is given as `expandChildren` gives it */
@@ -174,6 +223,23 @@ export function start(
 		evaluatedPatterns = 1,
 	): Contents {
 		return chooseContents(contents, el, expanded, rules, specs, options, mode, evaluatedPatterns);
+	}
+
+	/**
+	 * The children of a pattern as they are in the output. A `template` that is the shadow tree of the element is one only for a
+	 * content model that names it (`template[shadowrootmode]`), as it is no child in the DOM.
+	 */
+	function readChildren(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		pattern: readonly ChildNode[],
+	): readonly ChildNode[] {
+		const nodes = expandChildren(el, [...pattern], mode);
+		if (!nodes.some(node => isShadowTree(node))) {
+			return nodes;
+		}
+		const isNamed =
+			typeof contents !== 'boolean' && getQueries(contents).some(query => /\btemplate\b/iu.test(query));
+		return isNamed ? nodes : nodes.filter(node => !isShadowTree(node));
 	}
 
 	/** What is read once of a model for all the patterns of the children */
@@ -197,10 +263,10 @@ export function start(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		pattern: readonly ChildNode[],
 	): boolean {
-		const nodes = expandChildren(el, [...pattern], mode).filter(
+		const nodes = readChildren(pattern).filter(
 			child =>
 				!isNotRendered(child) &&
-				!isIgnoredComponent(child) &&
+				(!isIgnoredComponent(child) || mayPassItsContent(child)) &&
 				!(child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && getTextOfEveryRender(child) === null) &&
 				!isBlankText(child),
 		);
@@ -223,7 +289,9 @@ export function start(
 		if (!child.is(child.ELEMENT_NODE) || getSlotContent(child, mode)) {
 			return false;
 		}
-		const contentsOfChild = resolveContentModel(child, rules, specs, mode);
+		const modeOfChild = getModeOfChild(child, rules, mode);
+		const models = resolveContentModelsOfChild(child, rules, modeOfChild);
+		const contentsOfChild = models[Math.min(options.modelOfChild ?? 0, models.length - 1)];
 		if (!contentsOfChild || typeof contentsOfChild === 'boolean' || !mayBeTransparent(contentsOfChild)) {
 			return false;
 		}
@@ -239,7 +307,7 @@ export function start(
 				rules,
 				specs,
 				options,
-				mode,
+				modeOfChild,
 				patterns.length,
 			);
 			if (!modelOfChild.some(entry => isTransparent(entry))) {
@@ -250,7 +318,10 @@ export function start(
 			return hasPlaceForAll(
 				model,
 				pattern.filter(
-					node => !queries.some(query => matchesSelector(query, node, specs, 0, mode).matched.includes(node)),
+					node =>
+						!queries.some(query =>
+							matchesSelector(query, node, specs, 0, modeOfChild).matched.includes(node),
+						),
 				),
 			);
 		});
@@ -296,7 +367,7 @@ export function start(
 					results.find(result => isMissing(result)) ??
 					(typeof contents !== 'boolean' &&
 					results.some(result => isExtra(result)) &&
-					hasPlaceForAll(choose(contents, expandChildren(el, [...pattern], mode), options), pattern)
+					hasPlaceForAll(choose(contents, readChildren(pattern), options), pattern)
 						? results.find(result => isExtra(result))
 						: undefined);
 				if (!missing || nodes.some(node => mayRenderMissingText(node, missing))) {
@@ -318,7 +389,7 @@ export function start(
 			return [];
 		}
 		const patterns = getRenderPatterns(el)?.map((pattern, _, { length }) => {
-			const expanded = expandChildren(el, [...pattern], mode);
+			const expanded = readChildren(pattern);
 			const model = choose(contents, expanded, options, length);
 			return {
 				pattern,
@@ -416,7 +487,7 @@ export function start(
 		options: EvaluationOptions,
 		evaluatedPatterns = given.length,
 	): ContentModelResult[] {
-		const expandedPatterns = given.map(children => expandChildren(el, children, mode));
+		const expandedPatterns = given.map(children => readChildren(children));
 		// Per pattern: a conditional branch without a component is evaluated as it is written
 		const hasIgnoredComponents = expandedPatterns.map(expanded =>
 			expanded.some(child => isIgnoredComponent(child)),
@@ -467,10 +538,18 @@ export function start(
 		expanded: readonly ChildNode[],
 		options: EvaluationOptions,
 	): readonly ChildNode[] {
+		const hasTextOnly = typeof model !== 'boolean' && getReadModel(model).hasTextOnly;
+		// What a transparent entry takes is not looked through, and the texts of an element are read as one
+		const isLookedThrough =
+			typeof model !== 'boolean' && !hasTextOnly && !model.some(entry => isTransparent(entry));
 		const written = expanded
 			.flatMap(child => [child, ...getExcludedNodes(model, child)])
-			.filter(child => !isNotRendered(child) && !isIgnoredComponent(child));
-		const children = typeof model !== 'boolean' && getReadModel(model).hasTextOnly ? joinTexts(written) : written;
+			.filter(
+				child =>
+					!isNotRendered(child) &&
+					(!isIgnoredComponent(child) || (isLookedThrough && mayPassItsContent(child))),
+			);
+		const children = hasTextOnly ? joinTexts(written) : written;
 		return options.evaluateConditionalChildNodes ? children : children.filter(child => !isBlankText(child));
 	}
 

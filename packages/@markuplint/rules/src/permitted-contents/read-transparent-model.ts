@@ -39,7 +39,7 @@ type Part = { readonly from: number; readonly to: number; readonly condition: st
  * @param rules - User-defined tag rules
  * @param specs - The resolved spec data for content model lookups
  * @param options - Validation behavior options
- * @param mode - Whether we are evaluating the element's `'origin'` or `'pretended'` identity
+ * @param mode - Which identity we are evaluating (see `Mode`)
  * @returns The children that are left to the entry and its condition, or `null` when no entry is transparent
  */
 export function readTransparentModel(
