@@ -44,7 +44,7 @@ export function isConditionalBlock<T extends RuleConfigValue, O extends PlainDat
  * @param nodes - The nodes to expand, such as `MLNode#childNodes`
  * @param childNodesOf - What reads the nodes of a branch, when `nodes` are not the ones of `MLNode#childNodes`
  * (`getChildNodesWithUnknownOutput`)
- * @returns The nodes of every branch, in the order they are written
+ * @returns The nodes of every branch, in the order of the nodes given
  */
 export function expandConditionalBlocks<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

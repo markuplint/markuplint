@@ -305,7 +305,7 @@ function rendersChildrenInItself<T extends RuleConfigValue, O extends PlainData>
 }
 
 /**
- * The `template` elements that sit in the output under the host, in the order of the markup,
+ * The `template` elements that sit in the output under the host, in tree order,
  * seen through what the engine renders away.
  *
  * @param host - A shadow host candidate

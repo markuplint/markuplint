@@ -32,7 +32,7 @@ export function isFlattened<T extends RuleConfigValue, O extends PlainData>(
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param node - A node
- * @returns The nodes, in the order that they are written in
+ * @returns The nodes, in tree order
  */
 export function getChildNodesWithText<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -76,7 +76,7 @@ export function writesToldText<T extends RuleConfigValue, O extends PlainData>(
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param node - A node
- * @returns The nodes, in the order that they are written in
+ * @returns The nodes, in tree order
  */
 export function getChildNodesWithUnknownOutput<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -91,7 +91,7 @@ export function getChildNodesWithUnknownOutput<T extends RuleConfigValue, O exte
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param nodes - Nodes of `MLNode#getPureChildNodes`
- * @returns The nodes, in the order that they are written in
+ * @returns The nodes, in tree order
  */
 export function flattenChildNodes<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

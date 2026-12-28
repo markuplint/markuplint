@@ -221,7 +221,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	#getLocalNameIn(namespace: NamespaceURI): string {
-		const name = this._astToken.nodeName;
+		const { nodeName, renamedFrom } = this._astToken;
+		// The parser changes the name only in HTML: an `image` in a component that renders an `svg` is one of SVG
+		const name = namespace === HTML_NAMESPACE ? nodeName : (renamedFrom ?? nodeName);
 		return namespace !== HTML_NAMESPACE && this.ownerMLDocument.attrNameRoute === 'dom-api'
 			? name.split(':')[1] || name
 			: name;
@@ -587,8 +589,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * `textarea`.
 	 *
 	 * A rule about the source asks it: whether a tag needs an end tag, or a character has to be escaped. {@link rawName} is the
-	 * name without its case folded. {@link readAsWritten} reads the element that is written without its pretender, which is a
-	 * `textarea` for that `<component>`.
+	 * name as the source has it: its case is not folded, and it is `image` for an `<image>` that the parser makes an
+	 * `img`. {@link readAsWritten} reads the element that is written without its pretender, which is a `textarea` for that
+	 * `<component>`.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 */
@@ -3598,7 +3601,18 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 */
 	get rawName() {
-		return this._astToken.writtenName ?? this._astToken.nodeName;
+		return this._astToken.writtenName ?? this._astToken.renamedFrom ?? this._astToken.nodeName;
+	}
+
+	/**
+	 * The name that the tag has (`image` of `<image>`), when the HTML parser gives the element another one (`img`, its
+	 * {@link localName}); `undefined` for any other element.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
+	 */
+	get renamedFrom(): string | undefined {
+		return this.#namespaceURI === HTML_NAMESPACE ? this._astToken.renamedFrom : undefined;
 	}
 
 	/**
@@ -5465,6 +5479,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				raw: `<${nodeName}>`,
 				nodeName,
 				writtenName: undefined,
+				renamedFrom: undefined,
 				fragmentNamespace: undefined,
 				contentNamespace: undefined,
 				namespace,
@@ -5748,6 +5763,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			{
 				...this._astToken,
 				writtenName: undefined,
+				renamedFrom: undefined,
 				fragmentNamespace: undefined,
 				contentNamespace: undefined,
 				childNodes: [],
