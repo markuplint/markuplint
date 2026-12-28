@@ -130,7 +130,8 @@ export function start(
 	}
 
 	let found = evaluatePatterns(givenPatterns, options).filter(
-		result => !(el.isCutByBranch && isMissing(result)) && !mayBeApart(result.scope, el),
+		result =>
+			!(el.isCutByBranch && isMissing(result)) && !mayBeApart(result.scope, el, ({ localName }) => localName),
 	);
 	if ((hasOpaqueBranches || hasUnknownCode) && found.some(result => isExtra(result)) && !mayHaveExtraNode()) {
 		found = found.filter(result => !isExtra(result));

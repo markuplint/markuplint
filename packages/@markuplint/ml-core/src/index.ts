@@ -26,4 +26,7 @@ export * from './utils/index.js';
 export * from './violation-collector.js';
 export * from './virtual-rule.js';
 
-export type { AccessibilityProperties, PretenderSlotContent } from './ml-dom/node/types.js';
+// For the rules that ask what an element of a pretender makes of what is written in it
+export { getChildNamespace } from '@markuplint/parser-utils';
+
+export type { AccessibilityProperties, PretenderSlotContent, WrittenTag } from './ml-dom/node/types.js';

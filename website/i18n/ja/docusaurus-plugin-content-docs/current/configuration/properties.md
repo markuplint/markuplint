@@ -952,6 +952,8 @@ Vueのファイルでは、Vue自身が持つネイティブタグのリスト�
 
 要素の属性を参照するルール（`meter-value-bounds`、`label-for-references-labelable`など）は、これが`true`のときだけ、プリテンダーの要素を検査します。`true`でなければ、コンポーネントに書いた属性が要素に渡されるかどうかを判別できないためです。要素を`element`で指定した場合も、[`as.elementFromAttr`](#pretenders/as-element-from-attr)で指定した場合も同じです。
 
+ただし、カスタム要素の`slot`属性は、この指定に関係なく使われます。ブラウザがカスタム要素自身の属性として読み取るためです。
+
 ```jsx
 const MyComponent = props => {
   return <div {...props}>{props.children}</div>;

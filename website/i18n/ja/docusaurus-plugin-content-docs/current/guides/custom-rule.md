@@ -154,6 +154,8 @@ report({
 
 `rawName`は、ソースコードに書かれている名前です。コンポーネントに書かれている属性が`attributes`に含まれるのは、プリテンダーに[`inheritAttrs`](/docs/configuration/properties#asinheritattrs)があるときだけです。ないときは、`<MyButton class="a">`に対して`matches('[class]')`は`true`を返しますが、`getAttribute('class')`は`null`を返します。
 
+プリテンダーがあっても、ソースコードの読み方は変わりません。終了タグが必要か、文字をエスケープする必要があるかなど、ソースコードについてのルールでは`writtenTag`を使います。その`localName`と`namespaceURI`は、書かれているタグのものです。プリテンダーが`textarea`の`<x-field>`なら、`x-field`になります。
+
 ### ツリー
 
 `<template>`要素の内容と宣言的シャドウルートは、DOMと同じく独立したツリーです。

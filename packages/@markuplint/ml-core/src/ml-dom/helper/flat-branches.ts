@@ -41,6 +41,7 @@ export type FlatPart<N> =
 /**
  * The elements that a document has one of, whatever the source has: the parser adds the attributes of a second tag to
  * the first one. So the one of a branch is there for the other branches as well.
+ * The parser goes by the tag (`MLElement#writtenTag`): a component that stands for a `body` is where it is written.
  */
 const ELEMENTS_OF_DOCUMENT: ReadonlySet<string> = new Set(['html', 'head', 'body']);
 
@@ -146,7 +147,8 @@ function readFlatBranches(
 	if (!node.is(node.ELEMENT_NODE)) {
 		return getFlatBranchesOfPlace(node);
 	}
-	if (ELEMENTS_OF_DOCUMENT.has(node.localName) && node.namespaceURI === HTML_NAMESPACE) {
+	const { localName, namespaceURI } = node.writtenTag;
+	if (ELEMENTS_OF_DOCUMENT.has(localName) && namespaceURI === HTML_NAMESPACE) {
 		return [];
 	}
 	if (!node.isOmitted) {

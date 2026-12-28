@@ -7,7 +7,7 @@ import type { MLChildNode } from './child-node.js';
 import type { MLDocument } from './document.js';
 import type { MLNamedNodeMap } from './named-node-map.js';
 import type { MLNode } from './node.js';
-import type { ElementNodeType, KnownChildren, PretenderContext, PretenderSlotContent } from './types.js';
+import type { ElementNodeType, KnownChildren, PretenderContext, PretenderSlotContent, WrittenTag } from './types.js';
 import type {
 	ElementType,
 	MLASTAttr,
@@ -185,10 +185,12 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	/**
 	 * Whether this element belongs to a non-HTML namespace (e.g., SVG or MathML).
 	 *
-	 * Unlike {@link namespaceURI}, it does not follow the pretender: it says how the tag
-	 * written here is parsed (whether the case of its name is kept, whether `/>` closes
-	 * it), and the tag of a component is not parsed as the element it renders. An element
-	 * given to a component as a child is, as it ends up inside what the component renders.
+	 * Unlike {@link namespaceURI}, it does not follow the pretender of the element: the tag of
+	 * a component is not that of the element it renders. It does follow the pretender of what
+	 * the element is in, as an element given to a component as a child ends up inside what the
+	 * component renders: whether the case of the name is kept there, and whether `/>` closes the
+	 * element, as in `<my:icon><path /></my:icon>` of a template language, whose page has the
+	 * `path` in an `svg`. How the tag is read in the source alone is told by {@link writtenTag}.
 	 */
 	get isForeignElement(): boolean {
 		return this.#namespaceURI !== HTML_NAMESPACE;
@@ -215,8 +217,12 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @see https://html.spec.whatwg.org/multipage/parsing.html#create-an-element-for-the-token
 	 */
 	get #localName(): string {
+		return this.#getLocalNameIn(this.#namespaceURI);
+	}
+
+	#getLocalNameIn(namespace: NamespaceURI): string {
 		const name = this._astToken.nodeName;
-		return this.isForeignElement && this.ownerMLDocument.attrNameRoute === 'dom-api'
+		return namespace !== HTML_NAMESPACE && this.ownerMLDocument.attrNameRoute === 'dom-api'
 			? name.split(':')[1] || name
 			: name;
 	}
@@ -572,6 +578,37 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * The tag close character string (e.g., `>` or `/>` or `%>`).
 	 */
 	readonly tagCloseChar: string;
+
+	/**
+	 * The tag as what reads the source takes it, which is not always the element that {@link localName} and
+	 * {@link namespaceURI} tell: a pretender changes nothing of how its tag, its end tag and the characters in it are read, nor
+	 * does the namespace of where a component renders the element. To a compiler (`TextReading`),
+	 * `<component is="textarea">` is a `component`. The HTML parser reads what `#{"textarea"}` of Pug renders, so that is a
+	 * `textarea`.
+	 *
+	 * A rule about the source asks it: whether a tag needs an end tag, or a character has to be escaped. {@link rawName} is the
+	 * name without its case folded. {@link readAsWritten} reads the element that is written without its pretender, which is a
+	 * `textarea` for that `<component>`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 */
+	get writtenTag(): WrittenTag {
+		// Nothing of it changes after the document is parsed
+		this.#writtenTag ??= this.#readWrittenTag();
+		return this.#writtenTag;
+	}
+	#writtenTag: WrittenTag | undefined;
+
+	#readWrittenTag(): WrittenTag {
+		const { namespace, contentNamespace } = this._astToken;
+		const document = this.ownerMLDocument;
+		const isReadByCompiler = this.isNamedByValue && document.textReading !== 'html';
+		return {
+			localName: isReadByCompiler ? this.rawName : this.#foldName(this.#getLocalNameIn(namespace), namespace),
+			namespaceURI: namespace,
+			contentNamespaceURI: contentNamespace ?? namespace,
+		};
+	}
 
 	/**
 	 * The tag open character string (e.g., `<` or `<%`).
@@ -1578,18 +1615,20 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		}
 		if (this.isForeignElement) {
 			// The name, the namespace and the language do not change, so the name is worked out once.
-			this.#foreignLocalName ??= this.#isNamedByHTMLParser
-				? adjustForeignTagName(asciiLowerCase(this.#localName), this.#namespaceURI)
-				: this.#localName;
+			this.#foreignLocalName ??= this.#foldName(this.#localName, this.#namespaceURI);
 			return this.#foreignLocalName;
 		}
-		if (this.elementType !== 'html') {
-			return this.#localName;
+		return this.#foldName(this.#localName, this.#namespaceURI);
+	}
+
+	/**
+	 * Folds the case of the name of this element as the language does in a namespace.
+	 */
+	#foldName(name: string, namespace: NamespaceURI): string {
+		if (namespace !== HTML_NAMESPACE) {
+			return this.#isNamedByHTMLParser ? adjustForeignTagName(asciiLowerCase(name), namespace) : name;
 		}
-		if (this.ownerMLDocument.tagNameCaseSensitive) {
-			return this.#localName;
-		}
-		return this.#localName.toLowerCase();
+		return this.elementType !== 'html' || this.ownerMLDocument.tagNameCaseSensitive ? name : name.toLowerCase();
 	}
 
 	/**
@@ -5427,6 +5466,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				nodeName,
 				writtenName: undefined,
 				fragmentNamespace: undefined,
+				contentNamespace: undefined,
 				namespace,
 				elementType: isComponent ? 'authored' : 'html',
 				attributes,
@@ -5709,6 +5749,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				...this._astToken,
 				writtenName: undefined,
 				fragmentNamespace: undefined,
+				contentNamespace: undefined,
 				childNodes: [],
 				pairNodeUuid: null,
 				renderedAway: undefined,

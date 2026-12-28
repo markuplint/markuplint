@@ -1614,3 +1614,19 @@ describe('a directive satisfies the name that it is written with', () => {
 		]);
 	});
 });
+
+test('[require-attr-081] the attributes of an ignored `html` tag are not those of a component that stands for an `html`', async () => {
+	const { violations } = await mlRuleTest(rule, '<div><x-a>a</x-a><html lang="ja"></div>', {
+		nodeRule: [{ selector: 'x-a', rule: 'lang' }],
+		pretenders: { data: [{ selector: 'x-a', as: 'html' }] },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "html" element expects the "lang" attribute',
+			raw: '<x-a>',
+		},
+	]);
+});

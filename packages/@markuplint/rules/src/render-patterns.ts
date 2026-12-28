@@ -1,4 +1,4 @@
-import type { ChildNode, Document, FlatBranch } from '@markuplint/ml-core';
+import type { ChildNode, Document, Element, FlatBranch } from '@markuplint/ml-core';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { getFlatBranchesIn, isConditionalBlock, mayRepeat, rendersOneOf } from '@markuplint/ml-core';
@@ -122,6 +122,8 @@ type AnyNode<T extends RuleConfigValue, O extends PlainData> = Document<T, O>['n
  * @template O - The rule options type
  * @param node - A node
  * @param around - What the node is in in the source, or a tag before it that decides what it is in
+ * @param getName - Reads the name of an element: `localName` when the question is what is rendered, and that of `writtenTag`
+ *   when it is how the parser reads the tags
  * @returns `true` if nothing is to be told of the node being in it
  */
 export function mayBeApart<T extends RuleConfigValue, O extends PlainData>(
@@ -129,10 +131,12 @@ export function mayBeApart<T extends RuleConfigValue, O extends PlainData>(
 	node: AnyNode<T, O>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	around: AnyNode<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	getName: (el: Element<T, O>) => string,
 ): boolean {
 	return (
 		getFlatBranchesIn(node, around).some(({ type }) => type !== 'each') &&
-		getFlatBranchesIn(around, node).some(branch => !isInEveryBranch(around, branch))
+		getFlatBranchesIn(around, node).some(branch => !isInEveryBranch(around, branch, getName))
 	);
 }
 
@@ -140,6 +144,8 @@ function isInEveryBranch<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: AnyNode<T, O>,
 	branch: FlatBranch,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	getName: (el: Element<T, O>) => string,
 ): boolean {
 	const document = el.ownerMLDocument;
 	return (
@@ -152,7 +158,7 @@ function isInEveryBranch<T extends RuleConfigValue, O extends PlainData>(
 					node =>
 						node.is(node.ELEMENT_NODE) &&
 						node.isCutByBranch &&
-						node.localName === el.localName &&
+						getName(node) === getName(el) &&
 						getFlatBranchesIn(node, document).includes(other),
 				),
 		)

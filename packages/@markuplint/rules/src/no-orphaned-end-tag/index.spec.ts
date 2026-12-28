@@ -714,3 +714,52 @@ test('[no-orphaned-end-tag-045] a `</` that the source ends in is no end tag in 
 		expect(violations.map(({ col, raw }) => ({ col, raw }))).toStrictEqual([{ col: start.length + 14, raw: '</' }]);
 	}
 });
+
+describe('a component that has a pretender', () => {
+	const lint = async (code: string, as: string, language: string) =>
+		(
+			await mlRuleTest(rule, code, {
+				parser: { '.*': `@markuplint/${language}-parser` },
+				pretenders: {
+					data: [
+						{ selector: 'x-a', as },
+						{ selector: 'x-b', as: 'table' },
+					],
+				},
+			})
+		).violations;
+
+	test.each(['textarea', 'title', 'script', 'style'])(
+		'[no-orphaned-end-tag-046] a `</` that the source ends in is no text of a `%s`',
+		async as => {
+			expect(await lint('<x-a>a</', as, 'html')).toStrictEqual([
+				{ severity: 'error', line: 1, col: 7, message: 'An unclosed end tag detected', raw: '</' },
+			]);
+		},
+	);
+
+	test.each(['html', 'head', 'body', 'div'])(
+		'[no-orphaned-end-tag-047] the start tag is in one render only, though it stands for a `%s`',
+		async as => {
+			expect(await lint('<% if (a) { %><x-a><% } %>b</x-a>', as, 'ejs')).toStrictEqual([orphan(1, 28, '</x-a>')]);
+		},
+	);
+
+	test.each(['a', 'table', 'x-b'])(
+		'[no-orphaned-end-tag-048] an end tag closes what is around it by the names that are written: as `%s`',
+		async as => {
+			expect(await lint('<x-b><% if (a) { %><x-a><% } %>c</x-a></x-b>', as, 'ejs')).toStrictEqual([
+				orphan(1, 33, '</x-a>'),
+			]);
+		},
+	);
+
+	test('[no-orphaned-end-tag-049] an end tag is not that of an element which the parser would make for the component', async () => {
+		expect(
+			await lint('<table><% if (a) { %><tbody><% } %><x-a>c</x-a></tbody></table>', 'tr', 'ejs'),
+		).toStrictEqual([orphan(1, 48, '</tbody>')]);
+		expect(await lint('<ul><x-a>a<% if (b) { %><li><% } %>c</li></ul>', 'li', 'ejs')).toStrictEqual([
+			orphan(1, 37, '</li>'),
+		]);
+	});
+});

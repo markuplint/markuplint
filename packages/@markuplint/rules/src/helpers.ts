@@ -188,6 +188,10 @@ export function resolveForwardedReference<T extends RuleConfigValue, O extends P
  * so that `<div />` stays open. A language whose tags are those of XML (JSX, Vue, Svelte, Astro and MDX) ends any
  * element with it.
  *
+ * What is in a tag of a template language is in what the pretender says that the tag renders (`MLElement#isForeignElement`): the
+ * page has `<svg><path /></svg>` for `<my:icon><path /></my:icon>`. A component that runs in the browser would leave the `path`
+ * open, but the source does not tell which of the two it is, so nothing is reported.
+ *
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
  */
 export function isSelfClosed<T extends RuleConfigValue, O extends PlainData>(
