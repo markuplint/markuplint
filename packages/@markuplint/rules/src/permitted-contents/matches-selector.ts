@@ -70,6 +70,7 @@ export function acceptsText(query: string, specs: Specs): boolean {
  * @param depth - The current recursion depth, used for debug logging namespacing.
  * @param mode - The identity of the element to evaluate
  * @param ignoresUnresolvedComponents - See `EvaluationOptions`
+ * @param isModelOfUser - See `EvaluationOptions`
  * @returns A selector result indicating match status with diagnostic hints.
  */
 export function matchesSelector(
@@ -80,6 +81,7 @@ export function matchesSelector(
 	depth: number,
 	mode: Mode,
 	ignoresUnresolvedComponents = false,
+	isModelOfUser = false,
 ): SelectorResult {
 	const nodeLog = depthLog('node', depth);
 	const nodeEnabled = nodeLog.enabled;
@@ -226,13 +228,19 @@ export function matchesSelector(
 			};
 		}
 
-		let result = matches(customQuery ?? selector, childNode, specs, mode, ignoresUnresolvedComponents);
+		// `<image>` is a parse error that the parser has no code for, so it is reported here: no content model of the
+		// specification takes it, though the parser makes it an `img`
+		const isTaken = (selector: string) =>
+			childNode.renamedFrom === undefined || isModelOfUser
+				? matches(selector, childNode, specs, mode, ignoresUnresolvedComponents)
+				: { matched: false };
+		let result = isTaken(customQuery ?? selector);
 		// The siblings are looked at only for an element that the rest does not take.
 		// The first child is that of the element's own parent, also inside a transparent
 		// element, whose content model is derived from its parent's: `style` in
 		// `<div><p></p><noscript><style>` is the first child of the noscript.
 		if (!result.matched && selectorAsFirstChild != null && isContentModelFirstChild(childNode)) {
-			result = matches(selectorAsFirstChild, childNode, specs, mode, ignoresUnresolvedComponents);
+			result = isTaken(selectorAsFirstChild);
 		}
 		if (nodeEnabled) {
 			nodeLog('%s.matches(%s) => %s', childNode.raw, query, result.matched);

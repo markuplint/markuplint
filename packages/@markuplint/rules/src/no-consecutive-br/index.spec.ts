@@ -459,3 +459,30 @@ test.each([
 		expect((await mlRuleTest(rule, code, { parser })).violations).toStrictEqual(consecutive(col, raw));
 	},
 );
+
+test.each([
+	// Both are moved to the place before the table
+	['<div><table><br><tr><td>a</td></tr><br></table></div>', 1],
+	['<div>a<br><table><br><tr><td>a</td></tr></table></div>', 1],
+	// The table is between the two
+	['<div><table><tr><td>a</td></tr><br></table><br></div>', 0],
+])('[no-consecutive-br-027] the order is that of the tree: %s', async (code, count) => {
+	expect((await mlRuleTest(rule, code)).violations).toHaveLength(count);
+});
+
+test.each([
+	['<table><br><%= x %><br></table>', 0],
+	['<table><%= x %><br><br></table>', 1],
+	['<table><br><tr><td><%= x %></td></tr><br></table>', 1],
+])(
+	'[no-consecutive-br-028] what a block renders directly in a table is moved with the `br`: %s',
+	async (code, count) => {
+		const parser = { '.*': '@markuplint/ejs-parser' };
+		expect((await mlRuleTest(rule, code, { parser })).violations).toHaveLength(count);
+	},
+);
+
+test('[no-consecutive-br-029] the parser makes a `br` of each `</br>`, where it is', async () => {
+	const { violations } = await mlRuleTest(rule, '<div></br></br></br>x</div>');
+	expect(violations.map(({ col }) => col)).toStrictEqual([11, 16]);
+});

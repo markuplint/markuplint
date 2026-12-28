@@ -676,3 +676,8 @@ test('[no-duplicate-id-046] an id that a callback of `map` returns is one of the
 		},
 	]);
 });
+
+test('[no-duplicate-id-047] the later one in the tree is reported, which a cell is when the other is moved out of the table', async () => {
+	const { violations } = await mlRuleTest(rule, '<table><tr><td><b id="a">1</b></td></tr><p id="a">2</p></table>');
+	expect(violations.map(({ col, raw }) => ({ col, raw }))).toStrictEqual([{ col: 19, raw: 'id="a"' }]);
+});

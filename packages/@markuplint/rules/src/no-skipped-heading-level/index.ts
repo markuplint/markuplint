@@ -3,7 +3,7 @@ import type { Element } from '@markuplint/ml-core';
 import { createRule, findPossiblePrecedingElements } from '@markuplint/ml-core';
 
 import { getHtmlHeadingLevelPairs, mayBeHeadingOfUnknownName, mayRenderUnknownHeading } from '../heading-level.js';
-import { areRenderedTogether } from '../helpers.js';
+import { areRenderedTogether, getMovableCodeBetween } from '../helpers.js';
 import { areRenderedByOneComponent, getReportedNode, selectRenderedElements } from '../rendered-children.js';
 import meta from './meta.js';
 
@@ -104,7 +104,7 @@ function mayHaveUnknownLead(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	heading: Element<boolean, null>,
 ): boolean {
-	const nodes = heading.ownerMLDocument.nodeList;
+	const nodes = heading.ownerMLDocument.nodesInTreeOrder;
 	const [end, ...starts] = [heading, ...leads].map(el => nodes.indexOf(getReportedNode(el)));
 	const root = heading.getRootNode();
 	// What holds a lead and not the heading may render one after the lead
@@ -122,5 +122,8 @@ function mayHaveUnknownLead(
 			node.getRootNode() === root &&
 			node.isRenderedWith(heading) !== 'never',
 	);
-	return [...holders, ...between].some(node => mayRenderUnknownHeading(node));
+	const moved = leads.flatMap(lead => getMovableCodeBetween(getReportedNode(lead), getReportedNode(heading)));
+	return [...holders, ...between, ...moved.filter(node => node.isRenderedWith(heading) !== 'never')].some(node =>
+		mayRenderUnknownHeading(node),
+	);
 }

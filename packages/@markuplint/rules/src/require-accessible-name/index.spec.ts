@@ -3426,3 +3426,12 @@ test.each([
 		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: code },
 	]);
 });
+
+test.each([
+	['<image src="a">', 1],
+	['<image src="a" alt="b">', 0],
+	['<button><image src="a" alt="b"></button>', 0],
+	['<svg><image href="a"></image></svg>', 0],
+])('[require-accessible-name-234] an `image` is an `img` to the HTML parser: %s', async (code, count) => {
+	expect((await mlRuleTest(rule, code)).violations).toHaveLength(count);
+});

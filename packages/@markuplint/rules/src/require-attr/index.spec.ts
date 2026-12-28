@@ -1630,3 +1630,13 @@ test('[require-attr-081] the attributes of an ignored `html` tag are not those o
 		},
 	]);
 });
+
+test('[require-attr-082] an `image` is an `img` to the HTML parser', async () => {
+	const messages = async (code: string, required: string | boolean = 'alt') =>
+		(await mlRuleTest(rule, code, { rule: required })).violations.map(({ message }) => message);
+	expect(await messages('<image src="a">')).toStrictEqual(['The "img" element expects the "alt" attribute']);
+	expect(await messages('<image src="a" alt="b">')).toStrictEqual([]);
+	expect(await messages('<image alt="b">', true)).toStrictEqual([
+		'The "img" element expects the "src" or the "srcset" attribute',
+	]);
+});

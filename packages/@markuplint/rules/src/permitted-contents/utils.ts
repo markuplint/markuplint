@@ -34,7 +34,8 @@ import { transparentMode } from './represent-transparent-nodes.js';
 
 /**
  * The name that the source gives an element, whatever a pretender says of it: that of the tag, or the string that names the
- * element (`p` of `<component is="p">`).
+ * element (`p` of `<component is="p">`). It is `image`, in lower case, for the `<image>` or `<IMAGE>` that
+ * the HTML parser makes an `img`.
  *
  * @param el - The element
  * @returns The name
@@ -43,7 +44,7 @@ export function getWrittenName(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): string {
-	return el.isNamedByValue ? el.readAsWritten(() => el.localName) : el.rawName;
+	return el.renamedFrom?.toLowerCase() ?? (el.isNamedByValue ? el.readAsWritten(() => el.localName) : el.rawName);
 }
 
 /**

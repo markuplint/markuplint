@@ -347,6 +347,44 @@ export function closestMayMatch<T extends RuleConfigValue, O extends PlainData>(
 	return false;
 }
 
+/** The elements that what the HTML parser puts before the table is written directly in */
+const PARTS_OF_TABLE = new Set(['table', 'colgroup', 'thead', 'tbody', 'tfoot', 'tr']);
+
+/**
+ * The code between two nodes in the source that is written directly in a table, or in a part of one, when the parser moves
+ * a node of the document. What it renders is put before the table as well, unless it is of a table, so it may come between the
+ * two, though the block stays in the table (`MLNode#movedBeforeUuid`).
+ *
+ * @param before - A node
+ * @param after - A node that is after it in the source
+ * @returns The blocks
+ */
+export function getMovableCodeBetween<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	before: Element<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	after: Element<T, O>,
+): readonly ChildNode<T, O>[] {
+	const { nodeList, nodesInTreeOrder } = before.ownerMLDocument;
+	if (nodeList === nodesInTreeOrder) {
+		return [];
+	}
+	return nodeList.slice(nodeList.indexOf(before) + 1, Math.max(0, nodeList.indexOf(after))).flatMap(node => {
+		if (!node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+			return [];
+		}
+		let parent = node.syntacticalParentNode;
+		while (parent?.is(parent.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+			parent = parent.syntacticalParentNode;
+		}
+		return parent?.is(parent.ELEMENT_NODE) &&
+			parent.writtenTag.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
+			PARTS_OF_TABLE.has(parent.writtenTag.localName)
+			? [node]
+			: [];
+	});
+}
+
 /**
  * The elements that match the selector in the tree `el` is in (`MLNode#getRootNode`), those that components render by
  * themselves included.
@@ -355,7 +393,7 @@ export function closestMayMatch<T extends RuleConfigValue, O extends PlainData>(
  * @template O - The rule options type
  * @param el - An element of the tree
  * @param selectors - A selector
- * @returns The elements in the order of the markup, none when `el` is in no tree
+ * @returns The elements in tree order, none when `el` is in no tree
  */
 export function querySelectorAllInTree<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

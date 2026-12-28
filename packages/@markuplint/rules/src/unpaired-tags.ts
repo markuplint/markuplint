@@ -216,7 +216,7 @@ function mayTakeEndTag<T extends RuleConfigValue, O extends PlainData>(
 	if (contents?.some(name => [...el.children].some(child => child.writtenTag.localName === name))) {
 		return true;
 	}
-	for (let before = el.previousElementSibling; before; before = before.previousElementSibling) {
+	for (const before of getSiblingsWrittenBefore(el, document)) {
 		if (before.writtenTag.localName === localName && !before.closeTag) {
 			return true;
 		}
@@ -226,6 +226,45 @@ function mayTakeEndTag<T extends RuleConfigValue, O extends PlainData>(
 		}
 	}
 	return false;
+}
+
+/**
+ * The siblings that are before an element in the source, the nearest first. What the parser moves out of a table is before
+ * the table in the tree, though the table is open where it is written. A caller stops at the first one that decides, so
+ * they are found one by one.
+ */
+function* getSiblingsWrittenBefore<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	document: Document<T, O>,
+): Generator<Element<T, O>, void> {
+	if (document.nodesInTreeOrder === document.nodeList) {
+		for (let before = el.previousElementSibling; before; before = before.previousElementSibling) {
+			yield before;
+		}
+		return;
+	}
+	const siblings: Element<T, O>[] = [];
+	for (let sibling = el.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+		siblings.push(sibling);
+	}
+	for (let sibling = el.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
+		siblings.push(sibling);
+	}
+	for (let from = el; ;) {
+		let nearest: Element<T, O> | undefined;
+		for (const sibling of siblings) {
+			if (sibling.startOffset < from.startOffset && (!nearest || nearest.startOffset < sibling.startOffset)) {
+				nearest = sibling;
+			}
+		}
+		if (!nearest) {
+			return;
+		}
+		yield nearest;
+		from = nearest;
+	}
 }
 
 /** The elements that an element is in, from the outermost */
