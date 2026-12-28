@@ -316,11 +316,11 @@ interface Config {
 
 ### `severity`
 
-パースエラーなど、診断のカテゴリごとにデフォルトの深刻度を変えるときに使います。
+パースエラーなど、診断のカテゴリごとにデフォルトの深刻度を変えるときに使います。[インターフェイス](#severity/interface)にない値は無視され、`config-error`として報告されます。`null`は、指定しない場合と同じです。
 
 #### `parseError`
 
-パースエラーの深刻度です。`"off"`または`false`を指定すると、パースエラーは報告されません。致命的でないエラーは、このオプションを設定するまで報告されません。これには、コンパイラーが受け付けないマークアップに対してフレームワークのパーサーが報告するエラー（例: Vueのテンプレート内の`<style>`）も含まれます。コードの一覧は[`parse-error`](/docs/migration/v4-to-v5/rules/parse-error)を参照してください。
+パースエラーの深刻度です。`"off"`または`false`を指定すると、パースエラーは報告されません。致命的でないエラーは、このオプションを設定するまで報告されません。これには、コンパイラーが受け付けないマークアップに対してフレームワークのパーサーが報告するエラー（例: Vueのテンプレート内の`<style>`）も含まれます。コードの一覧は[`parse-error`](/docs/migration/v4-to-v5/rules/parse-error)を参照してください。コードごとに深刻度を変えるには、コードをキーにしたオブジェクトを指定します。書かなかったコードは報告されず、致命的なエラーは`"error"`のままです。
 
 ```json class=config
 {
@@ -347,10 +347,12 @@ interface Config {
 ```ts
 interface Config {
   severity?: {
-    parseError?: 'error' | 'warning' | 'info' | 'off' | boolean;
-    deprecation?: 'error' | 'warning' | 'info' | 'off' | boolean;
+    parseError?: DiagnosticSeverity | { [code: string]: DiagnosticSeverity };
+    deprecation?: DiagnosticSeverity;
   };
 }
+
+type DiagnosticSeverity = 'error' | 'warning' | 'info' | 'off' | boolean;
 ```
 
 ### `rules`
@@ -389,7 +391,7 @@ interface Config {
 
 #### `severity`
 
-`"error"`、`"warning"`、`"info"`のいずれかを指定します。省略可能です。省略した場合は、各ルールの**デフォルトの深刻度**が適用されます。
+`"error"`、`"warning"`、`"info"`のいずれかを指定します。省略可能です。省略した場合は、各ルールの**デフォルトの深刻度**が適用されます。`"warn"`のようなほかの値を指定した場合も同じで、間違いはルールID `config-error`の警告として報告されます。ルールを無効にするには、`"severity": "off"`ではなく`"rule-name": false`と書きます。`null`は、省略した場合と同じです。
 
 #### `options`
 
@@ -510,7 +512,7 @@ Markuplintの組み込みプリセットでは、HTML仕様に基づくルール
 
 ##### `severity`
 
-`'error'`、`'warning'`、`'info'`のいずれかを指定します。省略可能です。指定すると、グループ内のすべてのルールのデフォルトの深刻度を上書きします。
+`'error'`、`'warning'`、`'info'`のいずれかを指定します。省略可能です。指定すると、グループ内のすべてのルールのデフォルトの深刻度を上書きします。ほかの値は無視され、`config-error`として報告されます。ただし`null`は、省略した場合と同じです。
 
 ##### `rules`
 
