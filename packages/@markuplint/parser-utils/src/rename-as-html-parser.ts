@@ -8,7 +8,8 @@ import type { MLASTElement, MLASTParentNode } from '@markuplint/ml-ast';
  * language whose elements all have content (`image text` of Pug) has them in the element.
  *
  * Neither is an element renamed that is an `image` of SVG as far as the source tells: a file or a mixin of a template
- * language can be rendered in an `svg`, so where no element is around it, its `href` without a `src` tells what it is.
+ * language can be rendered in an `svg`, and so can what is given to a component, so where no element of HTML is around
+ * it, its `href` without a `src` tells what it is.
  *
  * @param element - An element of a language whose markup the HTML parser of a browser reads as it is written; it is
  *   changed in place
@@ -25,19 +26,23 @@ export function renameAsHTMLParser(
 		element.namespace === 'http://www.w3.org/1999/xhtml' &&
 		element.childNodes.length === 0 &&
 		/^image$/i.test(element.nodeName) &&
-		(isInElement(element.parentNode) || !hasAttributesOfSVG(element))
+		(isInElementOfHTML(element.parentNode) || !hasAttributesOfSVG(element))
 	) {
 		Object.assign(element, { nodeName: 'img', renamedFrom: element.nodeName });
 	}
 }
 
-/** Whether an element is around the node where it is rendered. A block that has no known behavior can be rendered elsewhere. */
-function isInElement(parentNode: MLASTParentNode | null | undefined): boolean {
+/**
+ * Whether an element of HTML is around the node where it is rendered. A block that has no known behavior can be rendered
+ * elsewhere, and what a component has around its content is not known: `+icon` of Pug, or `<my:icon>` of a template language,
+ * as no element of HTML has a colon in its name.
+ */
+function isInElementOfHTML(parentNode: MLASTParentNode | null | undefined): boolean {
 	let parent = parentNode;
 	while (parent?.type === 'psblock' && parent.blockBehavior) {
 		parent = parent.parentNode;
 	}
-	return parent?.type === 'starttag';
+	return parent?.type === 'starttag' && parent.elementType !== 'authored' && !parent.nodeName.includes(':');
 }
 
 function hasAttributesOfSVG({ attributes }: MLASTElement) {
