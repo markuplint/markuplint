@@ -103,6 +103,39 @@ test.each([...files.keys()])('nothing is taken without %s', name => {
 	expect(taken()).toStrictEqual([]);
 });
 
+test('when some may be missing, the packages that are there are taken', () => {
+	const name = 'js-native-linux-x64-gnu';
+	for (const other of new Set([...files.keys()].map(file => path.dirname(file)))) {
+		if (other !== name) {
+			rmSync(path.join(from, other), { recursive: true });
+		}
+	}
+	take(from, root, { partial: true });
+	expect(taken().toSorted()).toStrictEqual(
+		['markuplint.node', NOTICES].map(file => `packages/@markuplint/${name}/${file}`).toSorted(),
+	);
+});
+
+test.each([...files.keys()])('when some may be missing, nothing is taken for a package that lacks only %s', name => {
+	rmSync(path.join(from, name));
+	expect(() => take(from, root, { partial: true })).toThrow(new Error(`${from} lacks:\n${name}`));
+	expect(taken()).toStrictEqual([]);
+});
+
+test('when some may be missing, nothing is taken when there is another file', () => {
+	write('js-native-wasm32/package.json');
+	expect(() => take(from, root, { partial: true })).toThrow(
+		new Error(`${from} has more than the native code:\njs-native-wasm32/package.json`),
+	);
+	expect(taken()).toStrictEqual([]);
+});
+
+test('when some may be missing, all of them may not', () => {
+	rmSync(from, { recursive: true });
+	mkdirSync(from);
+	expect(() => take(from, root, { partial: true })).toThrow(new Error(`${from} has no native code`));
+});
+
 test('all that is wrong is named', () => {
 	rmSync(path.join(from, 'js-native-wasm32'), { recursive: true });
 	expect(() => take(from, root)).toThrow(

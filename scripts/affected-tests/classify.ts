@@ -24,7 +24,7 @@
  *
  * @module
  */
-import { classify as classifyCitation } from '../spec-citations/discover.ts';
+import { classify as classifyCitation } from '../spec-citations/file-kind.ts';
 
 /**
  * How git reports a file against the merge base. A rename is a deletion and an addition (the diff
@@ -37,6 +37,28 @@ export interface Change {
 	readonly status: ChangeStatus;
 	/** Repository-relative, with `/` separators. */
 	readonly path: string;
+}
+
+/**
+ * Reads what git says of the files that differ.
+ *
+ * @param output - What `git diff -z --name-status --no-renames` prints
+ * @returns The files
+ */
+export function parseChanges(output: string): Change[] {
+	const fields = output.split('\0').filter(Boolean);
+	const changes: Change[] = [];
+	for (let index = 0; index + 1 < fields.length; index += 2) {
+		const letter = fields[index]?.[0];
+		const file = fields[index + 1];
+		if (file !== undefined) {
+			// A type change (`T`, a file that became a symlink) or any status that is not an addition or
+			// a deletion is a modification: dropping the file would shrink the plan.
+			const status: ChangeStatus = letter === 'A' || letter === 'D' ? letter : 'M';
+			changes.push({ status, path: file });
+		}
+	}
+	return changes;
 }
 
 /** What the plan reads from the repository, so that a spec can supply a small one. */
@@ -307,9 +329,13 @@ export const ROOT_INPUTS: readonly {
 		specs: () => ['packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts'],
 	},
 	{
-		// The workflow whose `isolated-env` job writes the pnpm overrides of the sandboxes, which the manifest check holds to that step.
+		// The workflow whose `isolated-env` job writes the pnpm overrides of the sandboxes, which the manifest check holds to that step,
+		// and whose concurrency group keeps the runs of two branches apart.
 		pattern: /^\.github\/workflows\/nightly\.yml$/,
-		specs: () => ['packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts'],
+		specs: () => [
+			'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts',
+			'packages/@markuplint/test-tools/src/workflow-nightly-concurrency.spec.ts',
+		],
 	},
 	{
 		// The workflow that builds the native code, the one that publishes it, the one that names the same releases of Node.js,
@@ -396,7 +422,7 @@ export function plan(changes: readonly Change[], probe: Probe): Plan {
 		}
 
 		// The citation checks read the sources of every package, the rule READMEs, the spec data and the website docs
-		// (`scripts/spec-citations/discover.ts`), so a change to any of them can add or break a citation.
+		// (`scripts/spec-citations/file-kind.ts`), so a change to any of them can add or break a citation.
 		if (classifyCitation(path) !== null) {
 			add(specsUnder(probe, 'scripts/spec-citations'));
 		}
@@ -533,6 +559,18 @@ export function plan(changes: readonly Change[], probe: Probe): Plan {
 	);
 
 	return { mode: 'affected', targets: [...targets].toSorted() };
+}
+
+/**
+ * Tells whether a change runs the whole suite, without a list of the specs: that depends on the changes alone, as no rule
+ * asks the probe before it answers `full`.
+ *
+ * @param changes - The files that differ from the merge base
+ * @returns Why it does, or `null` for a selection
+ */
+export function wholeSuiteReason(changes: readonly Change[]): string | null {
+	const result = plan(changes, { specs: [], exists: () => false, read: () => '' });
+	return result.mode === 'full' ? result.reason : null;
 }
 
 /**

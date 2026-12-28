@@ -3094,3 +3094,256 @@ describe('content that code or a slot may render', () => {
 		},
 	);
 });
+
+test.each([
+	'<a href="/"><dialog>y</dialog></a>',
+	'<a href="/"><div popover>y</div></a>',
+	'<a href="/"><details>y</details></a>',
+	'<a href="/"><svg><g display="none"><text>y</text></g></svg></a>',
+	'<a href="/"><svg><text visibility="hidden">y</text></svg></a>',
+	'<a href="/"><svg><defs><style>.cls-1{fill:#fff}</style></defs><path class="cls-1" d="M0 0"/></svg></a>',
+])('[require-accessible-name-210] a link with nothing but what is not rendered has no name: %s', async code => {
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<a href="/">' },
+	]);
+});
+
+test.each([
+	'<a href="/"><dialog open>y</dialog></a>',
+	'<a href="/"><svg><text>y</text></svg></a>',
+	'<dialog aria-label="x"><p>y</p></dialog>',
+	'<dialog><button>x</button></dialog>',
+	'<label><dialog>x <input></dialog></label>',
+	'<label><details open><b>x</b> <input></details></label>',
+	'<label><details><b>x</b> <input></details></label>',
+	'<a href="/"><b hidden style="display:inline">y</b></a>',
+])('[require-accessible-name-211] what is rendered with the element names it: %s', async code => {
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<dialog><button></button></dialog>', 9],
+	['<div popover><button></button></div>', 14],
+	['<details><summary>x</summary><button></button></details>', 30],
+])(
+	'[require-accessible-name-212] what is in a closed element is to be opened, and needs a name: %s',
+	async (code, col) => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: 'Require accessible name', raw: '<button>' },
+		]);
+	},
+);
+
+test('[require-accessible-name-213] a label whose text is hidden names nothing in a closed details either', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<details><summary>F</summary><label for="q"><i aria-hidden="true">*</i></label><input id="q"></details>',
+	);
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 80, message: 'Require accessible name', raw: '<input id="q">' },
+	]);
+});
+
+describe('what the markup does not tell to be hidden is not taken as hidden', () => {
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+	const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+	const alpine = { parser: { '.*': '@markuplint/alpine-parser' }, specs: { '.*': '@markuplint/alpine-spec' } };
+	const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+
+	// The text is behind a reference: the rule passes over an element with an attribute that is code in it
+	test.each([
+		['JSX', '<dialog open={a}>y</dialog>', jsx],
+		['JSX', '<b popover={a}>y</b>', jsx],
+		['JSX', '<svg><text display={a}>y</text></svg>', jsx],
+		['JSX', '<b hidden={a}>y</b>', jsx],
+		['Alpine', '<b x-show="a" style="display:none">y</b>', alpine],
+		['Svelte', '<b style="display:none;{a}">y</b>', svelte],
+		['Svelte', '<b style="visibility:hidden;{a}">y</b>', svelte],
+		['Svelte', '<b hidden style="display:{a}">y</b>', svelte],
+		['Svelte', '<b hidden style:display="block">y</b>', svelte],
+		['Svelte', '<b style="visibility:hidden"><i style:visibility={a}>y</i></b>', svelte],
+		['HTML', '<b hidden style="display:var(--a)">y</b>', {}],
+	])('[require-accessible-name-214] %s: %s', async (_, text, config) => {
+		const code = `<div><button aria-labelledby="t"></button><div id="t">${text}</div></div>`;
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		['<div style="display:none; color:{c}"><button></button></div>'],
+		['<div style="visibility:hidden; color:{c}"><button></button></div>'],
+		['<div style="content-visibility:hidden; color:{c}"><button></button></div>'],
+		['<div hidden style:display="none"><button></button></div>'],
+		['<div style:display="none"><button></button></div>'],
+		['<div style:display|important="none"><button></button></div>'],
+	])('[require-accessible-name-220] Svelte, where the hiding part is no code: %s', async code => {
+		expect((await mlRuleTest(rule, code, svelte)).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		'<details :open="a"><p>y</p></details>',
+		'<details><Transition><summary>y</summary></Transition></details>',
+		'<details><KeepAlive><summary>y</summary></KeepAlive></details>',
+	])('[require-accessible-name-218] Vue: %s', async text => {
+		const code = `<template><button aria-labelledby="t"></button><div id="t">${text}</div></template>`;
+		expect((await mlRuleTest(rule, code, vue)).violations).toStrictEqual([]);
+	});
+});
+
+test('[require-accessible-name-215] a component that stands for a dialog or a details is not known to be closed', async () => {
+	const violations = async (element: string) =>
+		(
+			await mlRuleTest(rule, '<button><Panel open={a}><p>y</p></Panel></button>', {
+				parser: { '.*': '@markuplint/jsx-parser' },
+				pretenders: [{ selector: 'Panel', as: element }],
+			})
+		).violations;
+	expect(await violations('dialog')).toStrictEqual([]);
+	expect(await violations('details')).toStrictEqual([]);
+});
+
+test.each([
+	'<svg hidden {...p}><foreignObject><button></button></foreignObject></svg>',
+	'<div style="visibility:hidden"><svg {...p}><foreignObject><button></button></foreignObject></svg></div>',
+	'<button hidden style="display:revert"></button>',
+])(
+	'[require-accessible-name-216] an element that the markup hides is not checked, whatever code may give it: %s',
+	async code => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+describe('a content that is not known may name an element only where it is rendered', () => {
+	const config = {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'Txt', as: { element: 'span', contents: [{ dynamic: true as const }] } }],
+	};
+
+	test.each([
+		'<button><b hidden style="display:inline"><Txt/></b></button>',
+		'<label><dialog><Txt/> <input/></dialog></label>',
+		'<><p id="t" hidden><b hidden><Txt/></b></p><button aria-labelledby="t"></button></>',
+		'<><p id="t" style="visibility:hidden"><i style="visibility:visible"></i><b hidden><Txt/></b></p><button aria-labelledby="t"></button></>',
+	])('[require-accessible-name-217] %s', async code => {
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		'<button><b hidden><Txt/></b></button>',
+		'<button><b style="display:none"><Txt/></b></button>',
+		'<button><dialog><Txt/></dialog></button>',
+		'<button><details><Txt/></details></button>',
+	])('[require-accessible-name-219] %s', async code => {
+		expect((await mlRuleTest(rule, code, config)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button>' },
+		]);
+	});
+});
+
+describe('what is not rendered in an element is not the name of the one around it', () => {
+	const reported = (raw: string, col = 1) => [
+		{ severity: 'error', line: 1, col, message: 'Require accessible name', raw },
+	];
+	const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };
+
+	test.each([
+		'<video src="a.mp4">Your browser does not support it.</video>',
+		'<audio src="a.mp3">Your browser does not support it.</audio>',
+		'<iframe src="a.html">Your browser does not support it.</iframe>',
+		'<meter value="1">1</meter>',
+		'<progress value="1">1</progress>',
+		'<object data="a.svg">a</object>',
+		'<video src="a.mp4"><img src="a.png" alt="a"></video>',
+		'<span><video src="a.mp4"><b>a</b></video></span>',
+	])('[require-accessible-name-221] %s', async content => {
+		expect((await mlRuleTest(rule, `<button>${content}</button>`)).violations).toStrictEqual(reported('<button>'));
+	});
+
+	test.each([
+		'<canvas>a</canvas>',
+		'<object>a</object>',
+		'<object data="">a</object>',
+		'<video src="a.mp4" title="a">b</video>',
+		'<video src="a.mp4" aria-label="a">b</video>',
+		'<video src="a.mp4">b</video> a',
+		'<model>a</model>',
+	])('[require-accessible-name-222] but %s has a name', async content => {
+		expect((await mlRuleTest(rule, `<button>${content}</button>`)).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		'<video src="a.mp4">{text}</video>',
+		'<video src="a.mp4"><Icon /></video>',
+		'<video src="a.mp4"><a href={url}>a</a></video>',
+		'<video src="a.mp4"><p dangerouslySetInnerHTML={html} /></video>',
+		'<iframe src="a.html"><b>a</b></iframe>',
+		'<video src="a.mp4" dangerouslySetInnerHTML={html} />',
+		'{a && <video src="a.mp4">{text}</video>}',
+	])('[require-accessible-name-223] whatever code renders there: %s', async content => {
+		const config = { ...jsx, specs: { '.*': '@markuplint/react-spec' } };
+		expect((await mlRuleTest(rule, `<button>${content}</button>`, config)).violations).toStrictEqual(
+			reported('<button>'),
+		);
+	});
+
+	test.each([
+		'<object data={url}>{text}</object>',
+		'<object data={url}>a</object>',
+		'<object {...props}>a</object>',
+		'<video {...props}>a</video>',
+		'<video src="a.mp4">a</video>{text}',
+	])('[require-accessible-name-224] unless code may give a name: %s', async content => {
+		expect((await mlRuleTest(rule, `<button>${content}</button>`, jsx)).violations).toStrictEqual([]);
+	});
+
+	test('[require-accessible-name-225] in Vue and Svelte', async () => {
+		const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+		for (const content of [
+			'<video src="a.mp4">{{ text }}</video>',
+			'<video src="a.mp4"><p v-html="html"></p></video>',
+			'<video src="a.mp4"><slot></slot></video>',
+			'<video src="a.mp4" v-html="html"></video>',
+			'<video src="a.mp4" v-text="text"></video>',
+		]) {
+			const code = `<template><button>${content}</button></template>`;
+			expect((await mlRuleTest(rule, code, vue)).violations).toStrictEqual(reported('<button>', 11));
+		}
+		const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+		const code = '<button><video src="a.mp4">{#if a}{text}{/if}</video></button>';
+		expect((await mlRuleTest(rule, code, svelte)).violations).toStrictEqual(reported('<button>'));
+	});
+
+	test('[require-accessible-name-226] nor of what refers to a video that a pretender declares', async () => {
+		const pretenders = (element: string) => [
+			{ selector: 'Wrap', as: { element: 'div', contents: [{ element, attrs: [{ name: 'id', value: 'v' }] }] } },
+		];
+		const code = '<><button aria-labelledby="v"></button><Wrap /></>';
+		const violations = async (element: string) =>
+			(await mlRuleTest(rule, code, { ...jsx, pretenders: pretenders(element) })).violations;
+		expect(await violations('p')).toStrictEqual([]);
+		expect(await violations('video')).toStrictEqual(reported('<button aria-labelledby="v">', 3));
+	});
+});
+
+test('[require-accessible-name-227] a CDATA section in the title of an SVG names it', async () => {
+	const code = '<svg role="img"><title><![CDATA[Logo]]></title><path d="M0 0"/></svg>';
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	for (const empty of ['<![CDATA[]]>', '<![CDATA[ ]]>', '<!--Logo-->']) {
+		expect((await mlRuleTest(rule, code.replace('<![CDATA[Logo]]>', empty))).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<svg role="img">' },
+		]);
+	}
+});
+
+test('[require-accessible-name-228] a CDATA section in the title of an SVG of Pug names it', async () => {
+	const pug = { parser: { '.*': '@markuplint/pug-parser' } };
+	expect((await mlRuleTest(rule, 'svg(role="img")\n  title <![CDATA[Logo]]>', pug)).violations).toStrictEqual([]);
+	const violations = [
+		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: 'svg(role="img")' },
+	];
+	expect((await mlRuleTest(rule, 'svg(role="img")\n  title <!--Logo-->', pug)).violations).toStrictEqual(violations);
+	const empty = 'svg(role="img")\n  title\n    | <![CDATA[\n    | ]]>';
+	expect((await mlRuleTest(rule, empty, pug)).violations).toStrictEqual(violations);
+	const unclosed = 'svg(role="img")\n  title <![CDATA[\n  text c]]>';
+	expect((await mlRuleTest(rule, unclosed, pug)).violations).toStrictEqual(violations);
+});

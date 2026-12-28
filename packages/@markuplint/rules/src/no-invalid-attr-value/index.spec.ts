@@ -5706,3 +5706,58 @@ test('[no-invalid-attr-value-405] the value of an attribute is checked where the
 		},
 	]);
 });
+
+test('[no-invalid-attr-value-406] the number of items of a list that a configuration declares', async () => {
+	const list = (min: number, max: number) => {
+		const value = { token: 'Number', separator: 'space', number: { min, max } } as const;
+		return { rule: { options: { allowAttrs: [{ name: 'x-a', value }] } } };
+	};
+	const twoToThree = list(2, 3);
+	expect((await mlRuleTest(rule, '<div x-a="1 2"></div>', twoToThree)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div x-a="1 2 3"></div>', twoToThree)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, '<div x-a="1 2 3 4 5"></div>', twoToThree)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 17,
+			message:
+				'The "x-a" attribute expects space-separated list. The content of the list expects two to three items',
+			raw: '4',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<div x-a="1"></div>', twoToThree, false, 'ja')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 11,
+			message:
+				'属性「x-a」は空白区切りのリストである必要があります。リストの内容は2から3個の項目である必要があります',
+			raw: '1',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<div x-a="1"></div>', list(2, 2), false, 'ja')).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 11,
+			message: '属性「x-a」は空白区切りのリストである必要があります。リストの内容は2個の項目である必要があります',
+			raw: '1',
+		},
+	]);
+	expect((await mlRuleTest(rule, '<div x-a=""></div>', twoToThree)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 11,
+			message: 'The "x-a" attribute expects space-separated list. The content of the list must not be empty',
+			raw: '',
+		},
+	]);
+});
+
+test.each(['<a href="/" rel="">x</a>', '<link rel="" href="/a.css">', '<form rel=""></form>'])(
+	'[no-invalid-attr-value-407] rel takes a set of tokens, which may be empty: %s',
+	async code => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	},
+);

@@ -90,3 +90,11 @@ test('#text', () => {
 // 		'TRANSPARENT_MODEL_DISALLOWS',
 // 	);
 // });
+
+test(':model(nonEmptyText) is #nonEmptyText', () => {
+	for (const html of ['<a></a>', '<x-a></x-a>', 'text', ' ', '']) {
+		expect(c(':model(nonEmptyText)', html).type).toBe(c('#nonEmptyText', html).type);
+	}
+	expect(c(':model(nonEmptyText)', 'text').type).toBe('MATCHED');
+	expect(c(':model(nonEmptyText)', '<a></a>').type).toBe('UNMATCHED_SELECTORS');
+});

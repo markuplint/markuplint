@@ -10,6 +10,7 @@ import type {
 	MLASTNodeTreeItem,
 	MLASTParentNode,
 	MLASTPreprocessorSpecificBlock,
+	NamespaceURI,
 } from '@markuplint/ml-ast';
 import type { ChildToken, ParseOptions, StatementEvent, Token } from '@markuplint/parser-utils';
 
@@ -22,7 +23,7 @@ import {
 	mayCallFunctionOfTemplate,
 	parseLiteralExpression,
 } from '@markuplint/parser-utils';
-import { decodeEntities } from '@markuplint/shared';
+import { decodeEntities, readTextOfForeignElement } from '@markuplint/shared';
 
 import { CompiledHtml, getHoleDelimiters } from './compiled-html.js';
 import { findDoctypes } from './doctypes.js';
@@ -365,13 +366,18 @@ class PugParser extends Parser<ASTNode, State> {
 	/**
 	 * @param output - What Pug outputs for the text
 	 * @param token - Its source and its place
+	 * @param startsInCDATASection - Whether a CDATA section is open where it starts, when it is in SVG or MathML
 	 * @returns The text. It has its data (`MLASTText#data`) when the output is not what the source has.
 	 */
-	#visitTextOf(output: string, token: ChildToken): readonly MLASTNodeTreeItem[] {
+	#visitTextOf(output: string, token: ChildToken, startsInCDATASection?: boolean): readonly MLASTNodeTreeItem[] {
 		const nodes = this.visitText(token);
+		if (startsInCDATASection !== undefined && isInForeignElement(token.parentNode)) {
+			for (const node of nodes) {
+				Object.assign(node, { startsInCDATASection });
+			}
+		}
 		if (output !== token.raw) {
-			const element = getTextOnlyElement(token.parentNode);
-			const data = element && !ELEMENTS_WITH_CHARACTER_REFERENCES.has(element) ? output : decodeEntities(output);
+			const data = readOutput(output, token.parentNode, startsInCDATASection);
 			for (const node of nodes) {
 				Object.assign(node, { data });
 			}
@@ -397,13 +403,7 @@ class PugParser extends Parser<ASTNode, State> {
 		// `<html>` alone tells that the texts are of a document. The other parts of one (`doctype html`, `body`) are
 		// tags of Pug then, and the elements that a document has without a tag are not in a tree of Pug.
 		const isDocument = splitHtml.hasHtmlTag && splitHtml.lists.has(originNodes) && parentNode === null;
-		const namespace = getNamespace('g', parentNode);
-		const context =
-			namespace === 'http://www.w3.org/2000/svg'
-				? '<svg>'
-				: namespace === 'http://www.w3.org/1998/Math/MathML'
-					? '<math>'
-					: undefined;
+		const context = getContextOfHtml(parentNode);
 
 		if (!this.state.htmlReader) {
 			const delimiters = getHoleDelimiters(this.rawCode);
@@ -514,7 +514,7 @@ class PugParser extends Parser<ASTNode, State> {
 	): readonly MLASTNodeTreeItem[] {
 		const placed: MLASTNodeTreeItem[] = [];
 		for (let i = 0; i < nodes.length; i++) {
-			const { node, part, html, children } = nodes[i]!;
+			const { node, part, html, startsInCDATASection, children } = nodes[i]!;
 			if (part?.kind === 'end-tag' || part?.kind === 'hole-end') {
 				continue;
 			}
@@ -548,7 +548,8 @@ class PugParser extends Parser<ASTNode, State> {
 			}
 			if (node.type === 'text') {
 				const { raw, offset, line, col } = node;
-				placed.push(...this.#visitTextOf(html, { raw, offset, line, col, depth, parentNode }));
+				const token = { raw, offset, line, col, depth, parentNode };
+				placed.push(...this.#visitTextOf(html, token, startsInCDATASection));
 				continue;
 			}
 			Object.assign(node, { depth, parentNode, parentNodeUuid: parentNode?.uuid ?? null });
@@ -737,21 +738,68 @@ class PugParser extends Parser<ASTNode, State> {
 
 export const parser = new PugParser();
 
+/** The characters that HTML makes of what Pug outputs for a text */
+function readOutput(output: string, parentNode: MLASTParentNode | null, startsInCDATASection?: boolean): string {
+	if (isInForeignElement(parentNode)) {
+		return readTextOfForeignElement(output, startsInCDATASection)
+			.map(piece => piece.text)
+			.join('');
+	}
+	const name = getTextOnlyElement(parentNode);
+	return name && !ELEMENTS_WITH_CHARACTER_REFERENCES.has(name) ? output : decodeEntities(output);
+}
+
+function isInForeignElement(parentNode: MLASTParentNode | null): boolean {
+	const element = getElementAround(parentNode);
+	return element !== null && element.namespace !== 'http://www.w3.org/1999/xhtml';
+}
+
+/** The element that a node is in, over the blocks (`if`) that are around the node */
+function getElementAround(parentNode: MLASTParentNode | null | undefined): MLASTElement | null {
+	while (parentNode?.type === 'psblock') {
+		parentNode = parentNode.parentNode;
+	}
+	return parentNode?.type === 'starttag' ? parentNode : null;
+}
+
 /**
  * @param parentNode - The parent of a text
  * @returns The name of the element whose content is text only that the text is in, or `null`
  */
 function getTextOnlyElement(parentNode: MLASTParentNode | null | undefined): string | null {
-	while (parentNode?.type === 'psblock') {
-		parentNode = parentNode.parentNode;
-	}
-	const name = parentNode?.nodeName.toLowerCase();
-	return name &&
-		TEXT_ONLY_ELEMENTS.has(name) &&
-		(parentNode as MLASTElement).namespace === 'http://www.w3.org/1999/xhtml'
-		? name
-		: null;
+	const element = getElementAround(parentNode);
+	const name = element?.nodeName.toLowerCase();
+	return name && TEXT_ONLY_ELEMENTS.has(name) && element?.namespace === 'http://www.w3.org/1999/xhtml' ? name : null;
 }
+
+/**
+ * What HTML is read in when it is not read as that of a fragment: the start tags of the elements of SVG and MathML that
+ * decide on the namespace of the elements in it, and on whether `<![CDATA[` starts a section. An integration point
+ * (`title` of SVG) has elements of HTML in it, and is no element of HTML itself.
+ *
+ * @param parentNode - The parent of what the HTML makes
+ * @returns The start tags, or `undefined` in an element of HTML
+ */
+function getContextOfHtml(parentNode: MLASTParentNode | null): string | undefined {
+	const startTag = START_TAGS_OF_FOREIGN_CONTENT[getNamespace('g', parentNode)];
+	const element = getElementAround(parentNode);
+	if (startTag || !element) {
+		return startTag;
+	}
+	const startTagAround = START_TAGS_OF_FOREIGN_CONTENT[element.namespace];
+	if (!startTagAround) {
+		return undefined;
+	}
+	const { nodeName } = element;
+	// The one integration point that an attribute makes one
+	const attribute = nodeName.toLowerCase() === 'annotation-xml' ? ' encoding="text/html"' : '';
+	return `${startTagAround}<${nodeName}${attribute}>`;
+}
+
+const START_TAGS_OF_FOREIGN_CONTENT: Readonly<Partial<Record<NamespaceURI, string>>> = {
+	'http://www.w3.org/2000/svg': '<svg>',
+	'http://www.w3.org/1998/Math/MathML': '<math>',
+};
 
 /** The node without its content, which is placed apart */
 function withoutChildren(

@@ -1,6 +1,6 @@
 import specs from '@markuplint/html-spec';
 import { createJSDOMElement, markAttrAsDynamic } from '@markuplint/test-tools';
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 
 import { getExplicitRole } from './get-explicit-role.js';
 
@@ -104,5 +104,41 @@ describe('a role that is not permitted on a hidden input', () => {
 	test.each([' hidden', 'hidden\u00A0'])('is exposed on an input whose type is not the keyword: type=%j', type => {
 		const el = must(createJSDOMElement(`<div><input type="${type}" role="button"></div>`).querySelector('input'));
 		expect(getExplicitRole(specs, el, '1.2').role?.name).toBe('button');
+	});
+});
+
+// Matching them is costly, and each cell of a table asks for the row, the row group and the table that it is in
+describe('the conditions of the specification for the permitted roles', () => {
+	test.each([
+		['has no role attribute', '<a href="#">a</a>', 'NO_EXPLICIT'],
+		['has a role attribute with no token', '<a href="#" role=" ">a</a>', 'ROLE_NO_EXISTS'],
+		['names no role that exists', '<a href="#" role="foo">a</a>', 'ROLE_NO_EXISTS'],
+		['names an abstract role', '<a href="#" role="widget">a</a>', 'ABSTRACT'],
+		['names a landmark role without the name it requires', '<a href="#" role="region">a</a>', 'INVALID_LANDMARK'],
+	])('are not matched with an element that %s', (_, html, errorType) => {
+		const el = must(createJSDOMElement(`<div>${html}</div>`).querySelector('a'));
+		const matches = vi.spyOn(el, 'matches');
+		expect(getExplicitRole(specs, el, '1.2')).toStrictEqual({ el, role: null, errorType });
+		expect(matches).not.toHaveBeenCalled();
+	});
+
+	test('are matched with an element that names a role that it may be exposed with', () => {
+		const el = must(createJSDOMElement('<div><a href="#" role="button">a</a></div>').querySelector('a'));
+		const matches = vi.spyOn(el, 'matches');
+		expect(getExplicitRole(specs, el, '1.2').role?.name).toBe('button');
+		expect(matches).toHaveBeenCalled();
+	});
+
+	test('are matched once, however many tokens are not permitted on an element that is never rendered', () => {
+		const countMatches = (role: string) => {
+			const el = must(
+				createJSDOMElement(`<div><input type="hidden" role="${role}"></div>`).querySelector('input'),
+			);
+			const matches = vi.spyOn(el, 'matches');
+			expect(getExplicitRole(specs, el, '1.2')).toStrictEqual({ el, role: null, errorType: 'NO_PERMITTED' });
+			return matches.mock.calls.length;
+		};
+		expect(countMatches('button')).toBeGreaterThan(0);
+		expect(countMatches('button link checkbox')).toBe(countMatches('button'));
 	});
 });

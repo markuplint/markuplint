@@ -19,6 +19,7 @@ import type {
 } from '@markuplint/ml-config';
 
 import { ParserError } from '@markuplint/parser-utils';
+import { InvalidSelectorError } from '@markuplint/selector';
 
 import { log, enableDebug } from './debug.js';
 import { applyFixes } from './fix-applier.js';
@@ -38,6 +39,8 @@ const resultLog = log.extend('result');
  * config is still usable, so the file is linted. `MLEngine` emits `error`,
  * as the file's only violation, when the config cannot be loaded at all
  * (`ConfigLoadError`): no rule has looked at the file, so it must not pass.
+ * `MLCore.verify()` emits `error` too for a selector that is not valid in the value or the options of
+ * a rule, as that rule has not looked at the file.
  */
 export const CONFIG_ERROR_RULE_ID = 'config-error';
 
@@ -938,7 +941,7 @@ export class MLCore {
 				log('%s Rule: verify', rule.name);
 			}
 			const results = await rule.verify(this.#document, this.#locale, fix).catch(error => {
-				if (error instanceof ParserError) {
+				if (error instanceof ParserError || error instanceof InvalidSelectorError) {
 					return error;
 				}
 				throw error;
@@ -952,6 +955,18 @@ export class MLCore {
 					}
 					violations.push(parseError);
 				}
+			} else if (results instanceof InvalidSelectorError) {
+				// A selector in the options of the rule (`require-element`), which the check of the configuration does not
+				// know: only the rule tells which of its options is a selector. It is no parse error, which
+				// `severity.parseError` turns off
+				violations.push({
+					ruleId: CONFIG_ERROR_RULE_ID,
+					severity: 'error',
+					message: `${results.message} in the "${rule.name}" rule`,
+					line: 1,
+					col: 1,
+					raw: '',
+				});
 			} else {
 				violations.push(...results);
 			}

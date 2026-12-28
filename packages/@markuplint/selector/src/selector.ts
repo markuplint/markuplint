@@ -9,7 +9,7 @@ import type {
 import type { Reached, Step } from './combinator.js';
 import type { ReadonlyDeep } from 'type-fest';
 
-import { getPossibleHeadingLevels, resolveNamespace } from '@markuplint/ml-spec';
+import { getPossibleHeadingLevels } from '@markuplint/ml-spec';
 import { asciiLowerCase, splitOnAsciiWhitespace, vuePropKey } from '@markuplint/shared';
 import debug from 'debug';
 import parser from 'postcss-selector-parser';
@@ -198,11 +198,10 @@ export class Selector {
 
 class Ruleset {
 	static parse(selector: string, extended: ExtendedPseudoClass) {
-		const selectors: parser.Selector[] = [];
+		// The parser gives no selector for what is after a comma at the end, but `trailingComma`, which its types lack
+		let root: parser.Root & { readonly trailingComma?: boolean };
 		try {
-			parser(root => {
-				selectors.push(...root.nodes);
-			}).processSync(selector);
+			root = parser().astSync(selector);
 		} catch (error: unknown) {
 			// What the parser says about the selector is shown when it is a diagnostic. A `TypeError`,
 			// a `ReferenceError` or a `RangeError` is a defect of the parser (`:is(` reads a missing node),
@@ -215,36 +214,33 @@ class Ruleset {
 			}
 			throw error;
 		}
-		return new Ruleset(selectors, extended, 0);
+		if (root.trailingComma || root.nodes.some(item => isEmptySelector(item))) {
+			throw new InvalidSelectorError(
+				selector,
+				`Invalid selector: "${selector}" (the selector list has an empty item)`,
+			);
+		}
+		const ruleset = new Ruleset(root.nodes, extended);
+		// What the parser cannot place it leaves out (`:not(a)(b)`, `[title*x]`, `*|*|p`), and gives a selector that is
+		// not the one that is written
+		if (root.toString() !== selector) {
+			throw new InvalidSelectorError(
+				selector,
+				`Invalid selector: "${selector}" (it is read as "${root.toString()}")`,
+			);
+		}
+		return ruleset;
 	}
 
-	readonly headCombinator: string | null;
-	#selectorGroup: StructuredSelector[] = [];
+	readonly #selectorGroup: readonly StructuredSelector[];
 
 	/**
 	 * @param selectors - The selectors of the list
 	 * @param extended - The registry of the extended pseudo-classes
-	 * @param depth - The nesting depth of the list
 	 * @param relative - Whether they are relative to an element (the argument of `:has()`)
 	 */
-	constructor(
-		selectors: ReadonlyDeep<parser.Selector[]>,
-		extended: ExtendedPseudoClass,
-		depth: number,
-		relative = false,
-	) {
-		this.#selectorGroup.push(
-			...selectors.map(selector => new StructuredSelector(selector, depth, extended, relative)),
-		);
-		const head = this.#selectorGroup[0];
-		this.headCombinator = head?.headCombinator ?? null;
-
-		if (this.headCombinator && depth <= 0) {
-			if (this.#selectorGroup[0]?.selector) {
-				throw new InvalidSelectorError(this.#selectorGroup[0]?.selector);
-			}
-			throw new Error('Combinated selector depth is not expected');
-		}
+	constructor(selectors: ReadonlyDeep<parser.Selector[]>, extended: ExtendedPseudoClass, relative = false) {
+		this.#selectorGroup = selectors.map(selector => new StructuredSelector(selector, extended, relative));
 	}
 
 	/** The subjects of the selectors: the compound selector that each of them ends with */
@@ -340,58 +336,68 @@ class StructuredSelector {
 	#selector: ReadonlyDeep<parser.Selector>;
 	readonly specificity: Specificity;
 
-	constructor(
-		selector: ReadonlyDeep<parser.Selector>,
-		depth: number,
-		extended: ExtendedPseudoClass,
-		relative: boolean,
-	) {
+	/**
+	 * @param selector - A selector of a list
+	 * @param extended - The registry of the extended pseudo-classes
+	 * @param relative - Whether it is relative to an element (the argument of `:has()`)
+	 * @throws {InvalidSelectorError} When the grammar does not allow the selector, or the engine does not support it.
+	 * The parser accepts more than the grammar does (`p >`, `div*`), and what it accepts would match elements that the
+	 * selector does not name
+	 * @see https://drafts.csswg.org/selectors-4/#grammar
+	 */
+	constructor(selector: ReadonlyDeep<parser.Selector>, extended: ExtendedPseudoClass, relative: boolean) {
 		this.#selector = selector;
-		this.#edge = new SelectorTarget(extended, depth);
-		this.headCombinator =
-			this.#selector.nodes[0]?.type === 'combinator' ? (this.#selector.nodes[0].value ?? null) : null;
-		this.isDeep = this.#selector.nodes.slice(1).some(node => node.type === 'combinator');
-		const nodes = [...this.#selector.nodes];
+		this.#edge = new SelectorTarget(extended);
+		const source = selector.toString().trim();
+		const nodes = dropComments(this.#selector.nodes);
+		this.headCombinator = nodes[0]?.type === 'combinator' ? (nodes[0].value ?? null) : null;
+		this.isDeep = nodes.slice(1).some(node => node.type === 'combinator');
 		if (relative) {
 			// The first compound selector is empty then, which stands for the element that the selector is relative to. A
 			// single one is matched only against what is in that element
-			if (!this.headCombinator && this.isDeep && !hasScope(this.#selector)) {
+			if (!this.headCombinator && this.isDeep && !hasPseudo(this.#selector, ':scope')) {
 				nodes.unshift(parser.combinator({ value: ' ' }));
 			}
-		} else if (0 < depth && this.headCombinator) {
-			nodes.unshift(parser.pseudo({ value: ':scope' }));
+		} else if (this.headCombinator) {
+			throw new InvalidSelectorError(
+				source,
+				`Invalid selector: "${source}" (only the selectors of :has() start with a combinator)`,
+			);
 		}
-		const source = selector.toString();
-		for (const node of nodes) {
+		for (const [i, node] of nodes.entries()) {
 			switch (node.type) {
 				case 'combinator': {
-					const combinator = readCombinator(node.value, selector.toString());
-					const combinedTarget = new SelectorTarget(extended, depth);
+					const combinator = readCombinator(node.value, source);
+					if (i > 0) {
+						assertAfterCombinator(this.#edge, source);
+					}
+					const combinedTarget = new SelectorTarget(extended);
 					combinedTarget.from(this.#edge, combinator);
 					this.#edge = combinedTarget;
 					break;
 				}
 				case 'root':
+				case 'comment':
 				case 'string': {
-					throw new InvalidSelectorError(selector.toString(), `Unsupported selector: ${selector.toString()}`);
+					throw new InvalidSelectorError(source, `Unsupported selector: ${source}`);
 				}
 				case 'nesting': {
-					throw new InvalidSelectorError(
-						selector.toString(),
-						`Unsupported nested selector: ${selector.toString()}`,
-					);
+					throw new InvalidSelectorError(source, `Unsupported nested selector: ${source}`);
 				}
-				case 'comment': {
-					throw new InvalidSelectorError(
-						selector.toString(),
-						`Unsupported comment in selector: ${selector.toString()}`,
-					);
+				case 'tag':
+				case 'universal': {
+					if (!this.#edge.isAnchor) {
+						throw new InvalidSelectorError(source, misplacedTypeMessage(node, nodes[i - 1], source));
+					}
+					this.#edge.add(node, source);
+					break;
 				}
 				default: {
 					this.#edge.add(node, source);
 				}
 			}
 		}
+		assertAfterCombinator(this.#edge, source);
 		this.specificity = this.#edge.specificity;
 	}
 
@@ -428,6 +434,78 @@ class StructuredSelector {
 	}
 }
 
+type SelectorChild = ReadonlyDeep<parser.Selector>['nodes'][number];
+
+/**
+ * The nodes of a selector without its comments, which may be between any two tokens. White space beside one is a node of
+ * its own there (`p > /* … *\/ b`), though it is no combinator next to another one or at an end of the selector.
+ *
+ * @param nodes - The nodes of a selector
+ * @returns The nodes without the comments and without such white space
+ * @see https://drafts.csswg.org/css-syntax-3/#consume-comment
+ */
+function dropComments(nodes: ReadonlyDeep<parser.Selector>['nodes']): SelectorChild[] {
+	const written = nodes.filter(node => node.type !== 'comment');
+	if (written.length === nodes.length) {
+		return written;
+	}
+	const isWhiteSpace = (node: SelectorChild) => node.type === 'combinator' && (node.value ?? '').trim() === '';
+	return written.filter((node, i) => {
+		const previous = written[i - 1];
+		const next = written[i + 1];
+		return !(
+			isWhiteSpace(node) &&
+			(!previous ||
+				!next ||
+				previous.type === 'combinator' ||
+				(next.type === 'combinator' && !isWhiteSpace(next)))
+		);
+	});
+}
+
+/**
+ * The argument of a pseudo-class that is no selector, as it is written. A comment separates what is beside it, as white
+ * space does.
+ *
+ * @param node - An item of the argument
+ */
+function readArgument(node: ReadonlyDeep<parser.Selector>): string {
+	return node.toString().replaceAll(/\/\*[\s\S]*?\*\//g, ' ');
+}
+
+/**
+ * @param edge - The compound selector that a combinator is before
+ * @param selector - The selector that it belongs to
+ * @throws {InvalidSelectorError} When nothing is in the compound selector, so that it would stand for the scope
+ */
+function assertAfterCombinator(edge: Readonly<Pick<SelectorTarget, 'isAnchor'>>, selector: string) {
+	if (edge.isAnchor) {
+		throw new InvalidSelectorError(
+			selector,
+			`Invalid selector: "${selector}" (a combinator must be followed by a compound selector)`,
+		);
+	}
+}
+
+/**
+ * @param node - A type selector or `*` that is not at the start of its compound selector
+ * @param previous - What is before it
+ * @param selector - The selector that it belongs to
+ * @returns What is wrong. `.foo-*` is a selector of Selectors Level 5, which the parser reads as the class `foo-` and
+ * `*`: any class that starts with `foo-` and has at least one more character, which is not a hyphen
+ * @see https://drafts.csswg.org/selectors-5/#class-prefix
+ */
+function misplacedTypeMessage(
+	node: ReadonlyDeep<parser.Tag | parser.Universal>,
+	previous: ReadonlyDeep<parser.Node> | undefined,
+	selector: string,
+) {
+	if (node.type === 'universal' && previous?.type === 'class' && previous.value.endsWith('-')) {
+		return `Unsupported class prefix selector "${selector}" yet. ${REQUEST}`;
+	}
+	return `Invalid selector: "${selector}" ("${node.toString().trim()}" must come first in its compound selector)`;
+}
+
 /**
  * A compound selector, with what a combinator joins it to. An empty one stands for the scope: the element that the
  * selectors of `:has()` are relative to.
@@ -442,11 +520,12 @@ class SelectorTarget {
 		combinator: Combinator;
 	} | null = null;
 
-	readonly depth: number;
-	#extended: ExtendedPseudoClass;
+	readonly #extended: ExtendedPseudoClass;
 	id: ReadonlyDeep<parser.Identifier>[] = [];
 	#isAdded = false;
 	#names: Step<SelectorResult>['names'] = null;
+	/** The namespace that the type selector names, as {@link readNamespace} gives it */
+	#namespaceURI: string | null | undefined;
 	/** Each pseudo-class and what it does to an element, made when it is added (`compilePseudo`) */
 	readonly #pseudo: ({ readonly node: ReadonlyDeep<parser.Pseudo> } & CompiledPseudo)[] = [];
 	/** What it gives for each element, as far as {@link #mayKeep} allows */
@@ -454,11 +533,10 @@ class SelectorTarget {
 	/** Those of the matches in which what is above the top is not known (`withUnknownTop`) */
 	readonly #resultsOfUnknownTop = new WeakMap<SelectorElement, SelectorResult>();
 	#specificity: Specificity = [0, 0, 0];
-	tag: ((ReadonlyDeep<parser.Tag> | ReadonlyDeep<parser.Universal>) & { _namespace?: string }) | null = null;
+	tag: NamespacedNode<parser.Tag | parser.Universal> | null = null;
 
-	constructor(extended: ExtendedPseudoClass, depth: number) {
+	constructor(extended: ExtendedPseudoClass) {
 		this.#extended = extended;
-		this.depth = depth;
 	}
 
 	/** Whether it stands for the element that the selectors of `:has()` are relative to */
@@ -519,27 +597,35 @@ class SelectorTarget {
 		switch (selector.type) {
 			case 'universal': {
 				this.tag = selector;
+				this.#namespaceURI = readNamespace(selector, ELEMENT_NAMESPACES, source);
 				break;
 			}
 			case 'tag': {
+				assertName(selector, source);
 				this.tag = selector;
+				this.#namespaceURI = readNamespace(selector, ELEMENT_NAMESPACES, source);
 				this.#names = 'element';
 				this.#addSpecificity([0, 0, 1]);
 				break;
 			}
 			case 'id': {
+				assertName(selector, source);
 				this.id.push(selector);
 				this.#names = 'element';
 				this.#addSpecificity([1, 0, 0]);
 				break;
 			}
 			case 'class': {
+				assertName(selector, source);
 				this.class.push(selector);
 				this.#names = 'element';
 				this.#addSpecificity([0, 1, 0]);
 				break;
 			}
 			case 'attribute': {
+				// Finds a prefix that is not supported now, not when an element has an attribute of the name
+				readNamespace(selector, NAMESPACES, source);
+				assertAttribute(selector, source);
 				this.attr.push(selector);
 				this.attributes.push(selector);
 				this.#names = 'element';
@@ -547,7 +633,7 @@ class SelectorTarget {
 				break;
 			}
 			case 'pseudo': {
-				const pseudo = compilePseudo(selector, source, this.#extended, this.depth);
+				const pseudo = compilePseudo(selector, source, this.#extended);
 				this.#pseudo.push({ node: selector, ...pseudo });
 				this.attributes.push(...pseudo.attributes);
 				this.#names = this.#names === 'element' ? 'element' : (pseudo.names ?? this.#names);
@@ -607,7 +693,10 @@ class SelectorTarget {
 			names: this.names,
 			isScope: this.isScope,
 			takesAny:
-				this.tag?.type === 'universal' && !this.tag._namespace && !this.#names && this.#pseudo.length === 0,
+				this.tag?.type === 'universal' &&
+				this.#namespaceURI === undefined &&
+				!this.#names &&
+				this.#pseudo.length === 0,
 			namesDirectiveOf: el => this.namesDirectiveOf(el),
 			match: node => {
 				if (isElement(node)) {
@@ -716,44 +805,18 @@ class SelectorTarget {
 		const has: SelectorMatchedResult[] = [];
 		const not: SelectorMatchedResult[] = [];
 
-		if (this.tag && this.tag._namespace) {
-			const namespace: string = `${this.tag._namespace}`.toLowerCase();
-			switch (namespace) {
-				case '*':
-				case 'true': {
-					break;
-				}
-				case 'svg': {
-					if (el.namespaceURI !== 'http://www.w3.org/2000/svg') {
-						return {
-							specificity,
-							matched: false,
-						};
-					}
-					break;
-				}
-				case 'mml': {
-					if (el.namespaceURI !== 'http://www.w3.org/1998/Math/MathML') {
-						return {
-							specificity,
-							matched: false,
-						};
-					}
-					break;
-				}
-				default: {
-					throw new InvalidSelectorError(
-						this.tag.toString().trim(),
-						`The ${namespace} namespace is not supported`,
-					);
-				}
-			}
+		if (this.#namespaceURI !== undefined && (el.namespaceURI || null) !== this.#namespaceURI) {
+			return {
+				specificity,
+				matched: false,
+			};
 		}
 
 		let matched = true;
 		// Whether what is tested so far is not decided by the markup. A part that fails makes the compound selector
 		// fail, whatever the others are, so `unknown` is dropped when `matched` becomes `false`.
 		let unknown = false;
+		let failsBesideNot = false;
 
 		if (this.isAnchor && !isScope(el, scope)) {
 			matched = false;
@@ -816,6 +879,7 @@ class SelectorTarget {
 					unknown = true;
 				} else {
 					not.push(...(pseudoRes.not ?? []));
+					failsBesideNot ||= !pseudoRes.not?.length;
 					matched = false;
 					unknown = false;
 				}
@@ -843,6 +907,7 @@ class SelectorTarget {
 			specificity,
 			matched: false,
 			not,
+			...(failsBesideNot && not.length > 0 ? { failsBesideNot } : {}),
 		};
 	}
 }
@@ -918,14 +983,160 @@ function isNamedBy(
 	const named =
 		fold(selectorName) === fold(elAttrName) ||
 		(attrOfEl.namespaceURI != null && fold(selectorName) === fold(attrOfEl.localName));
-	if (!named || attr.namespace == null || attr.namespace === true || attr.namespace === '*') {
-		return named;
+	if (!named) {
+		return false;
 	}
-	// An attribute without a namespace belongs to no named namespace; `resolveNamespace` would read `null` as HTML.
-	return (
-		attrOfEl.namespaceURI != null &&
-		attr.namespace === resolveNamespace(attrOfEl.localName, attrOfEl.namespaceURI).namespace
-	);
+	const namespaceURI = readNamespace(attr, NAMESPACES, attr.toString());
+	return namespaceURI === undefined || (attrOfEl.namespaceURI || null) === namespaceURI;
+}
+
+/** The parser gives a namespace to `*` as well, which its types do not say */
+type NamespacedNode<N extends parser.Tag | parser.Universal | parser.Attribute> = ReadonlyDeep<N> & {
+	readonly namespace?: string | true;
+};
+
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+
+/**
+ * The namespace prefixes that a selector may have. CSS declares a prefix with `@namespace`, which a configuration has
+ * no place for, so the engine declares them. As it does, it takes them in any case (`SVG|a`), where one that a style
+ * sheet declares is case-sensitive: no two of them differ by the case only.
+ *
+ * @see https://drafts.csswg.org/css-namespaces/#declaration
+ */
+const NAMESPACES: ReadonlyMap<string, string> = new Map([
+	['html', HTML_NAMESPACE],
+	['svg', 'http://www.w3.org/2000/svg'],
+	['mml', 'http://www.w3.org/1998/Math/MathML'],
+	['xlink', 'http://www.w3.org/1999/xlink'],
+	['xml', 'http://www.w3.org/XML/1998/namespace'],
+]);
+
+/**
+ * Those of {@link NAMESPACES} that a type selector may have. Without `html`, which the engine has never taken for an
+ * element: `a:not(svg|a)` tells an `a` of HTML from that of SVG.
+ */
+const ELEMENT_NAMESPACES: ReadonlyMap<string, string> = new Map(
+	[...NAMESPACES].filter(([prefix]) => prefix === 'svg' || prefix === 'mml'),
+);
+
+/**
+ * The namespace that a type selector or an attribute selector names.
+ *
+ * > ns|E: elements with name E in namespace ns
+ * > *|E: elements with name E in any namespace, including those without a namespace
+ * > |E: elements with name E without a namespace
+ *
+ * An attribute selector without a prefix is about the attributes without a namespace there. Here it finds a prefixed
+ * one by its local name as well, so `undefined` stands for it too.
+ *
+ * @param node - The selector
+ * @param namespaces - The prefixes that it may have
+ * @param selector - The selector that it belongs to
+ * @returns The namespace, `null` for none, or `undefined` when the selector does not limit it
+ * @throws {InvalidSelectorError} When the prefix is not one of them
+ * @see https://drafts.csswg.org/selectors-4/#type-nmsp
+ * @see https://drafts.csswg.org/selectors-4/#attrnmsp
+ */
+function readNamespace(
+	node: NamespacedNode<parser.Tag | parser.Universal | parser.Attribute>,
+	namespaces: ReadonlyMap<string, string>,
+	selector: string,
+): string | null | undefined {
+	const { namespace } = node;
+	if (namespace == null || namespace === '*') {
+		return undefined;
+	}
+	// The parser gives `true` when nothing is before the bar
+	if (namespace === true) {
+		return null;
+	}
+	const uri = namespaces.get(asciiLowerCase(namespace));
+	if (uri === undefined) {
+		throw new InvalidSelectorError(
+			selector,
+			`Invalid selector: "${selector}" (${
+				isIdentifier(namespace)
+					? `the ${namespace} namespace is not supported`
+					: `"${namespace}" is not a namespace prefix`
+			})`,
+		);
+	}
+	return uri;
+}
+
+/**
+ * Whether a name is an identifier of CSS, as it is written: `1p`, `p{}` and an empty one are none. A backslash at the
+ * end of the selector is an escape there as well.
+ *
+ * @param written - The name, with its escapes
+ * @see https://drafts.csswg.org/css-syntax-3/#typedef-ident-token
+ */
+function isIdentifier(written: string): boolean {
+	// An escape stands for a letter wherever it is, whatever it gives
+	const name = written.replaceAll(/\\(?:[\da-f]{1,6}(?:\r\n|[\t\n\f\r ])?|[^\n\f\r]|$)/gi, 'a');
+	return /^(?:--|-?[a-z_\u0080-\uFFFF])[\w\u0080-\uFFFF-]*$/i.test(name);
+}
+
+/**
+ * @param node - A type selector, a class selector or an ID selector
+ * @param selector - The selector that it belongs to
+ * @throws {InvalidSelectorError} When its name is not an identifier, or it is a class or an ID with a namespace prefix.
+ * The parser takes whatever is there for the name (`p..a`, `a#`, `50%`)
+ * @see https://drafts.csswg.org/selectors-4/#grammar
+ */
+function assertName(
+	node: ReadonlyDeep<parser.Tag | parser.ClassName | parser.Identifier> & {
+		readonly namespace?: string | true;
+		readonly raws?: { readonly value?: string };
+	},
+	selector: string,
+) {
+	const what = node.type === 'tag' ? 'a tag' : node.type === 'class' ? 'a class' : 'an ID';
+	const name = node.raws?.value ?? node.value;
+	if (!isIdentifier(name)) {
+		throw new InvalidSelectorError(
+			selector,
+			`Invalid selector: "${selector}" (${name === '' ? `${what} selector has no name` : `"${name}" is not ${what} name`})`,
+		);
+	}
+	if (node.type !== 'tag' && node.namespace != null) {
+		throw new InvalidSelectorError(
+			selector,
+			`Invalid selector: "${selector}" (${what} selector takes no namespace prefix)`,
+		);
+	}
+}
+
+/** The operators of an attribute selector. The parser takes others too (`==`) */
+const ATTRIBUTE_OPERATORS: ReadonlySet<string> = new Set(['=', '~=', '|=', '^=', '$=', '*=']);
+
+/**
+ * Known limitation: a name (`[@click]`) and a value without quotes (`[tabindex=0]`) that are not identifiers are not
+ * valid either, but they are accepted, as `[tabindex=0]` finds what its author means and is in configurations. The next
+ * major rejects them (#5566).
+ *
+ * @param node - An attribute selector
+ * @param selector - The selector that it belongs to
+ * @throws {InvalidSelectorError} When its operator is none, or what is after its value is neither `i` nor `s`: the
+ * parser takes `[title=x y]` for `[title=x]`
+ * @see https://drafts.csswg.org/selectors-4/#attribute-case
+ */
+function assertAttribute(node: ReadonlyDeep<parser.Attribute>, selector: string) {
+	const operator: string | undefined = node.operator;
+	if (operator !== undefined && !ATTRIBUTE_OPERATORS.has(operator)) {
+		throw new InvalidSelectorError(
+			selector,
+			`Invalid selector: "${selector}" (${operator} is not an operator of an attribute selector)`,
+		);
+	}
+	const flag = node.raws.insensitiveFlag;
+	if (flag && !/^[is]$/i.test(flag)) {
+		throw new InvalidSelectorError(
+			selector,
+			`Invalid selector: "${selector}" (after the value of an attribute selector, "${flag}" is neither i nor s)`,
+		);
+	}
 }
 
 /**
@@ -1147,12 +1358,16 @@ function unsupportedYetMessage(pseudo: ReadonlyDeep<parser.Pseudo>) {
 }
 
 /**
- * The pseudo-classes of Selectors Level 4 that the engine does not match yet. The creation of a
- * selector ({@link compilePseudo}) rejects them, so no selector that holds one is ever matched.
+ * The pseudo-classes that the engine does not match yet. The creation of a selector ({@link compilePseudo}) rejects
+ * them, so no selector that holds one is ever matched.
+ *
+ * @see https://drafts.csswg.org/selectors-4/
+ * @see https://drafts.csswg.org/selectors-5/
  */
 const UNSUPPORTED_YET_PSEUDOS: ReadonlySet<string> = new Set([
-	':enable',
-	':disable',
+	// Selectors Level 4
+	':enabled',
+	':disabled',
 	':read-write',
 	':read-only',
 	':placeholder-shown',
@@ -1165,7 +1380,6 @@ const UNSUPPORTED_YET_PSEUDOS: ReadonlySet<string> = new Set([
 	':out-of-range',
 	':required',
 	':optional',
-	':blank',
 	':user-invalid',
 	':empty',
 	':nth-child',
@@ -1177,8 +1391,10 @@ const UNSUPPORTED_YET_PSEUDOS: ReadonlySet<string> = new Set([
 	':first-of-type',
 	':last-of-type',
 	':only-of-type',
-	':nth-last-col',
+	// Selectors Level 5
+	':blank',
 	':nth-col',
+	':nth-last-col',
 ]);
 
 type Combinator = ' ' | '>' | '+' | '~';
@@ -1253,7 +1469,6 @@ const PSEUDO_CLASS: Specificity = [0, 1, 0];
  * @param pseudo - The pseudo-class node
  * @param selector - The selector the pseudo-class belongs to
  * @param extended - The registry of the extended pseudo-classes
- * @param depth - The nesting depth of the selector
  * @returns What the pseudo-class does to an element, and what it is to the selector
  * @throws {InvalidSelectorError} When the engine does not support the pseudo-class or its argument
  * @see https://www.w3.org/TR/selectors-4/#pseudo-classes
@@ -1262,7 +1477,6 @@ function compilePseudo(
 	pseudo: ReadonlyDeep<parser.Pseudo>,
 	selector: string,
 	extended: ExtendedPseudoClass,
-	depth: number,
 ): CompiledPseudo {
 	const pseudoName = asciiLowerCase(pseudo.value);
 	if (UNSUPPORTED_YET_PSEUDOS.has(pseudoName)) {
@@ -1278,7 +1492,7 @@ function compilePseudo(
 		// specification. Deprecated in v5 and will be removed in v6 — use
 		// `:is(selector *)` instead (e.g. `:closest(nav)` → `:is(nav *)`).
 		case ':closest': {
-			const ruleset = new Ruleset(readSelectorList(pseudo, selector, false), extended, depth + 1);
+			const ruleset = new Ruleset(readSelectorList(pseudo, selector, false), extended);
 			const { specificity } = ruleset;
 			return pseudoClass((el, scope) => {
 				let unknown = false;
@@ -1302,10 +1516,10 @@ function compilePseudo(
 		}
 
 		/**
-		 * Below, Selector Level 4
+		 * Below, Selectors Level 4
 		 */
 		case ':not': {
-			const ruleset = new Ruleset(readSelectorList(pseudo, selector, false), extended, depth + 1);
+			const ruleset = new Ruleset(readSelectorList(pseudo, selector, false), extended);
 			const { specificity } = ruleset;
 			return pseudoClass((el, scope) => {
 				const resList = ruleset.match(el, scope);
@@ -1330,10 +1544,15 @@ function compilePseudo(
 			}, specificity);
 		}
 		case ':is': {
-			return compileMatchesAny(readSelectorList(pseudo, selector, true), extended, depth);
+			return compileMatchesAny(readSelectorList(pseudo, selector, true), extended);
 		}
 		case ':has': {
-			const ruleset = new Ruleset(readSelectorList(pseudo, selector, false), extended, depth + 1, true);
+			const list = readSelectorList(pseudo, selector, false);
+			// `:has()` is not valid in `:has()`, at any depth: https://drafts.csswg.org/selectors/#relational
+			if (list.some(item => hasPseudo(item, ':has'))) {
+				throw new InvalidSelectorError(selector, `Invalid selector: "${selector}" (:has() cannot be nested)`);
+			}
+			const ruleset = new Ruleset(list, extended, true);
 			const { specificity } = ruleset;
 			return pseudoClass(el => {
 				const resList = ruleset.matchRelative(el);
@@ -1353,7 +1572,7 @@ function compilePseudo(
 		}
 		case ':where': {
 			return {
-				...compileMatchesAny(readSelectorList(pseudo, selector, true), extended, depth),
+				...compileMatchesAny(readSelectorList(pseudo, selector, true), extended),
 				specificity: [0, 0, 0],
 			};
 		}
@@ -1363,7 +1582,7 @@ function compilePseudo(
 		}
 		case ':root': {
 			assertNoArgument(pseudo, selector);
-			return pseudoClass(el => simpleResult(el, el.localName === 'html'));
+			return pseudoClass(el => simpleResult(el, isRoot(el)));
 		}
 		/**
 		 * Selectors Level 4 counts only sibling elements: a text node or a comment before the
@@ -1381,6 +1600,8 @@ function compilePseudo(
 			return pseudoClass(el => simpleResult(el, isFirstChild(el)));
 		}
 		/**
+		 * Below, Selectors Level 5
+		 *
 		 * `:heading` matches the `h1`–`h6` elements, and `:heading(<integer>#)` those whose heading level is one of
 		 * the integers. The heading level is the HTML computed heading level (`getPossibleHeadingLevels` of
 		 * `@markuplint/ml-spec`, the one the heading rules read), not the level of the accessibility tree: an element
@@ -1421,7 +1642,6 @@ function compilePseudo(
 		case ':visited':
 		case ':local-link':
 		case ':target':
-		case ':target-within':
 		case ':current':
 		case ':past':
 		case ':future':
@@ -1444,7 +1664,7 @@ function compilePseudo(
 				// The parser splits the argument at each comma into a node of its own, and a node keeps the white
 				// space around it: joined by the commas, the argument is what the author wrote, so a handler rejects
 				// a list where its syntax has none (`:aria(has, name)`) and its message names what was written.
-				return pseudoClass(ofRenderedElement(hook(pseudo.nodes.map(node => node.toString()).join(','))));
+				return pseudoClass(ofRenderedElement(hook(pseudo.nodes.map(node => readArgument(node)).join(','))));
 			}
 			throw new InvalidSelectorError(selector, `Unsupported pseudo ${pseudo.toString()} selector.`);
 		}
@@ -1457,15 +1677,10 @@ function compilePseudo(
  *
  * @param list - The selectors of the list
  * @param extended - The registry of the extended pseudo-classes
- * @param depth - The nesting depth of the selector that has the pseudo-class
  * @returns What the pseudo-class does to an element, with the specificity of `:is()`
  */
-function compileMatchesAny(
-	list: ReadonlyDeep<parser.Selector[]>,
-	extended: ExtendedPseudoClass,
-	depth: number,
-): CompiledPseudo {
-	const ruleset = new Ruleset(list, extended, depth + 1);
+function compileMatchesAny(list: ReadonlyDeep<parser.Selector[]>, extended: ExtendedPseudoClass): CompiledPseudo {
+	const ruleset = new Ruleset(list, extended);
 	const { specificity, subjects } = ruleset;
 	const names = subjects.map(subject => subject.names);
 	return {
@@ -1546,7 +1761,8 @@ function assertNoArgument(pseudo: ReadonlyDeep<parser.Pseudo>, selector: string)
  * @param selector - The selector the pseudo-class belongs to
  * @param forgiving - Whether the list is a forgiving selector list
  * @returns The selectors of the list, without the empty items
- * @throws {InvalidSelectorError} When a list that is not forgiving has an empty item
+ * @throws {InvalidSelectorError} When a list that is not forgiving has an empty item, or the pseudo-class has no
+ * parentheses, forgiving or not: `:not` would match every element
  * @see https://drafts.csswg.org/selectors/#forgiving-selector
  * @see https://drafts.csswg.org/selectors/#negation
  * @see https://drafts.csswg.org/selectors/#relational
@@ -1556,6 +1772,12 @@ function readSelectorList(
 	selector: string,
 	forgiving: boolean,
 ): ReadonlyDeep<parser.Selector[]> {
+	if (pseudo.nodes.length === 0) {
+		throw new InvalidSelectorError(
+			pseudo.toString(),
+			`Invalid selector: "${selector}" (${pseudo.value} needs a selector list in parentheses)`,
+		);
+	}
 	const list = pseudo.nodes.filter(item => !isEmptySelector(item));
 	if (!forgiving && list.length !== pseudo.nodes.length) {
 		throw new InvalidSelectorError(
@@ -1568,13 +1790,17 @@ function readSelectorList(
 
 /**
  * Whether a selector of a list is empty: the parser gives no node for it, or only the white space before a closing
- * parenthesis, which it reads as an empty string.
+ * parenthesis, which it reads as an empty string, or comments.
  *
  * @param item - A selector of a list
- * @returns `true` if nothing but white space is written
+ * @returns `true` if nothing but white space and comments is written
  */
 function isEmptySelector(item: ReadonlyDeep<parser.Selector>): boolean {
-	return item.nodes.every(node => node.type === 'string' && node.value.trim() === '');
+	return item.nodes.every(
+		node =>
+			node.type === 'comment' ||
+			((node.type === 'string' || node.type === 'combinator') && (node.value ?? '').trim() === ''),
+	);
 }
 
 /**
@@ -1582,8 +1808,7 @@ function isEmptySelector(item: ReadonlyDeep<parser.Selector>): boolean {
  *
  * The argument is a comma-separated list of CSS integers (`<integer>#`). Each item of the list is a node of the
  * parser, read on its own: what is written between two commas must be an integer, with an optional sign. A math
- * function (`calc(2)`) and a comment are not accepted: an argument of a pseudo-class is read as tokens, as that of
- * `:nth-child()` is, and this engine rejects a comment anywhere in a selector.
+ * function (`calc(2)`) is not accepted: an argument of a pseudo-class is read as tokens, as that of `:nth-child()` is.
  *
  * @param pseudo - The `:heading` pseudo-class node
  * @param selector - The selector the pseudo-class belongs to
@@ -1595,7 +1820,7 @@ function readHeadingLevels(pseudo: ReadonlyDeep<parser.Pseudo>, selector: string
 		return null;
 	}
 	return pseudo.nodes.map(node => {
-		const item = node.toString().trim();
+		const item = readArgument(node).trim();
 		if (!/^[+-]?\d+$/.test(item)) {
 			throw new InvalidSelectorError(
 				pseudo.toString(),
@@ -1674,15 +1899,41 @@ function isScope(
 }
 
 /**
- * Whether a selector has `:scope` anywhere in it.
+ * Whether an element is the root of its document. In an HTML document that is always `html`, which a file that is a part
+ * of a page (the layout of an application) may have as well. An element at the top of such a file is not the root of
+ * the page that it gets into.
+ *
+ * Another element of HTML is not taken for one, wherever it is: a host may leave out the `html` that the HTML parser
+ * adds (`<!doctype html><title>x</title><p>x</p>`), and then has the elements of the page at the top of the document.
+ *
+ * > The :root pseudo-class represents an element that is the root of the document.
+ *
+ * @param el - The element
+ * @returns `true` if it is
+ * @see https://drafts.csswg.org/selectors/#the-root-pseudo
  */
-function hasScope(selector: ReadonlyDeep<parser.Selector>): boolean {
+function isRoot(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): boolean {
+	return el.namespaceURI === HTML_NAMESPACE
+		? el.localName === 'html'
+		: el.parentNode?.nodeType === DOCUMENT_NODE && !el.parentNode.isFragment;
+}
+
+const DOCUMENT_NODE = 9;
+
+/**
+ * Whether a selector has a pseudo-class anywhere in it.
+ *
+ * @param selector - The selector
+ * @param name - The name of the pseudo-class, in lower case
+ */
+function hasPseudo(selector: ReadonlyDeep<parser.Selector>, name: string): boolean {
 	return selector.nodes.some(
 		node =>
 			node.type === 'pseudo' &&
-			(asciiLowerCase(node.value) === ':scope' ||
-				// The one in another `:has()` is the anchor of that one
-				(asciiLowerCase(node.value) !== ':has' && node.nodes.some(nested => hasScope(nested)))),
+			(asciiLowerCase(node.value) === name || node.nodes.some(nested => hasPseudo(nested, name))),
 	);
 }
 

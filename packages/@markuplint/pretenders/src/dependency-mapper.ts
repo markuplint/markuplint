@@ -223,7 +223,7 @@ export function dependencyMapper(
 		}
 
 		const pretender: Pretender = {
-			selector: identifier,
+			selector: escapeSelectorIdent(identifier),
 			as: toPretended(identity, integrationPointsOf(_sourceFile)),
 			...(filePath ? { filePath } : {}),
 			...(localName == null ? {} : { localName }),
@@ -332,10 +332,24 @@ function aliasEntryImports(
 /**
  * Escapes what is no part of a CSS identifier, so that a tag name is written as one type selector:
  * a member tag (`UI.Item` as `UI\.Item`), a key of the Options API of Vue (`'ui.Item'`), and a name of
- * the source with a character such as `$` (`$Btn` as `\$Btn`).
+ * the source with a character such as `$` (`$Btn` as `\$Btn`). A digit at the start is written by its code point
+ * (`'2col'` as `\32 col`), as `\2` would be a code point too.
  */
 function escapeSelectorIdent(name: string): string {
-	return name.replaceAll(/[^\p{ID_Continue}-]/gu, String.raw`\$&`);
+	return name
+		.replaceAll(/[^\p{ID_Continue}-]/gu, String.raw`\$&`)
+		.replace(/^-?(?=\d)/, String.raw`$&\3`)
+		.replace(/^(-?\\3\d)/, '$1 ');
+}
+
+/**
+ * The name that a selector of {@link escapeSelectorIdent} stands for.
+ *
+ * @param selector - The selector
+ * @returns The name of the tag, as the source writes it
+ */
+export function unescapeSelectorIdent(selector: string): string {
+	return selector.replace(/^(-?)\\3(\d) /, '$1$2').replaceAll(/\\(.)/gu, '$1');
 }
 
 /**

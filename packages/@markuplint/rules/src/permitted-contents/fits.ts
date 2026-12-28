@@ -1,8 +1,8 @@
-import type { ChildNode, Mode, Specs } from './types.js';
+import type { ChildNode, Mode, Specs, Unknown } from './types.js';
 import type { Model, PermittedContentPattern } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
-import { matchesSelector } from './matches-selector.js';
+import { acceptsText, matchesSelector } from './matches-selector.js';
 import { isChoice, isModel, isTransparent, normalizeModel } from './utils.js';
 
 /**
@@ -18,6 +18,8 @@ import { isChoice, isModel, isTransparent, normalizeModel } from './utils.js';
  * @param nodes - The child nodes that are known, in their order
  * @param specs - The resolved spec data for content model lookups
  * @param mode - The identity of the elements to evaluate
+ * @param ignoresUnresolvedComponents - See `EvaluationOptions`
+ * @param unknown - What the others may be: when they are texts, an entry that takes no text has to take one of the nodes
  * @returns `false` when no content that the model takes has them all in that order
  */
 export function fits(
@@ -26,8 +28,25 @@ export function fits(
 	nodes: readonly ChildNode[],
 	specs: Specs,
 	mode: Mode,
+	ignoresUnresolvedComponents = false,
+	unknown: Unknown = 'any',
 ): boolean {
+	const { readSequence } = createEntryReader(nodes, specs, mode, ignoresUnresolvedComponents, unknown);
 	return readSequence(contents, new Set([0])).has(nodes.length);
+}
+
+/** Reads the entries of a content model for the nodes, in the way that {@link fits} says. The parameters are those of it */
+export function createEntryReader(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: readonly ChildNode[],
+	specs: Specs,
+	mode: Mode,
+	ignoresUnresolvedComponents: boolean,
+	unknown: Unknown,
+) {
+	const taking = new Map<string, Map<number, boolean>>();
+
+	return { readSequence, readEntry };
 
 	/** How many of the nodes may have been taken after the entries, from how many may have been before them */
 	function readSequence(
@@ -43,19 +62,32 @@ export function fits(
 
 	function readEntry(entry: ReadonlyDeep<PermittedContentPattern>, from: ReadonlySet<number>): ReadonlySet<number> {
 		if (isTransparent(entry)) {
-			return new Set([...from, nodes.length]);
+			// It takes any number of nodes, so that an entry after it may take the rest
+			const taken = new Set<number>();
+			for (let index = Math.min(...from); index <= nodes.length; index++) {
+				taken.add(index);
+			}
+			return taken;
 		}
 		if (isChoice(entry)) {
 			return new Set(entry.choice.flatMap(entries => [...readSequence(entries, from)]));
 		}
-		const { model, max } = normalizeModel(entry);
-		// An entry that takes none of the nodes may have taken one that is not told
-		const taken = new Set(from);
+		const { model, min, max } = normalizeModel(entry);
+		const readOnce = (before: ReadonlySet<number>) =>
+			isModel(model)
+				? // An entry that takes none of the nodes may have taken one that is not told
+					new Set([...(mayTakeUnknown(model) ? before : []), ...readOne(model, before)])
+				: readSequence(model, before);
+		let required = from;
+		for (let i = 0; i < min; i++) {
+			required = readOnce(required);
+		}
+		const taken = new Set(required);
 		// Only what the last repetition added is read on from: the rest has been, and reading it again makes the cost the
 		// square of the number of nodes
-		let added = from;
-		for (let i = 0; i < max && added.size > 0; i++) {
-			const next = isModel(model) ? readOne(model, added) : readSequence(model, added);
+		let added = required;
+		for (let i = min; i < max && added.size > 0; i++) {
+			const next = readOnce(added);
 			added = new Set([...next].filter(index => !taken.has(index)));
 			for (const index of added) {
 				taken.add(index);
@@ -64,13 +96,30 @@ export function fits(
 		return taken;
 	}
 
+	function mayTakeUnknown(model: ReadonlyDeep<Model>): boolean {
+		return unknown === 'any' || (unknown === 'text' && [model].flat().some(query => acceptsText(query, specs)));
+	}
+
 	function readOne(model: ReadonlyDeep<Model>, from: ReadonlySet<number>): readonly number[] {
 		const queries = typeof model === 'string' ? [model] : model;
 		return [...from].flatMap(index => {
-			const node = nodes[index];
-			return node && queries.some(query => matchesSelector(query, node, specs, 0, mode).matched.includes(node))
-				? [index + 1]
-				: [];
+			return index < nodes.length && queries.some(query => takes(query, index)) ? [index + 1] : [];
 		});
+	}
+
+	/** An entry after a transparent one is asked for a node from each place that the transparent one may end at */
+	function takes(query: string, index: number): boolean {
+		let known = taking.get(query);
+		if (!known) {
+			known = new Map();
+			taking.set(query, known);
+		}
+		let isTaken = known.get(index);
+		if (isTaken === undefined) {
+			const node = nodes[index]!;
+			isTaken = matchesSelector(query, node, specs, 0, mode, ignoresUnresolvedComponents).matched.includes(node);
+			known.set(index, isTaken);
+		}
+		return isTaken;
 	}
 }

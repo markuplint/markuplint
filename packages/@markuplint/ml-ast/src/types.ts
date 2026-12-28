@@ -475,7 +475,8 @@ export interface MLASTText extends MLASTAbstractNode {
 	 * The characters of the text as the DOM has them, when the language reads its source otherwise than the
 	 * tokenizer of HTML does (JSX decodes its own set of character references; Markdown decodes them outside a
 	 * code span and keeps a backslash escape out). Absent means the text is read as the tokenizer of HTML reads
-	 * it (`MLText#data` of `@markuplint/ml-core` decodes the character references of `raw`).
+	 * it (`MLText#data` of `@markuplint/ml-core` decodes the character references of `raw`, and takes the delimiters
+	 * of a CDATA section of SVG and MathML away).
 	 *
 	 * It is the data of `raw` as the parser hands it over: `Parser` of `@markuplint/parser-utils` joins it when it
 	 * joins text nodes (a node without it decoded as the tokenizer of HTML would), slices it with the offset spaces
@@ -483,6 +484,12 @@ export interface MLASTText extends MLASTAbstractNode {
 	 * to the reading of HTML, as no map from `raw` to `data` is kept).
 	 */
 	readonly data?: string;
+	/**
+	 * Whether a CDATA section of SVG or MathML, which a text before this one opens, is open where this one starts. A
+	 * language that puts what is in a branch in the block of the branch (Pug) tells it. Absent means that
+	 * `MLText#startsInCDATASection` of `@markuplint/ml-core` finds it in the texts beside this one.
+	 */
+	readonly startsInCDATASection?: boolean;
 }
 
 /**

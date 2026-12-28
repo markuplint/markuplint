@@ -45,6 +45,16 @@ describe('scan', () => {
 		});
 	});
 
+	test('the name of a component is escaped as a selector', async () => {
+		const file = '/virtual/btn.tsx';
+		const result = await scan([file], {
+			sources: new Map([[file, 'export const $Btn = () => <button />;\n']]),
+		});
+		expect(result.map(pretender => [pretender.selector, pretender.localName])).toStrictEqual([
+			[String.raw`\$Btn`, '$Btn'],
+		]);
+	});
+
 	describe('sort order', () => {
 		test('results are sorted case-insensitively by selector', async () => {
 			const result = await scan([templateFixture('WithSlot.vue'), templateFixture('SimpleButton.vue')]);

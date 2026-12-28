@@ -1,10 +1,13 @@
 /**
- * Which of the Rust workflows a change has to run: the decision of the `changes` job of
- * `.github/workflows/test.yml`.
+ * Which of the Rust workflows a change has to run, and whether it has to build the Docker image:
+ * decisions of the `changes` job of `.github/workflows/test.yml`, whose other one is
+ * `scripts/affected-tests/shards.ts`.
  *
- * A job that this decision skips reports success, and `ci-ok` passes on it, so a path missing here
- * is a Rust gate that silently does not run. The paths are therefore the `paths:` of the `push`
- * trigger of each workflow, and `ci-ok.spec.ts` fails when they differ.
+ * A job that these decisions skip reports success, and `ci-ok` passes on it, so a path missing here
+ * is a gate that silently does not run. The paths of the Rust workflows are therefore the `paths:` of
+ * the `push` trigger of each, and `ci-ok.spec.ts` fails when they differ. The image has no such
+ * second list to compare with: a path missing from its list shows in the nightly tests of `dev`, which
+ * build the image whatever has changed.
  */
 
 /**
@@ -37,6 +40,41 @@ export const RUST_GATES = {
 	],
 } as const;
 
+/**
+ * The paths whose change has to build the Docker image. The image holds the whole checkout, but the
+ * sources are not listed: the job `test` builds them too, and the nightly tests build the image with
+ * them. An entry reads as in {@link RUST_GATES}, or is a pattern.
+ *
+ * The build takes a few minutes on two runners, and most pull requests of Renovate change
+ * `yarn.lock`, so a pull request that the merge queue follows does not build the image for
+ * `installed`: its other jobs install the same dependencies and build the same native code on Linux
+ * x64, and the queue builds the image before the merge. What breaks in the image alone, or on arm64
+ * alone, is then found in the queue.
+ */
+export const IMAGE_PATHS = {
+	/** The image itself, and its check: whether it still builds and starts after a change to one of them shows only in a build. */
+	itself: [
+		'Dockerfile',
+		'.dockerignore',
+		// The line breaks of the `ENTRYPOINT`
+		'.gitattributes',
+		// The `ENTRYPOINT`
+		'packages/markuplint/bin/markuplint.mjs',
+		'scripts/docker-smoke.sh',
+		'.github/workflows/test.yml',
+	],
+	/** What is installed and built in the image. */
+	installed: [
+		// The Yarn that Corepack installs comes from its `packageManager`
+		'package.json',
+		'yarn.lock',
+		'.yarnrc.yml',
+		'scripts/js-native/**',
+		/^(?:crates\/)?\.cargo\/config\.toml$/,
+		/^crates\/(?:.*\/)?(?:Cargo\.(?:toml|lock)|build\.rs)$/,
+	],
+} as const;
+
 /** The name of a workflow as an output of the `changes` job. */
 export type RustGate = keyof typeof RUST_GATES;
 
@@ -51,6 +89,20 @@ export function splitPaths(output: string): string[] {
 }
 
 /**
+ * Tells whether an entry of a list stands for a path.
+ *
+ * @param file - The path, relative to the repository root
+ * @param entry - An entry of {@link RUST_GATES} or {@link IMAGE_PATHS}
+ * @returns Whether the entry stands for the path
+ */
+export function matches(file: string, entry: string | RegExp): boolean {
+	if (typeof entry !== 'string') {
+		return entry.test(file);
+	}
+	return entry.endsWith('**') ? file.startsWith(entry.slice(0, -2)) : file === entry;
+}
+
+/**
  * Decides which workflows a change has to run.
  *
  * @param files - The paths a change touches, relative to the repository root. A moved file is
@@ -58,11 +110,20 @@ export function splitPaths(output: string): string[] {
  * @returns For each workflow, whether a path of the change starts it
  */
 export function touchedGates(files: readonly string[]): Record<RustGate, boolean> {
-	const touches = (gate: RustGate) =>
-		files.some(file =>
-			RUST_GATES[gate].some(entry =>
-				entry.endsWith('**') ? file.startsWith(entry.slice(0, -2)) : file === entry,
-			),
-		);
+	const touches = (gate: RustGate) => files.some(file => RUST_GATES[gate].some(entry => matches(file, entry)));
 	return { rust: touches('rust'), cargo_deny: touches('cargo_deny'), js_native: touches('js_native') };
+}
+
+/**
+ * Decides whether a change has to build the Docker image.
+ *
+ * @param files - The paths a change touches, as {@link touchedGates} takes them
+ * @param options - How the run that asks stands to the merge queue
+ * @param options.beforeQueue - Whether the merge queue runs after this and before the merge, so that
+ *   the image can be left to it unless the image itself changes
+ * @returns Whether this run builds the image
+ */
+export function touchesImage(files: readonly string[], { beforeQueue }: { readonly beforeQueue: boolean }): boolean {
+	const paths = beforeQueue ? IMAGE_PATHS.itself : [...IMAGE_PATHS.itself, ...IMAGE_PATHS.installed];
+	return files.some(file => paths.some(entry => matches(file, entry)));
 }

@@ -1,13 +1,13 @@
 import type { CLIOptions } from './bootstrap.js';
 import type { MLResultInfo } from '../types.js';
 
-import { font, xterm } from '@markuplint/cli-utils';
+import { font } from '@markuplint/cli-utils';
 import stripAnsi from 'strip-ansi';
 
 import { simpleReporter, standardReporter, githubReporter } from '../reporter/index.js';
+import { styleOfSeverity } from '../reporter/severity-style.js';
 
-const loggerError = font.red;
-const loggerWarning = xterm(208);
+import { parseFormatFlag } from './flag-values.js';
 
 export interface SummaryInfo {
 	readonly checkedFileCount: number;
@@ -19,9 +19,8 @@ export interface SummaryInfo {
 }
 
 export function output(results: MLResultInfo, options: CLIOptions) {
-	const format = options.format ?? 'Standard';
 	let out: string[];
-	switch (format.toLowerCase()) {
+	switch (parseFormatFlag(options.format)) {
 		case 'json': {
 			return;
 		}
@@ -57,7 +56,7 @@ export function output(results: MLResultInfo, options: CLIOptions) {
 }
 
 export function outputSummary(summary: SummaryInfo, options: CLIOptions) {
-	const format = options.format?.toLowerCase() ?? 'standard';
+	const format = parseFormatFlag(options.format);
 	if (format === 'json' || format === 'github') {
 		return;
 	}
@@ -100,7 +99,9 @@ function createSummaryLines(summary: SummaryInfo) {
 		]
 			.filter(Boolean)
 			.join(', ');
-		const logger = summary.errorCount > 0 ? loggerError : loggerWarning;
+		const { color: logger } = styleOfSeverity(
+			summary.errorCount > 0 ? 'error' : summary.warningCount > 0 ? 'warning' : 'info',
+		);
 
 		out.push(
 			`${logger('✖')} ${problemCount} problem${problemCount === 1 ? '' : 's'} (${problemDetail}) in ${pluralize(summary.checkedFileCount, 'file')}`,

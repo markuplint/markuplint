@@ -6,6 +6,7 @@ import type { DefaultTreeAdapterMap, ParserOptions, Token, TreeAdapter, Parser }
 import { defaultTreeAdapter, html } from 'parse5';
 
 import { BranchParser } from './branches.js';
+import { readCDATASectionsInIntegrationPoints } from './cdata-section.js';
 import { reportAmbiguousAmpersandsInValues } from './parse-errors.js';
 
 /**
@@ -200,7 +201,8 @@ export type ParsedSource = {
  *
  * `Parser` is an `@internal` export of parse5, which its semver does not cover; that is why `package.json` takes
  * parse5 with a tilde range (see `findHtmlEndTagAfterFrameset`). The body of this function is that of `parse` and
- * `parseFragment` of parse5 apart from the source that is given to the parser, so that a parse5 update that changes
+ * `parseFragment` of parse5 apart from the source that is given to the parser and the two changes of its tokenizer
+ * (`reportAmbiguousAmpersandsInValues`, `readCDATASectionsInIntegrationPoints`), so that a parse5 update that changes
  * them can be followed here.
  *
  * @param rawCode - The source
@@ -237,6 +239,7 @@ export function parseSource(
 	parser = created;
 	created.setSource(rawCode);
 	reportAmbiguousAmpersandsInValues(created.tokenizer);
+	readCDATASectionsInIntegrationPoints(created);
 	if (template) {
 		created.setStatements(template.statements);
 		created.setUnknownNames(template.getUnknownName);

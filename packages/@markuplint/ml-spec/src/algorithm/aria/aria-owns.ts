@@ -5,7 +5,8 @@ import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { memoizeAnswer } from '../../utils/answer-memo.js';
 import { isWrittenAttrUnknown, mayAttrBeSetByCode } from '../dom/has-unknown-id.js';
-import { hasSubtreeHidingStyle, isInvisibleByStyle } from '../dom/inline-style.js';
+import { isInvisibleByStyle } from '../dom/inline-style.js';
+import { hidesSubtreeByMarkup } from '../dom/is-hidden-by-markup.js';
 import {
 	getAccessibilityParentElement,
 	getComposedParentElement,
@@ -582,7 +583,7 @@ function isHiddenFromAllUsers(
 	}
 	let current: Element | null = el;
 	while (current) {
-		if (isNotRendered(current) || current.hasAttribute('hidden') || hasSubtreeHidingStyle(current)) {
+		if (isNotRendered(current) || hidesSubtreeByMarkup(current)) {
 			return true;
 		}
 		current = getComposedParentElement(current);
@@ -603,8 +604,7 @@ function isExcludedOwner(
 	while (current) {
 		if (
 			isNotRendered(current) ||
-			current.hasAttribute('hidden') ||
-			hasSubtreeHidingStyle(current) ||
+			hidesSubtreeByMarkup(current) ||
 			isAriaTrue(current.getAttribute('aria-hidden'))
 		) {
 			return true;

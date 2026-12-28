@@ -1104,3 +1104,115 @@ describe('the `label` of an option and of a group of options', () => {
 		);
 	});
 });
+
+describe('a text that is not rendered is no source', () => {
+	const violation = (raw: string, col: number, winner: string, loser: string) => ({
+		severity: 'warning',
+		line: 1,
+		col,
+		message: `The accessible name from "${winner}" overrides "${loser}"`,
+		raw,
+	});
+
+	test.each([
+		'<button aria-label="A"><i aria-hidden="true">y</i></button>',
+		'<button aria-label="A"><i hidden>y</i></button>',
+		'<button aria-label="A"><i style="display:none">y</i></button>',
+		'<button aria-label="A"><i style="visibility:hidden">y<b></b></i></button>',
+		'<button aria-label="A"><dialog>y</dialog></button>',
+		'<button aria-label="A"><details><summary></summary>y</details></button>',
+		'<a href="/" aria-label="A"><svg><style>.a{}</style></svg></a>',
+		'<fieldset aria-label="A"><legend><i hidden>y</i></legend></fieldset>',
+		'<table aria-label="A"><caption><i hidden>y</i></caption></table>',
+		'<button aria-label="A"><template>y</template></button>',
+		'<button aria-label="A"><svg><desc>y</desc></svg></button>',
+		'<button aria-label="A"><svg><filter id="a"><title>y</title></filter></svg></button>',
+	])('[no-redundant-accessible-name-098] %s', async code => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		['<button aria-label="A">x<i hidden>y</i></button>', '<button aria-label="A">', 1, 'content'],
+		['<button aria-label="A"><dialog open>y</dialog></button>', '<button aria-label="A">', 1, 'content'],
+		// All of what names the element is read when it is hidden itself
+		[
+			'<fieldset aria-label="A"><legend style="visibility:hidden">x<b style="visibility:visible"></b></legend></fieldset>',
+			'<fieldset aria-label="A">',
+			1,
+			'legend',
+		],
+		[
+			'<fieldset aria-label="A"><legend hidden><b hidden>x</b></legend></fieldset>',
+			'<fieldset aria-label="A">',
+			1,
+			'legend',
+		],
+		['<label><dialog>x <input aria-label="A"></dialog></label>', '<input aria-label="A">', 18, 'label'],
+	])(
+		'[no-redundant-accessible-name-099] a text that is rendered beside it is one: %s',
+		async (code, raw, col, loser) => {
+			expect((await mlRuleTest(rule, code)).violations).toStrictEqual([violation(raw, col, 'aria-label', loser)]);
+		},
+	);
+
+	test('[no-redundant-accessible-name-100] what is hidden in a referenced element is no source for an element that is closed with it', async () => {
+		const code =
+			'<details><summary>S</summary><p id="d"><b hidden>B</b></p><button aria-labelledby="d" aria-label="A"></button></details>';
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+		const outside = '<dialog id="d"><b hidden>B</b></dialog><button aria-labelledby="d" aria-label="A"></button>';
+		expect((await mlRuleTest(rule, outside)).violations).toStrictEqual([
+			violation('<button aria-labelledby="d" aria-label="A">', 40, 'aria-labelledby', 'aria-label'),
+		]);
+	});
+
+	test('[no-redundant-accessible-name-101] a text beside the control in a label of a component is one', async () => {
+		const code = '<div><label htmlFor={x}>z</label><label><dialog>x <input aria-label="A"/></dialog></label></div>';
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations).toStrictEqual([violation('<input aria-label="A"/>', 51, 'aria-label', 'label')]);
+	});
+});
+
+describe('what is not rendered in an element is no source', () => {
+	test.each([
+		'<button aria-label="A"><video src="a.mp4">x</video></button>',
+		'<button aria-label="A"><audio src="a.mp3"><p>x</p></audio></button>',
+		'<button aria-label="A"><iframe src="a.html">x</iframe></button>',
+		'<button aria-label="A"><meter value="1">x</meter></button>',
+		'<button aria-label="A"><progress value="1">x</progress></button>',
+		'<button aria-label="A"><object data="a.svg">x</object></button>',
+		'<fieldset aria-label="A"><legend><video src="a.mp4">x</video></legend></fieldset>',
+	])('[no-redundant-accessible-name-102] %s', async code => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		'<video src="a.mp4">x</video>y',
+		'<canvas>x</canvas>',
+		'<object>x</object>',
+		'<object data="">x</object>',
+	])('[no-redundant-accessible-name-103] but what is rendered is one: %s', async content => {
+		const code = `<button aria-label="A">${content}</button>`;
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 1,
+				col: 1,
+				message: 'The accessible name from "aria-label" overrides "content"',
+				raw: '<button aria-label="A">',
+			},
+		]);
+	});
+
+	test('[no-redundant-accessible-name-104] nor is what a shadow tree does not render, or renders in such an element', async () => {
+		const violations = async (shadowTree: string) => {
+			const code = `<button aria-label="A"><x-v><template shadowrootmode="open">${shadowTree}</template>x</x-v></button>`;
+			return (await mlRuleTest(rule, code)).violations.map(({ message }) => message);
+		};
+		expect(await violations('<video><slot></slot></video>')).toStrictEqual([]);
+		expect(await violations('<b hidden><slot></slot></b>')).toStrictEqual([]);
+		expect(await violations('<b></b>')).toStrictEqual([]);
+		const reported = ['The accessible name from "aria-label" overrides "content"'];
+		expect(await violations('<b><slot></slot></b>')).toStrictEqual(reported);
+		expect(await violations('<b>y</b>')).toStrictEqual(reported);
+	});
+});

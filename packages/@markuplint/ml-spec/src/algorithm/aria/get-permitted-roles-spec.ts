@@ -1,4 +1,4 @@
-import type { PermittedARIAAAMInfo, PermittedRoles } from '../../types/aria.js';
+import type { ARIA, PermittedARIAAAMInfo, PermittedRoles } from '../../types/aria.js';
 import type { ARIAVersion, Matches, MLMLSpec } from '../../types/index.js';
 import type { ReadonlyDeep } from 'type-fest';
 
@@ -9,6 +9,20 @@ import { mergeArray } from '../../utils/merge-array.js';
 
 import { ariaSpecs } from './aria-specs.js';
 import { getARIA } from './get-aria.js';
+
+/**
+ * The answers that have a whole set of roles in them: more than a hundred for an element that any role is permitted
+ * on, which are costly to merge, and each cell asks for them when its table has a `role`. Such an answer depends on
+ * nothing but the roles of the ARIA definition and what is in its key, so each definition keeps its own. A definition
+ * must not be changed after it was asked first. How long one lives, and so how warm the cache stays, is described at
+ * `schemaToSpec`.
+ */
+const answersOfEveryRole = new WeakMap<object, Map<string, PermittedRoleList>>();
+
+type PermittedRoleList = readonly {
+	readonly name: string;
+	readonly deprecated?: boolean;
+}[];
 
 /**
  * Computes the list of permitted ARIA roles for an element at the spec level,
@@ -27,17 +41,39 @@ export function getPermittedRoles(
 	namespace: string | null,
 	version: ARIAVersion,
 	matches: Matches,
-): readonly {
-	readonly name: string;
-	readonly deprecated?: boolean;
-}[] {
+): PermittedRoleList {
 	const aria = getARIA(specs, localName, namespace, version, matches);
 	if (!aria) {
 		return [];
 	}
 	const { implicitRole, permittedRoles } = aria;
-	const { roles, graphicsRoles, dpubRoles } = ariaSpecs(specs, version);
+	const definition = ariaSpecs(specs, version);
 
+	if (permittedRoles !== true && !isAAMInfo(permittedRoles)) {
+		return listPermittedRoles(definition, implicitRole, permittedRoles, version);
+	}
+
+	let answers = answersOfEveryRole.get(definition);
+	if (!answers) {
+		answers = new Map();
+		answersOfEveryRole.set(definition, answers);
+	}
+	const key = JSON.stringify([version, implicitRole, permittedRoles]);
+	let answer = answers.get(key);
+	if (!answer) {
+		answer = listPermittedRoles(definition, implicitRole, permittedRoles, version);
+		answers.set(key, answer);
+	}
+	// A copy, so that a caller that changes its list does not change the kept one
+	return answer.map(role => ({ ...role }));
+}
+
+function listPermittedRoles(
+	{ roles, graphicsRoles, dpubRoles }: ReadonlyDeep<ReturnType<typeof ariaSpecs>>,
+	implicitRole: ReadonlyDeep<ARIA>['implicitRole'],
+	permittedRoles: ReadonlyDeep<PermittedRoles>,
+	version: ARIAVersion,
+): PermittedRoleList {
 	let permittedRoleList: readonly { readonly name: string }[] = [];
 
 	if (permittedRoles === true) {

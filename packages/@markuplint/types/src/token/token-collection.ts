@@ -93,6 +93,9 @@ export class TokenCollection extends Array<Token> {
 		return newCollection;
 	}
 
+	/**
+	 * Whether an empty list is valid: what the type says, or else whether {@link TokenCollection.number} takes no item.
+	 */
 	readonly allowEmpty: NonNullable<List['allowEmpty']>;
 	readonly caseInsensitive: NonNullable<List['caseInsensitive']>;
 	readonly conflicts: NonNullable<ReadonlyDeep<List>['conflicts']>;
@@ -117,12 +120,12 @@ export class TokenCollection extends Array<Token> {
 		super();
 
 		this.disallowToSurroundBySpaces = typeOptions?.disallowToSurroundBySpaces ?? false;
-		this.allowEmpty = typeOptions?.allowEmpty ?? true;
+		this.number = typeOptions?.number;
+		this.allowEmpty = typeOptions?.allowEmpty ?? this.#numberRange().min === 0;
 		this.ordered = typeOptions?.ordered ?? false;
 		this.unique = typeOptions?.unique ?? false;
 		this.caseInsensitive = typeOptions?.caseInsensitive ?? true;
 		this.conflicts = typeOptions?.conflicts ?? [];
-		this.number = typeOptions?.number;
 		this.separator = typeOptions?.separator ?? 'space';
 
 		if (typeof value === 'number') {
@@ -244,12 +247,13 @@ export class TokenCollection extends Array<Token> {
 
 		const identTokens = this.getIdentTokens();
 
-		const allowEmpty = this.allowEmpty ?? true;
-		if (!allowEmpty && identTokens.length === 0) {
-			return unmatched(this.value, 'empty-token', {
-				ref,
-				expects,
-			});
+		if (identTokens.length === 0) {
+			return this.allowEmpty
+				? matched()
+				: unmatched(this.value, 'empty-token', {
+						ref,
+						expects,
+					});
 		}
 
 		if (this.unique) {
@@ -279,7 +283,27 @@ export class TokenCollection extends Array<Token> {
 			});
 		}
 
+		// After the checks that name one token: taking a duplicate away changes the number
+		const { min, max } = this.#numberRange();
+		if (identTokens.length < min || max < identTokens.length) {
+			const result = {
+				partName: 'the content of the list',
+				reason: { type: 'out-of-range-length-list', gte: min, lte: max },
+				ref,
+				expects,
+			} as const;
+			// The first item that is one too many; no item is to blame when some are missing
+			return identTokens[max]?.unmatched(result) ?? unmatched(this.value, result.reason, result);
+		}
+
 		return matched();
+	}
+
+	#numberRange() {
+		if (typeof this.number === 'object') {
+			return this.number;
+		}
+		return { min: this.number === 'oneOrMore' ? 1 : 0, max: Number.POSITIVE_INFINITY };
 	}
 
 	/**

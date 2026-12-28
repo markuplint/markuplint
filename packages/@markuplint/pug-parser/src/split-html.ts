@@ -87,6 +87,9 @@ export function findSplitHtml(
 
 	/** The texts that have a start tag without its end tag, or the other way around */
 	const unpaired = new Set<ASTText>();
+	for (const text of joinCDATASections(parts, pug.texts, tree, join)) {
+		unpaired.add(text);
+	}
 	const opens: Open[] = [];
 	/** An element that nothing closes has the nodes after its start tag in it, up to the end of the list */
 	const leaveOpen = ({ text }: Open & { kind: 'tag' }) => {
@@ -225,6 +228,46 @@ function expandBranches(tree: PugTree, expanded: Set<ASTNode>, unpaired: Readonl
 	}
 }
 
+/**
+ * Has the texts from the start of a CDATA section to its end read as one: a tag in the section is none. What is read as a
+ * section is decided when the HTML is read, as `<![CDATA[` starts a comment in an element of HTML.
+ *
+ * A section that a tag of Pug does not close in its content ends with the tag, as an element of HTML that a text opens does.
+ *
+ * @returns The texts of the other branches of the statements that a section ends in: it is open where each of them starts
+ */
+function joinCDATASections(
+	parts: readonly Part[],
+	texts: ParsedPug['texts'],
+	tree: PugTree,
+	join: (a: ASTText, b: ASTText) => boolean,
+): ReadonlySet<ASTText> {
+	const textsOfOtherBranches = new Set<ASTText>();
+	let open: ASTText[] = [];
+	for (const { kind, node } of parts) {
+		if (kind !== 'text' || node?.type !== 'Text' || open.at(-1) === node) {
+			continue;
+		}
+		const html = (texts.get(node) ?? []).map(piece => piece.text).join('');
+		const [start] = open;
+		if (start && html.includes(']]>')) {
+			if (tree.isInElementOf(start, node) && join(start, node)) {
+				for (const text of open.slice(1)) {
+					join(start, text);
+				}
+				for (const text of tree.textsOfOtherBranches(node)) {
+					textsOfOtherBranches.add(text);
+				}
+			}
+			open = [];
+		}
+		if (open.length > 0 || html.lastIndexOf('<![CDATA[') > html.lastIndexOf(']]>')) {
+			open.push(node);
+		}
+	}
+	return textsOfOtherBranches;
+}
+
 /** Whether the content of the node is rendered in its place, with no element around it (`if`, `each`) */
 function isRenderedInPlace(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -237,6 +280,19 @@ function endOfText(parts: readonly Part[], part: Part) {
 	const index = parts.indexOf(part);
 	const next = parts.slice(index).find(({ node }) => node !== part.node);
 	return next?.start ?? Number.POSITIVE_INFINITY;
+}
+
+function* textsIn(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ASTNode,
+): Generator<ASTText, void, undefined> {
+	for (const child of getMarkupChildren(node) ?? []) {
+		if (child.type === 'Text') {
+			yield child;
+		} else {
+			yield* textsIn(child);
+		}
+	}
 }
 
 /** The lists of the nodes, and the nodes that the lists are in */
@@ -282,6 +338,35 @@ class PugTree {
 		while (owner) {
 			yield owner;
 			owner = this.#owners.get(this.listOf(owner));
+		}
+	}
+
+	/** Whether a node is in the innermost element that a text is in, at any depth. At the top, every node is */
+	isInElementOf(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		text: ASTText,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		node: ASTNode,
+	): boolean {
+		const element = [...this.ownersOf(text)].find(owner => !isRenderedInPlace(owner));
+		return !element || [...this.ownersOf(node)].includes(element);
+	}
+
+	/** The texts in the branches that are not rendered with a node, up to the innermost element that the node is in */
+	*textsOfOtherBranches(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		node: ASTNode,
+	): Generator<ASTText, void, undefined> {
+		for (const owner of this.ownersOf(node)) {
+			if (!isRenderedInPlace(owner)) {
+				return;
+			}
+			const statement = findStatements(this.listOf(owner)).find(branches => branches.includes(owner)) ?? [];
+			for (const branch of statement) {
+				if (branch !== owner) {
+					yield* textsIn(branch);
+				}
+			}
 		}
 	}
 

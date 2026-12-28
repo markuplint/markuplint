@@ -13,7 +13,6 @@ import { asciiLowerCase, hasText, splitOnAsciiWhitespace, trimAsciiWhitespace } 
 
 import {
 	ELEMENT_NODE,
-	FALLBACK_CONTENT_ELEMENTS,
 	INPUT_TYPES_WITHOUT_PLACEHOLDER,
 	LABELABLE_ELEMENTS,
 	SVG_NAMESPACE,
@@ -21,6 +20,7 @@ import {
 	TEXT_NODE,
 	XHTML_NAMESPACE,
 } from '../../../const/index.js';
+import { hasUnrenderedChildren } from '../../dom/has-unrendered-children.js';
 import { getTreeParentElement, isRenderedAway } from '../../dom/tree-boundary.js';
 import { resolveAriaLabelledby } from './aria-steps.js';
 
@@ -63,7 +63,7 @@ export function resolveNameFromContent(
 	inLabelledbyTraversal: boolean,
 ): string {
 	const inside = visitedInside(el, visited);
-	const readsText = !resolver.hidesText?.(el);
+	const readsText = !hidesOwnText(el, resolver);
 	const parts: string[] = [];
 	for (const child of getChildNodes(el, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
@@ -79,7 +79,7 @@ export function resolveNameFromContent(
 			} else {
 				const result = computeFn(childEl, resolver, inLabelledbyTraversal, inside);
 				parts.push(
-					descendantText(childEl, result, () =>
+					descendantText(result, () =>
 						collectTextContent(childEl, resolver, inside, computeFn, inLabelledbyTraversal),
 					),
 				);
@@ -98,17 +98,13 @@ export function resolveNameFromContent(
  *
  * > Otherwise, if the current node has a Tooltip attribute, return its value.
  *
- * What the elements of {@link FALLBACK_CONTENT_ELEMENTS} hold is not rendered, so their `title` stays.
- *
  * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2
- * @param el - The descendant
  * @param result - The text alternative that the computation gave it
  * @param readContent - Collects the text of what it holds, for an element whose name is not that text
  * @returns The text to accumulate
  */
-export function descendantText(el: AccnameElement, result: AccnameResult, readContent: () => string): string {
-	const isTooltip = result.source === 'title' && !FALLBACK_CONTENT_ELEMENTS.has(el.localName);
-	if (result.name && !isTooltip) {
+export function descendantText(result: AccnameResult, readContent: () => string): string {
+	if (result.name && result.source !== 'title') {
 		return result.name;
 	}
 	const content = readContent();
@@ -154,7 +150,7 @@ function collectTextContent(
 		return '';
 	}
 	const inside = visitedInside(el, visited);
-	const readsText = !resolver.hidesText?.(el);
+	const readsText = !hidesOwnText(el, resolver);
 	const parts: string[] = [];
 	for (const child of getChildNodes(el, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
@@ -169,7 +165,7 @@ function collectTextContent(
 			} else {
 				const result = computeFn(childEl, resolver, inLabelledbyTraversal, inside);
 				parts.push(
-					descendantText(childEl, result, () =>
+					descendantText(result, () =>
 						collectTextContent(childEl, resolver, inside, computeFn, inLabelledbyTraversal),
 					),
 				);
@@ -348,35 +344,46 @@ function isTextLikeInput(el: AccnameElement): boolean {
  *
  * > If the current node is hidden and is: Not part of an aria-labelledby or aria-describedby traversal, where the node directly referenced by that relation was hidden; nor part of a native host language text alternative element (e.g. label in HTML) or attribute traversal, where the root of that traversal was hidden.
  *
+ * Known limitation: whether the node is hidden is asked of the node itself, so one that is only in a hidden or closed
+ * element is read as one that is shown, without what is hidden in it.
+ *
  * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2 Step 2A
  * @param referenced - The node that is referred to
  * @param resolver - The resolver of the computation
  */
 export function resolverOfReferenced(referenced: AccnameElement, resolver: AccnameResolver): AccnameResolver {
 	return resolver.isHidden(referenced) || resolver.hidesText?.(referenced)
-		? { ...resolver, isHidden: () => false, hidesText: () => false }
+		? { ...resolver, isHidden: () => false, hidesText: () => false, hasClosedText: () => false }
 		: resolver;
 }
 
 /**
+ * Whether the text that is a child of the element is no part of a name.
+ *
+ * @param el - The element
+ * @param resolver - The resolver of the computation
+ * @returns `true` when it is invisible or closed
+ */
+export function hidesOwnText(el: AccnameElement, resolver: AccnameResolver): boolean {
+	return !!resolver.hidesText?.(el) || !!resolver.hasClosedText?.(el);
+}
+
+/**
  * The child nodes to traverse for `el`: what the resolver says it renders,
- * or `el.childNodes` when it says nothing.
+ * or `el.childNodes` when it says nothing. An element that renders none of them ({@link hasUnrenderedChildren}) has none.
  */
 export function getChildNodes(el: AccnameElement, resolver: AccnameResolver): Iterable<AccnameNode> {
-	return resolver.getChildNodes?.(el) ?? el.childNodes;
+	return hasUnrenderedChildren(el) ? [] : (resolver.getChildNodes?.(el) ?? el.childNodes);
 }
 
 /**
  * `el.textContent` as the resolver sees the element: the text of the nodes it
- * says the element renders, at any depth. Text written inside a pretended
+ * says the element renders, at any depth ({@link getChildNodes}). Text written inside a pretended
  * component that never renders its children is not among them.
  */
 export function getTextContent(el: AccnameElement, resolver: AccnameResolver): string {
-	if (!resolver.getChildNodes) {
-		return el.textContent ?? '';
-	}
 	let text = '';
-	for (const child of resolver.getChildNodes(el)) {
+	for (const child of getChildNodes(el, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
 			text += child.textContent ?? '';
 		} else if (child.nodeType === ELEMENT_NODE) {

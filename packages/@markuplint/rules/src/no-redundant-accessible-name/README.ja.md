@@ -11,6 +11,8 @@ description: アクセシブルな名前のソースが複数あり、優先度�
 
 たとえば、`<label>`に「名前」と書かれていて、`aria-labelledby`が別の要素を参照している場合、目の見えるユーザーには「名前」と表示されますが、スクリーンリーダーのユーザーには別の名前が読み上げられます。これは[WCAG 2.5.3: Label in Name](https://waic.jp/translations/WCAG22/Understanding/label-in-name.html)に違反し、支援技術のユーザーを混乱させます。
 
+`hidden`を持つ要素や閉じた`dialog`など、表示されないテキストは、名前のソースとして数えません。名前に含まれないためです。ただし、`label`、`legend`、`caption`と、`aria-labelledby`が参照する要素は、それ自体が非表示でも名前のソースになります。該当するものは[`require-accessible-name`](/docs/rules/require-accessible-name)にあります。
+
 要素が非表示かどうかは、アクセシビリティツリーに沿って判定します。コントロールを囲む`label`は、コントロールが属するツリーの中で検索します。`template`要素の内容は書かれた場所ではレンダリングされず、どこに挿入されるかもソースコードから判別できません。そのため、`template`要素の外にある`aria-hidden`や`hidden`は、その内容の要素を非表示にしません。`template`要素の外にある`label`も、その内容のコントロールのソースになりません。ただし、宣言的シャドウルートの`shadowrootreferencetarget`がコントロールを参照している場合は、ホストの`label`がソースになります（提案段階の[whatwg/html#10995](https://github.com/whatwg/html/pull/10995)）。宣言的シャドウルート（`<template shadowrootmode>`）の内容はホストの中にレンダリングされるため、ホストが非表示になると、内容の要素も非表示になります。
 
 条件ブロック（Svelteの`{#if}`、Alpine.jsの`<template x-if>`、Vueの`v-if`・`v-else-if`・`v-else`・`v-for`を持つ要素）のどの分岐がレンダリングされるかは、ソースコードから判別できません。そのため、いずれかの分岐にあるテキスト、`legend`、`caption`は、優先度の高いソースに上書きされるソースとして扱います。
@@ -19,7 +21,7 @@ description: アクセシブルな名前のソースが複数あり、優先度�
 
 `label`は、その[labeled control](https://momdo.github.io/html/forms.html#labeled-control)に対してだけ、テキストがある場合に限りソースになります。`label`の中の2つ目のコントロールと、`for`が別の要素を参照する`label`の中のコントロールに対しては、ソースになりません。空の`label`もソースになりません。
 
-ユーザーエージェントが名前を提供する要素（内容がフォールバックコンテンツである`install`）のテキストは、ソースになりません。
+ユーザーエージェントが名前を提供する要素（内容がフォールバックコンテンツである`install`）のテキストは、ソースになりません。`video`、`audio`、`iframe`、`meter`、`progress`と、値のある`data`属性を持つ`object`の中のテキストも、対応しているブラウザでは表示されないため、ソースになりません。
 
 > [!WARNING]
 > デフォルトの深刻度は`warning`です。

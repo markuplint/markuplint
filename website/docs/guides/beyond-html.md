@@ -60,7 +60,7 @@ You don't need to install and to specify it to the configuration.
 
 :::caution[Unsupported syntaxes]
 
-Complex attributes are not supported in the following syntaxes.
+Complex attributes, and some branches in a CDATA section, are not supported in the following syntaxes.
 
 - [PHP](https://www.php.net/)
 - [Smarty](https://www.smarty.net/)
@@ -94,7 +94,14 @@ Attribute values that are not quoted.
 <div attr={{ value }}></div>
 ```
 
-**PULL REQUEST WANTED**: This problem is recognized by developers and created as an issue [#240](https://github.com/markuplint/markuplint/issues/240).
+A CDATA section of SVG or MathML that a branch closes, with tags in a branch after it. The tags are checked as elements.
+
+<!-- prettier-ignore -->
+```php
+<svg><text><![CDATA[a<?php if ($x): ?>b]]><?php else: ?><b>c</b>]]><?php endif; ?></text></svg>
+```
+
+**PULL REQUEST WANTED**: These problems are recognized by developers and created as an issue [#240](https://github.com/markuplint/markuplint/issues/240).
 
 :::
 

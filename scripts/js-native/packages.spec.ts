@@ -6,6 +6,8 @@ import path from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
+import { readJob } from '../../packages/@markuplint/test-tools/src/workflow-reader.ts';
+
 import { codeOf, NOTICES, packageOf, TARGETS } from './targets.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -91,11 +93,20 @@ describe('the loader', () => {
 
 describe('js-native.yml', () => {
 	const workflow = readWorkflow('js-native.yml');
-	const [, run = ''] = workflow.split(/^ {4}run:$/m);
+	const textOf = (job: string) => readJob(workflow, job).lines.join('\n');
+	const run = textOf('run');
+	/** The two lists that an expression chooses from: that for a pull request, then that for all others. */
+	const choicesOf = (text: string) =>
+		[...text.matchAll(/'(\[[^']+\])'/g)].map(([, list = '']) => JSON.parse(list) as unknown);
+	const [buildsOnPullRequest = [], builds = []] = choicesOf(textOf('build')) as {
+		readonly target: Target;
+		readonly package: string;
+		readonly os: string;
+	}[][];
+	const [runsOnPullRequest = [], runs = []] = choicesOf(run) as string[][];
 
 	test('builds every target, and takes each file from its package', () => {
-		const entries = [...workflow.matchAll(/^ +- target: (\S+)\n +package: (\S+)\n +os: (\S+)$/gm)];
-		expect(entries.map(([, target, name]) => [target, `packages/@markuplint/${name}`])).toStrictEqual(
+		expect(builds.map(({ target, package: name }) => [target, `packages/@markuplint/${name}`])).toStrictEqual(
 			targets.map(target => [target, packageOf(target)]),
 		);
 	});
@@ -113,10 +124,39 @@ describe('js-native.yml', () => {
 			'windows-11-arm': 'win32-arm64',
 			'windows-latest': 'win32-x64',
 		};
-		const [, runners = ''] = /^ +os:\n((?: +- \S+\n)+)/m.exec(run) ?? [];
-		const found = [...runners.matchAll(/- (\S+)/g)].map(([, name = '']) => PLATFORMS[name]);
+		const found = runs.map(name => PLATFORMS[name]);
 		const platforms = new Set(native.map(target => TARGETS[target].split('-').slice(0, 2).join('-')));
 		expect(found.toSorted()).toStrictEqual([...platforms].toSorted());
+	});
+
+	test('has Linux on x64 and WebAssembly alone when it is asked to, which a pull request alone does', () => {
+		expect(buildsOnPullRequest).toStrictEqual(
+			builds.filter(({ target }) => target === WASM || target.startsWith('x86_64-unknown-linux-')),
+		);
+		expect(buildsOnPullRequest).toHaveLength(3);
+		expect(runsOnPullRequest).toStrictEqual(['ubuntu-latest']);
+		expect(workflow.match(/fromJSON\(.+? && '/g)).toStrictEqual([
+			"fromJSON(inputs.linux-x64-only && '",
+			"fromJSON(inputs.linux-x64-only && '",
+		]);
+		const asked = readdirSync(path.join(root, '.github/workflows')).flatMap(name =>
+			[...readWorkflow(name).matchAll(/^ +linux-x64-only: (.+)$/gm)].map(([, when]) => [name, when]),
+		);
+		expect(asked).toStrictEqual([
+			['test.yml', "${{ github.event_name == 'pull_request' && github.base_ref == 'dev' }}"],
+		]);
+	});
+
+	test('lets a package be without its code on a pull request alone', () => {
+		const steps = [...workflow.matchAll(/^ +if: (.+)\n +run: (yarn .+)$/gm)].map(([, when, command]) => [
+			when,
+			command,
+		]);
+		expect(steps).toStrictEqual([
+			['${{ !inputs.linux-x64-only }}', 'yarn build:js-native --from "$RUNNER_TEMP/js-native"'],
+			['${{ inputs.linux-x64-only }}', 'yarn build:js-native --from "$RUNNER_TEMP/js-native" --partial'],
+			['${{ !inputs.linux-x64-only }}', 'yarn run prepublishOnly'],
+		]);
 	});
 
 	test('leaves a platform out when it is asked to, which the merge queue alone does', () => {
@@ -160,10 +200,12 @@ describe('js-native.yml', () => {
 
 test('publish.yml takes the code of js-native.yml by the steps that have been run there', () => {
 	const stepsOf = (workflow: string) =>
-		/^ +- name: Take the native code\n +uses: actions\/download-artifact@.+\n +with:\n( +pattern: .+\n +path: .+)\n\n +- name: .+\n +run: (yarn .+)$/m
+		/^ +- name: Take the native code\n +uses: actions\/download-artifact@.+\n +with:\n( +pattern: .+\n +path: .+)\n\n +- name: .+\n(?: +if: .+\n)? +run: (yarn .+)$/m
 			.exec(workflow)
 			?.slice(1);
 	const publish = readWorkflow('publish.yml');
+	// Whatever has built it
+	expect(publish).toMatch(/^ +- name: Put it into the packages\n +run: yarn build:js-native --from /m);
 	expect(stepsOf(publish)).toStrictEqual(stepsOf(readWorkflow('js-native.yml')));
 	// Out of the checkout, for the reason that `take.ts` has
 	expect(stepsOf(publish)?.map(step => step.replaceAll(/^ +/gm, ''))).toStrictEqual([

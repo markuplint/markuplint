@@ -1,6 +1,7 @@
 import htmlSpecs, { specs } from '@markuplint/html-spec';
 import { createTestElement } from '@markuplint/ml-core';
 import { getContentModel } from '@markuplint/ml-spec';
+import { parser as svelteParser } from '@markuplint/svelte-parser';
 import { test, expect } from 'vitest';
 
 import { start } from './start.js';
@@ -43,9 +44,7 @@ test('transparent: <a> with <details> (<a> perspective)', () => {
 	expect(c('<details><summary></summary><a href></a></details>')[0]?.type).toBe('MATCHED');
 	expect(c('<details><summary></summary><a href>text</a></details>')[0]?.type).toBe('MATCHED');
 	expect(c('<details><summary></summary><a href><button></button></a></details>')[0]?.type).toBe('MATCHED');
-	expect(c('<details><summary></summary><a href><button></button></a></details>')[1]?.type).toBe(
-		'TRANSPARENT_MODEL_DISALLOWS',
-	);
+	expect(c('<details><summary></summary><a href><button></button></a></details>')[1]?.type).toBeUndefined();
 });
 
 test('transparent: <a> with <div>', () => {
@@ -79,4 +78,20 @@ test('extra nodes', () => {
 test(':has', () => {
 	expect(c('<a><div><div><button></button></div></div></a>')[0]?.hint.not?.nodeName).toBeUndefined();
 	expect(c('<a><div><div><button></button></div></div></a>')[1]?.hint.not?.nodeName).toBe('BUTTON');
+});
+
+test('a child that a transparent element disallows is found once, however many patterns of the children have it', () => {
+	const el = createTestElement('<a href="/">{#if a}x{:else}y{/if}<button>b</button></a>', {
+		specs: htmlSpecs,
+		parser: svelteParser,
+	});
+	const found = start(
+		getContentModel(el, specs)!,
+		el,
+		[],
+		htmlSpecs,
+		{ ignoreHasMutableChildren: true, evaluateConditionalChildNodes: true },
+		'pretended',
+	);
+	expect(found.map(({ type }) => type)).toStrictEqual(['MATCHED', 'MATCHED', 'TRANSPARENT_MODEL_DISALLOWS']);
 });

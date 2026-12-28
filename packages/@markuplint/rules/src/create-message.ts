@@ -182,6 +182,17 @@ export function __createMessageValueExpected(
 						}
 						break;
 					}
+					case 'out-of-range-length-list': {
+						const { gte, lte } = matches.reason;
+						// A list has no other expectation
+						expected =
+							gte === lte
+								? t(gte === 1 ? '{0} item' : '{0} items', gte)
+								: gte === 0
+									? t(lte === 1 ? 'at most {0} item' : 'at most {0} items', lte)
+									: t('{0} to {1} items', gte, lte);
+						break;
+					}
 					case 'out-of-range': {
 						const expectedNum = createExpectedNumber(t, {
 							...matches.reason,

@@ -4,6 +4,8 @@ import path from 'node:path';
 
 import { describe, test, expect } from 'vitest';
 
+import { linesBelow, readJobs, readNeeds } from './workflow-reader.js';
+
 /**
  * Guards how a workflow judges the results of its other jobs (`needs.*.result`): only `success` and `skipped` pass, and
  * every other result fails, also one that nobody has heard of. The comment of `report` in `nightly.yml` says why.
@@ -15,9 +17,6 @@ import { describe, test, expect } from 'vitest';
  *
  * No pull request runs `report`, and `actionlint`, which `yarn lint` runs over the workflows, does not run their lines,
  * so this is the check that the verdict gets.
- *
- * The files are read as text, by the indentation that every workflow here uses: the repository has no YAML parser at
- * the root.
  */
 
 const rootDir = path.resolve(import.meta.dirname, '../../../..');
@@ -29,50 +28,19 @@ const VERDICTS = [
 	['test.yml', 'ci-ok'],
 ] as const;
 
-const JOB_KEY = /^ {4}([\w-]+):\s*(?:#.*)?$/;
-
 /** `needs.docker.result`, `needs['docker'].result`, `needs.*.result` and `toJSON(needs)` */
 const READS_A_RESULT = /\bneeds(?:\.[\w*-]+|\[[^\]]+\])\.result\b|\btoJSON\(\s*needs\s*\)/i;
 
-function linesOf(workflow: string): string[] {
-	return readFileSync(path.join(workflowsDir, workflow), 'utf8').split(/\r?\n/);
-}
+const read = (workflow: string) => readFileSync(path.join(workflowsDir, workflow), 'utf8');
+const linesOf = (workflow: string) => read(workflow).split(/\r?\n/);
 
-/** The lines of each job, without comments, by its name. */
-function jobsOf(workflow: string): ReadonlyMap<string, readonly string[]> {
-	const lines = linesOf(workflow);
-	const jobs = new Map<string, string[]>();
-	let current: string[] | undefined;
-	for (const line of lines.slice(lines.indexOf('jobs:') + 1)) {
-		const name = JOB_KEY.exec(line)?.[1];
-		if (name) {
-			current = [];
-			jobs.set(name, current);
-		} else if (!/^\s*#/.test(line)) {
-			current?.push(line);
-		}
-	}
-	return jobs;
-}
-
+/** The lines of a job, without comments. */
 function jobOf(workflow: string, name: string): readonly string[] {
-	const job = jobsOf(workflow).get(name);
+	const job = readJobs(read(workflow)).get(name);
 	if (!job) {
 		throw new Error(`${workflow} has no job \`${name}\``);
 	}
-	return job;
-}
-
-/** The jobs that a job needs, written as `[a, b]` or as a list below the key. */
-function needsOf(job: readonly string[]): string[] {
-	const index = job.findIndex(line => /^ {8}needs:/.test(line));
-	const flow = /^ {8}needs:\s*\[([^\]]*)\]/.exec(job[index] ?? '')?.[1];
-	if (flow !== undefined) {
-		return flow.split(',').map(name => name.trim());
-	}
-	const rest = job.slice(index + 1);
-	const end = rest.findIndex(line => !/^ {12}- /.test(line));
-	return rest.slice(0, end === -1 ? undefined : end).map(line => line.replace(/^\s*- /, '').replace(/\s+#.*$/, ''));
+	return job.lines.filter(line => !/^\s*#/.test(line));
 }
 
 /** The script of the step of a job that gives the verdict, without the indentation of the block. */
@@ -85,10 +53,9 @@ function scriptOf(workflow: string, name: string) {
 			`\`${name}\` of ${workflow} has no step with a line \`failed=true\`, with which a verdict starts`,
 		);
 	}
-	const block = job.slice(key + 1);
+	const block = linesBelow(job, key);
 	const indent = /^ */.exec(block[0]!)![0];
-	const length = block.findIndex(line => line.trim() !== '' && !line.startsWith(indent));
-	const lines = block.slice(0, length === -1 ? undefined : length).map(line => line.slice(indent.length));
+	const lines = block.map(line => line.slice(indent.length));
 	const start = lines.indexOf('failed=true');
 	const end = lines.indexOf('done', start);
 	if (start === -1 || end === -1) {
@@ -190,8 +157,9 @@ describe.each(VERDICTS)('the verdict of %s, in %s', (workflow, name) => {
 	});
 
 	test('is of every other job of the workflow', () => {
-		const others = [...jobsOf(workflow).keys()].filter(other => other !== name);
-		expect(needsOf(jobOf(workflow, name)).toSorted()).toStrictEqual(others.toSorted());
+		const jobs = readJobs(read(workflow));
+		const others = [...jobs.keys()].filter(other => other !== name);
+		expect(readNeeds(jobs.get(name)!).toSorted()).toStrictEqual(others.toSorted());
 	});
 });
 

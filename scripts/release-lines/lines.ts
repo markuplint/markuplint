@@ -35,6 +35,9 @@
  *
  * An update that automerges still waits for the owner on `dev`, which requires the review of a code
  * owner, when it changes a file that has one in `.github/CODEOWNERS` (a workflow, the `Dockerfile`, `.mise.toml`).
+ * One that has failed twice in the merge queue of `dev` since its last push waits for a person or for the
+ * next push (`.github/workflows/renovate-dequeued.yml`). Nothing announces it but the red check of that
+ * workflow on the pull request, as with one that fails its own checks.
  *
  * The per-rule reasons of the Renovate configuration are in the `description` fields of
  * `.github/renovate.json`; the user-facing statement of this policy is

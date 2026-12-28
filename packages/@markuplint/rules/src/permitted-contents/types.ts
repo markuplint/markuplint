@@ -17,6 +17,15 @@ export type Document = _Document<TagRule[], Options>;
  */
 export type ChildNode = _ChildNode<TagRule[], Options>;
 
+/** The entries of a content model definition that is not `true` or `false` */
+export type Contents = Exclude<ReadonlyDeep<ContentModel['contents']>, boolean>;
+
+/**
+ * What of the children of an element the markup does not tell: nothing, texts alone (`{name}` of Svelte, `{{ name }}`), or
+ * anything.
+ */
+export type Unknown = 'none' | 'text' | 'any';
+
 /**
  * A subset of the full ML spec containing only the fields needed
  * for content model validation: citation references, global definitions,
@@ -106,15 +115,6 @@ export type MissingNodeReason = 'MISSING_NODE_REQUIRED' | 'MISSING_NODE_ONE_OR_M
 export type RepeatSign = '' | '?' | '+' | '*' | `{${number},${number}}`;
 
 /**
- * Describes a transparent content model element along with any additional
- * CSS selector condition that must be satisfied for the transparency to apply.
- */
-export type TransparentModel = {
-	el: Element;
-	additionalCondition: string;
-};
-
-/**
  * A user-defined tag rule that associates an element tag name with
  * its permitted content model definition, used to override or extend
  * the built-in HTML spec content models.
@@ -156,4 +156,16 @@ export type Options = {
 	 * against the content model.
 	 */
 	readonly evaluateConditionalChildNodes: boolean;
+};
+
+/**
+ * {@link Options} with what is decided for the element that is evaluated.
+ */
+export type EvaluationOptions = Options & {
+	/**
+	 * Whether the components that no pretender resolved are left out. What such a component is and what attributes it has in
+	 * the output are not known (the `tabIndex` of `<Icon tabIndex={-1} />` may go nowhere), so nothing is disallowed for the
+	 * component itself, only for what is written in it.
+	 */
+	readonly ignoresUnresolvedComponents?: boolean;
 };

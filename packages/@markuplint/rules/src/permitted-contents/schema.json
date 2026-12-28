@@ -1,57 +1,141 @@
 {
 	"$schema": "http://json-schema.org/draft-07/schema#",
 	"definitions": {
-		"contents": {
+		"entries": {
 			"type": "array",
 			"items": {
-				"oneOf": [
-					{
-						"type": "object",
-						"additionalProperties": false,
-						"required": ["require"],
-						"properties": {
-							"require": { "type": "string" },
-							"max": { "type": "integer", "minimum": 1 }
-						}
-					},
-					{
-						"type": "object",
-						"additionalProperties": false,
-						"required": ["optional"],
-						"properties": {
-							"optional": { "type": "string" },
-							"max": { "type": "integer", "minimum": 1 },
-							"min": { "type": "integer", "minimum": 0 }
-						}
-					},
-					{
-						"type": "object",
-						"additionalProperties": false,
-						"required": ["oneOrMore"],
-						"properties": {
-							"oneOrMore": { "type": "string" },
-							"max": { "type": "integer", "minimum": 1 },
-							"min": { "type": "integer", "minimum": 0 }
-						}
-					},
-					{
-						"type": "object",
-						"additionalProperties": false,
-						"required": ["choice"],
-						"properties": {
-							"choice": { "$ref": "#/definitions/contents" }
-						}
-					},
-					{
-						"type": "object",
-						"additionalProperties": false,
-						"required": ["interleave"],
-						"properties": {
-							"interleave": { "$ref": "#/definitions/contents" }
+				"$ref": "#/definitions/entry"
+			}
+		},
+		"model": {
+			"description": "A selector or a category (`#text`, `#phrasing`), several of them, or a group of entries.",
+			"oneOf": [
+				{
+					"type": "string"
+				},
+				{
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				{
+					"$ref": "#/definitions/entries"
+				}
+			]
+		},
+		"entry": {
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["require"],
+					"properties": {
+						"require": {
+							"$ref": "#/definitions/model"
+						},
+						"max": {
+							"type": "integer",
+							"minimum": 1
+						},
+						"min": {
+							"type": "integer",
+							"minimum": 0
 						}
 					}
-				]
-			}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["optional"],
+					"properties": {
+						"optional": {
+							"$ref": "#/definitions/model"
+						},
+						"max": {
+							"type": "integer",
+							"minimum": 1
+						},
+						"min": {
+							"type": "integer",
+							"minimum": 0
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["oneOrMore"],
+					"properties": {
+						"oneOrMore": {
+							"$ref": "#/definitions/model"
+						},
+						"max": {
+							"type": "integer",
+							"minimum": 1
+						},
+						"min": {
+							"type": "integer",
+							"minimum": 0
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["zeroOrMore"],
+					"properties": {
+						"zeroOrMore": {
+							"$ref": "#/definitions/model"
+						},
+						"max": {
+							"type": "integer",
+							"minimum": 1
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["choice"],
+					"properties": {
+						"choice": {
+							"type": "array",
+							"items": {
+								"oneOf": [
+									{
+										"$ref": "#/definitions/entry"
+									},
+									{
+										"$ref": "#/definitions/entries"
+									}
+								]
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["transparent"],
+					"properties": {
+						"transparent": {
+							"type": "string",
+							"description": "The selector that the children have to match. They are checked as children of the element around as well."
+						}
+					}
+				}
+			]
+		},
+		"contents": {
+			"oneOf": [
+				{
+					"$ref": "#/definitions/entries"
+				},
+				{
+					"type": "boolean"
+				}
+			]
 		},
 		"value": {
 			"type": "array",
@@ -65,6 +149,22 @@
 					},
 					"contents": {
 						"$ref": "#/definitions/contents"
+					},
+					"conditional": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["condition", "contents"],
+							"properties": {
+								"condition": {
+									"type": "string"
+								},
+								"contents": {
+									"$ref": "#/definitions/contents"
+								}
+							}
+						}
 					}
 				}
 			}
@@ -99,9 +199,16 @@
 			"type": "object",
 			"additionalProperties": false,
 			"properties": {
-				"value": { "$ref": "#/definitions/value" },
-				"options": { "$ref": "#/definitions/options" },
-				"option": { "$ref": "#/definitions/options", "deprecated": true },
+				"value": {
+					"$ref": "#/definitions/value"
+				},
+				"options": {
+					"$ref": "#/definitions/options"
+				},
+				"option": {
+					"$ref": "#/definitions/options",
+					"deprecated": true
+				},
 				"severity": {
 					"$ref": "https://raw.githubusercontent.com/markuplint/markuplint/main/packages/%40markuplint/ml-config/schema.json#/definitions/severity",
 					"default": "error"

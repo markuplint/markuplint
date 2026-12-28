@@ -20,6 +20,10 @@ import { getPermittedRoles } from './get-permitted-roles.js';
  *
  * @see https://w3c.github.io/aria/#document-handling_author-errors
  * @see https://w3c.github.io/core-aam/#mapping_conflicts — Core-AAM §3.2
+ * @param specs - The full markup language specification
+ * @param el - The element
+ * @param version - The ARIA specification version to use
+ * @returns The role that the `role` attribute gives, or `null`, with the error or the lack of a role in `errorType`
  */
 export function getExplicitRole(
 	specs: MLMLSpec,
@@ -29,11 +33,12 @@ export function getExplicitRole(
 ): ComputedRole {
 	const roleValue = el.getAttribute('role');
 	const roleNames = splitOnAsciiWhitespace(asciiLowerCase(roleValue ?? ''));
-	const permittedRoles = getPermittedRoles(el, version, specs);
 	const namespaceURI = (el.namespaceURI ?? XHTML_NAMESPACE) as NamespaceURI;
 
 	// A `role` attribute with no token (`role=""`) is still a `role` that names no role that exists
 	let error: RoleComputationError = roleValue != null && roleNames.length === 0 ? 'ROLE_NO_EXISTS' : 'NO_EXPLICIT';
+
+	let permittedRoles: ReturnType<typeof getPermittedRoles> | undefined;
 
 	/**
 	 * Resolve from values and **Handling Author Errors**
@@ -83,6 +88,10 @@ export function getExplicitRole(
 			error = 'INVALID_LANDMARK';
 			continue;
 		}
+
+		// Not computed before the loop: most elements have no `role`, and each cell of a table asks this function for the
+		// row, the row group and the table that it is in
+		permittedRoles ??= getPermittedRoles(el, version, specs);
 
 		/**
 		 * A role that ARIA in HTML does not permit on the element is an

@@ -4,9 +4,9 @@
 #
 #   docker build -t markuplint . && bash scripts/docker-smoke.sh markuplint
 #
-# It is the one definition of that check, for `test.yml` (a pull request or a queue entry that
-# touches what the image is made from) and `nightly.yml` (every night). Three things are checked,
-# so that an image that builds but does not work fails:
+# It is the one definition of that check, for `test.yml` (a pull request or a queue entry whose
+# change asks for it: `scripts/ci-gate/changes.ts`) and `nightly.yml` (every night). Three things are
+# checked, so that an image that builds but does not work fails:
 #
 # - `--version` is the version of the checkout, so the command that starts is this build of
 #   markuplint and not another one that the image happens to have.

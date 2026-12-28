@@ -11,6 +11,8 @@ When an element has multiple name sources, only the highest-priority one is used
 
 For example, if a `<label>` says "Name" but an `aria-labelledby` attribute references a different element, sighted users see "Name" while screen reader users hear something else. This violates [WCAG 2.5.3: Label in Name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) and confuses assistive technology users.
 
+Text that is not shown, such as that of an element with `hidden` or of a closed `dialog`, is not a source: a name does not include it. A `label`, `legend` or `caption`, or an element referred to by `aria-labelledby`, is one even when it is hidden itself. [`require-accessible-name`](/docs/rules/require-accessible-name) lists what is not shown.
+
 Whether an element is hidden is determined along the accessibility tree, and the `label` that wraps a control is looked up in the tree of the control. The content of a `template` element is not rendered where it is written, and it can't be determined from the source where it is inserted. An `aria-hidden` or a `hidden` outside the `template` element therefore doesn't hide the elements in its content, and a `label` outside it is not a name source of a control in its content. The exception is a declarative shadow root whose `shadowrootreferencetarget` refers to the control: a `label` of its host is a name source ([whatwg/html#10995](https://github.com/whatwg/html/pull/10995), a proposal). The content of a declarative shadow root (`<template shadowrootmode>`) is rendered in its host, so anything that hides the host also hides the elements in it.
 
 It is unknown at lint time which branch of a conditional block is rendered: `{#if}` in Svelte, `<template x-if>` in Alpine.js, or an element with `v-if`, `v-else-if`, `v-else` or `v-for` in Vue. The text, the `legend` or the `caption` in any branch is therefore treated as a source that a higher-priority source overrides.
@@ -19,7 +21,7 @@ The `label` attribute is a source for an `option` and an `optgroup`, because [HT
 
 A `label` is a source only for its [labeled control](https://html.spec.whatwg.org/multipage/forms.html#labeled-control), and only when it has text. It is not a source for a second control in the `label`, or for a control in a `label` whose `for` refers to another element. An empty `label` is not a source.
 
-Text is not a source when the user agent provides the name of the element, as with `install`, whose content is fallback content.
+Text is not a source when the user agent provides the name of the element, as with `install`, whose content is fallback content. Nor is the text in a `video`, `audio`, `iframe`, `meter` or `progress`, or in an `object` that has a `data` attribute with a value, as it is not shown where the element is supported.
 
 > [!WARNING]
 > Default severity is `warning`.

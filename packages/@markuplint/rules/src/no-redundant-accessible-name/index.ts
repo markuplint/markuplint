@@ -115,7 +115,7 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 		// is not counted either
 		const givesText = ids.some(id => {
 			const target = el.getReferencedElement(id);
-			return !!target && labelledbyTargetGivesKnownText(target, ARIA_RECOMMENDED_VERSION);
+			return !!target && labelledbyTargetGivesKnownText(target, el, ARIA_RECOMMENDED_VERSION);
 		});
 		if (givesText && !isSelfReferencing) {
 			sources.push({ label: 'aria-labelledby' });
@@ -237,7 +237,7 @@ function hasFirstLegendWithText<V extends RuleConfigValue, O extends PlainData>(
 		if (!child.is(child.ELEMENT_NODE) || child.localName !== 'legend') {
 			continue;
 		}
-		if (earlier.every(other => mayBeAbsentWith(other, child)) && hasText(textContentOfEveryBranch(child))) {
+		if (earlier.every(other => mayBeAbsentWith(other, child)) && hasText(textContentOfEveryBranch(child, el))) {
 			return true;
 		}
 		earlier.push(child);
@@ -251,7 +251,11 @@ function hasChildWithText<V extends RuleConfigValue, O extends PlainData>(
 	localName: string,
 ): boolean {
 	for (const child of getUnmovedChildrenOfEveryBranch(el)) {
-		if (child.is(child.ELEMENT_NODE) && child.localName === localName && hasText(textContentOfEveryBranch(child))) {
+		if (
+			child.is(child.ELEMENT_NODE) &&
+			child.localName === localName &&
+			hasText(textContentOfEveryBranch(child, el))
+		) {
 			return true;
 		}
 	}

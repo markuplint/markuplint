@@ -1,4 +1,4 @@
-import type { Mode } from './types.js';
+import type { Mode, Unknown } from './types.js';
 import type { PlainData } from '@markuplint/ml-config';
 import type { ChildNode, Element, PretenderSlotContent, RuleConfigValue } from '@markuplint/ml-core';
 
@@ -85,6 +85,29 @@ export function isContentMutable<T extends RuleConfigValue, O extends PlainData>
 	mode: Mode,
 ): boolean {
 	return !!getSlotContent(el, mode)?.mutable || (mode === 'pretended' && hasUnknownFragment(el.childNodes));
+}
+
+/**
+ * What children `el` may have that the markup does not tell, among or beside those that it does: the output of code that is not
+ * among the nodes that a content model reads (`{a}` of JSX), or what a pretender does not tell.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element whose children are looked at
+ * @param mode - Which identity of `el` the content model is read for
+ * @returns What there may be beside the known ones
+ */
+export function getUnknownChildren<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+	mode: Mode,
+): Unknown {
+	const children = expandChildren(el, [...el.getPureChildNodes()], mode);
+	// A component is a child that is written: whether it is known is asked of it, not here
+	if (isContentMutable(el, mode) || children.some(child => mayRenderUnknownElement(child, false))) {
+		return 'any';
+	}
+	return children.some(child => mayRenderUnknownChildren(child, false)) ? 'text' : 'none';
 }
 
 /**

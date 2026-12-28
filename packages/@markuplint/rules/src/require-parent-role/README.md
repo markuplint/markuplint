@@ -16,7 +16,7 @@ The rule searches for the parent on the accessibility tree:
 
 An element that an `aria-owns` refers to is a child of the element with the `aria-owns`, not of its DOM parent. The following references have no effect:
 
-- An `aria-owns` on a hidden element (`hidden`, `aria-hidden="true"`, or an inline `display: none` / `visibility: hidden`, on the element or an ancestor)
+- An `aria-owns` on a hidden element: the element or an ancestor has `aria-hidden="true"` or `hidden`, or is hidden by its `style` attribute or, in SVG, by its `display` or `visibility` attribute. A closed `dialog`, `popover` or `details` doesn't count as hidden, as it can be opened
 - A reference to an element that is hidden from all users (the same conditions except `aria-hidden`)
 - A reference to an element that an earlier `aria-owns` already lists
 - A reference that is part of a cycle

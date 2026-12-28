@@ -1,8 +1,11 @@
+import type { Block } from './workflow-reader.js';
+
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, test, expect } from 'vitest';
 
+import { readEntries, readItems, readJob, readValue } from './workflow-reader.js';
 import { installedWith, isInternal, readWorkspaceManifests } from './workspace-manifests.js';
 
 /**
@@ -108,31 +111,28 @@ describe('test/isolated-env sandboxes', () => {
 	});
 
 	/**
-	 * The text of the `isolated-env` job of `nightly.yml`, from its key up to the next job's.
+	 * The `isolated-env` job of `nightly.yml`.
 	 *
-	 * @returns The job's text
+	 * @returns The job
 	 */
-	function readJob(): string {
-		const workflow = readFileSync(path.join(rootDir, '.github/workflows/nightly.yml'), 'utf8').replaceAll(
-			'\r\n',
-			'\n',
-		);
-		const start = workflow.indexOf('\n    isolated-env:\n');
-		expect(start, 'nightly.yml has an `isolated-env` job').toBeGreaterThanOrEqual(0);
-		const next = workflow.slice(start + 1).search(/\n {4}[\w-]+:\n/);
-		return workflow.slice(start, next === -1 ? undefined : start + 1 + next);
+	function isolatedEnv(): Block {
+		return readJob(readFileSync(path.join(rootDir, '.github/workflows/nightly.yml'), 'utf8'), 'isolated-env');
 	}
 
 	/**
-	 * The text of one step of the `isolated-env` job, from its `- name:` line up to the next step's.
+	 * The text of one step of the `isolated-env` job.
 	 *
 	 * @param name - The `name` of the step
 	 * @returns The step's text, or `undefined` when the job has no step of that name
 	 */
 	function readStep(name: string): string | undefined {
-		return readJob()
-			.split(/^ +- name: /m)
-			.find(step => step.startsWith(`${name}\n`));
+		const steps = readEntries(isolatedEnv()).get('steps');
+		return (steps ? readItems(steps) : [])
+			.find(step => {
+				const own = readEntries(step).get('name');
+				return own && readValue(own) === name;
+			})
+			?.lines.join('\n');
 	}
 
 	test('the isolated-env job of nightly.yml writes the pnpm overrides from dependencies', () => {
@@ -143,7 +143,7 @@ describe('test/isolated-env sandboxes', () => {
 	});
 
 	test('the pnpm overrides are written after pnpm is installed and before the sandbox installs', () => {
-		const job = readJob();
+		const job = isolatedEnv().lines.join('\n');
 		const installed = job.indexOf('- name: Install pnpm');
 		const written = job.indexOf('- name: Setup pnpm overrides for sandbox');
 		// The last `Install dependencies` is the sandbox's: the first one installs the workspace.

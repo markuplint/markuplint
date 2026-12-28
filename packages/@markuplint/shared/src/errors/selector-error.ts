@@ -1,7 +1,8 @@
 /**
  * Error thrown when a CSS selector string is the fault of the user's configuration: it cannot be
- * parsed, it uses syntax the selector engine does not support (a nesting selector, the column
- * combinator, a pseudo-class that is not matched), or an extended pseudo-class
+ * parsed, the grammar of Selectors does not allow it (`.a,`, `p >`, `div*`), it uses syntax the selector engine
+ * does not support (a nesting selector, the column combinator, a namespace prefix or a pseudo-class it
+ * does not know), or an extended pseudo-class
  * (`:model()`, `:aria()`, `:role()`, `:display-size()`) has an argument it does not accept.
  *
  * It is thrown when the selector is created, not when it meets an element.
@@ -10,9 +11,8 @@ export class InvalidSelectorError extends Error {
 	name = 'InvalidSelectorError';
 
 	/**
-	 * The text that caused this error: the whole selector for a selector that cannot be parsed or
-	 * has an unsupported combinator or pseudo-class, and the pseudo-class itself
-	 * (`:aria(foo)`) for an argument that is not accepted.
+	 * The text that caused this error: the selector (the item, for one of a list), or the pseudo-class itself
+	 * (`:aria(foo)`) when its argument is not accepted.
 	 */
 	selector: string;
 

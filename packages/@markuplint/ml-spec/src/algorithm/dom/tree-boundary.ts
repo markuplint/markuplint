@@ -248,6 +248,18 @@ export function isRenderedAway(el: object): boolean {
 }
 
 /**
+ * Whether the children of an element are rendered in its place: it is rendered away ({@link isRenderedAway}), or it is a
+ * component that renders what it is given (`MLElement#isPassThroughComponent` of `@markuplint/ml-core`: `Transition` of
+ * Vue).
+ *
+ * @param el - An element
+ * @returns `true` for an element that is known to be no element of the output
+ */
+export function isReplacedByChildren(el: object): boolean {
+	return isRenderedAway(el) || (el as { isPassThroughComponent?: unknown }).isPassThroughComponent === true;
+}
+
+/**
  * Whether an element is a component that renders an element that the markup does not tell
  * (`MLElement#rendersUnknownElement` of `@markuplint/ml-core`), or more than one: what it is given has parents that
  * are not known, up to the component itself. Any chain of roles may be there, so an algorithm that asks the ancestors for
@@ -284,13 +296,12 @@ export function getAccessibilityParentElement<
 		readonly localName: string;
 		readonly namespaceURI?: string | null;
 		readonly isRenderedAway?: boolean;
-		readonly isPassThroughComponent?: boolean;
 		getRootNode?(): unknown;
 		getFlatTreeSlot?(): E | null | undefined;
 	},
 >(el: E): E | null {
 	let parent = getComposedParentElement(el);
-	while (parent && (isSlotElement(parent) || isRenderedAway(parent) || parent.isPassThroughComponent)) {
+	while (parent && (isSlotElement(parent) || isReplacedByChildren(parent))) {
 		parent = getComposedParentElement(parent);
 	}
 	return parent;

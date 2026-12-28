@@ -7,6 +7,7 @@ import {
 	descendantText,
 	embeddedControlText,
 	getChildNodes,
+	hidesOwnText,
 	isSvgDescriptiveElement,
 	resolveLabel,
 	resolverOfReferenced,
@@ -81,7 +82,7 @@ function collectLabelText(
 	inLabelledbyTraversal: boolean,
 ): string {
 	const inside = visitedInside(label, visited);
-	const readsText = !resolver.hidesText?.(label);
+	const readsText = !hidesOwnText(label, resolver);
 	const parts: string[] = [];
 	for (const child of getChildNodes(label, resolver)) {
 		if (child.nodeType === TEXT_NODE) {
@@ -98,7 +99,7 @@ function collectLabelText(
 			const result = computeFn(childEl, resolver, inLabelledbyTraversal, inside);
 			// The same order as `resolveNameFromContent`: the name, then the content, then the tooltip
 			parts.push(
-				descendantText(childEl, result, () =>
+				descendantText(result, () =>
 					resolver.isHidden(childEl)
 						? ''
 						: collectLabelText(childEl, labeledElement, resolver, inside, computeFn, inLabelledbyTraversal),

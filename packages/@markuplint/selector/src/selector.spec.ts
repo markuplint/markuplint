@@ -381,12 +381,12 @@ describe('selector matching', () => {
 	test('namespace', () => {
 		const svgA = createTestElement('<svg><a></a></svg>', 'a');
 		expect(createSelector('a').match(svgA)).toBeTruthy();
-		expect(createSelector('|a').match(svgA)).toBeTruthy();
+		expect(createSelector('|a').match(svgA)).toBeFalsy();
 		expect(createSelector('*|a').match(svgA)).toBeTruthy();
 		expect(createSelector('svg|a').match(svgA)).toBeTruthy();
 		const htmlA = createTestElement('<div><a></a></div>', 'a');
 		expect(createSelector('a').match(htmlA)).toBeTruthy();
-		expect(createSelector('|a').match(htmlA)).toBeTruthy();
+		expect(createSelector('|a').match(htmlA)).toBeFalsy();
 		expect(createSelector('*|a').match(htmlA)).toBeTruthy();
 		expect(createSelector('svg|a').match(htmlA)).toBeFalsy();
 
@@ -406,7 +406,7 @@ describe('selector matching', () => {
 		expect(createSelector('[xlink|href]').match(svgA)).toBeFalsy();
 		const svgAx = createTestElement('<svg><a xlink:href></a></svg>', 'a');
 		expect(createSelector('[href]').match(svgAx)).toBeTruthy();
-		expect(createSelector('[|href]').match(svgAx)).toBeTruthy();
+		expect(createSelector('[|href]').match(svgAx)).toBeFalsy();
 		expect(createSelector('[*|href]').match(svgAx)).toBeTruthy();
 		expect(createSelector('[xlink|href]').match(svgAx)).toBeTruthy();
 	});
@@ -811,11 +811,16 @@ describe(':heading and :heading()', () => {
 		':heading(a)',
 		':heading(2 3)',
 		':heading(calc(2))',
-		':heading(/**/2)',
+		':heading(2/**/3)',
 		':heading(1e1)',
 		':heading(+)',
 	])('%s is an error when the selector is created', selector => {
 		expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
+	});
+
+	test('a comment in the argument is dropped', () => {
+		expect(createSelector(':heading(/**/2)').match(at('<h2></h2>', 'h2'))).toStrictEqual([0, 1, 0]);
+		expect(createSelector(':heading(/**/2)').match(at('<h1></h1>', 'h1'))).toBe(false);
 	});
 
 	test('the error names the pseudo-class whose argument is not accepted, as an extended pseudo-class does', () => {
@@ -1086,14 +1091,18 @@ describe(':has()', () => {
 		['<section n="1"><div n="2"><p n="3"></p></div></section>', 'div:has(section > :scope > p)', ['2']],
 		['<section n="1"><p n="2"></p></section>', 'section:has(:is(:scope > p))', ['1']],
 		['<div n="1"><p n="2"></p></div>', 'div:has(:is(:scope) > p)', ['1']],
-		['<ul><li n="1"></li><li n="2"></li><b></b></ul>', 'li:has(~ li:has(~ b))', ['1']],
-		['<ul><li n="1"></li><i></i><b></b><u></u></ul>', 'li:has(~ i:has(~ b) ~ u)', ['1']],
-		['<ul><u></u><li n="1"></li><i></i><b></b></ul>', 'li:has(~ i:has(~ b) ~ u)', []],
-		// One in an inner `:has()` is the anchor of that one
-		['<section n="1"><div n="2"><p n="3"><b></b></p></div></section>', 'div:has(section p:has(:scope > b))', []],
-		['<section n="1"><div n="2"><p n="3"><b></b></p></div></section>', 'section:has(div p:has(:scope > b))', ['1']],
 	])('%s %s', (html, selector, expected) => {
 		expect(matchedOf(html, selector)).toStrictEqual(expected);
+	});
+
+	test.each([
+		['<ul><li n="1"></li><li n="2"></li><b></b></ul>', 'li:has(~ li:has(~ b))'],
+		['<ul><li n="1"></li><i></i><b></b><u></u></ul>', 'li:has(~ i:has(~ b) ~ u)'],
+		['<ul><u></u><li n="1"></li><i></i><b></b></ul>', 'li:has(~ i:has(~ b) ~ u)'],
+		['<section n="1"><div n="2"><p n="3"><b></b></p></div></section>', 'div:has(section p:has(:scope > b))'],
+		['<section n="1"><div n="2"><p n="3"><b></b></p></div></section>', 'section:has(div p:has(:scope > b))'],
+	])('%s %s is invalid: :has() cannot be nested', (html, selector) => {
+		expect(() => matchedOf(html, selector)).toThrow(InvalidSelectorError);
 	});
 
 	test('the siblings before a candidate are read once for an anchor', () => {
@@ -1234,4 +1243,16 @@ describe('a sibling of a child of the document that is the scope', () => {
 		const fragment = JSDOM.fragment('<h1></h1><p></p>');
 		expect(createSelector(selector).match(fragment.querySelector('p'), fragment) !== false).toBe(expected);
 	});
+});
+
+test('whether another part fails beside the `:not()`', () => {
+	const el = createTestElement('<div><a></a></div>');
+	const search = (selector: string) =>
+		createSelector(selector)
+			.search(el)
+			.map(({ failsBesideNot, not }) => [not?.length ?? 0, failsBesideNot]);
+	expect(search('div:not(:has(a))')).toStrictEqual([[1, undefined]]);
+	expect(search(':is(p):not(:has(a))')).toStrictEqual([[1, true]]);
+	expect(search(':not(:has(a)):is(p)')).toStrictEqual([[1, true]]);
+	expect(search(':is(p):not(:has(b))')).toStrictEqual([[0, undefined]]);
 });

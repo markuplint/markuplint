@@ -88,13 +88,13 @@ export interface SelectorNode {
 	readonly getRootNode?: () => SelectorNode;
 	/**
 	 * Whether the node is the root of a file that is a part of a page (a component, a partial), so that what the elements
-	 * at its top are in is not told. Only a match that is about the page reads it (`withUnknownTop`). Absent means that it
-	 * is not.
+	 * at its top are in is not told. A match that is about the page reads it (`withUnknownTop`), and so does `:root`: an
+	 * element at the top of such a file is not the root of the page. Absent means that it is not.
 	 */
 	readonly isFragment?: boolean;
 	/**
-	 * Whether the node is the root of the content of a `<template>`, which a script puts anywhere. It is read as
-	 * {@link SelectorNode#isFragment} is. A shadow root is not one: it is in its host.
+	 * Whether the node is the root of the content of a `<template>`, which a script puts anywhere. A match that is about
+	 * the page reads it as {@link SelectorNode#isFragment}. A shadow root is not one: it is in its host.
 	 */
 	readonly isTemplateContent?: boolean;
 	/**
@@ -291,6 +291,11 @@ export type SelectorUnmatchedResult = {
 	readonly matched: false;
 	/** Results from `:not()` pseudo-class sub-matches that did match */
 	readonly not?: readonly SelectorMatchedResult[];
+	/**
+	 * Another part of the selector fails as well as the `:not()` that `not` is of: `:model(phrasing)` in
+	 * `:model(phrasing):not(a)` for a `div`. Absent when there is nothing in `not`.
+	 */
+	readonly failsBesideNot?: true;
 	/** The markup does not decide whether the selector holds */
 	readonly unknown?: true;
 };

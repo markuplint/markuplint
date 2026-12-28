@@ -12,6 +12,7 @@ Supported selectors and operators:
 | Type selector                                    | `div`                                                                                     | ✅      |
 | ID selector                                      | `#id`                                                                                     | ✅      |
 | Class selector                                   | `.class`                                                                                  | ✅      |
+| Class prefix selector                            | `.class-*`                                                                                | ❌      |
 | Attribute selector                               | `[data-attr]`                                                                             | ✅      |
 | Attribute selector, Exact match                  | `[data-attr=value]` `[data-attr=value i]`                                                 | ✅      |
 | Attribute selector, Include whitespace separated | `[data-attr~=value]` `[data-attr~=value i]`                                               | ✅      |
@@ -71,7 +72,38 @@ If the offset of a heading can't be determined from the source, the heading may 
 - The file is only part of a page (`MLDocument#isFragment`): a component, a partial, a JSX file, or an HTML file that does not begin with a doctype or an `html` element.
 - The heading is in the content of a `template` element (`MLDocumentFragment#isTemplateContent`).
 
-`:scope`, `:root` and `:first-child` take no argument, and throw `InvalidSelectorError` when the selector is created with one. So do `:not()`, `:has()` and `:closest()` when their selector list has an empty item. The lists of `:is()` and `:where()` are forgiving: an empty item is dropped, and an empty list matches nothing. An item that cannot be parsed is still an error there, so that typos are reported.
+`:scope`, `:root` and `:first-child` take no argument, and throw `InvalidSelectorError` when the selector is created with one. So do `:not()`, `:has()` and `:closest()` when their selector list has an empty item. The lists of `:is()` and `:where()` are forgiving: an empty item is dropped, and an empty list matches nothing. An item that is not valid is still an error there, so that typos are reported.
+
+The following selectors throw `InvalidSelectorError` too when the selector is created:
+
+- An empty item in the top-level list: `.a,, .b`, `.a,`, and an empty string
+- A combinator with nothing after it: `p >`, `a > > b`
+- A selector that starts with a combinator outside `:has()`: `> p`, `:not(> p)`
+- A type selector or `*` that is not at the start of its compound selector: `div*`, `[a]div`
+- `:has()` inside `:has()`
+- `:not`, `:is`, `:where`, `:has` or `:closest` without parentheses
+- A tag name, class or ID that is not a CSS identifier: `p..a`, `a#`, `.1a`. Escape such a name: `.\31 a`
+- A namespace prefix on a class or ID: `svg|.a`
+- Anything else that has no meaning in Selectors: `:not(a)(b)`, `[title*x]`, `[title=x y]`
+
+Two kinds of attribute selector are accepted although CSS does not allow them, and will throw in the next major version ([#5566](https://github.com/markuplint/markuplint/issues/5566)): an unquoted value that is not an identifier (write `[tabindex="0"]`, not `[tabindex=0]`), and an attribute name that is not an identifier (`[@click]`).
+
+## Namespaces
+
+You can't declare a namespace prefix. These are available:
+
+| Selector     | Matches                                                              |
+| ------------ | -------------------------------------------------------------------- |
+| `svg\|a`     | `a` in the SVG namespace                                             |
+| `mml\|mi`    | `mi` in the MathML namespace                                         |
+| `*\|a`, `a`  | `a` in any namespace                                                 |
+| `\|a`        | `a` without a namespace, which no element of an HTML document is     |
+| `[xlink\|a]` | An attribute in the namespace (`html`, `svg`, `mml`, `xlink`, `xml`) |
+| `[*\|a]`     | An attribute in any namespace, or without one                        |
+| `[a]`        | The same as `[*\|a]`                                                 |
+| `[\|a]`      | An attribute without a namespace                                     |
+
+Prefixes are case-insensitive. Any other prefix, such as `foo|a`, throws `InvalidSelectorError` when the selector is created, and so does `html|a`: `html` is a prefix for attributes only.
 
 ## Case sensitivity
 

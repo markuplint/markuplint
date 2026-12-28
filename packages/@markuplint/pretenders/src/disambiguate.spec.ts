@@ -138,6 +138,19 @@ describe('disambiguatePretenders', () => {
 		expect(result[0]!.as).toStrictEqual({ element: 'button', slots: true, inheritAttrs: true });
 	});
 
+	test('resolves a name that its selector escapes', async () => {
+		const pretenders: Pretender[] = [
+			{ selector: String.raw`\$Item`, as: 'button', filePath: `${abs('a.tsx')}:2:14`, localName: '$Item' },
+			{ selector: String.raw`\$Item`, as: 'li', filePath: `${abs('b.tsx')}:2:14`, localName: '$Item' },
+		];
+
+		const result = await disambiguatePretenders(pretenders, {
+			filePath: abs('c.tsx'),
+			sourceCode: "import { $Item } from './b';\nexport const C = () => <$Item />;\n",
+		});
+		expect(result.map(pretender => pretender.as)).toStrictEqual(['li']);
+	});
+
 	test('resolves via a default import to the file it actually imports', async () => {
 		const filePath = abs('e.tsx');
 		const sourceCode = await readFile(filePath, 'utf8');

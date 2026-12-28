@@ -201,6 +201,17 @@ describe('what is rendered away is matched where it is written, by a compound th
 	});
 });
 
+// Whatever a component that no pretender resolves renders is an element, but not of which namespace
+test.each([
+	['* > b', ['1']],
+	['*|* > b', ['1']],
+	['svg|* > b', ['?1']],
+	[':not(* > b)', []],
+	[':not(*|* > b)', []],
+])('%s: what is in a component that is not resolved', async (selector, expected) => {
+	expect(await select('jsx', '<div><Foo><b n="1"/></Foo></div>', selector)).toStrictEqual(expected);
+});
+
 test.each<readonly [Language, string, string | RegexSelector, readonly string[]]>([
 	['vue', '<ul><li n="1" v-if="a"/><li n="2" v-else/></ul>', '[v-if] + [v-else]', ['2']],
 	['vue', '<ul><li n="1" v-if="a"/><li n="2" v-else/></ul>', '[v-if] ~ li', ['2']],

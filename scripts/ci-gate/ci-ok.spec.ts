@@ -1,7 +1,7 @@
 /**
  * Fails when a job that gates a pull request is left out of `ci-ok`, the one check that the branch
  * protection requires (`.github/workflows/test.yml` says why it is one). A job that `ci-ok` does
- * not `need` can be red while `ci-ok` is green, and Renovate's automerge merges on `ci-ok` alone.
+ * not `need` can be red while `ci-ok` is green, and the merge queue goes by `ci-ok` alone.
  *
  * A workflow that `test.yml` calls (`uses: ./.github/workflows/…`) is a gate of the same kind, so
  * it must not also trigger on a pull request by itself: that run would be a check outside `ci-ok`,
@@ -9,18 +9,26 @@
  * the `uses:` of `rust.yml` while its `needs` entry stays would put the Rust gate outside `ci-ok`
  * and no other check here would notice.
  *
- * A job that `changes` skips reports success, so a mistake in how `changes` reaches the called jobs
- * is a gate that silently never runs: the outputs the jobs read must be the ones `changes` declares
- * and `changes.ts` prints, and the `paths:` of each workflow's own `push` trigger must be the paths
- * that `changes.ts` decides on.
- *
- * The files are read as text, as `scripts/release-lines/consistency.spec.ts` does: the repository
- * has no YAML parser at the root, and these checks need only the keys at a known indent.
+ * A job that `changes` skips reports success, so a mistake in how `changes` reaches the jobs that wait
+ * for it (the called workflows and `docker`) is a gate that silently never runs: the outputs the jobs
+ * read must be the ones `changes` declares and `changes.ts` prints, and the `paths:` of each called
+ * workflow's own `push` trigger must be the paths that `changes.ts` decides on.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, test } from 'vitest';
+
+import {
+	readEntries,
+	readJob,
+	readJobs,
+	readList,
+	readNeeds,
+	readTopLevel,
+	readTriggers,
+	readValue,
+} from '../../packages/@markuplint/test-tools/src/workflow-reader.ts';
 
 import { RUST_GATES } from './changes.ts';
 
@@ -30,104 +38,50 @@ function read(file: string): string {
 	return readFileSync(path.join(root, file), 'utf8');
 }
 
-const linesOf = (source: string) => source.split(/\r?\n/);
+const jobNames = (source: string): readonly string[] => [...readJobs(source).keys()];
 
-/** A job key at the indent of the files here, with an optional trailing comment. */
-const JOB_KEY = /^ {4}([\w-]+):\s*(?:#.*)?$/;
+const jobLines = (source: string, job: string): readonly string[] => readJob(source, job).lines;
 
-function jobNames(source: string): readonly string[] {
-	const lines = linesOf(source);
-	const start = lines.indexOf('jobs:');
-	if (start === -1) {
-		throw new Error('no `jobs:` in the workflow');
-	}
-	const rest = lines.slice(start + 1);
-	const end = rest.findIndex(line => /^[^\s#]/.test(line));
-	return (end === -1 ? rest : rest.slice(0, end))
-		.map(line => JOB_KEY.exec(line)?.[1])
-		.filter((name): name is string => name !== undefined);
-}
-
-/** The lines of one job, from its key to the next job (or the end of the file). */
-function jobLines(source: string, job: string): readonly string[] {
-	const lines = linesOf(source);
-	const start = lines.findIndex(line => JOB_KEY.exec(line)?.[1] === job);
-	if (start === -1) {
-		throw new Error(`no job \`${job}\` in the workflow`);
-	}
-	const rest = lines.slice(start + 1);
-	const end = rest.findIndex(line => JOB_KEY.test(line) || /^[^\s#]/.test(line));
-	return end === -1 ? rest : rest.slice(0, end);
-}
-
-/** Only the block form of `needs:` is read; a job without one throws, so it never reads another job's. */
+/** Held to the block form of `needs:`, in which a change of the gates is a line of the diff for each job. */
 function jobNeeds(source: string, job: string): readonly string[] {
-	const lines = jobLines(source, job);
-	const needs = lines.findIndex(line => /^ {8}needs:\s*$/.test(line));
-	if (needs === -1) {
+	const block = readJob(source, job);
+	if (readEntries(block).get('needs')?.value !== '') {
 		throw new Error(`job \`${job}\` has no block-form \`needs:\``);
 	}
-	const items: string[] = [];
-	for (const line of lines.slice(needs + 1)) {
-		const item = /^ {12}- ([\w-]+)\s*(?:#.*)?$/.exec(line);
-		if (!item) {
-			break;
-		}
-		items.push(item[1] ?? '');
-	}
-	return items;
+	return readNeeds(block);
 }
 
+/** The workflows that the jobs call: a path from the root for one of this repository, and else as it is written. */
 function calledWorkflows(source: string): readonly string[] {
-	return [...source.matchAll(/^ {8}uses: \.\/(\.github\/workflows\/[\w-]+\.ya?ml)\s*$/gm)].map(
-		([, file = '']) => file,
-	);
+	return [...readJobs(source).values()].flatMap(job => {
+		const uses = readEntries(job).get('uses');
+		return uses ? [readValue(uses).replace(/^\.\//, '')] : [];
+	});
 }
 
-/** The lines of the `on:` block. A flow form (`on: [push]`) throws: it is not read here. */
-function onLines(source: string): readonly string[] {
-	const lines = linesOf(source);
-	const start = lines.indexOf('on:');
-	if (start === -1) {
+/** The triggers, held to the block form: the ones of `on: [push]` have no `paths:` to look at. */
+function triggerEntries(source: string) {
+	if (readTopLevel(source).get('on')?.value !== '') {
 		throw new Error('no block-form `on:` in the workflow');
 	}
-	const rest = lines.slice(start + 1);
-	const end = rest.findIndex(line => /^[^\s#]/.test(line));
-	return end === -1 ? rest : rest.slice(0, end);
+	return readTriggers(source);
 }
 
-const triggersOf = (source: string) =>
-	onLines(source)
-		.map(line => /^ {4}([\w-]+):/.exec(line)?.[1])
-		.filter((name): name is string => name !== undefined);
+const triggersOf = (source: string): readonly string[] => [...triggerEntries(source).keys()];
 
 /** The `paths:` of the `push` trigger. */
 function pushPaths(source: string): readonly string[] {
-	const lines = onLines(source);
-	const push = lines.indexOf('    push:');
-	const rest = push === -1 ? [] : lines.slice(push + 1);
-	const end = rest.findIndex(line => /^ {4}[\w-]+:/.test(line));
-	const own = end === -1 ? rest : rest.slice(0, end);
-	const paths = own.findIndex(line => /^ {8}paths:\s*$/.test(line));
-	if (paths === -1) {
-		return [];
-	}
-	const items: string[] = [];
-	for (const line of own.slice(paths + 1)) {
-		const item = /^ {12}- (?:'([^']+)'|"([^"]+)"|([^\s'"#]+))\s*(?:#.*)?$/.exec(line);
-		if (!item) {
-			break;
-		}
-		items.push(item[1] ?? item[2] ?? item[3] ?? '');
-	}
-	return items;
+	const push = triggerEntries(source).get('push');
+	const paths = push && readEntries(push).get('paths');
+	return paths ? readList(paths) : [];
 }
 
-/** The names under `outputs:` of the `changes` job. */
+/** The names under `outputs:` of the `changes` job that carry the output of the same name of its step. */
 function changesOutputs(source: string): readonly string[] {
-	return jobLines(source, 'changes')
-		.map(line => /^ {12}(\w+): \$\{\{ steps\.\w+\.outputs\.\w+ \}\}\s*$/.exec(line)?.[1])
-		.filter((name): name is string => name !== undefined);
+	const outputs = readEntries(readJob(source, 'changes')).get('outputs');
+	return [...(outputs ? readEntries(outputs) : [])]
+		.filter(([name, output]) => readValue(output) === `\${{ steps.diff.outputs.${name} }}`)
+		.map(([name]) => name);
 }
 
 describe('the readers of a workflow', () => {
@@ -224,7 +178,7 @@ describe('test.yml', () => {
 		]);
 	});
 
-	test.each(['rust', 'cargo-deny', 'js-native'])(
+	test.each(['rust', 'cargo-deny', 'js-native', 'docker'])(
 		'%s waits for changes and reads an output that changes declares',
 		job => {
 			const lines = jobLines(source, job);
@@ -237,10 +191,77 @@ describe('test.yml', () => {
 		},
 	);
 
+	test('builds the image when changes says so, and leaves no other decision to a step', () => {
+		const lines = jobLines(source, 'docker');
+		expect(lines.filter(line => /^ {8}if:/.test(line))).toStrictEqual([
+			"        if: ${{ needs.changes.outputs.docker == 'true' }}",
+		]);
+		expect(lines.filter(line => /^ {12,}(?:- )?if:/.test(line))).toStrictEqual([]);
+	});
+
+	test('leaves a build of the image to the queue only on a pull request into dev, which has one', () => {
+		const changes = jobLines(source, 'changes').map(line => line.trim());
+		const start = changes.indexOf('gate_options=()');
+		const end = changes.findIndex(line => line.includes('scripts/ci-gate/index.ts'));
+		expect(changes.slice(start, end)).toStrictEqual([
+			'gate_options=()',
+			'if [ "$EVENT_NAME" = pull_request ] && [ "$BASE_REF" = dev ]; then',
+			'gate_options+=(--before-queue)',
+			'fi',
+			'if [ -n "$base" ]; then',
+		]);
+		expect(changes.filter(line => line.includes('gate_options'))).toHaveLength(3);
+	});
+
+	test('decides in the merge queue too, on what the entry adds to its base', () => {
+		const changes = jobLines(source, 'changes');
+		expect(changes).toContain("        if: ${{ github.event_name != 'push' }}");
+		expect(changes).toContain('                  EVENT_NAME: ${{ github.event_name }}');
+		expect(changes).toContain('                  BASE_REF: ${{ github.base_ref }}');
+		expect(changes).toContain('                  MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}');
+	});
+
+	test('runs the specs in the shards that changes gives', () => {
+		const lines = jobLines(source, 'test');
+		expect(lines).toContain('        needs: changes');
+		expect(lines).toContain('                shard: ${{ fromJSON(needs.changes.outputs.shards) }}');
+		const changes = jobLines(source, 'changes');
+		// Without it, a `git diff` that fails is read as a change of nothing
+		expect(changes).toContain('                  set -euo pipefail');
+		// A selection only where the merge queue runs the whole suite
+		expect(changes).toContain(
+			'                  if [ -n "$base" ] && [ "$EVENT_NAME" = pull_request ] && [ "$BASE_REF" = dev ]; then',
+		);
+		const commands = changes.filter(line => line.includes('scripts/affected-tests/shards.ts'));
+		expect(commands.map(line => line.trim())).toStrictEqual([
+			'git diff -z --name-status --no-renames "$base" HEAD | node --experimental-strip-types scripts/affected-tests/shards.ts 2> "$why" >> "$GITHUB_OUTPUT" || { cat "$why" >&2; exit 1; }',
+			'node --experimental-strip-types scripts/affected-tests/shards.ts --all >> "$GITHUB_OUTPUT"',
+		]);
+	});
+
+	test('runs either the selection or a shard of the whole suite, whatever the shard is', () => {
+		const lines = jobLines(source, 'test');
+		const conditions = lines.flatMap((line, index) =>
+			/^ {12}- name: Test \(/.test(line) ? [lines[index + 1]?.trim()] : [],
+		);
+		expect(conditions).toStrictEqual(["if: matrix.shard == '1/1'", "if: matrix.shard != '1/1'"]);
+	});
+
+	test('checks the types of the specs in the first shard, whatever their number is', () => {
+		const lines = jobLines(source, 'test');
+		const step = lines.indexOf('            - name: Type-check spec files');
+		expect(lines.slice(step + 1, step + 3).map(line => line.trim())).toStrictEqual([
+			"if: startsWith(matrix.shard, '1/')",
+			'run: yarn test:types',
+		]);
+	});
+
 	test('gives changes.ts the paths as they are in the tree: without `-z`, git quotes one that is not ASCII', () => {
 		const diffs = jobLines(source, 'changes').filter(line => line.includes('scripts/ci-gate/index.ts'));
 		expect(diffs).toHaveLength(1);
-		expect(diffs[0]).toContain('git diff -z --name-only --no-renames ');
+		expect(diffs[0]?.trim()).toBe(
+			'git diff -z --name-only --no-renames "$base" HEAD | node --experimental-strip-types scripts/ci-gate/index.ts "${gate_options[@]}" >> "$GITHUB_OUTPUT"',
+		);
 	});
 
 	test('says yes to every gate when there is nothing to diff against', () => {
@@ -248,13 +269,15 @@ describe('test.yml', () => {
 		expect(fallback).toHaveLength(1);
 		expect(
 			[...(fallback[0] ?? '').matchAll(/(\w+)=true/g)]
-				.map(([, name = '']) => name.replace(/^n(?=rust|cargo|js)/, ''))
+				.map(([, name = '']) => name.replace(/^n(?=rust|cargo|js|docker)/, ''))
 				.toSorted(),
-		).toStrictEqual(Object.keys(RUST_GATES).toSorted());
+		).toStrictEqual([...Object.keys(RUST_GATES), 'docker'].toSorted());
 	});
 
 	test('declares the outputs that changes.ts prints', () => {
-		expect(changesOutputs(source).toSorted()).toStrictEqual(Object.keys(RUST_GATES).toSorted());
+		expect(changesOutputs(source).toSorted()).toStrictEqual(
+			[...Object.keys(RUST_GATES), 'docker', 'shards'].toSorted(),
+		);
 	});
 });
 

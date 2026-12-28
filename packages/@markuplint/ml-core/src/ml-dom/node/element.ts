@@ -439,7 +439,6 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	#labels: readonly LabelOfControl<MLElement<any, any>>[] | undefined;
 	#normalizedAttrs: Map<MLAttr<T, O>[], MLNamedNodeMap<T, O>> = new Map();
 	#normalizedString: string | null = null;
-	#referencedTextMayBeUnknown: boolean | undefined;
 
 	readonly ontouchcancel?:
 		| ((
@@ -4227,14 +4226,17 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @param version - The ARIA specification version to use for computation
 	 * @param asReferenced - Computes it as a node referenced by `aria-labelledby`
 	 *   or `aria-describedby` instead of as this element's accessible name
+	 * @param referrer - The element that refers to it then ({@link getReferencedTextAlternative})
 	 * @returns The reached elements and their visits
 	 */
 	getAccessibleNameVisits(
 		version: ARIAVersion,
 		asReferenced = false,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		referrer?: MLElement<any, any>,
 	): ReadonlyMap<MLElement<any, any>, readonly AccnameVisit[]> {
-		return this.#answerOfName(`name-visits:${version}:${asReferenced}`, () =>
-			getAccnameVisits(this, version, asReferenced),
+		return this.#answerOfName(`name-visits:${version}:${asReferenced}:${referrer?.uuid ?? ''}`, () =>
+			getAccnameVisits(this, version, asReferenced, referrer),
 		);
 	}
 
@@ -4245,10 +4247,18 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @param version - The ARIA specification version to use for computation
+	 * @param referrer - The element that refers to this one. The `dialog`, `popover` or `details` that it is in is open
+	 *   when it is rendered, so an element in the same one is not hidden, and what is hidden in it is not read
 	 * @returns The text alternative (may be empty)
 	 */
-	getReferencedTextAlternative(version: ARIAVersion): string {
-		return this.#answerOfName(`referenced-text:${version}`, () => getReferencedTextAlternative(this, version));
+	getReferencedTextAlternative(
+		version: ARIAVersion,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		referrer?: MLElement<any, any>,
+	): string {
+		return this.#answerOfName(`referenced-text:${version}${referrer ? `:${referrer.uuid}` : ''}`, () =>
+			getReferencedTextAlternative(this, version, referrer),
+		);
 	}
 
 	/**
@@ -4760,14 +4770,20 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * pretender resolved, as mutable
 	 * @param isMutableSlot - Whether a `slot` among the descendants may render what is not known
 	 * @param isMutableCode - Whether a block that is not read may render what the caller asks about
+	 * @param readsChildrenOf - Whether the caller reads what is in an element, this one or one among the descendants: a
+	 *   `video` does not render it. The attributes of such an element are asked for all the same
 	 * @returns True if this element has potentially mutable children
 	 */
 	hasMutableChildren(
 		attr = false,
 		isMutableSlot: (slot: MLElement<T, O>) => boolean = () => true,
 		isMutableCode: (code: MLBlock<T, O>) => boolean = () => true,
+		readsChildrenOf: (el: MLElement<T, O>) => boolean = () => true,
 	): boolean {
-		return hasMutableNodes(this.getPureChildNodes(), attr, isMutableSlot, isMutableCode);
+		return (
+			readsChildrenOf(this) &&
+			hasMutableNodes(this.getPureChildNodes(), attr, isMutableSlot, isMutableCode, readsChildrenOf)
+		);
 	}
 
 	/**
@@ -4789,14 +4805,19 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * `labelledbyMayReferToUnknownId` of `@markuplint/ml-spec` reads it, so `mayHaveAccessibleName`, `:aria()` and
 	 * the rules follow one criterion.
 	 *
-	 * Computed once, as the tree does not change while it is linted, and every element that refers to this one asks it.
+	 * Computed once per referrer, as the tree does not change while it is linted.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @param referrer - The element that refers to this one ({@link getReferencedTextAlternative})
 	 * @returns True if the text it gives is not known
 	 */
-	referencedTextMayBeUnknown(): boolean {
-		this.#referencedTextMayBeUnknown ??= referencedTextMayBeUnknown(this);
-		return this.#referencedTextMayBeUnknown;
+	referencedTextMayBeUnknown(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		referrer?: MLElement<any, any>,
+	): boolean {
+		return this.#answerOfName(`referenced-text-unknown:${referrer?.uuid ?? ''}`, () =>
+			referencedTextMayBeUnknown(this, referrer),
+		);
 	}
 
 	/**
@@ -6074,6 +6095,8 @@ function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
 	isMutableSlot: (slot: MLElement<T, O>) => boolean,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	isMutableCode: (code: MLBlock<T, O>) => boolean,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	readsChildrenOf: (el: MLElement<T, O>) => boolean,
 ): boolean {
 	for (const child of nodes) {
 		if (child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK)) {
@@ -6081,20 +6104,22 @@ function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
 			const isUnread = child.isUnread && child.textContent === null && !rendersOnlyItsNodes(child);
 			if (
 				(isUnread && isMutableCode(child)) ||
-				hasMutableNodes(child.getPureChildNodes(), attr, isMutableSlot, isMutableCode)
+				hasMutableNodes(child.getPureChildNodes(), attr, isMutableSlot, isMutableCode, readsChildrenOf)
 			) {
 				return true;
 			}
 			continue;
 		}
 		if (child.is(child.ELEMENT_NODE)) {
-			if (attr && child.hasMutableAttributes()) {
+			// One that gives the content (`v-html`) tells of what is not read
+			const isContent = (attr: MLAttr<T, O>) => !!attr.isInnerHTML || !!attr.isTextContent;
+			if (attr && child.hasMutableAttributes(readsChildrenOf(child) ? undefined : isContent)) {
 				return true;
 			}
 			if (attr && child.isUnresolvedComponent()) {
 				return true;
 			}
-			if (child.hasMutableChildren(attr, isMutableSlot, isMutableCode)) {
+			if (child.hasMutableChildren(attr, isMutableSlot, isMutableCode, readsChildrenOf)) {
 				return true;
 			}
 			if (child.localName === 'slot' && isMutableSlot(child)) {

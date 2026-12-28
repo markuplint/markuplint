@@ -97,3 +97,12 @@ test('Dropped', () => {
 		ref: null,
 	});
 });
+
+// > A set of space-separated tokens is a string containing zero or more words (known as tokens) separated by one or more
+// > ASCII whitespace, where words consist of any string of one or more characters, none of which are ASCII whitespace.
+// @see https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#set-of-space-separated-tokens
+test.each(['', ' '])('no link type at all is valid: "%s"', value => {
+	expect(forLinkElement(value)).toStrictEqual({ matched: true });
+	expect(forAnchorAndAreaElement(value)).toStrictEqual({ matched: true });
+	expect(forFormElement(value)).toStrictEqual({ matched: true });
+});

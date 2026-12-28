@@ -1,8 +1,11 @@
 import type { MLParser } from '@markuplint/ml-ast';
 
 import { parser as astroParser } from '@markuplint/astro-parser';
+import { parser as ejsParser } from '@markuplint/ejs-parser';
+import { parser as erbParser } from '@markuplint/erb-parser';
 import { parser as jsxParser } from '@markuplint/jsx-parser';
 import { parser as markdownParser } from '@markuplint/markdown-parser';
+import { parser as phpParser } from '@markuplint/php-parser';
 import { parser as svelteParser } from '@markuplint/svelte-parser';
 import { parser as vueParser } from '@markuplint/vue-parser';
 import { describe, expect, test } from 'vitest';
@@ -17,6 +20,13 @@ function textsOf(source: string, parser?: MLParser) {
 /** What each text renders, in the order of the source */
 function renderedOf(source: string, parser: MLParser) {
 	return textsOf(source, parser).map(node => node.renderedText.map(piece => piece.text).join(''));
+}
+
+/** What each text of a PHP source renders, which is its data as well */
+function phpTextsOf(source: string) {
+	const texts = renderedOf(source, phpParser);
+	expect(textsOf(source, phpParser).map(node => node.data)).toStrictEqual(texts);
+	return texts;
 }
 
 const vueOf = (template: string) => renderedOf(`<template>${template}</template>`, vueParser);
@@ -55,6 +65,93 @@ describe('MLText#renderedText', () => {
 		const [text] = textsOf(source);
 		expect(text?.renderedText).toStrictEqual(pieces);
 		expect(text?.renderedText.map(piece => piece.text).join('')).toBe(text?.data);
+	});
+
+	test.each([
+		['<![CDATA[a&amp;<?= $x ?>&amp;b]]>&amp;', ['a&amp;', '&amp;b&']],
+		['<![CDATA[<?= $x ?>]]>', ['', '']],
+		['<![CDATA[a<?= $x ?><?= $y ?>&lt;<?= $z ?>&gt;]]>&gt;', ['a', '&lt;', '&gt;>']],
+		// `<![CDATA[` in a section is a part of it
+		['<![CDATA[a<?= $x ?><![CDATA[&lt;<?= $y ?>&gt;]]>', ['a', '<![CDATA[&lt;', '&gt;']],
+		['<![CDATA[a<?= $x ?>&lt;]]>&lt;<![CDATA[&lt;<?= $y ?>&lt;]]>', ['a', '&lt;<&lt;', '&lt;']],
+		// The section is closed before the code
+		['<![CDATA[a]]><?= $x ?>&lt;]]>', ['a', '<]]>']],
+		['a<?= $x ?>&lt;<?= $y ?>&gt;', ['a', '<', '>']],
+		['<?= $x ?>&lt;', ['<']],
+		['<![CDATA[a]]><tspan><?= $x ?>&lt;</tspan>', ['a', '<']],
+	])('of a CDATA section that code divides is as written in each part: %s', (content, texts) => {
+		expect(phpTextsOf(`<svg><text>${content}</text></svg>`)).toStrictEqual(texts);
+		expect(phpTextsOf(`<svg><title>${content}</title></svg>`)).toStrictEqual(texts);
+	});
+
+	test('of a CDATA section that code divides is as written to the end of the source when it is not closed', () => {
+		expect(phpTextsOf('<svg><text><![CDATA[a<?= $x ?>&lt;')).toStrictEqual(['a', '&lt;']);
+		expect(phpTextsOf('<svg><title><![CDATA[a<?= $x ?>&lt;')).toStrictEqual(['a', '&lt;']);
+	});
+
+	test.each([
+		// In every branch
+		['<![CDATA[a<?php if ($x): ?>&lt;<?php else: ?>&gt;<?php endif; ?>&amp;]]>', ['a', '&lt;', '&gt;', '&amp;']],
+		// Opened in each branch, and closed after them
+		[
+			'<?php if ($x): ?><![CDATA[&lt;<?php else: ?>&gt;<![CDATA[&gt;<?php endif; ?>&amp;]]>&amp;',
+			['&lt;', '>&gt;', '&amp;&'],
+		],
+		// Closed in each branch
+		[
+			'<![CDATA[a<?php if ($x): ?>&lt;]]>&lt;<?php else: ?>&gt;]]>&gt;<?php endif; ?>&amp;',
+			['a', '&lt;<', '&gt;>', '&'],
+		],
+		[
+			'<![CDATA[a<?php if ($x): ?>b]]><?php elseif ($y): ?>&lt;]]><?php else: ?>&gt;]]><?php endif; ?>&amp;',
+			['a', 'b', '&lt;', '&gt;', '&'],
+		],
+		// A statement in a branch
+		[
+			'<![CDATA[a<?php if ($x): ?><?php if ($y): ?>b]]><?php else: ?>&lt;]]><?php endif; ?>&lt;<?php else: ?>&gt;]]><?php endif; ?>&amp;',
+			['a', 'b', '&lt;', '<', '&gt;', '&'],
+		],
+		// Closed in one branch: what follows is what the parser, which reads the source from its start to its end, has
+		['<![CDATA[a<?php if ($x): ?>b]]><?php else: ?>&lt;<?php endif; ?>&amp;', ['a', 'b', '&lt;', '&']],
+		['<![CDATA[a<?php if ($x): ?>b]]><?php endif; ?>&amp;', ['a', 'b', '&']],
+	])('of a CDATA section goes on in each branch from what is before the statement: %s', (content, texts) => {
+		expect(phpTextsOf(`<svg><text>${content}</text></svg>`)).toStrictEqual(texts);
+		expect(phpTextsOf(`<svg><title>${content}</title></svg>`)).toStrictEqual(texts);
+	});
+
+	test('of a CDATA section that the code of EJS and ERB divides is as written in each part', () => {
+		const source = '<svg><title><![CDATA[a<%= x %>&lt;]]>&lt;</title></svg>';
+		expect(renderedOf(source, ejsParser)).toStrictEqual(['a', '&lt;<']);
+		expect(renderedOf(source, erbParser)).toStrictEqual(['a', '&lt;<']);
+	});
+
+	test('of a CDATA section is told to start in it where the section is open before the text', () => {
+		const textsAndStarts = (source: string) =>
+			textsOf(source, phpParser).map(({ raw, startsInCDATASection }) => [raw, startsInCDATASection]);
+		expect(textsAndStarts('<svg><title><![CDATA[a<?= $x ?>b]]><?= $x ?>c</title></svg>')).toStrictEqual([
+			['<![CDATA[a', false],
+			['b]]>', true],
+			['c', false],
+		]);
+		expect(textsAndStarts('<title><![CDATA[a<?= $x ?>b]]></title>')).toStrictEqual([
+			['<![CDATA[a', false],
+			['b]]>', false],
+		]);
+	});
+
+	test('of a CDATA section that code divides tells where each part is', () => {
+		const [, text] = textsOf('<svg><text><![CDATA[a<?= $x ?>&lt;]]>&lt;</text></svg>', phpParser);
+		expect(text?.raw).toBe('&lt;]]>&lt;');
+		expect(text?.renderedText).toStrictEqual([
+			{ text: '&lt;', start: 0, end: 4 },
+			{ text: '<', start: 7, end: 11 },
+		]);
+	});
+
+	test('of HTML has no CDATA section, and code divides none', () => {
+		const [first, second] = textsOf('<textarea><![CDATA[&lt;<?= $x ?>&lt;]]></textarea>', phpParser);
+		expect(first?.data).toBe('<![CDATA[<');
+		expect(second?.data).toBe('<]]>');
 	});
 
 	test('of JSX has its lines put together, which the data has not', () => {

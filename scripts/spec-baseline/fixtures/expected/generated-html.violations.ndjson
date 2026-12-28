@@ -487,7 +487,6 @@
 {"col":1,"line":101,"message":"Require accessible name","raw":"<select>","ruleId":"require-accessible-name","severity":"error"}
 {"col":9,"line":101,"message":"The element should not empty","raw":"<optgroup label=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":26,"line":101,"message":"The \"label\" attribute must not be empty","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":11,"line":102,"message":"The element should not empty","raw":"<option dataformatas=\"\" datasrc=\"\" label=\"\" name=\"\" selected=\"\" value=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":19,"line":102,"message":"The \"dataformatas\" attribute is obsolete","raw":"dataformatas","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":35,"line":102,"message":"The \"datasrc\" attribute is obsolete","raw":"datasrc","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":55,"line":102,"message":"The \"name\" attribute is obsolete","raw":"name","ruleId":"no-obsolete-attr","severity":"error"}
@@ -510,7 +509,6 @@
 {"col":1,"line":110,"message":"The element should not empty","raw":"<q cite=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":111,"message":"The \"rb\" element is obsolete","raw":"<rb>","ruleId":"no-obsolete-element","severity":"error"}
 {"col":1,"line":112,"message":"Require one or more elements. (Need \"ruby:not(:has(ruby))\")","raw":"<ruby>","ruleId":"permitted-contents","severity":"error"}
-{"col":7,"line":112,"message":"The element should not empty","raw":"<rp>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":113,"message":"Require one or more elements. (Need \"ruby:not(:has(ruby))\")","raw":"<ruby>","ruleId":"permitted-contents","severity":"error"}
 {"col":7,"line":113,"message":"The element should not empty","raw":"<rt>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":114,"message":"The \"rtc\" element is obsolete","raw":"<rtc>","ruleId":"no-obsolete-element","severity":"error"}

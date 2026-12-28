@@ -68,6 +68,8 @@ export function acceptsText(query: string, specs: Specs): boolean {
  * @param childNode - The child node to test, or undefined if no node is available.
  * @param specs - The resolved spec data for category-to-tag-name expansion.
  * @param depth - The current recursion depth, used for debug logging namespacing.
+ * @param mode - The identity of the element to evaluate
+ * @param ignoresUnresolvedComponents - See `EvaluationOptions`
  * @returns A selector result indicating match status with diagnostic hints.
  */
 export function matchesSelector(
@@ -77,6 +79,7 @@ export function matchesSelector(
 	specs: Specs,
 	depth: number,
 	mode: Mode,
+	ignoresUnresolvedComponents = false,
 ): SelectorResult {
 	const nodeLog = depthLog('node', depth);
 	const nodeEnabled = nodeLog.enabled;
@@ -223,13 +226,13 @@ export function matchesSelector(
 			};
 		}
 
-		let result = matches(customQuery ?? selector, childNode, specs, mode);
+		let result = matches(customQuery ?? selector, childNode, specs, mode, ignoresUnresolvedComponents);
 		// The siblings are looked at only for an element that the rest does not take.
 		// The first child is that of the element's own parent, also inside a transparent
 		// element, whose content model is derived from its parent's: `style` in
 		// `<div><p></p><noscript><style>` is the first child of the noscript.
 		if (!result.matched && selectorAsFirstChild != null && isContentModelFirstChild(childNode)) {
-			result = matches(selectorAsFirstChild, childNode, specs, mode);
+			result = matches(selectorAsFirstChild, childNode, specs, mode, ignoresUnresolvedComponents);
 		}
 		if (nodeEnabled) {
 			nodeLog('%s.matches(%s) => %s', childNode.raw, query, result.matched);
@@ -289,6 +292,7 @@ export function matchesSelector(
  * @param node - The child node to test
  * @param specs - The resolved spec data for category-to-tag-name expansion
  * @param mode - The identity of the element to evaluate
+ * @param ignoresUnresolvedComponents - See `EvaluationOptions`
  * @returns `true` if the query excludes the node or one in it
  */
 export function isExcluded(
@@ -297,8 +301,9 @@ export function isExcluded(
 	node: ChildNode,
 	specs: Specs,
 	mode: Mode,
+	ignoresUnresolvedComponents = false,
 ): boolean {
-	return !!matches(optCondition(query, specs).selector, node, specs, mode).not;
+	return !!matches(optCondition(query, specs).selector, node, specs, mode, ignoresUnresolvedComponents).not;
 }
 
 /**
@@ -403,7 +408,7 @@ const optConditionSpecsBaseCaches = new WeakMap<Specs, Map<string, Condition>>()
  * @returns A readonly Condition with the resolved selector and flags.
  */
 function optCondition(query: string, specs: Specs): Readonly<Condition> {
-	const condWithoutSpecs = conditionWithoutSpecs[query];
+	const condWithoutSpecs = conditionWithoutSpecs[query === ':model(nonEmptyText)' ? '#nonEmptyText' : query];
 	if (condWithoutSpecs) {
 		return condWithoutSpecs;
 	}

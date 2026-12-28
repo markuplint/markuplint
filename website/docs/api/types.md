@@ -147,8 +147,8 @@ The `<`, `>`, and `'` are also required.
 - Optionally, specify the keywords that must not be specified together (`conflicts`). `keyword` must not be present when any keyword in its `with` is present, and `keyword` is the one reported. Keywords are compared ASCII case-insensitively unless the list is case-sensitive
 - Optionally, specify whether the list is ordered (`ordered`). Markuplint does not check the order
 - Optionally, specify whether it is case-sensitive
-- Optionally, specify whether it may be empty (`allowEmpty`). The default is `true`
-- Optionally, specify the number of items (`number`) as `"zeroOrMore"`, `"oneOrMore"`, or an object with `min` and `max`. Markuplint does not check the number. To disallow an empty list, set `allowEmpty` to `false`
+- Optionally, specify whether it may be empty (`allowEmpty`). The default is `true`, or `false` when `number` takes at least one item
+- Optionally, specify the number of items (`number`) as `"zeroOrMore"`, `"oneOrMore"`, or an object with `min` and `max`, both inclusive. A `min` greater than `max` never matches. With `allowEmpty` set to `true`, the list is either empty or has that number of items
 
 ```json
 {
