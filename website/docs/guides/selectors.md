@@ -528,7 +528,7 @@ A compound selector (a selector without a combinator, or each part of one that i
 
 :::
 
-The option of [`permitted-contents`](/docs/rules/permitted-contents#tag-rules-with-the-pretenders-option) checks a component in only one of the two ways: by its own name if the `tag` of the rule is the name of a component with a pretender, and as the element in the pretender otherwise.
+The option of [`permitted-contents`](/docs/rules/permitted-contents#tag-rules-with-the-pretenders-option) matches a child component in both ways too, except in a rule whose `tag` is the name of a component with a pretender: there, a child is checked only by its own name.
 
 Both names also work for a component that is an ancestor or a sibling: if the pretender of `MyCard` is a `section`, `MyCard > p` and `section > p` both match the `<p>` in `<MyCard><p>`.
 

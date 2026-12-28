@@ -269,7 +269,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * Anything that is not a native HTML element counts, an authored component (`<Foo />`)
 	 * as well as an autonomous custom element (`<x-foo>`). Keep it in step with `isTreatedAsCustom`
-	 * of `permitted-contents` (`'pretended'` mode), which applies the same criterion to `#custom`;
+	 * of `permitted-contents` (any mode but `'origin'`), which applies the same criterion to `#custom`;
 	 * they are separate on purpose, as `isTreatedAsCustom` also serves the `'origin'` mode.
 	 *
 	 * Like {@link localName}, it follows the pretender, since a selector sees the element

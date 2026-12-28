@@ -30,7 +30,7 @@ const cLog = cmLog.extend('countCompereResult');
  * @param specs - The resolved spec data for content model lookups.
  * @param options - Validation behavior options.
  * @param depth - The current recursion depth, used for debug logging and nested evaluation.
- * @param mode - Whether we are evaluating the element's `'origin'` or `'pretended'` identity.
+ * @param mode - Which identity we are evaluating (see `Mode`).
  * @returns A result indicating whether the required count of matches was achieved.
  */
 export function countPattern(

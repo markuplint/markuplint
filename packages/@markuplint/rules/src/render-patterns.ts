@@ -93,16 +93,26 @@ export function getKnownParts<T extends RuleConfigValue, O extends PlainData>(
 	parent: ChildNode<T, O>,
 ): (readonly ChildNode<T, O>[])[] {
 	const children = [...parent.childNodes]
-		.filter(node => !standsForBranch(node))
+		.filter(
+			node =>
+				!standsForBranch(node) &&
+				// The tags of the branches, which would be in each of the parts
+				!(node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.rendersNothing),
+		)
 		.map(node => ({
 			node,
 			branches: getFlatBranchesIn(node, parent).filter(branch => isConditionalBranch(branch)),
 		}));
-	const branches = new Set(children.map(child => child.branches.at(-1)));
-	return [undefined, ...branches].map(chosen => {
-		const around = children.find(child => child.branches.at(-1) === chosen)?.branches ?? [];
-		return children
-			.filter(child => child.branches.every(branch => around.includes(branch)))
+	// By the innermost branch, so that not all the children are read again for each of the branches
+	const byBranch = Map.groupBy(
+		children.map((child, index) => ({ ...child, index })),
+		child => child.branches.at(-1),
+	);
+	return [...new Set([undefined, ...byBranch.keys()])].map(chosen => {
+		const around = byBranch.get(chosen)?.[0]?.branches ?? [];
+		return [...new Set([undefined, ...around])]
+			.flatMap(branch => byBranch.get(branch) ?? [])
+			.toSorted((a, b) => a.index - b.index)
 			.map(({ node }) => node);
 	});
 }

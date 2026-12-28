@@ -69,6 +69,21 @@ export function isNotRendered(
 }
 
 /**
+ * Whether a child is a `template` whose content is the shadow tree of its parent (`shadowrootmode`), as far as the markup tells:
+ * the parser attaches it, and it is no child in the DOM.
+ *
+ * @param node - The child node to test.
+ * @returns True if the node is no child.
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inhead
+ */
+export function isShadowTree(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode,
+): boolean {
+	return node.is(node.ELEMENT_NODE) && node.isInNoTree;
+}
+
+/**
  * Determines whether a given value is a terminal model (a selector string or an array
  * of selector strings) rather than a nested array of content model patterns.
  * Distinguishes between `Model` (leaf-level selectors) and `PermittedContentPattern[]`
@@ -101,7 +116,8 @@ export function isModel(model: ReadonlyDeep<Model | PermittedContentPattern[]>):
  *
  * When `mode === 'origin'`, the selector is matched with the element as it is
  * written, not with the one that a pretender gives in its place
- * (`MLElement#readAsWritten`).
+ * (`MLElement#readAsWritten`). When it is `'tag-rule'`, a component is matched in both ways, as the selectors
+ * of a configuration are: `Item` and `li` both match an `Item` that stands for an `li`, and `:not(li)` does not.
  *
  * A content model is about the output, so what the child holds is not met by an attribute alone of an element that the
  * output does not have (`withOutputOnly`): `<slot tabindex="0">` of a framework makes nothing interactive.
@@ -122,6 +138,15 @@ export function matches(
 	mode: Mode,
 	ignoresUnresolvedComponents = false,
 ) {
+	if (
+		mode === 'tag-rule' &&
+		node.is(node.ELEMENT_NODE) &&
+		node.isPretending &&
+		// One that the markup does not decide is permitted, as below
+		createSelector(selector, specs as MLMLSpec).matchSubject(node)
+	) {
+		return { matched: true };
+	}
 	const match = () => matchesAsItIs(selector, node, specs, ignoresUnresolvedComponents);
 	return mode === 'origin' && node.is(node.ELEMENT_NODE) ? node.readAsWritten(match) : match();
 }
