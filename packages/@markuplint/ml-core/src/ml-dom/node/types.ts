@@ -18,6 +18,7 @@ import type {
 	MLASTPreprocessorSpecificBlock,
 	MLASTText,
 	MLASTToken as MLASTToken,
+	NamespaceURI,
 } from '@markuplint/ml-ast/';
 import type { PlainData, PretenderARIA, RuleConfigValue } from '@markuplint/ml-config';
 
@@ -287,6 +288,17 @@ export type PretenderContextPretended<
 	 * or of a text, says nothing of the element.
 	 */
 	readonly knownChildren?: KnownChildren;
+};
+
+/**
+ * The tag of an element as what reads the source takes it. See `MLElement#writtenTag`.
+ */
+export type WrittenTag = {
+	/** The name, whose case is folded as in `MLElement#localName` */
+	readonly localName: string;
+	readonly namespaceURI: NamespaceURI;
+	/** The namespace that the content is read in: that of the element, but for a `template` that patches into SVG or MathML */
+	readonly contentNamespaceURI: NamespaceURI;
 };
 
 /**

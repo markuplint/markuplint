@@ -91,8 +91,8 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 		if (this._astToken.data !== undefined) {
 			return this._astToken.data;
 		}
-		const parent = this.#parsedParent;
-		if (parent && hasNoCharacterReference(parent)) {
+		const parent = this.parentElement;
+		if (parent && hasNoCharacterReference(parent.writtenTag)) {
 			return this.raw;
 		}
 		if (this.#hasCDATASection()) {
@@ -213,6 +213,18 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	/**
+	 * Whether a `<![CDATA[` in the text opens a CDATA section: the text is directly in an element of SVG or MathML, or in a
+	 * `template` whose content goes into one. The tags that are written tell it ({@link MLElement.writtenTag}).
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLText`
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#markup-declaration-open-state
+	 */
+	get mayHaveCDATASection(): boolean {
+		const parent = this.parentElement;
+		return parent !== null && parent.writtenTag.contentNamespaceURI !== 'http://www.w3.org/1999/xhtml';
+	}
+
+	/**
 	 * Whether the text is, from its first character on, in a CDATA section that a text before it opens. A parser divides
 	 * a text at the code of a template language (`<![CDATA[a <?= $x ?> b]]>`), so the delimiter of the section is in
 	 * another node.
@@ -220,7 +232,7 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * @implements `@markuplint/ml-core` API: `MLText`
 	 */
 	get startsInCDATASection(): boolean {
-		if (!this.#isInForeignElement()) {
+		if (!this.mayHaveCDATASection) {
 			return false;
 		}
 		const parent = this.syntacticalParentNode;
@@ -228,28 +240,7 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	#hasCDATASection() {
-		return this.startsInCDATASection || (this.raw.includes(CDATA_OPEN) && this.#isInForeignElement());
-	}
-
-	#isInForeignElement() {
-		const parent = this.#parsedParent;
-		return parent !== null && parent.namespaceURI !== 'http://www.w3.org/1999/xhtml';
-	}
-
-	/**
-	 * The parent element as the tokenizer takes it to read the text: by the tags that are written. Neither what a
-	 * component stands for nor the namespace of where it renders its children changes that.
-	 */
-	get #parsedParent(): { readonly localName: string; readonly namespaceURI: string } | null {
-		const parent = this.parentElement;
-		if (!parent) {
-			return null;
-		}
-		const parsed = this.ownerMLDocument.getAstNodeByUuid(parent.uuid);
-		return {
-			localName: parent.readAsWritten(() => parent.localName),
-			namespaceURI: parsed?.type === 'starttag' ? parsed.namespace : parent.namespaceURI,
-		};
+		return this.startsInCDATASection || (this.raw.includes(CDATA_OPEN) && this.mayHaveCDATASection);
 	}
 
 	/**
@@ -328,16 +319,17 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	/**
-	 * Returns `true` if the parent element is the `<script>` or `<style>` of HTML
+	 * Returns `true` if the parent element is the `<script>` or `<style>` of HTML, by its tag ({@link MLElement.writtenTag}): the
+	 * text of a component is no raw text, whatever the component renders.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLText`
 	 * @see https://html.spec.whatwg.org/multipage/syntax.html#raw-text-elements
 	 * @returns True if this text node is the content of a raw text element
 	 */
 	isRawTextElementContent() {
-		const parent = this.parentElement;
+		const tag = this.parentElement?.writtenTag;
 		// In SVG and MathML (foreign content) `script` and `style` are ordinary elements whose content is markup
-		return parent?.namespaceURI === 'http://www.w3.org/1999/xhtml' && rawTextElements.has(parent.localName);
+		return tag?.namespaceURI === 'http://www.w3.org/1999/xhtml' && rawTextElements.has(tag.localName);
 	}
 
 	/**
@@ -376,7 +368,7 @@ const textsInOpenSection = new WeakMap<object, ReadonlySet<unknown>>();
  * A branch of a statement (`<?php else: ?>`) goes on from what is before the statement, not from the branch before it.
  * What follows the statement goes on from the last delimiter in it, as the parser reads the source.
  *
- * @param parent - The parent of texts, which is not in the HTML namespace
+ * @param parent - The parent of texts that may have a CDATA section ({@link MLText.mayHaveCDATASection})
  * @returns Those of its texts that start in a CDATA section that a text before them opens
  */
 function getTextsInOpenSection<T extends RuleConfigValue, O extends PlainData>(
