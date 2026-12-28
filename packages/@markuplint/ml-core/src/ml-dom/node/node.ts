@@ -1146,6 +1146,12 @@ export abstract class MLNode<
 		if (parent?.is(parent.ELEMENT_NODE) && isRenderedByComponent(this)) {
 			return getNodesOfComponent(parent);
 		}
+		if (parent && isChildNode(this) && isFlattened(this)) {
+			// `childNodes` has what this node holds in the place of this node
+			return [...parent.getPureChildNodes()].flatMap(node =>
+				node !== this && isFlattened(node) ? [...node.childNodes] : [node],
+			);
+		}
 		return [...(parent?.childNodes ?? this.#ownerDocument.nodeList)];
 	}
 

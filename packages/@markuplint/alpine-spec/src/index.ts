@@ -83,11 +83,30 @@ const spec: ExtendedSpec = {
 	directivePatterns: [
 		/**
 		 * Static directives: x-data, x-init,
-		 * x-modelable, x-effect, x-ref, x-id, x-for, x-if, x-teleport
+		 * x-modelable, x-effect, x-ref, x-id
+		 *
+		 * `x-teleport.prepend` and `x-teleport.append` put the content before or after the element that their value selects.
+		 * They do not have `rendersTemplateContent`, as it would take the content for what is rendered where the
+		 * `<template>` is written.
+		 *
+		 * @see https://github.com/alpinejs/alpine/blob/main/packages/alpinejs/src/directives/x-teleport.js
 		 */
 		{
-			pattern: '^x-(?:data|init|modelable|effect|ref|id|for|if|teleport)$',
+			pattern: '^x-(?:data|init|modelable|effect|ref|id|teleport\\.(?:prepend|append))$',
 			isDirective: true,
+		},
+		/**
+		 * The directives of a `<template>` whose content Alpine.js renders: a copy of it after the `<template>`
+		 * (`x-if`, `x-for`), or in the element that the value of `x-teleport` selects.
+		 *
+		 * @see https://alpinejs.dev/directives/if
+		 * @see https://alpinejs.dev/directives/for
+		 * @see https://alpinejs.dev/directives/teleport
+		 */
+		{
+			pattern: '^x-(?:for|if|teleport)$',
+			isDirective: true,
+			rendersTemplateContent: true,
 		},
 		/**
 		 * `x-show` shows and hides the element with the `display` property.

@@ -96,8 +96,11 @@ A host with `isPretending` needs both `readAsWritten` and `readAsRendered`.
 
 Combinators follow the rendered page. If the markup of the host is a template of a framework, these members describe the rendered tree:
 
-- `treeParentElement`, `treeChildren`, `treeSiblings`, `isRenderedAway`, `isRenderedWith` and `rendersUnknownElement`
-- `isAfterInTree` and `isSettled`, which only make matching faster. The results are the same without them.
+- `treeParentElement`, `treeChildren`, `treeSiblings`, `isRenderedWith` and `rendersUnknownElement`
+- `isRenderedAway`, `isInNoTree` and `tellsSlot`, for an element that the page doesn't have, and `placeChildren` and `getElementsBeside()`, which list such elements among the others. Provide the last two together, so that `A ~ B` and `A:has(~ B)` agree.
+- `isSettled`, which only makes matching faster. The results are the same without it.
+
+Use `withOutputOnly()` for a selector that is about the page and not about the markup. In it, an attribute selector alone finds neither an element that the page doesn't have nor a component that doesn't pass the attribute on: `:has([tabindex])` doesn't match for `<slot tabindex="0">` of Vue, and `:has(slot)` does. The element that the selector is asked about is matched as usual.
 
 If an element has `rendersUnknownElement` (a component whose output can't be determined from the source), the parent of its contents is unknown. The result of `div > p` for those contents is therefore unknown, unless the left side names the element itself (`Unknown > p`) or gives the same result whatever the element renders (`* > p`, and `main * > p` if the element is in a `div` in the `main`). The result of `div:has(> p)` for a `div` that has the element is unknown as well.
 

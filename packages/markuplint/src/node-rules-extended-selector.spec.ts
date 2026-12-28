@@ -268,3 +268,24 @@ describe('a selector in the options of a rule that is not valid', () => {
 		]);
 	});
 });
+
+describe('nodeRules selector for an element that the output does not have', () => {
+	test.each([
+		['ul:has(template)', ['<ul>']],
+		['li + template', ['<template v-if="a">']],
+		['template + p', ['<p>']],
+		['template:has(~ p)', ['<template v-if="b">']],
+	])('applies in both directions of a selector: %s', async (selector, expected) => {
+		const { violations } = await mlTest(
+			'<template><ul><li></li><template v-if="a"><b></b></template></ul><template v-if="b"><i></i></template><p></p></template>',
+			{
+				parser: { '.*': '@markuplint/vue-parser' },
+				specs: { '.*': '@markuplint/vue-spec' },
+				nodeRules: [{ selector, rules: { 'require-attr': 'title' } }],
+			},
+		);
+		expect(violations.map(({ ruleId, raw }) => [ruleId, raw])).toStrictEqual(
+			expected.map(raw => ['require-attr', raw]),
+		);
+	});
+});

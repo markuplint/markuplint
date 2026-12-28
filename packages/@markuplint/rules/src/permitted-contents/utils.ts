@@ -25,7 +25,7 @@ import type {
 import type { SelectorMatchedResult, SelectorResult } from '@markuplint/selector';
 import type { ReadonlyDeep } from 'type-fest';
 
-import { createSelector, isInterElementWhitespace } from '@markuplint/selector';
+import { createSelector, isInterElementWhitespace, withOutputOnly } from '@markuplint/selector';
 
 import { getKnownTextOfCode, getTextOfEveryRender } from '../helpers.js';
 
@@ -119,6 +119,9 @@ export function isModel(model: ReadonlyDeep<Model | PermittedContentPattern[]>):
  * (`MLElement#readAsWritten`). When it is `'tag-rule'`, a component is matched in both ways, as the selectors
  * of a configuration are: `Item` and `li` both match an `Item` that stands for an `li`, and `:not(li)` does not.
  *
+ * A content model is about the output, so what the child holds is not met by an attribute alone of an element that the
+ * output does not have (`withOutputOnly`): `<slot tabindex="0">` of a framework makes nothing interactive.
+ *
  * @param selector - The CSS selector string to test against.
  * @param node - The child node to test.
  * @param specs - The spec data passed to the selector engine for attribute resolution.
@@ -140,7 +143,7 @@ export function matches(
 		node.is(node.ELEMENT_NODE) &&
 		node.isPretending &&
 		// One that the markup does not decide is permitted, as below
-		createSelector(selector, specs as MLMLSpec).matchSubject(node)
+		withOutputOnly(() => createSelector(selector, specs as MLMLSpec).matchSubject(node))
 	) {
 		return { matched: true };
 	}
@@ -155,7 +158,7 @@ function matchesAsItIs(
 	specs: Specs,
 	ignoresUnresolvedComponents: boolean,
 ) {
-	const selectorResult = createSelector(selector, specs as MLMLSpec).search(node);
+	const selectorResult = withOutputOnly(() => createSelector(selector, specs as MLMLSpec).search(node));
 
 	const matched = selectorResult.filter((r): r is SelectorMatchedResult => r.matched);
 
@@ -210,7 +213,7 @@ export function getDisallowedNodes(
 	node: Element,
 	specs: Specs,
 ): readonly ChildNode[] | null {
-	const results = createSelector(selector, specs as MLMLSpec).search(node);
+	const results = withOutputOnly(() => createSelector(selector, specs as MLMLSpec).search(node));
 	if (results.some(result => result.matched || result.unknown)) {
 		return null;
 	}

@@ -140,7 +140,7 @@ describe('treeSiblings', () => {
 		expect(matchSelector(surrounded(), selector).matched).toBe(expected);
 	});
 
-	test('what is rendered away among them is passed over', () => {
+	test('what is rendered away among them is passed over, and found by its name', () => {
 		const [b, slot] = JSDOM.fragment('<b></b><slot></slot>').childNodes;
 		const members = {
 			get treeSiblings() {
@@ -154,13 +154,14 @@ describe('treeSiblings', () => {
 			p,
 		];
 		expect(new Selector('b + p').match(p) !== false).toBe(true);
-		expect(new Selector('slot + p').match(p) !== false).toBe(false);
+		expect(new Selector('slot + p').match(p) !== false).toBe(true);
+		expect(new Selector(':not(b) + p').match(p)).toBe(false);
 		siblings.shift();
 		expect(new Selector('p:first-child').match(p) !== false).toBe(true);
 		expect(isContentModelFirstChild(p)).toBe(true);
 	});
 
-	test('`:has(~ …)` does not take what is rendered away among them for a sibling of the others', () => {
+	test('`:has(~ …)` finds the siblings of what is rendered away among them', () => {
 		const members = {
 			get treeSiblings() {
 				return siblings;
@@ -171,36 +172,7 @@ describe('treeSiblings', () => {
 		const siblings = [slot, p];
 		expect(new Selector('slot:has(~ p)').match(slot) !== false).toBe(true);
 		siblings[0] = withMembers(slot, { isRenderedAway: true });
-		expect(new Selector('slot:has(~ p)').match(siblings[0])).toBe(false);
-	});
-
-	test.each([
-		[true, true],
-		[false, false],
-		[undefined, true],
-	])(
-		'`:has(~ …)` asks a host that tells which of two is before, and reads them when it does not: %s',
-		(isAfter, expected) => {
-			const members = {
-				get treeSiblings() {
-					return siblings;
-				},
-			};
-			const [b, slot] = JSDOM.fragment('<b></b><slot></slot>').childNodes;
-			const next = withMembers(withMembers(slot, members), {
-				isAfterInTree: () => isAfter,
-				isRenderedAway: true,
-			});
-			const siblings = [withMembers(withMembers(b, members), { nextElementSibling: next }), next];
-			expect(new Selector('b:has(~ slot)').match(siblings[0]) !== false).toBe(expected);
-		},
-	);
-
-	test('`:has(~ …)` does not take what is rendered away for a sibling that is before, though the host tells so', () => {
-		const [slot, p] = JSDOM.fragment('<slot></slot><p></p>').childNodes;
-		const next = withMembers(p, { isAfterInTree: () => true });
-		const away = withMembers(slot, { isRenderedAway: true, nextElementSibling: next });
-		expect(new Selector('slot:has(~ p)').match(away)).toBe(false);
+		expect(new Selector('slot:has(~ p)').match(siblings[0]) !== false).toBe(true);
 	});
 
 	test.each([
@@ -219,6 +191,58 @@ describe('treeSiblings', () => {
 			expect(isContentModelFirstChild(p)).toBe(expected);
 		},
 	);
+});
+
+describe('getElementsBeside', () => {
+	/** `<b></b><template><i></i></template><p></p>`, whose `template` the output does not have */
+	const place = (members: Record<string, unknown>) => {
+		const [b, template, i, p] = JSDOM.fragment('<b></b><template></template><i></i><p></p>').children;
+		const elements = [b, template, i, p].map((el, at) =>
+			withMembers(el, {
+				...(el === template ? members : {}),
+				parentElement: null,
+				getElementsBeside: (side: string) =>
+					(side === 'before' ? elements.slice(0, at).toReversed() : elements.slice(at + 1)).filter(
+						other => !(at === 2 && other === elements[1]) && !(at === 1 && other === elements[2]),
+					),
+			}),
+		);
+		const inTemplate = elements[2]!;
+		elements[2] = withMembers(inTemplate, { parentElement: elements[1] });
+		return elements;
+	};
+	const [B, TEMPLATE, I, P] = [0, 1, 2, 3];
+
+	test.each([
+		['b ~ template', TEMPLATE, 'b:has(~ template)', B, true],
+		['b + template', TEMPLATE, 'b:has(+ template)', B, true],
+		['template ~ p', P, 'template:has(~ p)', TEMPLATE, true],
+		// Nothing but what is in the `template` is between the two
+		['template + p', P, 'template:has(+ p)', TEMPLATE, true],
+		['b + i', I, 'b:has(+ i)', B, true],
+		['i + p', P, 'i:has(+ p)', I, true],
+		['b ~ p', P, 'b:has(~ p)', B, true],
+		['b + p', P, 'b:has(+ p)', B, false],
+		// What it holds is not beside it
+		['template ~ i', I, 'template:has(~ i)', TEMPLATE, false],
+		// It is found by its name alone
+		[':not(b, i) ~ p', P, 'b:has(~ :not(i, p))', B, false],
+		[':not(b, i) + p', P, 'b:has(+ :not(i, p))', B, false],
+	])('tells both sides alike: %s, and %s', (selector, at, converse, other, expected) => {
+		const answers = [{ isRenderedAway: true }, { isInNoTree: true }].flatMap(members => {
+			const elements = place(members);
+			return [new Selector(selector).match(elements[at]), new Selector(converse).match(elements[other])];
+		});
+		expect(answers.map(Array.isArray)).toStrictEqual(Array.from({ length: 4 }, () => expected));
+	});
+
+	test('what tells a slot is a sibling of what it is written beside', () => {
+		const template = JSDOM.fragment('<div><b></b><template></template></div>').querySelector('template');
+		const members = { getElementsBeside: () => [], isRenderedAway: true };
+		const matches = (tellsSlot: boolean) =>
+			new Selector('b ~ template').match(withMembers(template, { ...members, tellsSlot })) !== false;
+		expect([matches(true), matches(false)]).toStrictEqual([true, false]);
+	});
 });
 
 test('`:has(+ …)` asks only the next one of the siblings in a plain DOM', () => {

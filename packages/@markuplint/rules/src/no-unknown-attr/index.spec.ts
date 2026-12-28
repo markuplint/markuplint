@@ -2093,3 +2093,15 @@ test('[no-unknown-attr-118] an `image` has the attributes of an `img`', async ()
 	const raws = async (code: string) => (await mlRuleTest(rule, code)).violations.map(({ raw }) => raw);
 	expect(await raws('<image src="a" alt="b" foo="c">')).toStrictEqual(['foo']);
 });
+
+test.each([
+	['<template x-teleport.append="#a"></template>', []],
+	['<template x-teleport.prepend="#a"></template>', []],
+	['<template x-teleport.after="#a"></template>', ['x-teleport.after']],
+] as const)('[no-unknown-attr-119] Alpine.js: the modifiers of x-teleport: %s', async (code, raws) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		parser: { '.*': '@markuplint/alpine-parser' },
+		specs: { '.*': '@markuplint/alpine-spec' },
+	});
+	expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+});
