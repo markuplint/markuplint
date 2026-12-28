@@ -242,6 +242,33 @@ describe('resolveDirective', () => {
 		});
 	});
 
+	describe('the patterns of htmx with the data- prefix', () => {
+		const compiled = compileDirectivePatterns([
+			{
+				pattern: '^(?:data-)?hx-on([:-])htmx\\1(.+)$',
+				potentialName: 'hx-on:htmx:$2',
+				isDirective: true as const,
+			},
+			{ pattern: '^(?:data-)?hx-on[:-]{2}(.+)$', potentialName: 'hx-on:htmx:$1', isDirective: true as const },
+			{ pattern: '^(?:data-)?hx-on[:-](.+)$', potentialName: 'on$1', isDirective: true as const },
+		]);
+
+		test.each([
+			['data-hx-on:click', 'onclick'],
+			['data-hx-on-click', 'onclick'],
+			['data-hx-on:my-event', 'onmy-event'],
+			['hx-on:my-event', 'onmy-event'],
+			['data-hx-on:htmx:load', 'hx-on:htmx:load'],
+			['data-hx-on-htmx-load', 'hx-on:htmx:load'],
+			['data-hx-on::load', 'hx-on:htmx:load'],
+			['data-hx-on--load', 'hx-on:htmx:load'],
+			['hx-on:click', 'onclick'],
+			['hx-on-htmx-load', 'hx-on:htmx:load'],
+		])('resolves %s to %s', (name, expected) => {
+			expect(resolveDirective(name, compiled)?.potentialName).toBe(expected);
+		});
+	});
+
 	describe('x-transition patterns', () => {
 		const patterns = [{ pattern: '^x-transition(?:$|:|\\.)', isDirective: true as const }];
 		const compiled = compileDirectivePatterns(patterns);

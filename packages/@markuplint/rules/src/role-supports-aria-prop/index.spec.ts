@@ -685,3 +685,19 @@ test('[role-supports-aria-prop-046] an element in a component that nothing resol
 		},
 	]);
 });
+
+test('[role-supports-aria-prop-047] xlink:href does not give the role link to an HTML a element', async () => {
+	// https://html.spec.whatwg.org/multipage/parsing.html#adjust-foreign-attributes
+	const { violations } = await mlRuleTest(rule, '<a xlink:href="/" aria-label="a">x</a>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 19,
+			message: 'The "aria-label" ARIA property is disallowed on the "generic" role',
+			raw: 'aria-label="a"',
+		},
+	]);
+	const svg = await mlRuleTest(rule, '<svg><a xlink:href="/" aria-label="a"><text>x</text></a></svg>');
+	expect(svg.violations).toStrictEqual([]);
+});

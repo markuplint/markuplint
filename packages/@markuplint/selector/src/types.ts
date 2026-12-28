@@ -18,7 +18,8 @@ export interface SelectorAttr {
 	readonly nameCaseInsensitive?: boolean;
 	/**
 	 * The name the attribute has in the DOM, which a selector is matched with: the HTML parser
-	 * restores `viewBox` for `<svg VIEWBOX>`. Absent means `localName`.
+	 * restores `viewBox` for `<svg VIEWBOX>`. Absent means `name` for an attribute in a namespace, and `localName`
+	 * for any other.
 	 */
 	readonly domName?: string;
 	/**

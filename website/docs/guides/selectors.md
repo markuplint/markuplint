@@ -165,11 +165,14 @@ You can't declare a namespace prefix. These are available:
 | `mml\|mi`            | An `mi` element of MathML                                                                |
 | `a` `*\|a`           | An `a` element in any namespace                                                          |
 | `\|a`                | An `a` element without a namespace. No element of an HTML document matches, not even `a` |
-| `[xlink\|href]`      | The `xlink:href` attribute                                                               |
+| `[xlink\|href]`      | The `xlink:href` attribute of an SVG or MathML element                                   |
+| `[xml\|lang]`        | The `xml:lang` attribute of an SVG or MathML element                                     |
 | `[href]` `[*\|href]` | `href` in any namespace, `xlink:href` included                                           |
 | `[\|href]`           | `href` without a namespace, so not `xlink:href`                                          |
 
-For `xml:lang`, write the whole name, `[xml\:lang]`. `[xml|lang]` does not match it.
+An attribute has a namespace only where the HTML parser gives it one: `xlink:href`, `xml:lang`, `xmlns` and a few others, on an element of SVG or MathML. On an HTML element, `xlink:href` is a plain name with a colon in it, so `[xlink|href]` and `[href]` don't match it. The whole name, `[xlink\:href]` or `[xml\:lang]`, matches in both cases.
+
+`[lang]` doesn't match `xml:lang`. `[href]` is the one selector without a prefix that matches an attribute by its local name: `[title]` doesn't match `xlink:title`.
 
 ### `:has()` {#has}
 
@@ -465,7 +468,7 @@ In a template of a framework, elements and attributes are often written differen
 | -------------------------------------------------------------------- | ------------------------------ |
 | `@click` `v-on:click` in Vue, `@click` `x-on:click` in Alpine.js     | `[onclick]`                    |
 | `:title` `v-bind:title` in Vue, `:title` `x-bind:title` in Alpine.js | `[title]`                      |
-| `hx-on:click` in htmx                                                | `[onclick]`                    |
+| `hx-on:click` `data-hx-on:click` in htmx                             | `[onclick]`                    |
 | `className` `htmlFor` in React                                       | `[class]` (or `.name`) `[for]` |
 | `class:name` `bind:value` in Svelte                                  | `[class]` `[value]`            |
 | `class:list` in Astro                                                | `[class]`                      |
@@ -479,7 +482,7 @@ Markuplint knows these names from the spec plugin of the framework, such as `@ma
 A directive that is not an attribute in the DOM is selected by the name as written: `[v-if]`, `[v-model]`, `[x-show]`, `[hx-get]`, and `[on\:click]` for `on:click` in Svelte.
 
 - Escape `:`, `.`, `@` and `|` with a backslash (`\\` in JSON).
-- The shorthand for an event of htmx is selected by the full name: `[hx-on\:htmx\:before-request]` for `hx-on::before-request`.
+- The shorthand for an event of htmx is selected by the full name: `[hx-on\:htmx\:before-request]` for `hx-on::before-request` and `data-hx-on::before-request`. The other attributes keep their names: `[hx-get]` does not match `data-hx-get`.
 - `[v-bind]` matches `v-bind="obj"`, and `[x-bind]` matches `x-bind="obj"`. The attributes that they set are unknown, as with other [spread attributes](#selectors-that-the-markup-does-not-decide).
 
 :::caution[Arguments and modifiers]

@@ -224,7 +224,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	/**
 	 * Whether two names would be one attribute on this element, for names that no attribute of the
 	 * element stands behind (the names of a spec, of an option or of a rule value, where the
-	 * attribute may be missing). It is {@link MLAttr.isNamedBy} without an attribute.
+	 * attribute may be missing). It is {@link MLAttr.isNamedBy} without an attribute, so it does not know the
+	 * name that a directive is written with.
 	 *
 	 * The HTML syntax folds the ASCII case. A name that code sets through the DOM API is folded
 	 * only on an element of the HTML namespace: on an SVG or MathML element it keeps its spelling,
@@ -4339,7 +4340,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 
 	/**
 	 * Whether `attrName` is the name of an attribute of this element is what {@link MLAttr.isNamedBy}
-	 * says: `ROLE` is `role` on a `<div>` and, in JSX, is not on an `<svg>`. `hasAttribute`,
+	 * says: `ROLE` is `role` on a `<div>` and, in JSX, is not on an `<svg>`, and `:title` of Vue is found by
+	 * `title` and by `:title`. `hasAttribute`,
 	 * `getAttributeToken`, `getAttributePretended`, a pretender's `fromAttr` and `getNamedItem` ask the same.
 	 *
 	 * @implements DOM API: `Element`
@@ -4401,7 +4403,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * the original component element, not on the virtual pretender element.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
-	 * @param attrName - The attribute name to look up (see {@link MLAttr.isNamedBy} for how its case is compared)
+	 * @param attrName - The attribute name to look up (see {@link MLAttr.isNamedBy} for which names an attribute has)
 	 * @returns The attribute value, or null if the attribute is not found
 	 */
 	getAttributePretended(attrName: string) {
@@ -4416,7 +4418,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * framework does not output (`MLAttr#isAbsent`) is not one of them, as it is not for `getAttribute`.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
-	 * @param attrName - The attribute name to look up (see {@link MLAttr.isNamedBy} for how its case is compared)
+	 * @param attrName - The attribute name to look up (see {@link MLAttr.isNamedBy} for which names an attribute has)
 	 * @returns An array of matching attribute tokens
 	 */
 	getAttributeToken(attrName: string) {
@@ -6092,12 +6094,12 @@ function toMatchState(result: SelectorMatches): MatchState {
  * The attributes that say nothing of what the element is or has, by the name that is written:
  *
  * - The conditions and the loops of Vue, and `v-show`, which shows the element or not
- * - The events (`onClick` of React, `@click` and `v-on` of Vue and Alpine, `on:click` of Svelte)
+ * - The events (`onClick` of React, `@click` and `v-on` of Vue and Alpine, `on:click` of Svelte, `hx-on::load` of htmx)
  * - What tells the framework which element it is (`key`, `ref`, `bind:this`)
  * - What styles it (`class`, `className`, `class:a`, `style:color`)
  */
 const TELLS_NO_PROPERTY =
-	/^(?:v-(?:if|else-if|else|for|show)$|[Oo][Nn][:A-Z]|@|v-on(?:[.:]|$)|x-(?:on:|show$)|bind:this$|(?:class|style):)/;
+	/^(?:v-(?:if|else-if|else|for|show)$|[Oo][Nn][:A-Z]|@|v-on(?:[.:]|$)|(?:data-)?hx-on[:-]|x-(?:on:|show$)|bind:this$|(?:class|style):)/;
 
 /** The same, by the name of the attribute that is meant: `class` of `:class`, `onclick` of `{onclick}` */
 const NAMES_OF_NO_PROPERTY: ReadonlySet<string> = new Set(['key', 'ref', 'class', 'classname', 'style']);

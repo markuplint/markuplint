@@ -1158,6 +1158,13 @@ function attrMatch(
  * attribute has); otherwise the `isPureHTMLElement` guard mirrors the same convention used for tag-name matching in
  * `SelectorTarget` (see `foldAttrName`).
  *
+ * > attribute selectors without a namespace component apply only to attributes that have no namespace
+ *
+ * So `[lang]` does not match the `xml:lang` of an SVG element, nor `[title]` its `xlink:title`. Two things go beyond it, for the user who does not think
+ * of namespaces: `[href]` matches `xlink:href`, which SVG reads as `href`, and a name written with its prefix
+ * (`[xlink\:href]`, `[xml\:lang]`, and `[xmlns]`) matches the attribute that is written so.
+ *
+ * @see https://drafts.csswg.org/selectors-4/#attrnmsp
  * @param attr - The attribute selector
  * @param attrOfEl - An attribute of the element
  * @param el - The element
@@ -1169,14 +1176,18 @@ function isNamedBy(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 ): boolean {
-	const elAttrName = attrOfEl.domName ?? attrOfEl.localName;
+	const elAttrName = attrOfEl.domName ?? (attrOfEl.namespaceURI ? attrOfEl.name : attrOfEl.localName);
 	const selectorName = attrOfEl.nameIsCamelized ? vuePropKey(attr.attribute) : attr.attribute;
 	const fold = (name: string) => foldAttrName(attrOfEl, el, name);
-	// A prefixed attribute (`xlink:href`) is also named by its local name, which is what
-	// the namespace of a selector (`[xlink|href]`, `[*|href]`) qualifies
+	const isNamespaced = !!attrOfEl.namespaceURI;
 	const named =
-		fold(selectorName) === fold(elAttrName) ||
-		(attrOfEl.namespaceURI != null && fold(selectorName) === fold(attrOfEl.localName));
+		isNamespaced && (attr as NamespacedNode<parser.Attribute>).namespace != null
+			? // The local name is what the namespace of a selector (`[xlink|href]`, `[*|href]`) qualifies
+				fold(selectorName) === fold(attrOfEl.localName)
+			: fold(selectorName) === fold(elAttrName) ||
+				(attrOfEl.namespaceURI === NAMESPACES.get('xlink') &&
+					attrOfEl.localName === 'href' &&
+					fold(selectorName) === 'href');
 	if (!named) {
 		return false;
 	}
@@ -1221,8 +1232,8 @@ const ELEMENT_NAMESPACES: ReadonlyMap<string, string> = new Map(
  * > *|E: elements with name E in any namespace, including those without a namespace
  * > |E: elements with name E without a namespace
  *
- * An attribute selector without a prefix is about the attributes without a namespace there. Here it finds a prefixed
- * one by its local name as well, so `undefined` stands for it too.
+ * An attribute selector without a prefix is about the attributes without a namespace there. Here it finds some that have
+ * one as well (`isNamedBy`), so `undefined` stands for it too.
  *
  * @param node - The selector
  * @param namespaces - The prefixes that it may have

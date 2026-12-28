@@ -73,6 +73,8 @@ A string is the name of an attribute to disallow. An object has both `name` and 
 
 You can use the types defined in [The types API](/docs/api/types) for the `value` property. You can also use the `enum` property to list the disallowed values, or the `pattern` property to match them with a regular expression.
 
+A directive that is not an attribute of the page (`@click` and `v-html` of Vue, `hx-on:click` of htmx) is disallowed by the name as written. `onclick` does not disallow `@click`. A directive that sets an attribute (`:title` of Vue) is disallowed by both names, `:title` and `title`.
+
 Character references in the attribute value are decoded by the rules of the language before it is compared: `"enum": ["a&b"]` matches `title="a&amp;b"`.
 
 :::caution
