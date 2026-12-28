@@ -1581,3 +1581,17 @@ test.each([
 		]);
 	},
 );
+
+test.each([
+	'<template><template></template>',
+	'<template><template></template>\n',
+	'<template><template><template></template>',
+])('the end tag of the innermost `template` is not that of the ones around it, which are not closed: %j', code => {
+	const { nodeList } = parse(code);
+	const endTag = nodeList.find(node => node.type === 'endtag');
+	const templates = nodeList.filter(node => node.type === 'starttag');
+	expect(templates.map(node => node.pairNodeUuid)).toStrictEqual([
+		...templates.slice(1).map(() => null),
+		endTag?.uuid,
+	]);
+});

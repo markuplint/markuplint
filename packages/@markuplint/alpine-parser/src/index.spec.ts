@@ -80,4 +80,12 @@ describe('template x-if', () => {
 		const ignored = nodeList.find(node => node.type === 'invalid');
 		expect(ignored).toMatchObject({ raw: '</td>', parentNodeUuid: block.uuid, depth: block.depth + 1 });
 	});
+
+	test('blocks that are not closed have no end block, and only children that are in the list', () => {
+		const { nodeList } = parse('<template x-for="a in b"><template x-if="a"><template x-for="c in d"></template>');
+		const blocks = nodeList.filter(node => node.type === 'psblock');
+		expect(blocks.map(block => block.blockBehavior?.type)).toStrictEqual(['each', 'if', 'each', 'end']);
+		const uuids = new Set(nodeList.map(node => node.uuid));
+		expect(blocks.flatMap(block => block.childNodes).filter(child => !uuids.has(child.uuid))).toStrictEqual([]);
+	});
 });

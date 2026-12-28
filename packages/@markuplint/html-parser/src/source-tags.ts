@@ -328,6 +328,16 @@ export class SourceRecordingParser extends ContentPatchingParser {
 		super.onComment(token);
 	}
 
+	/**
+	 * The end of the file closes each `template` that is open, and parse5 gives an element that it closes the end tag that
+	 * is its `currentToken`. That is still the last tag of the file here, as parse5 only sets it for a tag, so the
+	 * `</template>` of the innermost one would be that of all of them.
+	 */
+	override onEof(token: Token.EOFToken) {
+		this.currentToken = token;
+		super.onEof(token);
+	}
+
 	override _insertFakeElement(...args: Parameters<Parser<DefaultTreeAdapterMap>['_insertFakeElement']>) {
 		super._insertFakeElement(...args);
 		const { current } = this.openElements;
