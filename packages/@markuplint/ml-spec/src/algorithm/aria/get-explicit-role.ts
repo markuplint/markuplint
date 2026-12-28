@@ -5,6 +5,7 @@ import type { ReadonlyDeep } from 'type-fest';
 import { asciiLowerCase, splitOnAsciiWhitespace } from '@markuplint/shared';
 
 import { XHTML_NAMESPACE } from '../../const/index.js';
+import { answerForAnyName } from '../../utils/answer-memo.js';
 import { labelledbyMayReferToUnknownId, labelledbyRefersToElement } from '../dom/has-unknown-id.js';
 import { getRoleSpec } from './get-role-spec.js';
 
@@ -38,7 +39,7 @@ export function getExplicitRole(
 	// A `role` attribute with no token (`role=""`) is still a `role` that names no role that exists
 	let error: RoleComputationError = roleValue != null && roleNames.length === 0 ? 'ROLE_NO_EXISTS' : 'NO_EXPLICIT';
 
-	let permittedRoles: ReturnType<typeof getPermittedRoles> | undefined;
+	let permittedTokens: readonly string[] | undefined;
 
 	/**
 	 * Resolve from values and **Handling Author Errors**
@@ -91,7 +92,7 @@ export function getExplicitRole(
 
 		// Not computed before the loop: most elements have no `role`, and each cell of a table asks this function for the
 		// row, the row group and the table that it is in
-		permittedRoles ??= getPermittedRoles(el, version, specs);
+		permittedTokens ??= getPermittedTokens(el, roleNames, version, specs);
 
 		/**
 		 * A role that ARIA in HTML does not permit on the element is an
@@ -108,7 +109,7 @@ export function getExplicitRole(
 		 *
 		 * > While conformance checkers might signal an error or warning when a WAI-ARIA role is used on elements with strong native semantics, user agents MUST still use the value of the semantic of the WAI-ARIA role when exposing the element to accessibility APIs.
 		 */
-		if (!permittedRoles.some(r => r.name === roleName)) {
+		if (!permittedTokens.includes(roleName)) {
 			if (isNeverRendered(el, namespaceURI)) {
 				error = 'NO_PERMITTED';
 				continue;
@@ -140,6 +141,23 @@ export function getExplicitRole(
 		role: null,
 		errorType: error,
 	};
+}
+
+/**
+ * The tokens of a `role` that are permitted on the element. The permitted roles may depend on whether the element has a
+ * name. The name is not read when the same tokens are permitted either way (`answerForAnyName`).
+ */
+function getPermittedTokens(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	roleNames: readonly string[],
+	version: ARIAVersion,
+	specs: MLMLSpec,
+): readonly string[] {
+	return answerForAnyName(() => {
+		const permitted = new Set(getPermittedRoles(el, version, specs).map(({ name }) => name));
+		return roleNames.filter(name => permitted.has(name)).join(' ');
+	}).split(' ');
 }
 
 /**

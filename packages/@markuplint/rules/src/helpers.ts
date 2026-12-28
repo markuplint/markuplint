@@ -1009,7 +1009,8 @@ export function accnameMayBeMutable(
 /**
  * The elements that have a name from what is in them by the rules of HTML-AAM, whatever their role is: from the whole
  * content, or from one child of it (the `legend` of a `fieldset`, the `caption` of a `table`). They are those that
- * `getElementSpecificName` of `@markuplint/ml-spec` reads the content of.
+ * `getElementSpecificName` of `@markuplint/ml-spec` reads the content of: not a `figure`, whose rule gives its `title`
+ * only, nor an `option`, whose rule gives its `label` attribute and leaves the content to its role.
  *
  * @see https://www.w3.org/TR/html-aam/#accessible-name-and-description-computation
  */
@@ -1017,9 +1018,7 @@ const ELEMENTS_NAMED_BY_CONTENT: ReadonlySet<string> = new Set([
 	'a',
 	'button',
 	'fieldset',
-	'figure',
 	'optgroup',
-	'option',
 	'summary',
 	'table',
 ]);

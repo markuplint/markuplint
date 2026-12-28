@@ -4167,8 +4167,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	#accessibleNameResult(version: ARIAVersion): AccnameResult {
-		// A role that depends on whether the element has a name (`:aria(has name)` of the spec) is asked by the
-		// computation of the name itself: no name is known then
+		// A role that depends on whether the element has a name (`:aria(has name)` of the spec) may be asked by the
+		// computation of the name itself, when the answer is not the same with and without one (`answerForAnyName`): no
+		// name is known then
 		return this.#answerOfName<AccnameResult>(
 			`name:${version}`,
 			() => getAccnameResult(this, version),
