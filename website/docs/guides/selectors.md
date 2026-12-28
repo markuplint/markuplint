@@ -1,90 +1,116 @@
 # Understanding selectors
 
-When you want to [apply rules to specific elements](applying-rules#applying-rules-to-specific-elements), you use **selectors** in the `nodeRules` or `childNodeRules` properties. Markuplint supports CSS selectors, extended pseudo-classes, and regular expressions.
+When you want to [apply rules to specific elements](applying-rules#applying-rules-to-specific-elements), you use **selectors** in the `nodeRules` or `childNodeRules` properties. Markuplint supports these kinds of selectors:
 
-## CSS Selectors
+- [CSS selectors](#css-selectors), such as `ul > li`
+- [Extended selectors](#extended-selectors), which are pseudo-classes that Markuplint adds, such as `:role(button)`
+- [Regular expression selectors](#regular-expression-selector), which you write in `regexSelector` instead of `selector`
 
-Markuplint supports parts of [**W3C Selectors Level 4**](https://www.w3.org/TR/selectors-4/).
+## CSS selectors
 
-<details>
-<summary>Supported selector syntaxes and operators</summary>
+Markuplint supports a part of [Selectors Level 4](https://www.w3.org/TR/selectors-4/), and `:heading` from [Selectors Level 5](https://drafts.csswg.org/selectors-5/). Both are still drafts. The tables below show which selectors are supported and which specification defines them.
 
-| Selector Type                                    | Code Example                                                                              | Support |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------- | ------- |
-| Universal selector                               | `*`                                                                                       | ✅      |
-| Type selector                                    | `div`                                                                                     | ✅      |
-| ID selector                                      | `#id`                                                                                     | ✅      |
-| Class selector                                   | `.class`                                                                                  | ✅      |
-| Class prefix selector                            | `.class-*`                                                                                | ❌      |
-| Attribute selector                               | `[data-attr]`                                                                             | ✅      |
-| Attribute selector, Exact match                  | `[data-attr=value]`                                                                       | ✅      |
-| Attribute selector, Include whitespace separated | `[data-attr~=value]`                                                                      | ✅      |
-| Attribute selector, Subcode match                | <code>[data-attr\|=value]</code>                                                          | ✅      |
-| Attribute selector, Partial match                | `[data-attr*=value]`                                                                      | ✅      |
-| Attribute selector, Forward match                | `[data-attr^=value]`                                                                      | ✅      |
-| Attribute selector, Backward match               | `[data-attr$=value]`                                                                      | ✅      |
-| Negation pseudo-class                            | `:not(div)`                                                                               | ✅      |
-| Matches-Any pseudo-class                         | `:is(div)`                                                                                | ✅      |
-| Specificity-adjustment pseudo-class              | `:where(div)`                                                                             | ✅      |
-| Relational pseudo-class                          | `:has(div)` `:has(> div)`                                                                 | ✅      |
-| Directionality pseudo-class                      | `:dir(ltr)`                                                                               | ❌      |
-| Language pseudo-class                            | `:lang(en)`                                                                               | ❌      |
-| Hyperlink pseudo-class                           | `:any-link`                                                                               | ❌      |
-| Link History pseudo-class                        | `:link` `:visited`                                                                        | ❌      |
-| Local link pseudo-class                          | `:local-link`                                                                             | ❌      |
-| Target pseudo-class                              | `:target`                                                                                 | ❌      |
-| Target container pseudo-class                    | `:target-within`                                                                          | ❌      |
-| Reference element pseudo-class                   | `:scope`                                                                                  | ✅      |
-| Current-element pseudo-class                     | `:current` `:current(div)`                                                                | ❌      |
-| Past pseudo-class                                | `:past`                                                                                   | ❌      |
-| Future pseudo-class                              | `:future`                                                                                 | ❌      |
-| Interactive pseudo-class                         | `:active` `:hover` `:focus` `:focus-within` `:focus-visible`                              | ❌      |
-| Enable and disable pseudo-class                  | `:enabled` `:disabled`                                                                    | ❌      |
-| Mutability pseudo-class                          | `:read-write` `:read-only`                                                                | ❌      |
-| Placeholder-shown pseudo-class                   | `:placeholder-shown`                                                                      | ❌      |
-| Default-option pseudo-class                      | `:default`                                                                                | ❌      |
-| Selected-option pseudo-class                     | `:checked`                                                                                | ❌      |
-| Indeterminate value pseudo-class                 | `:indeterminate`                                                                          | ❌      |
-| Validity pseudo-class                            | `:valid` `:invalid`                                                                       | ❌      |
-| Range pseudo-class                               | `:in-range` `:out-of-range`                                                               | ❌      |
-| Optionality pseudo-class                         | `:required` `:optional`                                                                   | ❌      |
-| Empty-Value pseudo-class                         | `:blank`                                                                                  | ❌      |
-| User-interaction pseudo-class                    | `:user-invalid`                                                                           | ❌      |
-| Root pseudo-class                                | `:root`                                                                                   | ✅      |
-| Heading pseudo-class                             | `:heading` `:heading(2, 3)`                                                               | ✅      |
-| Empty pseudo-class                               | `:empty`                                                                                  | ❌      |
-| Nth-child pseudo-class                           | `:first-child`                                                                            | ✅      |
-| Nth-child pseudo-class                           | `:nth-child(2)` `:nth-last-child(2)` `:last-child` `:only-child`                          | ❌      |
-| Nth-child pseudo-class (`of El` Syntax)          | `:nth-child(2 of div)` `:nth-last-child(2 of div)`                                        | ❌      |
-| Nth-of-type pseudo-class                         | `:nth-of-type(2)` `:nth-last-of-type(2)` `:first-of-type` `:last-of-type` `:only-of-type` | ❌      |
-| Nth-col pseudo-class                             | `:nth-col(2)` `:nth-last-col(2)`                                                          | ❌      |
-| Pseudo elements                                  | `::before` `::after`                                                                      | ❌      |
-| Descendant combinator                            | `div span`                                                                                | ✅      |
-| Child combinator                                 | `div > span`                                                                              | ✅      |
-| Next-sibling combinator                          | `div + span`                                                                              | ✅      |
-| Subsequent-sibling combinator                    | `div ~ span`                                                                              | ✅      |
-| Column combinator                                | <code>div \|\| span</code>                                                                | ❌      |
-| Nesting selector                                 | `&` `& div`                                                                               | ❌      |
-| Multiple selectors                               | `div, span`                                                                               | ✅      |
+### Supported selectors {#supported-selectors}
 
-</details>
+#### Basic selectors
 
-`:heading()` compares the [HTML computed heading level](https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional): the rank of `h1`–`h6` plus the `headingoffset` of the element and its ancestors (up to a `headingreset`), capped at 9. `aria-level` and `role="heading"` are ignored. A level that no heading can have (`:heading(0)`, `:heading(10)`) matches nothing.
+| Selector    | Matches                                                   | Specification                                          | Support |
+| ----------- | --------------------------------------------------------- | ------------------------------------------------------ | ------- |
+| `div`       | Elements with the tag name                                | Selectors 4                                            | ✅      |
+| `*`         | All elements                                              | Selectors 4                                            | ✅      |
+| `.class`    | Elements with the class                                   | Selectors 4                                            | ✅      |
+| `#id`       | The element with the ID                                   | Selectors 4                                            | ✅      |
+| `svg\|a`    | Elements in the namespace (see [Namespaces](#namespaces)) | Selectors 4                                            | ✅      |
+| `div, span` | Elements that match any selector in the list              | Selectors 4                                            | ✅      |
+| `.prefix-*` | Elements with a class that starts with the prefix         | Selectors 5                                            | ❌      |
+| `&` `& > p` | The elements of the parent rule in nested CSS             | [CSS Nesting](https://drafts.csswg.org/css-nesting-1/) | ❌      |
 
-The heading offset cannot be determined from the source in these cases:
+#### Attribute selectors
 
-- The value of a `headingoffset` or `headingreset` is known only at run time (`headingoffset={n}` in a framework).
-- An ancestor element has a spread attribute (`<section {...props}>`) or is a component without a matching pretender. Either may set one of these attributes.
-- The file is only part of a page (a component, a partial, a JSX file, or an HTML file that does not begin with a doctype or an `html` element), so the ancestors outside the file are unknown.
-- The heading is in the content of a `template` element. The place where the content is used is not in the file.
+| Selector                       | Matches                                                                                                   | Specification | Support |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- | ------------- | ------- |
+| `[title]`                      | Elements with the attribute                                                                               | Selectors 4   | ✅      |
+| `[title="a"]`                  | The value is `a`                                                                                          | Selectors 4   | ✅      |
+| `[rel~="a"]`                   | The value is a space-separated list that contains `a`                                                     | Selectors 4   | ✅      |
+| `[lang\|="a"]`                 | The value is `a`, or starts with `a-`                                                                     | Selectors 4   | ✅      |
+| `[href^="a"]`                  | The value starts with `a`                                                                                 | Selectors 4   | ✅      |
+| `[href$="a"]`                  | The value ends with `a`                                                                                   | Selectors 4   | ✅      |
+| `[href*="a"]`                  | The value contains `a`                                                                                    | Selectors 4   | ✅      |
+| `[title="a" i]` `[type="a" s]` | With any of the operators above, the value is compared case-insensitively (`i`) or case-sensitively (`s`) | Selectors 4   | ✅      |
 
-The heading may then have more than one level, and `:heading()` matches it only when every possible level is listed. `<section headingoffset={n}><h3>` matches `:heading` and `:heading(3, 4, 5, 6, 7, 8, 9)`, but not `:heading(3)`. The `h3` of `const A = () => <h3 />;` does not match `:heading(3)` either. Because the level is unknown, both `:heading(3)` and `:not(:heading(3))` are undetermined for these headings (see [Selectors that cannot be determined statically](#selectors-that-the-markup-does-not-decide)).
+You can omit the quotes only if the value is a CSS identifier: `[lang=ja]` is valid, but `[tabindex=0]` and `[src$=.svg]` are not. Markuplint accepts such a value for now, but the next major version will report it as an error. Write `[tabindex="0"]` and `[src$=".svg"]`.
 
-The following selectors are reported as configuration errors, like a selector that cannot be parsed:
+The same applies to an attribute name that is not a CSS identifier: `[@click]` is accepted for now, but the correct form is `[\@click]`. In a framework template, neither may be what you want (see [Directives and attributes of frameworks](#directives)).
 
-- A selector that uses a syntax marked ❌.
-- A selector that passes a pseudo-class an argument it does not accept, for example `:aria(foo)`, `:model(foo)` or `:heading(a)`. This includes any argument to `:scope`, `:root` or `:first-child`, which take none, and an empty item in the list of `:not()`, `:has()` or `:closest()`.
-- A selector that the specification does not allow, even if its intent is clear. Rewrite it as follows:
+#### Combinators
+
+| Selector            | Matches                                              | Specification | Support |
+| ------------------- | ---------------------------------------------------- | ------------- | ------- |
+| `ul a`              | An `a` inside a `ul`                                 | Selectors 4   | ✅      |
+| `ul > li`           | An `li` that is a child of a `ul`                    | Selectors 4   | ✅      |
+| `dt + dd`           | A `dd` immediately after a `dt`                      | Selectors 4   | ✅      |
+| `h2 ~ p`            | A `p` after an `h2` with the same parent             | Selectors 4   | ✅      |
+| `col \|\| td`       | A `td` in the column of a `col`                      | Selectors 5   | ❌      |
+| `label /for/ input` | An `input` that the attribute of a `label` refers to | Selectors 5   | ❌      |
+
+#### Logical combinations
+
+| Selector                              | Matches                                                                       | Specification | Support |
+| ------------------------------------- | ----------------------------------------------------------------------------- | ------------- | ------- |
+| `:is(h1, h2)`                         | Elements that match any selector in the list                                  | Selectors 4   | ✅      |
+| `:where(h1, h2)`                      | The same as `:is()`, with a [specificity](#specificity) of zero               | Selectors 4   | ✅      |
+| `:not(h1, h2)`                        | Elements that match no selector in the list                                   | Selectors 4   | ✅      |
+| `:has(img)` `:has(> img)` `:has(+ p)` | Elements that have a matching element in or after them (see [`:has()`](#has)) | Selectors 4   | ✅      |
+
+#### Position and structure
+
+| Selector                                                                                  | Matches                                                                    | Specification | Support |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------- | ------- |
+| `:root`                                                                                   | The `html` element                                                         | Selectors 4   | ✅      |
+| `:scope`                                                                                  | The element that the selector is checked against, so every element matches | Selectors 4   | ✅      |
+| `:first-child`                                                                            | An element that is the first child of its parent                           | Selectors 4   | ✅      |
+| `:heading` `:heading(1, 2)`                                                               | Headings, or headings of the levels (see [`:heading`](#heading))           | Selectors 5   | ✅      |
+| `:last-child` `:only-child` `:nth-child(2)` `:nth-last-child(2)` `:nth-child(2 of p)`     | Elements by their position among their siblings                            | Selectors 4   | ❌      |
+| `:first-of-type` `:last-of-type` `:only-of-type` `:nth-of-type(2)` `:nth-last-of-type(2)` | Elements by their position among the siblings with the same tag name       | Selectors 4   | ❌      |
+| `:nth-col(2)` `:nth-last-col(2)`                                                          | Table cells by their column                                                | Selectors 5   | ❌      |
+| `:empty`                                                                                  | Elements without content                                                   | Selectors 4   | ❌      |
+| `:defined`                                                                                | Elements that are built in or registered as custom elements                | Selectors 4   | ❌      |
+
+#### Language, links, and states
+
+Markuplint checks source code, where most of these states don't exist. To select by what the source says, use an attribute selector such as `[disabled]`, `[checked]`, `[open]` or `[lang="ja"]`.
+
+| Selector                                                                                              | Matches                                                   | Specification | Support |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------- | ------- |
+| `:lang(en)` `:dir(ltr)`                                                                               | The language or the text direction                        | Selectors 4   | ❌      |
+| `:any-link` `:link` `:visited` `:target`                                                              | Links, and the element that the URL of the page points to | Selectors 4   | ❌      |
+| `:local-link`                                                                                         | Links to the same page                                    | Selectors 5   | ❌      |
+| `:hover` `:active` `:focus` `:focus-visible` `:focus-within`                                          | What the user points at, activates or focuses             | Selectors 4   | ❌      |
+| `:interest-source` `:interest-target`                                                                 | What the user shows interest in                           | Selectors 5   | ❌      |
+| `:enabled` `:disabled` `:read-only` `:read-write` `:placeholder-shown` `:autofill` `:default`         | The state of a form control                               | Selectors 4   | ❌      |
+| `:checked` `:unchecked` `:indeterminate`                                                              | Whether a control is selected                             | Selectors 4   | ❌      |
+| `:valid` `:invalid` `:in-range` `:out-of-range` `:required` `:optional` `:user-valid` `:user-invalid` | Whether the input is valid or required                    | Selectors 4   | ❌      |
+| `:blank`                                                                                              | Form controls with an empty value                         | Selectors 5   | ❌      |
+| `:open` `:popover-open` `:modal` `:fullscreen` `:picture-in-picture`                                  | How an element is displayed                               | Selectors 4   | ❌      |
+| `:playing` `:paused` `:seeking` `:buffering` `:stalled` `:muted` `:volume-locked`                     | The state of a media element                              | Selectors 4   | ❌      |
+| `:current` `:current(p)` `:past` `:future`                                                            | The position on a timeline, such as subtitles             | Selectors 5   | ❌      |
+| `:state(loading)`                                                                                     | A state that a custom element defines                     | Selectors 5   | ❌      |
+
+#### Shadow trees and pseudo-elements
+
+| Selector                                                       | Matches                                             | Specification                                                 | Support |
+| -------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------- | ------- |
+| `:host` `:host(.a)` `:host-context(.a)` `:has-slotted`         | A shadow host, or a slot with content               | [CSS Shadow](https://drafts.csswg.org/css-shadow-1/)          | ❌      |
+| `::slotted(p)` `::part(label)`                                 | Elements put in a slot, or exposed by a shadow tree | [CSS Shadow](https://drafts.csswg.org/css-shadow-1/)          | ❌      |
+| `::before` `::after` `::first-line` `::placeholder` `::marker` | Pseudo-elements, which no source code contains      | [CSS Pseudo-Elements](https://drafts.csswg.org/css-pseudo-4/) | ❌      |
+
+Apart from the [extended selectors](#extended-selectors), a pseudo-class or pseudo-element that is not in these tables is not supported either.
+
+### Invalid selectors {#invalid-selectors}
+
+Markuplint reports a selector as a configuration error if it is not supported, or if the specification does not allow it, even when its intent is clear. The only exceptions are the two forms of [attribute selectors](#attribute-selectors) that are accepted until the next major version. Every selector in `nodeRules`, `childNodeRules`, `pretenders` and `overrides` is checked, even if the document has no element to match it against. A selector in the value or options of a rule, such as `require-element`, is reported when the rule uses it.
+
+Rewrite an invalid selector as follows:
 
 | Invalid selector                                                            | Rewrite                                       |
 | --------------------------------------------------------------------------- | --------------------------------------------- |
@@ -98,224 +124,71 @@ The following selectors are reported as configuration errors, like a selector th
 | `ul:has(li:has(a))` `h1:has(~ p:has(~ hr))` (nested `:has()`)               | `ul:has(li a)` `h1:has(~ p ~ hr)`             |
 | `foo\|div` `[foo\|id]` `svg\|.a` (an unknown or misplaced namespace prefix) | `div` `[id]` `svg\|*.a`                       |
 
-You can't declare a namespace prefix. `svg` and `mml` are available for elements (`svg|a`), and `xlink` for attributes (`[xlink|href]`). For `xml:lang`, write the whole name: `[xml\:lang]`. A bar with nothing before it means "without a namespace": `|a` does not match an `<a>` of HTML, and `[|href]` does not match `xlink:href`. If you mean any of them, write `a` and `[href]`.
+These are also errors:
 
-`:is()` and `:where()` take a forgiving selector list: an empty item is dropped, and an empty list matches nothing. An item that is not valid is still an error, so misspelled items are reported.
+- An argument that a pseudo-class does not accept: `:aria(foo)`, `:model(foo)`, `:heading(a)`, or any argument to `:scope`, `:root` or `:first-child`.
+- An empty item in the list of `:not()`, `:has()` or `:closest()`.
 
-Every selector in `nodeRules`, `childNodeRules`, `pretenders` and `overrides` is checked, even if the document has no element to match it against. A selector in the value or options of a rule, such as `require-element`, is reported when the rule uses it.
+`:is()` and `:where()` drop an empty item, and an empty list matches nothing, as in CSS. Unlike in CSS, an invalid item in them is an error, so that typos are reported.
 
-:::tip
+### Namespaces {#namespaces}
 
-Markuplint supports the `:has` selector. You can combine it with combinators to select elements by their descendants or siblings.
+You can't declare a namespace prefix. These are available:
 
-```json class=config title=":has selector with Subsequent-sibling combinator"
+| Selector             | Matches                                                                                  |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `svg\|a`             | An `a` element of SVG                                                                    |
+| `mml\|mi`            | An `mi` element of MathML                                                                |
+| `a` `*\|a`           | An `a` element in any namespace                                                          |
+| `\|a`                | An `a` element without a namespace. No element of an HTML document matches, not even `a` |
+| `[xlink\|href]`      | The `xlink:href` attribute                                                               |
+| `[href]` `[*\|href]` | `href` in any namespace, `xlink:href` included                                           |
+| `[\|href]`           | `href` without a namespace, so not `xlink:href`                                          |
+
+For `xml:lang`, write the whole name, `[xml\:lang]`. `[xml|lang]` does not match it.
+
+### `:has()` {#has}
+
+Each selector in the `:has()` list is relative to the element. It starts with the combinator you write, or with the descendant combinator if you omit it: `li:has(a, + li)` matches an `<li>` that contains an `<a>`, or one that is immediately followed by an `<li>`. `li:has(+ li a)` matches an `<li>` when the next `<li>` contains an `<a>`, and `p:has(~ img)` matches a `<p>` that has an `<img>` after it.
+
+```json class=config title="Require alt only for the images of a figure that has a caption"
 {
   "nodeRules": [
     {
-      // Apply to all elements that are <picture>'s child and previous siblings of <img>
-      "selector": "picture > :has(~ img)",
+      "selector": "figure:has(> figcaption) img",
       "rules": {
-        "require-attr": true
+        "require-attr": "alt"
       }
     }
   ]
 }
 ```
-
-:::
-
-### Case of tag names
-
-Type selectors compare the tag names of HTML elements case-insensitively, as CSS does. In languages whose parser distinguishes the case of tag names (JSX, Svelte, Astro, and MDX), names are compared as written: `FooBar` matches `<FooBar>` but not `<foobar>`, and `DIV` does not match `<div>`. This also applies to `nodeName` in a [regular expression selector](#regular-expression-selector). Write the selector in the same case as the tag.
-
-Vue templates follow their own rule, because Vue resolves a tag to a component in any casing ([Component Name Casing](https://vuejs.org/guide/components/registration.html#component-name-casing)). A type selector for a component matches every casing: `FooBar`, `fooBar` and `foo-bar` each match `<FooBar>`, `<fooBar>` and `<foo-bar>`, and none of them matches `<foobar>`. A single-word selector matches the name as written or capitalized, so `Transition` matches `<transition>`.
-
-HTML elements in Vue templates are identified by their lowercase name: `button` matches `<button>` but not `<Button>`, and `Button` matches `<Button>` but not `<button>`. Vue's own list of native tags determines which tags are HTML elements. A tag that is not on the list, such as `<marquee>` or `<search>`, resolves to a component, so `Marquee` matches `<marquee>` too. Regular expression selectors are not normalized and are matched against the name as written.
-
-### Names with a prefix
-
-In HTML, a name with a colon is a single name, so write the whole name in the type selector: `th\:block` matches `<th:block>`, and `block` does not. In JSX and Vue, an SVG or MathML element with a prefix is matched by the name after the prefix, as in the DOM: `rect` matches `<svg:rect>`. `nodeName` in a [regular expression selector](#regular-expression-selector) is matched against the same name.
-
-### Names given by a string
-
-In Vue, Svelte and Pug, an element whose name is given by a string is matched by that name: `p` matches `<component is="p">`, `<svelte:element this="p">` and `#{"p"}`, and `component` does not. If the name is known only at render time (`:is="tag"`), the element is matched by the name of the tag.
-
-### Case of attribute names
-
-Attribute selectors compare names as the browser's DOM does, so the attribute name in the page matters, not its spelling in the source.
-
-- On HTML elements and custom elements, case is ignored: `[role]` matches `<div ROLE>`, and `[DATA-VALUE]` matches `<div data-value>`.
-- On SVG and MathML elements, the name in the DOM must match exactly, as in CSS.
-  - When the HTML parser processes the name (HTML, Pug, Astro, and static attributes in Svelte), the DOM has the spelling defined in the specification: `[viewBox]` matches `<svg VIEWBOX>`, and `[viewbox]` does not.
-  - When code sets the name through the DOM API (JSX, MDX, Vue, and dynamic attributes in Svelte), the name stays as written: `[ROLE]` matches `<svg ROLE>`, and `[role]` does not.
-- Component props are compared as written. In Vue, `[my-label]` and `[myLabel]` are the same prop.
-
-A [regular expression selector](#regular-expression-selector) for an attribute name is matched against the name in the DOM (for a Vue prop, either spelling). It ignores case wherever an attribute selector does.
-
-### Attribute values
-
-Attribute selectors compare the value in the DOM. Character references in the source are decoded as the HTML parser decodes them (JSX and MDX have their own rules), so `[title="a&b"]` matches `<div title="a&amp;b">`. Astro passes the attributes of a component as written.
-
-If the same attribute is written twice, the element has only one of them, and only that one is matched. In HTML it is the first, because the HTML parser drops the second. In JSX and MDX, and on Astro components and custom elements, it is the last, because a later key replaces an earlier one in a props object. An attribute that the framework merges with another of the same name (`:class` in Vue, `class:list` in Astro) is matched as well.
-
-Values are case-sensitive, as in CSS, with one exception defined by HTML: on HTML elements and custom elements, the values of [the attributes that HTML lists](https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors) (`type`, `rel`, `lang`, `method` and others) are compared case-insensitively, so `[type=text]` matches `<input type="TEXT">`. Component props and the attributes of SVG and MathML elements are compared as written. `[type=text s]` is case-sensitive on every element, and `[title=a i]` is case-insensitive.
-
-### `:has()`
-
-Each selector in the `:has()` list is relative to the element. It starts with the combinator you write, or with the descendant combinator if you omit it: `li:has(a, + li)` matches an `<li>` that contains an `<a>`, or one that is immediately followed by an `<li>`. `li:has(+ li a)` matches an `<li>` when the next `<li>` contains an `<a>`.
 
 Intermediate elements must be inside the element too: `div:has(section p)` does not match a `<div>` just because the `<div>` is in a `<section>`. To refer to an element outside, use `:is()`: `div:has(:is(section p))`.
 
-`:has()` searches every branch of a framework's conditional block, such as `{#if}` in Svelte.
+### `:heading` and `:heading()` {#heading}
 
-### Components
+`:heading` matches `h1`–`h6`, and `:heading(1, 2)` matches the headings of the levels in the list. `aria-level` and `role="heading"` are ignored. A level that no heading can have, such as `:heading(0)` or `:heading(10)`, is not an error but matches nothing.
 
-A component with a matching [pretender](./beyond-html#pretenders) can be selected both by its own name and as the element in the pretender: with `{ "selector": "MyButton", "as": "button" }`, `MyButton` and `button` both match `<MyButton>`. `:heading`, `:heading()`, `:aria()`, `:role()`, `:model()` and `:display-size()` depend on what the element is in the page, so they always check the element that the component stands for: `MyButton:role(button)` matches it too.
-
-Both names also work for a component that is an ancestor or a sibling: if the pretender of `MyCard` is a `section`, `MyCard > p` and `section > p` both match the `<p>` in `<MyCard><p>`.
-
-A component without a matching pretender may render its children inside another element that cannot be determined from the source. The parent of such a child is [undetermined](#selectors-that-the-markup-does-not-decide): neither `div > p` nor `:not(div > p)` matches the `<p>` in `<div><Unknown><p>`. A selector that names the component matches (`Unknown > p`), and so do `* > p` and `div p`.
-
-### Selectors that cannot be determined statically {#selectors-that-the-markup-does-not-decide}
-
-A selector has three possible results: it matches, it does not match, or it is undetermined because the source does not contain enough information. The following are undetermined:
-
-- A condition on the value of an attribute when the value is known only at render time (`type={t}` in a framework: the code is not the value).
-- A condition on an attribute that is not written on the element but may be set by a spread attribute (`{...props}`).
-- Which element is the parent of a child passed to a component without a matching pretender (see [Components](#components)).
-- Whether two elements that each have a condition are siblings (see [What a template renders](#what-a-template-renders)).
-
-For example, `[type="module"]` is undetermined for `<script type={t}>`, and so is `:not([type="module"])`. A condition on whether an attribute is present only needs the attribute to be written: `[type]` matches `<script type={t}>`.
-
-When part of a selector is undetermined, the result is decided as follows:
-
-- A compound selector does not match if any part does not match, whatever the other parts are.
-- `:not()` is undetermined if the selector in it is undetermined.
-- A selector list, `:is()`, `:where()`, `:has()` and `:closest()` match if any item matches.
-
-How Markuplint handles an undetermined selector depends on where the selector is used:
-
-- In a rule, nothing is reported, whether the rule reports elements that match the selector or elements that do not.
-- In `nodeRules` and `childNodeRules`, Markuplint runs the rules both as if the selector matched and as if it did not, and keeps only the violations that are identical in both results (the same position, message and severity). A document with such a selector is therefore verified twice.
-- In `pretenders`, the element is treated as a component without a matching pretender.
-
-### Trees
-
-The content of a `<template>` element and a declarative shadow root (a `<template shadowrootmode>` that is attached to its parent element) are separate trees, as in the DOM. A selector is matched within the tree of the element: `section p` does not match a `<p>` in the content of a `<template>` that is in a `<section>`, and `:has()` and `:closest()` do not cross the boundary either.
-
-In React and Vue, the children of a `<template>` without a directive are in the document tree, so they are matched like any other children. In a code file (JSX, a template literal), each piece of markup is a separate tree: the elements of two components in one file are not siblings.
-
-### What a template renders
-
-Combinators, `:has()`, `:closest()` and `:first-child` are evaluated on the elements that a framework template renders, which may differ from the elements written in it.
-
-- Elements that the framework does not output are skipped: a fragment (`<>`, `<Fragment>`), Vue's `<template v-if>`, and a component whose pretender maps it to a fragment. `ul > li` matches the `<li>` in `<ul><template v-if="a"><li>`. A selector that names such an element matches it where it is written, so `template > li` matches that `<li>` too.
-- A child passed to a component is inside the element that the component renders it in, if the pretender specifies that element ([`slots`](../configuration/properties#pretenders/as-slots) or [`contents`](../configuration/properties#pretenders/as-contents)). When `MyNav` renders `<nav><ul>{children}</ul></nav>`, `ul > li` matches the `<li>` in `<MyNav><li>`, and `nav > li` does not. Elements that the component itself renders are matched as well: `nav:has(ul)` matches `<MyNav>`.
-- Elements in different branches of a condition (`{#if}` and `{:else}` in Svelte, `v-if` and `v-else` in Vue, `<% if %>` and `<% else %>` in a [template language](/docs/guides/beyond-html#branches)) are never rendered together, so they are not siblings: `li + li` does not match the second `<li>` of `{a ? <li /> : <li />}`. `a + b` and `a ~ b` skip the elements that are never rendered with `b`, and `:first-child` skips such elements before the element.
-- It is [undetermined](#selectors-that-the-markup-does-not-decide) whether two elements that each have a condition (`{a && <li />}{b && <li />}`) are siblings, though [a rule may count both](/docs/guides/beyond-html#what-the-rules-read).
-- Otherwise, an element in a condition is assumed to be rendered: `li + li` matches the last `<li>` of `{a && <li />}<li />`.
-- A selector that names a directive refers to the source, so `[v-if] + [v-else]` matches the second `<li>` of `<li v-if="a"></li><li v-else></li>`.
-
-## Specificity
-
-Markuplint applies **specificity** the same way as CSS, so you can control which rules take priority. Specificity is calculated from the selector as written, regardless of the element. `:is()`, `:not()`, `:has()` and `:closest()` have the specificity of the most specific selector in their list, `:where()` has none, and each other [extended selector](#extended-selectors) counts as a pseudo-class. For a selector list (`h1, #id`), the most specific selector that matches the element is used.
-
-```json class=config title="Control priority"
-{
-  "nodeRules": [
-    {
-      // Apply
-      "selector": "#id.class-name", // Specificity: 1-1-0
-      "rules": {
-        "require-attr": true
-      }
-    },
-    {
-      // Don't apply (Ignore)
-      "selector": ".class-name", // Specificity: 0-1-0
-      "rules": {
-        "require-attr": false
-      }
-    }
-  ]
-}
-```
-
-:::info
-When selectors have the same specificity, rules are applied **in order** of their settings.
-:::
-
-:::tip
-Markuplint supports the `:where` selector, which always has zero specificity.
-
-```json class=config title="Control priority"
-{
-  "nodeRules": [
-    {
-      // Don't apply
-      "selector": ":where(#id.class-name)", // Specificity: 0-0-0
-      "rules": {
-        "require-attr": true
-      }
-    },
-    {
-      // Apply (Overwrite)
-      "selector": ".class-name", // Specificity: 0-1-0
-      "rules": {
-        "require-attr": false
-      }
-    }
-  ]
-}
-```
-
-:::
+The level is the [computed heading level](https://html.spec.whatwg.org/multipage/semantics-other.html#selector-heading-functional) of HTML: the number of the tag name plus the `headingoffset` of the element and its ancestors (up to a `headingreset`), capped at 9. In a component or a partial, the ancestors outside the file are unknown, so use `h2` or `:heading` there instead of `:heading(2)` (see [Selectors that cannot be determined statically](#selectors-that-the-markup-does-not-decide)).
 
 ## Extended selectors
 
-Markuplint provides extended pseudo-class-like selectors for HTML-specific matching.
+Markuplint adds these pseudo-classes for matching by the meaning of an element in HTML and ARIA. You can combine them with CSS selectors.
 
-- [~~`:closest`~~](./selectors#ex-selector-closest) (deprecated, use `:is()` instead)
-- [`:aria`](./selectors#ex-selector-aria)
-- [`:role`](./selectors#ex-selector-role)
-- [`:model`](./selectors#ex-selector-model)
-- [`:display-size`](./selectors#ex-selector-display-size)
-
-| Syntax                | Description                                                                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `:closest(selectors)` | **Deprecated.** Use `:is(selectors *)` instead. See [migration guide](#ex-selector-closest).                                                |
-| `:aria(has name)`     | [ARIA pseudo-class](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/selector#aria-pseudo-class)                   |
-| `:role(heading)`      | [ARIA Role pseudo-class](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/selector#aria-role-pseudo-class)         |
-| `:model(interactive)` | [Content Model pseudo-class](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/selector#content-model-pseudo-class) |
-| `:display-size(> 1)`  | [Display Size pseudo-class](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/selector#display-size-pseudo-class)   |
+| Selector                                          | Matches                                                |
+| ------------------------------------------------- | ------------------------------------------------------ |
+| [`:aria(has name)`](#ex-selector-aria)            | Elements that have an accessible name                  |
+| [`:role(button)`](#ex-selector-role)              | Elements that have the ARIA role                       |
+| [`:model(interactive)`](#ex-selector-model)       | Elements that belong to the content category           |
+| [`:display-size(> 1)`](#ex-selector-display-size) | `<select>` elements by their display size              |
+| [`:closest(nav)`](#ex-selector-closest)           | **Deprecated.** Elements that have a matching ancestor |
 
 :::info
 
 These selectors are **experimental features** and do not guarantee compatibility. They may be removed in the next major version if they conflict with CSS Selectors.
 
 :::
-
-### `:closest` {#ex-selector-closest}
-
-:::caution[Deprecated]
-`:closest()` is deprecated and will be removed in the next major version. Use the standard `:is()` pseudo-class with the descendant combinator instead.
-:::
-
-Based on the [`Element.closest`](https://dom.spec.whatwg.org/#ref-for-dom-element-closest%E2%91%A0) method.
-
-```
-:closest(selectors)
-```
-
-Matches elements that have an ancestor matching the given selectors.
-
-To migrate, replace `:closest(X)` with `:is(X *)`:
-
-| Before                              | After                         |
-| ----------------------------------- | ----------------------------- |
-| `:closest(nav)`                     | `:is(nav *)`                  |
-| `:closest(.wrapper)`                | `:is(.wrapper *)`             |
-| `div:closest(nav):closest(section)` | `div:is(nav *):is(section *)` |
 
 ### `:aria` {#ex-selector-aria}
 
@@ -380,32 +253,251 @@ It matches only `<select>` elements in the HTML namespace, and compares their [d
 
 `size` is parsed from the text as written in the source. `:display-size()` is undetermined when the value of `size` is known only at render time (`size={n}`, `:size="n"`), or when a spread attribute may set `size` or `multiple` (see [Selectors that cannot be determined statically](#selectors-that-the-markup-does-not-decide)).
 
+### `:closest` {#ex-selector-closest}
+
+:::caution[Deprecated]
+`:closest()` is deprecated and will be removed in the next major version. Use the standard `:is()` pseudo-class with the descendant combinator instead.
+:::
+
+Based on the [`Element.closest`](https://dom.spec.whatwg.org/#ref-for-dom-element-closest%E2%91%A0) method.
+
+```
+:closest(selectors)
+```
+
+Matches elements that have an ancestor matching the given selectors.
+
+To migrate, replace `:closest(X)` with `:is(X *)`:
+
+| Before                              | After                         |
+| ----------------------------------- | ----------------------------- |
+| `:closest(nav)`                     | `:is(nav *)`                  |
+| `:closest(.wrapper)`                | `:is(.wrapper *)`             |
+| `div:closest(nav):closest(section)` | `div:is(nav *):is(section *)` |
+
 ## Regular expression selector
 
-Use **regular expressions** to select elements by matching the **node name**, **attribute name**, **attribute value**, or a combination of these.
+Use `regexSelector` to select elements by matching the **node name**, the **attribute name** and the **attribute value** against regular expressions. An element must match all the fields that you specify.
 
-```json class=config
+```json class=config title="Require aria-controls on a button whose data-open or data-close is a fragment"
 {
-  "childNodeRules": [
+  "nodeRules": [
     {
       "regexSelector": {
-        "nodeName": "/^[a-z]+$/",
-        "attrName": "/^[a-z]+$/",
-        "attrValue": "/^[a-z]+$/"
+        "nodeName": "button",
+        "attrName": "/^data-(?:open|close)$/",
+        "attrValue": "/^#/"
       },
       "rules": {
-        "require-attr": "true"
+        "require-attr": "aria-controls"
       }
     }
   ]
 }
 ```
 
-For more complex matching patterns, see the [`regexSelector` property reference](/docs/configuration/properties#regexselector).
+To use the captured strings in the settings of a rule, or to combine conditions on parents and siblings, see the [`regexSelector` property reference](/docs/configuration/properties#regexselector).
 
 :::caution
 `regexSelector` and `selector` cannot be used together. If both are specified, `selector` takes priority.
 :::
+
+## Specificity
+
+Markuplint applies **specificity** the same way as CSS, so you can control which rules take priority. Specificity is calculated from the selector as written, regardless of the element. `:is()`, `:not()`, `:has()` and `:closest()` have the specificity of the most specific selector in their list, `:where()` has none, and each other [extended selector](#extended-selectors) counts as a pseudo-class. For a selector list (`h1, #id`), the most specific selector that matches the element is used.
+
+```json class=config title="Control priority"
+{
+  "nodeRules": [
+    {
+      // Apply
+      "selector": "#id.class-name", // Specificity: 1-1-0
+      "rules": {
+        "require-attr": true
+      }
+    },
+    {
+      // Don't apply (Ignore)
+      "selector": ".class-name", // Specificity: 0-1-0
+      "rules": {
+        "require-attr": false
+      }
+    }
+  ]
+}
+```
+
+:::info
+When selectors have the same specificity, rules are applied **in order** of their settings.
+:::
+
+:::tip
+Markuplint supports the `:where` selector, which always has zero specificity.
+
+```json class=config title="Control priority"
+{
+  "nodeRules": [
+    {
+      // Don't apply
+      "selector": ":where(#id.class-name)", // Specificity: 0-0-0
+      "rules": {
+        "require-attr": true
+      }
+    },
+    {
+      // Apply (Overwrite)
+      "selector": ".class-name", // Specificity: 0-1-0
+      "rules": {
+        "require-attr": false
+      }
+    }
+  ]
+}
+```
+
+:::
+
+## How elements are matched {#how-elements-are-matched}
+
+A selector is matched against the elements and attributes of the DOM, not against the text of the source. For example, `tbody > tr` matches the `<tr>` of `<table><tr>`, where the `<tbody>` is omitted. The sections below also describe the cases where a name or a value is compared as written.
+
+### Tag names {#case-of-tag-names}
+
+Type selectors compare the tag names of HTML elements case-insensitively, as in CSS.
+
+In languages whose parser distinguishes the case (JSX, Svelte, Astro, and MDX), names are compared as written: `FooBar` matches `<FooBar>` but not `<foobar>`, and `DIV` does not match `<div>`. Write the selector in the same case as the tag. Vue has [its own rule](#case-of-tag-names-in-vue).
+
+#### Names with a prefix {#names-with-a-prefix}
+
+A name with a colon is a single name in HTML, so write the whole name: `th\:block` matches `<th:block>`, and `block` does not. In JSX and Vue, an SVG or MathML element with a prefix is matched by the name after the prefix, as in the DOM: `rect` matches `<svg:rect>`.
+
+#### In a regular expression selector {#case-of-node-name}
+
+`nodeName` in a [regular expression selector](#regular-expression-selector) is matched against the same name.
+
+### Attribute names {#case-of-attribute-names}
+
+Write the name that the attribute has in the DOM.
+
+- On HTML elements and custom elements, case is ignored: `[role]` matches `<div ROLE>`, and `[DATA-VALUE]` matches `<div data-value>`.
+- On SVG and MathML elements, the name in the DOM must match exactly, as in CSS.
+  - When the HTML parser processes the name (HTML, Pug, Astro, and static attributes in Svelte), the DOM has the spelling defined in the specification: `[viewBox]` matches `<svg VIEWBOX>`, and `[viewbox]` does not.
+  - When code sets the name through the DOM API (JSX, MDX, Vue, and dynamic attributes in Svelte), the name stays as written: `[ROLE]` matches `<svg ROLE>`, and `[role]` does not.
+- For attributes that a framework writes in its own syntax, such as `@click` in Vue, see [Directives and attributes of frameworks](#directives).
+
+`attrName` in a [regular expression selector](#regular-expression-selector) is matched against the name in the DOM too. It ignores case wherever an attribute selector does. For a component prop in Vue, it is matched against both the name as written and the name in camelCase: `myLabel` matches `<MyCard my-label>` too.
+
+### Attribute values
+
+Attribute selectors compare the value in the DOM. Character references in the source are decoded as the HTML parser decodes them (JSX and MDX have their own rules), so `[title="a&b"]` matches `<div title="a&amp;b">`. Astro passes the attributes of a component as written.
+
+If the same attribute is written twice, the element has only one of them, and only that one is matched. In HTML it is the first, because the HTML parser drops the second. In JSX and MDX, and on Astro components and custom elements, it is the last, because a later key replaces an earlier one in a props object. An attribute that the framework merges with another of the same name (`:class` in Vue, `class:list` in Astro) is matched as well.
+
+Values are case-sensitive, as in CSS, with one exception defined by HTML: on HTML elements and custom elements, the values of [the attributes that HTML lists](https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors) (`type`, `rel`, `lang`, `method` and others) are compared case-insensitively, so `[type=text]` matches `<input type="TEXT">`. Component props and the attributes of SVG and MathML elements are compared as written. `[type=text s]` is case-sensitive on every element, and `[title=a i]` is case-insensitive.
+
+### Trees {#trees}
+
+The content of a `<template>` element and a declarative shadow root (a `<template shadowrootmode>` that is attached to its parent element) are separate trees, as in the DOM. A selector is matched within the tree of the element: `section p` does not match a `<p>` in the content of a `<template>` that is in a `<section>`, and `:has()` and `:closest()` do not cross the boundary either.
+
+In React and Vue, the children of a `<template>` without a directive are in the document tree, so they are matched like any other children. In a code file (JSX, a template literal), each piece of markup is a separate tree: the elements of two components in one file are not siblings.
+
+## Selectors in framework templates {#frameworks}
+
+In a template of a framework, elements and attributes are often written differently from what is rendered. A selector is matched against what is rendered, as far as the source tells.
+
+### Directives and attributes of frameworks {#directives}
+
+**Select an attribute by the name that it has in the DOM**, not by the name of the directive. `[onclick]` matches `<button @click="f">` in Vue; `[\@click]` does not.
+
+| Source                                                               | Selector                       |
+| -------------------------------------------------------------------- | ------------------------------ |
+| `@click` `v-on:click` in Vue, `@click` `x-on:click` in Alpine.js     | `[onclick]`                    |
+| `:title` `v-bind:title` in Vue, `:title` `x-bind:title` in Alpine.js | `[title]`                      |
+| `hx-on:click` in htmx                                                | `[onclick]`                    |
+| `className` `htmlFor` in React                                       | `[class]` (or `.name`) `[for]` |
+| `class:name` `bind:value` in Svelte                                  | `[class]` `[value]`            |
+| `class:list` in Astro                                                | `[class]`                      |
+
+A directive that is not an attribute in the DOM is selected by the name as written: `[v-if]`, `[v-model]`, `[x-show]`, `[hx-get]`, and `[on\:click]` for `on:click` in Svelte.
+
+- Escape `:`, `.`, `@` and `|` with a backslash (`\\` in JSON).
+- The argument and the modifiers are part of this name: write `[v-model\.trim]` for `v-model.trim`, and `[on\:click\|once]` for `on:click|once`. A name in the DOM has no modifiers, so `[onclick]` matches `@click.prevent` too.
+- The shorthand for an event of htmx is selected by the full name: `[hx-on\:htmx\:before-request]` for `hx-on::before-request`.
+- `v-bind="obj"` and `x-bind="obj"` have no name to select. They are [spread attributes](#selectors-that-the-markup-does-not-decide).
+
+:::caution
+Markuplint knows these names from the spec plugin of the framework, such as `@markuplint/vue-spec`. Add it to the [`specs`](/docs/configuration/properties#specs) property. Without it, the names are matched as written. The names in Astro need no spec plugin.
+:::
+
+A condition on the value depends on what the value is:
+
+- Code [cannot be determined](#selectors-that-the-markup-does-not-decide): neither `[title="a"]` nor `:not([title="a"])` matches `<p :title="t">`. A string literal is compared as its value, so `[title="a"]` matches `<p :title="'a'">`.
+- Classes in `class:list` of Astro or `class:name` of Svelte cannot be determined even if they are literals: `[class]` matches, but neither `.a` nor `:not(.a)` does.
+- The values of some directives, such as `hx-get` and `x-show`, are compared as written: `[hx-get="/a"]` matches `<p hx-get="/a">`.
+
+On a component, a prop that React names differently from HTML is also selected by the name in HTML: `[class]` matches `<Foo className="a">`, and `[tabindex]` matches `<Foo tabIndex="1">`. Other props are compared as written: `[onClick]` matches `<Foo onClick={f}>`, and `[onclick]` does not. In Vue, `[my-label]` and `[myLabel]` are the same prop.
+
+### Tag names in Vue {#case-of-tag-names-in-vue}
+
+Vue resolves a tag to a component in any casing ([Component Name Casing](https://vuejs.org/guide/components/registration.html#component-name-casing)), so a type selector for a component matches every casing: `FooBar`, `fooBar` and `foo-bar` each match `<FooBar>`, `<fooBar>` and `<foo-bar>`, and none of them matches `<foobar>`. A single-word selector matches the name as written or capitalized, so `Transition` matches `<transition>`.
+
+HTML elements are identified by their lowercase name: `button` matches `<button>` but not `<Button>`, and `Button` matches `<Button>` but not `<button>`. Vue's own list of native tags determines which tags are HTML elements. A tag that is not on the list, such as `<marquee>` or `<search>`, resolves to a component, so `Marquee` matches `<marquee>` too.
+
+`nodeName` in a [regular expression selector](#regular-expression-selector) is compared with the tag in the casing that it is written in: `FooBar` matches `<FooBar>`, but not `<foo-bar>`.
+
+### Names given by a string {#names-given-by-a-string}
+
+In Vue, Svelte and Pug, an element whose name is given by a string is matched by that name: `p` matches `<component is="p">`, `<svelte:element this="p">` and `#{"p"}`, and `component` does not. If the name is known only at render time (`:is="tag"`), the element is matched by the name of the tag.
+
+### Components {#components}
+
+A component with a matching [pretender](./beyond-html#pretenders) can be selected both by its own name and as the element in the pretender: with `{ "selector": "MyButton", "as": "button" }`, `MyButton` and `button` both match `<MyButton>`. `:heading`, `:heading()`, `:aria()`, `:role()`, `:model()` and `:display-size()` depend on what the element is in the page, so they always check the element that the component stands for: `MyButton:role(button)` matches it too.
+
+Both names also work for a component that is an ancestor or a sibling: if the pretender of `MyCard` is a `section`, `MyCard > p` and `section > p` both match the `<p>` in `<MyCard><p>`.
+
+A component without a matching pretender may render its children inside another element that cannot be determined from the source. The parent of such a child is [undetermined](#selectors-that-the-markup-does-not-decide): neither `div > p` nor `:not(div > p)` matches the `<p>` in `<div><Unknown><p>`. A selector that names the component matches (`Unknown > p`), and so do `* > p` and `div p`.
+
+### What a template renders {#what-a-template-renders}
+
+Combinators, `:has()`, `:closest()` and `:first-child` are evaluated on the elements that a framework template renders, which may differ from the elements written in it.
+
+- Elements that the framework does not output are skipped: a fragment (`<>`, `<Fragment>`), Vue's `<template v-if>`, and a component whose pretender maps it to a fragment. `ul > li` matches the `<li>` in `<ul><template v-if="a"><li>`. A selector that names such an element matches it where it is written, so `template > li` matches that `<li>` too.
+- A child passed to a component is inside the element that the component renders it in, if the pretender specifies that element ([`slots`](../configuration/properties#pretenders/as-slots) or [`contents`](../configuration/properties#pretenders/as-contents)). When `MyNav` renders `<nav><ul>{children}</ul></nav>`, `ul > li` matches the `<li>` in `<MyNav><li>`, and `nav > li` does not. Elements that the component itself renders are matched as well: `nav:has(ul)` matches `<MyNav>`.
+- Elements in different branches of a condition (`{#if}` and `{:else}` in Svelte, `v-if` and `v-else` in Vue, `<% if %>` and `<% else %>` in a [template language](/docs/guides/beyond-html#branches)) are never rendered together, so they are not siblings: `li + li` does not match the second `<li>` of `{a ? <li /> : <li />}`. `a + b` and `a ~ b` skip the elements that are never rendered with `b`, and `:first-child` skips such elements before the element.
+- It is [undetermined](#selectors-that-the-markup-does-not-decide) whether two elements that each have a condition (`{a && <li />}{b && <li />}`) are siblings, though [a rule may count both](/docs/guides/beyond-html#what-the-rules-read).
+- Otherwise, an element in a condition is assumed to be rendered: `li + li` matches the last `<li>` of `{a && <li />}<li />`.
+- `:has()` searches every branch of a framework's conditional block, such as `{#if}` in Svelte.
+- A selector that names a directive refers to the source, so `[v-if] + [v-else]` matches the second `<li>` of `<li v-if="a"></li><li v-else></li>`.
+
+### Selectors that cannot be determined statically {#selectors-that-the-markup-does-not-decide}
+
+A selector has three possible results: it matches, it does not match, or it is undetermined because the source does not contain enough information. The following are undetermined:
+
+- A condition on the value of an attribute when the value is known only at render time (`type={t}` in a framework: the code is not the value).
+- A condition on an attribute that is not written on the element but may be set by a spread attribute (`{...props}`).
+- Which element is the parent of a child passed to a component without a matching pretender (see [Components](#components)).
+- Whether two elements that each have a condition are siblings (see [What a template renders](#what-a-template-renders)).
+- The level of a heading for [`:heading()`](#heading), when the source does not tell the heading offset:
+  - The value of a `headingoffset` or `headingreset` is known only at render time (`headingoffset={n}`).
+  - An ancestor has a spread attribute or is a component without a matching pretender, so it may set one of them.
+  - The file is only part of a page: a component, a partial, a JSX file (`const A = () => <h3 />;`), or an HTML file that does not begin with a doctype or an `html` element.
+  - The heading is in the content of a `template` element, because the place where the content is used is unknown.
+
+For example, `[type="module"]` is undetermined for `<script type={t}>`, and so is `:not([type="module"])`. A condition on whether an attribute is present only needs the attribute to be written: `[type]` matches `<script type={t}>`.
+
+`:heading()` matches such a heading only if every level that it may have is listed: `<section headingoffset={n}><h3>` matches `:heading` and `:heading(3, 4, 5, 6, 7, 8, 9)`, but neither `:heading(3)` nor `:not(:heading(3))`.
+
+When part of a selector is undetermined, the result is decided as follows:
+
+- A compound selector does not match if any part does not match, whatever the other parts are.
+- `:not()` is undetermined if the selector in it is undetermined.
+- A selector list, `:is()`, `:where()`, `:has()` and `:closest()` match if any item matches.
+
+How Markuplint handles an undetermined selector depends on where the selector is used:
+
+- In a rule, nothing is reported, whether the rule reports elements that match the selector or elements that do not.
+- In `nodeRules` and `childNodeRules`, Markuplint runs the rules both as if the selector matched and as if it did not, and keeps only the violations that are identical in both results (the same position, message and severity). A document with such a selector is therefore verified twice.
+- In `pretenders`, the element is treated as a component without a matching pretender.
 
 ## Next steps
 
