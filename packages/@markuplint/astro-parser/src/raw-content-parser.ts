@@ -103,14 +103,18 @@ export class RawContentParser extends HtmlParser {
 		});
 		const nodes = document.nodeList.filter(node => node.offset >= position.offset);
 
-		const depths = new Map([[element.uuid, element.depth]]);
-		for (const node of nodes) {
+		const uuids = new Set(nodes.map(node => node.uuid));
+		// The depths in the order of the tree: an element that the parser makes again can be after its content in the source
+		const contentOf = Map.groupBy(nodes, ({ parentNodeUuid }) =>
 			// A node whose parent is of the context, or that has none, is a child of the element
-			const parentNodeUuid =
-				node.parentNodeUuid && depths.has(node.parentNodeUuid) ? node.parentNodeUuid : element.uuid;
-			const depth = (depths.get(parentNodeUuid) ?? element.depth) + 1;
-			depths.set(node.uuid, depth);
-			Object.assign(node, { parentNodeUuid, depth });
+			parentNodeUuid && uuids.has(parentNodeUuid) ? parentNodeUuid : element.uuid,
+		);
+		const parents: { readonly uuid: string; readonly depth: number }[] = [element];
+		for (let parent = parents.pop(); parent; parent = parents.pop()) {
+			for (const node of contentOf.get(parent.uuid) ?? []) {
+				Object.assign(node, { parentNodeUuid: parent.uuid, depth: parent.depth + 1 });
+				parents.push(node);
+			}
 		}
 
 		return { nodes, parseErrors: errors.filter(error => error.startOffset >= position.offset) };
@@ -120,7 +124,7 @@ export class RawContentParser extends HtmlParser {
 		const [token] = args;
 		const nodes = super.visitElement(...args);
 		const element = nodes[0];
-		// What differs in more than case is another element to the HTML parser (`<image>`), which is left as written
+		// Only the name of `<image>` differs in more than case: `HtmlParser` gives it after this method returns
 		if (element?.type === 'starttag' && asciiLowerCase(element.nodeName) === asciiLowerCase(token.nodeName)) {
 			Object.assign(element, { nodeName: token.nodeName });
 			if (element.pairNode) {

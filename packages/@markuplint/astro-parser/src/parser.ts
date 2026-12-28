@@ -18,6 +18,7 @@ import {
 	getNamespace,
 	inferFragmentNamespace,
 	readRenderedText,
+	renameAsHTMLParser,
 } from '@markuplint/parser-utils';
 
 import { astroParse } from './astro-parser.js';
@@ -374,7 +375,7 @@ class AstroParser extends Parser<Node> {
 			if (node.name === undefined || node.name === 'a' || isFragmentName(node.name)) {
 				yield* this.#getElementNames(node.children);
 			} else if (this.detectElementType(node.name) !== 'authored') {
-				yield node.name;
+				yield node.isImageOfHTML ? 'img' : node.name;
 			}
 		}
 	}
@@ -477,6 +478,9 @@ class AstroParser extends Parser<Node> {
 		const endTag = parsedNodes.at(-1);
 		if (element?.type === 'starttag' && endTag?.type === 'endtag') {
 			this.#readRawContent(element, endTag.offset);
+		}
+		if (element?.type === 'starttag') {
+			renameAsHTMLParser(element);
 		}
 
 		return nodes;
