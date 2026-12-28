@@ -24,7 +24,7 @@ export function standardReporter(results: MLResultInfo, options: CLIOptions) {
 
 	if (results.violations.length > 0) {
 		const lines = showControlCharacters(results.sourceCode).split(/\r?\n/);
-		// Neither the option nor the terminal alone tells it: no color is written to a pipe either
+		// The option alone does not tell it: no color is written to a pipe either, except in CI and on Windows
 		const hasColor = options.color && font.isColorSupported;
 		for (const violation of results.violations) {
 			const { color: logger } = styleOfSeverity(violation.severity);
