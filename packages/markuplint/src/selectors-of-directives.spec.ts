@@ -18,13 +18,14 @@ interface Framework {
 	readonly spec: string | undefined;
 }
 
+/** The probe is not `require-attr`, which reports nothing on an element with a spread attribute, matched or not. */
 async function matches({ parser, spec }: Framework, source: string, selector: string) {
 	const { violations } = await mlTest(source, {
 		parser: { '.*': parser },
 		...(spec && { specs: { '.*': spec } }),
-		nodeRules: [{ selector, rules: { 'require-attr': 'data-probe' } }],
+		nodeRules: [{ selector, rules: { 'require-element': ['x-probe'] } }],
 	});
-	expect(violations.filter(({ ruleId }) => ruleId !== 'require-attr')).toStrictEqual([]);
+	expect(violations.filter(({ ruleId }) => ruleId !== 'require-element')).toStrictEqual([]);
 	return violations.length > 0;
 }
 
@@ -72,7 +73,9 @@ describe('a directive that is not an attribute in the DOM is selected by the nam
 		['Vue', '<template><p v-if="a">a</p></template>', '[v-if]', VUE],
 		['Vue', '<template><input v-model="a"></template>', '[v-model]', VUE],
 		['Vue', '<template><input v-model.trim="a"></template>', String.raw`[v-model\.trim]`, VUE],
+		['Vue', '<template><p v-bind="a">a</p></template>', '[v-bind]', VUE],
 		['Alpine.js', '<p x-show="a">a</p>', '[x-show]', ALPINE],
+		['Alpine.js', '<p x-bind="a">a</p>', '[x-bind]', ALPINE],
 		['Alpine.js', '<p x-show.important="a">a</p>', String.raw`[x-show\.important]`, ALPINE],
 		['htmx', '<p hx-get="/a">a</p>', '[hx-get]', HTMX],
 		['htmx', '<p hx-on::before-request="f">a</p>', String.raw`[hx-on\:htmx\:before-request]`, HTMX],
@@ -86,9 +89,7 @@ describe('a directive that is not an attribute in the DOM is selected by the nam
 describe('a selector that does not match a directive with another written name', () => {
 	test.each([
 		['Vue', '<template><input v-model.trim="a"></template>', '[v-model]', VUE],
-		['Vue', '<template><p v-bind="a">a</p></template>', '[v-bind]', VUE],
 		['Alpine.js', '<p x-show.important="a">a</p>', '[x-show]', ALPINE],
-		['Alpine.js', '<p x-bind="a">a</p>', '[x-bind]', ALPINE],
 		['htmx', '<p hx-on::before-request="f">a</p>', String.raw`[hx-on\:\:before-request]`, HTMX],
 	])('%s: %s does not match %s', async (_, source, selector, framework) => {
 		expect(await matches(framework, source, selector)).toBe(false);
@@ -112,6 +113,8 @@ describe('the value of a directive', () => {
 		[`<template><p :title="'a'">a</p></template>`, 'p:not([title="a"])', false, VUE],
 		['<template><p :title="t">a</p></template>', '[title="a"]', false, VUE],
 		['<template><p :title="t">a</p></template>', 'p:not([title="a"])', false, VUE],
+		['<template><p v-bind="a">a</p></template>', '[title]', false, VUE],
+		['<template><p v-bind="a">a</p></template>', 'p:not([title])', false, VUE],
 		['<p class:list={"a"}>a</p>', '.a', false, ASTRO],
 		['<p class:list={"a"}>a</p>', 'p:not(.a)', false, ASTRO],
 		['<p class:a={true}>a</p>', '.a', false, SVELTE],
