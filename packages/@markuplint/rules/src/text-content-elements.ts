@@ -34,7 +34,8 @@ export function getTextKind<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
- * What the characters in an element are for the tokenizer.
+ * What the characters in an element are for the tokenizer, which goes by the tag: `<my-field>` is no `textarea`, though a
+ * pretender makes it one.
  *
  * @param el - An element
  * @returns `raw` when a character reference is none in it, `escapable` when it has those but no tags, or `normal`. In SVG and
@@ -44,19 +45,21 @@ export function getContentKind<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): 'raw' | 'escapable' | 'normal' {
-	if (el.namespaceURI !== HTML_NAMESPACE) {
+	const { writtenTag } = el;
+	if (writtenTag.namespaceURI !== HTML_NAMESPACE) {
 		return 'normal';
 	}
-	if (hasNoCharacterReference(el)) {
+	if (hasNoCharacterReference(writtenTag)) {
 		return 'raw';
 	}
-	return ESCAPABLE_RAW_TEXT_ELEMENTS.has(el.localName) ? 'escapable' : 'normal';
+	return ESCAPABLE_RAW_TEXT_ELEMENTS.has(writtenTag.localName) ? 'escapable' : 'normal';
 }
 
 /**
  * The source of a text with each CDATA section in it blanked, for a rule that looks for characters to escape: a section
  * has none, as nothing but `]]>` is read in it. The offsets and the lines stay as they are. HTML has no such section, so
- * a text of it is as written. A text may start in a section, which a text before it opens (`startsInCDATASection`).
+ * a text of it is as written (`MLText#mayHaveCDATASection`). A text may start in a section, which a text before it opens
+ * (`startsInCDATASection`).
  *
  * @param node - A text
  * @returns The source, in which each character of a section but the line breaks is a `*`
@@ -66,7 +69,7 @@ export function getRawWithoutCDATA<T extends RuleConfigValue, O extends PlainDat
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: Text<T, O>,
 ): string {
-	if (node.parentElement?.namespaceURI === HTML_NAMESPACE) {
+	if (!node.mayHaveCDATASection) {
 		return node.raw;
 	}
 	const sections = node.startsInCDATASection

@@ -381,6 +381,27 @@ describe('the content of a template that patches into SVG or MathML', () => {
 		);
 	});
 
+	test('the `template` tells the namespace of its content, and no other element does', () => {
+		const contentNamespaces = (code: string) =>
+			parser
+				.parse(code, { documentMode: 'fragment' })
+				.nodeList.filter(node => node.type === 'starttag')
+				.map(node => [node.nodeName, node.contentNamespace]);
+		expect(contentNamespaces('<svg><?marker name="x"?></svg><template for="x"><g></g></template>')).toStrictEqual([
+			['svg', undefined],
+			['template', 'http://www.w3.org/2000/svg'],
+			['g', undefined],
+		]);
+		expect(contentNamespaces('<math><?marker name="x"?></math><template for="x"></template>')).toStrictEqual([
+			['math', undefined],
+			['template', 'http://www.w3.org/1998/Math/MathML'],
+		]);
+		expect(contentNamespaces('<p><?marker name="x"?></p><template for="x"></template>')).toStrictEqual([
+			['p', undefined],
+			['template', undefined],
+		]);
+	});
+
 	test('the position of an element in the content is its position in the source', () => {
 		const code = '<svg><?marker name="x"?></svg>\n<template for="x">\n  <circle r="-1"></circle></template>';
 		const circle = parser

@@ -5,8 +5,9 @@ import type { OpenElement } from '@markuplint/html-parser';
 import { closeByEndTag as closeByEndTagOfParser } from '@markuplint/html-parser';
 
 /**
- * Closes the elements that an end tag closes, as the HTML parser does: not one around the cell, the `ul` or the like that the
- * end tag is in. A rule asks it for the end tags of a render that does not have one of the tags of an element.
+ * Closes the elements that an end tag closes, as the HTML parser does, which goes by the tags (`MLElement#writtenTag`): not one
+ * around the cell, the `ul` or the like that the end tag is in. A rule asks it for the end tags of a render that does not have
+ * one of the tags of an element.
  *
  * @param openElements - The elements that are open at the end tag, from the outermost
  * @param tagName - The name of the end tag
@@ -22,8 +23,8 @@ export function closeByEndTag<T extends RuleConfigValue, O extends PlainData = u
 		closeByEndTagOfParser(
 			openElements.map(element => ({
 				element,
-				tagName: element.localName,
-				namespaceURI: element.namespaceURI as OpenElement['namespaceURI'],
+				tagName: element.writtenTag.localName,
+				namespaceURI: element.writtenTag.namespaceURI as OpenElement['namespaceURI'],
 			})),
 			tagName,
 		)?.map(({ element }) => element) ?? null

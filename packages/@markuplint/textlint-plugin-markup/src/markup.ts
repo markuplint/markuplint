@@ -86,7 +86,7 @@ export async function resolveSettings(source: string, filePath: string): Promise
 	const error = configSet?.errs.find(
 		error =>
 			error instanceof ConfigLoadError ||
-			// The other selectors are those of the rules
+			// The other ones are of what only the rules read: their selectors and severities
 			(error instanceof ConfigParserError &&
 				config.pretenders?.data?.some(({ selector }) => selector === error.raw)),
 	);

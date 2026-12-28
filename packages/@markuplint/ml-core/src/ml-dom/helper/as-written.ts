@@ -66,23 +66,6 @@ export function readAsRendered<R>(read: () => R): R {
 }
 
 /**
- * Reads the elements that are written in a node (`MLParentNode#children`).
- *
- * They are the same ones while a component among them is read as it is written, so `read` gives those that it keeps
- * ({@link isSettled}): a selector that names a component asks for the siblings of each one in a long list, and reading them
- * again takes the time of the whole list. A component that stands for a `template` and is a loop (`<Item v-for>`) is one of
- * them only as it is written, so they are read again for it.
- *
- * @template L - The elements
- * @param read - Reads the elements
- * @returns The elements
- */
-export function readWrittenElements<L extends ArrayLike<unknown>>(read: () => L): L {
-	const elements = readAsRendered(read);
-	return elementsAsWritten.every(({ el }) => Array.prototype.includes.call(elements, el)) ? elements : read();
-}
-
-/**
  * Whether what is read of a tree may be kept, and what was kept may be given. It may not while the pretenders are applied to
  * one element after another, and while an element is read as it is written ({@link elementsAsWritten}): a `Card` that stands
  * for a `template` holds its children in a tree of their own, but not as it is written.

@@ -427,3 +427,22 @@ describe('assignedSlot', () => {
 		expect(must(doc.querySelector('p')).assignedSlot).toBeNull();
 	});
 });
+
+describe('an element that a pretender is for', () => {
+	const assign = (code: string, as: string, parser?: MLParser) => {
+		const doc = createTestDocument(
+			`<div><template shadowrootmode="open"><slot></slot><slot name="q"></slot></template>${code}</div>`,
+			{ pretenders: [{ selector: 'x-item, Item', as }], ...(parser ? { parser } : {}) },
+		);
+		return must(must(doc.querySelector('x-item, Item')).assignedSlot).getAttribute('name');
+	};
+
+	test('a custom element is assigned by the `slot` that is written on it', () => {
+		expect(assign('<x-item slot="q">a</x-item>', 'li')).toBe('q');
+	});
+
+	test('a component is assigned by what the pretender says that it renders', async () => {
+		// The `li` has no `slot`, so it is in the slot that has no name
+		expect(assign('<Item slot="q">a</Item>', 'li', await jsxParser())).toBeNull();
+	});
+});

@@ -1727,3 +1727,13 @@ test.each([
 ])('[no-disallowed-attr-125] `usemap` of an `img` is allowed wherever the element is: %s', async code => {
 	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
 });
+
+test('[no-disallowed-attr-126] xlink:href does not make an HTML a element a link, and makes an SVG one a link', async () => {
+	// https://html.spec.whatwg.org/multipage/parsing.html#adjust-foreign-attributes
+	const { violations } = await mlRuleTest(rule, '<a xlink:href="/" target="_blank">x</a>');
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 19, message: 'The "target" attribute is disallowed', raw: 'target' },
+	]);
+	const svg = await mlRuleTest(rule, '<svg><a xlink:href="/" target="_blank"><text>x</text></a></svg>');
+	expect(svg.violations).toStrictEqual([]);
+});

@@ -293,3 +293,10 @@ test('[no-event-handler-attr-025] a prop of a component that its `as` attribute 
 	expect((await mlRuleTest(rule, '<p onclick="x()">t</p>', config)).violations.length).toBe(1);
 	expect((await mlRuleTest(rule, '<Box onclick="x()" as="p">t</Box>', config)).violations).toStrictEqual([]);
 });
+
+test('[no-event-handler-attr-026] does not report the hx-on of htmx with the data- prefix', async () => {
+	const { violations } = await mlRuleTest(rule, '<div data-hx-on:click="fn()" data-hx-on-focus="fn()"></div>', {
+		specs: { '.*': '@markuplint/htmx-spec' },
+	});
+	expect(violations).toStrictEqual([]);
+});

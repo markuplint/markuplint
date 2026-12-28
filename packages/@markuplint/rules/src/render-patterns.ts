@@ -1,4 +1,4 @@
-import type { ChildNode, Document, FlatBranch } from '@markuplint/ml-core';
+import type { ChildNode, Document, Element, FlatBranch } from '@markuplint/ml-core';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { getFlatBranchesIn, isConditionalBlock, mayRepeat, rendersOneOf } from '@markuplint/ml-core';
@@ -93,16 +93,26 @@ export function getKnownParts<T extends RuleConfigValue, O extends PlainData>(
 	parent: ChildNode<T, O>,
 ): (readonly ChildNode<T, O>[])[] {
 	const children = [...parent.childNodes]
-		.filter(node => !standsForBranch(node))
+		.filter(
+			node =>
+				!standsForBranch(node) &&
+				// The tags of the branches, which would be in each of the parts
+				!(node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.rendersNothing),
+		)
 		.map(node => ({
 			node,
 			branches: getFlatBranchesIn(node, parent).filter(branch => isConditionalBranch(branch)),
 		}));
-	const branches = new Set(children.map(child => child.branches.at(-1)));
-	return [undefined, ...branches].map(chosen => {
-		const around = children.find(child => child.branches.at(-1) === chosen)?.branches ?? [];
-		return children
-			.filter(child => child.branches.every(branch => around.includes(branch)))
+	// By the innermost branch, so that not all the children are read again for each of the branches
+	const byBranch = Map.groupBy(
+		children.map((child, index) => ({ ...child, index })),
+		child => child.branches.at(-1),
+	);
+	return [...new Set([undefined, ...byBranch.keys()])].map(chosen => {
+		const around = byBranch.get(chosen)?.[0]?.branches ?? [];
+		return [...new Set([undefined, ...around])]
+			.flatMap(branch => byBranch.get(branch) ?? [])
+			.toSorted((a, b) => a.index - b.index)
 			.map(({ node }) => node);
 	});
 }
@@ -122,6 +132,8 @@ type AnyNode<T extends RuleConfigValue, O extends PlainData> = Document<T, O>['n
  * @template O - The rule options type
  * @param node - A node
  * @param around - What the node is in in the source, or a tag before it that decides what it is in
+ * @param getName - Reads the name of an element: `localName` when the question is what is rendered, and that of `writtenTag`
+ *   when it is how the parser reads the tags
  * @returns `true` if nothing is to be told of the node being in it
  */
 export function mayBeApart<T extends RuleConfigValue, O extends PlainData>(
@@ -129,10 +141,12 @@ export function mayBeApart<T extends RuleConfigValue, O extends PlainData>(
 	node: AnyNode<T, O>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	around: AnyNode<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	getName: (el: Element<T, O>) => string,
 ): boolean {
 	return (
 		getFlatBranchesIn(node, around).some(({ type }) => type !== 'each') &&
-		getFlatBranchesIn(around, node).some(branch => !isInEveryBranch(around, branch))
+		getFlatBranchesIn(around, node).some(branch => !isInEveryBranch(around, branch, getName))
 	);
 }
 
@@ -140,6 +154,8 @@ function isInEveryBranch<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: AnyNode<T, O>,
 	branch: FlatBranch,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	getName: (el: Element<T, O>) => string,
 ): boolean {
 	const document = el.ownerMLDocument;
 	return (
@@ -152,7 +168,7 @@ function isInEveryBranch<T extends RuleConfigValue, O extends PlainData>(
 					node =>
 						node.is(node.ELEMENT_NODE) &&
 						node.isCutByBranch &&
-						node.localName === el.localName &&
+						getName(node) === getName(el) &&
 						getFlatBranchesIn(node, document).includes(other),
 				),
 		)
@@ -181,7 +197,7 @@ function standsForContent<T extends RuleConfigValue, O extends PlainData>(
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param parent - The node whose children are read
- * @returns The nodes, in the order they are written
+ * @returns The nodes, in tree order
  */
 export function getPureNodesOfBranches<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -201,7 +217,7 @@ export function getPureNodesOfBranches<T extends RuleConfigValue, O extends Plai
  * @template O - The rule options type
  * @param parent - The node whose children are read
  * @param isInLoop - Whether the node is a loop or in one, so that all its children are read
- * @returns The nodes, in the order they are written
+ * @returns The nodes, in tree order
  */
 export function getNodesOfLoops<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

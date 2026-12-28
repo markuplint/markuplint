@@ -46,7 +46,7 @@ describe('`:has()` looks where the combinators do', () => {
 	});
 });
 
-describe('`childElementsOfEveryBranch` is the inverse of `parentElement`', () => {
+describe('`placeChildren` is the inverse of `parentElement`', () => {
 	test.each([
 		['html', '<section><i></i>a<b><u></u></b></section>'],
 		[
@@ -58,7 +58,7 @@ describe('`childElementsOfEveryBranch` is the inverse of `parentElement`', () =>
 	] as const)('%s %s', async (parser, code) => {
 		const list = await elements(parser, code);
 		for (const el of list) {
-			expect(el.childElementsOfEveryBranch.map(child => child.raw)).toStrictEqual(
+			expect(el.placeChildren.map(child => child.raw)).toStrictEqual(
 				list.filter(child => child.parentElement === el).map(child => child.raw),
 			);
 		}

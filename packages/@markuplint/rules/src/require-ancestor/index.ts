@@ -29,7 +29,7 @@ import meta from './meta.js';
  * not tell. A component whose pretender says what it renders is read as that element, and a web
  * component is the element that it is written as. What renders its children in place is no ancestor (`MLElement#isRenderedAway`),
  * even where the parser sees it as a component: a fragment (Vue's `slot` is one to its parser) and a
- * `template` with a directive.
+ * `template` with a directive that renders its content.
  *
  * When the content model says the ancestor is required only of an element with a parent node
  * (`descendantOfWithParentNode`, as the `area` element's is), an element that has no parent node in

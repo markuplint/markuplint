@@ -546,3 +546,61 @@ test('[no-restricted-attr-022] `raw` is the value as it is written', async () =>
 			.violations,
 	).toStrictEqual([{ severity: 'error', line: 1, col: 11, message, raw: '"a&b"' }]);
 });
+
+const HTMX = { specs: { '.*': '@markuplint/htmx-spec' } };
+const ASTRO = { parser: { '.*': '@markuplint/astro-parser' } };
+const VUE = { specs: { '.*': '@markuplint/vue-spec' }, parser: { '.*': '@markuplint/vue-parser' } };
+
+test.each([
+	['<b data-hx-on:click="a">x</b>', HTMX, 'data-hx-on:click', 'The "data-hx-on:click" attribute is disallowed', 4],
+	['<b hx-on:click="a">x</b>', HTMX, 'hx-on:click', 'The "hx-on:click" attribute is disallowed', 4],
+	['<template><b @click="a">x</b></template>', VUE, '@click', 'The "@click" attribute is disallowed', 14],
+	['<template><b v-html="a"></b></template>', VUE, 'v-html', 'The "v-html" attribute is disallowed', 14],
+	['<b set:html={a} />', ASTRO, 'set:html', 'The "set:html" attribute is disallowed', 4],
+	['<b class:list={a}>x</b>', ASTRO, 'class:list', 'The "class:list" attribute is disallowed', 4],
+])(
+	'[no-restricted-attr-023] a directive is disallowed by the name that it is written with: %s',
+	async (code, config, name, message, col) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			...config,
+			rule: { options: { disallowAttrs: [name] } },
+		});
+		expect(violations).toStrictEqual([{ severity: 'error', line: 1, col, message, raw: name }]);
+	},
+);
+
+test('[no-restricted-attr-024] a directive is not disallowed by the name that it resolves to', async () => {
+	const options = { rule: { options: { disallowAttrs: ['onclick'] } } };
+	expect((await mlRuleTest(rule, '<b hx-on:click="a">x</b>', { ...HTMX, ...options })).violations).toStrictEqual([]);
+	const vue = await mlRuleTest(rule, '<template><b @click="a">x</b></template>', { ...VUE, ...options });
+	expect(vue.violations).toStrictEqual([]);
+});
+
+test('[no-restricted-attr-025] the entry of the written name wins over the one of the name that it resolves to', async () => {
+	const code = `<template><b :title="'x'">x</b></template>`;
+	const lint = async (disallowAttrs: Record<string, 'Any' | { enum: [string] }>) =>
+		(await mlRuleTest(rule, code, { ...VUE, rule: { options: { disallowAttrs } } })).violations.length;
+	expect(await lint({ ':title': 'Any' })).toBe(1);
+	expect(await lint({ title: 'Any', ':title': { enum: ['y'] } })).toBe(0);
+	expect(await lint({ ':title': { enum: ['y'] }, title: 'Any' })).toBe(0);
+	expect(await lint({ title: 'Any' })).toBe(1);
+
+	// The entry in another case than the attribute is of the written name too
+	const { violations } = await mlRuleTest(rule, '<b DATA-HX-ON:click="a">x</b>', {
+		...HTMX,
+		rule: { options: { disallowAttrs: { 'data-hx-on:click': { enum: ['zz'] }, onclick: 'Any' } } },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-restricted-attr-026] the message has the name that the option names', async () => {
+	const messages = async (name: string) =>
+		(
+			await mlRuleTest(rule, '<template><b :title="x">x</b></template>', {
+				...VUE,
+				rule: { options: { disallowAttrs: [name] } },
+			})
+		).violations.map(({ message }) => message);
+	expect(await messages(':title')).toStrictEqual(['The ":title" attribute is disallowed']);
+	expect(await messages('title')).toStrictEqual(['The "title" attribute is disallowed']);
+});

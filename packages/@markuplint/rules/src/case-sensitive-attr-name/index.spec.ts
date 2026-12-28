@@ -266,3 +266,14 @@ test('[case-sensitive-attr-name-023] a member of a family of names on a foreign 
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[case-sensitive-attr-name-025] what a tag of a template language has in it is in the `svg` that it renders', async () => {
+	const lint = async (selector: string) =>
+		(
+			await mlRuleTest(rule, '<my:icon><rect WIDTH="1"></rect></my:icon>', {
+				pretenders: { data: [{ selector, as: 'svg' }] },
+			})
+		).violations.map(({ message }) => message);
+	expect(await lint('my\\:icon')).toStrictEqual(['The "WIDTH" attribute should be "width"']);
+	expect(await lint('other')).toStrictEqual(['Attribute names of HTML elements should be lowercase']);
+});

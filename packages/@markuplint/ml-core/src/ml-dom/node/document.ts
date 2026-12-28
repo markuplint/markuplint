@@ -52,6 +52,7 @@ import { FlatBranchIndex } from '../helper/flat-branches.js';
 import { nodeListToDebugMaps } from '../helper/debug.js';
 import { getPretenderDeclaredElements } from '../helper/declared-elements.js';
 import { createPretenderFinder } from '../helper/pretender-finder.js';
+import { toTreeOrder } from '../helper/tree-order.js';
 import { sequentialWalker, syncWalk } from '../helper/walkers.js';
 
 import { nodeListToHTMLCollection, toHTMLCollection } from './node-list.js';
@@ -146,8 +147,8 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	readonly isFragment: boolean;
 
 	/**
-	 * A flat, ordered array of all markuplint DOM nodes in the document,
-	 * used for sequential traversal and token-level operations.
+	 * A flat array of all markuplint DOM nodes in the document, in the order of the source, used for sequential
+	 * traversal and token-level operations. {@link nodesInTreeOrder} has them in the order of the tree.
 	 */
 	readonly nodeList: ReadonlyArray<MLNode<T, O>>;
 
@@ -160,9 +161,49 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	readonly flatBranches: FlatBranchIndex | null;
 
 	#hasConditionalNode: boolean | undefined;
+	#nodesInTreeOrder: MLDocument<T, O>['nodeList'] | undefined;
 	#ruleset: Ruleset | undefined;
 	#undecidedRuleSelector = false;
 	#hasPretended = false;
+
+	/**
+	 * The nodes of {@link nodeList}, the bogus ones included, in the order of the tree. The two differ where the HTML
+	 * parser moves a node (see {@link getPureChildNodes}). It is for what asks which of two nodes comes first in the page; what reads the source
+	 * around a node asks {@link nodeList}.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLDocument`
+	 */
+	get nodesInTreeOrder(): MLDocument<T, O>['nodeList'] {
+		this.#nodesInTreeOrder ??= this.#readNodesInTreeOrder();
+		return this.#nodesInTreeOrder;
+	}
+
+	#readNodesInTreeOrder(): MLDocument<T, O>['nodeList'] {
+		if (this.nodeList.every(node => node.movedBeforeUuid === undefined)) {
+			return this.nodeList;
+		}
+		const childrenOf = new Map<string | null, MLNode<T, O>[]>();
+		for (const node of this.nodeList) {
+			const parent = node.syntacticalParentNode;
+			const uuid = !parent || parent.is(parent.DOCUMENT_NODE) ? null : parent.uuid;
+			const children = childrenOf.get(uuid);
+			if (children) {
+				children.push(node);
+			} else {
+				childrenOf.set(uuid, [node]);
+			}
+		}
+		const getChildren = (uuid: string | null) => toTreeOrder(childrenOf.get(uuid) ?? []).toReversed();
+		const nodes: MLNode<T, O>[] = [];
+		const rest = getChildren(null);
+		for (let node = rest.pop(); node; node = rest.pop()) {
+			nodes.push(node);
+			for (const child of getChildren(node.uuid)) {
+				rest.push(child);
+			}
+		}
+		return Object.freeze(nodes);
+	}
 
 	/**
 	 * Whether the document has a node that a conditional render may leave out ({@link mayBeLeftOut}): a
@@ -3672,9 +3713,9 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	}
 
 	/**
-	 * Walks the document tree, visiting nodes of the specified type and invoking
-	 * the walker callback for each one. Supports walking Element, Text, Comment,
-	 * Attr, and ElementCloseTag node types.
+	 * Walks the nodes of the specified type in the order of the source, which is that of {@link nodeList}, and invokes
+	 * the walker callback for each one: the reports of a rule come in the order that a reader meets them.
+	 * Supports walking Element, Text, Comment, Attr, and ElementCloseTag node types.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLDocument`
 	 * @param type - The node type to walk over

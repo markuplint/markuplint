@@ -1,5 +1,6 @@
 import type { Element, TagRule } from './types.js';
 
+import { parser as ejsParser } from '@markuplint/ejs-parser';
 import specs from '@markuplint/html-spec';
 import { createTestElement } from '@markuplint/ml-core';
 import { parser as svelteParser } from '@markuplint/svelte-parser';
@@ -121,6 +122,12 @@ describe('the work grows in proportion to the number of the children', () => {
 			count => `<dl>{#each a as b}${'<dt>a</dt>'.repeat(count)}{/each}</dl>`,
 			{ parser: svelteParser },
 			true,
+		],
+		[
+			'<hgroup> with branches that are too many to be read in each way',
+			count =>
+				`<hgroup>${'<% if (a) { %><p>a</p><% } else { %><p>b</p><% } %>'.repeat(count)}<h1>a</h1><h1>b</h1></hgroup>`,
+			{ parser: ejsParser },
 		],
 		['<ruby>', count => `<ruby>${'a<rp>(</rp><rt>b</rt><rp>)</rp>'.repeat(count)}</ruby>`],
 		['<table>', count => `<table><tbody>${'<tr><td>a</td></tr>'.repeat(count)}</tbody></table>`],
