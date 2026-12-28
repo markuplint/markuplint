@@ -533,7 +533,7 @@ Vue、Svelte、Pugで要素の名前を文字列で指定した場合は、そ�
 
 :::
 
-[`permitted-contents`](/docs/rules/permitted-contents#tag-rules-with-the-pretenders-option)のオプションでは、コンポーネントは2つのうち片方の方法だけで判定されます。ルールの`tag`がプリテンダーのあるコンポーネントの名前なら、コンポーネントの名前で判定されます。それ以外の場合は、プリテンダーで指定した要素として判定されます。
+[`permitted-contents`](/docs/rules/permitted-contents#tag-rules-with-the-pretenders-option)のオプションでも、子のコンポーネントは両方の方法で判定されます。ただし、ルールの`tag`がプリテンダーのあるコンポーネントの名前なら、子はコンポーネントの名前だけで判定されます。
 
 祖先や兄弟のコンポーネントも、どちらの名前でも指定できます。`MyCard`のプリテンダーが`section`なら、`MyCard > p`も`section > p`も`<MyCard><p>`の`<p>`に一致します。
 

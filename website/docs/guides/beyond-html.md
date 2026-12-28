@@ -266,7 +266,7 @@ This works for small projects, but the list becomes tedious to maintain as your 
 
 See the [`pretenders`](/docs/configuration/properties#pretenders) property reference for details.
 
-To enforce structural relationships between components (e.g., a `<Breadcrumbs>` must contain a `<BreadcrumbList>`), combine pretenders with the [`permitted-contents`](/docs/rules/permitted-contents) rule. The rule checks its tag entries against the component's name in the source as well as the content model of the HTML element that the component stands for, so you can validate the structure of your components together with the underlying HTML.
+To enforce structural relationships between components (e.g., a `<Breadcrumbs>` must contain a `<BreadcrumbList>`), combine pretenders with the [`permitted-contents`](/docs/rules/permitted-contents) rule. The rule checks its tag entries against the component's name in the source as well as the content model of the HTML element that the component stands for, so you can validate the structure of your components together with the underlying HTML. An entry for that HTML element (e.g., `nav`) applies to the component too.
 
 ### How rules interpret components and conditions {#what-the-rules-read}
 
