@@ -63,6 +63,11 @@ export type DirectiveResolution = {
 	 */
 	readonly togglesDisplay?: true;
 	/**
+	 * Whether the matched pattern says that the attribute renders the content of a `<template>`
+	 * ({@link DirectivePattern.rendersTemplateContent}).
+	 */
+	readonly rendersTemplateContent?: true;
+	/**
 	 * Present only when the matched pattern declares it.
 	 */
 	readonly expressionLanguage?: ExpressionLanguage;
@@ -159,6 +164,7 @@ export function resolveDirective(
 			...(pattern.yieldsToChildren ? { yieldsToChildren: true as const } : {}),
 			...(pattern.isTextContent ? { isTextContent: true as const } : {}),
 			...(pattern.togglesDisplay ? { togglesDisplay: true as const } : {}),
+			...(pattern.rendersTemplateContent ? { rendersTemplateContent: true as const } : {}),
 			valueType: pattern.valueType,
 			isDuplicatable,
 			...(pattern.expressionLanguage ? { expressionLanguage: pattern.expressionLanguage } : {}),

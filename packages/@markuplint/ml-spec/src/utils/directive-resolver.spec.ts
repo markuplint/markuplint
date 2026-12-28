@@ -417,4 +417,13 @@ describe('duplicateKey', () => {
 		expect(resolveDirective('.view-box.camel', compiled)?.duplicateKey).toBe('.viewBox');
 		expect(resolveDirective('.id.attr', compiled)?.duplicateKey).toBe('^.id');
 	});
+
+	test('a pattern tells that the attribute renders the content of a `template` only when it declares it', () => {
+		const compiled = compileDirectivePatterns([
+			{ pattern: '^x-if$', isDirective: true, rendersTemplateContent: true },
+			{ pattern: '^x-ref$', isDirective: true },
+		]);
+		expect(resolveDirective('x-if', compiled)?.rendersTemplateContent).toBe(true);
+		expect(resolveDirective('x-ref', compiled)).not.toHaveProperty('rendersTemplateContent');
+	});
 });
