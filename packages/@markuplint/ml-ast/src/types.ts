@@ -118,6 +118,23 @@ interface MLASTAbstractNode extends MLASTToken {
 	 * Use {@link parentNodeUuid} instead.
 	 */
 	readonly parentNode?: MLASTParentNode | null;
+	/**
+	 * UUID of the sibling that this node is before in the DOM, though it is after it in the source: the HTML parser puts
+	 * what is not allowed in a table before the table, and it moves what is misnested. `undefined` for any other node. The
+	 * sibling can have the property too, and it can be missing where a parser has left it out of the tree.
+	 *
+	 * The lists ({@link MLASTDocument.nodeList}, {@link MLASTElement.childNodes}) stay in the order of the source, since
+	 * positions, the tokens before and after a node, and the restored blocks of a template language are read from it. A
+	 * node at the top is in no other list than `nodeList`, so another order of `childNodes` could not tell its place.
+	 * `MLNode#getPureChildNodes` of `@markuplint/ml-core` puts the children in the order of the DOM.
+	 *
+	 * A parser that makes nodes anew from those of the HTML parser (Pug) carries the property over, and gives it the UUID
+	 * of the node that is in the place of the sibling.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#appropriate-place-for-inserting-a-node
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm
+	 */
+	readonly movedBeforeUuid?: string;
 }
 
 /**
@@ -158,9 +175,18 @@ export interface MLASTElement extends MLASTAbstractNode {
 	/**
 	 * What the source has in the place of the name, when a string of the code gives the name: `svelte:element` of
 	 * `<svelte:element this="p">`, `component` of `<component is="p">`, and `#{"p"}` of Pug. `nodeName` is the name that
-	 * the string gives (`p`), and {@link elementType} is of that name. `undefined` when `nodeName` is what is written.
+	 * the string gives (`p`), and {@link elementType} is of that name. `undefined` when no string gives it: `nodeName` is what is written then, except
+	 * for {@link renamedFrom}.
 	 */
 	readonly writtenName?: string;
+	/**
+	 * The name that the tag has, when the HTML parser gives the element another one: `image` (or `IMAGE`) of an element
+	 * whose `nodeName` is `img`. `undefined` for any other element, `image` of SVG included. It is not
+	 * {@link writtenName}, as no code names the element.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
+	 */
+	readonly renamedFrom?: string;
 	/**
 	 * What the names of the elements beside this one tell of the namespace, where nothing around them tells it: at the top of a
 	 * component, or in what is given to another one. `null` when they tell nothing (`<Foo />` alone), and {@link namespace}
@@ -786,8 +812,8 @@ export interface MLASTDocument {
 	/** The full original source code */
 	readonly raw: string;
 	/**
-	 * Depth-first flattened list of all AST nodes in document order (the
-	 * order they appear in the source) — nodes also appear in their parent's
+	 * Depth-first flattened list of all AST nodes in the order they appear in the
+	 * source, not in that of the DOM (see `movedBeforeUuid` of a node) — nodes also appear in their parent's
 	 * `childNodes`. UUID cross-references (`parentNodeUuid`, `pairNodeUuid`)
 	 * are resolved against this list, so every node referenced by UUID must
 	 * be present in it.
