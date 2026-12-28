@@ -368,6 +368,11 @@ export const ROOT_INPUTS: readonly {
 		pattern: /^packages\/@markuplint\/(?:ml-spec\/schemas\/|types\/types\.schema\.json$)/,
 		specs: () => ['packages/@markuplint/html-spec/test/structure.spec.mjs'],
 	},
+	{
+		// The guide whose tables say which selectors are supported, in both languages.
+		pattern: /^website\/(?:docs|i18n\/ja\/docusaurus-plugin-content-docs\/current)\/guides\/selectors\.md$/,
+		specs: () => ['packages/@markuplint/selector/src/selectors-guide.spec.ts'],
+	},
 ];
 
 /** Specs under a directory. */
