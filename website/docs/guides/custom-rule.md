@@ -142,7 +142,7 @@ Set `raw` to the text of the source that starts at the position. The report mark
 
 A component with a matching [pretender](/docs/guides/beyond-html#pretenders) has the `localName` and the attributes of the element in the pretender. `matches()`, `closest()` and `querySelector()` find it by its own name too: `MyButton` and `button` both match a `<MyButton>` whose pretender is a `button` (see [Components](/docs/guides/selectors#components) in the selector guide).
 
-`rawName` is the name in the source code. The attributes written on the component are in `attributes` only if the pretender has [`inheritAttrs`](/docs/configuration/properties#asinheritattrs). Without it, `matches('[class]')` returns `true` for `<MyButton class="a">`, but `getAttribute('class')` returns `null`.
+`rawName` is the name in the source code. For `<image>` in HTML, which the parser makes an `img`, it is `image`, and so is `renamedFrom`, which is `undefined` for any other element. The attributes written on the component are in `attributes` only if the pretender has [`inheritAttrs`](/docs/configuration/properties#asinheritattrs). Without it, `matches('[class]')` returns `true` for `<MyButton class="a">`, but `getAttribute('class')` returns `null`.
 
 A pretender doesn't change how the source is read. A rule about the source, such as whether a tag needs an end tag or a character needs to be escaped, uses `writtenTag`. Its `localName` and `namespaceURI` are those of the tag: `x-field` for an `<x-field>` whose pretender is a `textarea`.
 
@@ -153,6 +153,7 @@ As in the DOM, the content of a `<template>` element and a declarative shadow ro
 - `querySelector()`, `querySelectorAll()` and `getElementById()` search only the tree of the node they are called on. `closest()` and selectors stop at the boundary of that tree.
 - To search every tree, use `deepQuerySelectorAll()`, or `walkOn()`, which visits every node.
 - `el.getRootNode()` returns the tree that contains the element, and `el.treeParentElement` is the parent of the element in that tree.
+- `children`, siblings and `querySelectorAll()` are in the order of the DOM. `walkOn()` and `document.nodeList` are in the order of the source code. The two differ where the HTML parser moves an element: a `<div>` written directly in a `<table>` is placed before the table. `document.nodesInTreeOrder` has the nodes of `nodeList` in the order of the DOM.
 - `el.content` is the content of a `<template>` element. `el.shadowRoot` is the declarative shadow root attached to an element with `shadowrootmode="open"`.
 - `parentNode` and `parentElement` do cross the boundary. For the first element in a `<template>`, they return the `<template>` element.
 
