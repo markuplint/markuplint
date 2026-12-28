@@ -143,7 +143,7 @@ export function matches(
 		node.is(node.ELEMENT_NODE) &&
 		node.isPretending &&
 		// One that the markup does not decide is permitted, as below
-		createSelector(selector, specs as MLMLSpec).matchSubject(node)
+		withOutputOnly(() => createSelector(selector, specs as MLMLSpec).matchSubject(node))
 	) {
 		return { matched: true };
 	}
