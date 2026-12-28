@@ -149,7 +149,7 @@ export default createRule<boolean>({
 					node.is(node.ELEMENT_NODE) &&
 					!node.isCutByBranch &&
 					!node.closeTag &&
-					node.localName === cut.localName &&
+					node.writtenTag.localName === cut.writtenTag.localName &&
 					areWrittenInOtherFlatBranches(node, cut) &&
 					!isOpenAtEnd(node),
 			);
@@ -162,10 +162,10 @@ export default createRule<boolean>({
 				return;
 			}
 			if (el.isOmitted) return;
-			if (isVoidElement(el)) return;
+			if (isVoidElement(el.writtenTag)) return;
 			if (el.closeTag != null || el.sharesEndTag) return;
 			if (isSelfClosed(el, document)) return;
-			if (EOF_EXEMPT_NAMES.has(el.localName)) return;
+			if (EOF_EXEMPT_NAMES.has(el.writtenTag.localName)) return;
 
 			// Only the case where nothing but whitespace follows is the EOF
 			// case this rule targets — content implicitly closing the element
@@ -181,7 +181,10 @@ export default createRule<boolean>({
 		function reportUnclosed(el: Element<boolean>) {
 			report({
 				scope: el,
-				message: t('{0} is not closed at the end of the file', t('the "{0*}" {1}', el.localName, 'element')),
+				message: t(
+					'{0} is not closed at the end of the file',
+					t('the "{0*}" {1}', el.writtenTag.localName, 'element'),
+				),
 			});
 		}
 	},
