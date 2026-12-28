@@ -178,6 +178,8 @@ export type ParsedSource = {
 	readonly getImplicitEndTag: (node: Node) => SourceRange | null;
 	/** See {@link SourceRecordingParser.getIgnoredTags} */
 	readonly getIgnoredTags: (owned: ReadonlySet<number>) => readonly SourceTag[];
+	/** See {@link SourceRecordingParser.getEndTagThatMakes} */
+	readonly getEndTagThatMakes: (node: Node) => SourceRange | null;
 	/** See {@link SourceRecordingParser.getTextRanges} */
 	readonly getTextRanges: (node: Node) => readonly SourceRange[];
 	/** See {@link BranchParser.getElementClosedBy} */
@@ -249,6 +251,7 @@ export function parseSource(
 		root: isFragment ? created.getFragment() : created.document,
 		getImplicitEndTag,
 		getIgnoredTags: owned => created.getIgnoredTags(owned),
+		getEndTagThatMakes: node => created.getEndTagThatMakes(node),
 		getTextRanges: node => created.getTextRanges(node),
 		getElementClosedBy: offset => created.getElementClosedBy(offset),
 		sharesEndTag: node => created.sharesEndTag(node),
