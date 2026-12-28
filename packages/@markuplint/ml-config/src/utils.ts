@@ -12,6 +12,8 @@ import type {
 import { isPlainObject } from 'is-plain-object';
 import mustache from 'mustache';
 
+import { SEVERITY_NAMES } from './severity-names.js';
+
 /**
  * Mustache escapes a variable for HTML by default. A template of a configuration is not HTML: the value is compared
  * with names and patterns, or printed, so it is inserted as it is.
@@ -124,13 +126,13 @@ export function isNamedRuleGroup(v: unknown): v is NamedRuleGroup {
 }
 
 /**
- * Type guard that checks whether a string is a valid {@link Severity} value.
+ * Type guard that checks whether a value is a valid {@link Severity}.
  *
- * @param v - The string to check
+ * @param v - The value to check
  * @returns `true` if `v` is "error", "warning", or "info"
  */
-export function isSeverity(v: string): v is Severity {
-	return v === 'error' || v === 'warning' || v === 'info';
+export function isSeverity(v: unknown): v is Severity {
+	return (SEVERITY_NAMES as readonly unknown[]).includes(v);
 }
 
 /**

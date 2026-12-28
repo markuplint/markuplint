@@ -13,6 +13,7 @@
  *
  * @module
  */
+export * from './invalid-severity.js';
 export * from './merge-config.js';
 export * from './pretender-file-path.js';
 export * from './pretender-namespace.js';

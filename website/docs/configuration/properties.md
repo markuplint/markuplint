@@ -328,11 +328,11 @@ interface Config {
 
 ### `severity`
 
-Use this property to change the default severity of parse errors and other categories of diagnostics.
+Use this property to change the default severity of parse errors and other categories of diagnostics. A value other than the ones in the [interface](#severity/interface) has no effect and is reported as `config-error`. `null` is the same as leaving the property out.
 
 #### `parseError`
 
-The severity of parse errors. Set it to `"off"` or `false` to suppress them. Non-fatal errors are off until you set this option. They include the errors that a framework parser reports for markup its compiler does not accept, such as a `<style>` in a Vue template. The codes are listed in [`parse-error`](/docs/migration/v4-to-v5/rules/parse-error).
+The severity of parse errors. Set it to `"off"` or `false` to suppress them. Non-fatal errors are off until you set this option. They include the errors that a framework parser reports for markup its compiler does not accept, such as a `<style>` in a Vue template. The codes are listed in [`parse-error`](/docs/migration/v4-to-v5/rules/parse-error). To set the severity of each code, use an object with the codes as keys. Codes that you don't list stay off, and fatal errors stay `"error"`.
 
 ```json class=config
 {
@@ -359,10 +359,12 @@ The severity of notices about deprecated rule names. These are names from before
 ```ts
 interface Config {
   severity?: {
-    parseError?: 'error' | 'warning' | 'info' | 'off' | boolean;
-    deprecation?: 'error' | 'warning' | 'info' | 'off' | boolean;
+    parseError?: DiagnosticSeverity | { [code: string]: DiagnosticSeverity };
+    deprecation?: DiagnosticSeverity;
   };
 }
+
+type DiagnosticSeverity = 'error' | 'warning' | 'info' | 'off' | boolean;
 ```
 
 ### `rules`
@@ -403,7 +405,7 @@ Optional. If you omit it, the rule uses its **default value**. A setting with on
 
 #### `severity`
 
-Specify `"error"`, `"warning"` or `"info"`. Optional. If you omit it, the rule uses its **default severity**.
+Specify `"error"`, `"warning"` or `"info"`. Optional. If you omit it, the rule uses its **default severity**. It also does so with any other value, such as `"warn"`, and Markuplint reports the mistake as a warning with the rule ID `config-error`. To turn a rule off, write `"rule-name": false`, not `"severity": "off"`. `null` is the same as leaving it out.
 
 #### `options`
 
@@ -527,7 +529,7 @@ Use this field only for checks derived from the HTML specification, not for cust
 
 ##### `severity`
 
-Specify `'error'`, `'warning'`, or `'info'`. Optional. It overrides the default severity of all rules in the group.
+Specify `'error'`, `'warning'`, or `'info'`. Optional. It overrides the default severity of all rules in the group. Any other value has no effect and is reported as `config-error`, except `null`, which is the same as leaving it out.
 
 ##### `rules`
 

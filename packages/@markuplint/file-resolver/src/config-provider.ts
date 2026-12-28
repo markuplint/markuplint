@@ -5,7 +5,7 @@ import type { Nullable } from '@markuplint/shared';
 
 import path from 'node:path';
 
-import { mergeConfig, rebaseHandWrittenPretenderFilePath } from '@markuplint/ml-config';
+import { mergeConfig, omitInvalidSeverity, rebaseHandWrittenPretenderFilePath } from '@markuplint/ml-config';
 import { ConfigParserError } from '@markuplint/parser-utils';
 import { InvalidSelectorError, createSelector } from '@markuplint/selector';
 import {
@@ -71,6 +71,8 @@ export class ConfigProvider {
 	 * needs no hashing of arbitrary config shapes.
 	 */
 	#autoKeys = new WeakMap<object, string>();
+	/** What an error calls each configuration that has no file, by the key that {@link set} generated */
+	#inlineNames = new Map<string, string>();
 
 	/**
 	 * Serializes {@link runExclusive} calls on this instance.
@@ -108,6 +110,7 @@ export class ConfigProvider {
 		this.#store.clear();
 		this.#cache.clear();
 		this.#autoKeys = new WeakMap();
+		this.#inlineNames.clear();
 		cacheClear();
 		clearAutoLoadRulesCache();
 		clearExplorerCache();
@@ -467,9 +470,10 @@ export class ConfigProvider {
 	 * reachable via `MLEngine`'s call sites today (they hold `options.config`/
 	 * `defaultConfig` as one unchanged reference per run); a future caller
 	 * passing a reused identity for genuinely different content would hit this.
+	 * @param name - What an error calls the config when `key` is omitted: the user does not know the generated key
 	 * @returns The key under which the config was stored
 	 */
-	set(config: OptimizedConfig, key?: string, identity?: object) {
+	set(config: OptimizedConfig, key?: string, identity?: object, name = 'a configuration without a file') {
 		if (key != null) {
 			this.#store.set(key, config);
 			return key;
@@ -484,7 +488,16 @@ export class ConfigProvider {
 		const newKey = uuid();
 		this.#store.set(newKey, config);
 		this.#autoKeys.set(identityKey, newKey);
+		this.#inlineNames.set(newKey, name);
 		return newKey;
+	}
+
+	/**
+	 * What an error calls a configuration: its file, or the module or the plugin that it comes from. The key of one
+	 * without a file is a number that says nothing to the user.
+	 */
+	#nameOf(key: string) {
+		return this.#inlineNames.get(key) ?? key;
 	}
 
 	async #load(filePath: string, cache: boolean, referrer: string) {
@@ -495,7 +508,7 @@ export class ConfigProvider {
 
 		if (isPresetModuleName(filePath)) {
 			const [, name] = filePath.match(/^markuplint:(.+)$/i) ?? [];
-			const config = await getPreset(name ?? filePath, referrer);
+			const config = await getPreset(name ?? filePath, this.#nameOf(referrer));
 			const pathResolvedConfig = await this.#pathResolve(config, filePath);
 
 			this.#store.set(filePath, pathResolvedConfig);
@@ -511,7 +524,7 @@ export class ConfigProvider {
 			throw new TypeError(`${filePath} is not an absolute path`);
 		}
 
-		const config = await load(filePath, cache, referrer);
+		const config = await load(filePath, cache, this.#nameOf(referrer));
 
 		if (config instanceof ConfigLoadError) {
 			return config;
@@ -544,10 +557,18 @@ export class ConfigProvider {
 				continue;
 			}
 
-			// Each configuration is validated as it is, before the merge loses which one holds a selector,
-			// so that an error names the file (or the plugin configuration) that the user has to fix.
-			errs.push(...this.#validateConfig(config, name));
-			resultConfig = mergeConfig(resultConfig, config);
+			// Each configuration is validated as it is, before the merge loses which one holds a selector or
+			// a severity, so that an error names the file (or the plugin configuration) that the user has to fix.
+			const filePath = this.#nameOf(name);
+			errs.push(...this.#validateConfig(config, filePath));
+			const { config: valid, invalid } = omitInvalidSeverity(config, glob =>
+				// `#pathResolve` has made it absolute
+				path.isAbsolute(name) && path.isAbsolute(glob)
+					? path.relative(path.dirname(name), glob).replaceAll(path.sep, '/')
+					: glob,
+			);
+			errs.push(...invalid.map(({ message, raw }) => new ConfigParserError(message, { filePath, raw })));
+			resultConfig = mergeConfig(resultConfig, valid);
 		}
 		return {
 			config: resultConfig,
@@ -586,7 +607,7 @@ export class ConfigProvider {
 	 * configuration itself (`pretenders.data`; the merge has turned an array into it), including those
 	 * that a plugin provides. Those that a pretender scan or a file produces are not known here;
 	 * `MLDocument` reports them when it meets them. An error names the file of the pretender
-	 * (`Pretender#filePath`) when it has one, and `filePath`, the key of the configuration (its file, or
+	 * (`Pretender#filePath`) when it has one, and `filePath`, the name of the configuration (its file, or
 	 * `plugin:<name>/<config>`), otherwise.
 	 */
 	#validateConfig(config: Config | OptimizedConfig, filePath: string) {
