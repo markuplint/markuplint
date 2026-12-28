@@ -2,11 +2,13 @@ import type { CLIOptions } from '../cli/bootstrap.js';
 import type * as CLIUtils from '@markuplint/cli-utils';
 
 import { font } from '@markuplint/cli-utils';
+import stripAnsi from 'strip-ansi';
 import { describe, expect, test, vi } from 'vitest';
 
 import { standardReporter } from './standard-reporter.js';
 
-// The real functions write no color without a terminal, and say so. `{` and `}` are around what has the red background here.
+// Whether the real functions write color depends on where the specs run. `{` and `}` are around what has the red background
+// here, and what is left of the colors (of the marks for white space) is removed.
 vi.mock('@markuplint/cli-utils', async importOriginal => {
 	const original = await importOriginal<typeof CLIUtils>();
 	const plain = (text: string | number | null | undefined) => `${text}`;
@@ -31,7 +33,7 @@ function linesOf(
 		},
 		{ color } as CLIOptions,
 	);
-	return lines;
+	return lines.map(line => stripAnsi(line));
 }
 
 describe('the lines of the source', () => {
