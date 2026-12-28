@@ -2,7 +2,7 @@ import type { FixToken } from '@markuplint/ml-config';
 import type { Attr, FlatBranch } from '@markuplint/ml-core';
 
 import { createRule, endsInAnotherFlatBranch, getFlatBranchesIn, mayBeRenderedTogether } from '@markuplint/ml-core';
-import { regexParser } from '@markuplint/shared';
+import { asciiLowerCase, regexParser } from '@markuplint/shared';
 
 import { isEndOfAttr, matchesNamePattern, namePatternOf, namespaceKeyOf } from '../helpers.js';
 
@@ -39,12 +39,14 @@ interface AttrToken {
 }
 
 /**
- * What the order reads of an attribute: the name as written (`pattern`, messages), the name the DOM
+ * What the order reads of an attribute: the name that it resolves to (`name`: `pattern`, messages; `onclick` for the
+ * `@click` of Vue, and as written for any other), the name as written (`nameNode`: {@link matchEntry}), the name the DOM
  * gives it (`namespaceKeyOf`: alphabetical order and the predefined groups, whose sets are of
  * lower-case names; the name as written for the prop of a component, which `nameKey` camelizes in
  * Vue), and whether a name of the configuration is this attribute (`isNamedBy`).
  */
-type NamedAttr = Pick<Attr<Value, Options>, 'name' | 'nameKey' | 'isNamedBy'> & {
+type NamedAttr = Pick<Attr<Value, Options>, 'name' | 'nameKey' | 'isNamedBy' | 'isPrefixedBy' | 'isWrittenAs'> & {
+	readonly nameNode: { readonly raw: string } | null;
 	readonly ownerElement: { readonly elementType: string };
 };
 
@@ -194,6 +196,10 @@ interface CompiledEntry {
 	readonly entryIndex: number;
 	readonly order: SortOrder;
 	readonly match: (attr: NamedAttr, isSpread: boolean) => boolean;
+	/** Whether the entry is the very name that a directive is written with (`:title`) */
+	readonly namesWritten?: (attr: NamedAttr) => boolean;
+	/** Whether the name as written is of the entry, for an attribute that resolves to another name */
+	readonly matchWritten?: (attr: NamedAttr, written: string) => boolean;
 }
 
 function compileEntries(
@@ -208,6 +214,7 @@ function compileEntries(
 				entryIndex,
 				order: 'alphabetical' as const,
 				match: (attr: NamedAttr) => attr.isNamedBy(entry),
+				namesWritten: (attr: NamedAttr) => attr.isWrittenAs(entry),
 			};
 		}
 
@@ -219,6 +226,7 @@ function compileEntries(
 				entryIndex,
 				order,
 				match: (attr: NamedAttr) => attr.isNamedBy(entryName),
+				namesWritten: (attr: NamedAttr) => attr.isWrittenAs(entryName),
 			};
 		}
 
@@ -243,16 +251,17 @@ function compileEntries(
 					};
 				}
 			}
+			// The case of the name is folded only by an `i` flag of the pattern. `lastIndex` is reset
+			// because a `g` / `y` flag would carry it over to the next test.
+			const test = (name: string) => {
+				re.lastIndex = 0;
+				return re.test(name);
+			};
 			return {
 				entryIndex,
 				order,
-				// The name as written: the case of the name is folded only by an `i` flag of the
-				// pattern. `lastIndex` is reset because a `g` / `y` flag would carry it over to the
-				// next attribute.
-				match: (attr: NamedAttr) => {
-					re.lastIndex = 0;
-					return re.test(attr.name);
-				},
+				match: (attr: NamedAttr) => test(attr.name),
+				matchWritten: (_attr: NamedAttr, written: string) => test(written),
 			};
 		}
 
@@ -293,6 +302,7 @@ function compileEntries(
 						entryIndex,
 						order: groupOrder,
 						match: (attr: NamedAttr) => /^data-.+$/.test(namespaceKeyOf(attr)),
+						matchWritten: (attr: NamedAttr) => attr.isPrefixedBy('data-'),
 					};
 				}
 				case 'spread': {
@@ -317,41 +327,70 @@ function ordersSpread(entries: readonly OrderEntry[]) {
 	return entries.some(entry => typeof entry === 'object' && entry.group === 'spread');
 }
 
+/**
+ * The entry of an attribute, in this order:
+ *
+ * 1. The one that is the name that a directive is written with (`:title` of Vue), as `createNameOptionLookup` does
+ * 2. The first that the name that it resolves to is of (`onclick` for `@click`)
+ * 3. The first that the name as written is of
+ *
+ * 2 and 3 are not one step: `/^(?!on)/`, which leaves event handlers out, would take `@click` in.
+ */
 function matchEntry(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	compiledEntries: readonly CompiledEntry[],
 	attr: NamedAttr,
 	isSpread: boolean,
 	fallbackIndex: number,
-): { entryIndex: number; order: SortOrder } {
-	for (const entry of compiledEntries) {
-		if (entry.match(attr, isSpread)) {
-			return { entryIndex: entry.entryIndex, order: entry.order };
+): { entryIndex: number; order: SortOrder; byWrittenName: boolean } {
+	const named = compiledEntries.find(entry => entry.namesWritten?.(attr));
+	if (named) {
+		return { entryIndex: named.entryIndex, order: named.order, byWrittenName: true };
+	}
+	const resolved = compiledEntries.find(entry => entry.match(attr, isSpread));
+	if (resolved) {
+		return { entryIndex: resolved.entryIndex, order: resolved.order, byWrittenName: false };
+	}
+	const written = attr.nameNode?.raw;
+	if (written && written !== attr.name) {
+		const byWritten = compiledEntries.find(entry => entry.matchWritten?.(attr, written));
+		if (byWritten) {
+			return { entryIndex: byWritten.entryIndex, order: byWritten.order, byWrittenName: true };
 		}
 	}
-	return { entryIndex: fallbackIndex, order: 'alphabetical' };
+	return { entryIndex: fallbackIndex, order: 'alphabetical', byWrittenName: false };
+}
+
+interface PlacedAttr {
+	readonly info: AttrInfo;
+	readonly entryIndex: number;
+	readonly order: SortOrder;
+	/** The name of the alphabetical order: the one by which the attribute is of its entry */
+	readonly sortKey: string;
+}
+
+/** The place in an `order` array: that of the name as written, and otherwise that of the name in the DOM */
+function placeIn(order: readonly string[], attr: NamedAttr): number {
+	const written = order.findIndex(name => attr.isWrittenAs(name));
+	const index = written === -1 ? order.findIndex(name => attr.isNamedBy(name)) : written;
+	return index === -1 ? order.length : index;
 }
 
 // eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-function compareWithinGroup(a: AttrInfo, b: AttrInfo, order: SortOrder): number {
+function compareWithinGroup(a: PlacedAttr, b: PlacedAttr, order: SortOrder): number {
 	if (order === 'alphabetical') {
-		return compareStrings(namespaceKeyOf(a.attr), namespaceKeyOf(b.attr));
+		return compareStrings(a.sortKey, b.sortKey);
 	}
 	if (order === 'source-order') {
-		return a.index - b.index;
+		return a.info.index - b.info.index;
 	}
 	if (Array.isArray(order)) {
-		const ai = order.findIndex(name => a.attr.isNamedBy(name));
-		const bi = order.findIndex(name => b.attr.isNamedBy(name));
-		const aIdx = ai === -1 ? order.length : ai;
-		const bIdx = bi === -1 ? order.length : bi;
+		const aIdx = placeIn(order, a.info.attr);
+		const bIdx = placeIn(order, b.info.attr);
 		if (aIdx !== bIdx) {
 			return aIdx - bIdx;
 		}
-		if (ai === -1 && bi === -1) {
-			return compareStrings(namespaceKeyOf(a.attr), namespaceKeyOf(b.attr));
-		}
-		return 0;
+		return aIdx === order.length ? compareStrings(a.sortKey, b.sortKey) : 0;
 	}
 	return 0;
 }
@@ -364,9 +403,16 @@ function sortAttrs(
 ): AttrInfo[] {
 	const fallbackIndex = compiledEntries.length;
 
-	const tagged = attrInfos.map(info => {
-		const { entryIndex, order } = matchEntry(compiledEntries, info.attr, info.isSpread, fallbackIndex);
-		return { info, entryIndex, order };
+	const tagged = attrInfos.map((info): PlacedAttr => {
+		const { attr, isSpread } = info;
+		const { entryIndex, order, byWrittenName } = matchEntry(compiledEntries, attr, isSpread, fallbackIndex);
+		const written = byWrittenName ? attr.nameNode?.raw : undefined;
+		return {
+			info,
+			entryIndex,
+			order,
+			sortKey: written === undefined ? namespaceKeyOf(attr) : asciiLowerCase(written),
+		};
 	});
 
 	return tagged
@@ -376,11 +422,9 @@ function sortAttrs(
 			}
 			const isFallback = a.entryIndex === fallbackIndex;
 			if (isFallback) {
-				return alphabetical
-					? compareStrings(namespaceKeyOf(a.info.attr), namespaceKeyOf(b.info.attr))
-					: a.info.index - b.info.index;
+				return alphabetical ? compareStrings(a.sortKey, b.sortKey) : a.info.index - b.info.index;
 			}
-			return compareWithinGroup(a.info, b.info, a.order);
+			return compareWithinGroup(a, b, a.order);
 		})
 		.map(t => t.info);
 }
@@ -444,6 +488,12 @@ export default createRule<Value, Options>({
 					: attrInfos
 				: sortAttrs(attrInfos, compiledEntries, alphabetical);
 
+			// The name that put the attribute where it is
+			const nameOf = ({ attr, name, isSpread }: AttrInfo) =>
+				matchEntry(compiledEntries, attr, isSpread, compiledEntries.length).byWrittenName
+					? (attr.nameNode?.raw ?? name)
+					: name;
+
 			const position = new Map(sorted.map((info, i) => [info, i]));
 			for (const actual of attrInfos) {
 				// The first of those after it that should be before it, in the same render
@@ -461,7 +511,7 @@ export default createRule<Value, Options>({
 				const { startLine, startCol, raw } = expected.scopeNode;
 				report({
 					scope: { rule: node.rule, startLine, startCol, raw },
-					message: t(`{0} ${ms} be before {1}`, `"${expected.name}"`, `"${actual.name}"`),
+					message: t(`{0} ${ms} be before {1}`, `"${nameOf(expected)}"`, `"${nameOf(actual)}"`),
 					fix: fixer => {
 						const arranged = rearrange(document.raw, all, sorted);
 						return arranged ? fixer.replaceRange(arranged.range, arranged.text) : [];

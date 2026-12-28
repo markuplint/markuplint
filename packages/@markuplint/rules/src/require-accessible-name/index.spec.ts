@@ -3361,3 +3361,68 @@ test('[require-accessible-name-229] a content that the markup does not tell name
 	expect(await violations('<fieldset role="img">{x}</fieldset>')).toStrictEqual([]);
 	expect(await violations('<select><option>{x}</option></select>')).not.toContain('<option>');
 });
+
+describe('Svelte, with its spec: a style directive', () => {
+	const svelte = {
+		parser: { '.*': '@markuplint/svelte-parser' },
+		specs: { '.*': '@markuplint/svelte-spec' },
+	};
+	const violations = async (code: string) => (await mlRuleTest(rule, code, svelte)).violations.map(({ raw }) => raw);
+
+	test.each([
+		'<button hidden style:display="block"></button>',
+		'<button hidden style:display={a}></button>',
+		'<button hidden style:display></button>',
+		'<button style:display={a}></button>',
+		"<button style:display={'block'}></button>",
+		'<button style:display="{a}none"></button>',
+		'<button style="display:none" style:display={null}></button>',
+		'<button style="display:none" style:display|important="block"></button>',
+		'<button style:display="block"></button>',
+		'<button style="display:none" style:display="block"></button>',
+		'<button style:color="red"></button>',
+	])('[require-accessible-name-230] shows the element: %s', async code => {
+		expect(await violations(code)).toStrictEqual([code.replace('</button>', '')]);
+	});
+
+	test.each([
+		'<button style:display="none"></button>',
+		'<button style:visibility="hidden"></button>',
+		"<button style:display={'none'}></button>",
+		'<button style="{a}" style:display="none"></button>',
+		'<button style:content-visibility="hidden"></button>',
+		"<button hidden style:display={'none'}></button>",
+		'<button hidden style:display={null}></button>',
+		'<button hidden style:display={undefined}></button>',
+		'<button hidden style:display=""></button>',
+		'<div style="visibility:hidden"><button style:visibility="bogus"></button></div>',
+		"<div style='visibility:hidden'><button style:visibility={'bogus'}></button></div>",
+		'<button style:display="{\'none\'}"></button>',
+		'<button hidden style:display="none"></button>',
+		'<button hidden style:color={a}></button>',
+		'<button style:color="red" style="display:none"></button>',
+		'<button style="display:none" style:color={a}></button>',
+	])('[require-accessible-name-231] hides the element, or does not show it: %s', async code => {
+		expect(await violations(code)).toStrictEqual([]);
+	});
+});
+
+test.each([
+	['@markuplint/html-parser', '<button hidden style:display="block"></button>'],
+	['@markuplint/vue-parser', '<template><button hidden style:display="block"></button></template>'],
+])('[require-accessible-name-232] style:display is an attribute that shows nothing: %s', async (parser, code) => {
+	expect((await mlRuleTest(rule, code, { parser: { '.*': parser } })).violations).toStrictEqual([]);
+});
+
+test.each([
+	'<button data-hx-on::load="a">',
+	'<button data-hx-on:htmx:load="a">',
+	'<button data-hx-on:click="a">',
+	'<button DATA-HX-ON--load="a">',
+	'<button hx-on::load="a">',
+])('[require-accessible-name-233] an event of htmx gives no name: %s', async code => {
+	const { violations } = await mlRuleTest(rule, `${code}</button>`, { specs: { '.*': '@markuplint/htmx-spec' } });
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: code },
+	]);
+});

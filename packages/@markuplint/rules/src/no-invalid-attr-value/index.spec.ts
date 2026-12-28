@@ -5761,3 +5761,55 @@ test.each(['<a href="/" rel="">x</a>', '<link rel="" href="/a.css">', '<form rel
 		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
 	},
 );
+
+describe('the values that htmx takes', () => {
+	const htmx = { specs: { '.*': '@markuplint/htmx-spec' } };
+
+	test.each([
+		'<div hx-boost="true"></div>',
+		'<div data-hx-boost="true"></div>',
+		'<div hx-boost="false"></div>',
+		'<div hx-boost="unset"></div>',
+		'<input hx-validate="true">',
+		'<input data-hx-validate="true">',
+		'<div id="a" hx-preserve></div>',
+		'<div id="a" hx-preserve="true"></div>',
+		'<div id="a" data-hx-preserve="true"></div>',
+		'<div hx-disable></div>',
+		'<div hx-disable="true"></div>',
+		'<div data-hx-disable="true"></div>',
+		'<div hx-history-elt></div>',
+		'<div data-hx-history-elt="true"></div>',
+		'<div data-hx-get="/a" data-hx-foo="b"></div>',
+	])('[no-invalid-attr-value-408] are valid: %s', async code => {
+		expect((await mlRuleTest(rule, code, htmx)).violations).toStrictEqual([]);
+	});
+
+	// htmx compares the value with `'true'`, so any other value does nothing
+	test.each([
+		['<div hx-boost></div>', 14, 'The "hx-boost" attribute expects either "true", "false", "unset"'],
+		['<div hx-boost="TRUE"></div>', 16, 'The "hx-boost" attribute expects either "true", "false", "unset"'],
+		[
+			'<div data-hx-boost="yes"></div>',
+			21,
+			'The "data-hx-boost" attribute expects either "true", "false", "unset"',
+		],
+		['<input hx-validate>', 19, 'The "hx-validate" attribute expects either "true", "false"'],
+		[
+			'<div id="a" hx-preserve="false"></div>',
+			26,
+			'The "hx-preserve" attribute expects either "", "hx-preserve". Or, the "hx-preserve" attribute expects "true"',
+		],
+	])('[no-invalid-attr-value-409] any other value is reported: %s', async (code, col, message) => {
+		const { violations } = await mlRuleTest(rule, code, htmx);
+		expect(violations.map(v => ({ line: v.line, col: v.col, message: v.message }))).toStrictEqual([
+			{ line: 1, col, message },
+		]);
+	});
+
+	test('[no-invalid-attr-value-410] an attribute that is only looked for is valid without a value in JSX', async () => {
+		const jsx = { ...htmx, parser: { '.*': '@markuplint/jsx-parser' } };
+		const code = '<div id="a" data-hx-history-elt data-hx-preserve data-hx-disable />';
+		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
+	});
+});

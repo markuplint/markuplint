@@ -2066,3 +2066,25 @@ test('[no-unknown-attr-115] an attribute that `x-bind:` of Alpine.js binds in As
 	});
 	expect(violations.map(({ raw }) => raw)).toStrictEqual(['x-bind:hreff']);
 });
+
+test('[no-unknown-attr-116] htmx: hx-on takes an event of any name', async () => {
+	const code = '<b hx-on:my-event="a" hx-on-my-event="a" data-hx-on:my-event="a">x</b>';
+	const { violations } = await mlRuleTest(rule, code, { specs: { '.*': '@markuplint/htmx-spec' } });
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-117] Vue: the options name a bound attribute as it is written', async () => {
+	const lint = async (options: object) => {
+		const { violations } = await mlRuleTest(rule, '<template><b :foo="a">x</b></template>', {
+			parser: { '.*': '@markuplint/vue-parser' },
+			specs: { '.*': '@markuplint/vue-spec' },
+			rule: { options },
+		});
+		return violations.length;
+	};
+	expect(await lint({})).toBe(1);
+	expect(await lint({ allowAttrs: [':foo'] })).toBe(0);
+	expect(await lint({ allowAttrs: ['foo'] })).toBe(0);
+	expect(await lint({ allowAttrs: [':bar'] })).toBe(1);
+	expect(await lint({ ignoreAttrNamePrefix: [':'] })).toBe(0);
+});

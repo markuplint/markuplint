@@ -24,6 +24,9 @@ type Option = {
 	 * HTML syntax and for an HTML element that code sets through the DOM API (JSX, MDX, Vue), exact for an
 	 * SVG/MathML element there, and a component's props are not folded.
 	 *
+	 * A directive is disallowed only by the name that it is written with (`@click`, `hx-on:click`): what it resolves to
+	 * (`onclick`) is not an attribute that the page gets.
+	 *
 	 * @since 3.7.0
 	 */
 	disallowAttrs?: (string | Attr)[] | Record<string, AttributeType | Pattern>;
@@ -39,12 +42,22 @@ type Attr = {
 	value: AttributeType | Pattern;
 };
 
+function namesOf(option: Option['disallowAttrs']): readonly string[] {
+	if (!option) {
+		return [];
+	}
+	return Array.isArray(option)
+		? option.map(entry => (typeof entry === 'string' ? entry : entry.name))
+		: Object.keys(option);
+}
+
 export default createRule<boolean, Option>({
 	meta: meta,
 	defaultOptions: {},
 	async verify({ document, report, t }) {
 		// Whether an entry of `disallowAttrs` is the attribute is up to the attribute: the DOM decides
-		// whether two spellings are one name (`MLAttr#isNamedBy`).
+		// whether two spellings are one name, and a directive has the name that it is written with
+		// as well (`MLAttr#isNamedBy`).
 		const lookupDisallowed = createNameOptionLookup<AttributeType | Pattern | 'Any'>('Any');
 
 		await document.walkOn('Attr', attr => {
@@ -52,16 +65,19 @@ export default createRule<boolean, Option>({
 			if (attr.mayBeConsumed) {
 				return;
 			}
-			if (attr.isDirective) {
-				return;
-			}
-
-			const name = attr.name;
 			const value = attr.value;
 			const valueNode = attr.valueNode;
 			const attrName = attr.nameNode;
 
-			const disallowValue = lookupDisallowed(attr.rule.options.disallowAttrs, attr);
+			const { disallowAttrs } = attr.rule.options;
+			const isNamedAsWritten = namesOf(disallowAttrs).some(name => attr.isWrittenAs(name));
+			if (attr.isDirective && !isNamedAsWritten) {
+				return;
+			}
+
+			// The name that the user wrote in the option
+			const name = isNamedAsWritten && attrName ? attrName.raw : attr.name;
+			const disallowValue = lookupDisallowed(disallowAttrs, attr);
 			if (disallowValue === undefined) {
 				return;
 			}
