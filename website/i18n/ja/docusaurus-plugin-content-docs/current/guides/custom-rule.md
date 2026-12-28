@@ -146,6 +146,12 @@ report({
 });
 ```
 
+### コンポーネント
+
+対応する[プリテンダー](/docs/guides/beyond-html#pretenders)のあるコンポーネントの`localName`と属性は、プリテンダーで指定した要素のものです。`matches()`、`closest()`、`querySelector()`では、コンポーネントの名前でも見つかります。プリテンダーが`button`なら、`MyButton`も`button`も`<MyButton>`に一致します（セレクタのガイドの[コンポーネント](/docs/guides/selectors#components)を参照）。
+
+`rawName`は、ソースコードに書かれている名前です。コンポーネントに書かれている属性が`attributes`に含まれるのは、プリテンダーに[`inheritAttrs`](/docs/configuration/properties#asinheritattrs)があるときだけです。ないときは、`<MyButton class="a">`に対して`matches('[class]')`は`true`を返しますが、`getAttribute('class')`は`null`を返します。
+
 ### ツリー
 
 `<template>`要素の内容と宣言的シャドウルートは、DOMと同じく独立したツリーです。
