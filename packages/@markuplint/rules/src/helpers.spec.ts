@@ -609,7 +609,7 @@ test('createNameOptionLookup prefers the entry written as the attribute and othe
 	expect(lookup([{ name: 'X-Attr', value: 'Int' }, 'x-attr'], upper)).toBe('Any');
 });
 
-test('isFlagCheckedElement looks at an element of HTML, SVG and MathML, and not at a component that no pretender stands for', () => {
+test('isFlagCheckedElement looks at an element of HTML, SVG and MathML, and not at a component that has no pretender', () => {
 	expect(isFlagCheckedElement(createTestElement('<div></div>'))).toBe(true);
 	expect(isFlagCheckedElement(createTestElement('<svg></svg>'))).toBe(true);
 	expect(isFlagCheckedElement(createTestElement('<math></math>'))).toBe(true);

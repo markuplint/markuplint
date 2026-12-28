@@ -50,7 +50,7 @@ export const checkingInteractionInHidden: ElementChecker<boolean, Options> =
  * and it goes on from a declarative shadow root to its host.
  *
  * @param el - The element to start searching from (inclusive).
- * @returns The element that has it, as it is in the tree: the attribute of a component that a pretender stands for
+ * @returns The element that has it, as it is in the tree: the attribute of a component that has a pretender
  *   belongs to the stand-in, which is not `el`. `null` if neither `el` nor an ancestor is hidden.
  */
 function getClosestAriaHidden(

@@ -115,7 +115,7 @@ Specify the target element (tag) name. It is case-insensitive. In a Vue template
 
 #### `contents`
 
-Specify the allowed elements as an array. The order of the array is the **allowed content order**. Content that is not in the array is **not allowed**.
+Specify the allowed elements as an array. The order of the array is the **allowed content order**. Content that is not in the array is **not allowed**. Set `true` instead of an array to allow any content, or `false` to allow none.
 
 Use one of the six keywords `require`, `optional`, `oneOrMore`, `zeroOrMore`, `choice` and `transparent` for each item.
 
@@ -208,12 +208,35 @@ In a `choice`, the element is transparent only when the other choices don't take
 
 A `transparent` item is not checked, and any child is allowed, when it is in a group that can repeat (`{ "oneOrMore": [{ "transparent": ":not(b)" }] }`), or when the `choice` items that have one can be combined in more than 64 ways.
 
+#### `conditional`
+
+- Type: `Array`
+- Optional
+
+Set other `contents` for the elements that match a selector. Specify the selector in `condition`. An element gets the `contents` of the first item whose `condition` it matches, instead of the `contents` of the tag rule.
+
+```json class=config
+{
+  "rules": {
+    "permitted-contents": [
+      {
+        "tag": "x-list",
+        "contents": [{ "oneOrMore": "x-item" }],
+        "conditional": [{ "condition": "[empty]", "contents": [{ "require": "x-message" }] }]
+      }
+    ]
+  }
+}
+```
+
+If the source doesn't tell whether an element matches a `condition` ([Selectors that cannot be determined statically](/docs/guides/selectors#selectors-that-the-markup-does-not-decide)), the rule reports only what is not allowed in either case.
+
 ### Tag rules with the [`pretenders`](/docs/guides/beyond-html#pretenders) option
 
 When an element is mapped to an HTML element via [`pretenders`](/docs/guides/beyond-html#pretenders) (e.g., a JSX component `<Breadcrumbs>` that is treated as `<nav>`), this rule checks the element in two ways:
 
 1. As the HTML element. The element is checked against the HTML content model of the element that it is mapped to (e.g., `<nav>`). All other rules treat the element in this way too.
-2. By the component name. If you have written a tag rule for the component's original name (the name used in the source code), the element is also checked against that rule. Here, the child elements are matched by their component names too: `BreadcrumbList` matches `<BreadcrumbList>`, not the `<ol>` that it is mapped to.
+2. By the component name. If you have written a tag rule for the component's original name (the name used in the source code), the element is also checked against that rule. Here, the child elements are matched by their component names too: `BreadcrumbList` matches `<BreadcrumbList>`, not the `<ol>` that it is mapped to. A `condition` is checked against the component as it is written in the source code: `[title]` matches only if the attribute is written on the component, not if only the pretender adds it. The elements inside the component are matched in both ways there: `:has(ol)` and `:has(BreadcrumbList)` both match if it contains a `<BreadcrumbList>`.
 
 The second check runs only when **both** conditions are met:
 

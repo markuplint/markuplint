@@ -14,6 +14,7 @@
 import type { MLNode } from '../node/node.js';
 import type { MLASTBlockBehaviorType, MLASTFlatStatement } from '@markuplint/ml-ast';
 
+import { keepAsRead } from './as-written.js';
 import { combineChoices } from './combine-choices.js';
 import { HTML_NAMESPACE } from './tree-scope.js';
 
@@ -119,12 +120,7 @@ export class FlatBranchIndex {
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		node: MLNode<any, any>,
 	): readonly FlatBranch[] {
-		let branches = this.#branchesOfNodes.get(node);
-		if (!branches) {
-			branches = readFlatBranches(node);
-			this.#branchesOfNodes.set(node, branches);
-		}
-		return branches;
+		return keepAsRead(this.#branchesOfNodes, node, node.ownerMLDocument, () => readFlatBranches(node));
 	}
 }
 

@@ -253,7 +253,7 @@ test.each([
 	},
 );
 
-test('[no-unclosed-element-at-eof-014] a component that a pretender stands for is closed by its own tag', async () => {
+test('[no-unclosed-element-at-eof-014] a component that has a pretender is closed by its own tag', async () => {
 	const { violations } = await mlRuleTest(rule, '<SubmitButton />', {
 		rule: true,
 		parser: { '.*': '@markuplint/jsx-parser' },

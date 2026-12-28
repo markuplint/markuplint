@@ -1,4 +1,4 @@
-import type { PretenderContent } from '@markuplint/ml-config';
+import type { OriginalNode, PretenderContent } from '@markuplint/ml-config';
 
 import type { TagRule } from './types.js';
 
@@ -2576,6 +2576,103 @@ describe('the rule of a user tag that applies to a pretender', () => {
 		const { violations } = await mlRuleTest(rule, source, breadcrumbsConfig);
 		expect(violations).toStrictEqual([]);
 	});
+
+	const notAllowed = (name: string, col: number) => ({
+		severity: 'error',
+		line: 1,
+		col,
+		raw: `<${name}>`,
+		message: `The "${name}" element is not allowed in the "Outer" element in this context`,
+	});
+
+	test.each([
+		['Inner:has(i)', []],
+		['Inner:has(b)', [notAllowed('Inner', 8)]],
+		['Inner:not(:has(i))', [notAllowed('i', 15)]],
+		[':not(:has(i))', [notAllowed('i', 15)]],
+	])(
+		'[permitted-contents-484] a child that stands for a `template` is asked what it has as it is written: %s',
+		async (selector, expected) => {
+			const { violations } = await mlRuleTest(rule, '<Outer><Inner><i>x</i></Inner></Outer>', {
+				parser: { '.*': '@markuplint/svelte-parser' },
+				pretenders: [
+					{ selector: 'Outer', as: 'div' },
+					{ selector: 'Inner', as: 'template' },
+				],
+				rule: [{ tag: 'Outer', contents: [{ zeroOrMore: selector }] }],
+			});
+			expect(violations).toStrictEqual(expected);
+		},
+	);
+
+	const outer = (as: OriginalNode) => ({
+		parser: { '.*': '@markuplint/svelte-parser' },
+		pretenders: [{ selector: 'Outer', as }],
+	});
+
+	/** The rule of a component that takes `b`, but takes `i` when it meets the condition */
+	const takesIWhen = (condition: string) => [
+		{
+			tag: 'Outer',
+			contents: [{ zeroOrMore: 'b' }],
+			conditional: [{ condition, contents: [{ zeroOrMore: 'i' }] }],
+		},
+	];
+
+	test.each<readonly [string, string, OriginalNode, readonly unknown[]]>([
+		['<Outer><i>x</i></Outer>', ':has(i)', { element: 'template' }, []],
+		['<Outer><i>x</i></Outer>', ':not(:has(i))', { element: 'template' }, [notAllowed('i', 8)]],
+		['<Outer><i>x</i></Outer>', 'Outer:has(i)', { element: 'template' }, []],
+		['<Outer><i>x</i></Outer>', ':not(div)', { element: 'div' }, []],
+		['<Outer title="a"><i>x</i></Outer>', '[title]', { element: 'div' }, []],
+		['<Outer title="a"><i>x</i></Outer>', ':not([title])', { element: 'div' }, [notAllowed('i', 18)]],
+		// Whether it is written with the attribute is not told, so neither of the two contents is known to be wrong
+		['<Outer {...rest}><i>x</i></Outer>', '[title]', { element: 'div' }, []],
+		['<Outer {...rest}><i>x</i></Outer>', ':not([title])', { element: 'div' }, []],
+		// What a combinator joins to it is about the output, which has a `div` there
+		['<main><Outer><i>x</i></Outer></main>', 'main:has(> div) > Outer', { element: 'div' }, []],
+		[
+			'<main><Outer><i>x</i></Outer></main>',
+			'main:not(:has(> div)) > Outer',
+			{ element: 'div' },
+			[notAllowed('i', 14)],
+		],
+		// An attribute that it renders by itself
+		[
+			'<Outer><i>x</i></Outer>',
+			'[title]',
+			{ element: 'div', attrs: [{ name: 'title', value: 'a' }] },
+			[notAllowed('i', 8)],
+		],
+	])(
+		'[permitted-contents-485] a condition of the rule of a component is about the component as it is written: %s: %s: %j',
+		async (code, condition, as, expected) => {
+			const { violations } = await mlRuleTest(rule, code, { ...outer(as), rule: takesIWhen(condition) });
+			expect(violations).toStrictEqual(expected);
+		},
+	);
+
+	test.each(['<With>', '<With slot="default">'])(
+		'[permitted-contents-486] a component that renders no element around its children is judged by all that it renders, in the default slot of another one: %s',
+		async tag => {
+			const { violations } = await mlRuleTest(rule, `<List>${tag}<li>x</li></With></List>`, {
+				parser: { '.*': '@markuplint/svelte-parser' },
+				pretenders: [
+					{ selector: 'List', as: 'ul' },
+					{ selector: 'With', as: { element: '#fragment', contents: [{ element: 'b' }, { slot: true }] } },
+				],
+			});
+			expect(violations).toStrictEqual([
+				{
+					severity: 'error',
+					line: 1,
+					col: 7,
+					raw: tag,
+					message: 'The "b" element is not allowed in the "ul" element in this context',
+				},
+			]);
+		},
+	);
 });
 
 describe('a pretender in a content model that includes #custom', () => {

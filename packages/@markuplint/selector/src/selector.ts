@@ -6,7 +6,7 @@ import type {
 	SelectorResult,
 	Specificity,
 } from './types.js';
-import type { Reached, Step } from './combinator.js';
+import type { Likelihood, Names, Naming, Reached, Results, Step } from './combinator.js';
 import type { ReadonlyDeep } from 'type-fest';
 
 import { getPossibleHeadingLevels } from '@markuplint/ml-spec';
@@ -15,15 +15,22 @@ import debug from 'debug';
 import parser from 'postcss-selector-parser';
 
 import {
+	NAMING,
 	findByCombinator,
+	getCurrentResults,
+	higher,
+	isAnchorByDirective,
 	isFirstChild,
-	isMatchOfUnknownTop,
 	isUnknown,
+	joinNotTold,
+	matchCandidates,
+	matchOnce,
 	matchReached,
+	pickNext,
 	reachAncestors,
 	reachDescendants,
 	reachFollowing,
-	withAnchor,
+	withoutAnchor,
 } from './combinator.js';
 import { compareSpecificity } from './compare-specificity.js';
 import { log as coreLog } from './debug.js';
@@ -98,6 +105,9 @@ export type UnknownMatch = { readonly unknown: true; readonly specificity: Speci
  * {@link Selector#matchWithUnknown} tells it apart, for a reader whose answer must not be a report that the markup
  * cannot back. The parts of a selector combine as three-valued logic does (the details are at
  * `SelectorUnmatchedResult#unknown`).
+ *
+ * The methods read a component that stands for another element (`SelectorElement#isPretending`) only in the way that the
+ * host reads it at the moment. `matchSelector` reads it in both ways.
  */
 export class Selector {
 	#ruleset: Ruleset;
@@ -134,14 +144,25 @@ export class Selector {
 	 * matched
 	 */
 	matchWithUnknown(el: SelectorNode, scope?: SelectorNode | null): Specificity | false | UnknownMatch {
-		scope = scope ?? (isElement(el) ? el : null);
-		const results = this.search(el, scope);
-		const matched = results.filter(result => result.matched);
-		if (matched.length > 0) {
-			return getHighest(matched);
-		}
-		const unknown = results.filter(result => isUnknown(result));
-		return unknown.length > 0 ? { unknown: true, specificity: getHighest(unknown) } : false;
+		return toMatch(this.search(el, scope));
+	}
+
+	/**
+	 * Tests an element as {@link Selector#matchWithUnknown} does, but reads a component that stands for another element
+	 * (`SelectorElement#isPretending`) in both ways, as `matchSelector` and the combinators do: `section` and `Card` both
+	 * match a `Card` that stands for a `section`.
+	 *
+	 * @internal
+	 * @param el - The node to test
+	 * @param scope - The scope node for `:scope` pseudo-class resolution
+	 * @returns What {@link Selector#matchWithUnknown} gives
+	 */
+	matchSubject(el: SelectorNode, scope?: SelectorNode | null): Specificity | false | UnknownMatch {
+		// Only a component is read in two ways. Every element is matched against every selector of a configuration, so what
+		// the second way takes is not set up for the others
+		return isElement(el) && el.isPretending
+			? toMatch(this.#matchReached({ node: el, written: false, isSubject: true }, scope ?? el))
+			: this.matchWithUnknown(el, scope);
 	}
 
 	/**
@@ -154,13 +175,14 @@ export class Selector {
 	 */
 	search(el: SelectorNode, scope?: SelectorNode | null) {
 		scope = scope ?? (isElement(el) ? el : null);
-		return this.#ruleset.match(el, scope);
+		return withoutAnchor(() => this.#ruleset.match(el, scope));
 	}
 
 	/**
-	 * Tests whether the selector finds an element that is rendered away, which it does by naming it
-	 * ({@link Step#names}): what a query of the elements of the output asks, as a combinator does. `*` does not.
+	 * Tests whether the selector finds an element that is rendered away, which it does with a type, an ID, a class or an
+	 * attribute selector: what a query of the elements of the output asks, as a combinator does. `*` does not.
 	 *
+	 * @internal
 	 * @param el - An element that is rendered away
 	 * @param scope - The scope node for `:scope` pseudo-class resolution
 	 * @returns `true` if it does
@@ -170,13 +192,14 @@ export class Selector {
 		el: SelectorElement,
 		scope: SelectorNode,
 	): boolean {
-		return this.#ruleset.matchReached({ node: el, written: true }, scope).some(result => result.matched);
+		return this.#matchReached({ node: el, written: true }, scope).some(result => result.matched);
 	}
 
 	/**
 	 * The nearest ancestor that the selector matches, as `:closest()` looks for one: an element that is rendered away and
 	 * a component are found by the name that they are written with, too.
 	 *
+	 * @internal
 	 * @param el - The element to start from, which is not matched itself
 	 * @returns The ancestor, or `null` if the selector matches none
 	 */
@@ -185,15 +208,33 @@ export class Selector {
 		el: SelectorElement,
 	): SelectorElement | null {
 		for (const reached of reachAncestors(el, null)) {
-			if (
-				isElement(reached.node) &&
-				this.#ruleset.matchReached(reached, reached.node).some(result => result.matched)
-			) {
+			if (isElement(reached.node) && this.#matchReached(reached, reached.node).some(result => result.matched)) {
 				return reached.node;
 			}
 		}
 		return null;
 	}
+
+	#matchReached(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		reached: Reached,
+		scope: SelectorNode,
+	): SelectorResult[] {
+		return withoutAnchor(() => this.#ruleset.matchReached(reached, scope));
+	}
+}
+
+/**
+ * @param results - What each selector of a list gives
+ * @returns What the list gives (see {@link Selector#matchWithUnknown})
+ */
+function toMatch(results: readonly SelectorResult[]): Specificity | false | UnknownMatch {
+	const matched = results.filter(result => result.matched);
+	if (matched.length > 0) {
+		return getHighest(matched);
+	}
+	const unknown = results.filter(result => isUnknown(result));
+	return unknown.length > 0 ? { unknown: true, specificity: getHighest(unknown) } : false;
 }
 
 class Ruleset {
@@ -248,6 +289,15 @@ class Ruleset {
 		return this.#selectorGroup.map(selector => selector.subject);
 	}
 
+	/** Whether one of the selectors matches an element that the markup does not tell ({@link Step#matchNotTold}) */
+	matchNotTold(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		component: SelectorElement | null,
+		scope: SelectorNode | null,
+	): Likelihood {
+		return anyOf(this.subjects.map(subject => subject.matchNotTold(component, scope)));
+	}
+
 	/**
 	 * The specificity of the most specific selector of the list, which `:not()`, `:is()` and `:has()` have whichever of
 	 * them matches.
@@ -258,8 +308,24 @@ class Ruleset {
 		return getHighest(this.#selectorGroup);
 	}
 
-	match(el: SelectorNode, scope: SelectorNode | null): SelectorResult[] {
-		return this.#match(el, scope, (selector, logEnabled) => selector.match(el, scope, logEnabled));
+	/** Whether one of the selectors may go to a sibling of the element that it is matched against */
+	get mayGoToSibling(): boolean {
+		return this.#selectorGroup.some(selector => selector.mayGoToSibling);
+	}
+
+	/**
+	 * @param least - What a selector has to name at least to be matched (see {@link Step#match})
+	 * @param isByDirective - See {@link ByDirective}
+	 */
+	match(
+		el: SelectorNode,
+		scope: SelectorNode | null,
+		least: Naming = NAMING.nothing,
+		isByDirective: ByDirective = null,
+	): SelectorResult[] {
+		return this.#match(el, scope, (selector, logEnabled) =>
+			selector.match(el, scope, logEnabled, least, isByDirective),
+		);
 	}
 
 	/**
@@ -279,26 +345,36 @@ class Ruleset {
 	 * Matches the relative selectors of `:has()` against what is around an element.
 	 *
 	 * @param el - The element that they are relative to
-	 * @returns What each selector gives for each element that it may be about
+	 * @param isByDirective - Whether the compound selector that has the `:has()` names a directive of it
+	 * @returns What each selector gives for each element that it may be about ({@link matchCandidates})
 	 */
 	matchRelative(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		el: SelectorElement,
-	): SelectorResult[] {
+		isByDirective: boolean,
+	): readonly SelectorResult[] {
 		const { sel: logEnabled } = readFlags();
 		const inside = this.#selectorGroup.filter(selector => !selector.isAboutSiblings);
 		const after = this.#selectorGroup.filter(selector => selector.isAboutSiblings);
-		// What a relative selector matches is the element at its end, whatever is between it and the one it is relative to
-		const match = (selector: Readonly<StructuredSelector>, reached: Readonly<Reached>): SelectorResult => {
-			const result = selector.matchReached(reached, el, logEnabled);
-			return result.matched && isElement(reached.node) ? { ...result, nodes: [reached.node] } : result;
-		};
-		return withAnchor(el, () => [
+		const siblings = after.length > 0 ? reachFollowing(el) : [];
+		const candidates = [
 			...(inside.length > 0 ? reachDescendants(el) : []).flatMap(reached =>
-				inside.map(selector => match(selector, reached)),
+				inside.map(selector => ({ selector, reached })),
 			),
-			...after.flatMap(selector => reachFollowing(el, selector.isDeep).map(reached => match(selector, reached))),
-		]);
+			...after.flatMap(selector =>
+				(selector.isDeep
+					? siblings.flatMap(reached => [reached, ...reachDescendants(reached.node)])
+					: selector.headCombinator?.trim() === '+'
+						? pickNext(el, siblings)
+						: siblings
+				).map(reached => ({ selector, reached })),
+			),
+		];
+		return matchCandidates(el, isByDirective, siblings, candidates, ({ selector, reached }) => {
+			const result = selector.matchReached(reached, el, logEnabled);
+			// What a relative selector matches is the element at its end, whatever is between it and the one it is relative to
+			return result.matched && isElement(reached.node) ? { ...result, nodes: [reached.node] } : result;
+		});
 	}
 
 	#match(
@@ -401,6 +477,11 @@ class StructuredSelector {
 		this.specificity = this.#edge.specificity;
 	}
 
+	/** Whether it may go to a sibling of what it matches or, in the argument of `:has()`, of what it is relative to */
+	get mayGoToSibling() {
+		return this.isAboutSiblings || this.#edge.mayGoToSibling || hasPseudo(this.#selector, ':scope');
+	}
+
 	/** Whether the selector is relative to an element that comes before what it matches (`+ li`, `~ li`) */
 	get isAboutSiblings() {
 		const head = this.headCombinator?.trim();
@@ -415,8 +496,14 @@ class StructuredSelector {
 		return this.#edge;
 	}
 
-	match(el: SelectorNode, scope: SelectorNode | null, logEnabled: boolean): SelectorResult {
-		return this.#edge.match(el, scope, 0, logEnabled);
+	match(
+		el: SelectorNode,
+		scope: SelectorNode | null,
+		logEnabled: boolean,
+		least: Naming,
+		isByDirective: ByDirective,
+	): SelectorResult {
+		return this.#edge.match(el, scope, 0, logEnabled, least, isByDirective);
 	}
 
 	matchReached(
@@ -512,8 +599,6 @@ function misplacedTypeMessage(
  */
 class SelectorTarget {
 	attr: ReadonlyDeep<parser.Attribute>[] = [];
-	/** The attribute selectors that are about the element: {@link attr} and those in the list of `:is()` */
-	readonly attributes: ReadonlyDeep<parser.Attribute>[] = [];
 	class: ReadonlyDeep<parser.ClassName>[] = [];
 	#combinedFrom: {
 		target: ReadonlyDeep<SelectorTarget>;
@@ -523,16 +608,18 @@ class SelectorTarget {
 	readonly #extended: ExtendedPseudoClass;
 	id: ReadonlyDeep<parser.Identifier>[] = [];
 	#isAdded = false;
-	#names: Step<SelectorResult>['names'] = null;
+	#names: Names = NAMES_NOTHING;
 	/** The namespace that the type selector names, as {@link readNamespace} gives it */
 	#namespaceURI: string | null | undefined;
 	/** Each pseudo-class and what it does to an element, made when it is added (`compilePseudo`) */
 	readonly #pseudo: ({ readonly node: ReadonlyDeep<parser.Pseudo> } & CompiledPseudo)[] = [];
-	/** What it gives for each element, as far as {@link #mayKeep} allows */
-	readonly #results = new WeakMap<SelectorElement, SelectorResult>();
-	/** Those of the matches in which what is above the top is not known (`withUnknownTop`) */
-	readonly #resultsOfUnknownTop = new WeakMap<SelectorElement, SelectorResult>();
+	/** Whether it goes to a sibling of the element, or something in its pseudo-classes may */
+	mayGoToSibling = false;
+	/** The results that are kept from one match to the next, if it is about the tree only ({@link isAboutTreeOnly}) */
+	readonly #results: Results<SelectorResult> = [];
 	#specificity: Specificity = [0, 0, 0];
+	/** Whether every element matches what it has besides pseudo-classes: `*`, or nothing */
+	#takesAny = true;
 	tag: NamespacedNode<parser.Tag | parser.Universal> | null = null;
 
 	constructor(extended: ExtendedPseudoClass) {
@@ -564,22 +651,58 @@ class SelectorTarget {
 				this.class.length === 0 &&
 				this.attr.length === 0 &&
 				this.#pseudo.length === 1 &&
-				asciiLowerCase(this.#pseudo[0]!.node.value) === ':scope')
+				this.#pseudo[0]!.names === NAMES_SCOPE)
 		);
 	}
 
 	/** See {@link Step#names} */
-	get names(): Step<SelectorResult>['names'] {
-		return this.isAnchor ? 'scope' : this.#names;
+	get names(): Names {
+		return this.isAnchor ? NAMES_SCOPE : this.#names;
 	}
 
-	/** See {@link Step#namesDirectiveOf} */
-	namesDirectiveOf(
+	/** Its pseudo-classes. What the argument of `:has()` is relative to is a `:scope` that is not written */
+	get #pseudoClasses(): readonly CompiledPseudo[] {
+		return this.isAnchor ? [SCOPE] : this.#pseudo;
+	}
+
+	/** See {@link Step#matchNotTold} */
+	matchNotTold(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		component: SelectorElement | null,
+		scope: SelectorNode | null,
+	): Likelihood {
+		const compound = allOf([
+			this.#takesAny ? 'always' : 'maybe',
+			...this.#pseudoClasses.map(pseudo => pseudo.matchNotTold(component, scope)),
+		]);
+		const before = this.#combinedFrom && {
+			combinator: this.#combinedFrom.combinator,
+			step: this.#combinedFrom.target.toStep(scope, 0, false),
+		};
+		return joinNotTold(compound, before, component, scope);
+	}
+
+	/** Whether it names a directive of the element, apart from its lists */
+	#namesDirectiveOf(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		el: SelectorElement,
 	): boolean {
-		return this.attributes.some(attr =>
-			[...el.attributes].some(attrOfEl => attrOfEl.isDirective && isNamedBy(attr, attrOfEl, el)),
+		return (
+			this.attr.some(attr =>
+				[...el.attributes].some(attrOfEl => attrOfEl.isDirective && isNamedBy(attr, attrOfEl, el)),
+			) ||
+			(this.#pseudoClasses.some(({ names }) => names === NAMES_SCOPE) && isAnchorByDirective())
+		);
+	}
+
+	/** Whether a selector in one of its lists may name a directive of the element */
+	#mayNameDirectiveInList(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		el: SelectorElement,
+	): boolean {
+		return (
+			this.#pseudo.some(({ names }) => names.most === NAMING.directive) &&
+			[...el.attributes].some(attr => attr.isDirective)
 		);
 	}
 
@@ -598,28 +721,29 @@ class SelectorTarget {
 			case 'universal': {
 				this.tag = selector;
 				this.#namespaceURI = readNamespace(selector, ELEMENT_NAMESPACES, source);
+				this.#takesAny &&= this.#namespaceURI === undefined;
 				break;
 			}
 			case 'tag': {
 				assertName(selector, source);
 				this.tag = selector;
 				this.#namespaceURI = readNamespace(selector, ELEMENT_NAMESPACES, source);
-				this.#names = 'element';
-				this.#addSpecificity([0, 0, 1]);
+				this.#takesAny = false;
+				this.#add(NAMES_ELEMENT, [0, 0, 1]);
 				break;
 			}
 			case 'id': {
 				assertName(selector, source);
 				this.id.push(selector);
-				this.#names = 'element';
-				this.#addSpecificity([1, 0, 0]);
+				this.#takesAny = false;
+				this.#add(NAMES_ELEMENT, [1, 0, 0]);
 				break;
 			}
 			case 'class': {
 				assertName(selector, source);
 				this.class.push(selector);
-				this.#names = 'element';
-				this.#addSpecificity([0, 1, 0]);
+				this.#takesAny = false;
+				this.#add(NAMES_ELEMENT, [0, 1, 0]);
 				break;
 			}
 			case 'attribute': {
@@ -627,24 +751,30 @@ class SelectorTarget {
 				readNamespace(selector, NAMESPACES, source);
 				assertAttribute(selector, source);
 				this.attr.push(selector);
-				this.attributes.push(selector);
-				this.#names = 'element';
-				this.#addSpecificity([0, 1, 0]);
+				this.#takesAny = false;
+				this.#add(NAMES_ATTRIBUTE, [0, 1, 0]);
 				break;
 			}
 			case 'pseudo': {
 				const pseudo = compilePseudo(selector, source, this.#extended);
 				this.#pseudo.push({ node: selector, ...pseudo });
-				this.attributes.push(...pseudo.attributes);
-				this.#names = this.#names === 'element' ? 'element' : (pseudo.names ?? this.#names);
-				this.#addSpecificity(pseudo.specificity);
+				this.mayGoToSibling ||= pseudo.mayGoToSibling;
+				this.#add(pseudo.names, pseudo.specificity);
 				break;
 			}
 		}
 	}
 
+	#add(names: Names, specificity: Specificity) {
+		const { least, most } = this.#names;
+		this.#names = { least: higher(least, names.least), most: higher(most, names.most) };
+		this.#addSpecificity(specificity);
+	}
+
+	/** @param target - What is before it, to which nothing is added any more */
 	from(target: ReadonlyDeep<SelectorTarget>, combinator: Combinator) {
 		this.#combinedFrom = { target, combinator };
+		this.mayGoToSibling ||= combinator === '+' || combinator === '~';
 		this.#addSpecificity(target.specificity);
 	}
 
@@ -656,9 +786,17 @@ class SelectorTarget {
 	/**
 	 * @param logEnabled - `selLog.enabled`, read once by `Ruleset.match` and threaded through the recursion
 	 * so that each combinator step and ancestor does not pay the `enabled` getter again.
+	 * @param isByDirective - See {@link ByDirective}
 	 */
-	match(el: SelectorNode, scope: SelectorNode | null, count: number, logEnabled: boolean): SelectorResult {
-		const result = this.#match(el, scope, count, logEnabled);
+	match(
+		el: SelectorNode,
+		scope: SelectorNode | null,
+		count: number,
+		logEnabled: boolean,
+		least: Naming,
+		isByDirective: ByDirective,
+	): SelectorResult {
+		const result = this.#match(el, scope, count, logEnabled, least, isByDirective);
 		if (logEnabled) {
 			const nodeName = el.nodeName;
 			const selector = this.#combinedFrom?.target.toString() ?? this.toString();
@@ -668,21 +806,16 @@ class SelectorTarget {
 				selLog(`† Scope is the ${scope?.nodeName ?? null}`);
 			}
 		}
-		delete result.combinator;
+		if (result.combinator) {
+			delete result.combinator;
+		}
 		return result;
 	}
 
 	/**
-	 * Whether a combinator that leads here may take what was found before: every element of a long list may lead to all
-	 * those before it (`li ~ li ~ li`). It is so when something is before it, as it is matched at once otherwise, and when
-	 * nothing in it is about another thing than the tree: a pseudo-class may ask for the scope, or for what is being
-	 * computed (`:aria(has name)`).
+	 * Whether nothing in it, or in what is before it, is about another thing than the tree: it has no pseudo-class, which may
+	 * ask for the scope or for what is being computed (`:aria(has name)`), and does not stand for the scope
 	 */
-	get #mayKeep(): boolean {
-		return this.#combinedFrom !== null && this.isAboutTreeOnly;
-	}
-
-	/** Whether it has no pseudo-class, nor does anything before it, and does not stand for the scope */
 	get isAboutTreeOnly(): boolean {
 		return this.#isAdded && this.#pseudo.length === 0 && (this.#combinedFrom?.target.isAboutTreeOnly ?? true);
 	}
@@ -692,21 +825,18 @@ class SelectorTarget {
 		return {
 			names: this.names,
 			isScope: this.isScope,
-			takesAny:
-				this.tag?.type === 'universal' &&
-				this.#namespaceURI === undefined &&
-				!this.#names &&
-				this.#pseudo.length === 0,
-			namesDirectiveOf: el => this.namesDirectiveOf(el),
-			match: node => {
+			isAnchor: this.isAnchor,
+			matchNotTold: component => this.matchNotTold(component, scope),
+			match: (node, least, { isAsWritten, isSettled }) => {
 				if (isElement(node)) {
-					const kept = this.#mayKeep && !logEnabled && node.isSettled;
-					const results = isMatchOfUnknownTop() ? this.#resultsOfUnknownTop : this.#results;
-					const result = (kept && results.get(node)) || this.match(node, scope, count, logEnabled);
-					if (kept) {
-						results.set(node, result);
+					const match = () => this.match(node, scope, count, logEnabled, least, null);
+					// It is matched at once when nothing is before it. The log tells of every match
+					if (!this.#combinedFrom || logEnabled) {
+						return match();
 					}
-					return result;
+					const results =
+						isSettled && this.isAboutTreeOnly ? this.#results : getCurrentResults<SelectorResult>(this);
+					return matchOnce(results, node, least, isAsWritten, match);
 				}
 				// Nothing is around or before such a scope
 				return node === scope && this.isScope
@@ -726,13 +856,46 @@ class SelectorTarget {
 		].join('');
 	}
 
+	/**
+	 * Matches it as one that names a directive of the element and as one that does not, when both are open: with the selectors
+	 * of its lists that name one, and without them ({@link ByDirective}).
+	 */
 	#match(
 		el: SelectorNode,
 		scope: SelectorNode | null,
 		count: number,
 		logEnabled: boolean,
+		least: Naming,
+		isByDirective: ByDirective,
 	): SelectorResult & { combinator?: string } {
-		const unitCheck = this.#matchWithoutCombineChecking(el, scope);
+		if (isByDirective ?? (!this.mayGoToSibling || least === NAMING.directive || !isElement(el))) {
+			return this.#matchAs(el, scope, count, logEnabled, least, true);
+		}
+		const matchAs = (isByDirective: boolean, least: Naming) =>
+			this.#matchAs(el, scope, count, logEnabled, least, isByDirective);
+		if (isElement(el) && this.#namesDirectiveOf(el)) {
+			return isByDirective === null ? matchAs(true, least) : { specificity: this.specificity, matched: false };
+		}
+		const named =
+			isByDirective === null && isElement(el) && this.#mayNameDirectiveInList(el)
+				? matchAs(true, NAMING.directive)
+				: null;
+		if (named?.matched) {
+			return named;
+		}
+		const result = matchAs(false, least);
+		return !result.matched && named && isUnknown(named) ? { ...result, unknown: true } : result;
+	}
+
+	#matchAs(
+		el: SelectorNode,
+		scope: SelectorNode | null,
+		count: number,
+		logEnabled: boolean,
+		least: Naming,
+		isByDirective: boolean,
+	): SelectorResult & { combinator?: string } {
+		const unitCheck = this.#matchWithoutCombineChecking(el, scope, least, isByDirective);
 		if (!unitCheck.matched && !isUnknown(unitCheck)) {
 			return unitCheck;
 		}
@@ -742,7 +905,15 @@ class SelectorTarget {
 		if (!isNonDocumentTypeChildNode(el)) {
 			return unitCheck;
 		}
-		const combined = this.#matchCombinator(el, scope, count, logEnabled, unitCheck, this.#combinedFrom);
+		const combined = this.#matchCombinator(
+			el,
+			scope,
+			count,
+			logEnabled,
+			unitCheck,
+			isByDirective,
+			this.#combinedFrom,
+		);
 		if (unitCheck.matched || (!combined.matched && !isUnknown(combined))) {
 			return combined;
 		}
@@ -762,27 +933,30 @@ class SelectorTarget {
 		count: number,
 		logEnabled: boolean,
 		unitCheck: SelectorResult,
+		isByDirective: boolean,
 		{ target, combinator }: { target: ReadonlyDeep<SelectorTarget>; combinator: Combinator },
 	): SelectorResult & { combinator?: string } {
-		const not: SelectorMatchedResult[] = [];
+		const base = { combinator: combinator === ' ' ? '␣' : combinator, specificity: this.specificity };
+		const not = new Set<SelectorMatchedResult>();
 		const step = target.toStep(scope, count + 1, logEnabled);
-		const found = findByCombinator(combinator, el, scope, this.namesDirectiveOf(el), {
+		const found = findByCombinator(combinator, el, scope, isByDirective, {
 			...step,
-			match: node => {
-				const res = step.match(node);
-				if (!res.matched && res.not) {
-					not.push(...res.not);
+			match: (node, least, reading) => {
+				const res = step.match(node, least, reading);
+				if (!res.matched) {
+					for (const result of res.not ?? []) {
+						not.add(result);
+					}
 				}
 				return res;
 			},
 		});
-		const base = { combinator: combinator === ' ' ? '␣' : combinator, specificity: this.specificity };
 		if (found.match?.matched) {
 			// The element that a selector is relative to is no part of what it matches
 			const { nodes } = target.isAnchor && unitCheck.matched ? unitCheck : found.match;
 			return { ...base, matched: true, nodes, has: found.match.has };
 		}
-		return { ...base, matched: false, not, ...(found.unknown ? { unknown: true as const } : {}) };
+		return { ...base, matched: false, not: [...not], ...(found.unknown ? { unknown: true as const } : {}) };
 	}
 
 	/**
@@ -791,11 +965,29 @@ class SelectorTarget {
 	 *
 	 * @param el
 	 * @param scope
+	 * @param least - See {@link Step#match}
+	 * @param isByDirective - See {@link PseudoMatcher}
 	 */
-	#matchWithoutCombineChecking(el: SelectorNode, scope: SelectorNode | null): SelectorResult {
+	#matchWithoutCombineChecking(
+		el: SelectorNode,
+		scope: SelectorNode | null,
+		least: Naming,
+		isByDirective: boolean,
+	): SelectorResult {
 		const specificity = this.specificity;
 
 		if (!isElement(el)) {
+			return {
+				specificity,
+				matched: false,
+			};
+		}
+
+		// Whether the compound selector itself names at least `least`. If not, a selector in one of its lists has to match
+		// that does
+		const isNamed = least <= this.names.least || (least === NAMING.directive && this.#namesDirectiveOf(el));
+		const lists = isNamed ? [] : this.#pseudoClasses.filter(({ names }) => names.most >= least);
+		if (!isNamed && lists.length === 0) {
 			return {
 				specificity,
 				matched: false,
@@ -818,21 +1010,15 @@ class SelectorTarget {
 		let unknown = false;
 		let failsBesideNot = false;
 
-		if (this.isAnchor && !isScope(el, scope)) {
-			matched = false;
-		}
-
-		if (matched) {
-			for (const id of this.id) {
-				const state = idState(id.value, el);
-				if (state === false) {
-					matched = false;
-					unknown = false;
-					break;
-				}
-				if (state === 'unknown') {
-					unknown = true;
-				}
+		for (const id of this.id) {
+			const state = idState(id.value, el);
+			if (state === false) {
+				matched = false;
+				unknown = false;
+				break;
+			}
+			if (state === 'unknown') {
+				unknown = true;
 			}
 		}
 
@@ -870,8 +1056,8 @@ class SelectorTarget {
 		}
 
 		if (matched) {
-			for (const { match: pseudoMatcher } of this.#pseudo) {
-				const pseudoRes = pseudoMatcher(el, scope);
+			for (const { match: pseudoMatcher } of this.#pseudoClasses) {
+				const pseudoRes = pseudoMatcher(el, scope, NAMING.nothing, isByDirective);
 
 				if (pseudoRes.matched) {
 					has.push(...pseudoRes.has);
@@ -883,6 +1069,14 @@ class SelectorTarget {
 					matched = false;
 					unknown = false;
 				}
+			}
+		}
+
+		if (matched && !isNamed) {
+			const byName = lists.map(({ match }) => match(el, scope, least, isByDirective));
+			if (byName.every(res => !res.matched)) {
+				unknown = byName.some(res => isUnknown(res));
+				matched = unknown;
 			}
 		}
 
@@ -1430,29 +1624,63 @@ function readCombinator(combinator: string, selector: string): Combinator {
 }
 
 /**
+ * Whether a compound selector names a directive of the element, on which it depends which siblings the element has
+ * ({@link findByCombinator}). A selector in a list is one compound selector with the one that has the list:
+ * `li:is([v-else]):is(ol + li)` is `ol + li[v-else]`. So it is settled before what is in them is matched:
+ *
+ * - `true`: one of them does, whichever that is
+ * - `false`: none of them does. A selector that does is not the one that matches
+ * - `null`: nothing is around that tells
+ */
+type ByDirective = boolean | null;
+
+/**
  * What a pseudo-class does to an element, made once when the selector is created by {@link compilePseudo}.
  */
 type PseudoMatcher = (
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 	scope: SelectorNode | null,
+	/** See {@link Step#match}. It is for a pseudo-class with a list, of which the selectors may name something */
+	least: Naming,
+	/** Whether the compound selector that has the pseudo-class is matched as one that names a directive ({@link ByDirective}) */
+	isByDirective: boolean,
 ) => SelectorResult;
 
 type CompiledPseudo = {
 	readonly match: PseudoMatcher;
 	readonly specificity: Specificity;
 	/** See {@link Step#names} */
-	readonly names: Step<SelectorResult>['names'];
-	/** The attribute selectors in its list that are about the element itself */
-	readonly attributes: readonly ReadonlyDeep<parser.Attribute>[];
+	readonly names: Names;
+	/** Whether a selector in it may go to a sibling of the element */
+	readonly mayGoToSibling: boolean;
+	/** See {@link Step#matchNotTold} */
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	matchNotTold(component: SelectorElement | null, scope: SelectorNode | null): Likelihood;
 };
 
-/** A pseudo-class that weighs as one and does not name the element */
+/** A pseudo-class that does not name the element. It has the specificity of a class, unless another one is given */
 function pseudoClass(match: PseudoMatcher, specificity: Specificity = PSEUDO_CLASS): CompiledPseudo {
-	return { match, specificity, names: null, attributes: [] };
+	return { match, specificity, names: NAMES_NOTHING, mayGoToSibling: false, matchNotTold: () => 'maybe' };
 }
 
 const PSEUDO_CLASS: Specificity = [0, 1, 0];
+
+const NAMES_NOTHING: Names = { least: NAMING.nothing, most: NAMING.nothing };
+/**
+ * The compound selector that has a `:has()` may name a directive of the element that its argument is relative to:
+ * `[v-if]:has(+ li)` is for the `li` after an element with the directive
+ */
+const NAMES_SCOPE: Names = { least: NAMING.scope, most: NAMING.directive };
+const NAMES_ELEMENT: Names = { least: NAMING.element, most: NAMING.element };
+const NAMES_ATTRIBUTE: Names = { least: NAMING.element, most: NAMING.directive };
+
+/** `:scope`, and what the argument of `:has()` is relative to, which is not written */
+const SCOPE: CompiledPseudo = {
+	...pseudoClass((el, scope, least) => simpleResult(el, least <= NAMING.scope && isScope(el, scope))),
+	names: NAMES_SCOPE,
+	matchNotTold: isScopeNotTold,
+};
 
 /**
  * Reads a pseudo-class once, when the selector is created, and returns what it does to an element.
@@ -1494,7 +1722,7 @@ function compilePseudo(
 		case ':closest': {
 			const ruleset = new Ruleset(readSelectorList(pseudo, selector, false), extended);
 			const { specificity } = ruleset;
-			return pseudoClass((el, scope) => {
+			const match: PseudoMatcher = (el, scope) => {
 				let unknown = false;
 				for (const reached of reachAncestors(el, null)) {
 					const resList = ruleset.matchReached(reached, scope);
@@ -1512,7 +1740,17 @@ function compilePseudo(
 					}
 				}
 				return unknown ? { specificity, matched: false, unknown: true } : { specificity, matched: false };
-			}, specificity);
+			};
+			return {
+				...pseudoClass(match, specificity),
+				matchNotTold: (component, scope) =>
+					anyOf(
+						ruleset.subjects.map(subject => {
+							const before = { combinator: ' ', step: subject.toStep(scope, 0, false) } as const;
+							return joinNotTold('always', before, component, scope);
+						}),
+					),
+			};
 		}
 
 		/**
@@ -1521,8 +1759,9 @@ function compilePseudo(
 		case ':not': {
 			const ruleset = new Ruleset(readSelectorList(pseudo, selector, false), extended);
 			const { specificity } = ruleset;
-			return pseudoClass((el, scope) => {
-				const resList = ruleset.match(el, scope);
+			const match: PseudoMatcher = (el, scope, _, isByDirective) => {
+				// What is in it is another compound selector, which may name a directive when the one that has it does not
+				const resList = ruleset.match(el, scope, NAMING.nothing, isByDirective ? true : null);
 				const not = resList.filter((r): r is SelectorMatchedResult => r.matched);
 				if (not.length === 0) {
 					// What is not decided is not known to fail either: `:not()` of it is not decided
@@ -1541,7 +1780,12 @@ function compilePseudo(
 					matched: false,
 					not,
 				};
-			}, specificity);
+			};
+			return {
+				...pseudoClass(match, specificity),
+				mayGoToSibling: ruleset.mayGoToSibling,
+				matchNotTold: (component, scope) => OPPOSITE[ruleset.matchNotTold(component, scope)],
+			};
 		}
 		case ':is': {
 			return compileMatchesAny(readSelectorList(pseudo, selector, true), extended);
@@ -1554,8 +1798,8 @@ function compilePseudo(
 			}
 			const ruleset = new Ruleset(list, extended, true);
 			const { specificity } = ruleset;
-			return pseudoClass(el => {
-				const resList = ruleset.matchRelative(el);
+			const match: PseudoMatcher = (el, _scope, _least, isByDirective) => {
+				const resList = ruleset.matchRelative(el, isByDirective);
 				const has = resList.filter((r): r is SelectorMatchedResult => r.matched);
 				if (has.length > 0) {
 					return {
@@ -1568,7 +1812,8 @@ function compilePseudo(
 				return resList.some(r => isUnknown(r))
 					? { specificity, matched: false, unknown: true }
 					: { specificity, matched: false };
-			}, specificity);
+			};
+			return { ...pseudoClass(match, specificity), mayGoToSibling: ruleset.mayGoToSibling };
 		}
 		case ':where': {
 			return {
@@ -1578,7 +1823,7 @@ function compilePseudo(
 		}
 		case ':scope': {
 			assertNoArgument(pseudo, selector);
-			return { ...pseudoClass((el, scope) => simpleResult(el, isScope(el, scope))), names: 'scope' };
+			return SCOPE;
 		}
 		case ':root': {
 			assertNoArgument(pseudo, selector);
@@ -1681,15 +1926,19 @@ function compilePseudo(
  */
 function compileMatchesAny(list: ReadonlyDeep<parser.Selector[]>, extended: ExtendedPseudoClass): CompiledPseudo {
 	const ruleset = new Ruleset(list, extended);
-	const { specificity, subjects } = ruleset;
-	const names = subjects.map(subject => subject.names);
+	const { specificity } = ruleset;
+	const names = ruleset.subjects.map(subject => subject.names);
 	return {
 		specificity,
-		// It names an element if each selector does, as it is not known which of them an element matches
-		names: names.length === 0 || names.includes(null) ? null : names.includes('scope') ? 'scope' : 'element',
-		attributes: subjects.flatMap(subject => subject.attributes),
-		match: (el, scope) => {
-			const resList = ruleset.match(el, scope);
+		names: {
+			// An empty list has none, and the lowest of nothing is `Infinity`
+			least: Math.min(NAMING.element, ...names.map(({ least }) => least)) as Naming,
+			most: Math.max(NAMING.nothing, ...names.map(({ most }) => most)) as Naming,
+		},
+		mayGoToSibling: ruleset.mayGoToSibling,
+		matchNotTold: (component, scope) => ruleset.matchNotTold(component, scope),
+		match: (el, scope, least, isByDirective) => {
+			const resList = ruleset.match(el, scope, least, isByDirective);
 			const matched = resList.filter((r): r is SelectorMatchedResult => r.matched);
 			if (matched.length === 0) {
 				return resList.some(r => isUnknown(r))
@@ -1896,6 +2145,25 @@ function isScope(
 	scope: SelectorNode | null,
 ) {
 	return el === scope;
+}
+
+/** Whether the scoping root is an element that the markup does not tell. The component itself may be the scoping root */
+function isScopeNotTold(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	component: SelectorElement | null,
+	scope: SelectorNode | null,
+): Likelihood {
+	return component && component === scope ? 'maybe' : 'never';
+}
+
+const OPPOSITE = { always: 'never', maybe: 'maybe', never: 'always' } as const satisfies Record<Likelihood, Likelihood>;
+
+function anyOf(list: readonly Likelihood[]): Likelihood {
+	return (['always', 'maybe'] as const).find(likelihood => list.includes(likelihood)) ?? 'never';
+}
+
+function allOf(list: readonly Likelihood[]): Likelihood {
+	return (['never', 'maybe'] as const).find(likelihood => list.includes(likelihood)) ?? 'always';
 }
 
 /**

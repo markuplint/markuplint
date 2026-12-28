@@ -46,6 +46,8 @@ describe('MLElement#rendersUnknownElement', () => {
 	] as const)('of a component that a pretender resolves to %s: %s', async (as, expected) => {
 		const x = await find('jsx', '<X>a</X>', 'X', as);
 		expect(x.rendersUnknownElement).toBe(expected);
+		// The same, however it is read
+		expect(x.readAsWritten(() => x.rendersUnknownElement)).toBe(expected);
 	});
 
 	test('of a component that Vue says renders what it is given, when a pretender resolves it', async () => {

@@ -40,6 +40,26 @@ describe('nodeRules selector with an extended pseudo-class', () => {
 	});
 });
 
+describe('nodeRules selector with `:has()`, for a component that stands for a `template`', () => {
+	test.each([
+		[[]],
+		// These match nothing. To know that, each looks for what the `template` has
+		[[':has(b)']],
+		[['template:has(audio)']],
+	])('applies whatever the other nodeRules look for: %j', async others => {
+		const { violations } = await mlTest('<x-tree><audio></audio></x-tree>', {
+			pretenders: [{ selector: 'x-tree', as: 'template' }],
+			nodeRules: [
+				...others.map(selector => ({ selector, rules: { 'require-attr': 'lang' } })),
+				{ selector: 'x-tree:has(audio)', rules: { 'require-attr': 'title' } },
+			],
+		});
+		expect(violations.map(v => [v.ruleId, v.line, v.col, v.message])).toStrictEqual([
+			['require-attr', 1, 1, 'The "template" element expects the "title" attribute'],
+		]);
+	});
+});
+
 describe('nodeRules selector that the selector engine does not support', () => {
 	test.each([
 		'div || span',

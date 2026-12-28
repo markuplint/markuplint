@@ -7,7 +7,7 @@ import type { PretenderSlotContent } from '../node/types.js';
 import type { MLASTBlockBehaviorType } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { isSettled } from './as-written.js';
+import { elementsAsWritten, isAsWritten, keepAsRead, readAsRendered } from './as-written.js';
 import { flattenChildNodes, getChildNodesWithUnknownOutput } from './child-nodes.js';
 import {
 	expandConditionalBlocks,
@@ -21,7 +21,8 @@ import { readValuesOfExpression } from './values-of-expression.js';
 import { getGivenNodes, getNodesOfSameSlot, passesItsContent } from './given-slot.js';
 import { areInOneMarkupPiece, getMarkupPiece } from './markup-piece.js';
 import { getSlotWrapper, getUnknownWrapper, isRenderedByComponent, isUnknownWrapper } from './slot-content.js';
-import { keepsLightChildren } from './tree-scope.js';
+import { isRenderedAwayElement, keepsLightChildren } from './tree-scope.js';
+import { standsForFragment, TreeSiblings } from './tree-siblings.js';
 
 /**
  * @module
@@ -409,9 +410,9 @@ export function getTreeChildren<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<T, O>,
 ): readonly MLElement<T, O>[] {
-	return readTree(el, keepsLightChildren(el) ? 'written' : 'rendered').filter(
-		(node): node is MLElement<T, O> => node.is(node.ELEMENT_NODE) && !node.isRenderedAway,
-	);
+	return readTree(el, keepsLightChildren(el) ? 'written' : 'rendered')
+		.getNodes()
+		.filter((node): node is MLElement<T, O> => node.is(node.ELEMENT_NODE) && !node.isRenderedAway);
 }
 
 /**
@@ -435,17 +436,32 @@ export function getTreeSiblings<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<T, O>,
 ): readonly MLChildNode<T, O>[] | undefined {
-	if (el.isRenderedAway) {
-		return undefined;
-	}
-	const siblings = getNodesInPlaceOf(el);
+	const siblings = el.isRenderedAway ? [] : findSiblings(el).getNodes();
 	return siblings.includes(el) ? siblings : undefined;
 }
 
-function getNodesInPlaceOf<T extends RuleConfigValue, O extends PlainData>(
+/**
+ * Whether an element is after another one in {@link getTreeSiblings}, told without a look at the others.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - An element
+ * @param other - Another element
+ * @returns `undefined` for an element that the output does not have
+ */
+export function isAfterInTree<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<T, O>,
-): readonly MLChildNode<T, O>[] {
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	other: MLElement<T, O>,
+): boolean | undefined {
+	return el.isRenderedAway ? undefined : findSiblings(el).isAfter(el, other);
+}
+
+function findSiblings<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): TreeSiblings<T, O> {
 	let node: MLElement<T, O> = el;
 	for (let holder = getHolder(node); holder; holder = getHolder(node)) {
 		if (
@@ -454,7 +470,7 @@ function getNodesInPlaceOf<T extends RuleConfigValue, O extends PlainData>(
 			!holder.pretenderContext.knownChildren
 		) {
 			// The component is not known to render it, nor to render it next to the others that it is given
-			return [];
+			return new TreeSiblings([], new Map());
 		}
 		if (!holder.isRenderedAway) {
 			if (isRenderedByComponent(node)) {
@@ -476,19 +492,19 @@ function readSlot<T extends RuleConfigValue, O extends PlainData>(
 	node: MLElement<T, O>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	holder: MLElement<T, O>,
-): readonly MLChildNode<T, O>[] {
+): TreeSiblings<T, O> {
 	const mayBeComponent = holder.elementType !== 'html' || holder.ownerMLDocument.componentNameVariants;
 	if (!mayBeComponent || holder.pretenderContext || getGivenNodes(holder).toOtherSlots.length === 0) {
 		return readTree(holder, 'rendered');
 	}
 	const nodes = getNodesOfSameSlot(node, holder);
-	return keep(treesOfSlots, nodes, holder, () => expandBranches(expandFragments(flattenChildNodes(nodes))));
+	return keep(treesOfSlots, nodes, holder, () => flattenChildNodes(nodes));
 }
 
 /** What is read of a node: the children that it renders, those that are written in it, or the nodes at the top of its tree. */
 type Reading = 'rendered' | 'written' | 'top';
 
-type Trees = WeakMap<object, readonly MLChildNode<any, any>[]>;
+type Trees = WeakMap<object, TreeSiblings<any, any>>;
 
 const treesOfNodes: Record<Reading, Trees> = {
 	rendered: new WeakMap(),
@@ -503,17 +519,18 @@ function readTree<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<T, O>,
 	reading: Reading,
-): readonly MLChildNode<T, O>[] {
+): TreeSiblings<T, O> {
 	return keep(treesOfNodes[reading], node, node, () => readChildNodes(node, reading));
 }
 
 /**
- * What is read is kept, as a selector asks for the siblings of every node, if it stays so.
+ * What is read is kept, as a selector asks for the siblings of every node. It depends on how the node that has them is
+ * read. What depends on how another one is read is told by {@link TreeSiblings}.
  *
  * @param trees - Where it is kept
  * @param key - What it is read of
- * @param node - A node of the document
- * @param read - Reads the nodes
+ * @param node - The node that has them
+ * @param read - Reads the nodes, with the conditional blocks and the fragments among them
  */
 function keep<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -522,18 +539,38 @@ function keep<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<T, O>,
 	read: () => readonly MLChildNode<T, O>[],
-): readonly MLChildNode<T, O>[] {
-	const settled = isSettled(node.ownerMLDocument);
-	const kept = settled ? trees.get(key) : undefined;
-	if (kept) {
-		return kept;
-	}
-	// A `template` element that a declarative shadow root is made of is in no tree
-	const nodes = read().filter(child => !child.is(child.ELEMENT_NODE) || !child.isInNoTree);
-	if (settled) {
-		trees.set(key, nodes);
-	}
-	return nodes;
+): TreeSiblings<T, O> {
+	const readNow = () => keepAsRead(trees, key, node.ownerMLDocument, () => toTreeSiblings(read()));
+	const siblings = isAsWritten(node) ? readAsRendered(() => node.readAsWritten(readNow)) : readAsRendered(readNow);
+	// A component that stands for a `template` may be one of them only as it is written: a directive renders it away
+	const lacksOne = elementsAsWritten.some(
+		({ el, pretender }) => pretender.as.localName === 'template' && !siblings.has(el),
+	);
+	return lacksOne ? readNow() : siblings;
+}
+
+function toTreeSiblings<T extends RuleConfigValue, O extends PlainData>(
+	children: readonly MLChildNode<T, O>[],
+): TreeSiblings<T, O> {
+	const nodes: MLChildNode<T, O>[] = [];
+	const endsOfUncertain = new Map<MLChildNode<T, O>, number>();
+	const add = (list: readonly MLChildNode<T, O>[]) => {
+		for (const node of expandConditionalBlocks(list, getChildNodesWithUnknownOutput)) {
+			nodes.push(node);
+			if (standsForFragment(node)) {
+				add(readRenderedChildren(node));
+				endsOfUncertain.set(node, nodes.length);
+			} else if (
+				node.is(node.ELEMENT_NODE) &&
+				node.localName === 'template' &&
+				node.hasAttribute('shadowrootmode')
+			) {
+				endsOfUncertain.set(node, nodes.length);
+			}
+		}
+	};
+	add(children);
+	return new TreeSiblings(nodes, endsOfUncertain);
 }
 
 function readChildNodes<T extends RuleConfigValue, O extends PlainData>(
@@ -542,13 +579,13 @@ function readChildNodes<T extends RuleConfigValue, O extends PlainData>(
 	reading: Reading,
 ): readonly MLChildNode<T, O>[] {
 	if (reading === 'rendered' && node.is(node.ELEMENT_NODE)) {
-		return getRenderedChildrenOfEveryBranch(node);
+		return readRenderedChildren(node);
 	}
-	const written =
+	return flattenChildNodes(
 		reading === 'top' && !node.is(node.DOCUMENT_NODE)
 			? [...node.ownerMLDocument.getPureChildNodes()].filter(other => areInOneMarkupPiece(node, other))
-			: node.getPureChildNodes();
-	return expandBranches(expandFragments(flattenChildNodes(written)));
+			: node.getPureChildNodes(),
+	);
 }
 
 function expandBranches<T extends RuleConfigValue, O extends PlainData>(
@@ -597,7 +634,7 @@ function expandDefaultSlot<T extends RuleConfigValue, O extends PlainData>(
 ): readonly MLChildNode<T, O>[] {
 	return given.flatMap(child => {
 		const isPassed = child.is(child.ELEMENT_NODE)
-			? child.slotTarget === 'default' && child.isRenderedAway && !child.blockBehavior
+			? child.slotTarget === 'default' && isRenderedAwayElement(child) && !child.blockBehavior
 			: child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) &&
 				child.slotTarget === 'default' &&
 				passesItsContent(child);
@@ -642,11 +679,4 @@ function getDroppedChildren<T extends RuleConfigValue, O extends PlainData>(
 		return [];
 	}
 	return getChildNodesWithUnknownOutput(el).filter(node => !getUnknownWrapper(node, el));
-}
-
-function standsForFragment<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	node: MLChildNode<T, O>,
-): node is MLElement<T, O> {
-	return node.is(node.ELEMENT_NODE) && node.localName === '#fragment';
 }

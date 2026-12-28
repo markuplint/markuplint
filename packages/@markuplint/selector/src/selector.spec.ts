@@ -483,6 +483,14 @@ describe('search', () => {
 		const el = createTestElement('<a><div><button></button></div></a>');
 		expect(createSelector(':has(button)').search(el)[0].has?.[0].nodes?.[0].nodeName).toBe('BUTTON');
 	});
+
+	test.each([
+		['a > b', ['has', 'matched', 'nodes', 'specificity']],
+		['i > b', ['matched', 'not', 'specificity']],
+	])('the members of a result: %s', (selector, members) => {
+		const [result] = createSelector(selector).search(createTestElement('<a><b></b></a>', 'b'));
+		expect(Object.keys(result).toSorted()).toStrictEqual(members);
+	});
 });
 
 describe('the relative selectors of `:has()`', () => {
@@ -1255,4 +1263,14 @@ test('whether another part fails beside the `:not()`', () => {
 	expect(search(':is(p):not(:has(a))')).toStrictEqual([[1, true]]);
 	expect(search(':not(:has(a)):is(p)')).toStrictEqual([[1, true]]);
 	expect(search(':is(p):not(:has(b))')).toStrictEqual([[0, undefined]]);
+});
+
+test('what a `:not()` before a combinator takes is told', () => {
+	const div = createTestElement('<div class="a"><p><b></b></p></div>');
+	const takenBy = (selector: string) =>
+		createSelector(selector)
+			.search(div.querySelector('b'))
+			.map(({ not }) => not?.map(({ nodes }) => nodes));
+	expect(takenBy('div:not(.a) b')).toStrictEqual([[[div]]]);
+	expect(takenBy('div:not(.b) > b')).toStrictEqual([[]]);
 });

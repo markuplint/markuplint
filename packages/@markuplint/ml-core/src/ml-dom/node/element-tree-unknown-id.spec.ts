@@ -114,7 +114,7 @@ describe('MLElement#treeMayHoldUnknownId', () => {
 		expect(unknown(doc.querySelector('div'))).toBe(true);
 	});
 
-	test('a component that a pretender stands for an element of HTML is that element', async () => {
+	test('a component that a pretender makes stand for an element of HTML is that element', async () => {
 		const doc = await jsx('<><Header /><div></div></>', [{ selector: 'Header', as: 'header' }]);
 		expect(unknown(doc.querySelector('div'))).toBe(false);
 	});

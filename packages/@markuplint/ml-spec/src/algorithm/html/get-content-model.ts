@@ -2,6 +2,7 @@ import type { ElementSpec } from '../../types/index.js';
 import type { PermittedContentPattern } from '../../types/permitted-structures.js';
 import type { ReadonlyDeep } from 'type-fest';
 
+import { keepIfSettled } from '../../utils/answer-memo.js';
 import { getSpec } from '../../utils/get-spec.js';
 import { getMatchState } from '../../utils/match-state.js';
 import { getTreeParentElement, rendersUnknownElement } from '../dom/tree-boundary.js';
@@ -10,10 +11,9 @@ type Specs = readonly Pick<ElementSpec, 'name' | 'contentModel'>[];
 
 type ContentModelValue = ReadonlyDeep<PermittedContentPattern[]> | boolean | null;
 
-const contentModelCache = new WeakMap<
-	Element,
-	{ readonly model: ContentModelValue; readonly alternatives: readonly ContentModelValue[] }
->();
+type ContentModels = { readonly model: ContentModelValue; readonly alternatives: readonly ContentModelValue[] };
+
+const contentModelCache = new WeakMap<Element, ContentModels>();
 
 /** A condition that is met only in an element of one of some names: `dl > div`, `:is(select, option) div` */
 const IN_NAMED_ELEMENT = /^(?:([a-z\d]+)|:is\(([a-z\d]+(?:, [a-z\d]+)*)\)) [^+,~]+$/;
@@ -23,7 +23,7 @@ const ancestorNamesCache = new WeakMap<Element, ReadonlySet<string>>();
 /**
  * Retrieves the permitted content model for an element. Evaluates any conditional
  * content models based on the element's current attributes (e.g., different content
- * models for `<ol>` vs `<ol reversed>`). Results are cached per element.
+ * models for `<ol>` vs `<ol reversed>`). Results are cached per element once it is settled ({@link keepIfSettled}).
  *
  * A condition that the markup does not decide (a value known only when it is rendered, an attribute that a spread
  * attribute may set) is read as not met, as `Element#matches` reads it: {@link getAlternativeContentModels} gives
@@ -38,7 +38,7 @@ export function getContentModel(
 	el: Element,
 	specs: Specs,
 ): ContentModelValue {
-	return resolve(el, specs).model;
+	return getContentModels(el, specs).model;
 }
 
 /**
@@ -55,24 +55,25 @@ export function getAlternativeContentModels(
 	el: Element,
 	specs: Specs,
 ): readonly ContentModelValue[] {
-	return resolve(el, specs).alternatives;
+	return getContentModels(el, specs).alternatives;
+}
+
+function getContentModels(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	specs: Specs,
+): ContentModels {
+	return keepIfSettled(contentModelCache, el, el, () => resolve(el, specs));
 }
 
 function resolve(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 	specs: Specs,
-): { readonly model: ContentModelValue; readonly alternatives: readonly ContentModelValue[] } {
-	const cached = contentModelCache.get(el);
-	if (cached !== undefined) {
-		return cached;
-	}
-
+): ContentModels {
 	const spec = getSpec<'contentModel'>(el, specs);
 	if (!spec) {
-		const none = { model: null, alternatives: [] };
-		contentModelCache.set(el, none);
-		return none;
+		return { model: null, alternatives: [] };
 	}
 
 	// The models of the conditions before the one that is met, which the markup does not decide
@@ -92,9 +93,7 @@ function resolve(
 		}
 	}
 
-	const resolved = { model, alternatives: alternatives.filter(alt => alt !== model) };
-	contentModelCache.set(el, resolved);
-	return resolved;
+	return { model, alternatives: alternatives.filter(alt => alt !== model) };
 }
 
 /**
@@ -128,15 +127,10 @@ function getAncestorNames(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): ReadonlySet<string> {
-	let names = ancestorNamesCache.get(el);
-	if (!names) {
+	return keepIfSettled(ancestorNamesCache, el, el, () => {
 		const parent = getTreeParentElement(el);
-		names = parent ? getAncestorNames(parent) : new Set();
+		const names = parent ? getAncestorNames(parent) : new Set<string>();
 		const parentName = parent?.localName.toLowerCase();
-		if (parentName !== undefined && !names.has(parentName)) {
-			names = new Set([...names, parentName]);
-		}
-		ancestorNamesCache.set(el, names);
-	}
-	return names;
+		return parentName === undefined || names.has(parentName) ? names : new Set([...names, parentName]);
+	});
 }

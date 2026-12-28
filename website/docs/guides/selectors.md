@@ -296,6 +296,8 @@ Use `regexSelector` to select elements by matching the **node name**, the **attr
 }
 ```
 
+For a component with a matching pretender, a `nodeName` that matches nearly every name (`/^[a-z]+$/`, `/^(?!button$)/`) is checked only against the element in the pretender, as `:not(button)` is. If `attrName` or `attrValue` is specified too, the component as it is written is checked as well, as with `[class]:not(button)` (see [Components](#components)).
+
 To use the captured strings in the settings of a rule, or to combine conditions on parents and siblings, see the [`regexSelector` property reference](/docs/configuration/properties#regexselector).
 
 :::caution
@@ -453,9 +455,21 @@ In Vue, Svelte and Pug, an element whose name is given by a string is matched by
 
 A component with a matching [pretender](./beyond-html#pretenders) can be selected both by its own name and as the element in the pretender: with `{ "selector": "MyButton", "as": "button" }`, `MyButton` and `button` both match `<MyButton>`. `:heading`, `:heading()`, `:aria()`, `:role()`, `:model()` and `:display-size()` depend on what the element is in the page, so they always check the element that the component stands for: `MyButton:role(button)` matches it too.
 
+A compound selector (a selector without a combinator, or each part of one that is separated by combinators) is checked against the component as it is written only if it has a type, ID, class or attribute selector. Otherwise, it is checked only against the element in the pretender.
+
+- `:not(button)`, `:has(> img)` and `*` have none of these, so `:not(button)` does not match `<MyButton>`. To match the component as well, add its name: `MyButton, :not(button)`.
+- A selector inside `:not()` or `:has()` does not count. `:not(MyButton)` and `button:not(MyButton)` match `<MyButton>`, because a `button` is not a `MyButton`.
+- All parts of a compound selector are checked in the same way. `[class]:not(button)` matches `<MyButton class="a">`, because the component as it is written has a `class` and is not a `button`. `button[class]` does not match it, unless the pretender has [`inheritAttrs`](../configuration/properties#asinheritattrs).
+- Each item of `:is()` and `:where()` is checked on its own, like the items of a selector list.
+- A component that has no element in the page, such as one whose pretender is `#fragment`, is always checked as it is written too when the selector is for the component itself. Its position in the source may differ from its position in the page, so `:first-child` and `:not(:first-child)` may both match it.
+
+To exclude a component from a rule, turn the rule off in an entry for the component. The entry must come after the others and have at least the same [specificity](#specificity), such as `MyButton[class]` after `button[class]`.
+
+The option of [`permitted-contents`](/docs/rules/permitted-contents#tag-rules-with-the-pretenders-option) checks a component in only one of the two ways: by its own name if the `tag` of the rule is the name of a component with a pretender, and as the element in the pretender otherwise.
+
 Both names also work for a component that is an ancestor or a sibling: if the pretender of `MyCard` is a `section`, `MyCard > p` and `section > p` both match the `<p>` in `<MyCard><p>`.
 
-A component without a matching pretender may render its children inside another element that cannot be determined from the source. The parent of such a child is [undetermined](#selectors-that-the-markup-does-not-decide): neither `div > p` nor `:not(div > p)` matches the `<p>` in `<div><Unknown><p>`. A selector that names the component matches (`Unknown > p`), and so do `* > p` and `div p`.
+A component without a matching pretender may render its children inside another element that cannot be determined from the source. The parent of such a child is [undetermined](#selectors-that-the-markup-does-not-decide): neither `div > p` nor `:not(div > p)` matches the `<p>` in `<div><Unknown><p>`. `div > * > p` is undetermined too, because `*` may be an element that the component renders, and so is `div:has(> p)` for the `<div>`, because the component may render the `<p>` without another element around it. A selector that names the component matches (`Unknown > p`), and so do `* > p`, `div p` and `div:has(p)`.
 
 ### What a template renders {#what-a-template-renders}
 
@@ -467,7 +481,7 @@ Combinators, `:has()`, `:closest()` and `:first-child` are evaluated on the elem
 - It is [undetermined](#selectors-that-the-markup-does-not-decide) whether two elements that each have a condition (`{a && <li />}{b && <li />}`) are siblings, though [a rule may count both](/docs/guides/beyond-html#what-the-rules-read).
 - Otherwise, an element in a condition is assumed to be rendered: `li + li` matches the last `<li>` of `{a && <li />}<li />`.
 - `:has()` searches every branch of a framework's conditional block, such as `{#if}` in Svelte.
-- A selector that names a directive refers to the source, so `[v-if] + [v-else]` matches the second `<li>` of `<li v-if="a"></li><li v-else></li>`.
+- A selector that names a directive refers to the source, so `[v-if] + [v-else]` matches the second `<li>` of `<li v-if="a"></li><li v-else></li>`. This works for elements that are written side by side, but not for elements in different blocks, such as Svelte's `{#if}` and `{:else}`.
 
 ### Selectors that cannot be determined statically {#selectors-that-the-markup-does-not-decide}
 

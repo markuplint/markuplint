@@ -195,6 +195,11 @@ export function resolveAlternativeContentModels(
  * condition the element meets, or else the rule's own, as `getContentModel` of `@markuplint/ml-spec`
  * reads a spec. It is for the lookups that find the rule without `getContentModel`.
  *
+ * The rule is found by the name that the element is written with, and a condition of it is about the element as it is
+ * written as well. `[title]` is met by an attribute that is written on the component, not by one that only the pretender
+ * gives. `:has(i)` is met by an `i` that is written in it, even if the component stands for a `template`, which holds its
+ * contents in a tree of their own.
+ *
  * @param el - The element
  * @param rule - The user's tag rule written for the element
  * @returns The contents that apply to the element
@@ -204,12 +209,14 @@ function contentsOfTagRule(
 	el: Element,
 	rule: TagRule,
 ): ReadonlyDeep<ContentModel['contents']> {
-	return rule.conditional?.find(({ condition }) => el.matches(condition))?.contents ?? rule.contents;
+	const met = el.readAsWritten(() => rule.conditional?.find(({ condition }) => el.matches(condition)));
+	return met?.contents ?? rule.contents;
 }
 
 /**
  * The contents of the `conditional` entries of the user's tag rule that come before the one that the element meets and
- * whose condition the markup does not decide: what the element has if the condition were met.
+ * whose condition the markup does not decide: what the element has if the condition were met. The conditions are read as
+ * {@link contentsOfTagRule} reads them.
  *
  * @param el - The element
  * @param rule - The user's tag rule written for the element
@@ -222,7 +229,7 @@ function alternativeContentsOfTagRule(
 ): readonly ReadonlyDeep<ContentModel['contents']>[] {
 	const alternatives: ReadonlyDeep<ContentModel['contents']>[] = [];
 	for (const { condition, contents } of rule.conditional ?? []) {
-		const state = el.matchState(condition);
+		const state = el.readAsWritten(() => el.matchState(condition));
 		if (state === 'matched') {
 			break;
 		}

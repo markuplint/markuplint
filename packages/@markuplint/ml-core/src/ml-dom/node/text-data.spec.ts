@@ -1,3 +1,5 @@
+import type { Pretender } from '@markuplint/ml-config';
+
 import { describe, test, expect } from 'vitest';
 
 import { createTestDocument } from '../../test/index.js';
@@ -37,6 +39,8 @@ describe('MLText#data', () => {
 	test.each([
 		['<title>&lt;t&gt;</title>', 'title', '<t>'],
 		['<textarea>&amp;</textarea>', 'textarea', '&'],
+		// Only foreign content has a CDATA section
+		['<textarea><![CDATA[&lt;]]></textarea>', 'textarea', '<![CDATA[<]]>'],
 	])('of RCDATA is decoded: %j', (code, selector, data) => {
 		expect(textIn(code, selector).data).toBe(data);
 	});
@@ -140,6 +144,16 @@ describe('MLText#data', () => {
 			expect(text?.textContent).toBe(data);
 		},
 	);
+
+	test.each<readonly [string, Pretender['as'], string]>([
+		['<x-a><b></b>&lt;</x-a>', 'iframe', '<'],
+		['<x-a><iframe>&lt;</iframe></x-a>', 'svg', '&lt;'],
+		['<svg><x-a><g></g><![CDATA[&lt;]]></x-a></svg>', { element: 'div', namespace: 'html' }, '&lt;'],
+		['<svg><x-a><g><![CDATA[&lt;]]></g></x-a></svg>', { element: 'div', namespace: 'html' }, '&lt;'],
+	])('in a component is read by the tags that are written: %s: %j', (code, as, data) => {
+		const { nodeList } = createTestDocument(code, { pretenders: [{ selector: 'x-a', as }] });
+		expect(nodeList.filter(node => node.is(node.TEXT_NODE)).map(text => text.data)).toStrictEqual([data]);
+	});
 
 	test('of an element is the decoded data of its text nodes', () => {
 		const div = createTestDocument('<div>&lt;<b>&amp;</b></div>').querySelector('div');

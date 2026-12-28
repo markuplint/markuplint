@@ -91,7 +91,7 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 		if (this._astToken.data !== undefined) {
 			return this._astToken.data;
 		}
-		const parent = this.parentElement;
+		const parent = this.#parsedParent;
 		if (parent && hasNoCharacterReference(parent)) {
 			return this.raw;
 		}
@@ -163,11 +163,10 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 		// A text in the braces of an expression is not directly in the element around them
 		const parent = this.syntacticalParentNode;
 		for (let element = this.parentElement; element; element = element.parentElement) {
-			// The name as written, which a pretender does not change for the compiler
+			// The tag as written, which a pretender does not change for the compiler
 			const { elementType, rawName: name } = element;
-			if (
-				keepsWhiteSpaceOfAstro({ elementType, name, isRaw: element.hasAttribute('is:raw') }, element === parent)
-			) {
+			const isRaw = element.readAsWritten(() => element.hasAttribute('is:raw'));
+			if (keepsWhiteSpaceOfAstro({ elementType, name, isRaw }, element === parent)) {
 				return true;
 			}
 		}
@@ -233,8 +232,24 @@ export class MLText<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	#isInForeignElement() {
-		const parent = this.parentElement;
+		const parent = this.#parsedParent;
 		return parent !== null && parent.namespaceURI !== 'http://www.w3.org/1999/xhtml';
+	}
+
+	/**
+	 * The parent element as the tokenizer takes it to read the text: by the tags that are written. Neither what a
+	 * component stands for nor the namespace of where it renders its children changes that.
+	 */
+	get #parsedParent(): { readonly localName: string; readonly namespaceURI: string } | null {
+		const parent = this.parentElement;
+		if (!parent) {
+			return null;
+		}
+		const parsed = this.ownerMLDocument.getAstNodeByUuid(parent.uuid);
+		return {
+			localName: parent.readAsWritten(() => parent.localName),
+			namespaceURI: parsed?.type === 'starttag' ? parsed.namespace : parent.namespaceURI,
+		};
 	}
 
 	/**

@@ -58,9 +58,7 @@ Markuplint adds pseudo-classes that match by the meaning of an element. The guid
 
 An argument that the pseudo-class does not accept throws `InvalidSelectorError` when the selector is created, not when it is matched with an element. Examples are `:aria(foo)`, `:role(button|9.9)`, `:display-size(> a)`, and a `:model()` category that the specification does not define. If the selector is created with `specs`, a `:role()` role that is abstract or that the version of WAI-ARIA does not define is an error too. If it is created without `specs`, only the arguments that can be checked without them are checked at that time, and the others throw `InvalidSelectorError` when the selector is matched.
 
-These pseudo-classes and `:heading` match an element by what it is in the rendered page. A host may match some elements as they are written instead, such as a component of `@markuplint/ml-core` that has a pretender. For those, the pseudo-classes get the rendered element through `SelectorElement#readAsRendered`.
-
-Combinators also follow the rendered page. If the markup of the host is a template of a framework, the host describes the rendered tree with the optional members of `SelectorElement` (`treeParentElement`, `treeChildren`, `treeSiblings`, `isRenderedAway`, `isRenderedWith`, `rendersUnknownElement`). A plain DOM needs none of them. If an element has `rendersUnknownElement` (a component whose output can't be determined from the source), the parent of its contents is unknown. The result of `div > p` for those contents is therefore unknown, unless the left side names the element itself.
+These pseudo-classes and `:heading` match an element by what it is in the rendered page (see [Components and templates](#components-and-templates)).
 
 `:display-size()` uses the value of `size` as it is written. If the host marks `size` as known only when it is rendered (`SelectorAttr#dynamicValue`), or if code may set `size` or `multiple` (`SelectorElement#attributeMayBeSetByCode`), the result is unknown: the pseudo-class returns an unmatched result with `unknown: true`.
 
@@ -73,6 +71,35 @@ Combinators also follow the rendered page. If the markup of the host is a templa
   "attrValue": "/^[a-z]+$/"
 }
 ```
+
+## Components and templates
+
+A plain DOM has neither. A host whose markup has them, such as `@markuplint/ml-core`, describes them with the optional members of `SelectorElement`.
+
+### Elements that stand for another element
+
+A host may have an element that stands for another one (`SelectorElement#isPretending`), such as a component of `@markuplint/ml-core` that has a pretender. `matchSelector()` and the combinators match it as that other element. They also match it as it is written (`SelectorElement#readAsWritten`) in these cases:
+
+- The compound selector has a type, ID, class or attribute selector. One inside `:not()` or `:has()` does not count, and each item of `:is()` and `:where()` counts on its own. A `nodeName` of a regular expression selector that matches nearly every name (`/^(?!a$)/`) does not count either.
+- The element has nothing in the rendered page (`SelectorElement#isRenderedAway`), and it is the element that is given to `matchSelector()`.
+
+While an element is matched as it is written, the following still read every element as it is rendered (`SelectorElement#readAsRendered`):
+
+- The [extended selectors](#extended-selectors) and `:heading`
+- The other compound selectors of the same selector: `main:has(> section) > Card` matches a `Card` that stands for a `section`.
+
+A host with `isPretending` needs both `readAsWritten` and `readAsRendered`.
+
+`match()`, `matchWithUnknown()` and `search()` of the object that `createSelector()` returns match the element only in the way that the host reads it at that moment. Use `matchSelector()` to match it in both ways.
+
+### Elements that a template renders
+
+Combinators follow the rendered page. If the markup of the host is a template of a framework, these members describe the rendered tree:
+
+- `treeParentElement`, `treeChildren`, `treeSiblings`, `isRenderedAway`, `isRenderedWith` and `rendersUnknownElement`
+- `isAfterInTree` and `isSettled`, which only make matching faster. The results are the same without them.
+
+If an element has `rendersUnknownElement` (a component whose output can't be determined from the source), the parent of its contents is unknown. The result of `div > p` for those contents is therefore unknown, unless the left side names the element itself (`Unknown > p`) or gives the same result whatever the element renders (`* > p`, and `main * > p` if the element is in a `div` in the `main`). The result of `div:has(> p)` for a `div` that has the element is unknown as well.
 
 ## Install
 
