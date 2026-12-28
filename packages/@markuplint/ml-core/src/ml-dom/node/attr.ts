@@ -7,11 +7,11 @@ import type { MLMLSpec } from '@markuplint/ml-spec';
 import type { DecodedAttrValue } from '@markuplint/shared';
 import type { LiteralExpression } from '@markuplint/parser-utils';
 
-import { resolveNamespace, compileDirectivePatterns, resolveDirective } from '@markuplint/ml-spec';
+import { compileDirectivePatterns, resolveDirective } from '@markuplint/ml-spec';
 import { parseLiteralExpression, searchIDLAttribute, suggestIDLAttribute } from '@markuplint/parser-utils';
 
 import { getFlatBranchesIn } from '../helper/flat-branches.js';
-import { adjustForeignAttrName } from '../helper/foreign-attr-names.js';
+import { adjustForeignAttrName, getForeignAttrNamespace } from '../helper/foreign-attr-names.js';
 import { getBooleanAttrNames, literalToString, renderLiteral } from '../helper/literal-values.js';
 import { isPretendedAttr } from '../helper/pretended-attrs.js';
 import { MLToken } from '../token/token.js';
@@ -151,13 +151,11 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * value that results.
 	 */
 	readonly isExpressionValue?: true;
-	readonly #localName: string;
 
 	/**
 	 * The token representing the attribute name, or null for spread attributes.
 	 */
 	readonly nameNode: MLToken | null = null;
-	readonly #namespaceURI: string | null;
 	/**
 	 * @implements DOM API: `Attr`
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-node-previoussibling%E2%91%A0
@@ -229,9 +227,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 		this.ownerElement = ownElement;
 
 		if (this._astToken.type === 'spread') {
-			this.#namespaceURI = null;
 			this.#valueType = 'code';
-			this.#localName = '#spread';
 			this.#potentialName = '#spread';
 			this.#potentialValue = this._astToken.raw;
 			this.isDirective = true;
@@ -332,19 +328,6 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 		}
 
 		this.#literal = this.#readLiteral(language);
-
-		// The HTML parser lower-cases the name before it adjusts a foreign attribute, so `XLINK:HREF`
-		// is `xlink:href` there; a name that code sets keeps the case of its prefix.
-		const prefixed = this.#potentialName.includes(':') && !this.isSetThroughDOMAPI;
-		const nameWithPrefix = prefixed ? asciiLowerCase(this.#potentialName) : this.#potentialName;
-		const ns = resolveNamespace(nameWithPrefix, ownElement.namespaceURI);
-		this.#localName = ns.localName;
-		// An attribute does not inherit the namespace of its element, so only a known prefix
-		// gives it one. `ns.namespace` equals the prefix exactly when the prefix is a known
-		// one; for an unknown prefix it falls back to the element's namespace.
-		const hasPrefix = ns.localName !== nameWithPrefix;
-		const prefix = nameWithPrefix.split(':')[0];
-		this.#namespaceURI = hasPrefix && ns.namespace === prefix ? ns.namespaceURI : null;
 	}
 
 	/**
@@ -454,13 +437,24 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	/**
-	 * Returns the local name portion of the attribute (without namespace prefix).
+	 * Returns the local name of the attribute: the name without its prefix when the attribute is in a namespace
+	 * ({@link MLAttr.namespaceURI}), and the whole name otherwise (`xlink:href` of an HTML element, `foo:bar`).
+	 * That of a spread attribute of the syntax (`{...props}`) is `#spread`.
 	 *
 	 * @implements DOM API: `Attr`
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-attr-localname
 	 */
 	get localName(): string {
-		return this.#localName;
+		if (this._astToken.type === 'spread') {
+			return '#spread';
+		}
+		const name = this.#potentialName;
+		// The HTML parser lower-cases a name. Only one with a colon is lower-cased here, as no rule or selector reads the
+		// others by this name: `domName` and `nameKey` are the names that are folded
+		return (
+			this.#foreignNamespace?.localName ??
+			(name.includes(':') && !this.isSetThroughDOMAPI ? asciiLowerCase(name) : name)
+		);
 	}
 
 	/**
@@ -547,8 +541,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 		if (!this.isDirective && !this.isDuplicatable) {
 			return this.nameKey;
 		}
-		const name = this.nameNode.raw;
-		return this.ownerElement.ownerMLDocument.attrNameRoute === 'html-parser' ? this.keyOf(name) : name;
+		return this.#foldDirectiveName(this.nameNode.raw);
 	}
 
 	/**
@@ -585,11 +578,15 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * the framework (`defaultValue` of React), not an attribute of the DOM: only its exact spelling
 	 * is it, and `defaultvalue` is not (see {@link MLAttr.isPrefixedBy} for a prefix).
 	 *
+	 * The name that a directive is written with (`:title`, `hx-on:click`) is one of its names, beside the one that it
+	 * resolves to (`title`, `onclick`): it is what the user sees in the source and writes in an option. A selector does
+	 * not find it by that name ({@link MLAttr.domName}).
+	 *
 	 * @param name - A name of a spec, an option or a lookup
 	 * @returns `true` if `name` is this attribute
 	 */
 	isNamedBy(name: string): boolean {
-		if (name === this.#potentialName) {
+		if (name === this.#potentialName || this.isWrittenAs(name)) {
 			return true;
 		}
 		if (this.#isFrameworkPropName(name)) {
@@ -603,6 +600,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * (`ignoreAttrNamePrefix`): as it is written, or as the DOM gives the name ({@link MLAttr.keyOf}).
 	 * A prefix with a capital letter that code sets on an element of the HTML namespace is the prefix
 	 * of a name of the framework, and only its exact spelling is it, as for {@link MLAttr.isNamedBy}.
+	 * The name that a directive is written with counts as well, as there.
 	 *
 	 * @param prefix - A prefix of an option
 	 * @returns `true` if the name of this attribute starts with `prefix`
@@ -611,10 +609,48 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 		if (this.#potentialName.startsWith(prefix)) {
 			return true;
 		}
+		const written = this.#directiveName;
+		if (written !== null && this.#foldDirectiveName(written).startsWith(this.#foldDirectiveName(prefix))) {
+			return true;
+		}
 		if (this.#isFrameworkPropName(prefix)) {
 			return false;
 		}
 		return this.nameKey.startsWith(this.keyOf(prefix));
+	}
+
+	/**
+	 * Whether `name` is the name that this directive is written with (`:title`, `@click`, `hx-on:click`). Its case is
+	 * folded where the HTML parser reads the name, as that of any attribute, and is kept where a compiler does, as Vue
+	 * keeps `@KEYDOWN`.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLAttr`
+	 * @param name - A name of an option
+	 * @returns `true` if it is, `false` for an attribute that is no directive
+	 */
+	isWrittenAs(name: string): boolean {
+		const written = this.#directiveName;
+		return written !== null && this.#foldDirectiveName(name) === this.#foldDirectiveName(written);
+	}
+
+	/**
+	 * The name as written of a directive: an attribute that a pattern of a spec matches (`DirectivePattern`), or that the
+	 * parser says is one or gives another name (`set:html` and `class:list` of Astro). Otherwise `null`.
+	 */
+	get #directiveName(): string | null {
+		const written = this.nameNode?.raw;
+		return written && (this.#matchedDirectivePattern || this.isDirective || written !== this.#parsedName)
+			? written
+			: null;
+	}
+
+	/** The name that the parser gives, before a pattern or the spec resolves it */
+	get #parsedName(): string | undefined {
+		return (this._astToken.type === 'attr' ? this._astToken.potentialName : undefined) ?? this.nameNode?.raw;
+	}
+
+	#foldDirectiveName(name: string): string {
+		return this.ownerElement.ownerMLDocument.attrNameRoute === 'html-parser' ? this.keyOf(name) : name;
 	}
 
 	/**
@@ -731,15 +767,33 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	/**
-	 * Returns the namespace URI of this attribute: that of its prefix when the name has a known
-	 * one (e.g. `xlink:href`), otherwise `null`. An attribute without a prefix has no namespace
-	 * whichever element it is on, and so does a spread attribute.
+	 * Returns the namespace URI of this attribute: the one that the HTML parser gives a few names (`xlink:href`,
+	 * `xml:lang`, `xmlns`) on an element of SVG or MathML, otherwise `null`. An attribute does not inherit the
+	 * namespace of its element.
 	 *
 	 * @implements DOM API: `Attr`
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-attr-namespaceuri
 	 */
 	get namespaceURI(): string | null {
-		return this.#namespaceURI;
+		return this.#foreignNamespace?.namespaceURI ?? null;
+	}
+
+	/**
+	 * It is computed when asked, not by the constructor: `MLElement` builds its attributes before it has a namespace, and
+	 * a pretender, or the place that a component renders its children in, gives it another one later.
+	 *
+	 * The HTML parser lower-cases a name before it adjusts it, so `XLINK:HREF` is `xlink:href`. A name that code sets
+	 * keeps its case, and is not.
+	 */
+	get #foreignNamespace() {
+		if (this.isSpread) {
+			return null;
+		}
+		const name = this.#potentialName;
+		return getForeignAttrNamespace(
+			this.isSetThroughDOMAPI ? name : asciiLowerCase(name),
+			this.ownerElement.namespaceURI,
+		);
 	}
 
 	/**

@@ -601,10 +601,12 @@ type NameValueOption<V> = (string | { readonly name: string; readonly value: V }
  * A name of an option is compared as the DOM compares attribute names (`MLAttr#isNamedBy`): ASCII
  * case-insensitive in the HTML syntax and for an HTML element that code sets through the DOM API
  * (JSX, MDX, Vue), exact for an SVG or MathML element there, and the props of a component are not
- * folded. The README of `no-unknown-attr` states it for users.
+ * folded. A name that a directive is written with names it as well (`MLAttr#isWrittenAs`). The README of
+ * `no-unknown-attr` states both for users.
  *
- * Among the entries, one spelled as the attribute is written wins over any other, and the last of
- * the same spelling wins. With no such entry, the last entry that the attribute accepts wins.
+ * Among the entries, one that is the name that a directive is written with wins over the one that it resolves to
+ * (`:title` over `title` for the `:title` of Vue). Then one of the same spelling as the attribute wins over the
+ * others, and the last of the same spelling, or of those that the attribute accepts, wins.
  * The table of an option is built once per content (`memoizeByContent`).
  *
  * @param stringValue - The value of a bare name
@@ -628,16 +630,18 @@ export function createNameOptionLookup<V>(stringValue: V): <T extends RuleConfig
 			return;
 		}
 		const { entries, exact } = tableOf(option);
+		const written = attr.nameNode?.raw;
+		if (written !== undefined && exact.has(written) && attr.isWrittenAs(written)) {
+			return exact.get(written);
+		}
+		const writtenEntry = entries.findLast(([name]) => attr.isWrittenAs(name));
+		if (writtenEntry) {
+			return writtenEntry[1];
+		}
 		if (exact.has(attr.name)) {
 			return exact.get(attr.name);
 		}
-		let found: V | undefined;
-		for (const [name, value] of entries) {
-			if (attr.isNamedBy(name)) {
-				found = value;
-			}
-		}
-		return found;
+		return entries.findLast(([name]) => attr.isNamedBy(name))?.[1];
 	};
 }
 

@@ -1073,3 +1073,75 @@ describe('what is between the attributes', () => {
 		);
 	});
 });
+
+describe('an attribute that has another name in the DOM', () => {
+	const lint = async (value: any[], code: string, config = {}) =>
+		(
+			await mlRuleTest(rule, code, { rule: { value }, specs: { '.*': '@markuplint/htmx-spec' }, ...config })
+		).violations.map(({ raw }) => raw);
+	const HTMX = '<b class="a" data-hx-on:click="b">x</b>';
+
+	test('[attr-order-094] is of a pattern by either name', async () => {
+		expect(await lint([{ pattern: '/^data-hx-on:/' }, 'class'], HTMX)).toHaveLength(1);
+		expect(await lint([{ pattern: '/^on/' }, 'class'], HTMX)).toHaveLength(1);
+		expect(await lint([{ pattern: '/^hx-/' }, 'class'], HTMX)).toStrictEqual([]);
+	});
+
+	test('[attr-order-095] is not of a pattern that leaves out its name in the DOM, when another entry has that name', async () => {
+		const order = [{ pattern: '/^(?!on)/' }, 'onclick'];
+		expect(await lint(order, '<b hx-on:click="a" title="t">x</b>')).toHaveLength(1);
+		expect(await lint(order, '<b title="t" hx-on:click="a">x</b>')).toStrictEqual([]);
+	});
+
+	test('[attr-order-096] is of the group of its name in the DOM, and of data when no entry has that name', async () => {
+		const data = { group: 'data' };
+		const event = { group: 'event' };
+		const first = '<b data-hx-on:click="b" class="a">x</b>';
+		expect(await lint([data, 'class', event], HTMX)).toStrictEqual([]);
+		expect(await lint([data, 'class', event], first)).toHaveLength(1);
+		expect(await lint([data, 'class'], HTMX)).toHaveLength(1);
+		expect(await lint([data, 'class'], first)).toStrictEqual([]);
+		expect(await lint([data, 'class'], '<b class="a" data-hx-on::load="b">x</b>')).toHaveLength(1);
+	});
+
+	test('[attr-order-097] is of the entry that is its written name, before the one that is its name in the DOM', async () => {
+		const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+		const order = ['title', 'class', ':title'];
+		expect(await lint(order, '<template><b title="t" class="c" :title="a">x</b></template>', vue)).toStrictEqual(
+			[],
+		);
+		expect(await lint(order, '<template><b class="c" title="t">x</b></template>', vue)).toHaveLength(1);
+	});
+
+	test('[attr-order-098] is named in the message as the entry names it', async () => {
+		const messages = async (value: any[]) =>
+			(
+				await mlRuleTest(rule, HTMX, { rule: { value }, specs: { '.*': '@markuplint/htmx-spec' } })
+			).violations.map(({ message }) => message);
+		expect(await messages(['data-hx-on:click', 'class'])).toStrictEqual([
+			'"data-hx-on:click" should be before "class"',
+		]);
+		expect(await messages(['onclick', 'class'])).toStrictEqual(['"onclick" should be before "class"']);
+	});
+
+	test('[attr-order-099] is of a pattern by the name of the prop that React writes it with', async () => {
+		const jsx = { parser: { '.*': '@markuplint/jsx-parser' }, specs: { '.*': '@markuplint/react-spec' } };
+		expect(await lint([{ pattern: '/^className$/' }, 'id'], '<b id="a" className="b">x</b>', jsx)).toHaveLength(1);
+		expect(await lint([{ pattern: '/^class$/' }, 'id'], '<b id="a" className="b">x</b>', jsx)).toHaveLength(1);
+	});
+
+	test('[attr-order-100] has the place of its written name in an order array', async () => {
+		const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+		const value = [{ pattern: '/^(title|class)$/', order: ['title', 'class', ':title'] }];
+		expect(await lint(value, '<template><b class="c" :title="a">x</b></template>', vue)).toStrictEqual([]);
+		expect(await lint(value, '<template><b class="c" title="a">x</b></template>', vue)).toHaveLength(1);
+	});
+
+	test('[attr-order-101] is sorted by the name by which it is of the group', async () => {
+		const data = [{ group: 'data' }];
+		expect(await lint(data, '<b data-a="a" data-hx-on:click="a" data-z="b">x</b>')).toStrictEqual([]);
+		expect(await lint(data, '<b data-z="b" data-hx-on:click="a">x</b>')).toHaveLength(1);
+		const event = [{ group: 'event' }];
+		expect(await lint(event, '<b onblur="a" data-hx-on:click="a" ondrop="b">x</b>')).toStrictEqual([]);
+	});
+});

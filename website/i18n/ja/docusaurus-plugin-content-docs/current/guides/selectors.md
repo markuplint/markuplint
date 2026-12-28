@@ -169,11 +169,14 @@ CSSでは、`:is()`と`:where()`の無効な項目は無視されます。Markup
 | `mml\|mi`            | MathMLの`mi`要素                                                       |
 | `a` `*\|a`           | 名前空間を問わず、`a`要素                                              |
 | `\|a`                | 名前空間のない`a`要素（HTML文書の要素は、`a`も含めてどれも一致しない） |
-| `[xlink\|href]`      | `xlink:href`属性                                                       |
+| `[xlink\|href]`      | SVGまたはMathMLの要素の`xlink:href`属性                                |
+| `[xml\|lang]`        | SVGまたはMathMLの要素の`xml:lang`属性                                  |
 | `[href]` `[*\|href]` | 名前空間を問わず、`href`（`xlink:href`も含む）                         |
 | `[\|href]`           | 名前空間のない`href`（`xlink:href`は一致しない）                       |
 
-`xml:lang`は、名前全体を`[xml\:lang]`と書いてください。`[xml|lang]`は一致しません。
+属性が名前空間をもつのは、HTMLパーサーが与える場合だけです。SVGとMathMLの要素の`xlink:href`、`xml:lang`、`xmlns`など、一部の属性が当てはまります。HTML要素の`xlink:href`は、コロンを含むだけのただの名前なので、`[xlink|href]`にも`[href]`にも一致しません。名前全体を書いた`[xlink\:href]`や`[xml\:lang]`は、どちらの場合も一致します。
+
+`[lang]`は`xml:lang`に一致しません。接頭辞のないセレクタがローカル名で一致するのは、`[href]`だけです。`[title]`は`xlink:title`に一致しません。
 
 ### `:has()` {#has}
 
@@ -470,7 +473,7 @@ ReactとVueでは、ディレクティブのない`<template>`の子要素は文
 | ---------------------------------------------------------------- | ---------------------------------- |
 | Vueの`@click` `v-on:click`、Alpine.jsの`@click` `x-on:click`     | `[onclick]`                        |
 | Vueの`:title` `v-bind:title`、Alpine.jsの`:title` `x-bind:title` | `[title]`                          |
-| htmxの`hx-on:click`                                              | `[onclick]`                        |
+| htmxの`hx-on:click` `data-hx-on:click`                           | `[onclick]`                        |
 | Reactの`className` `htmlFor`                                     | `[class]`（または`.name`） `[for]` |
 | Svelteの`class:name` `bind:value`                                | `[class]` `[value]`                |
 | Astroの`class:list`                                              | `[class]`                          |
@@ -484,7 +487,7 @@ Markuplintは、`@markuplint/vue-spec`のような、フレームワークのス
 DOMの属性にならないディレクティブは、書かれたとおりの名前で選びます。`[v-if]`、`[v-model]`、`[x-show]`、`[hx-get]`のほか、Svelteの`on:click`は`[on\:click]`です。
 
 - `:`、`.`、`@`、`|`は、バックスラッシュでエスケープしてください（JSONでは`\\`）。
-- htmxのイベントの省略記法は、省略しない名前で選びます。`hx-on::before-request`は`[hx-on\:htmx\:before-request]`です。
+- htmxのイベントの省略記法は、省略しない名前で選びます。`hx-on::before-request`と`data-hx-on::before-request`は`[hx-on\:htmx\:before-request]`です。そのほかの属性の名前は変わりません。`[hx-get]`は`data-hx-get`に一致しません。
 - `[v-bind]`は`v-bind="obj"`に、`[x-bind]`は`x-bind="obj"`に一致します。設定される属性は、ほかの[スプレッド属性](#selectors-that-the-markup-does-not-decide)と同じく判別できません。
 
 :::caution[引数と修飾子]

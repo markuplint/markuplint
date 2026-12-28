@@ -17,7 +17,7 @@ type Option = {
 	 * The value type is used by `no-invalid-attr-value` to validate the
 	 * attribute's value; here it only determines whether the name is known.
 	 *
-	 * A name is compared as the DOM compares attribute names.
+	 * A name is compared as the DOM compares attribute names, or with a directive as it is written.
 	 *
 	 * @see https://markuplint.dev/docs/rules/no-unknown-attr#attribute-name-case
 	 * @since 3.7.0
@@ -49,7 +49,8 @@ export default createRule<boolean, Option>({
 	defaultOptions: {},
 	async verify({ document, report, t }) {
 		// Whether an entry of the options is the attribute is up to the attribute: the DOM decides
-		// whether two spellings are one name (`MLAttr#isNamedBy`, `MLAttr#isPrefixedBy`).
+		// whether two spellings are one name, and a directive has the name that it is written with as well
+		// (`MLAttr#isNamedBy`, `MLAttr#isPrefixedBy`).
 		const lookupAllowed = createNameOptionLookup<AttributeType | Pattern>('Any');
 		const hasIgnoredPrefix = createPrefixMatcher();
 
