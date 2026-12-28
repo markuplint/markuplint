@@ -216,6 +216,22 @@ describe('Named nodeRules integration', () => {
 			expect(abbrViolation).toBeDefined();
 			expect(abbrViolation!.ruleId).toBe('require-attr');
 		});
+
+		it.each([
+			['dialog', []],
+			['div', ['a11y/no-autofocus-outside-dialog', 'a11y/tabindex-restrict']],
+		])('takes a component for the %s element that it stands for', async (element, expected) => {
+			const { violations } = await mlTest('<Panel autoFocus tabIndex="1">x</Panel>', {
+				extends: ['markuplint:a11y'],
+				parser: { '.*': '@markuplint/jsx-parser' },
+				specs: { '.*': '@markuplint/react-spec' },
+				pretenders: [{ selector: 'Panel', as: { element, inheritAttrs: true } }],
+			});
+			const names = new Set(violations.map(v => v.name));
+			expect(
+				['a11y/no-autofocus-outside-dialog', 'a11y/tabindex-restrict'].filter(name => names.has(name)),
+			).toStrictEqual(expected);
+		});
 	});
 
 	describe('namespace wildcard disable', () => {
