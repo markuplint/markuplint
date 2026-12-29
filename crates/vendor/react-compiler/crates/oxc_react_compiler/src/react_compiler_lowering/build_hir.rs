@@ -168,14 +168,14 @@ pub fn lower<'a>(
     // must keep any such function inline.
     env.allow_outer_lexical_outlining = match func {
         FunctionNode::Function(f) => f.is_declaration(),
-        FunctionNode::Arrow(_) => false,
+        FunctionNode::Arrow(_) | FunctionNode::Expression(_) => false,
     };
 
     let (params, body, generator, is_async, span, ast_id, ast_id_span) = match func {
         FunctionNode::Function(f) => {
             let body_ref = f.body.as_deref().expect("component function has a body");
             (
-                f.params.as_ref(),
+                Some(f.params.as_ref()),
                 FunctionBody::Block(body_ref),
                 f.generator,
                 f.r#async,
@@ -189,7 +189,10 @@ pub fn lower<'a>(
                 || FunctionBody::Block(arrow.get_function_body().unwrap()),
                 FunctionBody::Expression,
             );
-            (arrow.params.as_ref(), body, false, arrow.r#async, arrow.span, None, None)
+            (Some(arrow.params.as_ref()), body, false, arrow.r#async, arrow.span, None, None)
+        }
+        FunctionNode::Expression(expression) => {
+            (None, FunctionBody::Expression(expression), false, false, expression.span(), None, None)
         }
     };
 
@@ -198,7 +201,7 @@ pub fn lower<'a>(
     let mut shared = LowerSharedState::new();
 
     lower_inner(
-        Some(params),
+        params,
         body,
         ast_id,
         ast_id_span,
@@ -354,7 +357,9 @@ fn lower_inner<'a>(
     let mut variables: Vec<_> = scope
         .bindings_in(function_scope)
         .filter(|&symbol_id| {
-            scope.binding_kind(symbol_id) == AstBindingKind::Var
+            // An expression has none. That of a variable is lowered in the scope of the module, whose variables are not its own
+            !matches!(body, FunctionBody::Expression(_))
+                && scope.binding_kind(symbol_id) == AstBindingKind::Var
                 && !scope.is_ambient_binding(symbol_id)
         })
         .collect();
@@ -1714,6 +1719,7 @@ fn lower_function_to_value<'a>(
         FunctionNode::Function(f) => {
             (Some(f.span), f.id.as_ref().map(|id| id.name), f.id.as_ref().map(|id| id.span))
         }
+        FunctionNode::Expression(_) => unreachable!("only `lower` is called with one"),
     };
     let lowered_func = lower_function(builder, func)?;
     Ok(InstructionValue::FunctionExpression {
@@ -1753,6 +1759,7 @@ fn lower_function<'a>(
                 f.span,
             )
         }
+        FunctionNode::Expression(_) => unreachable!("only `lower` is called with one"),
     };
 
     lower_nested_function(
