@@ -99,11 +99,7 @@ fn given(nodes: &[Node], source: &[u16]) -> Vec<Value> {
                         ElementType::WebComponent => "web-component",
                         ElementType::Authored => "authored",
                     },
-                    "namespace": match tag.namespace {
-                        Namespace::Html => "http://www.w3.org/1999/xhtml",
-                        Namespace::Svg => "http://www.w3.org/2000/svg",
-                        Namespace::MathMl => "http://www.w3.org/1998/Math/MathML",
-                    },
+                    "namespace": name_of(tag.namespace),
                     "isFragment": tag.is_fragment,
                     "pair": tag.end_tag,
                     "renderedRawText": tag.rendered_text.as_ref().map(|text| match text {
@@ -128,16 +124,24 @@ fn given(nodes: &[Node], source: &[u16]) -> Vec<Value> {
                     "data": data(source, node.span, references),
                 }),
                 NodeKind::Comment { .. } => json!({ "type": "comment", "nodeName": "#comment" }),
-                NodeKind::Expression(expression) => json!({
-                    "type": "psblock",
-                    "nodeName": "#ps:JSXExpressionContainer",
-                    "isEach": expression.is_each,
-                    "rendersUnknownElement": expression.renders_unknown_element,
-                    "rendersChildNodes": expression.renders_child_nodes.map(|rendered| match rendered {
-                        RendersChildNodes::Always => "always",
-                        RendersChildNodes::Together => "together",
-                    }),
-                    "renderedText": rendered_text(expression, node.span.start, source),
+                NodeKind::Expression(code) => expression("#ps:JSXExpressionContainer", code, node.span.start, source),
+                NodeKind::Value(code) => expression("#ps:JSXValue", code, node.span.start, source),
+                NodeKind::Elsewhere(code) => {
+                    let mut fields = expression("#ps:JSXPortal", code, node.span.start, source);
+                    fields["rendersElsewhere"] = json!(true);
+                    fields["rendersUnknownElement"] = json!(false);
+                    fields["renderedText"] = json!([]);
+                    fields
+                }
+                NodeKind::Unknown { namespace } => json!({
+                    "type": "starttag",
+                    "nodeName": "#unknown",
+                    "elementType": "authored",
+                    "namespace": name_of(*namespace),
+                    "isFragment": false,
+                    "pair": null,
+                    "renderedRawText": null,
+                    "attributes": [],
                 }),
                 NodeKind::Spread => json!({
                     "type": "psblock",
@@ -161,6 +165,29 @@ fn given(nodes: &[Node], source: &[u16]) -> Vec<Value> {
             fields
         })
         .collect()
+}
+
+fn name_of(namespace: Namespace) -> &'static str {
+    match namespace {
+        Namespace::Html => "http://www.w3.org/1999/xhtml",
+        Namespace::Svg => "http://www.w3.org/2000/svg",
+        Namespace::MathMl => "http://www.w3.org/1998/Math/MathML",
+    }
+}
+
+fn expression(name: &str, expression: &Expression, start: usize, source: &[u16]) -> Value {
+    json!({
+        "type": "psblock",
+        "nodeName": name,
+        "isEach": expression.is_each,
+        "rendersUnknownElement": expression.renders_unknown_element,
+        "rendersChildNodes": expression.renders_child_nodes.map(|rendered| match rendered {
+            RendersChildNodes::Always => "always",
+            RendersChildNodes::Together => "together",
+            RendersChildNodes::One => "one",
+        }),
+        "renderedText": rendered_text(expression, start, source),
+    })
 }
 
 /// The pieces of the text, whose offsets are from the start of the expression.
@@ -232,6 +259,9 @@ fn recorded(node: &Value) -> Value {
             // One that is not there is `null` here
             for name in ["rendersUnknownElement", "rendersChildNodes", "renderedText"] {
                 fields[name] = node[name].clone();
+            }
+            if let Some(is_elsewhere) = node.get("rendersElsewhere") {
+                fields["rendersElsewhere"] = is_elsewhere.clone();
             }
         }
         "starttag" => {

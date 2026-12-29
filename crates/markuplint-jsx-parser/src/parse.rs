@@ -95,9 +95,14 @@ impl<'a> Visit<'a> for Operators {
     }
 }
 
-/// More than a byte of the source takes in a debug build, which takes several times what a release build does.
-pub(crate) const STACK_FOR_A_BYTE: usize = 8 * 1024;
-const LEAST_STACK: usize = 1024 * 1024;
+/// More than a byte of the source takes in a debug build, which takes several times what a release build does. The analysis of
+/// the values ([`crate::values`]) takes more there, by [`markuplint_js_analysis::stack_for`].
+pub(crate) const STACK_FOR_A_BYTE: usize = if cfg!(debug_assertions) { 32 * 1024 } else { 8 * 1024 };
+const LEAST_STACK: usize = if cfg!(debug_assertions) {
+    16 * 1024 * 1024
+} else {
+    2 * 1024 * 1024
+};
 
 /// It has no limit but the address space, because it is only reserved: what the source does not use costs nothing.
 pub(crate) fn stack_for(source: &str) -> usize {

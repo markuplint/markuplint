@@ -210,6 +210,25 @@ impl<'a> Function<'a> {
         self.value(Node::Returned(FrameId::OWN))
     }
 
+    /// The elements and the fragments that the function makes, and those in it, whatever becomes of them. Of what a function
+    /// in it is called with, nothing is known here: the origins of the value of a call have that.
+    pub fn elements(&self) -> Vec<Origin<'a>> {
+        self.restart();
+        let unit = self.unit(0);
+        let mut elements = vec![];
+        for body in 0..unit.bodies.len() {
+            for (_, index) in unit.instructions_of(body) {
+                if let InstructionValue::JsxExpression { .. } | InstructionValue::JsxFragment { .. } =
+                    unit.instruction(body, index)
+                {
+                    let result = unit.bodies[body].hir.instructions[index].lvalue.identifier;
+                    elements.push(self.origin(self.place(FrameId::OWN, result)));
+                }
+            }
+        }
+        elements
+    }
+
     /// What can make `value`, in the order of the source as far as the graph keeps it, each origin once. There is none for a
     /// value that is never there, as what is before it always throws.
     ///

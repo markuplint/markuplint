@@ -10,13 +10,20 @@ use oxc_ast::ast::{
     Class, Expression, Function, JSXElement, JSXExpression, JSXFragment, ReturnStatement,
 };
 use oxc_ast_visit::Visit;
+use oxc_span::GetSpan;
 use oxc_syntax::{
     number::ToJsString,
     operator::{BinaryOperator, LogicalOperator},
     scope::ScopeFlags,
 };
 
-use crate::tree::Span;
+use crate::{
+    calls::{
+        FunctionInPlace, callback_of_map, function_in_place, is_named_map, name_of_method, portal,
+        result_of_arrow_function,
+    },
+    tree::Span,
+};
 
 /// What an expression between the tags of an element renders (`MLASTPreprocessorSpecificBlock` of `@markuplint/ml-ast`).
 #[derive(Debug, PartialEq, Eq)]
@@ -31,6 +38,16 @@ pub struct Braces {
     /// Whether it is a call of `map` that is given an arrow function which returns JSX and has no body. `a?.map()` is one
     /// too: without `a` it renders what an empty array does.
     pub is_map: bool,
+    /// The one part of it that may give an element which is not written in it, when there is one only.
+    pub(crate) only_untold: Option<Untold>,
+}
+
+/// A part of an expression that may give an element which is not written in the expression.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Untold {
+    pub span: Span,
+    /// Whether it is all of the expression, which then renders it in any case.
+    pub is_whole: bool,
 }
 
 /// A part of the text that an expression renders.
@@ -57,6 +74,8 @@ pub enum RendersChildNodes {
     Always,
     /// All of them, or none.
     Together,
+    /// One of them at most.
+    One,
 }
 
 impl Braces {
@@ -67,11 +86,25 @@ impl Braces {
                 renders_unknown_element: false,
                 renders_child_nodes: None,
                 is_map: false,
+                only_untold: None,
             };
         };
+        Self::of(expression, source)
+    }
+
+    pub(crate) fn of(expression: &Expression<'_>, source: &str) -> Self {
+        let mut untold = UntoldParts::default();
+        untold.expression(expression);
         Self {
+            only_untold: match untold.parts[..] {
+                [span] => Some(Untold {
+                    span,
+                    is_whole: span == expression.get_inner_expression().span().into(),
+                }),
+                _ => None,
+            },
             text: TextReader::read(expression, source),
-            renders_unknown_element: may_give_unknown_element(expression),
+            renders_unknown_element: !untold.parts.is_empty(),
             renders_child_nodes: match rendered_elements(expression) {
                 Rendered::Always => Some(RendersChildNodes::Always),
                 Rendered::Together => Some(RendersChildNodes::Together),
@@ -180,6 +213,7 @@ impl TextReader<'_> {
                 Some(last) => self.expression(last, is_in_string),
                 None => self.unknown(),
             },
+            Expression::CallExpression(call) if !is_in_string && portal(call).is_some() => {}
             Expression::TSAsExpression(typed) => self.expression(&typed.expression, is_in_string),
             Expression::TSSatisfiesExpression(typed) => self.expression(&typed.expression, is_in_string),
             Expression::TSNonNullExpression(typed) => self.expression(&typed.expression, is_in_string),
@@ -306,74 +340,92 @@ fn is_string(expression: &Expression<'_>) -> bool {
     }
 }
 
-/// Whether an expression may give an element that is not written in it. What a variable holds, and what a function that
-/// is not written in place returns, are not told.
-fn may_give_unknown_element(expression: &Expression<'_>) -> bool {
-    match expression.without_parentheses() {
-        Expression::BigIntLiteral(_)
-        | Expression::BinaryExpression(_)
-        | Expression::BooleanLiteral(_)
-        | Expression::JSXElement(_)
-        | Expression::JSXFragment(_)
-        | Expression::NullLiteral(_)
-        | Expression::NumericLiteral(_)
-        | Expression::PrivateInExpression(_)
-        | Expression::RegExpLiteral(_)
-        | Expression::StringLiteral(_)
-        | Expression::TemplateLiteral(_)
-        | Expression::UnaryExpression(_) => false,
-        Expression::Identifier(name) => name.name != "undefined",
-        Expression::ArrayExpression(array) => array.elements.iter().any(|item| match item {
-            ArrayExpressionElement::SpreadElement(_) => true,
-            item => item.as_expression().is_some_and(may_give_unknown_element),
-        }),
-        Expression::ConditionalExpression(condition) => {
-            may_give_unknown_element(&condition.consequent) || may_give_unknown_element(&condition.alternate)
-        }
-        Expression::LogicalExpression(logical) => {
-            // What is before `&&` is rendered only when it is falsy, which no element is
-            (logical.operator != LogicalOperator::And && may_give_unknown_element(&logical.left))
-                || may_give_unknown_element(&logical.right)
-        }
-        Expression::SequenceExpression(sequence) => sequence.expressions.last().is_none_or(may_give_unknown_element),
-        Expression::ChainExpression(chain) => match &chain.expression {
-            ChainElement::CallExpression(call) => may_call_give_unknown_element(call),
-            ChainElement::TSNonNullExpression(typed) => may_give_unknown_element(&typed.expression),
-            _ => true,
-        },
-        Expression::TSAsExpression(typed) => may_give_unknown_element(&typed.expression),
-        Expression::TSSatisfiesExpression(typed) => may_give_unknown_element(&typed.expression),
-        Expression::TSNonNullExpression(typed) => may_give_unknown_element(&typed.expression),
-        Expression::CallExpression(call) => may_call_give_unknown_element(call),
-        _ => true,
-    }
+/// Finds the parts of an expression that may give an element which is not written in it, each as a whole: `b` and `c()` of
+/// `{a ? b : [<i/>, c()]}`. What a variable holds, and what a function that is not written in place returns, are not told by
+/// the expression.
+#[derive(Default)]
+struct UntoldParts {
+    parts: Vec<Span>,
 }
 
-fn may_call_give_unknown_element(call: &CallExpression<'_>) -> bool {
-    let body = match function_in_place(&call.callee).or_else(|| callback_of_map(call)) {
-        None => return true,
-        Some(FunctionInPlace::Function(function)) => function.body.as_deref(),
-        Some(FunctionInPlace::Arrow(function)) => match &function.body {
-            ArrowFunctionBody::FunctionBody(body) => Some(&**body),
-            body => return body.as_expression().is_none_or(may_give_unknown_element),
-        },
-    };
-    let mut returned = Returned { is_unknown: false };
-    if let Some(body) = body {
-        returned.visit_function_body(body);
+impl UntoldParts {
+    fn expression(&mut self, expression: &Expression<'_>) {
+        match expression.without_parentheses() {
+            Expression::BigIntLiteral(_)
+            | Expression::BinaryExpression(_)
+            | Expression::BooleanLiteral(_)
+            | Expression::JSXElement(_)
+            | Expression::JSXFragment(_)
+            | Expression::NullLiteral(_)
+            | Expression::NumericLiteral(_)
+            | Expression::PrivateInExpression(_)
+            | Expression::RegExpLiteral(_)
+            | Expression::StringLiteral(_)
+            | Expression::TemplateLiteral(_)
+            | Expression::UnaryExpression(_) => {}
+            Expression::Identifier(name) if name.name == "undefined" => {}
+            Expression::ArrayExpression(array) => {
+                for item in &array.elements {
+                    match item {
+                        ArrayExpressionElement::SpreadElement(spread) => {
+                            self.parts.push(spread.argument.span().into());
+                        }
+                        item => item.as_expression().into_iter().for_each(|item| self.expression(item)),
+                    }
+                }
+            }
+            Expression::ConditionalExpression(condition) => {
+                self.expression(&condition.consequent);
+                self.expression(&condition.alternate);
+            }
+            Expression::LogicalExpression(logical) => {
+                // What is before `&&` is rendered only when it is falsy, which no element is
+                if logical.operator != LogicalOperator::And {
+                    self.expression(&logical.left);
+                }
+                self.expression(&logical.right);
+            }
+            Expression::SequenceExpression(sequence) => {
+                sequence
+                    .expressions
+                    .last()
+                    .into_iter()
+                    .for_each(|last| self.expression(last));
+            }
+            Expression::ChainExpression(chain) => match &chain.expression {
+                ChainElement::CallExpression(call) => self.call(call),
+                ChainElement::TSNonNullExpression(typed) => self.expression(&typed.expression),
+                member => self.parts.push(member.span().into()),
+            },
+            Expression::TSAsExpression(typed) => self.expression(&typed.expression),
+            Expression::TSSatisfiesExpression(typed) => self.expression(&typed.expression),
+            Expression::TSNonNullExpression(typed) => self.expression(&typed.expression),
+            Expression::CallExpression(call) => self.call(call),
+            other => self.parts.push(other.span().into()),
+        }
     }
-    returned.is_unknown
+
+    fn call(&mut self, call: &CallExpression<'_>) {
+        if portal(call).is_some() {
+            return;
+        }
+        match function_in_place(&call.callee).or_else(|| callback_of_map(call)) {
+            None => self.parts.push(call.span.into()),
+            Some(FunctionInPlace::Function(function)) => {
+                function.body.iter().for_each(|body| self.visit_function_body(body));
+            }
+            Some(FunctionInPlace::Arrow(function)) => match &function.body {
+                ArrowFunctionBody::FunctionBody(body) => self.visit_function_body(body),
+                body => body.as_expression().into_iter().for_each(|body| self.expression(body)),
+            },
+        }
+    }
 }
 
 /// Goes through the statements of a function, and not into the functions in it.
-struct Returned {
-    /// Whether one of its `return` statements may give an element that is not written in it.
-    is_unknown: bool,
-}
-
-impl<'a> Visit<'a> for Returned {
+impl<'a> Visit<'a> for UntoldParts {
     fn visit_return_statement(&mut self, it: &ReturnStatement<'a>) {
-        self.is_unknown |= it.argument.as_ref().is_some_and(may_give_unknown_element);
+        it.argument.iter().for_each(|returned| self.expression(returned));
     }
 
     fn visit_expression(&mut self, _: &Expression<'a>) {}
@@ -438,6 +490,9 @@ fn rendered_elements(expression: &Expression<'_>) -> Rendered {
 }
 
 fn elements_of_call(call: &CallExpression<'_>) -> Rendered {
+    if portal(call).is_some() {
+        return Rendered::NoneIsWritten;
+    }
     if let Some(body) = result_of_arrow_function(&call.callee)
         && !holds_element(|finder| finder.visit_arguments(&call.arguments))
     {
@@ -485,13 +540,13 @@ fn elements_if(is_written: bool) -> Rendered {
     }
 }
 
-fn holds_element(visit: impl FnOnce(&mut ElementFinder)) -> bool {
+pub(crate) fn holds_element(visit: impl FnOnce(&mut ElementFinder)) -> bool {
     let mut finder = ElementFinder { is_found: false };
     visit(&mut finder);
     finder.is_found
 }
 
-struct ElementFinder {
+pub(crate) struct ElementFinder {
     is_found: bool,
 }
 
@@ -502,75 +557,6 @@ impl<'a> Visit<'a> for ElementFinder {
 
     fn visit_jsx_fragment(&mut self, _: &JSXFragment<'a>) {
         self.is_found = true;
-    }
-}
-
-/// The body of an arrow function that has no block. A promise is an object that something else makes the nodes of.
-fn result_of_arrow_function<'b, 'a>(expression: &'b Expression<'a>) -> Option<&'b Expression<'a>> {
-    match expression.without_parentheses() {
-        Expression::ArrowFunctionExpression(function) if !function.r#async => function.body.as_expression(),
-        _ => None,
-    }
-}
-
-/// A function that is written where its result is rendered.
-#[derive(Clone, Copy)]
-pub(crate) enum FunctionInPlace<'b, 'a> {
-    Arrow(&'b ArrowFunctionExpression<'a>),
-    Function(&'b Function<'a>),
-}
-
-impl FunctionInPlace<'_, '_> {
-    pub(crate) fn span(self) -> oxc_span::Span {
-        match self {
-            Self::Arrow(function) => function.span,
-            Self::Function(function) => function.span,
-        }
-    }
-}
-
-/// A function that gives its result itself. An `async` one gives a promise, and a generator an iterator.
-pub(crate) fn function_in_place<'b, 'a>(expression: &'b Expression<'a>) -> Option<FunctionInPlace<'b, 'a>> {
-    match expression.without_parentheses() {
-        Expression::ArrowFunctionExpression(function) if !function.r#async => Some(FunctionInPlace::Arrow(function)),
-        Expression::FunctionExpression(function) if !function.r#async && !function.generator => {
-            Some(FunctionInPlace::Function(function))
-        }
-        _ => None,
-    }
-}
-
-/// The function whose results `map` or `flatMap` gives. `React.Children.map` takes it after the children.
-pub(crate) fn callback_of_map<'b, 'a>(call: &'b CallExpression<'a>) -> Option<FunctionInPlace<'b, 'a>> {
-    if !is_named_map(call) {
-        return None;
-    }
-    call.arguments
-        .iter()
-        .take(2)
-        .filter_map(|argument| argument.as_expression())
-        .find(|argument| {
-            matches!(
-                argument.without_parentheses(),
-                Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_)
-            )
-        })
-        .and_then(function_in_place)
-}
-
-fn is_named_map(call: &CallExpression<'_>) -> bool {
-    matches!(name_of_method(call), Some("map" | "flatMap"))
-}
-
-/// The name of the method that is called. In `a[map]()` that of the variable is taken for it.
-fn name_of_method<'b>(call: &'b CallExpression<'_>) -> Option<&'b str> {
-    match call.callee.without_parentheses() {
-        Expression::StaticMemberExpression(member) => Some(member.property.name.as_str()),
-        Expression::ComputedMemberExpression(member) => match member.expression.without_parentheses() {
-            Expression::Identifier(name) => Some(name.name.as_str()),
-            _ => None,
-        },
-        _ => None,
     }
 }
 

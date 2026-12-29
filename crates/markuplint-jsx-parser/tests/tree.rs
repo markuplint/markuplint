@@ -61,7 +61,11 @@ fn what_a_function_returns_that_is_called_in_place_is_not_apart() {
         ),
         ("c.map(() => { return <b/> })", false),
         ("c?.flatMap(function () { return [<b/>] })", false),
-        ("c[map](() => { return <b/> })", false),
+        ("c.map((() => { return <b/> }) as D)", false),
+        ("c.map(d ? () => { return <b/> } : () => {})", false),
+        ("(d ? () => { return <b/> } : () => {})()", false),
+        ("(async () => { return <b/> })()", false),
+        ("Promise.all(c.map(async () => { return <b/> }))", false),
         // `React.Children.map`
         ("c.map(d, () => { return <b/> })", false),
         ("c.map(d => { return d.map(() => { return <b/> }) })", false),
@@ -73,12 +77,13 @@ fn what_a_function_returns_that_is_called_in_place_is_not_apart() {
         ("(() => { const c = <b/>; return c })()", true),
         ("(() => { return () => { return <b/> } })()", true),
         ("c.map(() => { d(() => { return <b/> }) })", true),
-        // It gives a promise or an iterator
-        ("(async () => { return <b/> })()", true),
+        // It gives an iterator
         ("(function* () { return <b/> })()", true),
         // What becomes of the result is not told
         ("c(() => { return <b/> })", true),
         ("c.filter(() => { return <b/> })", true),
+        ("c[map](() => { return <b/> })", true),
+        ("c.map(d || (() => { return <b/> }))", true),
         ("c['map'](() => { return <b/> })", true),
         ("new (function () { return <b/> })()", true),
     ] {
@@ -99,6 +104,116 @@ fn what_is_called_is_apart() {
         let found = elements(&format!("<a>{{{code}}}</a>"));
         assert_eq!(found[1..], [("b".to_owned(), Place::Expression(1), true)], "{code}");
     }
+}
+
+/// What stands between an element of `<a>{…}</a>` and the braces.
+fn around(code: &str) -> Vec<&'static str> {
+    let tree = read(&format!("<a>{{{code}}}</a>"));
+    let place = |id: usize| match tree.nodes[id].place {
+        Place::Expression(outer) if !tree.nodes[id].is_apart => Some(outer),
+        _ => None,
+    };
+    let elements = (1..tree.nodes.len()).filter(|id| matches!(tree.nodes[*id].kind, Kind::Element(_)));
+    elements
+        .map(|id| match place(id).map(|outer| &tree.nodes[outer].kind) {
+            Some(Kind::Expression(_)) => "nothing",
+            Some(Kind::Unknown) => "unknown",
+            Some(Kind::Elsewhere(_)) => "elsewhere",
+            _ => "apart",
+        })
+        .collect()
+}
+
+#[test]
+fn what_is_given_to_code_is_in_an_unknown_element() {
+    for code in [
+        "b(<c/>)",
+        "b(<></>)",
+        "b(d, { e: f => <c/> })",
+        "b([d && <c/>])",
+        "b(d.map(e => <c/>))",
+        "b.d(<c/>)",
+        "b?.(<c/>)",
+        "new B(<c/>)",
+        "b`${<c/>}`",
+        "(d => d)(<c/>)",
+        // Another argument than the ones that are rendered
+        "b.map(d => d, <c/>)",
+        "b.filter(d => <c/>)",
+        "b[map](d => <c/>)",
+        "b.map(d => d, d => <c/>)",
+        "B.all(<c/>)",
+        "b.fill(d, <c/>)",
+        "Array.from(<c/>, d => d)",
+        "Children.toArray(b, <c/>)",
+        // Nothing that is known to give it back
+        "b.from(<c/>, d => <c/>)",
+        "toArray(<c/>)",
+        "b(createPortal, <c/>)",
+    ] {
+        assert!(around(code).iter().all(|it| *it == "unknown"), "{code}");
+    }
+}
+
+#[test]
+fn what_a_call_is_known_to_give_back_is_in_place() {
+    for code in [
+        "b.map(d => <c/>)",
+        "b.map((d => <c/>) as D)",
+        "b.map(d ? e => <c/> : e => <c/>)",
+        "(d ? () => <c/> : () => <c/>)()",
+        "b.map(async d => <c/>)",
+        "await Promise.all(b.map(async d => <c/>))",
+        "Promise.all([<c/>, d])",
+        "Array(3).fill(<c/>)",
+        "Array.of(<c/>, <c/>)",
+        "b.flatMap(d => [<c/>])",
+        "React.Children.map(b, d => <c/>)",
+        "Array.from(b, d => <c/>)",
+        "Array.from({ length: 3 }, () => { return <c/> })",
+        "b.reduce((d, e) => [d, <c/>, e], <c/>)",
+        "[<c/>, b].filter(Boolean)",
+        "[<c/>, b].filter(Boolean).slice(1)",
+        "b.map(d => <c/>).filter(Boolean)",
+        "[<c/>, b].sort(d)",
+        "[<c/>, b].find(Boolean)",
+        "({ b: () => <c/>, d })[e]()",
+        "({ b: () => { return <c/> } }).b()",
+        "[<c/>].concat(<c/>, [<c/>])",
+        "React.Children.toArray(<c/>)",
+        "cloneElement(<c/>, { d })",
+        "React.cloneElement(<c/>)",
+        "useMemo(() => <c/>, [])",
+        "(() => <c/>)()",
+        "{ d: <c/> }[e]",
+        "b && (d ? <c/> : [<c/>])",
+    ] {
+        assert!(around(code).iter().all(|it| *it == "nothing"), "{code}");
+    }
+}
+
+#[test]
+fn what_a_portal_renders_is_elsewhere() {
+    assert_eq!(around("createPortal(<c/>, d)"), ["elsewhere"]);
+    assert_eq!(
+        around("ReactDOM.createPortal(b ? <c/> : [<c/>], d)"),
+        ["elsewhere", "elsewhere"]
+    );
+    assert_eq!(around("b(createPortal(<c/>, d))"), ["elsewhere"]);
+    assert_eq!(around("createPortal(b(<c/>), d)"), ["unknown"]);
+    // Where it is itself is not known
+    assert_eq!(around("() => { return createPortal(<c/>, d) }"), ["apart"]);
+    assert_eq!(around("this.createPortal(<c/>)"), ["unknown"]);
+}
+
+#[test]
+fn a_portal_renders_nothing_in_its_place() {
+    let tree = read("<a>{createPortal(<b/>, c)}</a>");
+    let Kind::Expression(braces) = &tree.nodes[1].kind else {
+        panic!()
+    };
+    assert_eq!(braces.text, Some(vec![]));
+    assert!(!braces.renders_unknown_element);
 }
 
 /// There can be other tags and `>` in it: in the type arguments, the values and the comments.
@@ -277,7 +392,7 @@ fn a_call_of_map_is_a_loop_when_its_callback_returns_jsx() {
         ("a.map(b => <c/>)", true),
         ("a.map((b) => (<></>))", true),
         ("(a.map)((b => <c/>))", true),
-        ("a[map](b => <c/>)", true),
+        ("a[map](b => <c/>)", false),
         ("a.map(b => <c/>, d)", true),
         ("a?.map(b => <c/>)", true),
         ("a?.b.map(b => <c/>)", true),

@@ -23,12 +23,15 @@
 //!   2 text        references: list of (start, end, code point)
 //!   3 comment
 //!   4 `{a}`       whether it is a loop, whether it may render an element that is not in it,
-//!                 which of its child nodes it renders: 0 when it is not told | 1 always | 2 together,
+//!                 which of its child nodes it renders: 0 when it is not told | 1 always | 2 together | 3 one,
 //!                 the text that it renders: 0 when none is told | 1, list of (kind, then by the kind:
 //!                   0 something that is not told
 //!                   1 what the source has there   start and end
 //!                   2 another text                start and end, string)
 //!   5 `{...a}`
+//!   6 an element that is not written, around what is given to code   namespace
+//!   7 what is rendered in another place of the document   the same as 4
+//!   8 the part of a `{a}` that gives elements which are written in another place   the same as 4
 //! ```
 
 use std::collections::HashMap;
@@ -64,6 +67,9 @@ impl Wire {
                 NodeKind::Comment { .. } => 3,
                 NodeKind::Expression(_) => 4,
                 NodeKind::Spread => 5,
+                NodeKind::Unknown { .. } => 6,
+                NodeKind::Elsewhere(_) => 7,
+                NodeKind::Value(_) => 8,
             });
             wire.span(node.span);
             wire.index(node.parent);
@@ -79,7 +85,10 @@ impl Wire {
                         wire.numbers.push(reference.value);
                     }
                 }
-                NodeKind::Expression(expression) => wire.expression(expression),
+                NodeKind::Expression(expression) | NodeKind::Elsewhere(expression) | NodeKind::Value(expression) => {
+                    wire.expression(expression);
+                }
+                NodeKind::Unknown { namespace: unknown } => wire.number(namespace(*unknown)),
                 NodeKind::Comment { .. } | NodeKind::Spread => {}
             }
         }
@@ -125,6 +134,7 @@ impl Wire {
             None => 0,
             Some(RendersChildNodes::Always) => 1,
             Some(RendersChildNodes::Together) => 2,
+            Some(RendersChildNodes::One) => 3,
         });
         let Some(pieces) = &expression.text else {
             self.number(0);
@@ -251,6 +261,34 @@ mod tests {
             3, 84, 88, 0, 0,
         ]);
         assert_eq!(String::from_utf16(&wire.text).unwrap(), "Ahn:o\n");
+    }
+
+    #[test]
+    #[rustfmt::skip]
+    fn the_numbers_of_the_nodes_that_say_where_an_element_is_rendered() {
+        let source: Vec<u16> = "const d=a?<i/>:<u/>;const e=<p>{f(<a/>)}{createPortal(<b/>,c)}{d}</p>".encode_utf16().collect();
+        let nodes = mlast::read(&Reader::new(), &source).unwrap().nodes(|_| ElementType::Html);
+        assert_eq!(Wire::new(&nodes).numbers, [
+            0,
+            // `<i/>` and `<u/>`, which are in the node 11
+            0, 10, 14, 11, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+            0, 15, 19, 11, 3, 1, 2, 0, 0, 0, 0, 0, 0, 0,
+            // `<p>`
+            0, 28, 31, 0, 0, 2, 3, 0, 0, 2, 0, 12, 1, 0,
+            // `{f(<a/>)}`, and what is not known around the `<a/>`
+            4, 31, 40, 3, 1, 0, 1, 0, 0,
+            6, 34, 34, 4, 2, 0,
+            0, 34, 38, 5, 3, 3, 4, 0, 0, 1, 0, 0, 0, 0,
+            // `{createPortal(<b/>,c)}`, which renders nothing, and its first argument, which is rendered in another place
+            4, 40, 62, 3, 1, 0, 0, 0, 1, 0,
+            7, 54, 58, 7, 2, 0, 0, 1, 0,
+            0, 54, 58, 8, 3, 4, 5, 0, 0, 2, 0, 0, 0, 0,
+            // `{d}`, and the `d` in it, which gives one of the nodes 1 and 2
+            4, 62, 65, 3, 1, 0, 0, 1, 0,
+            8, 63, 64, 10, 2, 0, 0, 3, 0,
+            // `</p>`
+            1, 65, 69, 0, 0, 3,
+        ]);
     }
 
     #[test]
