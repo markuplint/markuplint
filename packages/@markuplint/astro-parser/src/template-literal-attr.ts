@@ -1,6 +1,4 @@
-import { findMatchingBrace } from '@markuplint/parser-utils';
-
-export { findMatchingBrace } from '@markuplint/parser-utils';
+import { findClosingBrace } from '@markuplint/parser-utils';
 
 /**
  * Finds where a template literal ends. What is in its `${}` may have a backtick of its own (`` `a${b ? `c` : ''}` ``).
@@ -16,10 +14,11 @@ function findTemplateLiteralEnd(raw: string, start: number): number {
 		} else if (raw[i] === '`') {
 			return i;
 		} else if (raw[i] === '$' && raw[i + 1] === '{') {
-			i = findMatchingBrace(raw, i + 1);
-			if (i === -1) {
+			const end = findClosingBrace(raw.slice(i + 1));
+			if (end === -1) {
 				return -1;
 			}
+			i += 1 + end;
 		}
 	}
 	return -1;
@@ -41,38 +40,4 @@ export function splitTemplateLiteralAttribute(raw: string): { head: string; lite
 	}
 	const end = findTemplateLiteralEnd(raw, head.length);
 	return end === -1 ? null : { head, literal: raw.slice(head.length, end + 1), leftover: raw.slice(end + 1) };
-}
-
-/**
- * Splits a token that starts with a spread attribute (`{...x}`) at the brace that closes it, by the characters alone,
- * and keeps it away from the script parser of the attribute values: that one does not read the types of TypeScript
- * (`{...x as any}`), and takes a valid start of JavaScript past the closing brace into the HTML that follows
- * (`{...props}>{label}` is a `>` expression to it), which loses where the spread ends and the expressions after it.
- *
- * It can go, with the step of `visitAttr` that calls it, when the script parser of `@markuplint/parser-utils` reads
- * TypeScript and stops at the closing brace.
- *
- * @see https://github.com/markuplint/markuplint/issues/3824
- * @see https://github.com/markuplint/markuplint/issues/3856
- */
-export function extractSpreadAttribute(
-	raw: string,
-): { leadingSpace: string; spreadRaw: string; leftover: string } | null {
-	const leadingMatch = /^\s*/.exec(raw);
-	const leadingSpace = leadingMatch?.[0] ?? '';
-	const remaining = raw.slice(leadingSpace.length);
-
-	// eslint-disable-next-line regexp/strict
-	if (!/^{\s*\.{3}[^.]/.test(remaining)) {
-		return null;
-	}
-
-	const end = findMatchingBrace(remaining, 0);
-	if (end < 0) return null;
-
-	return {
-		leadingSpace,
-		spreadRaw: remaining.slice(0, end + 1),
-		leftover: remaining.slice(end + 1),
-	};
 }

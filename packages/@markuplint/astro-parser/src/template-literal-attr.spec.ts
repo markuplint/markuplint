@@ -3,7 +3,7 @@ import type { MLASTElement } from '@markuplint/ml-ast';
 import { describe, expect, test } from 'vitest';
 
 import { parser } from './parser.js';
-import { splitTemplateLiteralAttribute } from './spread-attr.js';
+import { splitTemplateLiteralAttribute } from './template-literal-attr.js';
 
 /** What the Astro compiler makes of the same tag is one attribute of each of these */
 function read(code: string) {
