@@ -10,7 +10,7 @@
 //! or an import): the template then refers to that. Nothing nested is read, so it is a limited reading of the script, not
 //! scope analysis.
 
-use markuplint_jsx_parser::to_utf8;
+use markuplint_jsx_parser::{Language, to_utf8};
 use oxc_ast::ast::{
     Argument, ArrayExpressionElement, BindingPattern, CallExpression, Declaration, ExportDefaultDeclarationKind,
     ExportSpecifier, Expression, ModuleExportName, ObjectExpression, ObjectPattern, ObjectPropertyKind, PropertyKey,
@@ -18,7 +18,7 @@ use oxc_ast::ast::{
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::code::{Bare, Framework, Language, name_of, with_program};
+use crate::code::{Bare, Framework, name_of, with_program};
 
 /// What the script of a component says about its props, as far as the template can use it. Each list is in the order in which
 /// the script says it, and has no name twice, but for [`Self::declared`] and [`Self::omitted`] of an export.

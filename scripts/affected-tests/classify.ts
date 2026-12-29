@@ -254,9 +254,16 @@ function dynamicPackage(name: string): DynamicPackage | null {
 			// which a spec writes without naming the package.
 			return { tokens: ['@markuplint/config-presets', 'markuplint:'], loadedByConsumers: true };
 		}
-		// Loaded by the JSX parser and by the scan of components, and so by every spec that runs with one of them
+		// Loaded by two parsers and by the scan of components, and so by every spec that runs with one of them
 		case 'js-native': {
-			return { tokens: ['@markuplint/jsx-parser', '@markuplint/pretenders'], loadedByConsumers: true };
+			return {
+				tokens: [
+					'@markuplint/jsx-parser',
+					'@markuplint/tagged-template-literal-parser',
+					'@markuplint/pretenders',
+				],
+				loadedByConsumers: true,
+			};
 		}
 		case 'rules':
 		case 'pretenders': {

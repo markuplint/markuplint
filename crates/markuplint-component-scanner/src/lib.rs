@@ -12,5 +12,6 @@ mod jsdoc;
 mod rendered;
 mod scan;
 
+pub use markuplint_jsx_parser::Language;
 pub use rendered::{Attribute, AttributeValue, Declared, Element, Node, NodeId, Spread, TagProp};
-pub use scan::{Call, Component, Language, Scan, scan};
+pub use scan::{Call, Component, Scan, scan};

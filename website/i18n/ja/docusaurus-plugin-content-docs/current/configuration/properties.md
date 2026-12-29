@@ -192,7 +192,7 @@ interface Config {
 
 #### `ignoreFrontMatter`
 
-`true`を指定すると、パーサーはソースコードの[フロントマター](https://jekyllrb.com/docs/front-matter/)を無視します。デフォルトは`false`です。その場合、HTMLのフロントマターはテキストとして扱われます。そのため、DOCTYPEや`<head>`など、テキストの後ろに置けないものをルールが報告します。
+`true`を指定すると、パーサーはソースコードの先頭にある[フロントマター](https://jekyllrb.com/docs/front-matter/)を無視します。デフォルトは`false`です。その場合、HTMLのフロントマターはテキストとして扱われます。そのため、DOCTYPEや`<head>`など、テキストの後ろに置けないものをルールが報告します。
 
 ```html
 ---

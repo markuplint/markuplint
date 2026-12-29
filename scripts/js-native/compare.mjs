@@ -28,6 +28,7 @@ const sources = [
 	...filesOf('components')
 		.filter(file => /\.[jt]sx?$/.test(file))
 		.map(read),
+	'"\u{1F600}"; a ? html`<p>${b.map(c => html`<i>${{ c }}</i>`)}</p>` : <T>d.svg`${`e`}`;',
 ];
 
 let errors = 0;
@@ -52,6 +53,7 @@ for (const source of sources) {
 		...['vue', 'svelte', 'astro'].map(language => it => it.readScript(source, language, true)),
 		it => it.readInterpolation(source, 'vue'),
 		it => it.readCalled(source),
+		it => it.readTaggedTemplates(source),
 		// The tags are what the code is in pieces around
 		it => it.readExpression(source.split(/<[^>]*>/)),
 	]) {

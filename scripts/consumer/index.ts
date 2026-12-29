@@ -122,12 +122,7 @@ function run(given: Case, installer: Installer, tarballs: Readonly<Record<string
 
 	const lockFile = readFileSync(path.join(project, lockFileOf(installer)), 'utf8');
 	const problems = publishedIn(lockFile).map(name => `${name} is the published one, and not the packed one`);
-	const compiler = typescriptIn(lockFile);
-	if (!given.typescript) {
-		problems.push(...compiler.map(name => `${name} is installed`));
-	} else if (compiler.length === 0) {
-		problems.push('TypeScript is not installed: the case no longer needs to say that it is');
-	}
+	problems.push(...typescriptIn(lockFile).map(name => `${name} is installed`));
 	for (const config of ['scan.json', 'auto.json']) {
 		problems.push(
 			...compare(`markuplint with ${config}`, given.violations, () =>

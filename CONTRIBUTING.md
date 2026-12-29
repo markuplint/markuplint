@@ -42,7 +42,7 @@ You may use AI tools, but you are still responsible for the change. You must und
 You need:
 
 - Node.js v24 or later (the exact version is pinned in `.mise.toml`; install [mise](https://mise.jdx.dev/) and run `mise install` to match it)
-- Rust, the current stable version (install [rustup](https://rustup.rs/)). The JSX parser is written in Rust, and the tests run the version that you built
+- Rust, the current stable version (install [rustup](https://rustup.rs/)). The parsers of JSX and of tagged template literals are written in Rust, and the tests run the version that you built
 - Yarn 4.x (pinned in both `.mise.toml` and `package.json#packageManager`. Update them together, because CI takes the Yarn version of the sandbox from the latter)
 
 If you only want to run the markuplint of your clone, you can use Docker instead of installing these tools. The [Dockerfile](https://github.com/markuplint/markuplint/blob/dev/Dockerfile) builds the CLI as an image.

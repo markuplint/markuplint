@@ -42,7 +42,7 @@ AIツールを使ってもかまいませんが、変更の責任はあなたに
 以下が必要です。
 
 - Node.js v24以降
-- Rustの最新の安定版（[rustup](https://rustup.rs/)でインストールしてください）。JSXパーサーはRustで書かれていて、テストでは手元でビルドしたものを実行します
+- Rustの最新の安定版（[rustup](https://rustup.rs/)でインストールしてください）。JSXとタグ付きテンプレートリテラルのパーサーはRustで書かれていて、テストでは手元でビルドしたものを実行します
 - Yarn 4.x
 
 これらをインストールせずに、クローンしたリポジトリからビルドしたMarkuplintをDockerで実行できます。[Dockerfile](https://github.com/markuplint/markuplint/blob/dev/Dockerfile)で、CLIをイメージとしてビルドできます。

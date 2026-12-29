@@ -18,8 +18,9 @@ import { ParserError } from './parser-error.js';
 import { findTagNamesWithBlocks } from './tag-names-with-blocks.js';
 
 /**
- * Masks the source regions that match the given tag patterns so that
- * template expressions do not interfere with HTML tokenization.
+ * Masks the source regions that match the given tag patterns, or that
+ * {@link IgnoreTag.findBlocks} gives, so that template expressions do not
+ * interfere with HTML tokenization.
  *
  * A block is masked in one of four forms:
  *
@@ -47,10 +48,12 @@ import { findTagNamesWithBlocks } from './tag-names-with-blocks.js';
 export function ignoreBlock(source: string, tags: readonly IgnoreTag[], maskChar = MASK_CHAR): IgnoreBlock {
 	let replaced = source;
 	const found: Code[] = [];
-	// First every block of every pattern is masked as characters of a name, so that no `>` of a block that is
+	// First every block of every tag is masked as characters of a name, so that no `>` of a block that is
 	// masked later ends a tag that is read before it
 	for (const tag of tags) {
-		const text = maskText(tag.start, tag.end, replaced, maskChar);
+		const text = tag.findBlocks
+			? maskBlocks(tag.findBlocks(source), replaced, maskChar)
+			: maskText(tag.start, tag.end, replaced, maskChar);
 		replaced = text.replaced;
 		for (const block of text.stack) {
 			found.push({
@@ -185,11 +188,7 @@ function maskText(start: Readonly<RegExp> | string, end: Readonly<RegExp> | stri
 		const block = { index, startTag, taggedCode, endTag, resolved: false };
 		stack.push(block);
 		const blockEndOffset = blockEnd(block);
-		// The line breaks stay, as the line numbers are counted from them
-		pieces.push(
-			code.slice(copied, index),
-			code.slice(index, blockEndOffset).replaceAll(/[^\n]/g, () => maskChar),
-		);
+		pieces.push(code.slice(copied, index), maskOf(code.slice(index, blockEndOffset), maskChar));
 		copied = blockEndOffset;
 		if (looksBack) {
 			searched = pieces.join('') + code.slice(copied);
@@ -201,6 +200,34 @@ function maskText(start: Readonly<RegExp> | string, end: Readonly<RegExp> | stri
 		replaced: pieces.join(''),
 		stack,
 	};
+}
+
+/** Masks the blocks that {@link IgnoreTag.findBlocks} gives. */
+function maskBlocks(
+	blocks: Iterable<Pick<Code, 'index' | 'startTag' | 'taggedCode' | 'endTag'>>,
+	code: string,
+	maskChar: string,
+): ReturnType<typeof maskText> {
+	const stack: ReturnType<typeof maskText>['stack'] = [];
+	const pieces: string[] = [];
+	let copied = 0;
+	for (const { index, startTag, taggedCode, endTag } of blocks) {
+		if (index < copied) {
+			throw new TypeError(`The block at ${index} starts before the end of the one before it, which is ${copied}`);
+		}
+		const block = { index, startTag, taggedCode, endTag, resolved: false };
+		stack.push(block);
+		const end = blockEnd(block);
+		pieces.push(code.slice(copied, index), maskOf(code.slice(index, end), maskChar));
+		copied = end;
+	}
+	pieces.push(code.slice(copied));
+	return { replaced: pieces.join(''), stack };
+}
+
+/** The line breaks stay, as the line numbers are counted from them. */
+function maskOf(code: string, maskChar: string): string {
+	return code.replaceAll(/[^\n]/g, () => maskChar);
 }
 
 export function restoreNode(

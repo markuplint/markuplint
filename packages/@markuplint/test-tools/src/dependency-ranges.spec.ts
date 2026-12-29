@@ -19,8 +19,8 @@ const packagesDir = path.resolve(import.meta.dirname, '../../..');
  */
 const TILDE = new Set(['parse5', 'typescript']);
 
-/** Must resolve to the same version as each other. */
-const EXACT = new Set(['@typescript-eslint/types', '@typescript-eslint/typescript-estree']);
+/** Must resolve to the same version as each other. No dependency is one at present. */
+const EXACT = new Set<string>();
 
 const EXACT_PATTERN = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 const TILDE_PATTERN = /^~\d+\.\d+\.\d+$/;

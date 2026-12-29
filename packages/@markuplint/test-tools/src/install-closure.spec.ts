@@ -11,7 +11,7 @@ import { installedWith, isInternal, readWorkspaceManifests } from './workspace-m
  * they are not reached through `dependencies` or `optionalDependencies` — the latter are installed by
  * default by npm, Yarn and pnpm.
  *
- * Of the packages that a user installs, only those of {@link WITH_TYPESCRIPT} bring the compiler of TypeScript, not even by
+ * Of the packages that a user installs, only {@link WITH_TYPESCRIPT} brings the compiler of TypeScript, not even by
  * a package of others: the native code reads TypeScript, and a project has the version that it wants.
  *
  * `@markuplint/textlint-plugin-markup` is the other way round: it depends on the packages of `markuplint`, and
@@ -35,8 +35,8 @@ const OPTIONAL = [
 /** What the packages above depend on: a package of this repository that lists one directly brings it in by itself. */
 const FRAMEWORK_LIBRARIES = ['vue-eslint-parser', 'svelte', 'astro-eslint-parser', 'textlint', '@textlint/types'];
 
-/** They run the compiler: to parse a tagged template, and to compile the rule that they create. */
-const WITH_TYPESCRIPT = ['@markuplint/create-rule', '@markuplint/tagged-template-literal-parser'];
+/** It runs the compiler, to compile the rule that it creates. */
+const WITH_TYPESCRIPT = ['@markuplint/create-rule'];
 
 /** What each package of others that is in `yarn.lock` depends on, by its name and range. */
 const locked = new Map<string, readonly string[]>(
@@ -86,7 +86,7 @@ function allInstalledWith(name: string): ReadonlySet<string> {
 describe('the compiler of TypeScript', () => {
 	const published = [...manifests.values()].filter(manifest => !manifest.private).map(manifest => manifest.name);
 
-	test('comes with the packages that run it, and with no other', () => {
+	test('comes with the package that runs it, and with no other', () => {
 		const names = published.filter(name => {
 			const all = allInstalledWith(name);
 			return all.has('typescript') || all.has('@typescript-eslint/typescript-estree');

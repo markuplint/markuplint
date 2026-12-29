@@ -83,12 +83,15 @@ describe('the loader', () => {
 
 	// Yarn (`pnp`) and pnpm give a peer only to what asks for it: the user installs the package beside the parser, and the
 	// parser has to pass it on
-	test.each(['js-native', 'jsx-parser'])('leaves the module of WebAssembly to who needs it: %s', directory => {
-		const { peerDependencies, peerDependenciesMeta } = manifestOf(`packages/@markuplint/${directory}`);
-		const name = `@markuplint/js-native-${TARGETS[WASM]}`;
-		expect(Object.keys(peerDependencies ?? {})).toStrictEqual([name]);
-		expect(peerDependenciesMeta).toStrictEqual({ [name]: { optional: true } });
-	});
+	test.each(['js-native', 'jsx-parser', 'tagged-template-literal-parser'])(
+		'leaves the module of WebAssembly to who needs it: %s',
+		directory => {
+			const { peerDependencies, peerDependenciesMeta } = manifestOf(`packages/@markuplint/${directory}`);
+			const name = `@markuplint/js-native-${TARGETS[WASM]}`;
+			expect(Object.keys(peerDependencies ?? {})).toStrictEqual([name]);
+			expect(peerDependenciesMeta).toStrictEqual({ [name]: { optional: true } });
+		},
+	);
 });
 
 describe('js-native.yml', () => {

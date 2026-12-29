@@ -14,10 +14,29 @@ use oxc_syntax::operator::UnaryOperator;
 
 use crate::syntax_error::{self, SyntaxError};
 
-/// Parses a source, whose language is always the widest one: the callers have no path to tell it by. What is lost is what
-/// only a file without JSX can have, `<T>a` for a type assertion and `<T>(a) => a`.
-pub(crate) fn parse_with_oxc<'a>(allocator: &'a Allocator, source: &'a str) -> ParserReturn<'a> {
-    Source::from_str(source, SourceType::tsx(), allocator).parse_with_options(ParseOptions {
+/// How a source is read. Its path would tell it, but no caller has the path, so each says which one it reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Language {
+    /// TypeScript with JSX, which JavaScript is read as too: the widest one. What is lost is what only a file without JSX
+    /// can have, `<T>a` for a type assertion and `<T>(a) => a`.
+    Jsx,
+    /// TypeScript without JSX, and JavaScript without it.
+    TypeScript,
+}
+
+impl Language {
+    /// What it is for Oxc.
+    #[must_use]
+    pub fn source_type(self) -> SourceType {
+        match self {
+            Self::Jsx => SourceType::tsx(),
+            Self::TypeScript => SourceType::ts(),
+        }
+    }
+}
+
+pub(crate) fn parse_with_oxc<'a>(allocator: &'a Allocator, source: &'a str, language: Language) -> ParserReturn<'a> {
+    Source::from_str(source, language.source_type(), allocator).parse_with_options(ParseOptions {
         // TypeScript leaves it to its type checker
         allow_return_outside_function: true,
         ..ParseOptions::default()
@@ -30,9 +49,13 @@ const AS_OPERATORS: &str = "<~--";
 
 /// Parses a source without the comments of HTML, which Oxc has in every file that is not known to be a module.
 /// TypeScript has none: `a<!--b` is `a < !(--b)` there, and `-->` at the start of a line is an error.
-pub(crate) fn parse<'a>(allocator: &'a Allocator, source: &'a str) -> Result<Program<'a>, SyntaxError> {
+pub(crate) fn parse<'a>(
+    allocator: &'a Allocator,
+    source: &'a str,
+    language: Language,
+) -> Result<Program<'a>, SyntaxError> {
     if !source.contains(HTML_OPEN) {
-        return read(allocator, source, source);
+        return read(allocator, source, source, language);
     }
     // Each of them is replaced first, which changes no token but the operators: in a string, a comment or a text it is as
     // good as any other character. The tree tells which are operators, and only those are replaced in what is returned,
@@ -40,18 +63,24 @@ pub(crate) fn parse<'a>(allocator: &'a Allocator, source: &'a str) -> Result<Pro
     let scratch = Allocator::default();
     let replaced = source.replace(HTML_OPEN, AS_OPERATORS);
     let mut operators = Operators(Vec::new());
-    operators.visit_program(&read(&scratch, source, &replaced).map_err(|error| meant(source, error))?);
+    let program = read(&scratch, source, &replaced, language).map_err(|error| meant(source, error, language))?;
+    operators.visit_program(&program);
     let mut text = source.to_owned();
     for start in operators.0 {
         text.replace_range(start..=start, "~");
     }
-    read(allocator, source, allocator.alloc_str(&text))
+    read(allocator, source, allocator.alloc_str(&text), language)
 }
 
 /// Parses the text that stands for a source.
-fn read<'a>(allocator: &'a Allocator, source: &str, text: &'a str) -> Result<Program<'a>, SyntaxError> {
-    let parsed = parse_with_oxc(allocator, text);
-    let error = syntax_error::find(source, text, &parsed.diagnostics, parsed.fatal_error);
+fn read<'a>(
+    allocator: &'a Allocator,
+    source: &str,
+    text: &'a str,
+    language: Language,
+) -> Result<Program<'a>, SyntaxError> {
+    let parsed = parse_with_oxc(allocator, text, language);
+    let error = syntax_error::find(source, text, language, &parsed.diagnostics, parsed.fatal_error);
     let closed = parsed
         .program
         .comments
@@ -67,14 +96,14 @@ fn read<'a>(allocator: &'a Allocator, source: &str, text: &'a str) -> Result<Pro
 }
 
 /// Says that a comment was meant when what is wrong is with the operators, or with the text after them.
-fn meant(source: &str, error: SyntaxError) -> SyntaxError {
+fn meant(source: &str, error: SyntaxError, language: Language) -> SyntaxError {
     let line = source[..error.offset]
         .rfind(['\n', '\r', '\u{2028}', '\u{2029}'])
         .unwrap_or(0);
     // Only a comment of this line can have the error in it, and Oxc finds it when nothing before hides it
     let text = [&source[..line].replace(HTML_OPEN, AS_OPERATORS), &source[line..]].concat();
     let allocator = Allocator::default();
-    parse_with_oxc(&allocator, &text)
+    parse_with_oxc(&allocator, &text, language)
         .program
         .comments
         .iter()

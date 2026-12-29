@@ -29,7 +29,7 @@ node-version: [24]
 
 ## Platforms
 
-From v5.12, `@markuplint/jsx-parser` runs native code, so it works on fewer platforms than Node.js does. The [support policy](/community/support-policy#platforms) lists them. For what to do on another platform, or when the native code is not found, see [the FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code).
+From v5.12, `@markuplint/jsx-parser` and `@markuplint/tagged-template-literal-parser` run native code, so they work on fewer platforms than Node.js does. The [support policy](/community/support-policy#platforms) lists them. For what to do on another platform, or when the native code is not found, see [the FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code).
 
 ## Polyfills
 

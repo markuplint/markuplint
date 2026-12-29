@@ -1,7 +1,7 @@
 //! What the readers of this crate share: how code is parsed, and what an expression is without what only wraps it.
 
 use markuplint_js_analysis::stack_for;
-use markuplint_jsx_parser::{to_utf8, with_stack_of};
+use markuplint_jsx_parser::{Language, to_utf8, with_stack_of};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     ArrayExpressionElement, ArrowFunctionBody, ArrowFunctionExpression, CallExpression, ChainElement, Class,
@@ -9,7 +9,7 @@ use oxc_ast::ast::{
 };
 use oxc_ast_visit::Visit;
 use oxc_parser::{ParseOptions, Source};
-use oxc_span::{GetSpan, SourceType, Span};
+use oxc_span::{GetSpan, Span};
 use oxc_str::JSStr;
 use oxc_syntax::{operator::LogicalOperator, scope::ScopeFlags};
 
@@ -21,29 +21,16 @@ pub enum Framework {
     Astro,
 }
 
-/// How a script is read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Language {
-    /// TypeScript without JSX, where `<T>a` is a type assertion. JavaScript without JSX is read so as well.
-    TypeScript,
-    /// JavaScript, or TypeScript with JSX.
-    Jsx,
-}
-
 /// Parses a source and reads it on a stack that is large enough for it. A source that the parser gives up on is `None`.
 pub fn with_program<T: Send>(source: &str, language: Language, read: impl Fn(Option<&Program<'_>>) -> T + Sync) -> T {
     with_stack_of(stack_for(source.len()), || {
-        let source_type = match language {
-            Language::TypeScript => SourceType::ts(),
-            Language::Jsx => SourceType::tsx(),
-        };
         let allocator = Allocator::default();
         let options = ParseOptions {
             // The script of an Astro component can have one
             allow_return_outside_function: true,
             ..ParseOptions::default()
         };
-        let parsed = Source::from_str(source, source_type, &allocator).parse_with_options(options);
+        let parsed = Source::from_str(source, language.source_type(), &allocator).parse_with_options(options);
         read((!parsed.fatal_error).then_some(&parsed.program))
     })
 }

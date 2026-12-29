@@ -6,10 +6,10 @@
  * not installed, and not why (`generalImport()` of `@markuplint/file-resolver`). What a call throws reaches the user with
  * its own message, which says what to do.
  *
- * The code, this package and those that read the numbers (`@markuplint/jsx-parser`, `@markuplint/pretenders`) have to be of
- * one release: nothing in the numbers says which form they have, nor in the questions of `readCode` and `resolve` and the
- * JSON that answers them. The versions are pinned for that, and `yarn release` makes
- * a new version of all of these packages each time.
+ * The code, this package and those that read what it gives (`@markuplint/jsx-parser`, `@markuplint/tagged-template-literal-parser`,
+ * `@markuplint/pretenders`) have to be of one release: nothing in the numbers says which form they have, nor in the
+ * questions of `readCode` and `resolve` and the JSON that answers them. The versions are pinned for that, and
+ * `yarn release` makes a new version of all of these packages each time.
  *
  * @module
  */
@@ -19,11 +19,13 @@ import type {
 	CodeNode,
 	ComponentLanguage,
 	FileSystem,
+	JsxSyntaxError,
 	Module,
 	ModuleLanguage,
 	ParseJsx,
 	ScanComponents,
 	ScriptProps,
+	TaggedTemplate,
 	TemplateExpression,
 } from './types.js';
 
@@ -125,6 +127,17 @@ export function readInterpolation(code: string, language: ComponentLanguage): re
  */
 export function readCalled(code: string): readonly CalledName[] {
 	return JSON.parse(load().readCode(4, code, 0));
+}
+
+/**
+ * Finds the tagged template literals of a source, which is TypeScript or JavaScript without JSX.
+ *
+ * @param source - The source
+ * @returns Those with a tag that has a name, in the order that they start in, or the first syntax error
+ * @throws {NativeCodeError} When the code cannot be loaded
+ */
+export function readTaggedTemplates(source: string): readonly TaggedTemplate[] | JsxSyntaxError {
+	return JSON.parse(load().readCode(5, source, 0));
 }
 
 /** Answers what the native code asks: `crates/markuplint-js-bindings/src/files.rs`. */

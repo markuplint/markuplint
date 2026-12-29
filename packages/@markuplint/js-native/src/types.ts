@@ -5,10 +5,10 @@ export interface JsxNodes {
 	readonly text: string;
 }
 
-/** Why a source has no nodes. */
+/** Why a source is not read, whether it is read as JSX or as code without it. */
 export interface JsxSyntaxError {
 	readonly message: string;
-	/** In UTF-16 code units, as the offsets of the nodes are. */
+	/** In UTF-16 code units */
 	readonly offset: number;
 }
 
@@ -135,6 +135,16 @@ export interface TemplateExpression {
 
 /** What a call in a template calls: a name, a member of a name, or something else. */
 export type CalledName = readonly [name: string] | readonly [object: string, member: string] | null;
+
+/** A template literal with a tag that has a name. Every offset is in UTF-16 code units. */
+export interface TaggedTemplate {
+	/** That of the variable, or of the member: `html` for `html`, `a.html` and `a[html]` */
+	readonly name: string;
+	/** What is between the backticks */
+	readonly content: readonly [start: number, end: number];
+	/** Each `${a}`, with its `${` and its `}` */
+	readonly expressions: readonly (readonly [start: number, end: number])[];
+}
 
 /** What the resolution of modules asks of a file system. Every path is absolute, with `/` between the names. */
 export interface FileSystem {

@@ -60,7 +60,7 @@ What each role receives (dependency updates, release reminders) and how the role
 
 - Full build: `yarn build` (no arguments)
 - Single package: `yarn build --scope @markuplint/<package>`
-- Native code of `@markuplint/js-native`: `yarn build:js-native`, which needs Rust. `yarn build` does not run it, and without it every spec that reads JSX or scans components fails with `markuplint cannot load its native code`. Run it once in each checkout, and again after a change to `crates/` (a merge included)
+- Native code of `@markuplint/js-native`: `yarn build:js-native`, which needs Rust. `yarn build` does not run it, and without it every spec that reads JSX or tagged template literals, or scans components, fails with `markuplint cannot load its native code`. Run it once in each checkout, and again after a change to `crates/` (a merge included)
 
 # Rule Test ID Convention
 

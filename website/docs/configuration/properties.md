@@ -201,7 +201,7 @@ This property sets options for the parsers. You rarely need it.
 
 #### `ignoreFrontMatter`
 
-When set to `true`, the parser ignores [front matter](https://jekyllrb.com/docs/front-matter/) in the source code. The default is `false`. In HTML, front matter is then treated as text, so rules report anything that must not come after text, such as the doctype and `<head>`.
+When set to `true`, the parser ignores [front matter](https://jekyllrb.com/docs/front-matter/) at the start of the source code. The default is `false`. In HTML, front matter is then treated as text, so rules report anything that must not come after text, such as the doctype and `<head>`.
 
 ```html
 ---

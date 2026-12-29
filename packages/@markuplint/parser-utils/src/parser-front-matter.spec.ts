@@ -43,6 +43,18 @@ describe('a front matter', () => {
 		expect(nodesOf(new TextParser([[0]]), source)).toStrictEqual([['#ps:front-matter', source, 0, 1, 1]]);
 	});
 
+	test('is not in code that starts at an offset, which is not the head of a source', () => {
+		const { nodeList } = new TextParser([[0]]).parse(`\n${FRONT_MATTER}`, {
+			ignoreFrontMatter: true,
+			offsetOffset: 5,
+			offsetLine: 1,
+			offsetColumn: 6,
+		});
+		expect(nodeList).toStrictEqual([
+			expect.objectContaining({ nodeName: '#text', raw: `\n${FRONT_MATTER}`, offset: 5 }),
+		]);
+	});
+
 	test.each(['a', '\n\ta\n', '\u3000', '\u00A0'])('does not have the text after it: %j', text => {
 		expect(nodesOf(new TextParser([[0]]), `${FRONT_MATTER}${text}`)).toStrictEqual([
 			['#ps:front-matter', FRONT_MATTER, 0, 1, 1],

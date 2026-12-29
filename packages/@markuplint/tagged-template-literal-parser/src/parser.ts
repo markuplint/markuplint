@@ -2,22 +2,34 @@ import type { MLASTDocument } from '@markuplint/ml-ast';
 import type { ParseOptions } from '@markuplint/parser-utils';
 
 import { HtmlParser } from '@markuplint/html-parser';
+import { NativeCodeError } from '@markuplint/js-native';
 import { ParserError, PositionFinder, parseEmbedded } from '@markuplint/parser-utils';
 
-import { findTemplateLiterals } from './find-template-literals.js';
+import { findTemplateLiterals, type TemplateLiteralInfo } from './find-template-literals.js';
+
+/** What the expressions of a template literal are found by */
+type Template = Pick<TemplateLiteralInfo, 'htmlContent' | 'contentStart' | 'expressions'>;
+
+const NO_TEMPLATE: Template = { htmlContent: '', contentStart: 0, expressions: [] };
 
 /**
  * Parser for tagged template literals containing HTML.
  * Extracts HTML content from tagged template expressions (e.g., `html\`<div>...</div>\``)
  * and delegates HTML parsing to the standard HtmlParser with `${...}` expressions
- * masked as preprocessor-specific blocks.
+ * masked as preprocessor-specific blocks. A template literal in an expression is parsed by itself when
+ * it has one of the tags.
  *
- * JSX syntax is intentionally not supported: the underlying TypeScript parser
- * runs with `jsx: false`, so files containing JSX (`.tsx`) fail to parse.
+ * JSX syntax is intentionally not supported: the source is read as TypeScript without it, so files
+ * containing JSX (`.tsx`) fail to parse.
  * Use `@markuplint/jsx-parser` for JSX/TSX files.
  */
 export class TaggedTemplateLiteralParser extends HtmlParser {
 	readonly #tagNames: readonly string[];
+	/**
+	 * The template literal that is being parsed. An object, because `findBlocks` is made before `super()` returns, where
+	 * there is no `this`.
+	 */
+	readonly #current: { template: Template };
 
 	/**
 	 * Creates a new parser for tagged template literals.
@@ -28,22 +40,21 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 	 *   matches the tag name `'html'`.
 	 */
 	constructor(tagNames: readonly string[] = ['html']) {
+		const current = { template: NO_TEMPLATE };
 		super({
-			// Known limitation: this masking uses simple start/end delimiter matching,
-			// so expressions containing nested `}` characters (e.g. `${{ key: value }}`)
-			// may be incorrectly split. findTemplateLiterals extracts precise expression
-			// positions via the AST, but that information is not yet used to replace
-			// this delimiter-based mechanism.
 			ignoreTags: [
 				{
 					type: 'ttl-expression',
+					// Not used, as `findBlocks` gives the blocks
 					start: '${',
 					end: '}',
+					findBlocks: code => blocksOf(current.template, code),
 				},
 			],
 			markupInCode: true,
 		});
 		this.#tagNames = tagNames;
+		this.#current = current;
 	}
 
 	/**
@@ -55,6 +66,8 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 	 * @param rawCode - The full TypeScript/JavaScript source code
 	 * @param options - Parse options forwarded to the underlying HTML parser
 	 * @returns The parsed AST document containing nodes from all matched template literals
+	 * @throws {ParserError} When the source has a syntax error
+	 * @throws {NativeCodeError} When the native code that reads the source cannot be loaded
 	 */
 	parse(rawCode: string, options?: ParseOptions): MLASTDocument {
 		const positions = new PositionFinder(rawCode);
@@ -63,15 +76,12 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 		try {
 			templateLiterals = findTemplateLiterals(rawCode, this.#tagNames);
 		} catch (error) {
-			if (error instanceof Error && 'location' in error) {
-				const loc = error.location as { start?: { offset: number } };
-				if (loc.start) {
-					// Its `line` and `column` are not used: the column is 0-based, and a CR without an LF, U+2028
-					// and U+2029 start a line
-					throw new ParserError(error.message, positions.at(loc.start.offset));
-				}
+			if (error instanceof NativeCodeError || error instanceof ParserError) {
+				throw error;
 			}
-			throw error;
+			// Not `isFatalError()`: as in `Parser#parse`, what the reading of a source fails with is an error of the source.
+			// The stack of the module of WebAssembly ends with a `RangeError` for one that is nested deeply
+			throw this.parseError(error);
 		}
 
 		if (templateLiterals.length === 0) {
@@ -85,14 +95,20 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 		// Parse all matched template literals and merge their node lists.
 		const allNodeLists: MLASTDocument['nodeList'][number][] = [];
 
-		for (const tpl of templateLiterals) {
-			const place = { offset: tpl.contentStart, ...positions.at(tpl.contentStart) };
+		try {
+			for (const tpl of templateLiterals) {
+				this.#current.template = tpl;
+				const place = { offset: tpl.contentStart, ...positions.at(tpl.contentStart) };
 
-			const doc = parseEmbedded(tpl.htmlContent, place, (code, offsets) =>
-				super.parse(code, { ...options, ...offsets }),
-			);
+				const doc = parseEmbedded(tpl.htmlContent, place, (code, offsets) =>
+					super.parse(code, { ...options, ...offsets }),
+				);
 
-			allNodeLists.push(...doc.nodeList);
+				allNodeLists.push(...doc.nodeList);
+			}
+		} finally {
+			// The parser lives on, and the source does not have to
+			this.#current.template = NO_TEMPLATE;
 		}
 
 		return {
@@ -101,6 +117,17 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 			isFragment: true,
 		};
 	}
+}
+
+/** The expressions of a template literal, in the code that it is parsed in. */
+function blocksOf({ htmlContent, contentStart, expressions }: Template, code: string) {
+	const movement = code.length - htmlContent.length - contentStart;
+	return expressions.map(({ raw, start }) => ({
+		index: start + movement,
+		startTag: raw.slice(0, 2),
+		taggedCode: raw.slice(2, -1),
+		endTag: raw.slice(-1),
+	}));
 }
 
 /**
