@@ -28,7 +28,7 @@ fn of_every_language() {
                 ),
                 (
                     "dynamic imports",
-                    "import('./a'); import('./b'); import('./c', {});",
+                    "import('./a'); import(`./b`); import('./c', {});",
                     &["./a", "./b", "./c"],
                 ),
                 ("a deferred dynamic import", "import.defer('./a');", &["./a"]),
@@ -83,7 +83,7 @@ fn of_the_declaration_of_a_module() {
 
 #[test]
 fn of_require() {
-    let cases = "require('./a'); require('./b'); function f(require) { require('./c'); }
+    let cases = "require('./a'); require(`./b`); function f(require) { require('./c'); }
 require('./d', 1); (require)('./e'); a.require('./f'); require?.('./g'); new require('./h'); require.resolve('./i'); require(j);";
     check_specifiers(JavaScript, &[("in JavaScript", cases, &["./a", "./b", "./c"])]);
     check_specifiers(Tsx, &[("in TypeScript", cases, &[])]);

@@ -83,9 +83,9 @@ export const W = () => <Item />;",
         &[],
     ),
     (
-        "a template literal specifier without substitutions is excluded",
+        "a template literal specifier without substitutions is a string",
         "const A = lazy(() => import(`./Item`));",
-        &[],
+        &["A = default of ./Item (dynamic)"],
     ),
     (
         "an `import(...).then(...)` chain is collected through the inner call",

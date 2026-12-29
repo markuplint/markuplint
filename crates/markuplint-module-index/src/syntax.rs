@@ -5,7 +5,7 @@ use oxc_ast::{
     ast::{
         Argument, ArrowFunctionBody, ArrowFunctionExpression, AssignmentExpression, BindingPattern, CallExpression,
         ChainElement, Expression, FormalParameters, Function, FunctionBody, IdentifierReference, ImportExpression,
-        ModuleExportName, ObjectExpression, ObjectPropertyKind, PropertyKey, Statement,
+        ModuleExportName, ObjectExpression, ObjectPropertyKind, PropertyKey, Statement, TemplateLiteral,
     },
 };
 use oxc_semantic::{AstNodes, NodeId};
@@ -262,10 +262,19 @@ pub fn export_name<'a>(name: &ModuleExportName<'a>) -> JSStr<'a> {
     }
 }
 
-/// The text of a string.
+/// The text of a string, or of a template without anything in it, which is the same value
+/// (<https://tc39.es/ecma262/#sec-template-literals-runtime-semantics-evaluation>).
 pub fn string_of<'a>(expression: &Expression<'a>) -> Option<JSStr<'a>> {
     match expression {
         Expression::StringLiteral(it) => Some(it.value),
+        Expression::TemplateLiteral(it) => only_text(it),
+        _ => None,
+    }
+}
+
+fn only_text<'a>(it: &TemplateLiteral<'a>) -> Option<JSStr<'a>> {
+    match it.quasis.as_slice() {
+        [only] => only.value.cooked,
         _ => None,
     }
 }

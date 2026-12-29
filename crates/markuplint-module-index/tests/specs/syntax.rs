@@ -72,6 +72,11 @@ fn names_of_static_imports() {
                     "import { type as b } from './a';",
                     &["b = type of ./a (named)"],
                 ),
+                (
+                    "a template as the specifier",
+                    "const A = lazy(() => import(`./a`));",
+                    &["A = default of ./a (dynamic)"],
+                ),
             ],
         );
     }
