@@ -92,3 +92,25 @@ test.each([
 		block?.type === 'psblock' && [block.rendersNothing ?? false, block.renderedText?.length === 0],
 	).toStrictEqual([expected, expected]);
 });
+
+test.each([
+	['{% call item() %}<p></p>{% endcall %}', true],
+	['{%- call(a) item() -%}<p></p>{%- endcall -%}', true],
+	['{% macro item(a) %}<p></p>{% endmacro %}', true],
+	['{% set a %}<p></p>{% endset %}', true],
+	['{% set a | b(c="d") %}<p></p>{% endset %}', true],
+	['{% capture a %}<p></p>{% endcapture %}', true],
+	['{% set a %}<p></p>{% set b = 1 %}{% endset %}', true],
+	['{% set a = 1 %}<p></p>{% set b %}c{% endset %}', true],
+	['{% set a, b = 1, 2 %}<p></p>', false],
+	['{% block a %}<p></p>{% endblock %}', false],
+	['{% filter a %}<p></p>{% endfilter %}', false],
+	['{% with a = 1 %}<p></p>{% endwith %}', false],
+	['{% spaceless %}<p></p>{% endspaceless %}', false],
+	['{% other %}<p></p>{% endother %}', true],
+	['{% other %}<p></p>', false],
+	['{% if a %}<p></p>{% endif %}', false],
+	['{% for a in b %}<p></p>{% endfor %}', false],
+])('whether what is in a tag is given to code: %s', (source, expected) => {
+	expect(parser.parse(source).nodeList.some(({ nodeName }) => nodeName === '#unknown')).toBe(expected);
+});
