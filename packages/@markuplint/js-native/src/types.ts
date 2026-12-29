@@ -44,8 +44,127 @@ export interface ComponentNodes {
  */
 export type ScanComponents = (source: string, hasJsx: boolean, withCalls: boolean) => ComponentNodes;
 
+/** How a module is read: JavaScript, with or without JSX; TypeScript with JSX; or TypeScript where `<T>a` is an assertion. */
+export type ModuleLanguage = 'js' | 'tsx' | 'ts';
+
+/** A name that an import binds. */
+export interface ImportedName {
+	/** The name in the module, or `*` for a dynamic import that is assigned to none */
+	readonly localName: string;
+	/** `default`, the name of the export, or `*` for a whole module and for a dynamic import without a name */
+	readonly importedName: string;
+	/** What the import names, as it is written */
+	readonly source: string;
+	readonly type: 'default' | 'named' | 'namespace' | 'dynamic';
+}
+
+/** What an exported name stands for: something in the module, or an export of another one. */
+export type ExportedName =
+	| {
+			readonly kind: 'local';
+			/** `default` for a default export without a name */
+			readonly localName: string;
+			/** What a default export without a name wraps (`memo(Item)`), or what a loader call loads */
+			readonly wraps?: ExportedName;
+	  }
+	| {
+			readonly kind: 're-export';
+			readonly source: string;
+			readonly importedName: string;
+			/** The module imports it, and exports it then */
+			readonly viaImport?: true;
+	  };
+
+/** What a JavaScript or TypeScript module imports and exports. */
+export interface Module {
+	/** Whether it has a syntax error. The rest is then that of the statements without one */
+	readonly isBroken: boolean;
+	readonly bindings: readonly ImportedName[];
+	readonly exports: {
+		readonly byName: readonly (readonly [name: string, entry: ExportedName])[];
+		/** What each `export * from` names */
+		readonly starReExportSources: readonly string[];
+	};
+	/** The `components` of the Options API of Vue: what the template names each by, and the binding that has it */
+	readonly registrations: readonly { readonly key: string; readonly name: string }[];
+	/** Whatever it names as a module, types included, in the order of the source */
+	readonly specifiers: readonly string[];
+}
+
+/** The language of a component file. */
+export type ComponentLanguage = 'vue' | 'svelte' | 'astro';
+
+/**
+ * What the script of a component says of its props. Each list of pairs is a map. What each field has is said in
+ * `crates/markuplint-template-code/src/script.rs`.
+ */
+export interface ScriptProps {
+	readonly locals: readonly (readonly [name: string, prop: string])[];
+	readonly objects: readonly string[];
+	readonly rests: readonly string[];
+	readonly omitted: readonly (readonly [rest: string, props: readonly string[] | null])[];
+	readonly names: readonly (readonly [name: string, prop: { readonly prop: string; readonly hasDefault: boolean }])[];
+	readonly others: readonly string[];
+	readonly imported: readonly string[];
+	readonly declared: readonly string[] | null;
+}
+
+/**
+ * What code in a template renders. The nodes are in a list, where each comes after those that it has in it, which it names
+ * by their places. The last one is what the code renders. The markup in the code is named by its place among all of it.
+ */
+export type CodeNode =
+	| { readonly type: 'nothing' }
+	| { readonly type: 'text'; readonly text: string }
+	| { readonly type: 'markup'; readonly markup: number }
+	/** Something that is not known. What this markup renders can be in it, or not */
+	| { readonly type: 'unknown'; readonly markups: readonly number[] }
+	| { readonly type: 'one-of'; readonly nodes: readonly number[] }
+	| { readonly type: 'list'; readonly nodes: readonly number[] }
+	/** The results of the functions that a call is given */
+	| { readonly type: 'repeated'; readonly nodes: readonly number[] };
+
+/** What an expression that can have markup in it renders. */
+export interface TemplateExpression {
+	readonly nodes: readonly CodeNode[];
+	/** The markup that is rendered, and whether it is any number of times */
+	readonly rendered: readonly (readonly [markup: number, isRepeated: boolean])[];
+	/** The names that the functions in the code declare for the markup in them */
+	readonly declared: readonly string[];
+}
+
+/** What a call in a template calls: a name, a member of a name, or something else. */
+export type CalledName = readonly [name: string] | readonly [object: string, member: string] | null;
+
+/** What the resolution of modules asks of a file system. Every path is absolute, with `/` between the names. */
+export interface FileSystem {
+	readonly isCaseSensitive: boolean;
+	readonly isFile: (path: string) => boolean;
+	readonly isDirectory: (path: string) => boolean;
+	/** The text of a file, or `null` when it cannot be read */
+	readonly readFile: (path: string) => string | null;
+	/** The path without symbolic links, or `null` when there is none */
+	readonly realPath: (path: string) => string | null;
+	/**
+	 * Where Yarn Plug'n'Play has a package for the modules in a directory: `null` when it has none, and `undefined` when it
+	 * has no say in that directory
+	 */
+	readonly findPackage: (name: string, directory: string) => string | null | undefined;
+}
+
 /** What the native code has, and the module of WebAssembly as well. */
 export interface Binding {
 	readonly parseJsx: ParseJsx;
 	readonly scanComponents: ScanComponents;
+	/** Answers a question about code with JSON: `crates/markuplint-js-bindings/src/code.rs` */
+	readonly readCode: (question: number, code: string, option: number) => string;
+	/**
+	 * Answers a question about an import with JSON: `crates/markuplint-js-bindings/src/resolution.rs`. `ask` is the file
+	 * system: `crates/markuplint-js-bindings/src/files.rs`
+	 */
+	readonly resolve: (question: number, imported: string, isCaseSensitive: boolean, ask: Ask) => string;
+	readonly clearResolver: () => void;
 }
+
+/** Answers a question about a path. */
+export type Ask = (question: number, path: string) => string | null;

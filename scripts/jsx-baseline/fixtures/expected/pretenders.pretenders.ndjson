@@ -811,6 +811,13 @@
 [{"selector":"A","localName":"A","line":4,"col":13,"_via":["Item"],"as":{"contents":[{"text":"x"}],"element":"button","slots":null},"file":"collision/a.tsx"}]
 [{"selector":"Item","localName":"Item","line":3,"col":13,"as":{"element":"button","inheritAttrs":true,"slots":true},"file":"collision/a.tsx"}]
 {"input":"collision/a.tsx","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"collision/a.tsx"}]
 {"input":"collision/a.tsx","of":"autoScan"}
 [{"selector":"A","localName":"A","line":4,"col":13,"_via":["Item"],"as":{"contents":[{"text":"x"}],"element":"button","slots":null},"file":"collision/a.tsx"}]
@@ -839,6 +846,13 @@
 [{"selector":"B","localName":"B","line":4,"col":13,"as":{"contents":[{"dynamic":true}],"element":"ul","slots":null},"file":"collision/b.tsx"}]
 [{"selector":"Item","localName":"Item","line":3,"col":13,"as":{"element":"li","inheritAttrs":true,"slots":true},"file":"collision/b.tsx"}]
 {"input":"collision/b.tsx","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"collision/b.tsx"}]
 {"input":"collision/b.tsx","of":"autoScan"}
 [{"selector":"B","localName":"B","line":4,"col":13,"as":{"contents":[{"dynamic":true}],"element":"ul","slots":null},"file":"collision/b.tsx"}]
@@ -912,6 +926,13 @@
 {"input":"collision/d.tsx","of":"scan"}
 [{"selector":"Item","localName":"Item","line":3,"col":6,"as":{"element":"span","inheritAttrs":true,"slots":true},"file":"collision/d.tsx"}]
 {"input":"collision/d.tsx","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"collision/d.tsx"}]
 {"input":"collision/d.tsx","of":"autoScan"}
 [{"selector":"Item","localName":"Item","line":3,"col":6,"as":{"element":"span","inheritAttrs":true,"slots":true},"file":"collision/d.tsx"}]
@@ -1250,6 +1271,13 @@
 {"input":"issue-4289/InlineLayout.tsx","of":"scan"}
 [{"selector":"InlineLayout","localName":"InlineLayout","line":3,"col":6,"as":{"element":"article","slots":null},"file":"issue-4289/InlineLayout.tsx"}]
 {"input":"issue-4289/InlineLayout.tsx","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"issue-4289/InlineLayout.tsx"}]
 {"input":"issue-4289/InlineLayout.tsx","of":"autoScan"}
 [{"selector":"InlineLayout","localName":"InlineLayout","line":3,"col":6,"as":{"element":"article","slots":null},"file":"issue-4289/InlineLayout.tsx"}]
@@ -1276,6 +1304,13 @@
 {"input":"issue-4289/LayoutOpted.tsx","of":"scan"}
 [{"selector":"Layout","localName":"Layout","line":3,"col":6,"as":{"element":"main","slots":true},"file":"issue-4289/LayoutOpted.tsx"}]
 {"input":"issue-4289/LayoutOpted.tsx","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"issue-4289/LayoutOpted.tsx"}]
 {"input":"issue-4289/LayoutOpted.tsx","of":"autoScan"}
 [{"selector":"Layout","localName":"Layout","line":3,"col":6,"as":{"element":"main","slots":true},"file":"issue-4289/LayoutOpted.tsx"}]
@@ -1322,6 +1357,13 @@
 {"input":"issue-4289/MemoAnon.tsx","of":"scan"}
 [{"selector":"MemoAnon","localName":"default","line":3,"col":1,"as":{"attrs":[{"name":"src","value":"x.png"}],"element":"img","slots":null},"file":"issue-4289/MemoAnon.tsx"}]
 {"input":"issue-4289/MemoAnon.tsx","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"issue-4289/MemoAnon.tsx"}]
 {"input":"issue-4289/MemoAnon.tsx","of":"autoScan"}
 [{"selector":"MemoAnon","localName":"default","line":3,"col":1,"as":{"attrs":[{"name":"src","value":"x.png"}],"element":"img","slots":null},"file":"issue-4289/MemoAnon.tsx"}]
@@ -1347,6 +1389,13 @@
 {"input":"issue-4289/MemoNamed.tsx","of":"scan"}
 [{"selector":"MemoNamed","localName":"MemoNamed","line":3,"col":6,"as":{"attrs":[{"name":"src","value":"x.png"}],"element":"img","slots":null},"file":"issue-4289/MemoNamed.tsx"}]
 {"input":"issue-4289/MemoNamed.tsx","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"issue-4289/MemoNamed.tsx"}]
 {"input":"issue-4289/MemoNamed.tsx","of":"autoScan"}
 [{"selector":"MemoNamed","localName":"MemoNamed","line":3,"col":6,"as":{"attrs":[{"name":"src","value":"x.png"}],"element":"img","slots":null},"file":"issue-4289/MemoNamed.tsx"}]
@@ -1629,6 +1678,13 @@
 [{"selector":"Button","localName":"Button","line":1,"col":13,"as":{"element":"div","slots":null},"file":"issue-4289/Button.tsx"}]
 [{"selector":"Button","localName":"default","line":3,"col":1,"as":{"attrs":[{"name":"src","value":"x.png"}],"element":"img","slots":null},"file":"issue-4289/Button.tsx"}]
 {"input":"issue-4289/Themed.tsx","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"issue-4289/Button.tsx"}]
 [{"name":"issue-4289/Themed.tsx"}]
 {"input":"issue-4289/Themed.tsx","of":"autoScan"}
@@ -1668,6 +1724,13 @@
 [{"selector":"Layout","localName":"Layout","line":3,"col":6,"as":{"element":"main","slots":true},"file":"issue-4289/WithLayout.tsx"}]
 [{"selector":"WithLayout","localName":"WithLayout","line":5,"col":6,"as":{"element":"article","slots":null},"file":"issue-4289/WithLayout.tsx"}]
 {"input":"issue-4289/WithLayout.tsx","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"issue-4289/WithLayout.tsx"}]
 {"input":"issue-4289/WithLayout.tsx","of":"autoScan"}
 [{"selector":"Layout","localName":"Layout","line":3,"col":6,"as":{"element":"main","slots":true},"file":"issue-4289/WithLayout.tsx"}]
@@ -1695,6 +1758,13 @@
 {"input":"issue-4289/WithStyles.tsx","of":"scan"}
 [{"selector":"WithStyles","localName":"WithStyles","line":3,"col":6,"as":{"element":"li","slots":null},"file":"issue-4289/WithStyles.tsx"}]
 {"input":"issue-4289/WithStyles.tsx","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"issue-4289/WithStyles.tsx"}]
 {"input":"issue-4289/WithStyles.tsx","of":"autoScan"}
 [{"selector":"WithStyles","localName":"WithStyles","line":3,"col":6,"as":{"element":"li","slots":null},"file":"issue-4289/WithStyles.tsx"}]
@@ -1769,6 +1839,13 @@
 {"input":"issue-4289/barrel/index.ts","of":"scan"}
 [{"selector":"Item","localName":"default","line":1,"col":1,"as":{"element":"li","slots":null},"file":"issue-4289/barrel/Item.tsx"}]
 {"input":"issue-4289/barrel/index.ts","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"issue-4289/barrel/Item.tsx"}]
 [{"name":"issue-4289/barrel/index.ts"}]
 {"input":"issue-4289/barrel/index.ts","of":"autoScan"}
@@ -1801,6 +1878,13 @@
 {"input":"issue-4289/kebab-styled.tsx","of":"scan"}
 [{"selector":"KebabStyled","localName":"default","line":3,"col":1,"as":{"element":"button","inheritAttrs":true,"slots":true},"file":"issue-4289/kebab-styled.tsx"}]
 {"input":"issue-4289/kebab-styled.tsx","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"issue-4289/kebab-styled.tsx"}]
 {"input":"issue-4289/kebab-styled.tsx","of":"autoScan"}
 [{"selector":"KebabStyled","localName":"default","line":3,"col":1,"as":{"element":"button","inheritAttrs":true,"slots":true},"file":"issue-4289/kebab-styled.tsx"}]
@@ -1859,6 +1943,13 @@
 [{"selector":"Button","localName":"default","line":3,"col":1,"as":{"attrs":[{"name":"src","value":"x.png"}],"element":"img","slots":null},"file":"issue-4289/reexport/Button.tsx"}]
 [{"selector":"OptedNamed","localName":"default","line":8,"col":1,"as":{"attrs":[{"name":"src","value":"x.png"}],"element":"img","slots":null},"file":"issue-4289/OptedNamed.tsx"}]
 {"input":"issue-4289/reexport/Button.tsx","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"issue-4289/OptedNamed.tsx"}]
 [{"name":"issue-4289/reexport/Button.tsx"}]
 {"input":"issue-4289/reexport/Button.tsx","of":"autoScan"}
@@ -3161,6 +3252,13 @@
 {"input":"template/barrel/index.ts","of":"jsxScanner"}
 {"input":"template/barrel/index.ts","of":"scan"}
 {"input":"template/barrel/index.ts","of":"scan dependencies"}
+[{"name":"../../../../../tsconfig.json"}]
+[{"name":"../../../../@markuplint-dev/tsconfig/tsconfig.json"}]
+[{"name":"../../../js-native/tsconfig.json"}]
+[{"name":"../../../ml-config/tsconfig.json"}]
+[{"name":"../../../ml-spec/tsconfig.json"}]
+[{"name":"../../../parser-utils/tsconfig.json"}]
+[{"name":"../../tsconfig.json"}]
 [{"name":"template/barrel/index.ts"}]
 {"input":"template/barrel/index.ts","of":"autoScan"}
 [{"selector":"Button","line":2,"col":2,"as":{"attrs":[{"name":"type","value":"submit"}],"contents":[{"text":"A"}],"element":"button","inheritAttrs":true,"slots":null},"file":"template/subA/Button.vue"}]

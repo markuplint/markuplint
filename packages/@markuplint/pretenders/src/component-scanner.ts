@@ -120,7 +120,7 @@ export interface ComponentScanScriptSource {
 	/**
 	 * The `lang` attribute of the block as written (`tsx`, `ts`), for a language whose script block
 	 * declares one and whose parser reports it (Vue). It decides whether the script holds JSX, which
-	 * the import analysis reads with the TypeScript parser rather than with es-module-lexer.
+	 * the import analysis reads as TSX.
 	 */
 	readonly lang?: string;
 }

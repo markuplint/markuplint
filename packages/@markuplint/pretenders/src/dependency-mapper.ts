@@ -8,12 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { isFatalError } from '@markuplint/shared';
-import ts from 'typescript';
 
 import { composeIdentity, isElementUnknown, toPretended } from './compose-identity.js';
-import { recordRead } from './disk-record.js';
-import { DEFAULT_LOCAL_NAME, getExportTable } from './export-table.js';
-import { scriptKindForPath } from './import-resolver/analyze-jsx-imports.js';
+import { DEFAULT_LOCAL_NAME } from './export-table.js';
 import {
 	integrationPointsOf,
 	isComponentBinding,
@@ -28,8 +25,9 @@ import {
 	recordDependency,
 	resolveModuleFile,
 } from './import-resolver/resolve-module-file.js';
+import { readSourceFile, sourceFileOf } from './source-file.js';
 
-import type { ExportEntry } from './export-table.js';
+import type { ExportEntry, ExportTable } from './export-table.js';
 
 export interface DependencyMapperContext {
 	/** Import bindings found in each source file, keyed by the same relative path used as `sourceFile`. */
@@ -117,7 +115,7 @@ export function declarationChain(declaration: Declaration): readonly Declaration
  * Resolution order at each hop:
  * 1. A same-file local declaration (the file the reference itself lives in).
  * 2. The file's recorded import bindings, resolved to the actual declaration file
- *    via TypeScript module resolution and the target file's export table.
+ *    via {@link resolveModuleFile} and the target file's export table.
  * 3. The legacy name-based index, for backward compatibility when no file context
  *    is available (or the reference can't be resolved through it). Not for a name
  *    imported from a package: the import says where it leads, so a component of the
@@ -253,8 +251,7 @@ export function dependencyMapper(
  * tells them apart by the import, which is why the alias keeps the declaration's own `filePath`,
  * as {@link ./disambiguate.js} matches the file the import leads to against it.
  *
- * A dynamic binding that has a name (`const Foo = lazy(() => import('./Item'))`, see
- * {@link ./import-resolver/dynamic-import-name.js#dynamicImportNames}) is aliased like a default
+ * A dynamic binding that has a name (`const Foo = lazy(() => import('./Item'))`) is aliased like a default
  * import. A namespace is aliased per component it exports, under the member tag (see
  * {@link namespaceMembers}).
  *
@@ -522,7 +519,7 @@ export function isPackageFile(fileAbs: string, root?: string): boolean {
  * other is left as it is, as the project root is not necessarily a real path (`os.tmpdir()` is a
  * link on macOS), and so is a path that does not exist. A real path below the root is returned
  * as a path below the root as it is written, so the keys of the map, made from it, still match.
- * `native` is what TypeScript uses: on Windows it also expands a short `8.3` name, which the
+ * `native` is what the module resolution uses (`file-system.ts`): on Windows it also expands a short `8.3` name, which the
  * other one leaves in the target of a junction.
  *
  * A package that is not installed (see {@link isPackageSpecifier}) gets the path it would have if
@@ -979,7 +976,7 @@ function isTemplateComponentFile(filePath: string): boolean {
  * `localName`), not by an exported name, so there is
  * no export table to consult — the resolved file path *is* the key. Every place
  * that resolves a module specifier has to check for this before falling through
- * to export-table lookup, or the SFC's raw text gets parsed as TypeScript in
+ * to export-table lookup, or the SFC's raw text gets parsed as a module in
  * search of a table it can never have.
  */
 function declarationKey(declaration: Declaration, cwd: string): string {
@@ -1118,17 +1115,8 @@ function resolveReExport(
 	return resolveExportedName(nextAbs, entry.importedName, visited, env);
 }
 
-type ExportTableCacheEntry = {
-	/**
-	 * The `sources` override text this table was built from, or `null` when it
-	 * was built from the file's on-disk content (including a failed read, cached
-	 * as a `null` table).
-	 */
-	readonly sourceText: string | null;
-	readonly table: ReturnType<typeof getExportTable> | null;
-};
-
-const exportTableCache = new Map<string, ExportTableCacheEntry>();
+/** The tables of the files on the disk; `null` for one that cannot be read. */
+const exportTableCache = new Map<string, ExportTable | null>();
 
 /**
  * Clears the module-level export-table cache. A table built from a file's
@@ -1138,9 +1126,8 @@ const exportTableCache = new Map<string, ExportTableCacheEntry>();
  * after a file change) — otherwise a renamed or restructured export keeps
  * resolving to what it used to be for the rest of the process's lifetime.
  *
- * Tables built from an in-memory `sources` override are the exception: their
- * text is already in memory, so comparing it costs nothing and they rebuild as
- * soon as it differs.
+ * Tables of an in-memory `sources` override are the exception: they are not
+ * kept here, and `sourceFileOf` compares the text, which is in memory already.
  */
 export function clearExportTableCache() {
 	exportTableCache.clear();
@@ -1158,74 +1145,32 @@ export function clearExportTableCache() {
  * #3951; this is that same class of bug, reachable via `sources` divergence
  * rather than scan order).
  *
- * The cache is deliberately consulted BEFORE any filesystem access. This runs
+ * The cache is deliberately consulted BEFORE any filesystem access, unlike
+ * that of `readSourceFile`, which reads the file to compare its text. This runs
  * once per component reference per resolution hop, not once per file, so
- * reading first in order to compare content would leave the cache unable to
- * prevent any I/O at all — one `readFileSync` per reference instead of one per
- * file, which on a project where many components import from one shared barrel
- * turns a single read into hundreds per `getPretenders()` call.
- *
- * That call frequency is also why this is NOT shared with the structurally
- * similar cached reader in `jsx/compiler-host.ts`, tempting as that looks. That
- * one is called once per file per `ts.Program`, so it can afford to read first
- * and compare content, which buys it automatic freshness. Forcing either policy
- * on both would mean giving up freshness there or paying per-reference I/O here.
- * The two look alike but answer different questions; keep them separate.
+ * on a project where many components import from one shared barrel, reading
+ * first would turn a single read into hundreds per `getPretenders()` call.
  */
-function getExportTableForFile(fileAbs: string, env: DeclarationEnv) {
+function getExportTableForFile(fileAbs: string, env: DeclarationEnv): ExportTable | null {
 	const key = normalizePath(fileAbs);
 	// Recorded before the cache is consulted: a hit reads nothing, yet the result
 	// still depends on this file.
 	recordDependency(env.dependencies, key);
 	const overrideText = env.sources?.get(key);
-	const cached = exportTableCache.get(key);
-
-	if (cached && cached.sourceText === (overrideText ?? null)) {
-		return cached.table;
+	if (overrideText !== undefined) {
+		return sourceFileOf(fileAbs, overrideText).exports;
 	}
 
-	let text: string;
-	if (overrideText === undefined) {
-		recordRead(fileAbs);
-		try {
-			text = fs.readFileSync(fileAbs, 'utf8');
-		} catch (error) {
-			if (isFatalError(error)) {
-				throw error;
-			}
-			// Memoize the failure. A file can resolve (so it reaches here) yet be
-			// unreadable — a permission-restricted vendored component, a Windows
-			// EPERM/EBUSY, a file a concurrent build just removed. Without this,
-			// every reference to it re-attempts the syscall on every hop.
-			exportTableCache.set(key, { sourceText: null, table: null });
-			return null;
-		}
-	} else {
-		text = overrideText;
+	let table = exportTableCache.get(key);
+	if (table === undefined) {
+		// A failure is kept as well. A file can resolve (so it reaches here) yet be
+		// unreadable — a permission-restricted vendored component, a Windows
+		// EPERM/EBUSY, a file a concurrent build just removed. Without this,
+		// every reference to it re-attempts the syscall on every hop.
+		table = readSourceFile(fileAbs)?.exports ?? null;
+		exportTableCache.set(key, table);
 	}
-
-	const table = buildExportTable(fileAbs, text);
-	exportTableCache.set(key, { sourceText: overrideText ?? null, table });
 	return table;
-}
-
-/**
- * A parse-stage failure must degrade to "no export table" rather than abort the
- * caller: resolution then falls back to the name index, and the file being
- * linted still gets its real violations reported. TypeScript's parser can raise
- * a plain `Error` (an internal assertion on pathological or generated input),
- * which would otherwise propagate all the way out of the lint run.
- */
-function buildExportTable(fileAbs: string, text: string) {
-	try {
-		const sourceFile = ts.createSourceFile(fileAbs, text, ts.ScriptTarget.Latest, true, scriptKindForPath(fileAbs));
-		return getExportTable(sourceFile);
-	} catch (error) {
-		if (isFatalError(error)) {
-			throw error;
-		}
-		return null;
-	}
 }
 
 /**

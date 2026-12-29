@@ -1,7 +1,7 @@
 //! What the code in the braces of `{a}` tells of what it renders, without being run.
 //!
 //! The scan of components reads the same of the values that the code can have (`rendered.rs` of
-//! `markuplint-component-scanner`, and `template/read-value.ts` of `@markuplint/pretenders` for the templates), and other
+//! `markuplint-component-scanner`, and `expression.rs` of `markuplint-template-code` for the templates), and other
 //! parsers read [`Braces::renders_child_nodes`] and [`Braces::text`] of that of `ESTree` (`renders-child-nodes.ts` and
 //! `rendered-text.ts` of `@markuplint/parser-utils`), so a change of what counts as rendered is one there.
 

@@ -1,8 +1,9 @@
+import nodeFs from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 
 import { getFileList } from './input.js';
 
@@ -30,6 +31,27 @@ async function read(input: readonly string[], cwd = root) {
 		notFound,
 	};
 }
+
+test('finds them in one order, whichever order the directory gives', async () => {
+	const readdir = nodeFs.readdir as (...args: unknown[]) => void;
+	const spy = vi
+		.spyOn(nodeFs, 'readdir')
+		.mockImplementation(((
+			directory: string,
+			options: object,
+			callback: (error: unknown, entries?: readonly unknown[]) => void,
+		) =>
+			readdir(directory, options, (error: unknown, entries?: readonly unknown[]) =>
+				callback(error, entries?.toReversed()),
+			)) as never);
+	try {
+		const { files } = await getFileList(['src/*.*'], root);
+		expect(files.map(file => path.basename(file))).toStrictEqual(['[id].tsx', 'a.tsx', 'b.vue']);
+		expect(spy).toHaveBeenCalled();
+	} finally {
+		spy.mockRestore();
+	}
+});
 
 test('finds the files of a relative pattern', async () => {
 	expect(await read(['./src/**/*.{tsx,vue}'])).toStrictEqual({

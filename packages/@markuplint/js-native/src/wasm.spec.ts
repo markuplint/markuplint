@@ -1,4 +1,4 @@
-import type { ElementTypeAt, WasmExports } from './wasm.js';
+import type { WasmExports, WasmImports } from './wasm.js';
 
 import { describe, expect, test, vi } from 'vitest';
 
@@ -13,13 +13,17 @@ const NAME = 512;
 /**
  * A module in JavaScript with the layout of the one in Rust (`crates/markuplint-js-bindings/src/wasm.rs`). It gives the
  * source back as the text, and as the numbers its length and what the element of that name is. A source that starts with
- * `!` is a syntax error at 7, whose message is the source. For the components, the numbers are its length and the flags. Its
- * memory grows at each call, as that of a module can.
+ * `!` is a syntax error at 7, whose message is the source. For the components, the numbers are its length and the flags. The
+ * answer about an import is what the file system says of it. Its memory grows at each call, as that of a module can.
  */
 function fakeModule() {
 	const instances: WasmExports[] = [];
-	const instantiate = (elementTypeAt: ElementTypeAt) => {
+	const instantiate = (imports: WasmImports) => {
 		const memory = new WebAssembly.Memory({ initial: 1 });
+		const textOf = (place: number, units: number) => {
+			new Uint32Array(memory.buffer, 0, 5).set([0, 0, 0, place, units]);
+			return 0;
+		};
 		const exports: WasmExports = {
 			memory,
 			allocate: units => {
@@ -34,7 +38,7 @@ function fakeModule() {
 					return 0;
 				}
 				new Uint16Array(memory.buffer, NAME, 2).set(text.subarray(0, 2));
-				const type = elementTypeAt(NAME, Math.min(units, 2));
+				const type = imports.element_type(NAME, Math.min(units, 2));
 				const place = memory.buffer.byteLength;
 				memory.grow(1);
 				new Uint32Array(memory.buffer, place, 2).set([units, type]);
@@ -48,6 +52,19 @@ function fakeModule() {
 				new Uint32Array(memory.buffer, 0, 5).set([0, place, 3, source, units]);
 				return 0;
 			},
+			read_code: (code, units, question, option) => {
+				memory.grow(1);
+				return textOf(code, units - question - option);
+			},
+			resolve: (imported, units, question, isCaseSensitive) => {
+				const answer = imports.ask(question + isCaseSensitive, imported, units);
+				if (answer === 0) {
+					return textOf(0, 0);
+				}
+				const [low = 0, high = 0] = new Uint16Array(memory.buffer, answer, 2);
+				return textOf(answer + 4, low + high * 0x1_00_00);
+			},
+			clear_resolver: vi.fn<() => void>(),
 		};
 		instances.push(exports);
 		return exports;
@@ -109,6 +126,50 @@ describe('the components of a source', () => {
 		parseJsx('e', () => 0);
 		expect(first).toStrictEqual({ numbers: new Uint32Array([2, 1, 1]), text: 'bc' });
 		expect(instances).toHaveLength(1);
+	});
+});
+
+describe('a question about code', () => {
+	test('is given with its option, and the answer is a text', () => {
+		const { readCode } = setUp();
+		expect(readCode(0, 'abc\uD83D', 0)).toBe('abc\uD83D');
+		expect(readCode(1, 'abcdef', 2)).toBe('abc');
+	});
+});
+
+describe('a question about an import', () => {
+	test('is answered from the file system', () => {
+		const { resolve } = setUp();
+		const ask = vi.fn(() => `a\uD83D${'b'.repeat(0x1_00_00)}`);
+		expect(resolve(3, '/a/b', true, ask)).toBe(ask());
+		expect(ask.mock.calls[0]).toStrictEqual([4, '/a/b']);
+	});
+
+	test('tells an empty answer from none', () => {
+		const { resolve } = setUp();
+		const answers = [null, '', 'a'];
+		expect(answers.map(answer => resolve(0, 'b', false, () => answer))).toStrictEqual(['', '', 'a']);
+	});
+
+	test('is a call that throws what the file system throws', () => {
+		const { instances, resolve } = setUp();
+		const thrown = new RangeError('a');
+		expect(() =>
+			resolve(0, 'b', false, () => {
+				throw thrown;
+			}),
+		).toThrow(thrown);
+		expect(resolve(0, 'b', false, () => 'c')).toBe('c');
+		expect(instances).toHaveLength(2);
+	});
+
+	test('can be asked again after what was found is forgotten', () => {
+		const { instances, resolve, clearResolver } = setUp();
+		clearResolver();
+		expect(instances).toHaveLength(0);
+		resolve(0, 'a', false, () => null);
+		clearResolver();
+		expect(instances[0]!.clear_resolver).toHaveBeenCalledTimes(1);
 	});
 });
 

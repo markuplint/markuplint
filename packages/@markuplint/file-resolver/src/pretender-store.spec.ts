@@ -113,6 +113,20 @@ describe('the components that several files have', () => {
 		expect([readsOf(read, 'a/A.tsx'), readsOf(read, 'b/A.tsx')]).toStrictEqual([1, 1]);
 	});
 
+	test('are reported as what the result depends on, for each file', async () => {
+		await write({ 'tsconfig.json': '{}', 'ui/A.tsx': component('A', 'p') });
+		await wait();
+		const store = createPretenderStore();
+		const config = { scan: [{ files: at('ui/*.tsx') }] };
+		for (const name of ['1.tsx', '2.tsx']) {
+			const dependencies = new Set<string>();
+			await store.resolve(config, { filePath: at(name), sourceCode: page('A') }, { dependencies });
+			expect(dependencies).toStrictEqual(
+				new Set(['ui/A.tsx', 'tsconfig.json'].map(file => at(file).replaceAll('\\', '/'))),
+			);
+		}
+	});
+
 	test('are those of the working directory, which a relative path is of', async () => {
 		await write({ 'a/A.tsx': component('A', 'p'), 'b/A.tsx': component('A', 'b') });
 		await wait();
@@ -134,7 +148,7 @@ describe('the components that several files have', () => {
 		}
 	});
 
-	test('are not held for more files than a limit', async () => {
+	test('are held however many files there are', async () => {
 		await write({ 'ui/A.tsx': component('A', 'p') });
 		await wait();
 		const store = createPretenderStore();
@@ -145,7 +159,89 @@ describe('the components that several files have', () => {
 		}
 		expect(readsOf(read, 'ui/A.tsx')).toBe(1);
 		await store.resolve(config, { filePath: at('100.tsx'), sourceCode: '' });
-		expect(readsOf(read, 'ui/A.tsx')).toBe(2);
+		expect(readsOf(read, 'ui/A.tsx')).toBe(1);
+	});
+});
+
+describe('one run', () => {
+	const config = { auto: true };
+
+	test('asks the disk as seldom for the last of many files as for the first', async () => {
+		const names = Array.from({ length: 60 }, (_, i) => `C${i}`);
+		await write(Object.fromEntries(names.map(name => [`ui/${name}.tsx`, component(name, 'p')])));
+		await wait();
+		const store = createPretenderStore({ isOneRun: true });
+		const stat = vi.spyOn(fs, 'statSync');
+		const callsFor = async (some: readonly string[]) => {
+			stat.mockClear();
+			for (const name of some) {
+				await elementsOf(store, config, `${name}.page.tsx`, page(name));
+			}
+			return stat.mock.calls.length;
+		};
+		await callsFor(names.slice(0, 20));
+		expect(await callsFor(names.slice(40))).toBeLessThanOrEqual(await callsFor(names.slice(20, 40)));
+	});
+
+	test('sees what it has written itself', async () => {
+		await write({ 'ui/A.tsx': component('A', 'p'), 'ui/index.ts': 'export { A } from "./A";' });
+		await wait();
+		const source = 'import { A } from "./ui"; export const Page = () => <A />;';
+		for (const each of [config, { scan: [{ files: at('ui', '*.tsx') }] }]) {
+			await write({ 'ui/A.tsx': component('A', 'p') });
+			const store = createPretenderStore({ isOneRun: true });
+			expect(await elementsOf(store, each, '1.tsx', source)).toContainEqual(['A', 'p']);
+			await write({ 'ui/A.tsx': component('A', 'b') });
+			store.noteWritten(at('ui/A.tsx'));
+			expect(await elementsOf(store, each, '2.tsx', source)).toContainEqual(['A', 'b']);
+		}
+	});
+
+	test('keeps the components when it has written a file that is none of them', async () => {
+		await write({ 'ui/A.tsx': component('A', 'p'), '1.tsx': '' });
+		await wait();
+		const store = createPretenderStore({ isOneRun: true });
+		const scan = { scan: [{ files: at('ui', '*.tsx') }] };
+		const read = vi.spyOn(fs, 'readFileSync');
+		await elementsOf(store, scan, '1.tsx', page('A'));
+		await write({ '1.tsx': page('A') });
+		store.noteWritten(at('1.tsx'));
+		await elementsOf(store, scan, '2.tsx', page('A'));
+		expect(readsOf(read, 'ui/A.tsx')).toBe(1);
+	});
+
+	test('sees a project config that it has written', async () => {
+		await write({
+			'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['./ui/*'] } } }),
+			'ui/A.tsx': component('A', 'p'),
+			'other/A.tsx': component('A', 'b'),
+		});
+		await wait();
+		const store = createPretenderStore({ isOneRun: true });
+		const source = 'import { A } from "@/A"; export const Page = () => <A />;';
+		expect(await elementsOf(store, config, '1.tsx', source)).toContainEqual(['A', 'p']);
+		await write({ 'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['./other/*'] } } }) });
+		store.noteWritten(at('tsconfig.json'));
+		expect(await elementsOf(store, config, '2.tsx', source)).toContainEqual(['A', 'b']);
+	});
+
+	test('reads each file once with another run at the same time', async () => {
+		await write({ 'tsconfig.json': '{}', 'ui/A.tsx': component('A', 'p') });
+		await wait();
+		const read = vi.spyOn(fs, 'readFileSync');
+		const stores = [createPretenderStore({ isOneRun: true }), createPretenderStore({ isOneRun: true })];
+		const results = await Promise.all(
+			[1, 2, 3].flatMap(i => stores.map(store => elementsOf(store, config, `${i}.tsx`, page('A')))),
+		);
+		expect(new Set(results.map(result => JSON.stringify(result)))).toStrictEqual(
+			new Set([
+				JSON.stringify([
+					['A', 'p'],
+					['Page', 'p'],
+				]),
+			]),
+		);
+		expect(readsOf(read, 'tsconfig.json')).toBe(1);
 	});
 });
 

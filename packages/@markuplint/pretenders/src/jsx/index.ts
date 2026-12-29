@@ -7,61 +7,43 @@
  * are regular expressions of JavaScript. What they say (styled-components, HOC wrappers,
  * fragment providers), how the branches of a component become one pretender, and what
  * composes the components of several files is here, and shared with the scanner of the
- * templates. The TypeScript compiler API finds the files and the imports.
+ * templates.
  */
 
 import type { PretenderScanJSXOptions } from './types.js';
+import type { SourceFile } from '../source-file.js';
 import type { Identity } from '../types.js';
 import type { Pretender } from '@markuplint/ml-config';
-import type { SourceFile } from 'typescript';
 
 import path from 'node:path';
 
-import { scanComponents } from '@markuplint/js-native';
 import { getPosition } from '@markuplint/parser-utils/location';
 import { regexParser } from '@markuplint/shared';
-import ts from 'typescript';
 
 import { createScanner } from '../create-scanner.js';
 import { createIdentity } from '../draft.js';
 import { DEFAULT_LOCAL_NAME } from '../export-table.js';
-import { collectImportBindings } from '../import-resolver/analyze-jsx-imports.js';
-import { normalizePath, recordDependency } from '../import-resolver/resolve-module-file.js';
+import { normalizePath } from '../import-resolver/resolve-module-file.js';
 import { PretenderDirector } from '../pretender-director.js';
 import { componentNameOfFile } from '../template/derive-name.js';
 
-import { createCachingCompilerHost } from './compiler-host.js';
 import { createDescriber } from './describe.js';
+import { moduleFiles } from './module-files.js';
 import { readScan } from './read-scan.js';
-
-const { createProgram, JsxEmit } = ts;
-
-// `noLib`/`types: []` skip loading lib.d.ts and @types packages, which this scanner never needs: the program only
-// finds the files that the others import.
-const COMPILER_OPTIONS: ts.CompilerOptions = {
-	jsx: JsxEmit.ReactJSX,
-	allowJs: true,
-	noLib: true,
-	types: [],
-};
 
 // The names that `@markuplint/jsx-parser` takes for a fragment
 const REACT_FRAGMENT = /^(?:React\.)?Fragment$/;
 
-/** The files of TypeScript in which `<T>a` is a type assertion, and nothing is JSX. */
-const NO_JSX = /\.[cm]?ts$/i;
-
 // `sources`, `dependencies` and `entry` have no meaningful default (they are per-call
 // inputs / sinks), so they're excluded from the Required<> defaults and read
-// straight off `options`.
-const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'dependencies' | 'entry'>> = {
-	cwd: process.cwd(),
+// straight off `options`. The working directory can change after this is loaded.
+const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'cwd' | 'sources' | 'dependencies' | 'entry'>> = {
 	asFragment: [/(?:^|\.)provider$/i],
 	ignoreComponentNames: [],
 	taggedStylingComponent: [
-		// PropertyAccessExpression: styled.button`css-prop: value;`
+		// A member: styled.button`css-prop: value;`
 		/^styled\.(?<tagName>[a-z][\da-z]*)$/i,
-		// CallExpression: styled(Button)`css-prop: value;`
+		// A call: styled(Button)`css-prop: value;`
 		/^styled\s*\(\s*(?<tagName>[a-z][\da-z]*)\s*\)$/i,
 	],
 	extendingWrapper: [],
@@ -119,144 +101,132 @@ const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'depend
  * @returns Discovered pretender mappings for all components found in the given files and,
  *          unless `followImports` is `false`, in the files they import
  */
-export const jsxScanner = createScanner<PretenderScanJSXOptions>(
-	(files, options = defaultOptions): Promise<Pretender[]> => {
-		const {
-			cwd = defaultOptions.cwd,
-			ignoreComponentNames = defaultOptions.ignoreComponentNames,
-			asFragment = defaultOptions.asFragment,
-			taggedStylingComponent = defaultOptions.taggedStylingComponent,
-			extendingWrapper = defaultOptions.extendingWrapper,
-			followImports = defaultOptions.followImports,
-			sources,
-			dependencies,
-			entry,
-		} = options;
+export const jsxScanner = createScanner<PretenderScanJSXOptions>((files, options = {}): Promise<Pretender[]> => {
+	const {
+		cwd = process.cwd(),
+		ignoreComponentNames = defaultOptions.ignoreComponentNames,
+		asFragment = defaultOptions.asFragment,
+		taggedStylingComponent = defaultOptions.taggedStylingComponent,
+		extendingWrapper = defaultOptions.extendingWrapper,
+		followImports = defaultOptions.followImports,
+		sources,
+		dependencies,
+		entry,
+	} = options;
 
-		const director = new PretenderDirector();
+	const director = new PretenderDirector();
 
-		// Every pattern is a copy of its own: `test()` / `exec()` of a `g` / `y` pattern moves `lastIndex`,
-		// which must not reach the `RegExp` that the caller gave, and a copy is shared by the scanner
-		// only. Each use resets `lastIndex`, so the results do not depend on how many names were
-		// tested before.
-		const compile = (pattern: string | Readonly<RegExp>) =>
-			typeof pattern === 'string' ? toRegexp(pattern) : new RegExp(pattern.source, pattern.flags);
-		const fragmentPatterns = asFragment.map(frag => compile(frag));
-		const taggedStylingPatterns = taggedStylingComponent.map(frag => compile(frag));
-		const wrapperPatterns = extendingWrapper.map(wrapper => {
-			if (typeof wrapper === 'string') {
-				return { pattern: compile(wrapper), numberOfArgument: 1 };
-			}
-			if ('identifier' in wrapper) {
-				return { pattern: compile(wrapper.identifier), numberOfArgument: wrapper.numberOfArgument };
-			}
+	// Every pattern is a copy of its own: `test()` / `exec()` of a `g` / `y` pattern moves `lastIndex`,
+	// which must not reach the `RegExp` that the caller gave, and a copy is shared by the scanner
+	// only. Each use resets `lastIndex`, so the results do not depend on how many names were
+	// tested before.
+	const compile = (pattern: string | Readonly<RegExp>) =>
+		typeof pattern === 'string' ? toRegexp(pattern) : new RegExp(pattern.source, pattern.flags);
+	const fragmentPatterns = asFragment.map(frag => compile(frag));
+	const taggedStylingPatterns = taggedStylingComponent.map(frag => compile(frag));
+	const wrapperPatterns = extendingWrapper.map(wrapper => {
+		if (typeof wrapper === 'string') {
 			return { pattern: compile(wrapper), numberOfArgument: 1 };
-		});
+		}
+		if ('identifier' in wrapper) {
+			return { pattern: compile(wrapper.identifier), numberOfArgument: wrapper.numberOfArgument };
+		}
+		return { pattern: compile(wrapper), numberOfArgument: 1 };
+	});
 
-		const compilerOptions = followImports ? COMPILER_OPTIONS : { ...COMPILER_OPTIONS, noResolve: true };
-		const host = createCachingCompilerHost(compilerOptions, sources);
-		const program = createProgram(files, compilerOptions, host);
+	for (const file of moduleFiles(files, { followImports, sources, dependencies })) {
+		const relFilePath = normalizePath(path.relative(cwd, file.filePath));
+		director.addImports(relFilePath, file.module.bindings);
+		addComponents(file, relFilePath);
+	}
 
-		for (const sourceFile of program.getSourceFiles()) {
-			if (!sourceFile.isDeclarationFile) {
-				// The program reaches files beyond `files` through the imports that TypeScript
-				// resolves without a `tsconfig.json`; a change to any of them can change what is
-				// scanned.
-				recordDependency(dependencies, sourceFile.fileName);
-				const relFilePath = normalizePath(path.relative(cwd, sourceFile.fileName));
-				director.addImports(relFilePath, collectImportBindings(sourceFile));
-				addComponents(sourceFile, relFilePath);
+	function isFragmentTag(tag: string) {
+		return (
+			REACT_FRAGMENT.test(tag) ||
+			fragmentPatterns.some(pattern => {
+				pattern.lastIndex = 0;
+				return pattern.test(tag);
+			})
+		);
+	}
+
+	function addComponents(file: SourceFile, filePath: string) {
+		const { text } = file;
+		const { components, nodes } = readScan(file.scan(wrapperPatterns.length > 0));
+		const locate = (offset: number) => {
+			const { line, column } = getPosition(text, offset);
+			return `${filePath}:${line}:${column}`;
+		};
+		const describe = createDescriber(text, nodes, isFragmentTag, component =>
+			locate(components[component]?.offset ?? 0),
+		);
+
+		for (const { name: declaredName, offset, rendered, templateTags, calls } of components) {
+			const name = declaredName ?? componentNameOfFile(file.filePath);
+			if (name == null || ignoreComponentNames.includes(name)) {
+				continue;
 			}
-		}
-
-		function isFragmentTag(tag: string) {
-			return (
-				REACT_FRAGMENT.test(tag) ||
-				fragmentPatterns.some(pattern => {
-					pattern.lastIndex = 0;
-					return pattern.test(tag);
-				})
-			);
-		}
-
-		function addComponents({ fileName, text }: Pick<SourceFile, 'fileName' | 'text'>, filePath: string) {
-			const scanned = scanComponents(text, !NO_JSX.test(fileName), wrapperPatterns.length > 0);
-			const { components, nodes } = readScan(scanned);
-			const locate = (offset: number) => {
-				const { line, column } = getPosition(text, offset);
-				return `${filePath}:${line}:${column}`;
+			const localName = declaredName ?? DEFAULT_LOCAL_NAME;
+			const { line, column } = getPosition(text, offset);
+			// The same key as `dependency-mapper` builds from the export table.
+			const key = `${filePath}#${localName}`;
+			const add = (identity: Identity) => {
+				director.add(name, identity, filePath, line, column, key, localName);
 			};
-			const describe = createDescriber(text, nodes, isFragmentTag, component =>
-				locate(components[component]?.offset ?? 0),
-			);
 
-			for (const { name: declaredName, offset, rendered, templateTags, calls } of components) {
-				const name = declaredName ?? componentNameOfFile(fileName);
-				if (name == null || ignoreComponentNames.includes(name)) {
-					continue;
-				}
-				const localName = declaredName ?? DEFAULT_LOCAL_NAME;
-				const { line, column } = getPosition(text, offset);
-				// The same key as `dependency-mapper` builds from the export table.
-				const key = `${filePath}#${localName}`;
-				const add = (identity: Identity) => {
-					director.add(name, identity, filePath, line, column, key, localName);
-				};
+			const draft = rendered === undefined ? undefined : describe(rendered);
+			if (draft) {
+				add(createIdentity(draft, 'foreign-object'));
+			}
 
-				const draft = rendered === undefined ? undefined : describe(rendered);
-				if (draft) {
-					add(createIdentity(draft, 'foreign-object'));
-				}
-
-				/**
-				 * ```
-				 * styled.button`
-				 * -------^
-				 *  margin: ${margin};
-				 *  padding: ${padding};
-				 * `
-				 * ```
-				 */
-				for (const range of templateTags) {
-					const tag = text.slice(...range);
-					for (const pattern of taggedStylingPatterns) {
-						pattern.lastIndex = 0;
-						const element = pattern.exec(tag)?.groups?.tagName;
-						if (element) {
-							add({ element, slots: true, inheritAttrs: true });
-						}
+			/**
+			 * ```
+			 * styled.button`
+			 * -------^
+			 *  margin: ${margin};
+			 *  padding: ${padding};
+			 * `
+			 * ```
+			 */
+			for (const range of templateTags) {
+				const tag = text.slice(...range);
+				for (const pattern of taggedStylingPatterns) {
+					pattern.lastIndex = 0;
+					const element = pattern.exec(tag)?.groups?.tagName;
+					if (element) {
+						add({ element, slots: true, inheritAttrs: true });
 					}
 				}
+			}
 
-				/**
-				 * ```
-				 * functionCaller(Button)
-				 * ---------------^
-				 * ```
-				 *
-				 * Options: `{ numberOfArgument: 2 }`
-				 * ```
-				 * namespace.functionCaller(true, Button)
-				 * -------------------------------^
-				 * ```
-				 */
-				for (const { callee, arguments: args } of calls) {
-					const caller = text.slice(...callee);
-					for (const { pattern, numberOfArgument } of wrapperPatterns) {
-						pattern.lastIndex = 0;
-						const range = args[numberOfArgument - 1];
-						const element = range && pattern.test(caller) ? text.slice(...range) : '';
-						if (element) {
-							add({ element, slots: true, inheritAttrs: true });
-						}
+			/**
+			 * ```
+			 * functionCaller(Button)
+			 * ---------------^
+			 * ```
+			 *
+			 * Options: `{ numberOfArgument: 2 }`
+			 * ```
+			 * namespace.functionCaller(true, Button)
+			 * -------------------------------^
+			 * ```
+			 */
+			for (const { callee, arguments: args } of calls) {
+				const caller = text.slice(...callee);
+				for (const { pattern, numberOfArgument } of wrapperPatterns) {
+					pattern.lastIndex = 0;
+					const range = args[numberOfArgument - 1];
+					const element = range && pattern.test(caller) ? text.slice(...range) : '';
+					if (element) {
+						add({ element, slots: true, inheritAttrs: true });
 					}
 				}
 			}
 		}
+	}
 
-		return Promise.resolve(director.getPretenders(cwd, sources, dependencies, entry));
-	},
-);
+	return Promise.resolve(director.getPretenders(cwd, sources, dependencies, entry));
+});
 
 /**
  * A string in the form of a regular expression literal is that regular expression

@@ -1,0 +1,17 @@
+[package]
+name = "markuplint-module-resolver"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+markuplint-js-analysis = { path = "../markuplint-js-analysis" }
+markuplint-jsx-parser = { path = "../markuplint-jsx-parser" }
+oxc_allocator = "=0.164.0"
+oxc_ast = "=0.164.0"
+oxc_parser = "=0.164.0"
+oxc_span = "=0.164.0"
+rustc-hash = "2"

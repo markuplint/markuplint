@@ -56,7 +56,7 @@ describe('dependencies sink', () => {
 			expect([...dependencies].toSorted()).toStrictEqual([abs('A.tsx'), abs('B.tsx')]);
 		});
 
-		test('records the files the TypeScript program reaches by relative imports, beyond the given ones', async () => {
+		test('records the files that relative imports reach, beyond the given ones', async () => {
 			const a = await write('A.tsx', "import { B } from './B';\nexport const A = () => <B />;");
 			await write('B.tsx', "import { C } from './C';\nexport const B = () => <C />;");
 			await write('C.tsx', 'export const C = () => <i />;');
@@ -65,6 +65,28 @@ describe('dependencies sink', () => {
 			await scan([a], { dependencies });
 
 			expect([...dependencies].toSorted()).toStrictEqual([abs('A.tsx'), abs('B.tsx'), abs('C.tsx')]);
+		});
+
+		test('records the files that an alias of a config reaches, and the config', async () => {
+			await write('tsconfig.json', '{ "extends": "./base.json" }');
+			await write('base.json', '{ "compilerOptions": { "paths": { "@/*": ["./ui/*"] } } }');
+			const a = await write('A.tsx', "import { B } from '@/B';\nexport const A = () => <B />;");
+			await write('ui/B.tsx', "import { C } from '@/C';\nexport const B = () => <C />;");
+			await write('ui/C.tsx', 'export const C = () => <i />;');
+			const dependencies = new Set<string>();
+
+			const pretenders = await scan([a], { dependencies });
+
+			expect(
+				pretenders.map(({ selector, as }) => [selector, typeof as === 'string' ? as : as.element]),
+			).toStrictEqual([
+				['A', 'i'],
+				['B', 'i'],
+				['C', 'i'],
+			]);
+			expect([...dependencies].toSorted()).toStrictEqual(
+				['A.tsx', 'base.json', 'tsconfig.json', 'ui/B.tsx', 'ui/C.tsx'].map(file => abs(file)),
+			);
 		});
 
 		test('does not record declaration files or files under node_modules', async () => {
@@ -82,7 +104,7 @@ describe('dependencies sink', () => {
 			expect([...dependencies]).toStrictEqual([abs('A.tsx')]);
 		});
 
-		test('records a file of a workspace package, which the TypeScript program reaches by the name of the package', async () => {
+		test('records a file of a workspace package, which is reached by the name of the package', async () => {
 			const a = await write('app/A.tsx', "import { Ui } from '@org/ui';\nexport const A = () => <Ui />;");
 			await write('ui/package.json', '{"name":"@org/ui","main":"index.tsx"}');
 			await write('ui/index.tsx', 'export const Ui = () => <button />;');
