@@ -1,4 +1,4 @@
-import { unfollowed } from './marks.ts';
+import { maybeUnknown } from './marks.ts';
 import { Writer } from './writer.ts';
 
 /** What a program can have or not, besides variables, branches and loops. */
@@ -173,7 +173,7 @@ export class LargeWriter extends Writer {
 			[0.8, () => `${expression()};`],
 			[nested * 2, () => `if (${this.#test(place, 'p.is()')}) ${block()}${otherwise()}`],
 			[nested * 0.4, () => `if (${this.pick(['true', 'false', '1 > 2', '!0'])}) ${block()}${otherwise()}`],
-			[this.#if('properties', 3), () => `${this.#writtenProperty(place)} = ${unfollowed(expression())};`],
+			[this.#if('properties', 3), () => `${this.#writtenProperty(place)} = ${maybeUnknown(expression())};`],
 			[this.#if('properties', 0.5), () => `delete ${this.#writtenProperty(place)};`],
 			[
 				this.#if('properties', 1.5),
@@ -201,7 +201,7 @@ export class LargeWriter extends Writer {
 				},
 			],
 			[nesting === 0 ? 0.02 : 0.5, () => `return ${expression()};`],
-			[place.inTry ? this.#if('throw', 0.8) : 0.15, () => `throw ${unfollowed(expression())};`],
+			[place.inTry ? this.#if('throw', 0.8) : 0.15, () => `throw ${maybeUnknown(expression())};`],
 		]);
 	}
 
@@ -320,7 +320,7 @@ export class LargeWriter extends Writer {
 		});
 		const block = () => this.#body(inner, nesting + 1);
 		const expression = () => this.#expression(place, 2);
-		const items = () => Array.from({ length: this.below(3) }, () => unfollowed(expression()));
+		const items = () => Array.from({ length: this.below(3) }, () => maybeUnknown(expression()));
 		const list = () => this.#list(items());
 		const constant = () => {
 			const name = this.name('v');
@@ -390,7 +390,7 @@ export class LargeWriter extends Writer {
 			[0.1, () => `for (p.box(1)[(${expression()}, 'v')] ${this.pick(['in p.maybe() ??', 'of'])} []) ${block()}`],
 			[
 				hasVariable * 0.5,
-				() => `for ({ a: ${this.#assignable(place)} } of [{ a: ${unfollowed(expression())} }]) ${block()}`,
+				() => `for ({ a: ${this.#assignable(place)} } of [{ a: ${maybeUnknown(expression())} }]) ${block()}`,
 			],
 		]);
 	}
@@ -468,8 +468,8 @@ export class LargeWriter extends Writer {
 
 	#element(): string {
 		const element = this.element();
-		// What a function inside writes to a variable of the ones around it is not followed
-		return this.#functions > 0 ? unfollowed(element) : element;
+		// What a function inside writes to a variable of the ones around it may be unknown
+		return this.#functions > 0 ? maybeUnknown(element) : element;
 	}
 
 	#expression(place: Place, nesting = 0): string {
@@ -487,7 +487,7 @@ export class LargeWriter extends Writer {
 			[this.#if('properties', 4), () => this.#property(place)],
 			[
 				this.#if('properties', nested),
-				() => `(${this.#writtenProperty(place)} ${this.pick(['=', '||=', '??='])} ${unfollowed(inner())})`,
+				() => `(${this.#writtenProperty(place)} ${this.pick(['=', '||=', '??='])} ${maybeUnknown(inner())})`,
 			],
 			[
 				this.#if('constants', hasVariable),
@@ -504,7 +504,7 @@ export class LargeWriter extends Writer {
 			[hasVariable * 0.3, () => `(${this.#assignable(place)} ${this.pick(['||=', '&&=', '??='])} ${inner()})`],
 			[nested * 0.4, () => `p.throws(${inner()})`],
 			[nested * 0.3, () => `p.maybe()?.[(${inner()}, 'x')]`],
-			[nested * 0.3, () => unfollowed(`(() => ${returned()})()`)],
+			[nested * 0.3, () => maybeUnknown(`(() => ${returned()})()`)],
 			[this.#if('operands', nested * 1.5), () => this.#operands(place, nesting)],
 			[this.#if('types', nested), () => `((${inner()})${this.pick(['\uE008', '\uE009', '\uE00A'])})`],
 			[
@@ -512,36 +512,38 @@ export class LargeWriter extends Writer {
 				() =>
 					`(delete p.maybe()\uE008?.[(${inner()}, 'x')]\uE008, (p.maybe()?.f)\uE008?.(${inner()}), ${inner()})`,
 			],
-			[this.#if('methods', nested * 0.3), () => unfollowed(`({ get a() { return ${returned()}; } }).a`)],
+			[this.#if('methods', nested * 0.3), () => maybeUnknown(`({ get a() { return ${returned()}; } }).a`)],
 			[
 				this.#if('methods', hasVariable * 0.3),
-				() => `(({ set a(value) { ${this.#assignable(place)} = ${unfollowed('value')}; } }).a = ${inner()})`,
+				() => `(({ set a(value) { ${this.#assignable(place)} = ${maybeUnknown('value')}; } }).a = ${inner()})`,
 			],
 			[
 				this.#if('methods', nested * 0.3),
 				() => {
 					const [kind, call] = this.pick([['', '()'] as const, ['get ', ''] as const]);
-					return unfollowed(`({ ${kind}[(${inner()}, 'a')]() { return ${returned()}; } }).a${call}`);
+					return maybeUnknown(`({ ${kind}[(${inner()}, 'a')]() { return ${returned()}; } }).a${call}`);
 				},
 			],
 			[
 				this.#if('classes', nested * 0.3),
-				() => unfollowed(`new (class { constructor() { return p.box(${returned()}); } })().v`),
+				() => maybeUnknown(`new (class { constructor() { return p.box(${returned()}); } })().v`),
 			],
 			[
 				this.#if('classes', nested * 0.3),
-				() => unfollowed(`(class { static [(${inner()}, 'k')] = ${returned()}; static { ${returned()}; } }).k`),
+				() =>
+					maybeUnknown(`(class { static [(${inner()}, 'k')] = ${returned()}; static { ${returned()}; } }).k`),
 			],
 			[
 				this.#if('classes', nested * 0.3),
 				() => {
 					const heritage = this.chance(0.5) ? ` extends (${inner()}, Object)` : '';
-					return unfollowed(`new (class${heritage} { [(${inner()}, 'k')] = ${returned()}; })().k`);
+					return maybeUnknown(`new (class${heritage} { [(${inner()}, 'k')] = ${returned()}; })().k`);
 				},
 			],
 			[
 				this.#if('classes', nested * 0.3),
-				() => unfollowed(`new (class { #a = ${returned()}; [(${inner()}, 'm')]() { return this.#a; } })().m()`),
+				() =>
+					maybeUnknown(`new (class { #a = ${returned()}; [(${inner()}, 'm')]() { return this.#a; } })().m()`),
 			],
 		]);
 	}
@@ -573,8 +575,8 @@ export class LargeWriter extends Writer {
 			() => `new p.Box(${operand()}).v`,
 			() => `p.box(${operand()})[(${operand()}, 'v')]`,
 			() => `(p.box(${operand()})[(${operand()}, 'z')] = ${operand()})`,
-			() => `[${unfollowed(operand())}, ${unfollowed(operand())}][p.is() ? 0 : 1]`,
-			() => `({ [(${operand()}, 'a')]: ${unfollowed(operand())}, ...(${operand()}, {}) }).a`,
+			() => `[${maybeUnknown(operand())}, ${maybeUnknown(operand())}][p.is() ? 0 : 1]`,
+			() => `({ [(${operand()}, 'a')]: ${maybeUnknown(operand())}, ...(${operand()}, {}) }).a`,
 			() => `p.maybe()?.[(${operand()}, 'z')]?.[(${operand()}, 'z')]`,
 			() => `(p.maybe()?.f(${operand()}), ${operand()})`,
 			() => `(p.maybe()?.[p.is() ? 'f' : 'g']?.(${operand()}), ${operand()})`,
@@ -582,7 +584,7 @@ export class LargeWriter extends Writer {
 			() => `(delete p.maybe()?.f[(${operand()}, 'x')], ${operand()})`,
 			() => `(delete p.box(${operand()})[(${operand()}, 'v')], ${operand()})`,
 			() => `((${operand()}, 'a') in (${operand()}, {}), ${operand()})`,
-			() => unfollowed(`(({ a, b: { c } }) => p.is() ? a : c)({ a: ${operand()}, b: { c: ${operand()} } })`),
+			() => maybeUnknown(`(({ a, b: { c } }) => p.is() ? a : c)({ a: ${operand()}, b: { c: ${operand()} } })`),
 			() => `(p.maybe() ?? ${operand()}, ${operand()})`,
 			() => `(\`\${(${operand()}, 1)}\`, ${operand()})`,
 			() => `(p.tag\`\${${operand()}} \${${operand()}}\`, ${operand()})`,
@@ -598,9 +600,9 @@ export class LargeWriter extends Writer {
 			() => `(p.box(null)[(${operand()}, 'v')] ??= ${operand()}, ${operand()})`,
 			() => `(p.is() ? ${operand()} : p.is() && ${operand()})`,
 			() => `(!(p.is() && (${operand()}, p.is())) ? ${operand()} : ${operand()})`,
-			() => unfollowed(`((first, ...rest) => rest[0])(1, ${operand()})`),
-			() => unfollowed(`((value = ${returned()}) => value)(${operand()})`),
-			() => unfollowed(`(({ a: value = ${returned()} }) => value)({ a: ${operand()} })`),
+			() => maybeUnknown(`((first, ...rest) => rest[0])(1, ${operand()})`),
+			() => maybeUnknown(`((value = ${returned()}) => value)(${operand()})`),
+			() => maybeUnknown(`(({ a: value = ${returned()} }) => value)({ a: ${operand()} })`),
 		];
 		const patterns = [() => `(${this.#pattern(place, nesting + 1)}, ${this.#assignable(place)})`];
 		return this.pick(assignable(place).length > 0 ? [...expressions, ...patterns, ...patterns] : expressions)();
@@ -609,7 +611,7 @@ export class LargeWriter extends Writer {
 	/** A statement that writes to variables by a pattern. */
 	#destructuring(place: Place): string {
 		const variable = () => this.#assignable(place);
-		const value = () => unfollowed(this.#expression(place, 1));
+		const value = () => maybeUnknown(this.#expression(place, 1));
 		const other = () => this.#expression(place, 2);
 		if (this.#parts.has('failing-patterns') && this.chance(0.4)) {
 			const failing = () => `p.failing(${other()})`;

@@ -1,11 +1,11 @@
-import { unfollowed } from './marks.ts';
+import { maybeUnknown } from './marks.ts';
 import { Writer } from './writer.ts';
 
 /** What there is at a place of a program. */
 interface Place {
 	/** The function that it is in */
 	readonly kind: 'async' | 'constructor' | 'function' | 'generator';
-	/** Whether that is one inside of `A`. What it writes to the variable is not followed. */
+	/** Whether that is one inside of `A`. What it writes to the variable may be unknown. */
 	readonly isInside: boolean;
 	/** `break;` and the like, for what is around it */
 	readonly jumps: readonly string[];
@@ -85,7 +85,7 @@ export class SmallWriter extends Writer {
 	}
 
 	#assignment({ isInside }: Place): string {
-		return `x = ${isInside ? unfollowed(this.element()) : this.element()};`;
+		return `x = ${isInside ? maybeUnknown(this.element()) : this.element()};`;
 	}
 
 	/** Of the variable, or of something else: a value that the variable has only on some ways shows only then. */
@@ -117,7 +117,7 @@ export class SmallWriter extends Writer {
 		const each = (head: string) => `for ${isAsync ? 'await ' : ''}(${head}) ${block()}`;
 		return this.choose([
 			[4, () => each(`const ${this.name('v')} of p.list()`)],
-			[0.7, () => each(`x of p.list(${unfollowed(this.element())})`)],
+			[0.7, () => each(`x of p.list(${maybeUnknown(this.element())})`)],
 			[1, () => each(`${isAsync && this.chance(0.5) ? 'await ' : ''}using ${this.name('u')} of p.resources()`)],
 			[0.5, () => `while (p.goesOn()) ${block()}`],
 			[0.3, () => `do ${block()} while (p.goesOn());`],

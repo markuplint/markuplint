@@ -7,12 +7,14 @@
  * they return is not derived but observed: JavaScript runs each of them many times, with a parameter whose methods take
  * the branches at random.
  *
- * - An element is followed through variables and branches, so the analysis has to name it. One that comes through something
- *   that is not followed (a call, an object, a function inside) is recorded with a `~`: it may be unknown.
- * - Half of the programs have a bit of everything (`large-writer.ts`). Each of them can have only some of its `PARTS`, and
+ * - An element that comes straight through variables and branches has to be named by the analysis. One that comes through
+ *   anything else (a call, an object, a function inside) is recorded with a `~`: it may be unknown, as that can always be
+ *   right to say. How much is said to be so is held by the numbers of `tests/returned/programs.rs`.
+ * - A third of the programs have a bit of everything (`large-writer.ts`). Each of them can have only some of its `PARTS`, and
  *   most are about one variable: in a program of everything at once, hardly anything that is written to a variable gets as
- *   far as the `return`. The others have little more than what leaves a `try` and a loop (`small-writer.ts`).
- * - What the analysis has no result for is in none of them (`eval`, `arguments`, a `namespace`), and a program that throws
+ *   far as the `return`. Another third have little more than what leaves a `try` and a loop (`small-writer.ts`), and the last
+ *   one is about what objects and lists have in them, and what functions return (`value-writer.ts`).
+ * - What the analysis has no result for is in none of them (`eval`, a `namespace`, `arguments` in sloppy mode), and a program that throws
  *   each time is left out: there is nothing to compare.
  * - Those that `cargo test` reads (`tests/returned/programs.rs`) are committed, as it runs without Node.js. A spec makes them
  *   again and compares, so after a change here, `yarn js-analysis-programs` has to write them again.
@@ -23,7 +25,7 @@
  * To look at more programs than a commit should have:
  *
  * ```shell
- * yarn js-analysis-programs --out /tmp/programs.txt --seed 2 --count 100000
+ * yarn js-analysis-programs --out /tmp/programs.txt --seed 7 --count 100000
  * # In `crates/`
  * JS_ANALYSIS_PROGRAMS=/tmp/programs.txt cargo test --release -p markuplint-js-analysis says_whatever_a_program_returned
  * ```
@@ -36,6 +38,7 @@ import { LargeWriter } from './large-writer.ts';
 import { withoutMarks } from './marks.ts';
 import { run } from './run.ts';
 import { SmallWriter } from './small-writer.ts';
+import { ValueWriter } from './value-writer.ts';
 
 /** A program, and what it returned. */
 export interface Program {
@@ -61,7 +64,13 @@ export async function makePrograms(seed: number, count: number): Promise<Program
 	const programs: Program[] = [];
 	while (programs.length < count) {
 		const [forWriting, forRunning] = [next(), next()];
-		const writer = forWriting() < 0.5 ? new SmallWriter(forWriting) : new LargeWriter(forWriting);
+		const kind = forWriting();
+		const writer =
+			kind < 0.35
+				? new SmallWriter(forWriting)
+				: kind < 0.65
+					? new LargeWriter(forWriting)
+					: new ValueWriter(forWriting);
 		const program = writer.program();
 		const returned = await run(program, forRunning);
 		if (returned.length > 0) {

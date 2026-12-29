@@ -18,12 +18,12 @@ const MARKS: Readonly<Record<string, readonly [inSource: string, inRun: string]>
 };
 
 /**
- * Says of an expression that the analysis does not follow its value.
+ * Says of an expression that the analysis may say of its value that it is unknown.
  *
  * @param expression - The text of it
  * @returns The text to write in a program
  */
-export function unfollowed(expression: string): string {
+export function maybeUnknown(expression: string): string {
 	return `\uE000${expression}\uE001`;
 }
 
