@@ -10,8 +10,6 @@ export interface Case {
 	readonly pages: readonly string[];
 	/** The violations, as the file, the rule and the line */
 	readonly violations: readonly string[];
-	/** Whether the packages bring the compiler of TypeScript, which is not to be there otherwise */
-	readonly typescript?: true;
 	/** What the scan is given, and the elements that the components in it are. None without components */
 	readonly components?: {
 		readonly files: string;
@@ -182,5 +180,5 @@ export const CASES: readonly Case[] = [
 	withMdx(caseOf('mdx', [JSX])),
 	withMdx(caseOf('all', LANGUAGES)),
 	caseOfTemplates('templates', TEMPLATES, ['@markuplint/alpine-spec']),
-	{ ...caseOfTemplates('literal', [LITERAL], []), typescript: true },
+	caseOfTemplates('literal', [LITERAL], []),
 ];

@@ -2,6 +2,7 @@ import type { MLASTDocument } from '@markuplint/ml-ast';
 import type { ParseOptions } from '@markuplint/parser-utils';
 
 import { HtmlParser } from '@markuplint/html-parser';
+import { NativeCodeError } from '@markuplint/js-native';
 import { ParserError, PositionFinder, parseEmbedded } from '@markuplint/parser-utils';
 
 import { findTemplateLiterals } from './find-template-literals.js';
@@ -12,8 +13,8 @@ import { findTemplateLiterals } from './find-template-literals.js';
  * and delegates HTML parsing to the standard HtmlParser with `${...}` expressions
  * masked as preprocessor-specific blocks.
  *
- * JSX syntax is intentionally not supported: the underlying TypeScript parser
- * runs with `jsx: false`, so files containing JSX (`.tsx`) fail to parse.
+ * JSX syntax is intentionally not supported: the source is read as TypeScript without it, so files
+ * containing JSX (`.tsx`) fail to parse.
  * Use `@markuplint/jsx-parser` for JSX/TSX files.
  */
 export class TaggedTemplateLiteralParser extends HtmlParser {
@@ -29,11 +30,7 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 	 */
 	constructor(tagNames: readonly string[] = ['html']) {
 		super({
-			// Known limitation: this masking uses simple start/end delimiter matching,
-			// so expressions containing nested `}` characters (e.g. `${{ key: value }}`)
-			// may be incorrectly split. findTemplateLiterals extracts precise expression
-			// positions via the AST, but that information is not yet used to replace
-			// this delimiter-based mechanism.
+			// Known limitation: an expression that has a `}` in it (e.g. `${{ key: value }}`) is split there
 			ignoreTags: [
 				{
 					type: 'ttl-expression',
@@ -55,6 +52,8 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 	 * @param rawCode - The full TypeScript/JavaScript source code
 	 * @param options - Parse options forwarded to the underlying HTML parser
 	 * @returns The parsed AST document containing nodes from all matched template literals
+	 * @throws {ParserError} When the source has a syntax error
+	 * @throws {NativeCodeError} When the native code that reads the source cannot be loaded
 	 */
 	parse(rawCode: string, options?: ParseOptions): MLASTDocument {
 		const positions = new PositionFinder(rawCode);
@@ -63,15 +62,12 @@ export class TaggedTemplateLiteralParser extends HtmlParser {
 		try {
 			templateLiterals = findTemplateLiterals(rawCode, this.#tagNames);
 		} catch (error) {
-			if (error instanceof Error && 'location' in error) {
-				const loc = error.location as { start?: { offset: number } };
-				if (loc.start) {
-					// Its `line` and `column` are not used: the column is 0-based, and a CR without an LF, U+2028
-					// and U+2029 start a line
-					throw new ParserError(error.message, positions.at(loc.start.offset));
-				}
+			if (error instanceof NativeCodeError || error instanceof ParserError) {
+				throw error;
 			}
-			throw error;
+			// Not `isFatalError()`: as in `Parser#parse`, what the reading of a source fails with is an error of the source.
+			// The stack of the module of WebAssembly ends with a `RangeError` for one that is nested deeply
+			throw this.parseError(error);
 		}
 
 		if (templateLiterals.length === 0) {

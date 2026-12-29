@@ -352,6 +352,12 @@ describe('Error handling', () => {
 		expect(() => parse('const t = html`<div></div>`; @#$invalid')).toThrow(ParserError);
 	});
 
+	test('the message says what is wrong', () => {
+		expect(() => parse('html`${}`')).toThrow(
+			expect.objectContaining({ message: 'Unexpected token `}`', line: 1, col: 8 }),
+		);
+	});
+
 	test('ParserError preserves line and column', () => {
 		try {
 			parse('const t = html`<div></div>`; @#$invalid');
@@ -384,6 +390,11 @@ describe('Known limitations', () => {
 		// This results in the trailing } appearing as a text node.
 		expect(maps).toContainEqual(expect.stringContaining('#text: }'));
 	});
+});
+
+test('the nodes are in the order of the templates in the source', () => {
+	const { nodeList } = parse('a ? html`<b></b>` : html`<i></i>`;');
+	expect(nodeList.map(node => node.raw)).toStrictEqual(['<b>', '</b>', '<i>', '</i>']);
 });
 
 describe('Edge cases', () => {

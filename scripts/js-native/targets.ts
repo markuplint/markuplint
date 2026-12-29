@@ -7,7 +7,8 @@
  * installs the package of WebAssembly.
  *
  * `packages.spec.ts` holds the packages, the workflow and `crates/deny.toml` to this list. It does not see what users read:
- * the support policy, the FAQ and `beyond-html` of the website (en and ja), and the READMEs of `jsx-parser` and `js-native`.
+ * the support policy, the FAQ and `beyond-html` of the website (en and ja), and the READMEs of `jsx-parser`,
+ * `tagged-template-literal-parser` and `js-native`.
  */
 export const TARGETS = {
 	'aarch64-apple-darwin': 'darwin-arm64',

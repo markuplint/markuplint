@@ -8,6 +8,9 @@
 			"path": "../html-parser"
 		},
 		{
+			"path": "../js-native"
+		},
+		{
 			"path": "../ml-ast"
 		},
 		{

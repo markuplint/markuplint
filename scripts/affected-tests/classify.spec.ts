@@ -13,6 +13,8 @@ const files: Record<string, string> = {
 	'packages/@markuplint/ml-core/src/b.spec.ts': '',
 	'packages/@markuplint/rules/src/attr-order/index.spec.ts': "import { mlRuleTest } from 'markuplint';",
 	'packages/@markuplint/rules/src/vue.spec.ts': "const vue = { parser: { '.*': '@markuplint/vue-parser' } };",
+	'packages/@markuplint/rules/src/lit.spec.ts':
+		"const lit = { parser: { '.*': '@markuplint/tagged-template-literal-parser' } };",
 	'packages/@markuplint/rules/src/jsx.spec.ts': "const jsx = { parser: { '.*': '@markuplint/jsx-parser' } };",
 	'packages/@markuplint/rules/src/other.spec.ts': '',
 	// Reads the sources of its package with `fs`, so no import of any spec reaches the code it checks
@@ -463,9 +465,10 @@ describe('a package that a configuration names', () => {
 		expect(targets).not.toContain('packages/@markuplint/rules/src/other.spec.ts');
 	});
 
-	test('the native code runs the specs of what loads it: the JSX parser, and the scan of components', () => {
+	test('the native code runs the specs of what loads it: the two parsers, and the scan of components', () => {
 		const targets = affected(modified('packages/@markuplint/js-native/src/load.ts'));
 		expect(targets).toContain('packages/@markuplint/rules/src/jsx.spec.ts');
+		expect(targets).toContain('packages/@markuplint/rules/src/lit.spec.ts');
 		expect(targets).toContain('packages/markuplint/src/api/lint.spec.ts');
 		expect(targets).not.toContain('packages/@markuplint/rules/src/vue.spec.ts');
 		expect(targets).not.toContain('packages/@markuplint/rules/src/other.spec.ts');
