@@ -41,12 +41,12 @@ import type { RegexSelectorCombinator, RenderedWith, SelectorElement, SelectorNo
 import { isElement } from './is.js';
 import {
 	getChildElements,
+	getElementsBeside,
 	getHeldElements,
 	getParentElement,
-	getSiblingElements,
 	getWrittenHolder,
 	getWrittenSiblingElements,
-	isSiblingBefore,
+	isAway,
 } from './tree.js';
 import type { Side } from './tree.js';
 
@@ -59,10 +59,12 @@ export const NAMING = {
 	nothing: 0,
 	/** Only the scoping root: `:scope`, and what the argument of `:has()` is relative to */
 	scope: 1,
-	/** An element, by its type, an id, a class or an attribute */
+	/** An element, by an id, a class or an attribute */
 	element: 2,
+	/** An element, by its type. It is what {@link withOutputOnly} asks for */
+	type: 3,
 	/** An element, by a directive of it */
-	directive: 3,
+	directive: 4,
 } as const;
 
 /** One of {@link NAMING} */
@@ -181,7 +183,7 @@ export function findByCombinator<R extends Outcome>(
 			const side = combinator === '+' ? 'before' : 'after';
 			return orElse(anchor ? findAdjacentAnchor(anchor, el, step) : findAdjacent(el, side, step), () => {
 				const [nearest] = getWrittenSiblingElements(el, side);
-				return findWritten(nearest ? [nearest] : [], el, isByDirective, step);
+				return findInSource(nearest ? [nearest] : [], el, isByDirective, step);
 			});
 		}
 		case '~':
@@ -191,8 +193,8 @@ export function findByCombinator<R extends Outcome>(
 			}
 			const side = combinator === '~' ? 'before' : 'after';
 			const unmatched = new Set<SelectorElement>();
-			return orElse(findSibling(getSiblingElements(el, side), el, step, unmatched), () =>
-				findWritten(getWrittenSiblingElements(el, side), el, isByDirective, step, unmatched),
+			return orElse(findSibling(getElementsBeside(el, side), el, step, unmatched), () =>
+				findInSource(getWrittenSiblingElements(el, side), el, isByDirective, step, unmatched),
 			);
 		}
 	}
@@ -224,6 +226,29 @@ export function withUnknownTop<R>(match: () => R): R {
 	}
 }
 
+/** Whether a match is about the output alone ({@link withOutputOnly}). It is module-level as {@link isTopUnknown} is */
+let isOutputOnly = false;
+
+/**
+ * Matches a selector that is about the output, such as one of a content model (`:not(:has([tabindex]))`), and not about the
+ * markup: an attribute alone finds neither an element that the output does not have, nor a component that does not pass the
+ * attribute on. Either is still found by its type, as a user may write a content model with it (`li:has(Icon)`), and the
+ * element that the selector is asked about is matched as ever.
+ *
+ * @template R - What `match` returns
+ * @param match - Matches the selector, which must not be asynchronous
+ * @returns What `match` returns
+ */
+export function withOutputOnly<R>(match: () => R): R {
+	const outer = isOutputOnly;
+	isOutputOnly = true;
+	try {
+		return match();
+	} finally {
+		isOutputOnly = outer;
+	}
+}
+
 /**
  * @param found - What a combinator finds among the elements that the markup tells
  * @param el - The element that it goes from
@@ -249,7 +274,9 @@ function orUnknownTop<R extends Outcome>(
 		top = parent;
 	}
 	const root = top.getRootNode?.();
-	return root?.isFragment || root?.isTemplateContent ? { match: null, unknown: true } : found;
+	return root?.isFragment || root?.isTemplateContent || top.isRenderedElsewhere
+		? { match: null, unknown: true }
+		: found;
 }
 
 /** The element that a `:has()` is about, with the siblings after it */
@@ -259,8 +286,8 @@ type Anchor = {
 	readonly isAsWritten: boolean;
 	/** Whether that compound selector names a directive of it */
 	readonly isByDirective: boolean;
-	readonly siblings: readonly Reached[];
-	/** Those of the siblings that are in the tree, made when it is asked for */
+	readonly siblings: readonly ReachedSibling[];
+	/** Those of the siblings that are in its place, made when it is asked for */
 	following: ReadonlySet<SelectorNode> | null;
 	/** What it is written in, and the place of each element there, made when it is asked for */
 	written: { readonly holder: SelectorNode | null; readonly places: ReadonlyMap<SelectorElement, number> } | null;
@@ -324,7 +351,8 @@ export function matchOnce<R extends Outcome>(
 	isAsWritten: boolean,
 	match: () => R,
 ): R {
-	const kept = (results[least * 4 + (isAsWritten ? 2 : 0) + (isTopUnknown ? 1 : 0)] ??= new WeakMap());
+	const way = (isAsWritten ? 1 : 0) + (isTopUnknown ? 2 : 0) + (isOutputOnly ? 4 : 0);
+	const kept = (results[least * 8 + way] ??= new WeakMap());
 	const result = kept.get(el) ?? match();
 	kept.set(el, result);
 	return result;
@@ -367,7 +395,7 @@ export function matchCandidates<C, R extends Outcome>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 	isByDirective: boolean,
-	siblings: readonly Reached[],
+	siblings: readonly ReachedSibling[],
 	candidates: readonly C[],
 	match: (candidate: C) => R,
 ): readonly R[] {
@@ -441,8 +469,8 @@ function findAnchor<R extends Outcome>(
 	step: Step<R>,
 ): Found<R> {
 	const none: Found<R> = { match: null, unknown: false };
-	return orElse(isInTreeBefore(anchor, el) ? findSibling([anchor.el], el, step) : none, () => {
-		const found = findWritten([anchor.el], el, isByDirective, step);
+	return orElse(isBeside(anchor, el) ? findSibling([anchor.el], el, step) : none, () => {
+		const found = findInSource([anchor.el], el, isByDirective, step);
 		return (found.match || found.unknown) && isWrittenBefore(anchor, el) ? found : none;
 	});
 }
@@ -458,42 +486,53 @@ function findAdjacentAnchor<R extends Outcome>(
 	el: SelectorElement,
 	step: Step<R>,
 ): Found<R> {
+	if (!isBeside(anchor, el)) {
+		return { match: null, unknown: false };
+	}
 	let isNearest = true;
 	for (const node of getAdjoining(el, 'before')) {
 		if (node === anchor.el) {
 			return isNearest && areTogether(el, node) === 'always'
-				? { match: matchReached({ node, written: false }, step), unknown: false }
+				? { match: matchReached({ node, written: isAway(node) }, step), unknown: false }
 				: { match: null, unknown: true };
+		}
+		// What is in the anchor is not between the two
+		if (isAway(node) || isWrittenIn(node, anchor.el)) {
+			continue;
 		}
 		// It is not next to the element for certain. In a long list whose items are all in conditions it may be next to each of
 		// them, so it is not looked for again and again when that does not matter
 		if (step.isAnchor && anchor.hasCandidate) {
 			return { match: null, unknown: true };
 		}
-		if (isNearest && !isInTreeBefore(anchor, el)) {
-			break;
-		}
 		isNearest = false;
 	}
 	return { match: null, unknown: false };
 }
 
-/** @returns Whether the anchor is before the element among its siblings in the tree ({@link getSiblingElements}) */
-function isInTreeBefore(
+/** @returns Whether the anchor is before the element in its place ({@link getElementsBeside}) */
+function isBeside(
 	anchor: Anchor,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 ): boolean {
-	const isAway = () => !!anchor.el.isRenderedAway || !!el.isRenderedAway;
-	if (!isAway()) {
-		anchor.following ??= new Set(anchor.siblings.filter(({ written }) => !written).map(({ node }) => node));
-		// A component does not say that it is rendered away while it is read as it is written
-		if (anchor.following.has(el) || !el.readAsRendered?.(isAway)) {
-			return anchor.following.has(el);
+	anchor.following ??= new Set(anchor.siblings.filter(({ isApart }) => !isApart).map(({ node }) => node));
+	return anchor.following.has(el);
+}
+
+/** @returns Whether an element is written in another one, at any depth */
+function isWrittenIn(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	other: SelectorElement,
+): boolean {
+	for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+		if (parent === other) {
+			return true;
 		}
 	}
-	// An element that is rendered away has no siblings in the tree, only those that it is written with
-	return isSiblingBefore(anchor.el, el);
+	return false;
 }
 
 /** @returns Whether the anchor is before the element among those that it is written with ({@link getWrittenSiblingElements}) */
@@ -557,12 +596,16 @@ function matchInBothWays<R extends Outcome>(
 		return step.match(node, NAMING.nothing, { isAsWritten: false, isSettled });
 	}
 	const { most } = step.names;
-	const isThere = !written || node.isRenderedAway;
-	const ofRendered = isThere && most >= least ? step.match(node, least, { isAsWritten: false, isSettled }) : null;
+	const isAboutOutput = isOutputOnly && !isSubject && !step.isScope;
+	const naming = isAboutOutput ? NAMING.type : NAMING.element;
+	const isThere = !written || isAway(node);
+	const leastThere = written && isAboutOutput ? higher(least, naming) : least;
+	const ofRendered =
+		isThere && most >= leastThere ? step.match(node, leastThere, { isAsWritten: false, isSettled }) : null;
 	if (ofRendered?.matched || !node.isPretending || !node.readAsWritten) {
 		return ofRendered;
 	}
-	const leastAsWritten = isSubject && node.isRenderedAway ? least : higher(least, NAMING.element);
+	const leastAsWritten = isSubject && node.isRenderedAway ? least : higher(least, naming);
 	if (most < leastAsWritten) {
 		return ofRendered;
 	}
@@ -594,58 +637,92 @@ function mayMatch(res: Outcome | null): boolean {
 export function reachDescendants(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
-): readonly Reached[] {
+): readonly ReachedElement[] {
 	const fromLast: ReachedElement[] = [];
 	const rest = reachChildren({ node: el, written: false });
 	for (let reached = rest.pop(); reached; reached = rest.pop()) {
 		fromLast.push(reached);
-		for (const child of reachChildren(reached)) {
-			rest.push(child);
+		if (!reached.written) {
+			for (const child of reachChildren(reached)) {
+				rest.push(child);
+			}
 		}
 	}
 	return fromLast.toReversed();
 }
 
-type ReachedElement = Reached & { readonly node: SelectorElement };
+type ReachedElement = Reached & {
+	readonly node: SelectorElement;
+	/**
+	 * It is in the content of a component that stands for a `template`, so that it is found only by a selector that names
+	 * the component (`Tmpl b`)
+	 */
+	readonly isInOwnTree?: boolean;
+};
+
+type ReachedSibling = ReachedElement & {
+	/** It is written beside the element, but is not in its place, so that it is found only by {@link findInSource} */
+	readonly isApart?: boolean;
+};
 
 /**
  * @returns The child elements in the tree of an element, then those that are rendered away. What one of the latter holds
- *   is in the tree of the element that it is written in, so from there only those that are rendered away are reached.
+ *   is among them as well, before it
  */
 function reachChildren(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	{ node, written }: ReachedElement,
+	{ node, isInOwnTree }: ReachedElement,
 ): ReachedElement[] {
-	if (node.isHTMLTemplateElement) {
-		return [];
-	}
-	const children = written ? [] : getChildElements(node);
-	const renderedAway = node.treeChildren
-		? [...(node.childElementsOfEveryBranch ?? node.children)].filter(child => child.isRenderedAway)
-		: [];
+	// The content of a component that stands for a `template` is in the component as it is written
+	const holdsOwnTree = node.isHTMLTemplateElement;
+	const children = holdsOwnTree
+		? node.isPretending && node.readAsWritten
+			? node.readAsWritten(() => getChildElements(node))
+			: []
+		: getChildElements(node);
+	const reached = children.map(child => ({
+		node: child,
+		written: isAway(child),
+		isInOwnTree: isInOwnTree || holdsOwnTree,
+	}));
 	return [
-		...children.map(child => ({ node: child, written: false })),
-		...renderedAway.map(child => ({ node: child, written: true })),
+		...reached.filter(({ written }) => !written),
+		...toAfterWhatTheyHold(reached.filter(({ written }) => written)),
 	];
 }
 
+/** @param reached - Elements, each before those that are written in it */
+function toAfterWhatTheyHold(reached: readonly ReachedElement[]): ReachedElement[] {
+	const sorted: ReachedElement[] = [];
+	const open: ReachedElement[] = [];
+	for (const next of reached) {
+		while (open.length > 0 && !isWrittenIn(next.node, open.at(-1)!.node)) {
+			sorted.push(open.pop()!);
+		}
+		open.push(next);
+	}
+	return [...sorted, ...open.toReversed()];
+}
+
 /**
- * The siblings after an element, for `:has(+ …)` and `:has(~ …)`.
+ * The elements after an element, for `:has(+ …)` and `:has(~ …)`.
  *
  * @param el - An element
- * @returns Those in the tree, then those that are written beside it and are rendered away
+ * @returns Those in its place, the nearest first, then those that are written beside it and are in other places: a component
+ *   may render the children that it is given in different slots
  */
 export function reachFollowing(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
-): readonly ReachedElement[] {
-	const siblings = [...getSiblingElements(el, 'after')].map(node => ({ node, written: false }));
-	const renderedAway = el.treeSiblings
-		? [...getWrittenSiblingElements(el, 'after')]
-				.filter(node => node.isRenderedAway)
-				.map(node => ({ node, written: true }))
-		: [];
-	return [...siblings, ...renderedAway];
+): readonly ReachedSibling[] {
+	const siblings = [...getElementsBeside(el, 'after')].map(node => ({ node, written: isAway(node) }));
+	const holder = el.parentElement;
+	if (!holder?.isPretending && !holder?.rendersUnknownElement) {
+		return siblings;
+	}
+	const inPlace = new Set(siblings.map(({ node }) => node));
+	const apart = [...getWrittenSiblingElements(el, 'after')].filter(node => !inPlace.has(node));
+	return [...siblings, ...apart.map(node => ({ node, written: isAway(node), isApart: true }))];
 }
 
 /**
@@ -655,36 +732,21 @@ export function reachFollowing(
  *
  * @param el - An element
  * @param siblings - What {@link reachFollowing} gives for it
- * @returns Those up to that one, in the tree or where they are written: there it may be in a component that is rendered away
+ * @returns Those up to that one, and those that are in other places
  */
 export function pickNext(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	siblings: readonly ReachedElement[],
-): readonly ReachedElement[] {
+	siblings: readonly ReachedSibling[],
+): readonly ReachedSibling[] {
 	// At the top of a file, an element that is rendered away has those of every piece of markup, and that all of these are
 	// there in the file does not tell which are rendered together
-	const parent = getParentElement(el) ?? (el.isRenderedAway ? null : el.getRootNode?.());
+	const parent = getParentElement(el) ?? (isAway(el) ? null : el.getRootNode?.());
 	const last = siblings.findIndex(
-		({ node, written }) =>
-			!written && (!node.isRenderedWith || (!!parent && node.isRenderedWith(parent) === 'always')),
+		({ node, written, isApart }) =>
+			!written && !isApart && (!node.isRenderedWith || (!!parent && node.isRenderedWith(parent) === 'always')),
 	);
-	if (last === -1) {
-		return siblings;
-	}
-	const holders = new Set<SelectorElement>();
-	for (let node: SelectorElement | null = siblings[last]!.node; node; node = node.parentElement) {
-		holders.add(node);
-	}
-	const next = new Set<SelectorElement>();
-	for (const node of getWrittenSiblingElements(el, 'after')) {
-		next.add(node);
-		if (holders.has(node)) {
-			break;
-		}
-	}
-	return siblings.filter(({ node }, i) => i <= last || next.has(node));
+	return last === -1 ? siblings : siblings.filter(({ isApart }, i) => i <= last || isApart);
 }
 
 /**
@@ -698,7 +760,10 @@ export function isFirstChild(
 	el: SelectorElement,
 ): boolean | 'unknown' {
 	let first: true | 'unknown' = true;
-	for (const sibling of getSiblingElements(el, 'before')) {
+	for (const sibling of getElementsBeside(el, 'before')) {
+		if (isAway(sibling)) {
+			continue;
+		}
 		const together = areTogether(el, sibling);
 		if (together === 'always') {
 			return false;
@@ -752,7 +817,7 @@ function isTopLevelIn(
 	scope: SelectorNode,
 ): boolean {
 	if (el.getRootNode) {
-		return el.getRootNode() === scope;
+		return !el.isRenderedElsewhere && el.getRootNode() === scope;
 	}
 	const children = 'children' in scope ? [...(scope.children as Iterable<SelectorNode>)] : [];
 	const childNodes = 'childNodes' in scope ? [...(scope.childNodes as Iterable<SelectorNode>)] : [];
@@ -907,7 +972,8 @@ export function joinNotTold<R extends Outcome>(
 }
 
 /**
- * Any of the siblings. The two are asked whether they are rendered together only when the sibling matches: most do not.
+ * Any of the siblings, one that the output does not have only by its name. The two are asked whether they are rendered
+ * together only when the sibling matches: most do not.
  *
  * @param unmatched - Gets the siblings that do not match
  */
@@ -920,9 +986,12 @@ function findSibling<R extends Outcome>(
 ): Found<R> {
 	let unknown = false;
 	for (const node of siblings) {
-		const match = matchReached({ node, written: false }, step);
+		const written = isAway(node);
+		const match = matchReached({ node, written }, step);
 		if (!mayMatch(match)) {
-			unmatched?.add(node);
+			if (!written) {
+				unmatched?.add(node);
+			}
 			continue;
 		}
 		const together = areTogether(el, node);
@@ -935,22 +1004,41 @@ function findSibling<R extends Outcome>(
 }
 
 /**
- * @yields The siblings on one side of an element that may be next to it, as conditions may leave out those between: the
- * nearest first, up to one that is there whenever the element is
+ * @yields The elements on one side of an element that may be next to it, as conditions may leave out those between: the
+ * nearest first, up to one that is there whenever the element is, with those around that one that are rendered away
  */
 function* reachAdjoining(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 	side: Side,
 ): Generator<SelectorElement, undefined> {
-	for (const sibling of getSiblingElements(el, side)) {
+	for (const sibling of getElementsBeside(el, side)) {
 		const together = areTogether(el, sibling);
 		if (together !== 'never') {
 			yield sibling;
 		}
-		if (together === 'always') {
+		if (together === 'always' && !isAway(sibling)) {
+			if (side === 'before') {
+				yield* reachAwayAround(sibling, el);
+			}
 			return;
 		}
+	}
+}
+
+/** @yields The elements around a sibling of an element that are rendered away and do not hold the element as well */
+function* reachAwayAround(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	sibling: SelectorElement,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): Generator<SelectorElement, undefined> {
+	for (
+		let holder = sibling.parentElement;
+		holder && isAway(holder) && !isWrittenIn(el, holder);
+		holder = holder.parentElement
+	) {
+		yield holder;
 	}
 }
 
@@ -980,6 +1068,8 @@ function getAdjoining(
 /**
  * The sibling next to the element. The nearest one that is there when the element is decides, but those between the two
  * that may be there as well would be in its place: all of them must match.
+ *
+ * One that the output does not have is found by its name, if nothing is between the two but what is written in it.
  */
 function findAdjacent<R extends Outcome>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -987,31 +1077,38 @@ function findAdjacent<R extends Outcome>(
 	side: Side,
 	step: Step<R>,
 ): Found<R> {
+	/** Those between that do not match for certain */
+	const others: SelectorElement[] = [];
 	let some = false;
-	let every = true;
-	let last: SelectorElement | null = null;
-	let match: R | null = null;
 	for (const node of getAdjoining(el, side)) {
-		last = node;
-		match = matchReached({ node, written: false }, step);
+		const written = isAway(node);
+		const match = matchReached({ node, written }, step);
 		some ||= mayMatch(match);
-		every &&= !!match?.matched;
-		if (some && !every) {
-			return { match: null, unknown: true };
+		if (match?.matched) {
+			const isNext = others.every(other => written && isWrittenIn(other, node));
+			if (isNext && areTogether(el, node) === 'always') {
+				return { match, unknown: false };
+			}
+		} else if (!written) {
+			others.push(node);
+		}
+		const [nearest] = others;
+		// Only one that is around the others may still match for certain
+		if (some && nearest && (side === 'after' || reachAwayAround(nearest, el).next().done)) {
+			break;
 		}
 	}
-	return last && every && areTogether(el, last) === 'always'
-		? { match, unknown: false }
-		: { match: null, unknown: some };
+	return { match: null, unknown: some };
 }
 
 /**
- * A sibling where it is written: one that is rendered away, if the selector names it, or any one, if the selector names a
- * directive of it or of the element.
+ * A sibling that is found where it is written, in whatever branch or slot it is: any one, if the selector names a directive
+ * of it or of the element, and any one if either only tells the slot that its contents are passed to
+ * (`SelectorElement#tellsSlot`).
  *
  * @param unmatched - Siblings that do not match when nothing has to be named, so neither do they when something has
  */
-function findWritten<R extends Outcome>(
+function findInSource<R extends Outcome>(
 	siblings: Iterable<SelectorElement>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
@@ -1024,20 +1121,18 @@ function findWritten<R extends Outcome>(
 		if (unmatched?.has(node)) {
 			continue;
 		}
-		const inSource = isByDirective ? matchReached({ node, written: false }, step) : matchByDirective(node, step);
-		if (inSource?.matched) {
-			return { match: inSource, unknown: false };
-		}
-		unknown ||= mayMatch(inSource);
-		const match = node.isRenderedAway ? matchReached({ node, written: true }, step) : null;
-		if (!mayMatch(match)) {
-			continue;
-		}
-		const together = areTogether(el, node);
-		if (together === 'always' && match?.matched) {
+		const match = isByDirective ? matchReached({ node, written: false }, step) : matchByDirective(node, step);
+		if (match?.matched) {
 			return { match, unknown: false };
 		}
-		unknown ||= together !== 'never';
+		unknown ||= mayMatch(match);
+		if (!isByDirective && (el.tellsSlot || node.tellsSlot)) {
+			const found = findSibling([node], el, step);
+			if (found.match) {
+				return found;
+			}
+			unknown ||= found.unknown;
+		}
 	}
 	return { match: null, unknown };
 }

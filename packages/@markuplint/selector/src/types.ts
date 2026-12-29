@@ -18,7 +18,8 @@ export interface SelectorAttr {
 	readonly nameCaseInsensitive?: boolean;
 	/**
 	 * The name the attribute has in the DOM, which a selector is matched with: the HTML parser
-	 * restores `viewBox` for `<svg VIEWBOX>`. Absent means `localName`.
+	 * restores `viewBox` for `<svg VIEWBOX>`. Absent means `name` for an attribute in a namespace, and `localName`
+	 * for any other.
 	 */
 	readonly domName?: string;
 	/**
@@ -213,6 +214,17 @@ export interface SelectorElement extends SelectorNode {
 	 */
 	readonly isRenderedAway?: boolean;
 	/**
+	 * Whether the element is written but is in no tree: the `<template>` that a declarative shadow root is made of. It is
+	 * found as one that is rendered away is, by its name, but it has no children in the output. Absent means that it is not.
+	 */
+	readonly isInNoTree?: boolean;
+	/**
+	 * Whether the element is rendered away and only tells to which slot of a component what is in it is passed (the
+	 * `<template v-slot>` of Vue). It is in no place of the output itself, so the elements that it is written beside are its
+	 * siblings, though their contents are rendered in different places. Absent means that it is not.
+	 */
+	readonly tellsSlot?: boolean;
+	/**
 	 * Whether the element is a component whose output the markup does not tell. What it holds has a parent in the output,
 	 * so a condition on that one (`dl > div`) is neither known to hold nor known to fail
 	 * ({@link SelectorUnmatchedResult#unknown}), unless it names the component (`Card > div`) or gives the same whichever
@@ -224,6 +236,12 @@ export interface SelectorElement extends SelectorNode {
 	 * so that `:has()` does not look into them. Absent means they are not.
 	 */
 	readonly isHTMLTemplateElement?: boolean;
+	/**
+	 * Whether the element is in what a framework renders in another place than the one where it is written, in the tree of
+	 * the document (`x-teleport` of Alpine.js, `createPortal()` of React). The elements above the top of it are not told, as
+	 * those of {@link SelectorNode#isTemplateContent} are not. Absent means that it is not.
+	 */
+	readonly isRenderedElsewhere?: boolean;
 	readonly previousElementSibling: SelectorElement | null;
 	readonly nextElementSibling: SelectorElement | null;
 	readonly children: Iterable<SelectorElement>;
@@ -238,27 +256,31 @@ export interface SelectorElement extends SelectorNode {
 	 * The nodes that have the parent of the element in its tree, itself included, in the order of the tree, for the
 	 * sibling combinators and `:first-child`. Those of every branch of a condition are among them: which ones a render has
 	 * with the element is {@link SelectorNode#isRenderedWith}. An element among them that is rendered away
-	 * ({@link isRenderedAway}: the `slot` of a framework) is there for what it may render, and is passed over. They differ
-	 * from the siblings of the syntax tree for a child given to a component that renders something next to it, and for what
-	 * is in an element that is rendered away. Absent means that they do not, or that the output does not have the element,
-	 * and `previousElementSibling`, `nextElementSibling` and `previousSibling` are read.
+	 * ({@link isRenderedAway}: the `slot` of a framework) is there for what it may render, and is found only by its name. They
+	 * differ from the siblings of the syntax tree for a child given to a component that renders something next to it, and for
+	 * what is in an element that is rendered away. Absent means that they do not, or that the output does not have the
+	 * element, and `previousElementSibling`, `nextElementSibling` and `previousSibling` are read.
 	 */
 	readonly treeSiblings?: Iterable<SelectorNode>;
 	/**
-	 * Whether another element is one of those before this one in {@link treeSiblings}. A `:has(~ …)` asks it of every two
-	 * elements of a list, and to look through a long list for each takes long. Absent, or `undefined`, means that the host
-	 * does not tell, or that there is no such list, and the siblings are read.
+	 * The elements on one side of the element in its place, the nearest first: those of {@link treeSiblings}, and those that
+	 * are written among them and that the output does not have ({@link isRenderedAway}, {@link isInNoTree}), each beside what
+	 * it holds. An element that the output does not have tells them as well. What the element holds, and what holds it, is on
+	 * neither side.
 	 *
-	 * @param other - Another element
+	 * The two sides have to agree for every two elements, as `A ~ B` reads the one side and `A:has(~ B)` the other. Absent
+	 * means that the output has every element that is written, and {@link treeSiblings} or the siblings of the DOM are read.
+	 *
+	 * @param side - The side
 	 */
-	isAfterInTree?(other: SelectorElement): boolean | undefined;
+	getElementsBeside?(side: 'before' | 'after'): Iterable<SelectorElement>;
 	/**
-	 * The elements whose `parentElement` is this one, in tree order, where `children` leaves some of them out: those in a
-	 * conditional block of a template language, of every branch. `:has()` looks into them, as `section b` matches a `b`
-	 * in a block of the `section`: for an element that is rendered away among them, and for all of them when the host does
-	 * not give {@link treeChildren}. Absent means that `children` has them all (a plain DOM).
+	 * The elements that a `:has()` reaches right in the element: {@link treeChildren}, those that are written among them and
+	 * are rendered away ({@link isRenderedAway}), at any depth, and those given to a component that is not known to render
+	 * them. {@link treeParentElement} of each is this element, or one that is rendered in it. Absent means that the output has
+	 * every element that is written, and {@link treeChildren} or `children` is read.
 	 */
-	readonly childElementsOfEveryBranch?: Iterable<SelectorElement>;
+	readonly placeChildren?: Iterable<SelectorElement>;
 }
 
 /**

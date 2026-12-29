@@ -1,13 +1,14 @@
-import type { MLElement } from './element.js';
 import type { MLParser } from '@markuplint/ml-ast';
 import type { Pretender } from '@markuplint/ml-config';
 import type { MLMLSpec } from '@markuplint/ml-spec';
 
 import htmlSpec from '@markuplint/html-spec';
-import { getComputedRole } from '@markuplint/ml-spec';
-import { describe, expect, test } from 'vitest';
+import { getAriaOwner, getComputedRole, getUnknownARIAConditions } from '@markuplint/ml-spec';
+import { describe, expect, test, vi } from 'vitest';
 
 import { createTestDocument } from '../../test/index.js';
+
+import { MLElement } from './element.js';
 
 type Language = 'erb' | 'html' | 'jsx' | 'svelte' | 'vue';
 
@@ -80,6 +81,172 @@ describe('an element whose role depends on whether it has a name', () => {
 		);
 		expect(sections.map(el => roleOf(el))).toStrictEqual(ids.map(() => 'region'));
 		expect(sections.map(el => el.getAccessibleName('1.3'))).toStrictEqual(ids.map(() => ids.join(' ')));
+	});
+});
+
+describe('many elements that are named by an element that holds them all', () => {
+	/** How many times the children of an element are read to tell the names and the roles of all */
+	async function countReads(code: string) {
+		const elements = await select('html', code, '*');
+		const read = vi.spyOn(MLElement.prototype, 'getAssignedNodes');
+		try {
+			for (const el of elements) {
+				getUnknownARIAConditions(el.ownerMLDocument.specs, el);
+				roleOf(el);
+				el.getAccessibleName('1.3');
+			}
+			return read.mock.calls.length;
+		} finally {
+			read.mockRestore();
+		}
+	}
+
+	const fill = (n: number, one: string) => `<main id="x">${one.repeat(n)}a</main>`;
+
+	test.each<readonly [string, (n: number) => string]>([
+		['section', n => fill(n, '<section aria-labelledby="x"><h2>a</h2></section>')],
+		['form', n => fill(n, '<form aria-labelledby="x">a</form>')],
+		['img with an empty alt', n => fill(n, '<img alt="" aria-labelledby="x">')],
+		['img without an alt', n => fill(n, '<img src="a" aria-labelledby="x">')],
+		['aside', n => `<article>${fill(n, '<aside aria-labelledby="x">a</aside>')}</article>`],
+		['section with a role', n => fill(n, '<section role="group" aria-labelledby="x">a</section>')],
+		['section with the role none', n => fill(n, '<section role="none" aria-labelledby="x">a</section>')],
+		[
+			'section with the role of a control',
+			n => fill(n, '<section role="combobox" aria-labelledby="x">a</section>'),
+		],
+		['img with the role of a control', n => fill(n, '<img role="combobox" src="a" aria-labelledby="x">')],
+		[
+			'section that holds the role none',
+			n => fill(n, '<section aria-labelledby="x"><p role="none">a</p></section>'),
+		],
+		['section that holds a li', n => fill(n, '<section aria-labelledby="x"><li role="none">a</li></section>')],
+		['section that holds a control', n => fill(n, '<section aria-labelledby="x"><input value="a"></section>')],
+		[
+			'aside that holds the role none',
+			n => `<article>${fill(n, '<aside aria-labelledby="x"><p role="none">a</p></aside>')}</article>`,
+		],
+		['nested section', n => `${'<section id="x" aria-labelledby="x">'.repeat(n)}a${'</section>'.repeat(n)}`],
+		[
+			'nested section with the role none',
+			n => `${'<section id="x" role="none" aria-labelledby="x">'.repeat(n)}a${'</section>'.repeat(n)}`,
+		],
+		[
+			'nested section with a role that has to be in another one',
+			n => `${'<section id="x" role="row" aria-labelledby="x">'.repeat(n)}a${'</section>'.repeat(n)}`,
+		],
+		[
+			'li in an aside in a list',
+			n =>
+				`<article><ul id="x">${'<aside aria-labelledby="x"><li role="none">a</li></aside>'.repeat(n)}</ul></article>`,
+		],
+		[
+			'aside that holds an option',
+			n =>
+				`<article><div role="listbox" id="x">${'<aside aria-labelledby="x"><div role="option">a</div></aside>'.repeat(n)}</div></article>`,
+		],
+		[
+			'nested aside that holds a li',
+			n =>
+				`<article><ul id="x">${'<aside aria-labelledby="x"><li role="none">a</li>'.repeat(n)}${'</aside>'.repeat(n)}</ul></article>`,
+		],
+		[
+			'nested aside that holds a listitem',
+			n =>
+				`<article><ul id="x">${'<aside aria-labelledby="x"><p role="listitem">a</p>'.repeat(n)}${'</aside>'.repeat(n)}</ul></article>`,
+		],
+		[
+			'aside in an element whose role depends on what it holds',
+			n =>
+				`<article><div role="listbox" id="x"><fieldset role="none">${'<aside aria-labelledby="x">a</aside>'.repeat(n)}</fieldset></div></article>`,
+		],
+		[
+			'aside that holds an option, in an element that has the role none',
+			n =>
+				`<article><div role="listbox" id="x">${'<fieldset role="none"><aside aria-labelledby="x"><i role="option">a</i></aside></fieldset>'.repeat(n)}</div></article>`,
+		],
+		[
+			'section that holds an aria-owns, and the aside that it owns',
+			n => {
+				const ids = Array.from({ length: n }, (_, i) => `o${i}`);
+				const owners = ids.map(id => `<section aria-labelledby="x"><ul aria-owns="${id}"></ul></section>`);
+				const owned = ids.map(id => `<aside aria-labelledby="x" id="${id}"><li role="none">a</li></aside>`);
+				return `<article><main id="x">${[...owners, ...owned].join('')}</main></article>`;
+			},
+		],
+	])('%s: the time does not double with each', async (_, codeOf) => {
+		const least = await countReads(codeOf(6));
+		expect(least).toBeGreaterThan(0);
+		// Each name is the text of all, so it grows with the square, or with the cube where the elements are nested
+		expect(await countReads(codeOf(12))).toBeLessThanOrEqual(least * 8);
+		expect(await countReads(codeOf(24))).toBeLessThanOrEqual(least * 64);
+	});
+
+	test('the names and the roles', async () => {
+		const code = fill(3, '<section aria-labelledby="x"><h2>b</h2></section><section></section>');
+		const sections = await select('html', code, 'section');
+		expect(sections.map(el => [roleOf(el), el.getAccessibleName('1.3')])).toStrictEqual(
+			Array.from({ length: 3 }, () => [
+				['region', 'b b b a'],
+				[null, ''],
+			]).flat(),
+		);
+	});
+});
+
+describe('a name is computed without the names that do not change it', () => {
+	test.each([
+		// Whether its role allows a name from the content
+		['<button><section>a</section></button>', 'a'],
+		['<button><form>a</form></button>', 'a'],
+		// Whether it is a control, or presentational
+		['<button><img src="a" alt="a"></button>', 'a'],
+		['<button aria-labelledby="x">b</button><div id="x"><section>a</section><img src="a" alt="c"></div>', 'a c'],
+	])('%s', async (code, name) => {
+		const [button] = await select('html', code, 'button');
+		const read = vi.spyOn(MLElement.prototype, 'getAccessibleName');
+		try {
+			expect(button!.getAccessibleName('1.3')).toBe(name);
+			expect(read).toHaveBeenCalledOnce();
+		} finally {
+			read.mockRestore();
+		}
+	});
+
+	test('whether the markup decides the conditions of the role', async () => {
+		const [section] = await select(
+			'html',
+			'<main id="x"><section aria-labelledby="x">a</section></main>',
+			'section',
+		);
+		const read = vi.spyOn(MLElement.prototype, 'getAccessibleName');
+		try {
+			expect(getUnknownARIAConditions(section!.ownerMLDocument.specs, section!)).toStrictEqual([]);
+			expect(read).not.toHaveBeenCalled();
+		} finally {
+			read.mockRestore();
+		}
+	});
+});
+
+describe('an aria-owns whose owner is in an element with a role that is read from the ancestors', () => {
+	const owns = '<ul aria-owns="o"></ul>';
+
+	test.each([
+		// The children of a `menuitem` are not those of the table: a `td` in it asks for the role of the table
+		[`<table id="o" role="menuitem"><tr><td>${owns}</td></tr></table>`, false],
+		[`<table id="o" role="menuitem"><fieldset><td>${owns}</td></fieldset></table>`, false],
+		[`<table role="menuitem"><tr><td>${owns}</td></tr></table><li id="o"></li>`, true],
+		[`<table role="button"><tr><td>${owns}</td></tr></table><li id="o"></li>`, false],
+	])('%s', async (code, isOwned) => {
+		for (const first of ['owner', 'role'] as const) {
+			const elements = await select('html', code, '*');
+			const owned = elements.find(el => el.id === 'o')!;
+			const roles = first === 'role' ? elements.map(roleOf) : null;
+			const owner = getAriaOwner(owned, owned.ownerMLDocument.specs, '1.3');
+			expect(owner?.localName ?? null).toBe(isOwned ? 'ul' : null);
+			expect(roles ?? elements.map(roleOf)).toStrictEqual(elements.map(roleOf));
+		}
 	});
 });
 

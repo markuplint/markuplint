@@ -91,11 +91,8 @@ fn keeps_both_branches_when_a_variable_can_have_two_values() {
 }
 
 #[test]
-fn keeps_both_branches_of_a_conditional_expression_with_a_constant() {
-    assert_eq!(
-        returned("const A = () => false ? <a /> : <button />;"),
-        ["<a>", "<button>"]
-    );
+fn leaves_out_the_branch_of_a_conditional_expression_that_a_constant_never_takes() {
+    assert_eq!(returned("const A = () => false ? <a /> : <button />;"), ["<button>"]);
 }
 
 #[test]
@@ -181,7 +178,7 @@ fn does_not_say_what_a_rest_has_after_a_computed_key() {
 
 #[test]
 fn has_both_sides_of_a_logical_expression() {
-    assert_eq!(returned("const A = ({ x }) => x && <p />;"), ["param0.x", "<p>"]);
+    assert_eq!(returned("const A = ({ x }) => x && <p />;"), ["falsy", "<p>"]);
     assert_eq!(returned("const A = ({ x }) => x || <p />;"), ["param0.x", "<p>"]);
     assert_eq!(returned("const A = ({ x }) => x ?? <p />;"), ["param0.x", "<p>"]);
 }
@@ -245,8 +242,8 @@ fn does_not_guess_an_element_of_a_list() {
 }
 
 #[test]
-fn does_not_say_the_value_of_a_number_or_of_half_a_character() {
-    assert_eq!(returned("const A = () => <td colSpan={2} />;"), ["<td colSpan=?>"]);
+fn says_the_value_of_a_number_and_not_of_half_a_character() {
+    assert_eq!(returned("const A = () => <td colSpan={2} />;"), ["<td colSpan=2>"]);
     assert_eq!(returned("const A = () => <p title={'\\uD800'} />;"), ["<p title=?>"]);
     assert_eq!(
         returned("const A = () => <p title='&#xD800;'>&#xD800;</p>;"),
@@ -364,19 +361,23 @@ fn does_not_take_a_read_of_an_object_for_a_write_to_it() {
     }
     assert_eq!(
         returned("function A(props) { return props?.a!.b; }"),
-        ["param0.a|undefined.b", "undefined"]
+        ["param0.a.b", "undefined"]
     );
 }
 
 #[test]
 fn does_not_guess_what_a_spread_has_after_a_write() {
     assert_eq!(
+        returned("function A(props) { Object.assign(props, a); return <input {...props} />; }"),
+        ["<input ...?>"]
+    );
+    assert_eq!(
         returned("function A(props) { props.type = 'button'; return <input {...props} />; }"),
         ["<input ...?>"]
     );
     assert_eq!(
         returned("function A({ label, ...rest }) { rest.type = 'button'; return <input {...rest} title={label} />; }"),
-        ["<input ...? title=param0.label>"]
+        ["<input ...{...?} title=param0.label>"]
     );
 }
 

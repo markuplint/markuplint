@@ -152,7 +152,9 @@ report({
 
 対応する[プリテンダー](/docs/guides/beyond-html#pretenders)のあるコンポーネントの`localName`と属性は、プリテンダーで指定した要素のものです。`matches()`、`closest()`、`querySelector()`では、コンポーネントの名前でも見つかります。プリテンダーが`button`なら、`MyButton`も`button`も`<MyButton>`に一致します（セレクタのガイドの[コンポーネント](/docs/guides/selectors#components)を参照）。
 
-`rawName`は、ソースコードに書かれている名前です。コンポーネントに書かれている属性が`attributes`に含まれるのは、プリテンダーに[`inheritAttrs`](/docs/configuration/properties#asinheritattrs)があるときだけです。ないときは、`<MyButton class="a">`に対して`matches('[class]')`は`true`を返しますが、`getAttribute('class')`は`null`を返します。
+`rawName`は、ソースコードに書かれている名前です。HTMLの`<image>`はパーサーが`img`にしますが、`rawName`は`image`です。このときは`renamedFrom`も`image`になり、ほかの要素では`undefined`です。コンポーネントに書かれている属性が`attributes`に含まれるのは、プリテンダーに[`inheritAttrs`](/docs/configuration/properties#asinheritattrs)があるときだけです。ないときは、`<MyButton class="a">`に対して`matches('[class]')`は`true`を返しますが、`getAttribute('class')`は`null`を返します。
+
+プリテンダーがあっても、ソースコードの読み方は変わりません。終了タグが必要か、文字をエスケープする必要があるかなど、ソースコードについてのルールでは`writtenTag`を使います。その`localName`と`namespaceURI`は、書かれているタグのものです。プリテンダーが`textarea`の`<x-field>`なら、`x-field`になります。
 
 ### ツリー
 
@@ -161,8 +163,10 @@ report({
 - `querySelector()`、`querySelectorAll()`、`getElementById()`は、呼び出し元のノードが属するツリーの中だけを検索します。`closest()`とセレクタも、そのツリーの境界を越えません。
 - すべてのツリーを対象にするときは、`deepQuerySelectorAll()`か、すべてのノードを走査する`walkOn()`を使います。
 - `el.getRootNode()`は要素が属するツリーを返します。`el.treeParentElement`は、そのツリーでの親要素です。
+- `children`、兄弟要素、`querySelectorAll()`は、DOMの順に並びます。`walkOn()`と`document.nodeList`は、ソースコードの順です。HTMLのパーサーが要素を移動すると、この2つは異なります。たとえば、`<table>`の直下に書いた`<div>`は、表の前に置かれます。JSXで変数や関数の要素をレンダリングする場合も異なります。`const a = <b />; return <p>{a}</p>`の`<b>`は、ソースコードでは`<p>`より前にあります。`document.nodesInTreeOrder`は、`nodeList`のノードをDOMの順に並べたものです。
 - `el.content`は`<template>`要素の内容です。`el.shadowRoot`は、`shadowrootmode="open"`で要素に付与された宣言的シャドウルートです。
 - `parentNode`と`parentElement`は、ツリーの境界を越えます。`<template>`の中の最初の要素では、`<template>`要素を返します。
+- フレームワークが別の場所にレンダリングする内容は、文書のツリーに属します。Alpine.jsの`<template x-teleport>`の内容が該当し、その`<template>`の`el.content`は`null`です。レンダリング先の親は不明なため、内容の最上位にある要素の`el.treeParentElement`は`null`になり、内容に含まれるすべての要素の`el.isRenderedElsewhere`は`true`になります。祖先を必要とするルールでは、このような要素を報告しないでください。JSXの`createPortal()`の第1引数も同じです。その最上位では、`parentNode`と`parentElement`も`null`になります。
 
 ## メッセージの多言語化
 

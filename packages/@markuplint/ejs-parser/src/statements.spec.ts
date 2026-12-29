@@ -118,3 +118,26 @@ test.each([
 		block?.type === 'psblock' && [block.rendersNothing ?? false, block.renderedText?.length === 0],
 	).toStrictEqual([expected, expected]);
 });
+
+test.each([
+	['<% item(() => { %><p>a</p><% }) %>', true],
+	['<%_ item(() => { _%><p>a</p><%_ }) _%>', true],
+	['<%- item(() => { %><p>a</p><% }) %>', true],
+	['<%= item(() => { %><p>a</p><% }) %>', true],
+	['<% function item() { %><p>a</p><% } %>', true],
+	['<% item(() => { %><p>a</p><% }, () => { %><p>b</p><% }) %>', true],
+	['<% xs.forEach(x => { %><p>a</p><% }) %>', false],
+	['<%- xs.map(x => { %><p>a</p><% }) %>', false],
+	['<% if (a) { %><p>a</p><% } %>', false],
+	['<% (() => { %><p>a</p><% })() %>', false],
+	['<%- item(a) %><p>a</p>', false],
+])('whether what is in a tag is given to code: %s', (source, expected) => {
+	expect(parser.parse(source).nodeList.some(({ nodeName }) => nodeName === '#unknown')).toBe(expected);
+});
+
+test('an output tag that a loop starts in renders something itself', () => {
+	const source = '<%- xs.map(x => { %><p>a</p><% }) %>';
+	expect(read(source)).toStrictEqual([['each(xs) <p>a</p>']]);
+	const [block] = parser.parse(source).nodeList;
+	expect(block?.type === 'psblock' && [block.rendersNothing, block.renderedText]).toStrictEqual([undefined, [null]]);
+});

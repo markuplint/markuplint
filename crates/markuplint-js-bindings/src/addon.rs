@@ -6,20 +6,26 @@
 //! time. While Node.js is ending, that can abort the process on Windows (`Assertion failed: !(handle->flags &
 //! UV_HANDLE_CLOSING)`). It is a bug of Node.js, which <https://github.com/nodejs/node/pull/67417> corrects.
 
-use std::{cell::RefCell, mem::ManuallyDrop};
+use std::{
+    cell::{Cell, RefCell},
+    mem::ManuallyDrop,
+};
 
 use markuplint_jsx_parser::{
     Reader, SyntaxError,
     mlast::{self, ElementType, Parsed},
 };
+use markuplint_module_resolver::Resolver;
 use napi::{
     Either, Env,
-    bindgen_prelude::{Function, Result, Uint32ArraySlice, Utf16String},
+    bindgen_prelude::{FnArgs, Function, Result, Uint32ArraySlice, Utf16String},
 };
 use napi_derive::napi;
 
 use crate::{
-    element_type_of,
+    code, components, element_type_of,
+    files::Files,
+    resolution,
     wire::{Wire, to_u32},
 };
 
@@ -27,6 +33,9 @@ thread_local! {
     /// Dropped by the hook that [`read`] adds, and not when the thread ends: on Windows, a thread that ends cannot wait for
     /// another one.
     static READER: RefCell<Option<ManuallyDrop<Reader>>> = const { RefCell::new(None) };
+
+    /// Not here while it is used, as JavaScript is called then: see [`read`].
+    static RESOLVER: Cell<Option<Resolver>> = const { Cell::new(None) };
 }
 
 /// Reads a source with the reader of the thread, which is made for the first source and ended before Node.js unloads the
@@ -44,9 +53,9 @@ fn read(env: Env, source: &[u16]) -> Result<std::result::Result<Parsed<'_>, Synt
     READER.with_borrow(|reader| Ok(mlast::read(reader.as_ref().expect("it was made above"), source)))
 }
 
-/// The nodes of a source, in the form that `wire.rs` describes.
+/// The nodes of a source, in the form that `wire.rs` describes, or the components of it, in that of `component_wire.rs`.
 #[napi(object)]
-pub struct JsxNodes<'env> {
+pub struct Numbers<'env> {
     pub numbers: Uint32ArraySlice<'env>,
     pub text: Utf16String,
 }
@@ -71,7 +80,7 @@ pub fn parse_jsx<'env>(
     env: &'env Env,
     source: Utf16String,
     element_type: Function<String, u32>,
-) -> Result<Either<JsxNodes<'env>, JsxSyntaxError>> {
+) -> Result<Either<Numbers<'env>, JsxSyntaxError>> {
     let parsed = match read(*env, &source)? {
         Ok(parsed) => parsed,
         Err(error) => {
@@ -97,9 +106,73 @@ pub fn parse_jsx<'env>(
     if let Some(error) = thrown {
         return Err(error);
     }
-    let wire = Wire::new(&nodes);
-    Ok(Either::A(JsxNodes {
+    Ok(Either::A(numbers(env, Wire::new(&nodes))?))
+}
+
+/// Finds the components of a source, and says what each renders: see `components`.
+///
+/// # Errors
+///
+/// When there is no memory for the numbers.
+#[napi(catch_unwind)]
+#[allow(clippy::needless_pass_by_value)]
+pub fn scan_components(env: &Env, source: Utf16String, has_jsx: bool, with_calls: bool) -> Result<Numbers<'_>> {
+    numbers(env, components(&source, has_jsx, with_calls))
+}
+
+/// Reads a script or the code of a template: see `code.rs`.
+#[napi(catch_unwind)]
+#[allow(clippy::needless_pass_by_value)]
+#[must_use]
+pub fn read_code(question: u32, code: Utf16String, option: u32) -> String {
+    code::read_code(question, &code, option)
+}
+
+/// Finds what an import names: see `resolution.rs`. `ask` is the file system, as `files.rs` describes it.
+///
+/// # Errors
+///
+/// When `ask` throws, as for `parse_jsx`. Nothing that was found is kept then.
+#[napi(catch_unwind)]
+#[allow(clippy::needless_pass_by_value)]
+pub fn resolve(
+    question: u32,
+    specifier: Utf16String,
+    is_case_sensitive: bool,
+    ask: Function<FnArgs<(u32, String)>, Option<String>>,
+) -> Result<String> {
+    let resolver = RESOLVER.take().unwrap_or_default();
+    let thrown = RefCell::new(None);
+    let files = Files {
+        ask: |question, path: &str| {
+            if thrown.borrow().is_some() {
+                return None;
+            }
+            ask.call((question as u32, path.to_owned()).into())
+                .unwrap_or_else(|error| {
+                    thrown.replace(Some(error));
+                    None
+                })
+        },
+        is_case_sensitive,
+    };
+    let answer = resolution::resolve(&resolver, &files, question, &specifier);
+    if let Some(error) = thrown.take() {
+        return Err(error);
+    }
+    RESOLVER.set(Some(resolver));
+    Ok(answer)
+}
+
+/// Forgets what was found by [`resolve`].
+#[napi]
+pub fn clear_resolver() {
+    RESOLVER.take();
+}
+
+fn numbers(env: &Env, wire: Wire) -> Result<Numbers<'_>> {
+    Ok(Numbers {
         numbers: Uint32ArraySlice::copy_from(env, wire.numbers)?,
         text: wire.text.into(),
-    }))
+    })
 }

@@ -17,7 +17,9 @@ import { Worker } from 'node:worker_threads';
 const [directory = '.', option] = process.argv.slice(2);
 const isWasm = option === '--wasm';
 const entry = createRequire(path.resolve(directory, 'package.json')).resolve('@markuplint/js-native');
-const { parseJsx } = createRequire(import.meta.url)(entry);
+const { clearResolver, parseJsx, readExpression, readModule, resolveModule, scanComponents } = createRequire(
+	import.meta.url,
+)(entry);
 
 /** The same source and the same numbers as in `crates/markuplint-js-bindings/src/wire.rs`. */
 const SOURCE = '<A b c="d" e={f} g=<h/> {...i}/* j */>&lt;k{l.map(m => <n:o/>)}{...p}{`q\\n${r}`}</A>/**/';
@@ -69,6 +71,29 @@ assert.deepEqual(read(SOURCE, component), { numbers: new Uint32Array(NUMBERS.fla
 const isLoaded = file => Object.keys(createRequire(import.meta.url).cache).some(key => key.endsWith(file));
 assert.equal(isLoaded('.node'), !isWasm);
 
+// The same as in `packages/@markuplint/js-native/src/index.spec.ts`
+assert.deepEqual(scanComponents('"\u{1F600}"; function A() { return <b/> }', true, false), {
+	numbers: new Uint32Array([1, 1, 0, 1, 14, 5, 0, 0, 5, 0, 2, 3, 0, 3, 2, 2, 1, 7, 1, 2, 0, 0, 0, 0, 0]),
+	text: 'Ab',
+});
+assert.equal(scanComponents('const A = f(<b>c);', false, true).numbers[0], 1);
+
+assert.deepEqual(readModule("import { a as b } from './\u{1F600}'", 'ts').bindings, [
+	{ localName: 'b', importedName: 'a', source: './\u{1F600}', type: 'named' },
+]);
+assert.deepEqual(readExpression(['a && ', '']).rendered, [[0, false]]);
+
+const files = {
+	isCaseSensitive: true,
+	isFile: file => file === '/a/b.tsx',
+	isDirectory: file => file === '/a',
+	readFile: () => null,
+	realPath: file => file,
+	findPackage: () => {},
+};
+assert.equal(resolveModule('/a/c.tsx', './b', files).file, '/a/b.tsx');
+clearResolver();
+
 const { message, offset } = read('"\u{1F600}"; <a');
 assert.equal(typeof message, 'string');
 assert.equal(offset, 8);
@@ -90,6 +115,17 @@ assert.throws(
 		}),
 	error => error === thrown,
 );
+assert.throws(
+	() =>
+		resolveModule('/a/c.tsx', './b', {
+			...files,
+			isFile: () => {
+				throw thrown;
+			},
+		}),
+	error => error === thrown,
+);
+assert.equal(resolveModule('/a/c.tsx', './b', files).file, '/a/b.tsx');
 
 // While one source is parsed, another
 const inner = [];

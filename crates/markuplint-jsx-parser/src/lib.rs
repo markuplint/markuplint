@@ -5,9 +5,9 @@
 //! - What Oxc cannot read is a [`SyntaxError`], in the words of Oxc: what TypeScript says instead would take a copy of
 //!   its checks. What Oxc finds wrong and reads all the same is no error when `typescript-estree` reads it too, because a
 //!   file with an error is not linted at all.
-//! - The tree has all the JSX, and [`mlast`] leaves some of it out: see [`Node::is_overlooked`].
 
 mod braces;
+mod calls;
 pub mod mlast;
 mod parse;
 mod reader;
@@ -15,9 +15,12 @@ mod svg;
 mod syntax_error;
 mod text;
 mod tree;
+mod values;
 
 pub use braces::{Braces, PieceText, RendersChildNodes, TextPiece};
+pub use mlast::to_utf8;
+pub use parse::with_stack_of;
 pub use reader::Reader;
 pub use syntax_error::SyntaxError;
 pub use text::Reference;
-pub use tree::{Attribute, AttributeKind, AttributeValue, Element, Kind, Node, NodeId, Place, SourceTree, Span};
+pub use tree::{Attribute, AttributeKind, AttributeValue, Element, Kind, Node, NodeId, Place, SourceTree, Span, Value};

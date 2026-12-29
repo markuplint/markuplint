@@ -55,6 +55,14 @@ describe('what is above a piece of a page is not known', () => {
 		const el = select('<li id="a"></li>', 'a', { isTemplateContent: true });
 		expect(withUnknownTop(() => state(el, 'ol > li'))).toBe('unknown');
 	});
+
+	test('what is rendered in another place is one, though its tree is the page', () => {
+		const el = select('<li id="a"></li>', 'a', { isFragment: false });
+		Object.assign(el, { isRenderedElsewhere: true });
+		expect(withUnknownTop(() => state(el, 'ol > li'))).toBe('unknown');
+		expect(state(el, 'ol > li')).toBe('unmatched');
+		expect(state(el, ':scope > li')).toBe('unmatched');
+	});
 });
 
 describe('nothing is above the top that is told', () => {

@@ -13,6 +13,7 @@ import {
 } from './conditional-block.js';
 import { getFlatBranches, rendersOneOf } from './flat-branches.js';
 import { getMarkupPiece } from './markup-piece.js';
+import { getElsewhereHolder } from './tree-scope.js';
 
 /**
  * The elements that may be the last one before an element, of those that are looked for: which one it is depends on
@@ -21,7 +22,8 @@ import { getMarkupPiece } from './markup-piece.js';
  * every render has one of hide the ones before them.
  *
  * It looks within the tree of the element (`getMarkupPiece`): the content of an HTML `template` element is another tree.
- * What a component renders by itself is in it, where the component renders it.
+ * What a component renders by itself is in it, where the component renders it. What is rendered in another place
+ * (`MLNode#isRenderedElsewhere`) is before nothing that is written around it, nor after it.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -59,6 +61,7 @@ export function* findPossiblePrecedingElements<T extends RuleConfigValue, O exte
 		return;
 	}
 	const piece = getMarkupPiece(el);
+	const elsewhere = getElsewhereHolder(el);
 	const elements = root.elementsInTreeOrder();
 	const renders = new RendersThatHaveOne(el);
 	for (let index = elements.indexOf(el) - 1; index >= 0; index--) {
@@ -66,6 +69,7 @@ export function* findPossiblePrecedingElements<T extends RuleConfigValue, O exte
 		if (
 			!isTarget(candidate) ||
 			getMarkupPiece(candidate) !== piece ||
+			getElsewhereHolder(candidate) !== elsewhere ||
 			isRenderedWith(candidate, el) === 'never' ||
 			renders.haveOneWith(candidate)
 		) {

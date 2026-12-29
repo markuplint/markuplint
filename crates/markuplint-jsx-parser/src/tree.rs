@@ -4,19 +4,20 @@ use std::{fmt, mem};
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    ArrowFunctionExpression, AssignmentTargetPattern, BindingPattern, CallExpression, Class, ClassBody,
-    ForStatementLeft, FormalParameters, Function, FunctionBody, ImportExpression, JSXAttributeItem, JSXAttributeValue,
-    JSXChild, JSXElement, JSXFragment, ObjectMethodProperty, ObjectProperty, Program, ReturnStatement,
-    TSInterfaceDeclaration, TSType,
+    ArrowFunctionExpression, AssignmentTargetPattern, CallExpression, Class, Expression, FormalParameters, Function,
+    FunctionBody, ImportExpression, JSXAttributeItem, JSXAttributeValue, JSXChild, JSXElement, JSXFragment,
+    NewExpression, Program, PropertyKey, ReturnStatement, TaggedTemplateExpression,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
 use oxc_syntax::scope::ScopeFlags;
 
 use crate::{
-    braces::{Braces, FunctionInPlace, callback_of_map, function_in_place},
+    braces::{Braces, RendersChildNodes, holds_element},
+    calls::{FunctionInPlace, InPlace, functions_of_table, functions_written_in, portal},
     parse::{parse, with_stack_for},
     syntax_error::SyntaxError,
+    values,
 };
 
 /// A piece of the source: in bytes in a [`SourceTree`], in UTF-16 code units in [`mlast`](crate::mlast).
@@ -47,7 +48,7 @@ pub type NodeId = usize;
 /// All the JSX of a file, wherever it is written: what never runs is as much a part of the markup as what does.
 #[derive(Debug, Default)]
 pub struct SourceTree {
-    /// In the order of the code: a node comes before what is in it.
+    /// A node comes before what is in it. Those in one node are in the order of the code.
     pub nodes: Vec<Node>,
     /// Every comment of the file, in the order of the code.
     pub comments: Vec<Span>,
@@ -59,20 +60,15 @@ pub struct Node {
     pub place: Place,
     /// Whether the code between the node and its [`Place`] leaves open where the node is rendered:
     ///
-    /// - The body of a function or of a class, as in `{() => { return <b/> }}` and not in `{() => <b/>}`. What a function
+    /// - A class, and the body of a function, as in `{() => { return <b/> }}` and not in `{() => <b/>}`. What a function
     ///   returns is not apart when its result is rendered where it is called: `{(() => { return <b/> })()}` and
     ///   `{a.map(() => { return <b/> })}`.
-    /// - What is called, when it is no such function: `{[<b/>].map(a)}`.
+    /// - What is called, when it is no such function, and what a method is called of, unless the method gives its items:
+    ///   `{[<b/>].map(a)}`, and not `{[<b/>].filter(a)}`.
+    /// - The default of a parameter or of a pattern, a computed key, and the argument of `import()`.
     ///
     /// In the MLAST such a node is the root of a tree of its own.
     pub is_apart: bool,
-    /// Whether the node is in a place that is not linted: in the default of a parameter or of a pattern, the computed key
-    /// of an object, what a class extends, the decorators of the class itself, the argument of `import()`, the left side of
-    /// `for`-`in` and `for`-`of`, or a type.
-    ///
-    /// A known limitation, and nothing that these places ask for: the JSX in them is rendered like any other. The MLAST
-    /// leaves the nodes out.
-    pub is_overlooked: bool,
     pub kind: Kind,
 }
 
@@ -83,7 +79,8 @@ pub enum Place {
     Root,
     /// Between the tags of the element.
     Child(NodeId),
-    /// In the braces of the [`Kind::Expression`] or the [`Kind::Spread`].
+    /// In the braces of the [`Kind::Expression`] or the [`Kind::Spread`], or in the [`Kind::Unknown`] or the
+    /// [`Kind::Elsewhere`] that is in them.
     Expression(NodeId),
     /// In an attribute of the element, which is given by its index.
     Attribute(NodeId, usize),
@@ -97,6 +94,37 @@ pub enum Kind {
     Expression(Braces),
     /// `{...a}` between the tags of an element.
     Spread,
+    /// What stands around an element that code is given, when it is not known what that code does with it: `<a/>` of
+    /// `{f(<a/>)}` can be rendered in an element that `f` makes, or not at all. It has the span of the element, which is all
+    /// that is in it.
+    Unknown,
+    /// What `createPortal` is given to render in another place of the document: the first argument. Only one with JSX in it
+    /// is a node.
+    Elsewhere(Braces),
+    /// The part of an expression that gives elements which are written in another place: `a` of `{a}` after
+    /// `const a = <b/>`. Those are in it, and not where they are written. See [`crate::values`].
+    Value(Value),
+}
+
+#[derive(Debug)]
+pub struct Value {
+    /// Which of the elements in it are rendered, as [`Braces::renders_child_nodes`].
+    pub renders_child_nodes: Option<RendersChildNodes>,
+    /// Whether they are rendered for each item of a list.
+    pub is_each: bool,
+    /// Whether it may give an element that is not in it.
+    pub renders_unknown_element: bool,
+    /// Whether it may give a text.
+    pub renders_text: bool,
+}
+
+/// What the code between a node and its [`Place`] does with the node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Given {
+    /// It is rendered there, if it is.
+    InPlace,
+    /// It is given to code that is not known: see [`Kind::Unknown`].
+    ToUnknown,
 }
 
 /// An element or a fragment.
@@ -147,7 +175,10 @@ impl SourceTree {
     /// Reads a source on the stack of the caller, which has to be large enough ([`stack_for`](crate::parse::stack_for)).
     pub(crate) fn read_here(source: &str) -> Result<Self, SyntaxError> {
         let allocator = Allocator::default();
-        parse(&allocator, source).map(|program| Self::new(&program))
+        let program = parse(&allocator, source)?;
+        let mut tree = Self::new(&program);
+        values::place(&mut tree, &program);
+        Ok(tree)
     }
 
     fn new(program: &Program<'_>) -> Self {
@@ -159,8 +190,8 @@ impl SourceTree {
             },
             place: Place::Root,
             is_apart: false,
-            is_overlooked: false,
-            called: None,
+            given: Given::InPlace,
+            called: vec![],
             returned: None,
         };
         reader.visit_program(program);
@@ -171,12 +202,12 @@ impl SourceTree {
 struct Reader<'s> {
     source: &'s str,
     tree: SourceTree,
-    /// These three are of what is visited next, as in [`Node`].
+    /// These three are of what is visited next, the first two as in [`Node`].
     place: Place,
     is_apart: bool,
-    is_overlooked: bool,
-    /// The function whose result the innermost call around renders where it is.
-    called: Option<oxc_span::Span>,
+    given: Given,
+    /// The functions whose results the innermost call around renders where it is.
+    called: Vec<oxc_span::Span>,
     /// `is_apart` of what the innermost function around returns, when a call renders it.
     returned: Option<bool>,
 }
@@ -187,17 +218,35 @@ impl Reader<'_> {
             span: span.into(),
             place: self.place,
             is_apart: self.is_apart,
-            is_overlooked: self.is_overlooked,
             kind,
         });
         self.tree.nodes.len() - 1
     }
 
+    /// Adds an element, in the node that stands for what is around it when that is not known.
+    fn add_element(&mut self, span: oxc_span::Span, element: Element) -> NodeId {
+        let is_in_code = matches!(self.place, Place::Expression(_)) && !self.is_apart;
+        if self.given == Given::InPlace || !is_in_code {
+            return self.add(span, Kind::Element(element));
+        }
+        let outer = self.place;
+        self.place = Place::Expression(self.add(span, Kind::Unknown));
+        let id = self.add(span, Kind::Element(element));
+        self.place = outer;
+        id
+    }
+
     fn within(&mut self, place: Place, visit: impl FnOnce(&mut Self)) {
-        let outer = (self.place, self.is_apart);
-        (self.place, self.is_apart) = (place, false);
+        let outer = (self.place, self.is_apart, self.given);
+        (self.place, self.is_apart, self.given) = (place, false, Given::InPlace);
         visit(self);
-        (self.place, self.is_apart) = outer;
+        (self.place, self.is_apart, self.given) = outer;
+    }
+
+    fn given_to_unknown(&mut self, visit: impl FnOnce(&mut Self)) {
+        let outer = mem::replace(&mut self.given, Given::ToUnknown);
+        visit(self);
+        self.given = outer;
     }
 
     fn apart(&mut self, is_apart: bool, visit: impl FnOnce(&mut Self)) {
@@ -206,32 +255,40 @@ impl Reader<'_> {
         self.is_apart = outer;
     }
 
+    /// Reads what `createPortal` renders in another place.
+    fn elsewhere<'a>(&mut self, content: &Expression<'a>)
+    where
+        Self: Visit<'a>,
+    {
+        let is_in_code = matches!(self.place, Place::Expression(_)) && !self.is_apart;
+        if !is_in_code || !holds_element(|finder| finder.visit_expression(content)) {
+            self.visit_expression(content);
+            return;
+        }
+        let braces = Braces::of(content, self.source);
+        let id = self.add(content.span(), Kind::Elsewhere(braces));
+        self.within(Place::Expression(id), |reader| reader.visit_expression(content));
+    }
+
     fn function(&mut self, span: oxc_span::Span, visit: impl FnOnce(&mut Self)) {
-        let returned = (self.called == Some(span)).then_some(self.is_apart);
+        let returned = self.called.contains(&span).then_some(self.is_apart);
         let outer = mem::replace(&mut self.returned, returned);
         visit(self);
         self.returned = outer;
-    }
-
-    fn overlooked(&mut self, visit: impl FnOnce(&mut Self)) {
-        let outer = self.is_overlooked;
-        self.is_overlooked = true;
-        visit(self);
-        self.is_overlooked = outer;
     }
 }
 
 impl<'a> Visit<'a> for Reader<'_> {
     fn visit_jsx_element(&mut self, it: &JSXElement<'a>) {
         let opening = &it.opening_element;
-        let id = self.add(
+        let id = self.add_element(
             it.span,
-            Kind::Element(Element {
+            Element {
                 name: Some(opening.name.to_string()),
                 opening: opening.span.into(),
                 attributes: opening.attributes.iter().map(attribute).collect(),
                 closing: it.closing_element.as_ref().map(|closing| closing.span.into()),
-            }),
+            },
         );
         if let Some(arguments) = &opening.type_arguments {
             self.within(Place::Root, |reader| {
@@ -247,14 +304,14 @@ impl<'a> Visit<'a> for Reader<'_> {
     }
 
     fn visit_jsx_fragment(&mut self, it: &JSXFragment<'a>) {
-        let id = self.add(
+        let id = self.add_element(
             it.span,
-            Kind::Element(Element {
+            Element {
                 name: None,
                 opening: it.opening_fragment.span.into(),
                 attributes: Vec::new(),
                 closing: Some(it.closing_fragment.span.into()),
-            }),
+            },
         );
         self.within(Place::Child(id), |reader| reader.visit_jsx_children(&it.children));
     }
@@ -299,75 +356,65 @@ impl<'a> Visit<'a> for Reader<'_> {
         });
     }
 
-    fn visit_class_body(&mut self, it: &ClassBody<'a>) {
-        self.apart(true, |reader| walk::walk_class_body(reader, it));
-    }
-
     fn visit_class(&mut self, it: &Class<'a>) {
-        self.overlooked(|reader| {
-            reader.visit_decorators(&it.decorators);
-            if let Some(parameters) = &it.type_parameters {
-                reader.visit_ts_type_parameter_declaration(parameters);
-            }
-            if let Some(heritage) = &it.heritage {
-                reader.visit_class_heritage(heritage);
-            }
-            reader.visit_ts_class_implements_list(&it.implements);
-        });
-        self.visit_class_body(&it.body);
+        self.apart(true, |reader| walk::walk_class(reader, it));
     }
 
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
-        let called = function_in_place(&it.callee);
-        let of_result = called.or_else(|| callback_of_map(it));
-        let outer = mem::replace(&mut self.called, of_result.map(FunctionInPlace::span));
-        self.apart(self.is_apart || called.is_none(), |reader| {
+        let in_place = InPlace::of(it);
+        let mut functions = functions_written_in(&it.callee);
+        functions.extend(functions_of_table(&it.callee));
+        let gives_callee = in_place.is_list || !functions.is_empty();
+        let callback = in_place.callback(it).map(|(index, callbacks)| {
+            functions.extend(callbacks);
+            index
+        });
+        let of_result = functions.into_iter().map(FunctionInPlace::span).collect();
+        let outer = mem::replace(&mut self.called, of_result);
+        self.apart(self.is_apart || !gives_callee, |reader| {
             reader.visit_expression(&it.callee);
         });
         if let Some(arguments) = &it.type_arguments {
-            self.overlooked(|reader| reader.visit_ts_type_parameter_instantiation(arguments));
+            self.visit_ts_type_parameter_instantiation(arguments);
         }
-        self.visit_arguments(&it.arguments);
+        let portal = portal(it);
+        for (index, argument) in it.arguments.iter().enumerate() {
+            if index == 0
+                && let Some(content) = portal
+            {
+                self.elsewhere(content);
+            } else if callback == Some(index) || in_place.has(index) {
+                self.visit_argument(argument);
+            } else {
+                self.given_to_unknown(|reader| reader.visit_argument(argument));
+            }
+        }
         self.called = outer;
     }
 
+    fn visit_new_expression(&mut self, it: &NewExpression<'a>) {
+        self.given_to_unknown(|reader| walk::walk_new_expression(reader, it));
+    }
+
+    fn visit_tagged_template_expression(&mut self, it: &TaggedTemplateExpression<'a>) {
+        self.given_to_unknown(|reader| walk::walk_tagged_template_expression(reader, it));
+    }
+
     fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {
-        self.overlooked(|reader| walk::walk_import_expression(reader, it));
+        self.apart(true, |reader| walk::walk_import_expression(reader, it));
     }
 
-    fn visit_object_property(&mut self, it: &ObjectProperty<'a>) {
-        self.overlooked(|reader| reader.visit_property_key(&it.key));
-        self.visit_expression(&it.value);
-    }
-
-    fn visit_object_method_property(&mut self, it: &ObjectMethodProperty<'a>) {
-        self.overlooked(|reader| reader.visit_property_key(&it.key));
-        self.visit_function(&it.value, ScopeFlags::Function);
+    // Only a computed key has an expression, and in a type, nothing else has one
+    fn visit_property_key(&mut self, it: &PropertyKey<'a>) {
+        self.apart(true, |reader| walk::walk_property_key(reader, it));
     }
 
     fn visit_formal_parameters(&mut self, it: &FormalParameters<'a>) {
-        self.overlooked(|reader| walk::walk_formal_parameters(reader, it));
-    }
-
-    fn visit_binding_pattern(&mut self, it: &BindingPattern<'a>) {
-        self.overlooked(|reader| walk::walk_binding_pattern(reader, it));
+        self.apart(true, |reader| walk::walk_formal_parameters(reader, it));
     }
 
     fn visit_assignment_target_pattern(&mut self, it: &AssignmentTargetPattern<'a>) {
-        self.overlooked(|reader| walk::walk_assignment_target_pattern(reader, it));
-    }
-
-    fn visit_for_statement_left(&mut self, it: &ForStatementLeft<'a>) {
-        self.overlooked(|reader| walk::walk_for_statement_left(reader, it));
-    }
-
-    // A type has an expression only in the computed name of a member
-    fn visit_ts_type(&mut self, it: &TSType<'a>) {
-        self.overlooked(|reader| walk::walk_ts_type(reader, it));
-    }
-
-    fn visit_ts_interface_declaration(&mut self, it: &TSInterfaceDeclaration<'a>) {
-        self.overlooked(|reader| walk::walk_ts_interface_declaration(reader, it));
+        self.apart(true, |reader| walk::walk_assignment_target_pattern(reader, it));
     }
 }
 

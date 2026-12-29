@@ -28,9 +28,28 @@ describe('programs.txt', () => {
 		['a write to a property', /\bp\.o(?:\.a)?\.[ab] = /],
 		['the name of a function expression that is one of a variable', /= function v\d+\(\)/],
 		['a type', / as any\b/],
+		['a write to an object that another name has', /const o(\d+) = o\d+;.*\bo\1\.[ab] = /],
+		['an object that code from elsewhere has', /p\.keep\(o\d+, /],
+		['an object that a function is given', /\bf\d+\(o\d+, /],
+		['a function that is not in the one that returns', / const g\d+ = /],
+		['the rest of an object', /const \{ [ab]: v\d+, \.\.\.o\d+ \} = /],
+		['an object that a function gives back', /\bf\d+\(o\d+\)\.[ab] = /],
+		['a method that writes to its object', /\bmap\(\) \{ this\.[ab] = /],
+		['a getter that writes to its object', /\bget c\(\) \{ this\.[ab] = /],
+		['a function that writes to its `arguments`', /\barguments\[0\]\.[ab] = /],
+		['a variable that is written after it is tested', /if \(v(\d+)\) \{ f\d+\(\); return v\1; \}/],
+		['`push`', /\bl\d+\.push\(/],
+		['`map`', /\bl\d+\.map\(/],
 	])('has %s', (_, pattern) => {
 		expect(committed.split('\n').some(line => pattern.test(line))).toBe(true);
 	});
+});
+
+test('writes to nothing that has no name', async () => {
+	const programs = await makePrograms(5, 300);
+	expect(
+		programs.filter(({ source }) => /\bundefined[.[]|\bkeep\((?:\[|\{ o: |\(\) => )?undefined\b/.test(source)),
+	).toStrictEqual([]);
 });
 
 test('makes the same programs whatever the number of them, and others for another seed', async () => {

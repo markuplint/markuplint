@@ -315,3 +315,17 @@ test('[require-landmark-label-020] a landmark that a component renders on a cond
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test.each<[string, string[]]>([
+	['<html><body><header>a</header><template x-teleport="body"><header>b</header></template></body></html>', []],
+	['<html><body><nav>a</nav><template x-teleport="body"><nav>b</nav></template></body></html>', ['<nav>', '<nav>']],
+])(
+	'[require-landmark-label-021] a header that `x-teleport` renders may be in an element that makes it no landmark: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);

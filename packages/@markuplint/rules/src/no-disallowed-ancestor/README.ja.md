@@ -27,7 +27,7 @@ description: 要素が、コンテンツモデルで禁止されている祖先�
 
 コンポーネント自身がレンダリングする要素も、コンポーネントを使っている位置で検査し、その位置で報告します。たとえば、`Layout`が`<main>`をレンダリングする場合は、`<article><Layout /></article>`を報告します。詳しくは[コンポーネントと条件分岐の扱い](/docs/guides/beyond-html#what-the-rules-read)を参照してください。
 
-`template`要素の内容は、別のドキュメントフラグメントに属します。その中の要素はフラグメントの外に祖先を持たないため、検査は`template`要素で終了します。テンプレートエンジンやフレームワークが要素として出力しない`template`要素（テンプレートエンジンのディレクティブを持つもの、またはVueの`<template v-if>`、`v-else-if`、`v-else`、`v-for`、`v-slot`）は、HTMLの`template`要素ではないため、無視してその祖先の検査を続けます。ReactとVueでは、それ以外の`template`要素（ディレクティブのないもの、またはVueの`v-show`を持つもの）は、子要素が文書の中にある通常の要素です。ほかの要素と同じように、さらに上の祖先まで検査します。
+`template`要素の内容は、別のドキュメントフラグメントに属します。その中の要素はフラグメントの外に祖先を持たないため、検査は`template`要素で終了します。テンプレートエンジンやフレームワークが要素として出力しない`template`要素（Alpine.jsの`x-if`のように、内容をレンダリングするディレクティブを持つもの、またはVueの`<template v-if>`、`v-else-if`、`v-else`、`v-for`、`v-slot`）は、HTMLの`template`要素ではないため、無視してその祖先の検査を続けます。ReactとVueでは、それ以外の`template`要素（ディレクティブのないもの、またはVueの`v-show`を持つもの）は、子要素が文書の中にある通常の要素です。ほかの要素と同じように、さらに上の祖先まで検査します。
 
 宣言的シャドウルート（`<template shadowrootmode>`）の内容も同様に、その中の要素だけを検査し、ホストやホストの祖先は対象にしません。コンテンツモデルの「祖先要素」は、DOMではシャドウツリーのホストを含みません（含むのは[シャドウを含む祖先](https://dom.spec.whatwg.org/#concept-shadow-including-ancestor)です）。そのため、`<article><div><template shadowrootmode="open"><main></main></template></div></article>`は報告しません。[`require-parent-role`](/docs/rules/require-parent-role)など、アクセシビリティツリーに関するルールは、そのツリーがフラットツリーから構築されるため、ホストも対象にします。
 

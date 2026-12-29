@@ -72,10 +72,10 @@ describe('an attribute that forwards a prop of the component', () => {
 		});
 	});
 
-	test('a name that the component declares again inside is not trusted to be the prop', () => {
+	test('a name that the component declares again inside is the prop where that is not seen', () => {
 		expect(asOf('Shadowed')).toStrictEqual({
 			element: 'button',
-			attrs: [{ name: 'aria-label', value: { expression: 'label' } }],
+			attrs: [forward('aria-label', 'label')],
 			slots: true,
 		});
 	});
@@ -132,6 +132,7 @@ describe('an attribute that forwards a prop of the component', () => {
 		expect(asOf('SameInBothBranches')).toStrictEqual({
 			element: 'button',
 			attrs: [forward('aria-label', 'label')],
+			dynamicAttrs: true,
 			slots: true,
 		});
 	});
@@ -144,18 +145,18 @@ describe('an attribute that forwards a prop of the component', () => {
 		});
 	});
 
-	test('the name of the props object that the component declares again inside is not trusted', () => {
+	test('the name of the props object that the component declares again inside is that object where that is not seen', () => {
 		expect(asOf('ShadowedProps')).toStrictEqual({
 			element: 'button',
-			attrs: [{ name: 'aria-label', value: { expression: 'props.label' } }],
+			attrs: [forward('aria-label', 'label')],
 			slots: true,
 		});
 	});
 
-	test('a property read by an index is not a prop that is named', () => {
+	test('a property read by an index is a prop as well', () => {
 		expect(asOf('ElementAccess')).toStrictEqual({
 			element: 'button',
-			attrs: [{ name: 'aria-label', value: { expression: "props['label']" } }],
+			attrs: [forward('aria-label', 'label')],
 			slots: true,
 		});
 	});
@@ -168,10 +169,10 @@ describe('an attribute that forwards a prop of the component', () => {
 		});
 	});
 
-	test('a property of the rest of the props is not a prop that is named', () => {
+	test('a property of the rest of the props is not there when the pattern takes it', () => {
 		expect(asOf('RestMember')).toStrictEqual({
 			element: 'button',
-			attrs: [{ name: 'aria-label', value: { expression: 'rest.label' } }],
+			attrs: [{ name: 'aria-label', value: { expression: 'undefined' } }],
 			slots: true,
 		});
 	});

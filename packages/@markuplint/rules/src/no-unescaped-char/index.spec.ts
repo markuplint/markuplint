@@ -361,3 +361,50 @@ test('[no-unescaped-char-024] a CDATA section of Pug has its characters as they 
 		await located('svg\n  title\n    | <![CDATA[a\n    if x\n      | b]]>\n    else\n      | c]]>\n    | a < b'),
 	).toStrictEqual([{ line: 8, col: 9, raw: '<' }]);
 });
+
+test.each(['textarea', 'title', 'script', 'style'])(
+	'[no-unescaped-char-025] the text of a component is read by the tag that is written, not as that of a `%s`',
+	async as => {
+		const located = async (code: string, selector: string, language: string) => {
+			const { violations } = await mlRuleTest(rule, code, {
+				parser: { '.*': `@markuplint/${language}-parser` },
+				pretenders: { data: [{ selector, as }] },
+			});
+			return violations.map(({ line, col, raw }) => ({ line, col, raw }));
+		};
+		expect(await located('<my-field>R&amp;D < 5</my-field>', 'my-field', 'html')).toStrictEqual([
+			{ line: 1, col: 19, raw: '<' },
+		]);
+		expect(await located('<template><MyField>R&amp;D < 5</MyField></template>', 'MyField', 'vue')).toStrictEqual([
+			{ line: 1, col: 28, raw: '<' },
+		]);
+	},
+);
+
+test('[no-unescaped-char-026] the text of an element that a string names is read by the tag', async () => {
+	const located = async (code: string, language: string) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${language}-parser` } });
+		return violations.map(({ line, col, raw }) => ({ line, col, raw }));
+	};
+	expect(await located('<template><component is="textarea">a < b</component></template>', 'vue')).toStrictEqual([
+		{ line: 1, col: 38, raw: '<' },
+	]);
+	expect(await located('<template><textarea>a < b</textarea></template>', 'vue')).toStrictEqual([]);
+	// What Pug renders is a `<textarea>` for the HTML parser
+	expect(await located('#{"textarea"} a < b', 'pug')).toStrictEqual([]);
+});
+
+test.each(['svg', 'math'])(
+	'[no-unescaped-char-027] a CDATA section in a `template` that patches into `%s`',
+	async element => {
+		const located = async (code: string) => {
+			const { violations } = await mlRuleTest(rule, code);
+			return violations.map(({ line, col, raw }) => ({ line, col, raw }));
+		};
+		const start = `<${element}><?start name="x"?>old<?end?></${element}>\n<template for="x">`;
+		expect(await located(`${start}<![CDATA[a < b]]></template>`)).toStrictEqual([]);
+		expect(await located(`${start}<![CDATA[a < b]]>c < d</template>`)).toStrictEqual([
+			{ line: 2, col: 38, raw: '<' },
+		]);
+	},
+);

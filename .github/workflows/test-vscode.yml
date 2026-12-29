@@ -1,22 +1,19 @@
 name: VS Code Extension Running Test
 
+# `test.yml` calls it, so that `ci-ok` waits for it: in the merge queue for a change to any package, and
+# on a pull request only for a change to the extension itself (`EXTENSION_PATHS` in
+# `scripts/ci-gate/changes.ts` has the paths, and why).
 on:
-    pull_request:
-        branches:
-            - dev
-        paths:
-            - '.github/workflows/test-vscode.yml'
-            # The one pull request job on Windows: a change to how CI gets Yarn
-            # (a Corepack bump among them) is checked there before it merges.
-            - '.github/actions/setup-yarn/**'
-            - 'vscode/**'
-            # The extension runs the language server of the checkout (a workspace
-            # dependency) and, through it, markuplint and the other packages, so a
-            # change to any of them alone can break it.
-            - 'packages/**'
+    workflow_call:
+
+permissions:
+    contents: read
 
 jobs:
     test:
+        # A run takes a few minutes, and the merge queue waits for it: a VS Code that hangs must not hold
+        # the queue until its own limit.
+        timeout-minutes: 20
         # Run the VS Code extension integration tests on both Linux and Windows.
         # Windows coverage exists specifically because of bugs like #3795 — the
         # `ERR_UNSUPPORTED_ESM_URL_SCHEME` crash that only manifested on Windows

@@ -21,6 +21,59 @@ const WITH_COLON: ReadonlySet<string> = new Set(['if', 'for', 'while', 'foreach'
 /** The methods that call the function given to them for each of the items, there and then */
 const LOOP_METHODS: ReadonlySet<string> = new Set(['forEach', 'map', 'each']);
 
+/**
+ * The names, in lower case, of the other methods that call the function given to them there and then, and render nothing
+ * around what it renders. They are the ones of an array of JavaScript, and of the collections that have the same names.
+ *
+ * @see https://tc39.es/ecma262/#sec-properties-of-the-array-prototype-object
+ */
+const METHODS_CALLING_IN_PLACE: ReadonlySet<string> = new Set([
+	...[...LOOP_METHODS].map(name => name.toLowerCase()),
+	'every',
+	'filter',
+	'find',
+	'findindex',
+	'findlast',
+	'findlastindex',
+	'flatmap',
+	'reduce',
+	'reduceright',
+	'some',
+	'sort',
+	'times',
+	'tosorted',
+]);
+
+/**
+ * The functions of PHP that do the same
+ *
+ * @see https://www.php.net/manual/en/ref.array.php
+ * @see https://www.php.net/manual/en/ref.funchand.php
+ */
+const FUNCTIONS_CALLING_IN_PLACE: ReadonlySet<string> = new Set([
+	'array_all',
+	'array_any',
+	'array_filter',
+	'array_find',
+	'array_find_key',
+	'array_map',
+	'array_reduce',
+	'array_walk',
+	'array_walk_recursive',
+	'call_user_func',
+	'call_user_func_array',
+	'iterator_apply',
+	'uasort',
+	'uksort',
+	'usort',
+]);
+
+/** The marks before a `function` that make a call of it possible where it is written: `!function () {…}()` */
+const BEFORE_CALLED_FUNCTION: readonly string[] = ['!', '+', '-', '~'];
+
+/** The words that brackets and a `{` are after, the `{` being no body of a function */
+const HEADS_OF_BLOCKS: ReadonlySet<string> = new Set(['if', 'for', 'while', 'switch', 'catch', 'with']);
+
 /** The words of PHP that brackets are after and that call nothing */
 const NO_CALLS: ReadonlySet<string> = new Set([
 	...WITH_COLON,
@@ -176,6 +229,11 @@ const BEFORE_OPERAND: ReadonlySet<string> = new Set([
  * before the bracket. Every bracket is told, one of a function or of an object as well, so that its end is not
  * taken for the end of a statement.
  *
+ * The markup in a function is rendered where the function is called. That is where it is written for the callback of a loop
+ * and for a function that is called there. A function that is given to another one (`item(() => {`), or that is kept
+ * (`function item() {`, `{ item() {`), may be called inside of any element, or never, so its body is one that
+ * {@link StatementEvent | givesContent}.
+ *
  * What starts and ends in the code is not told, as no markup is in it. A `case` goes on in the next one unless something
  * leaves it (`break`), which is told too.
  *
@@ -184,6 +242,7 @@ const BEFORE_OPERAND: ReadonlySet<string> = new Set([
  * @returns What the code does, in its order. An `unknown` is after the part that is understood.
  * @see https://tc39.es/ecma262/#sec-ecmascript-language-statements-and-declarations
  * @see https://www.php.net/manual/en/control-structures.alternative-syntax.php
+ * @see https://www.php.net/manual/en/functions.anonymous.php
  */
 export function readBraceStatements(code: string, language: Language): readonly StatementEvent[] {
 	return readBraces(code, language).events;
@@ -512,18 +571,61 @@ function readBraces(
 		);
 	}
 
-	/** The loop that a `{` starts which is the body of a function: `xs.forEach(x => {` */
-	function readBeforeBrace(index: number): { readonly type: 'each'; readonly expression: string } | null {
+	/** What a `{` starts which is the body of a function: a loop (`xs.forEach(x => {`), or what is given to some code */
+	function readBeforeBrace(index: number): Partial<StatementEvent & { readonly kind: 'open' }> | null {
+		const functionIndex = findFunction(index);
+		if (functionIndex === null) {
+			return null;
+		}
 		const callIndex = opened.at(-1)?.tokenIndex;
-		if (language !== 'js' || callIndex === undefined || !isMark(callIndex, '(')) {
+		if (callIndex === undefined || !isMark(callIndex, '(')) {
+			return isMarkOf(tokens[functionIndex - 1], BEFORE_CALLED_FUNCTION) || wordAt(functionIndex - 1) === 'void'
+				? null
+				: { givesContent: true };
+		}
+		if (!isCalledFunction(callIndex)) {
+			// `(() => {…})()`
 			return null;
 		}
-		const isFunction = isMark(index - 1, '=>') || wordAt(callIndex + 1) === 'function' || isFunctionBefore(index);
-		const method = tokens[callIndex - 1];
-		if (!isFunction || !method || !LOOP_METHODS.has(method.text) || !isMark(callIndex - 2, '.')) {
-			return null;
+		const method = tokens[callIndex - 1]!;
+		if (language === 'js' && LOOP_METHODS.has(method.text) && isMark(callIndex - 2, '.')) {
+			return { type: 'each', expression: slice(findStartOfObject(callIndex - 3), callIndex - 3) };
 		}
-		let first = callIndex - 3;
+		return callsInPlace(callIndex) ? null : { givesContent: true };
+	}
+
+	/** Whether the bracket is one of a call, as against `(() => {` and `return (() => {` */
+	function isCalledFunction(openIndex: number) {
+		const callee = tokens[openIndex - 1];
+		if (!callee) {
+			return false;
+		}
+		if (callee.kind === 'mark') {
+			return callee.text in OPEN_OF || callee.text === '?.';
+		}
+		return !(
+			callee.kind === 'word' &&
+			(BEFORE_OPERAND.has(callee.text) ||
+				(language === 'php' && (NO_CALLS.has(callee.text) || OUTPUTS.has(callee.text))))
+		);
+	}
+
+	/** Whether what is called calls the function given to it there and then, and renders nothing around it */
+	function callsInPlace(callIndex: number) {
+		const { kind, text } = tokens[callIndex - 1]!;
+		if (language === 'php' && kind === 'word') {
+			return FUNCTIONS_CALLING_IN_PLACE.has(text);
+		}
+		return (
+			kind === 'value' &&
+			isMarkOf(tokens[callIndex - 2], ['.', '?.', '->', '?->', '::']) &&
+			(METHODS_CALLING_IN_PLACE.has(text.toLowerCase()) || (text === 'from' && wordAt(callIndex - 3) === 'Array'))
+		);
+	}
+
+	/** The index of the first token of the object that a method is of, from the one of its last token */
+	function findStartOfObject(lastIndex: number) {
+		let first = lastIndex;
 		while (first >= 0) {
 			const openIndex = openOf.get(first);
 			if (openIndex !== undefined) {
@@ -537,16 +639,53 @@ function readBraces(
 				break;
 			}
 		}
-		return { type: 'each', expression: slice(first + 1, callIndex - 3) };
+		return first + 1;
 	}
 
-	/** Whether the `{` is after `function (…)` */
-	function isFunctionBefore(index: number) {
-		const paramsIndex = openOf.get(index - 1);
-		return (
-			paramsIndex !== undefined &&
-			(wordAt(paramsIndex - 1) === 'function' || wordAt(paramsIndex - 2) === 'function')
-		);
+	/**
+	 * Finds the function whose body a `{` starts: `x => {`, `function (…) {`, `function a(…) {`, `a(…) {` in an object, and
+	 * `function (…) use (…): a {` of PHP.
+	 *
+	 * @returns The index of the first token of the function, or `null` when the `{` is not of one
+	 */
+	function findFunction(braceIndex: number): number | null {
+		let closeIndex = braceIndex - 1;
+		if (language === 'js' && isMark(closeIndex, '=>')) {
+			return startOfAsync(openOf.get(closeIndex - 1) ?? closeIndex - 1);
+		}
+		if (language === 'php') {
+			// The type of what is returned
+			while (
+				tokens[closeIndex]?.kind === 'word' ||
+				isMarkOf(tokens[closeIndex], [':', '?', '|', '&', '\\', '?:'])
+			) {
+				closeIndex--;
+			}
+		}
+		let openIndex = openOf.get(closeIndex);
+		if (openIndex !== undefined && language === 'php' && wordAt(openIndex - 1) === 'use') {
+			openIndex = openOf.get(openIndex - 2);
+		}
+		if (openIndex === undefined || !isMark(openIndex, '(')) {
+			return null;
+		}
+		const isMarked = (index: number) => isMark(index, language === 'js' ? '*' : '&');
+		for (const nameIndex of [openIndex, openIndex - 1]) {
+			const wordIndex = isMarked(nameIndex - 1) ? nameIndex - 2 : nameIndex - 1;
+			if (wordAt(wordIndex) === 'function') {
+				return startOfAsync(wordIndex);
+			}
+		}
+		const name = tokens[openIndex - 1];
+		const isMethod =
+			language === 'js' &&
+			!!name &&
+			(name.kind === 'mark' ? name.text === ']' : !(name.kind === 'word' && HEADS_OF_BLOCKS.has(name.text)));
+		return isMethod ? openIndex - 1 : null;
+	}
+
+	function startOfAsync(index: number) {
+		return wordAt(index - 1) === 'async' || wordAt(index - 1) === 'static' ? index - 1 : index;
 	}
 
 	/**

@@ -2,7 +2,7 @@ import type { APIOptions } from './types.js';
 import type { MLResultInfo } from '../types.js';
 import type { Target } from '@markuplint/file-resolver';
 
-import { ConfigProvider, resolveFiles } from '@markuplint/file-resolver';
+import { ConfigProvider, createPretenderStore, resolveFiles } from '@markuplint/file-resolver';
 
 import { dedupeConfigLevelViolations } from '../dedupe-config-violations.js';
 import { MLEngine } from './ml-engine.js';
@@ -26,10 +26,12 @@ export async function lint(targetList: readonly Readonly<Target>[], options?: AP
 	// resolved config `names`, not by target file — actually helps: see
 	// `ConfigProvider.resolve`'s doc comment and #3997.
 	const configProvider = new ConfigProvider();
+	// For the same reason, the components of the pretenders are read once for all the files
+	const pretenderStore = createPretenderStore({ isOneRun: true });
 	const seenConfigMessages = new Set<string>();
 
 	for (const file of files) {
-		const engine = new MLEngine(file, { ...options, configProvider });
+		const engine = new MLEngine(file, { ...options, configProvider, pretenderStore });
 		const result = await engine.exec();
 
 		if (!result) {

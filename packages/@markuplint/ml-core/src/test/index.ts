@@ -54,6 +54,7 @@ export function createTestDocument<T extends RuleConfigValue = any, O extends Pl
 			literalValues: usedParser.literalValues,
 			templateContent: usedParser.templateContent,
 			slotElement: usedParser.slotElement,
+			hasChildrenProp: usedParser.hasChildrenProp,
 			tagNameCaseSensitive: usedParser.tagNameCaseSensitive,
 			componentNameVariants: usedParser.componentNameVariants,
 			isComponentName: usedParser.isComponentName?.bind(usedParser),

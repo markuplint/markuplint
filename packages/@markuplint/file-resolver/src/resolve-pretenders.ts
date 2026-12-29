@@ -139,6 +139,10 @@ export type PretenderResolver = {
 export type PretenderDiskRecord = {
 	/** @returns Whether the caches hold, as far as it is known */
 	isCurrent(): boolean;
+	/** Whether the caches have been cleared since */
+	readonly isClosed?: boolean;
+	/** How many files and directories {@link isCurrent} asks the disk for */
+	readonly size?: number;
 	/** @param filePath - The absolute path of a file or a directory that is about to be read */
 	recordRead(filePath: string): void;
 	/**
@@ -292,7 +296,7 @@ async function resolveTargetIndependentPretenders(
 			// The patterns are absolute paths of the platform (`#pathResolve`), which Windows writes
 			// with backslashes, and a glob reads one as an escape unless it is a slash. Only there:
 			// elsewhere a backslash is the escape a pattern may mean (`\[id\]`, a directory of brackets).
-			const options = record ? { fs: recordSearch(record) } : {};
+			const options = { fs: searchInOrder(record) };
 			const globResults = await Promise.all(
 				patterns.map(p => glob(process.platform === 'win32' ? normalizeForGlob(p) : p, options)),
 			);
@@ -312,31 +316,41 @@ async function resolveTargetIndependentPretenders(
 }
 
 /**
- * The methods by which `glob` looks for files, all of them whichever it uses. A file that is made later in a
- * directory that it has read may match the pattern, as may one at a path that a pattern names in full.
+ * The methods by which `glob` looks for files, all of them whichever it uses.
+ *
+ * It gives the files in the order in which it reads their names. Of two components with one name, a tag that no import tells
+ * about is the first one, and that is not to differ between the runtimes and the systems: Node.js sorts the names on some of
+ * them, and Bun on none.
+ *
+ * @param record - Where to record what is looked at. A file that is made later in a directory that has been read may match
+ *   the pattern, as may one at a path that a pattern names in full
  */
-function recordSearch(record: PretenderDiskRecord): NonNullable<GlobOptions['fs']> {
+function searchInOrder(record: PretenderDiskRecord | undefined): NonNullable<GlobOptions['fs']> {
 	const recordMissing = (filePath: string) => (error: unknown) => {
-		record.recordAbsence(filePath, 'file');
+		record?.recordAbsence(filePath, 'file');
 		throw error;
 	};
 	return {
 		readdir(directory, options, callback) {
-			record.recordRead(directory);
-			fs.readdir(directory, options, callback);
+			record?.recordRead(directory);
+			fs.readdir(directory, options, (error, entries) => callback(error, entries && inOrder(entries)));
 		},
 		readdirSync(directory, options) {
-			record.recordRead(directory);
-			return fs.readdirSync(directory, options);
+			record?.recordRead(directory);
+			return inOrder(fs.readdirSync(directory, options));
 		},
 		promises: {
-			readdir(directory, options) {
-				record.recordRead(directory);
-				return fs.promises.readdir(directory, options);
+			async readdir(directory, options) {
+				record?.recordRead(directory);
+				return inOrder(await fs.promises.readdir(directory, options));
 			},
 			lstat: filePath => fs.promises.lstat(filePath).catch(recordMissing(filePath)),
 		},
 	};
+}
+
+function inOrder(entries: readonly fs.Dirent[]): fs.Dirent[] {
+	return entries.toSorted((a, b) => (a.name < b.name ? -1 : 1));
 }
 
 /**
@@ -461,9 +475,49 @@ export function hasResolvableCollision(pretenders: readonly Pretender[]): boolea
  *   before the record, which the range of the peer dependency allows
  */
 export async function invalidatePretenderResolutionCaches(): Promise<PretenderDiskRecord | undefined> {
-	let clearPretenderCaches: typeof Pretenders.clearPretenderCaches;
+	const pretenders = await loadForCaches();
+	return pretenders?.clearPretenderCaches();
+}
+
+/**
+ * Gives the caches of `@markuplint/pretenders` to one more host: as they are when the disk is still as it was when they were
+ * made, and cleared as {@link invalidatePretenderResolutionCaches} does when not.
+ *
+ * @returns The record of the caches. `undefined` for the same reasons as there
+ */
+export async function sharePretenderResolutionCaches(): Promise<PretenderDiskRecord | undefined> {
+	const pretenders = await loadForCaches();
+	const record = pretenders?.getPretenderDiskRecord?.();
+	return record?.isCurrent() ? record : pretenders?.clearPretenderCaches();
+}
+
+/**
+ * Takes in that a file has been written, for the caches of `@markuplint/pretenders`.
+ *
+ * @param filePath - The absolute path of the file
+ * @returns Whether a pretender that has been resolved can be another one now
+ */
+export async function notePretenderFileWritten(filePath: string): Promise<boolean> {
+	const pretenders = await loadForCaches();
+	if (!pretenders?.notePretenderFileWritten) {
+		pretenders?.clearPretenderCaches();
+		return true;
+	}
+	return pretenders.notePretenderFileWritten(filePath);
+}
+
+/**
+ * The functions for the caches. Those that came later are not in each version that the range of the peer dependency
+ * allows.
+ */
+type CacheFunctions = Pick<typeof Pretenders, 'clearPretenderCaches'> &
+	Partial<Pick<typeof Pretenders, 'getPretenderDiskRecord' | 'notePretenderFileWritten'>>;
+
+async function loadForCaches(): Promise<CacheFunctions | undefined> {
 	try {
-		({ clearPretenderCaches } = await import('@markuplint/pretenders'));
+		const { clearPretenderCaches, getPretenderDiskRecord, notePretenderFileWritten } =
+			await import('@markuplint/pretenders');
+		return { clearPretenderCaches, getPretenderDiskRecord, notePretenderFileWritten };
 	} catch (error: unknown) {
 		// Clearing is best-effort, and what needs the package fails on its own with the reason when it is
 		// loaded, so a package that fails to load is logged and left to that. Tier-1-shaped errors are not
@@ -473,5 +527,4 @@ export async function invalidatePretenderResolutionCaches(): Promise<PretenderDi
 		}
 		return undefined;
 	}
-	return clearPretenderCaches();
 }

@@ -253,3 +253,22 @@ test('[case-sensitive-tag-name-021] the end tag in each branch of a template lan
 		'<p><% if (a) { %>b</p><% } else { %>c</p><% } %>',
 	);
 });
+
+test('[case-sensitive-tag-name-024] what a tag of a template language has in it is in the `svg` that it renders', async () => {
+	const lint = async (code: string, selector: string) =>
+		(await mlRuleTest(rule, code, { pretenders: { data: [{ selector, as: 'svg' }] } })).violations.map(
+			({ col, raw }) => ({ col, raw }),
+		);
+	const reports = [
+		{ col: 11, raw: 'Path' },
+		{ col: 16, raw: '</Path>' },
+	];
+	expect(await lint('<my:icon><Path></Path></my:icon>', 'my\\:icon')).toStrictEqual([]);
+	expect(await lint('<my:icon><Path></Path></my:icon>', 'other')).toStrictEqual(reports);
+});
+
+test('[case-sensitive-tag-name-025] the name of an `image`, which the HTML parser makes an `img`, is the one that is written', async () => {
+	const raws = async (code: string) => (await mlRuleTest(rule, code)).violations.map(({ raw }) => raw);
+	expect(await raws('<div><IMAGE src="a"></div>')).toStrictEqual(['IMAGE']);
+	expect(await raws('<div><image src="a"></div>')).toStrictEqual([]);
+});

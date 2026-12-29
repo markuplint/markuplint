@@ -88,6 +88,7 @@ export class SvelteParser extends Parser<SvelteNode> {
 			// of a shadow tree
 			// @see https://svelte.dev/docs/svelte/legacy-slots
 			slotElement: 'framework',
+			hasChildrenProp: true,
 			// The compiler removes white space from the texts
 			textReading: 'svelte',
 			// No `ignoreTags`:

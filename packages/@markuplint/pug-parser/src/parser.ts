@@ -19,9 +19,12 @@ import {
 	ParserError,
 	Parser,
 	AttrState,
+	createUnknownElement,
 	getNamespace,
 	mayCallFunctionOfTemplate,
 	parseLiteralExpression,
+	readBraceStatements,
+	renameAsHTMLParser,
 } from '@markuplint/parser-utils';
 import { decodeEntities, readTextOfForeignElement } from '@markuplint/shared';
 
@@ -115,6 +118,43 @@ function rendersChildNodes(
 			return undefined;
 		}
 	}
+}
+
+/**
+ * Whether what is in a block is rendered in another place than the one of the block: where the mixin or the function that it
+ * defines is called, or where the file that it includes has its `yield`.
+ *
+ * @param node - A node of Pug
+ * @see https://pugjs.org/language/mixins.html
+ * @see https://github.com/pugjs/pug/tree/master/packages/pug-linker
+ */
+function rendersElsewhere(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ASTNode,
+): boolean {
+	switch (node.type) {
+		case 'Include':
+		case 'Mixin': {
+			return true;
+		}
+		case 'Code': {
+			// Pug puts the block of a code in braces after the code, also when the code has its own: `- a(() => {`
+			return readBraceStatements(`${node.val}{`, 'js').some(event => event.kind === 'open' && event.givesContent);
+		}
+		default: {
+			return false;
+		}
+	}
+}
+
+/** Whether the nodes have a part of a document that is in no other element */
+function isDocument(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: readonly ASTNode[],
+): boolean {
+	return nodes.some(
+		node => node.type === 'Doctype' || (node.type === 'Tag' && /^(?:html|head|body)$/i.test(node.name)),
+	);
 }
 
 /**
@@ -275,7 +315,16 @@ class PugParser extends Parser<ASTNode, State> {
 					tokenIncludesFile = this.sliceFragment(originNode.offset, fileEndOffset);
 				}
 
-				return this.visitPsBlock(
+				const children =
+					'block' in originNode && originNode.block
+						? originNode.block.nodes
+						: 'nodes' in originNode
+							? originNode.nodes
+							: [];
+				const isGiven =
+					rendersElsewhere(originNode) && !getTextOnlyElement(parentNode) && !isDocument(children);
+
+				const blocks = this.visitPsBlock(
 					{
 						...tokenIncludesFile,
 						depth,
@@ -286,15 +335,39 @@ class PugParser extends Parser<ASTNode, State> {
 						...(rendersNoOtherElement(originNode) ? { rendersUnknownElement: false } : {}),
 						...readTextOfCode(originNode, tokenIncludesFile.raw),
 					},
-					'block' in originNode && originNode.block
-						? originNode.block.nodes
-						: 'nodes' in originNode
-							? originNode.nodes
-							: [],
+					isGiven ? [] : children,
 					getBlockBehavior(originNode),
 				);
+				return isGiven ? [...blocks, ...this.#visitGivenContent(children, blocks[0])] : blocks;
 			}
 		}
+	}
+
+	/**
+	 * Puts what a block renders in another place in an element that is not known (`createUnknownElement`), so that it is not
+	 * read as the content of the element around the block.
+	 *
+	 * @param nodes - The nodes in the block
+	 * @param block - The block
+	 * @returns What belongs to the ancestors of the block
+	 */
+	#visitGivenContent(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		nodes: readonly ASTNode[],
+		block: MLASTNodeTreeItem | undefined,
+	): readonly MLASTNodeTreeItem[] {
+		const [first] = nodes;
+		if (!first || block?.type !== 'psblock') {
+			return [];
+		}
+		const element = createUnknownElement(this.createToken(this.sliceFragment(first.offset, first.offset)), {
+			depth: block.depth + 1,
+			namespace: getNamespace(null, block),
+			parentNodeUuid: block.uuid,
+		});
+		const siblings = this.visitChildren(nodes, element);
+		this.appendChild(block, element);
+		return siblings;
 	}
 
 	/**
@@ -513,19 +586,32 @@ class PugParser extends Parser<ASTNode, State> {
 		flatBlocks: ReadonlySet<ASTNode>,
 	): readonly MLASTNodeTreeItem[] {
 		const placed: MLASTNodeTreeItem[] = [];
+		/** The node that is in the place of each one, by its `uuid`: what a node that the HTML parser moves is before */
+		const placedOf = new Map<string, string>();
+		const place = ({ node }: MappedNode, placedNodes: readonly MLASTNodeTreeItem[]) => {
+			const target = 'movedBeforeUuid' in node && node.movedBeforeUuid && placedOf.get(node.movedBeforeUuid);
+			for (const placedNode of placedNodes) {
+				Object.assign(placedNode, target ? { movedBeforeUuid: target } : {});
+			}
+			if (placedNodes[0]) {
+				placedOf.set(node.uuid, placedNodes[0].uuid);
+			}
+			placed.push(...placedNodes);
+		};
 		for (let i = 0; i < nodes.length; i++) {
-			const { node, part, html, startsInCDATASection, children } = nodes[i]!;
+			const mapped = nodes[i]!;
+			const { node, part, html, startsInCDATASection, children } = mapped;
 			if (part?.kind === 'end-tag' || part?.kind === 'hole-end') {
 				continue;
 			}
 			const originNode = part?.node;
 			if (originNode) {
 				if (!this.state.splitHtml.expanded.has(originNode)) {
-					placed.push(...this.nodeize(originNode, parentNode, depth));
+					place(mapped, this.nodeize(originNode, parentNode, depth));
 					continue;
 				}
 				const pugNodes = this.nodeize(withoutChildren(originNode), parentNode, depth);
-				placed.push(...pugNodes);
+				place(mapped, pugNodes);
 				if (flatBlocks.has(originNode)) {
 					Object.assign(pugNodes[0]!, { blockBehavior: null, rendersNothing: true, renderedText: [] });
 					continue;
@@ -549,14 +635,14 @@ class PugParser extends Parser<ASTNode, State> {
 			if (node.type === 'text') {
 				const { raw, offset, line, col } = node;
 				const token = { raw, offset, line, col, depth, parentNode };
-				placed.push(...this.#visitTextOf(html, token, startsInCDATASection));
+				place(mapped, this.#visitTextOf(html, token, startsInCDATASection));
 				continue;
 			}
 			Object.assign(node, { depth, parentNode, parentNodeUuid: parentNode?.uuid ?? null });
 			if ('childNodes' in node) {
 				Object.assign(node, { childNodes: [] });
 			}
-			placed.push(node);
+			place(mapped, [node]);
 			this.#placeChildren(node, children, flatBlocks);
 		}
 		return placed;
@@ -646,6 +732,7 @@ class PugParser extends Parser<ASTNode, State> {
 		};
 
 		const siblings = this.visitChildren(childNodes, startTag);
+		renameAsHTMLParser(startTag);
 
 		return [startTag, ...siblings];
 	}

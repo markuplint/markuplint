@@ -226,3 +226,73 @@ describe('pretenders: review follow-ups (issue-4054)', () => {
 		expect(filled).toHaveLength(1);
 	});
 });
+
+describe('children that an attribute may give', () => {
+	const read = async (source, as, options = null) => {
+		const el = createTestElement(source, {
+			...(options ?? (await jsxOptions())),
+			pretenders: [{ selector: 'Item', as }],
+		});
+		const { as: rendered, slotContent } = el.pretenderContext;
+		return {
+			isMutable: slotContent?.mutable ?? rendered.hasMutableChildren(true),
+			knownChildren: slotContent?.knownChildren,
+			names: (slotContent?.childNodes ?? [...rendered.childNodes]).map(node => node.localName ?? node.nodeName),
+		};
+	};
+	const unknown = { isMutable: true, knownChildren: 'some' };
+
+	test.each(['<Item {...props} />', '<Item children={a} />', '<Item children="a" />'])(
+		'%s has children that are not known',
+		async source => {
+			expect(await read(source, { element: 'button' })).toStrictEqual({ ...unknown, names: [] });
+			expect(await read(source, 'button')).toStrictEqual({ ...unknown, names: [] });
+			expect(await read(source, { element: 'button', slots: true })).toStrictEqual({ ...unknown, names: [] });
+		},
+	);
+
+	test('white space is none that are written', async () => {
+		expect((await read('<Item {...props}>\n</Item>', { element: 'button' })).knownChildren).toBe('some');
+	});
+
+	test('they are where the component renders its children', async () => {
+		const given = { element: 'i', contents: [{ slot: true }] };
+		const beside = { element: 'p', slots: true, contents: [given, { text: 'a' }] };
+		const wrapped = { element: 'p', slots: [{ element: 'i' }] };
+		const last = { element: 'p', slots: true, contents: [{ element: 'b' }] };
+		expect(await read('<Item {...props} />', beside)).toStrictEqual({
+			isMutable: true,
+			knownChildren: 'all',
+			names: ['i', '#text'],
+		});
+		expect(await read('<Item {...props} />', wrapped)).toMatchObject({ isMutable: true, names: ['i'] });
+		expect(await read('<Item {...props} />', last)).toStrictEqual({ ...unknown, names: ['b'] });
+	});
+
+	test('the children that are written win', async () => {
+		expect(await read('<Item {...props} children={a}><b /></Item>', { element: 'button' })).toStrictEqual({
+			isMutable: false,
+			knownChildren: undefined,
+			names: ['b'],
+		});
+	});
+
+	test('a component that renders none has none', async () => {
+		const as = { element: 'button', slots: null, contents: [{ text: 'a' }] };
+		expect(await read('<Item {...props} />', as)).toStrictEqual({
+			isMutable: false,
+			knownChildren: 'all',
+			names: ['#text'],
+		});
+	});
+
+	test('no other attribute gives them', async () => {
+		expect((await read('<Item childs={a} />', { element: 'button' })).isMutable).toBe(false);
+	});
+
+	test('a language whose children are no prop has none', async () => {
+		const vue = { parser: await import('@markuplint/vue-parser'), specs };
+		const source = '<template><Item v-bind="props" children="a" /></template>';
+		expect((await read(source, { element: 'button' }, vue)).isMutable).toBe(false);
+	});
+});

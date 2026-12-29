@@ -689,3 +689,18 @@ describe('the attribute that a fix removes', () => {
 		expect(await fix(code)).toBe(fixed);
 	});
 });
+
+test('[no-duplicate-attr-054] htmx: hx-on with the data- prefix is a repeat of the same spelling only', async () => {
+	const once = '<button hx-on:click="a" data-hx-on:click="b">x</button>';
+	const twice = '<button data-hx-on:click="a" DATA-hx-on:click="b">x</button>';
+	expect((await mlRuleTest(rule, once, htmx)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, twice, htmx)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 30,
+			message: 'The attribute name is duplicated',
+			raw: 'DATA-hx-on:click',
+		},
+	]);
+});

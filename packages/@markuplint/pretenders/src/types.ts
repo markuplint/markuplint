@@ -52,6 +52,8 @@ export interface PretenderScanEntry {
 
 /**
  * Represents an attribute found on a JSX element during scanning.
+ *
+ * @deprecated Nothing of this package takes or gives it. It will be removed in the next major version.
  */
 export type Attr = {
 	/**

@@ -6,13 +6,11 @@
  * the transitively-referenced component files, then scans all of them in one
  * batch. This lets `pretenders: { auto: true }` work without any
  * pre-configured `files`/`scan` glob, at the cost of running a scan per lint
- * target instead of once per project (see `jsx/compiler-host.ts` for the
- * content-based caching that offsets this).
+ * target instead of once per project (see `source-file.ts` for what is kept of the
+ * files that were read, which offsets this).
  *
  * Traversal is extension-agnostic — a `.tsx` entry can import a `.vue` file
- * and vice versa, even though TypeScript's own module resolution can't
- * follow into `.vue` (it falls back to a filesystem search; see
- * `resolveModuleFile`). Per-extension scanner dispatch only happens at the
+ * and vice versa (see `resolveModuleFile`). Per-extension scanner dispatch only happens at the
  * final `scan()` call.
  *
  * In a JS/TS file, and in the top-level ESM of an MDX entry file (an imported
@@ -30,15 +28,12 @@
 
 import type { Pretender } from '@markuplint/ml-config';
 
-import fs from 'node:fs';
 import path from 'node:path';
 
-import { isFatalError } from '@markuplint/shared';
-
-import { recordRead } from './disk-record.js';
 import { analyzeImports, collectReferencedModules } from './import-resolver/index.js';
 import { normalizePath, recordDependency, resolveModuleFile } from './import-resolver/resolve-module-file.js';
 import { scan } from './scan.js';
+import { readSourceFile } from './source-file.js';
 
 const SCANNABLE_EXTENSIONS = new Set([
 	'.js',
@@ -59,8 +54,8 @@ const SCANNABLE_EXTENSIONS = new Set([
 // was picked without a measured basis, which is why `pretenders.auto` lets
 // a config override it. The limit holds for every file type because the
 // final `scan()` is told not to follow imports (`followImports: false`):
-// otherwise jsxScanner's ts.Program would pull in whatever the collected
-// files import, past this depth.
+// otherwise jsxScanner would pull in whatever the collected files import, past
+// this depth.
 const DEFAULT_DEPTH = 8;
 
 /**
@@ -86,10 +81,17 @@ export interface AutoScanOptions {
 	readonly dependencies?: Set<string>;
 }
 
-const resultCache = new Map<
-	string,
-	{ sourceCode: string; depth: number; pretenders: Pretender[]; dependencies: ReadonlySet<string> }
->();
+type Result = {
+	readonly cwd: string;
+	readonly entryKey: string;
+	readonly sourceCode: string;
+	readonly depth: number;
+	readonly pretenders: Pretender[];
+	readonly dependencies: ReadonlySet<string>;
+};
+
+/** Of the last entry only: a run lints one file after another, and would keep something of each. */
+let latest: Result | undefined;
 
 /**
  * Clears the module-level auto-scan result cache. This cache is keyed on the
@@ -100,7 +102,7 @@ const resultCache = new Map<
  * files are what {@link AutoScanOptions.dependencies} reports.
  */
 export function clearAutoScanCache() {
-	resultCache.clear();
+	latest = undefined;
 }
 
 /**
@@ -121,12 +123,19 @@ export async function autoScan(
 	const entryKey = normalizePath(entryAbsPath);
 	const maxDepth = options?.depth ?? DEFAULT_DEPTH;
 
-	const cached = resultCache.get(entryKey);
-	if (cached && cached.sourceCode === sourceCode && cached.depth === maxDepth) {
-		for (const dependency of cached.dependencies) {
+	// The paths in the result are of it
+	const cwd = process.cwd();
+
+	if (
+		latest?.cwd === cwd &&
+		latest.entryKey === entryKey &&
+		latest.sourceCode === sourceCode &&
+		latest.depth === maxDepth
+	) {
+		for (const dependency of latest.dependencies) {
 			options?.dependencies?.add(dependency);
 		}
-		return cached.pretenders;
+		return latest.pretenders;
 	}
 
 	// Collected here, not into the caller's sink: the cache keeps this set, and a
@@ -173,8 +182,8 @@ export async function autoScan(
 				// Before the read: a file that cannot be read now, but comes back, is a change.
 				recordDependency(dependencies, resolved);
 
-				const childSource = readFileSafe(resolved);
-				if (childSource == null) {
+				const childSource = readSourceFile(resolved)?.text;
+				if (childSource === undefined) {
 					continue;
 				}
 				// Feed this read into `sources` so the `scan()` call below reuses it
@@ -196,9 +205,9 @@ export async function autoScan(
 	const entry = analysis ? { filePath: entryAbsPath, bindings: analysis.bindings } : undefined;
 
 	// `followImports: false`: this walk already decided which files belong, so
-	// the TypeScript program must not add more of them (see `DEFAULT_DEPTH`).
+	// the scanner must not add more of them (see `DEFAULT_DEPTH`).
 	const pretenders = await scan(collected, { sources, followImports: false, dependencies, entry });
-	resultCache.set(entryKey, { sourceCode, depth: maxDepth, pretenders, dependencies });
+	latest = { cwd, entryKey, sourceCode, depth: maxDepth, pretenders, dependencies };
 	for (const dependency of dependencies) {
 		options?.dependencies?.add(dependency);
 	}
@@ -214,16 +223,4 @@ const DECLARATION_SUFFIXES = ['.d.ts', '.d.mts', '.d.cts'];
 function isDeclarationFile(filePath: string): boolean {
 	const lower = filePath.toLowerCase();
 	return DECLARATION_SUFFIXES.some(suffix => lower.endsWith(suffix));
-}
-
-function readFileSafe(filePath: string): string | null {
-	recordRead(filePath);
-	try {
-		return fs.readFileSync(filePath, 'utf8');
-	} catch (error) {
-		if (isFatalError(error)) {
-			throw error;
-		}
-		return null;
-	}
 }

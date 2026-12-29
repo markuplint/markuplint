@@ -94,6 +94,7 @@ const FLAGS = {
 	literalValues: true,
 	templateContent: true,
 	slotElement: true,
+	hasChildrenProp: true,
 	tagNameCaseSensitive: true,
 	componentNameVariants: true,
 	attrNameCaseSensitive: true,
@@ -302,7 +303,9 @@ export async function recordPretenders(
 				);
 			}
 			// The text of an editor that is not saved: a component that the file on the disk does not have
-			const unsaved = SCRIPT.test(path) ? `${source}\nexport function Unsaved() { return <mark />; }\n` : source;
+			// JSX is a syntax error in a `.ts` file
+			const added = /\.[cm]?ts$/.test(path) ? 'null' : '<mark />';
+			const unsaved = SCRIPT.test(path) ? `${source}\nexport function Unsaved() { return ${added}; }\n` : source;
 			await recordScan('scan of an unsaved buffer', dependencies =>
 				api.scan([path], { sources: new Map([[slashed(path), unsaved]]), dependencies }),
 			);

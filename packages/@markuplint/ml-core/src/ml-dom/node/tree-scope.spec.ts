@@ -1,4 +1,4 @@
-import type { PretenderContent } from '@markuplint/ml-config';
+import type { Pretender, PretenderContent } from '@markuplint/ml-config';
 import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 
 import htmlSpec from '@markuplint/html-spec';
@@ -525,6 +525,136 @@ describe('a template of a framework whose children are put in the element', () =
 		});
 		expect(must(doc.querySelector('template')).isHTMLTemplateElement).toBe(true);
 		expect(doc.getElementById('a')).toBeNull();
+	});
+});
+
+describe('a `template` with a directive is an HTML `template` element unless the directive renders its content', () => {
+	const load = async (language: string, code: string, pretenders: readonly Pretender[] = []) => {
+		// htmx has no parser of its own, and Vue reads a template that is written in an HTML or a Pug file as well
+		const [name, framework = name] = language.split(' of ');
+		const parser = ['htmx', 'html'].includes(name!)
+			? undefined
+			: (await import(`@markuplint/${name}-parser`)).parser;
+		const extended = language === 'astro' ? [] : [(await import(`@markuplint/${framework}-spec`)).default];
+		return createTestDocument(language === 'vue' ? `<template>${code}</template>` : code, {
+			parser,
+			specs: schemaToSpec([htmlSpec as unknown as MLMLSpec, ...extended]),
+			pretenders,
+		});
+	};
+	/** Those in the content of a `template` included */
+	const elementsOf = (doc: ReturnType<typeof createTestDocument>) =>
+		doc.nodeList.filter(node => node.is(node.ELEMENT_NODE));
+	const isInDocument = (doc: ReturnType<typeof createTestDocument>) => doc.getElementById('a') !== null;
+
+	test.each([
+		['alpine', '<template x-ref="t"><p id="a"></p></template>'],
+		['alpine', '<template x-data="{}" x-init="f()" @click="f()" :class="c"><p id="a"></p></template>'],
+		['alpine', '<template x-show="s"><p id="a"></p></template>'],
+		['svelte', '<template on:click={f}><p id="a"></p></template>'],
+		['svelte', '<template use:action bind:this={t}><p id="a"></p></template>'],
+		['htmx', '<template hx-on:click="f()"><p id="a"></p></template>'],
+		['astro', '<template is:raw><p id="a"></p></template>'],
+		['astro', '<template class:list={c}><p id="a"></p></template>'],
+		// The HTML parser consumes it before the framework runs
+		['alpine', '<div><template shadowrootmode="open" x-if="a"><p id="a"></p></template></div>'],
+		['alpine', '<div><template shadowrootmode="CLOSED" x-for="a in b"><p id="a"></p></template></div>'],
+		['alpine', '<x-a><template shadowrootmode="open" x-if="a"><p id="a"></p></template></x-a>'],
+		// What it is put in is not told
+		['alpine', '<template shadowrootmode="open" x-if="a"><p id="a"></p></template>'],
+		// Alpine.js renders nothing of what is in the content of another
+		['alpine', '<template x-ref="t"><template x-if="a"><p id="a"></p></template></template>'],
+	])('%s: %s: it is', async (language, code) => {
+		const doc = await load(language, code);
+		const template = must(elementsOf(doc).find(el => el.localName === 'template'));
+		expect(template.isHTMLTemplateElement).toBe(true);
+		expect(template.isRenderedAway).toBe(false);
+		expect(isInDocument(doc)).toBe(false);
+	});
+
+	test('it is, though its content is in the document, when that is rendered in another place', async () => {
+		const doc = await load('alpine', '<div><template x-teleport.append="#b"><p id="a"></p></template></div>');
+		const template = must(elementsOf(doc).find(el => el.localName === 'template'));
+		expect(template.isHTMLTemplateElement).toBe(true);
+		expect(template.isRenderedAway).toBe(false);
+		expect(isInDocument(doc)).toBe(true);
+	});
+
+	test.each([
+		['alpine', '<template x-if="a"><p id="a"></p></template>'],
+		['alpine', '<template x-for="a in b" :key="a"><p id="a"></p></template>'],
+		['alpine', '<template x-teleport="body"><p id="a"></p></template>'],
+		['alpine', '<template x-ref="t" x-teleport="body"><p id="a"></p></template>'],
+		['alpine', '<template x-teleport="body" x-if="a"><p id="a"></p></template>'],
+		// The parent can have no shadow root, or has one already
+		['alpine', '<ul><template shadowrootmode="open" x-if="a"><li id="a"></li></template></ul>'],
+		[
+			'alpine',
+			'<div><template shadowrootmode="open"></template><template shadowrootmode="open" x-if="a"><p id="a"></p></template></div>',
+		],
+		[
+			'alpine',
+			'<div><template shadowrootmode="open" x-if="b"></template><template shadowrootmode="open" x-if="a"><p id="a"></p></template></div>',
+		],
+		// Not a value that asks for a shadow root
+		['alpine', '<template shadowrootmode="none" x-teleport="body"><p id="a"></p></template>'],
+		['vue', '<template v-if="a"><p id="a"></p></template>'],
+		// Vue puts the content of any `template` in the element itself
+		['vue', '<template @click="f"><p id="a"></p></template>'],
+	])('%s: %s: its content is in the document', async (language, code) => {
+		expect(isInDocument(await load(language, code))).toBe(true);
+	});
+
+	test.each([
+		['html of vue', '<ul><template v-if="a"><li id="a"></li></template></ul>', true],
+		['html of vue', '<ul><template v-else><li id="a"></li></template></ul>', true],
+		['html of vue', '<ul><template v-for="a in b"><li id="a"></li></template></ul>', true],
+		['html of vue', '<ul><template v-slot:b><li id="a"></li></template></ul>', true],
+		['html of vue', '<ul><template #b><li id="a"></li></template></ul>', true],
+		['pug of vue', 'ul\n  template(v-if="a")\n    li#a\n', true],
+		// Vue makes an element of it
+		['html of vue', '<ul><template v-show="a"><li id="a"></li></template></ul>', false],
+		['pug of vue', 'ul\n  template(@click="a")\n    li#a\n', false],
+	])('%s: %s: whether the `template` is rendered away', async (language, code, expected) => {
+		const li = must((await load(language, code)).getElementById('a'));
+		expect(li.matches('ul > li')).toBe(expected);
+	});
+
+	test('the spec alone tells it to a parser that knows no directive', () => {
+		const load = (directive: string) =>
+			createTestDocument(`<template ${directive}="a"><p id="a"></p></template>`, {
+				specs: {
+					...(htmlSpec as unknown as MLMLSpec),
+					directivePatterns: [
+						{ pattern: '^my-if$', isDirective: true, rendersTemplateContent: true },
+						{ pattern: '^my-', isDirective: true },
+					],
+				},
+			});
+		expect(isInDocument(load('my-if'))).toBe(true);
+		expect(must(load('my-if').querySelector('template')).isRenderedAway).toBe(true);
+		expect(isInDocument(load('my-ref'))).toBe(false);
+	});
+
+	test.each([
+		['vue', '<ul><Tmpl v-for="x in xs"><li id="a"></li></Tmpl></ul>', false],
+		['vue', '<ul><Tmpl v-if="x"><li id="a"></li></Tmpl></ul>', false],
+		['vue', '<ul><Tmpl @click="f"><li id="a"></li></Tmpl></ul>', false],
+		['svelte', '<ul><Tmpl on:click={f}><li id="a"></li></Tmpl></ul>', true],
+		['astro', '<ul><Tmpl client:load><li id="a"></li></Tmpl></ul>', true],
+		['alpine', '<ul><x-tmpl x-if="a"><li id="a"></li></x-tmpl></ul>', true],
+	])('%s: %s: a component that stands for a `template` stays one', async (language, code, hasContent) => {
+		const doc = await load(
+			language,
+			code,
+			['Tmpl', 'x-tmpl'].map(selector => ({ selector, as: { element: 'template', inheritAttrs: true } })),
+		);
+		const template = must(elementsOf(doc).find(el => /tmpl/i.test(el.rawName)));
+		expect(template.isRenderedAway).toBe(false);
+		expect(template.isHTMLTemplateElement).toBe(hasContent);
+		const li = must(elementsOf(doc).find(el => el.localName === 'li'));
+		expect(li.matches('ul > li')).toBe(false);
+		expect(li.treeParentElement).toBe(hasContent ? null : template);
 	});
 });
 

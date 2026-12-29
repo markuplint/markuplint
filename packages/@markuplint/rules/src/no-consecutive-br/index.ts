@@ -2,7 +2,7 @@ import type { ChildNode, Element } from '@markuplint/ml-core';
 
 import { createRule, isPretenderDeclaredElement } from '@markuplint/ml-core';
 
-import { areRenderedTogether, getKnownTextOfCode, isTurnedOff } from '../helpers.js';
+import { areRenderedTogether, getKnownTextOfCode, getMovableCodeBetween, isTurnedOff } from '../helpers.js';
 import { areRenderedByOneComponent, getReportedNode, selectRenderedElements } from '../rendered-children.js';
 
 import meta from './meta.js';
@@ -45,7 +45,8 @@ function getPrecedingBr(
 			continue;
 		}
 		const isBr = node.is(node.ELEMENT_NODE) && node.localName === 'br' && areRenderedTogether(br, node);
-		if (isBr && between.every(other => other.isRenderedWith(node) === 'never')) {
+		const others = isBr ? [...between, ...getMovableCodeBetween(node, br).filter(code => !isBlank(code))] : between;
+		if (isBr && others.every(other => other.isRenderedWith(node) === 'never')) {
 			return node;
 		}
 		if (rendered === 'always') {

@@ -68,9 +68,9 @@ ReactとVueに関してはスペックプラグインにより、各構文固有
 
 バグの可能性が高いですが、まず確認してください。
 
-- [サポートが間に合っていない構文](/docs/guides/beyond-html#supported-syntaxes)を使っていませんか？[#240](https://github.com/markuplint/markuplint/issues/240)
+- タグの出力や別のファイルがないと、マークアップが完結しないテンプレートではありませんか？[テンプレート言語で検査できること](/docs/guides/beyond-html#template-languages)を参照してください。
 
-未対応構文の問題であれば、部分的にルールを無効にしてください。それ以外であればご報告ください。
+そうであれば、そのファイルだけルールを無効にしてください。それ以外であればご報告ください。
 
 ## もっと知りたい
 
@@ -124,7 +124,7 @@ markuplint "**/*.html"
 
 ### JSXパーサーがネイティブコードを読み込めません {#the-jsx-parser-cannot-load-its-native-code}
 
-`@markuplint/jsx-parser`はネイティブコードで動作します。ネイティブコードは`@markuplint/js-native-linux-x64-gnu`のように環境ごとのパッケージに分かれていて、パッケージマネージャーが環境に合うものをオプションの依存パッケージとしてインストールします。エラーには、試したパッケージとそれぞれの失敗の理由が表示されます。v5.11まではJavaScriptで書かれていたので、このパッケージはありませんでした。
+`@markuplint/jsx-parser`はネイティブコードで動作します。`@markuplint/pretenders`も、すべてのスキャン（`pretenders.scan`、`pretenders.auto`、`npx @markuplint/pretenders`）と、`filePath`のあるpretenderの解決でネイティブコードを使います。Vue・Svelte・Astroのプロジェクトでも、これらを使う場合は必要です。ネイティブコードは`@markuplint/js-native-linux-x64-gnu`のように環境ごとのパッケージに分かれていて、パッケージマネージャーが環境に合うものをオプションの依存パッケージとしてインストールします。エラーには、試したパッケージとそれぞれの失敗の理由が表示されます。v5.11まではJavaScriptで書かれていたので、このパッケージはありませんでした。
 
 - インストールされていない場合: Markuplintを実行する環境で、オプションの依存パッケージも含めて（`npm install --omit=optional`を使わずに）インストールし直してください。別の環境で作った`node_modules`には含まれていません。コンテナへコピーした`node_modules`や、CIのキャッシュから復元した`node_modules`がこれにあたります。DebianのイメージとAlpineのイメージも、Cライブラリが違うので別の環境です。それでもインストールされないときは、`package-lock.json`が、11.3.0より前のnpmによって別の環境で作られたものかもしれません（[npm/cli#4828](https://github.com/npm/cli/issues/4828)）。`package-lock.json`と`node_modules`を削除して、新しいnpmでインストールし直してください。
 - インストールする環境と実行する環境が違う場合: 実行する環境をパッケージマネージャーに指定してください。npmでは`npm install --os=linux --cpu=x64 --libc=musl`、[pnpm](https://pnpm.io/settings#supportedarchitectures)と[Yarn](https://yarnpkg.com/configuration/yarnrc#supportedArchitectures)では設定の`supportedArchitectures`です。
@@ -134,7 +134,7 @@ markuplint "**/*.html"
   npm install -D @markuplint/js-native-wasm32@<version>
   ```
 
-  結果はネイティブコードと同じですが、速度は遅くなります。何百段も入れ子になったコードは、どちらでも`parse-error`になります。上限になる段数は、WebAssembly版のほうが少なくなります。`@markuplint/jsx-parser`を更新したら、このパッケージも`@markuplint/js-native`と同じバージョンに更新してください。バージョンが違うと読み込まれません。
+  結果はネイティブコードと同じですが、速度は遅くなります。何百段も入れ子になったコードは、どちらでも`parse-error`になります。上限になる段数は、WebAssembly版のほうが少なくなります。`@markuplint/jsx-parser`か`@markuplint/pretenders`を更新したら、このパッケージも`@markuplint/js-native`と同じバージョンに更新してください。バージョンが違うと読み込まれません。
 
 - Denoを使っている場合: `--allow-ffi`でネイティブコードの読み込みを許可してください。ローカルの`node_modules`ディレクトリも必要です（`deno.json`に`"nodeModulesDir": "auto"`を指定します）。[Denoがネイティブコードに対応している](https://docs.deno.com/runtime/fundamentals/node/)のは、そこにあるパッケージだけです。
 - WebContainer（StackBlitzなど）を使っている場合: ネイティブコードを読み込めないので、最初の実行時にWebAssembly版をpnpmでダウンロードします。ダウンロードに失敗するときは、上の手順で`@markuplint/js-native-wasm32`をプロジェクトにインストールしてください。

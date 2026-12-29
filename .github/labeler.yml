@@ -78,6 +78,10 @@ Parser:
 'Plugin API: Pretender Hooks':
     - changed-files:
           - any-glob-to-any-file:
+                - crates/markuplint-component-scanner/src/**/*
+                - crates/markuplint-module-index/src/**/*
+                - crates/markuplint-module-resolver/src/**/*
+                - crates/markuplint-template-code/src/**/*
                 - packages/@markuplint/pretenders/src/**/*
 
 'Plugin API: Rule':

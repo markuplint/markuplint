@@ -166,15 +166,17 @@ export function attrTokenizer(
 				if (valueType === 'script') {
 					chars.unshift(char);
 					const rest = chars.rest();
-					const { validScript } = safeScriptParser(rest, parser);
+					const quote = quoteSet[quoteTypeIndex];
+					const isInBraces = quote?.start === '{' && quote.end === '}';
+					// `findClosingBrace` tells which brace ends the value, whatever the code is
+					const validScript = isInBraces && !parser ? '' : safeScriptParser(rest, parser).validScript;
 					if (validScript !== '') {
 						attrValue += validScript;
 						chars.skip([...validScript].length);
 						break;
 					}
 
-					// The parser reads no further, as of TypeScript, and reading on from the same place would never end
-					const quote = quoteSet[quoteTypeIndex];
+					// Reading on from the same place would never end
 					if (!quote) {
 						// Nothing but the characters that end a value without quotes ends it
 						chars.skip(1);
@@ -182,7 +184,7 @@ export function attrTokenizer(
 						break;
 					}
 					const value = `${quote.start}${attrValue}${rest}`;
-					const end = quote.start === '{' && quote.end === '}' ? findClosingBrace(value) : -1;
+					const end = isInBraces ? findClosingBrace(value) : -1;
 					if (end === -1) {
 						throw new SyntaxError(`Unclosed attribute value: ${raw}`);
 					}

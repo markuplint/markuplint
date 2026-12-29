@@ -1,7 +1,14 @@
 import type { APIOptions, MLEngineEventMap } from './types.js';
 import type { MLResultInfo } from '../types.js';
 import type { WatchSubscription } from './shared-watcher.js';
-import type { ConfigSet, MLFile, PretenderResolver, Target } from '@markuplint/file-resolver';
+import type {
+	ConfigSet,
+	MLFile,
+	PretenderStore,
+	ResolvePretendersContext,
+	ResolvePretendersOptions,
+	Target,
+} from '@markuplint/file-resolver';
 import type { PlainData, Pretender, RuleAliasWarning, Violation } from '@markuplint/ml-config';
 import type { Ruleset, Plugin, Document, RuleConfigValue, MLFabric } from '@markuplint/ml-core';
 
@@ -18,10 +25,15 @@ import {
 } from '@markuplint/file-resolver';
 import path from 'node:path';
 
-import { applyRuleAliasesToConfig, mergeConfig } from '@markuplint/ml-config';
+import {
+	applyRuleAliasesToConfig,
+	mergeConfig,
+	mergeSeverity,
+	omitInvalidSeverityOptions,
+} from '@markuplint/ml-config';
 import { CONFIG_ERROR_RULE_ID, MLCore, convertRuleset } from '@markuplint/ml-core';
 import { ruleAliasTable } from '@markuplint/rules';
-import { ConfigLoadError, InvalidRegexLiteralError, isFatalError } from '@markuplint/shared';
+import { ConfigLoadError, ConfigParserError, InvalidRegexLiteralError, isFatalError } from '@markuplint/shared';
 import { Emitter } from 'strict-event-emitter';
 
 import { log as coreLog, verbosely } from '../debug.js';
@@ -70,6 +82,14 @@ type MLEngineOptions = {
 	 * deliberately.
 	 */
 	readonly configProvider?: ConfigProvider;
+	/**
+	 * What reads the components of `pretenders.scan` and `pretenders.auto`, instead of a reader of this engine alone.
+	 *
+	 * For a caller that makes an engine for each of many files, as with {@link configProvider}: given one store
+	 * (`createPretenderStore()` of `@markuplint/file-resolver`), the components are read for the first file, and again
+	 * only when the store has to. Without it, each engine reads all of them.
+	 */
+	readonly pretenderStore?: PretenderStore;
 };
 
 /**
@@ -102,6 +122,11 @@ export type FromCodeOptions = APIOptions &
 		/** Optional working directory for config resolution */
 		readonly dirname?: string;
 	};
+
+type ResolvePretendersFor = (
+	context: ResolvePretendersContext,
+	options?: ResolvePretendersOptions,
+) => Promise<readonly Pretender[]>;
 
 /**
  * A {@link ConfigSet} widened with deprecated-rule-name notices found while
@@ -174,11 +199,11 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 	#file: Readonly<MLFile>;
 	#options?: APIOptions & MLEngineOptions;
 	/**
-	 * The resolver of the latest config resolution, kept so `setCode()` can
-	 * re-resolve the pretenders that depend on the source without re-reading
+	 * Resolves the pretenders with the latest config, kept so `setCode()` can
+	 * re-resolve the ones that depend on the source without re-reading
 	 * the ones that depend on the config and the filesystem only. See #4064.
 	 */
-	#pretenderResolver: PretenderResolver | null = null;
+	#resolvePretendersFor: ResolvePretendersFor | null = null;
 	/**
 	 * Counts `setCode()` calls so that, when they overlap, only the latest one
 	 * reaches the file and the core, both at once — `setCode()` awaits the pretender
@@ -675,7 +700,7 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 	 * rejecting {@link exec} and ending a run that has other files to lint.
 	 *
 	 * The other `errs` (a rule or a plugin that is not found, an invalid
-	 * selector, a circular `extends`) leave the rest of the config usable, so
+	 * selector or severity, a circular `extends`) leave the rest of the config usable, so
 	 * they stay `config-error` warnings that `MLCore.verify()` reports.
 	 */
 	async #provide(cache = true): Promise<MLFabric | null> {
@@ -734,10 +759,8 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 			return null;
 		}
 
-		const severity = {
-			...configSet.config.severity,
-			...this.#options?.severity,
-		};
+		const severityOptions = omitInvalidSeverityOptions(this.#options?.severity);
+		const severity = mergeSeverity(configSet.config.severity, severityOptions.options) ?? {};
 
 		let pretenders: readonly Pretender[];
 		try {
@@ -797,7 +820,13 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 			rules,
 			locale,
 			ruleCommonSettings,
-			configErrors: configSet.errs,
+			// A new array: that of the config set is in the cache of the provider, which other files read
+			configErrors: [
+				...configSet.errs,
+				...severityOptions.invalid.map(
+					({ message, raw }) => new ConfigParserError(message, { filePath: 'the options', raw }),
+				),
+			],
 			ruleDeprecations: configSet.ruleDeprecations,
 		};
 	}
@@ -844,6 +873,7 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 					mergeConfig(this.#options.defaultConfig),
 					undefined,
 					this.#options.defaultConfig,
+					'the option "defaultConfig"',
 				);
 			configLog('defaultConfigKey: %s', defaultConfigKey ?? 'N/A');
 			this.emit('log', 'defaultConfigKey', defaultConfigKey ?? 'N/A');
@@ -865,7 +895,12 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 
 			const configKey =
 				this.#options?.config &&
-				this.#configProvider.set(mergeConfig(this.#options.config), undefined, this.#options.config);
+				this.#configProvider.set(
+					mergeConfig(this.#options.config),
+					undefined,
+					this.#options.config,
+					'the option "config"',
+				);
 			configLog('option.config: %s', configKey ?? 'N/A');
 			this.emit('log', 'option.config', configKey ?? 'N/A');
 
@@ -962,6 +997,28 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 		configSet: ConfigSet,
 		cache: boolean,
 	) {
+		const { pretenders: config } = configSet.config;
+		const store = this.#options?.pretenderStore;
+		if (store) {
+			// It asks the disk itself whether what it keeps still holds, so nothing is cleared for `cache`
+			this.#resolvePretendersFor = (context, options) => store.resolve(config, context, options);
+		} else {
+			this.#resolvePretendersFor = await this.#createPretenderResolver(config, cache);
+		}
+		const { pretenders, dependencies } = await this.#resolvePretendersOfCode();
+		await this.#watchPretenderDependencies(dependencies);
+		return pretenders;
+	}
+
+	/**
+	 * @param config - The pretenders section of the config
+	 * @param cache - Whether what was read for an earlier resolution may be used
+	 * @returns What resolves the pretenders for this engine alone
+	 */
+	async #createPretenderResolver(
+		config: ConfigSet['config']['pretenders'],
+		cache: boolean,
+	): Promise<ResolvePretendersFor> {
 		if (!cache) {
 			// A cache-busting re-resolve (e.g. watch mode after a file change) must also
 			// invalidate `@markuplint/pretenders`' own module-level resolution caches —
@@ -972,10 +1029,14 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 		// One resolver per config resolution: this is the only place the
 		// pretenders that depend on the config and the filesystem (files /
 		// imports / data / scan) are read. `setCode()` reuses it.
-		this.#pretenderResolver = createPretenderResolver(configSet.config.pretenders);
-		const { pretenders, dependencies } = await this.#resolvePretendersOfCode();
-		await this.#watchPretenderDependencies(dependencies);
-		return pretenders;
+		const resolver = createPretenderResolver(config);
+		return async (context, options) =>
+			disambiguatePretendersForFile(
+				context.filePath,
+				context.sourceCode,
+				await resolver.resolve(context, options),
+				options,
+			);
 	}
 
 	/**
@@ -991,18 +1052,17 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 		readonly pretenders: readonly Pretender[];
 		readonly dependencies: ReadonlySet<string>;
 	}> {
-		const resolver = this.#pretenderResolver;
 		const dependencies = new Set<string>();
-		if (!resolver) {
+		if (!this.#resolvePretendersFor) {
 			return { pretenders: [], dependencies };
 		}
 		const sourceCode = code ?? (await this.#file.getCode());
-		const pretenders = await resolver.resolve({ filePath: this.#file.path, sourceCode }, { dependencies });
-		const disambiguated = await disambiguatePretendersForFile(this.#file.path, sourceCode, pretenders, {
-			dependencies,
-		});
-		fileLog('Resolved pretenders: %O', disambiguated);
-		return { pretenders: disambiguated, dependencies };
+		const pretenders = await this.#resolvePretendersFor(
+			{ filePath: this.#file.path, sourceCode },
+			{ dependencies },
+		);
+		fileLog('Resolved pretenders: %O', pretenders);
+		return { pretenders, dependencies };
 	}
 
 	async #resolveRules(plugins: readonly Plugin[], ruleset: Ruleset) {

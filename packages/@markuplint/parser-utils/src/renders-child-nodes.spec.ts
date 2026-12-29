@@ -1,7 +1,7 @@
 import { parse } from '@typescript-eslint/typescript-estree';
 import { describe, expect, test } from 'vitest';
 
-import { rendersChildNodes, rendersOnlyElements } from './renders-child-nodes.js';
+import { findGivenElements, rendersChildNodes, rendersOnlyElements } from './renders-child-nodes.js';
 
 function toExpression(expression: string) {
 	const [statement] = parse(`<>${expression}</>`, { jsx: true }).body;
@@ -149,5 +149,95 @@ describe('whether something else than the elements is rendered after one of them
 		['{render(<i />)}'],
 	])('something may be for %s', expression => {
 		expect(rendersOnlyElements(toExpression(expression))).toBe(false);
+	});
+});
+
+/** The names of the elements that are given to code */
+function readGiven(expression: string) {
+	return [...findGivenElements(toExpression(expression))].map(node => {
+		const { openingElement } = node as { readonly openingElement?: { readonly name: { readonly name: string } } };
+		return openingElement?.name.name ?? '';
+	});
+}
+
+describe('the elements that are given to code that may render something around them', () => {
+	test.each([
+		['{wrap(<i />)}', ['i']],
+		['{wrap(<><i /></>)}', ['']],
+		['{wrap(<i><b /></i>)}', ['i']],
+		['{wrap(a, x => <i />)}', ['i']],
+		['{wrap({ a: [<i />, () => <b />] })}', ['i', 'b']],
+		['{wrap(...[<i />])}', ['i']],
+		['{wrap?.(<i />)}', ['i']],
+		['{a.b(<i />)(<b />)}', ['i', 'b']],
+		['{new Item(<i />)}', ['i']],
+		['{html`${<i />}`}', ['i']],
+		['{a ? <i /> : wrap(<b />)}', ['b']],
+		['{items.map(item => wrap(<i />))}', ['i']],
+		['{wrap(items.map(item => <i />))}', ['i']],
+		['{[<i />].map(item => <b>{item}</b>)}', ['i']],
+		['{Children.map(<i />, child => <b />)}', ['i']],
+		['{items.map(wrap(() => <i />))}', ['i']],
+		['{items.map(a => a, b => b, <i />)}', ['i']],
+		['{this.#map(() => <i />)}', ['i']],
+		['{items.map(function* () { yield <i />; })}', ['i']],
+		['{items.map(a => a, b => <i />)}', ['i']],
+		['{all(<i />)}', ['i']],
+		['{Item.all(<i />)}', ['i']],
+		['{Item.of(<i />)}', ['i']],
+		['{items.fill(a, <i />)}', ['i']],
+		['{items[map](() => <i />)}', ['i']],
+		['{(a => <b>{a}</b>)(<i />)}', ['i']],
+		['{wrap(<i />).filter(Boolean)}', ['i']],
+		['{Array.from([<i />], item => <b />)}', ['i']],
+		['{List.from(items, item => <i />)}', ['i']],
+		['{List.from([<i />])}', ['i']],
+		['{items.reduce(wrap(<i />), <b />)}', ['i']],
+		['{wrap(items.concat(<i />))}', ['i']],
+	])('%s', (expression, expected) => {
+		expect(readGiven(expression)).toStrictEqual(expected);
+	});
+});
+
+describe('no element is given to code that is not known', () => {
+	test.each([
+		['{<i />}'],
+		['{a && <i />}'],
+		['{a ? <i /> : b ?? <b />}'],
+		['{[<i />, <b />]}'],
+		['{(<i /> as Item)!}'],
+		['{{ a: <i /> }[key]}'],
+		['{{ a: () => <i /> }[key]()}'],
+		['{items.map(item => <i />)}'],
+		['{items?.map(item => <i />)}'],
+		['{items.map(function (item) { if (item) { return <i />; } return <b />; })}'],
+		['{items.map((item => <i />) as Render)}'],
+		['{items.map(a ? item => <i /> : item => <b />)}'],
+		['{items.flatMap(item => [<i />, <b />])}'],
+		['{items.filter(a).map(item => <i />)}'],
+		['{items.filter(item => <i />)}'],
+		['{items.map(async item => <i />)}'],
+		['{await Promise.all(items.map(async item => <i />))}'],
+		['{Promise.all([<i />, a])}'],
+		['{Array(3).fill(<i />)}'],
+		['{[<i />, a].fill(<b />, 1)}'],
+		['{Array.of(<i />, <b />)}'],
+		['{React.Children.map(children, child => <i />)}'],
+		['{items.map(item => item.map(a => <i />))}'],
+		['{items.reduce((all, item) => [...all, <i />], [<b />])}'],
+		['{items.reduceRight((all, item) => [...all, <i />], [])}'],
+		['{items.reduce(add, <i />)}'],
+		['{items.reduce((all, item) => all.concat(<i />), [])}'],
+		['{items.concat(<i />)}'],
+		['{items.concat([<i />], [<b />])}'],
+		['{Array.from({ length: 3 }, () => <i />)}'],
+		['{Array.from([<i />])}'],
+		['{[<i />, a].filter(Boolean)}'],
+		['{[<i />, <b />].slice(0, a)}'],
+		['{(() => <i />)()}'],
+		['{(function () { return <i />; })()}'],
+		['{(a ? () => <i /> : () => <b />)()}'],
+	])('%s', expression => {
+		expect(readGiven(expression)).toStrictEqual([]);
 	});
 });

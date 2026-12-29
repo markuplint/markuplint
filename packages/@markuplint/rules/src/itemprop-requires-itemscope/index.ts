@@ -93,7 +93,8 @@ export default createRule<boolean, null>({
 			const mayBeItemrefTarget =
 				(idAttr != null || idIsUnknown) &&
 				otherHosts.some(({ ids, unknown }) => unknown || (idIsUnknown && ids.size > 0));
-			if (!hasAncestorScope && !isItemrefTarget && !mayBeItemrefTarget) {
+			// What is rendered in another place than the one where it is written may be in an item there
+			if (!hasAncestorScope && !isItemrefTarget && !mayBeItemrefTarget && !el.isRenderedElsewhere) {
 				report({
 					scope: el,
 					message: t(

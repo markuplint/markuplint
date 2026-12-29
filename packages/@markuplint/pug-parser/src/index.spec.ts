@@ -1701,6 +1701,7 @@ html
 		const map = nodeListToDebugMaps(doc.nodeList);
 		expect(map).toStrictEqual([
 			'[1:1]>[1:10](0,9)#ps:Mixin: mixin␣foo',
+			'[2:2]>[2:2](11,11)#unknown(👻): ',
 			'[2:2]>[2:8](11,17)#ps:Conditional (if): if␣bar',
 			'[3:3]>[3:9](20,26)meta: <meta>',
 			'[4:2]>[4:6](28,32)#ps:Conditional (if:else): else',

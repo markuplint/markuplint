@@ -316,11 +316,11 @@ interface Config {
 
 ### `severity`
 
-パースエラーなど、診断のカテゴリごとにデフォルトの深刻度を変えるときに使います。
+パースエラーなど、診断のカテゴリごとにデフォルトの深刻度を変えるときに使います。[インターフェイス](#severity/interface)にない値は無視され、`config-error`として報告されます。`null`は、指定しない場合と同じです。
 
 #### `parseError`
 
-パースエラーの深刻度です。`"off"`または`false`を指定すると、パースエラーは報告されません。致命的でないエラーは、このオプションを設定するまで報告されません。これには、コンパイラーが受け付けないマークアップに対してフレームワークのパーサーが報告するエラー（例: Vueのテンプレート内の`<style>`）も含まれます。コードの一覧は[`parse-error`](/docs/migration/v4-to-v5/rules/parse-error)を参照してください。
+パースエラーの深刻度です。`"off"`または`false`を指定すると、パースエラーは報告されません。致命的でないエラーは、このオプションを設定するまで報告されません。これには、コンパイラーが受け付けないマークアップに対してフレームワークのパーサーが報告するエラー（例: Vueのテンプレート内の`<style>`）も含まれます。コードの一覧は[`parse-error`](/docs/migration/v4-to-v5/rules/parse-error)を参照してください。コードごとに深刻度を変えるには、コードをキーにしたオブジェクトを指定します。書かなかったコードは報告されず、致命的なエラーは`"error"`のままです。
 
 ```json class=config
 {
@@ -347,10 +347,12 @@ interface Config {
 ```ts
 interface Config {
   severity?: {
-    parseError?: 'error' | 'warning' | 'info' | 'off' | boolean;
-    deprecation?: 'error' | 'warning' | 'info' | 'off' | boolean;
+    parseError?: DiagnosticSeverity | { [code: string]: DiagnosticSeverity };
+    deprecation?: DiagnosticSeverity;
   };
 }
+
+type DiagnosticSeverity = 'error' | 'warning' | 'info' | 'off' | boolean;
 ```
 
 ### `rules`
@@ -389,7 +391,7 @@ interface Config {
 
 #### `severity`
 
-`"error"`、`"warning"`、`"info"`のいずれかを指定します。省略可能です。省略した場合は、各ルールの**デフォルトの深刻度**が適用されます。
+`"error"`、`"warning"`、`"info"`のいずれかを指定します。省略可能です。省略した場合は、各ルールの**デフォルトの深刻度**が適用されます。`"warn"`のようなほかの値を指定した場合も同じで、間違いはルールID `config-error`の警告として報告されます。ルールを無効にするには、`"severity": "off"`ではなく`"rule-name": false`と書きます。`null`は、省略した場合と同じです。
 
 #### `options`
 
@@ -510,7 +512,7 @@ Markuplintの組み込みプリセットでは、HTML仕様に基づくルール
 
 ##### `severity`
 
-`'error'`、`'warning'`、`'info'`のいずれかを指定します。省略可能です。指定すると、グループ内のすべてのルールのデフォルトの深刻度を上書きします。
+`'error'`、`'warning'`、`'info'`のいずれかを指定します。省略可能です。指定すると、グループ内のすべてのルールのデフォルトの深刻度を上書きします。ほかの値は無視され、`config-error`として報告されます。ただし`null`は、省略した場合と同じです。
 
 ##### `rules`
 
@@ -952,6 +954,8 @@ Vueのファイルでは、Vue自身が持つネイティブタグのリスト�
 
 要素の属性を参照するルール（`meter-value-bounds`、`label-for-references-labelable`など）は、これが`true`のときだけ、プリテンダーの要素を検査します。`true`でなければ、コンポーネントに書いた属性が要素に渡されるかどうかを判別できないためです。要素を`element`で指定した場合も、[`as.elementFromAttr`](#pretenders/as-element-from-attr)で指定した場合も同じです。
 
+ただし、カスタム要素の`slot`属性は、この指定に関係なく使われます。ブラウザがカスタム要素自身の属性として読み取るためです。
+
 ```jsx
 const MyComponent = props => {
   return <div {...props}>{props.children}</div>;
@@ -1013,7 +1017,46 @@ const Text = ({ align, ...rest }) => {
 </Text>;
 ```
 
-名前の大文字と小文字は区別されません。JSXスキャナーは、コンポーネントが残りのpropsと一緒に分割代入したpropsを、このフィールドに出力します（`({ align, ...rest }) => <p {...rest} />`の`align`）。Vue・Svelte・Astroのテンプレートスキャナーは出力しません。
+名前の大文字と小文字は区別されません。スキャナーはこのフィールドを出力します。JSXスキャナーは、コンポーネントが残りのpropsと一緒に分割代入したprops（`({ align, ...rest }) => <p {...rest} />`の`align`）を、Vue・Svelte・Astroのテンプレートスキャナーは、コンポーネントが宣言したpropsを出力します。
+
+#### `as.dynamicAttrs` {#pretenders/as-dynamic-attrs}
+
+:::caution[実験的機能]
+このプロパティは**実験的**であり、将来のリリースで変更される可能性があります。
+:::
+
+宣言できない属性を要素が持つ可能性がある場合に、`true`を指定します。省略可能です。デフォルトは`false`です。
+
+コンポーネントが自身のprops以外のオブジェクトを要素に展開する場合や、条件によって属性を付ける場合が該当します。`true`を指定すると、属性が不足しているという報告はされなくなります。
+
+```jsx
+const Photo = ({ photo }) => {
+  return <img {...getImageProps(photo)} />;
+};
+```
+
+```json class=config
+{
+  "pretenders": [
+    {
+      "selector": "Photo",
+      "as": {
+        "element": "img",
+        "dynamicAttrs": true
+      }
+    }
+  ]
+}
+```
+
+```jsx
+{
+  /* <img {...不明}>として評価されます。`alt`がなくても報告されません。 */
+}
+<Photo photo={photo} />;
+```
+
+このフィールドは、スキャナーが出力します。
 
 #### `as.elementFromAttr` {#pretenders/as-element-from-attr}
 
@@ -1105,6 +1148,8 @@ const MyPicture = () => {
 `fromAttr`は、コンポーネントを使う側に書かれた属性を、そのフレームワークの規則で検索します。Vueでは、`my-label`と`myLabel`は同じpropですが、`mylabel`は別のpropです。JSXでは完全一致で照合するため、`Label`と`label`は別のpropです。HTMLベースの構文では、DOMの属性名の比較と同じく、ASCIIの大文字と小文字を区別しません。`fromAttr`には、コンポーネントがpropを宣言しているとおりの綴りで名前を書いてください。
 
 同じ属性が2つ書かれている場合、`fromAttr`はフレームワークが採用する方を使います。JSXとMDXでは、後のpropが前のpropを置き換えるため、最後の方です。VueとHTMLベースの構文では、最初の方です。JSXの`<MyButton label="a" label="b" />`は`b`になります。
+
+属性が書かれていなくても、コンポーネントにスプレッドがある場合（`<MyButton {...props} />`）は、スプレッドがそのpropを渡している可能性があります。その場合、スプレッドを持つ要素と同じく、属性がないという報告はしません。`omitIfMissing`を指定していないときは、値が不明な属性があるものとして扱い、値は検査しません。
 
 :::caution[実験的機能]
 `fromAttr`が属性を検索する方法は**実験的**であり、将来のリリースで変更される可能性があります。
@@ -1233,7 +1278,7 @@ const Card = ({ children }) => (
   - `contents`: その要素の中身を、同じ形式のリストで指定します。空のリストは、中身が何もないことを表します。省略した場合、中身は不明として扱われます。
   - `optional`: 条件やループの中にあり、レンダリングされないことがある要素の場合に`true`を指定します。
   - `inheritAttrs`と`omitInheritedAttrs`: [`as.inheritAttrs`](#asinheritattrs)と同じく、コンポーネントに書いた属性をその要素が持つことを表します。
-  - `dynamicAttrs`: 宣言していない属性を持つ可能性がある場合に`true`を指定します。
+  - `dynamicAttrs`: [`as.dynamicAttrs`](#pretenders/as-dynamic-attrs)と同じく、宣言していない属性をその要素が持つ可能性があることを表します。
 - `{ "text": "Save" }`: コンポーネントが常にその位置にレンダリングするテキストです。
 - `{ "slot": true }`: コンポーネントに渡した子要素が置かれる位置です。
 - `{ "dynamic": true }`: その位置にレンダリングされるものの内容が不明な場合（式、条件分岐、別のコンポーネントなど）に指定します。必須の子要素が欠けているかどうかの検査はスキップされます。
@@ -1326,6 +1371,8 @@ const Card = ({ title, children }) => (
 - リストから判別できないことは報告されません。`contents`のない要素の中身と、`{ "dynamic": true }`の内容が該当します。たとえば、名前になりうるものがそのような項目だけのコンポーネントを、`require-accessible-name`は報告しません。
 - デフォルト以外のスロットを表す項目はありません。そこに渡したもの（Vueの`<template #head>`、Astroの`slot="head"`）は、リストで内容が不明になっている位置にあるとみなされます。リストに不明な部分がない場合は、コンポーネントのどの位置にもありうるとみなされます。
 
+JSX・MDX・Svelteでは、コンポーネントの子要素もpropsの一つなので、属性で渡すこともできます。子要素を書いていないコンポーネントに`children`属性やスプレッドがある場合（`<MyButton {...props} />`）、子要素は不明とみなされ、不足しているという報告はされません。`slots`が`null`の場合は対象外です。
+
 コンポーネントがルートに複数の要素をレンダリングする場合は、`element`に`"#fragment"`を指定します。その場合、コンポーネント自身は要素として扱われず、親の中のその位置に`contents`が置かれます。
 
 #### `filePath` {#pretenders/file-path}
@@ -1352,7 +1399,7 @@ const Card = ({ title, children }) => (
 
 `pretenders`の**オブジェクト形式**では、`scan`フィールドで**動的コンポーネントスキャン**を有効にできます。Markuplintがコンポーネントのファイルをスキャンしてプリテンダーを生成するため、すべてのコンポーネントを手で列挙する必要はありません。
 
-スキャンには`@markuplint/pretenders`が必要です。`markuplint`をインストールしても、このパッケージはインストールされません。プロジェクトに追加してください。Vue、Svelte、Astroのファイルをスキャンするには、その言語のパーサーパッケージ（`@markuplint/vue-parser`、`@markuplint/svelte-parser`、`@markuplint/astro-parser`）も必要です。`@markuplint/pretenders`がない場合、Markuplintはインストール方法を示すメッセージを出力して失敗します。
+スキャンには`@markuplint/pretenders`が必要です。`markuplint`をインストールしても、このパッケージはインストールされません。プロジェクトに追加してください。Vue、Svelte、Astroのファイルをスキャンするには、その言語のパーサーパッケージ（`@markuplint/vue-parser`、`@markuplint/svelte-parser`、`@markuplint/astro-parser`）も必要です。`@markuplint/pretenders`がない場合、Markuplintはインストール方法を示すメッセージを出力して失敗します。このパッケージは[ネイティブコード](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code)で動作します。macOS・Windows・Linuxでは、ネイティブコードも一緒にインストールされます。
 
 ```shell npm2yarn
 npm install -D @markuplint/pretenders
@@ -1399,6 +1446,8 @@ Reactのクラスコンポーネントも、次の両方を満たせばスキャ
 スキャンするコンポーネントファイルのglobパターン（またはその配列）を指定します。必須です。
 相対パスのパターンは、設定ファイルのあるディレクトリが基準となります。
 
+一致したJS/TSファイルがインポートするJS/TSファイルもスキャンします。相対パス、ワークスペースのパッケージ名、`tsconfig.json`または`jsconfig.json`の`paths`のエイリアスによるインポートが対象です。
+
 ##### `scan[].ignoreComponentNames`
 
 スキャン結果から除外するコンポーネント名の配列を指定します。ファイル名から付けられた名前も対象です。省略可能です。
@@ -1444,7 +1493,7 @@ Reactのクラスコンポーネントも、次の両方を満たせばスキャ
 検査対象のファイルから最大8段までインポートをたどります。次のものも、インポートと同じようにたどります。
 
 - JS/TSファイルの再エクスポート（`export ... from`）。検査対象のファイル自身がMDXの場合は、そのファイルの再エクスポートも含みます。そのため、バレルファイル経由でインポートしたコンポーネントも検出されます。バレルファイルの経由も1段に含めます。
-- 文字列リテラルを指定した動的な`import()`（Reactの`lazy(() => import('./Item'))`など）。テンプレートリテラルや変数を指定したものはたどりません。
+- 文字列リテラルを指定した動的な`import()`（Reactの`lazy(() => import('./Item'))`など）。変数や、埋め込みのあるテンプレートリテラルを指定したものはたどりません。
 
 段数の上限は、オブジェクト形式の`depth`で変更できます。`0`を指定すると、検査対象のファイル自身だけが対象になります。`extends`で設定をマージする場合は、後の設定の`auto`が前の設定の`auto`を丸ごと置き換えます。そのため、`{}`を指定すると上限は8に戻ります。
 
@@ -1532,7 +1581,7 @@ Reactのクラスコンポーネントも、次の両方を満たせばスキャ
 
 Vueのファイルで`lang="tsx"`または`lang="jsx"`を指定したスクリプトは、`.tsx`ファイルとして解析されます。そのため、JSXを含んでいてもインポートが検出されます。
 
-MDXファイルのESMに、es-module-lexerで解析できないJSXが含まれている場合は、TypeScriptのパーサーがTSXとして解析します。このパーサーが構文エラーを検出したスクリプトは、インポートがないものとして扱われます。
+MDXファイルのESMは、TSXとして解析されます。ファイルに構文エラーがあっても、エラーのない文にあるインポートとエクスポートは検出されます。
 
 ##### 解決できないコンポーネント {#pretenders/auto-unresolved}
 
@@ -1569,6 +1618,7 @@ type OriginalNode = {
 
   inheritAttrs?: boolean;
   omitInheritedAttrs?: string[];
+  dynamicAttrs?: boolean; // @experimental
   elementFromAttr?: string;
   attrs?: {
     name: string;

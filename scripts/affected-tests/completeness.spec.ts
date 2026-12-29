@@ -131,6 +131,8 @@ describe('a spec that names a Markdown file', () => {
 		'scripts/release-lines/',
 		// Names Markdown files only as the content of a fake repository.
 		'scripts/release-reminder/',
+		// Names Markdown files only as the paths of a change, which it gives to the function that it tests.
+		'scripts/ci-gate/changes.spec.ts',
 	];
 	const COMMENT_LINE = /^\s*(?:\*|\/\/|\/\*)/;
 	const MARKDOWN_PATH_LITERAL = /(['"`])[^'"`\n]*\.md\1/;

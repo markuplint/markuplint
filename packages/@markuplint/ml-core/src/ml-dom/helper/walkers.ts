@@ -1,8 +1,10 @@
+import type { MLBlock } from '../node/block.js';
 import type { MLChildNode } from '../node/child-node.js';
+import type { MLElement } from '../node/element.js';
 import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { isFlattened } from './child-nodes.js';
+import { isFlattened, toChildNodes } from './child-nodes.js';
 
 export type Walker<T extends RuleConfigValue, O extends PlainData = undefined, N = MLNode<T, O>> = (
 	node: N,
@@ -19,10 +21,46 @@ export function syncWalk<T extends RuleConfigValue, O extends PlainData = undefi
 ) {
 	for (const node of nodeList) {
 		if (node.is(node.ELEMENT_NODE) || node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-			syncWalk([...node.childNodes], walker);
+			syncWalk(getChildNodesToWalk(node), walker);
 		}
 		walker(node);
 	}
+}
+
+/**
+ * How far a walk goes:
+ *
+ * - `element`: what is in an element. It does not go into what the framework renders in another place
+ *   (`MLElement#rendersContentElsewhere`, `MLBlock#rendersElsewhere`), which is not in the element.
+ * - `tree`: what is in a tree. What is rendered in another place is in it, in the place where it is written, as the place
+ *   where it is rendered is not told.
+ * - `every-tree`: every tree that is written there.
+ */
+export type WalkReach = 'element' | 'tree' | 'every-tree';
+
+/** `MLNode#childNodes`, with those of a block that renders them in another place, which has none */
+function getChildNodesToWalk<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLElement<T, O> | MLBlock<T, O>,
+): MLChildNode<T, O>[] {
+	return toChildNodes(node.getPureChildNodes());
+}
+
+/**
+ * @param node - An element or a block
+ * @param reach - How far the walk goes
+ * @returns Whether it goes into the node
+ */
+function goesInto<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLElement<T, O> | MLBlock<T, O>,
+	reach: WalkReach,
+): boolean {
+	if (reach === 'every-tree') {
+		return true;
+	}
+	const isElsewhere = node.is(node.ELEMENT_NODE) ? node.rendersContentElsewhere : node.rendersElsewhere;
+	return isElsewhere ? reach === 'tree' : !(node.is(node.ELEMENT_NODE) && node.isHTMLTemplateElement);
 }
 
 /**
@@ -31,34 +69,26 @@ export function syncWalk<T extends RuleConfigValue, O extends PlainData = undefi
  * Within one tree means it does not go into the children of an HTML `template` element, which
  * are a tree of their own (see `tree-scope.ts`), and it does not report a `template` element that is
  * in no tree (a declarative shadow root is attached to its parent, or whether it is cannot be told).
- * With `across`, it goes into every tree and reports every node, in the order of the markup.
+ * With `every-tree`, it goes into every tree and reports every node, a tree in the place of the element that holds it.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
  * @param nodeList - The nodes to start with: the children of the root of the tree
  * @param walker - Called with each node
- * @param across - Whether to go into the trees that other trees hold
+ * @param reach - How far to go
  */
 export function walkTree<T extends RuleConfigValue, O extends PlainData = undefined>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	nodeList: ReadonlyArray<MLNode<T, O>>,
 	walker: SyncWalker<T, O>,
-	across = false,
+	reach: WalkReach,
 ) {
 	for (const node of nodeList) {
-		if (node.is(node.ELEMENT_NODE)) {
-			const holdsOtherTree = node.isHTMLTemplateElement;
-			if (across || !node.isInNoTree) {
-				walker(node);
-			}
-			if (across || !holdsOtherTree) {
-				walkTree([...node.childNodes], walker, across);
-			}
-			continue;
+		if (reach === 'every-tree' || !(node.is(node.ELEMENT_NODE) && node.isInNoTree)) {
+			walker(node);
 		}
-		walker(node);
-		if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-			walkTree([...node.childNodes], walker, across);
+		if ((node.is(node.ELEMENT_NODE) || node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) && goesInto(node, reach)) {
+			walkTree(getChildNodesToWalk(node), walker, reach);
 		}
 	}
 }
@@ -71,7 +101,7 @@ export function walkTree<T extends RuleConfigValue, O extends PlainData = undefi
  * @template O - The rule options type
  * @param nodes - The nodes to start with, as they are written (`MLNode#getPureChildNodes`)
  * @param walker - Called with each node, and whether it is not one of {@link walkTree}
- * @param across - Whether to go into the trees that other trees hold
+ * @param reach - How far to go
  */
 export function walkWrittenTree<T extends RuleConfigValue, O extends PlainData = undefined>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -81,15 +111,14 @@ export function walkWrittenTree<T extends RuleConfigValue, O extends PlainData =
 		node: MLChildNode<T, O>,
 		flattened: boolean,
 	) => void,
-	across: boolean,
+	reach: WalkReach,
 ) {
 	for (const node of nodes) {
-		const isElement = node.is(node.ELEMENT_NODE);
-		if (across || !isElement || !node.isInNoTree) {
+		if (reach === 'every-tree' || !(node.is(node.ELEMENT_NODE) && node.isInNoTree)) {
 			walker(node, isFlattened(node));
 		}
-		if (isElement ? across || !node.isHTMLTemplateElement : node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-			walkWrittenTree(node.getPureChildNodes(), walker, across);
+		if ((node.is(node.ELEMENT_NODE) || node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) && goesInto(node, reach)) {
+			walkWrittenTree(node.getPureChildNodes(), walker, reach);
 		}
 	}
 }

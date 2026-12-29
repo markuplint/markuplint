@@ -248,7 +248,7 @@ describe('templateScanner', () => {
 			// Same decoy ordering as above, but the wrapper reaches subA/Button.vue
 			// indirectly: `barrel/index.ts` re-exports it. Re-export chains have to
 			// recognize a template-component target the same way a direct import
-			// does — otherwise the SFC gets parsed as TypeScript in search of an
+			// does — otherwise the SFC gets parsed as a module in search of an
 			// export table it can never have, and resolution falls back to the flat
 			// name index, picking subB's `Button` (div).
 			const result = await templateScanner([

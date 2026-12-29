@@ -5,16 +5,13 @@
  * frontmatter / ESM blocks in component files, linking template component
  * usage to source file locations.
  *
- * Uses es-module-lexer (WASM-based) to identify import specifiers, then
- * supplements with regex parsing on statement slices to extract local names.
- * es-module-lexer does not read every JSX, so a script block that declares `lang="tsx"` /
- * `"jsx"` is read with the TypeScript parser from the start, as a `.tsx` file is, and a source the
- * lexer rejects (MDX's ESM that holds JSX, markdown) is read with it when it finds no syntax error.
+ * What a script imports is read by the native code (`SourceFile` of `../source-file.ts`), for a script
+ * block as for a file of JavaScript. Of one with a syntax error, the other statements are read.
  *
  * ## Supported frameworks
  *
  * - Vue `<script setup>` (via `@markuplint/vue-parser/component-scanner`)
- * - Vue Options API `components` property (fallback; uses built-in regex extraction)
+ * - Vue Options API `components` property (fallback; built-in extraction of the block)
  * - Svelte `<script>` tags (via `@markuplint/svelte-parser/component-scanner`), and the
  *   `{#await import('./C.svelte') then { default: C }}` blocks of the template (its scanner's
  *   `extractTemplateImports`), read as the `const { default: C } = await import('./C.svelte')`
@@ -26,13 +23,14 @@
  *
  * Dynamic imports with string literal specifiers (`import('./path')`) are
  * included in the bindings with `type: 'dynamic'`. A dynamic import is bound under the
- * name it is assigned to or read into, as `./dynamic-import-name.ts` decides
+ * name it is assigned to or read into, as the crate `markuplint-module-index` decides
  * (`const X = lazy(() => import('./X'))` is `X`, and so is
  * `const { X } = await import('./X')`), so a lookup by name finds it like the
  * static import of that export. The whole module read into a variable
  * (`const UI = await import('./ui')`) is a `type: 'namespace'` binding, like
  * `import * as UI from './ui'`. One that is not named uses `localName: '*'` as a
- * sentinel. Template literal and variable specifiers are excluded.
+ * sentinel. Variables, and template literals with substitutions, are
+ * excluded.
  *
  * ## Barrel file resolution
  *
@@ -62,21 +60,19 @@ import path from 'node:path';
 
 import { isComponentName, isSVGElement } from '@markuplint/parser-utils';
 import { camelize, capitalize, isMultiWordName, vueTagNameMatches } from '@markuplint/shared';
-import ts from 'typescript';
 
-import { getExportTable, getReExportSources } from '../export-table.js';
+import { getReExportSources } from '../export-table.js';
 import {
 	getLoadedComponentNameRule,
 	getLoadedNativeTagRule,
 	getScanner,
 	loadComponentNameRule,
 } from '../scanner-loader.js';
+import { sourceFileOf } from '../source-file.js';
 
-import { collectImportBindings, scriptKindForJsxLang, scriptKindForPath } from './analyze-jsx-imports.js';
-import { extractVueScript, extractVueOptionsApiRegistrations, extractMdxEsm } from './extract-script-source.js';
+import { extractVueScript, extractMdxEsm } from './extract-script-source.js';
 import { parseImports } from './parse-imports.js';
 export { resolveBarrelExport } from './resolve-barrel.js';
-export { collectImportBindings, scriptKindForPath } from './analyze-jsx-imports.js';
 
 export type { ImportBinding, ImportAnalysisResult } from './types.js';
 
@@ -85,8 +81,7 @@ export type { ImportBinding, ImportAnalysisResult } from './types.js';
  * Superset of template scanner's framework types — includes MDX which
  * is a component usage site (not definition), making it relevant
  * for import analysis but not for template scanning. `jsx` covers plain
- * TS/JS source (including TSX/JSX), analyzed via the TypeScript AST instead
- * of es-module-lexer, which fails to parse JSX syntax.
+ * TS/JS source (including TSX/JSX).
  */
 type ImportFrameworkType = 'vue' | 'svelte' | 'astro' | 'mdx' | 'jsx';
 
@@ -129,17 +124,17 @@ async function extractScriptSource(
 }
 
 /**
- * The bindings of a script block. A block that declares `lang="tsx"` or `lang="jsx"` holds JSX,
- * which es-module-lexer cannot read whatever the JSX is, so it is read with the TypeScript parser
- * as a `.tsx` file is; any other block goes to {@link parseImports}.
+ * Whether the `lang` of a script block says that it can have JSX.
+ *
+ * @param lang - The value of the attribute
+ * @returns Whether it does, in any case of the letters
  */
-function parseScript(
-	block: Readonly<{ content: string; lang?: string }>,
-): Promise<readonly ImportBinding[]> | readonly ImportBinding[] {
-	const scriptKind = scriptKindForJsxLang(block.lang);
-	return scriptKind === null
-		? parseImports(block.content)
-		: collectImportBindings(ts.createSourceFile('script', block.content, ts.ScriptTarget.Latest, true, scriptKind));
+export function isJsxLang(lang: string | undefined): boolean {
+	return lang !== undefined && /^[jt]sx$/i.test(lang);
+}
+
+function parseScript({ content, lang }: Readonly<{ content: string; lang?: string }>) {
+	return parseImports(content, isJsxLang(lang));
 }
 
 /**
@@ -164,7 +159,7 @@ export async function analyzeImports(filePath: string, source: string): Promise<
 	await loadComponentNameRule(path.extname(filePath).toLowerCase());
 
 	if (framework === 'jsx') {
-		return { bindings: collectImportBindings(parseJsLike(filePath, source)) };
+		return { bindings: sourceFileOf(filePath, source).module.bindings };
 	}
 
 	// Vue Options API requires special handling: extract regular <script>,
@@ -174,7 +169,7 @@ export async function analyzeImports(filePath: string, source: string): Promise<
 		if (!scriptSource) {
 			return analyzeVueOptionsApi(source);
 		}
-		const bindings = await parseScript(scriptSource);
+		const bindings = parseScript(scriptSource);
 		return { bindings };
 	}
 
@@ -187,7 +182,7 @@ export async function analyzeImports(filePath: string, source: string): Promise<
 	}
 
 	// MDX's ESM may hold JSX (`export const meta = <X />`), so it is read as TSX.
-	const bindings = await parseImports(scriptSource.content, framework === 'mdx' ? ts.ScriptKind.TSX : undefined);
+	const bindings = parseImports(scriptSource.content, framework === 'mdx');
 	return { bindings: [...bindings, ...templateBindings] };
 }
 
@@ -195,7 +190,7 @@ export async function analyzeImports(filePath: string, source: string): Promise<
  * The bindings of the expressions of the template that load a module (`{#await import('./C.svelte') then
  * { default: C }}`), for a language whose scanner reports them (`extractTemplateImports`). Each is read
  * as the script it stands for, `const { default: C } = await import('./C.svelte')`, so that the names
- * come out of the one rule that reads them there (`dynamicImportNames` of `./dynamic-import-name.ts`), and one at a time, so that
+ * come out of the one rule that reads them there, and one at a time, so that
  * two blocks that bind the same name do not declare it twice. The statement sits in an `async` function
  * so that `await` is one wherever the expression starts.
  */
@@ -204,15 +199,7 @@ async function analyzeTemplateImports(filePath: string, source: string): Promise
 	const blocks = scanner?.extractTemplateImports?.(source) ?? [];
 	return blocks.flatMap(({ expression, value }) => {
 		const statement = value === undefined ? `await ${expression};` : `const ${value} = await ${expression};`;
-		return collectImportBindings(
-			ts.createSourceFile(
-				'template',
-				`(async () => { ${statement} });`,
-				ts.ScriptTarget.Latest,
-				true,
-				ts.ScriptKind.TS,
-			),
-		);
+		return sourceFileOf('template.ts', `(async () => { ${statement} });`).module.bindings;
 	});
 }
 
@@ -239,8 +226,8 @@ export async function collectReferencedModules(filePath: string, source: string)
 			return null;
 		}
 		case 'jsx': {
-			const sourceFile = parseJsLike(filePath, source);
-			return distinct([...collectImportBindings(sourceFile).map(b => b.source), ...reExportSources(sourceFile)]);
+			const file = sourceFileOf(filePath, source);
+			return distinct([...file.module.bindings.map(b => b.source), ...getReExportSources(file.exports)]);
 		}
 		case 'mdx': {
 			// The same extraction and import parsing as `analyzeImports`, done here so
@@ -249,9 +236,10 @@ export async function collectReferencedModules(filePath: string, source: string)
 			if (!esm) {
 				return [];
 			}
-			const bindings = await parseImports(esm.content, ts.ScriptKind.TSX);
-			// MDX ESM may hold JSX (`export const meta = <X />`), so it is parsed as TSX.
-			return distinct([...bindings.map(b => b.source), ...reExportSources(parseJsLike('esm.tsx', esm.content))]);
+			// It may hold JSX (`export const meta = <X />`)
+			const bindings = parseImports(esm.content, true);
+			const { exports } = sourceFileOf('script.tsx', esm.content);
+			return distinct([...bindings.map(b => b.source), ...getReExportSources(exports)]);
 		}
 		default: {
 			const analysis = await analyzeImports(filePath, source);
@@ -260,35 +248,26 @@ export async function collectReferencedModules(filePath: string, source: string)
 	}
 }
 
-function reExportSources(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	sourceFile: ts.SourceFile,
-): string[] {
-	return getReExportSources(getExportTable(sourceFile));
-}
-
 function distinct(specifiers: readonly string[]): string[] {
 	return [...new Set(specifiers)];
 }
 
-function parseJsLike(filePath: string, source: string) {
-	return ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, scriptKindForPath(filePath));
-}
-
-async function analyzeVueOptionsApi(source: string): Promise<ImportAnalysisResult> {
+function analyzeVueOptionsApi(source: string): ImportAnalysisResult {
 	const scriptBlock = extractVueScript(source);
 	if (!scriptBlock) {
 		return { bindings: [] };
 	}
 
-	const allBindings = await parseScript(scriptBlock);
-	const registrations = extractVueOptionsApiRegistrations(
+	const allBindings = parseScript(scriptBlock);
+	const { registrations, isBroken } = sourceFileOf(
+		isJsxLang(scriptBlock.lang) ? 'script.tsx' : 'script.ts',
 		scriptBlock.content,
-		scriptKindForJsxLang(scriptBlock.lang) ?? undefined,
-	);
+	).module;
 
 	if (registrations.length === 0) {
-		return { bindings: [] };
+		// The option can be in the statement with the syntax error. Most of what a component imports from files of
+		// components is registered, so none is left out while it is edited
+		return { bindings: isBroken ? allBindings : [] };
 	}
 
 	// The binding of an import that is registered, in the order of the imports. A template names it

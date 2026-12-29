@@ -8,7 +8,7 @@ An API and a CLI that generate the data for [pretenders](https://markuplint.dev/
 
 | Framework   | Extensions                   | Scanner           | Approach                              |
 | ----------- | ---------------------------- | ----------------- | ------------------------------------- |
-| React / JSX | `.js`, `.jsx`, `.ts`, `.tsx` | `jsxScanner`      | TypeScript compiler API               |
+| React / JSX | `.js`, `.jsx`, `.ts`, `.tsx` | `jsxScanner`      | Native code (`@markuplint/js-native`) |
 | Vue         | `.vue`                       | `templateScanner` | MLAST via `@markuplint/vue-parser`    |
 | Svelte      | `.svelte`                    | `templateScanner` | MLAST via `@markuplint/svelte-parser` |
 | Astro       | `.astro`                     | `templateScanner` | MLAST via `@markuplint/astro-parser`  |
@@ -32,6 +32,10 @@ To scan Vue, Svelte or Astro files, also install the parser package for that lan
 The JSX scanner needs no parser. The parser of a language also decides which names are component names in it (and, for Vue, which tags are native). To resolve components in JSX and MDX with `pretenders.auto`, install `@markuplint/jsx-parser` and `@markuplint/mdx-parser`. If the parser of a language is not installed, the rule that most languages share is used.
 
 markuplint needs this package for the `pretenders.scan` and `pretenders.auto` options, and for a pretender that has a `filePath`. That includes a pretender written by hand, one from a scan, and one in the data of `pretenders.files` and `pretenders.imports` (the CLI below writes `filePath`). If the package is missing, markuplint fails with an error that says how to install it.
+
+### Platforms
+
+This package runs native code, which is installed with this package on macOS and Windows (x64 and arm64) and on Linux (x64 and arm64, with glibc 2.28 or later, or with musl). Every scan needs it, whatever the language of the components: it reads JavaScript and TypeScript, the scripts of Vue, Svelte and Astro files included, and finds the files that they import. If the code is not found, or on another platform, see [the FAQ](https://markuplint.dev/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code).
 
 ## CLI usage
 
@@ -152,7 +156,7 @@ A name imported from a package is not looked up among the components of the proj
 - No `paths` pattern in the TypeScript project of the importing file matches it.
 - That project has no `baseUrl`.
 
-The TypeScript project of a file is the nearest `tsconfig.json`, or the nearest `jsconfig.json` if there is no tsconfig. If that file only has `references` to other projects, it is the referenced project whose `include` or `files` contain the importing file.
+The TypeScript project of a file is the nearest `tsconfig.json` or `jsconfig.json`. If a directory has both, it is the `tsconfig.json`. If that file only has `references` to other projects, it is the referenced project whose `include` or `files` contain the importing file.
 
 An alias that only a bundler knows (`resolve.alias` in Vite) therefore looks like a package. Declare it in `paths` in `tsconfig.json` or `jsconfig.json`.
 
@@ -170,9 +174,16 @@ The following are not watched, so changes to them are applied only when the conf
 
 ### JSX scanner
 
-The JSX scanner analyzes the components in a file with the TypeScript compiler API. It searches for functions that return elements, and uses the name of the function or of the variable that holds it. For example, if a function named `Foo` returns a `<div>`, the component `Foo` pretends to be a `div`. A default export without a name (`export default () => …`, `export default function () {…}`, `export default memo(() => …)`) is named after its file, as a template component is (see [Template scanner](#template-scanner)).
+The JSX scanner analyzes the components in a file with native code written in Rust (`@markuplint/js-native`). It searches for functions that return elements, and uses the name of the function or of the variable that holds it. For example, if a function named `Foo` returns a `<div>`, the component `Foo` pretends to be a `div`. A default export without a name (`export default () => …`, `export default function () {…}`, `export default memo(() => …)`) is named after its file, as a template component is (see [Template scanner](#template-scanner)).
 
 React class components are supported too. A class that extends `Component` or `PureComponent` (also `React.Component`, with or without type arguments) and has an instance method `render`, or a property `render` that holds a function, pretends to be the element that `render` returns. Its props are `this.props.x` and `const { x } = this.props`. `children` is always the content, not a prop. A `static render` is not used.
+
+A declaration with `@pretends null` in the JSDoc comment right before it is not scanned. The comment is before the statement, `export` included, or before the name of the variable:
+
+```jsx
+/** @pretends null */
+export const Icon = () => <svg />;
+```
 
 The base class is recognized only by its name, like a loader, and the module that `Component` is imported from is not checked. A class that extends any other name (your own base class, `Preact.Component`, `import { Component as C }`) is skipped, because the scanner does not type-check and can't determine what the base class does with `render`.
 
@@ -241,7 +252,7 @@ const Field = ({ label, children }) => (
 ]
 ```
 
-The element of a component is determined by what its own `return` statements can return. A function nested in the returned element (`items.map(...)`) is not a return of the component.
+The element of a component is determined by what its own `return` statements can return. A function nested in the returned element (`items.map(...)`) is not a return of the component. A value is followed through variables, conditions, objects and lists, and the calls of functions in the same file, so an element that is stored in a variable first (`const root = <div />; return root;`) is found too. What an imported function returns is unknown.
 
 - If branches render different elements, no pretender is created.
 - If branches render the same element, only the attributes that they share are kept, and the slot only if they agree on it.
@@ -253,9 +264,12 @@ Attributes are recorded as follows:
 - A string literal (`title="x"`) is a static value.
 - An expression is `{ "expression": "code" }`, with the code as it is written. For example, `aria-busy={true}` is `{ "expression": "true" }`, `title={'x'}` is `{ "expression": "'x'" }`, and `tabIndex={selected ? 0 : -1}` is `{ "expression": "selected ? 0 : -1" }`. The scanner does not check whether the code is a literal. `@markuplint/ml-core` interprets it in the same way as the code in an element written directly. A literal becomes what the framework renders (`aria-busy={true}` is `aria-busy="true"`, and `disabled={false}` is no attribute), and any other code is a dynamic value.
 - A prop of the component passed on as it is (`aria-label={label}` or `aria-label={props.label}`) is `{ "fromAttr": "label", "omitIfMissing": true }`. The attribute gets the value written where the component is used, and is omitted if none is written there.
-- A prop with a default value (`({ type = 'button' })`), the rest of the props, and an expression that is more than the name of a prop (`label ?? 'x'`) are `{ "expression": "code" }`, which is dynamic. Only the syntax is checked, so if the component declares the same name again inside, the name is not treated as the prop.
-- A spread of the rest of the props (`({ align, ...rest }) => <p {...rest} />`) is `inheritAttrs`. The props that are taken out before the rest are `omitInheritedAttrs` (`["align"]`), because the rest does not have them. Destructuring in the body (`const { align, ...rest } = props`) is supported too. A spread of anything else (`{...props}`) passes on every prop.
-- If the tag is a prop with a default string (`({ as: Tag = 'p', ...rest }) => <Tag {...rest} />`), it is `element: "p"` and `elementFromAttr: "as"`. The element is the value written for the prop where the component is used, or `p` if none is written. Without a default, `element` is the name of the tag, which is a component that stays unresolved until a value is written for the prop. Only the JSX scanner writes `elementFromAttr`. The template scanners do not.
+- A prop with a default value (`({ type = 'button' })`), the rest of the props, and an expression that is more than a prop (`label ?? 'x'`) are `{ "expression": "code" }`, which is dynamic. If the value is the same in every case, it is that value, also for a name (`` const id = `a-${1}` ``, or `const n = 1` for `tabIndex={n}`).
+- An attribute that only some of the branches write is not recorded, and the pretender has `dynamicAttrs: true`: the element may have attributes that are not recorded.
+- A spread of the rest of the props (`({ align, ...rest }) => <p {...rest} />`) is `inheritAttrs`. The props that are taken out before the rest are `omitInheritedAttrs` (`["align"]`), because the rest does not have them. Destructuring in the body (`const { align, ...rest } = props`) is supported too. A spread of all the props (`{...props}`) passes on every prop.
+- A spread of an object that the component creates (`{...{ id: 'a' }}`, `{...defaults}`) is recorded as its attributes. A spread of anything else (`{...getProps()}`) is `dynamicAttrs: true`.
+- If the tag is a prop with a default string (`({ as: Tag = 'p', ...rest }) => <Tag {...rest} />`, or `const Tag = props.as ?? 'p'`), it is `element: "p"` and `elementFromAttr: "as"`. The element is the value written for the prop where the component is used, or `p` if none is written. Without a default, `element` is the name of the tag, which is a component that stays unresolved until a value is written for the prop. Only the JSX scanner writes `elementFromAttr`. The template scanners do not.
+- A character reference in a value (`title="a &amp; b"`) is recorded as the character that the language reads it as.
 - `aria-label` and similar attributes are recorded as attributes, never as `aria`. `aria.name` would take precedence over `aria-labelledby`, and the source of a component does not say that. The accessible name is computed from the attributes.
 
 Known limitations:
@@ -264,6 +278,7 @@ Known limitations:
   - Its own `slots` and `contents` are combined with those of `Base`. The `span` above is placed where `Base` renders its children.
   - The attributes that it writes on `Base` (`<Base type="submit">`) are added only if `Base` spreads its props (`inheritAttrs`), because that is the only way they reach the element. If both write the same attribute, it is kept when the values are the same, and is dynamic otherwise.
   - The result has `inheritAttrs` only if both components spread their props.
+  - If the outer component may write attributes that are not recorded (`dynamicAttrs`), so may each element that gets a prop of `Base`.
   - An attribute of `Base` that uses a prop of `Base` (`{ "fromAttr" }`) gets the value that the outer component writes for that prop. It is omitted if the outer component does not pass the prop.
   - ARIA properties are not merged.
 - Content for a slot other than the default one (`<template #head>` in Vue, `slot="head"` in Astro) is not placed in `contents`. The place of such a slot is recorded as `{ "dynamic": true }`.
@@ -288,7 +303,7 @@ The scanner gets the declared props from the script (`<script setup>` in Vue, th
 
 These are not supported: `props` in the Options API, a type that is not a literal (`defineProps<Props>()`), and a prop with a default value. If a Vue prop has the Boolean type and is not passed, its value is `false`, not `undefined`, so Vue renders the attribute with `"false"`. The scanner omits the attribute, because it does not resolve types.
 
-`inheritAttrs` is set if the root element spreads the props (`{...rest}` from destructuring, `{...$$restProps}`, `{...Astro.props}`). In Vue, attributes fall through to the root element of a template with a single root, so it is set for those components unless they have `inheritAttrs: false`. `v-bind="$attrs"` on the root also sets it. The props that the component declares are not passed on as attributes, so they are listed in `omitInheritedAttrs`.
+`inheritAttrs` is set if the root element spreads the props (`{...rest}` from destructuring, `{...$$restProps}`, `{...Astro.props}`). In Vue, attributes fall through to the root element of a template with a single root, so it is set for those components unless they have `inheritAttrs: false`. `v-bind="$attrs"` on the root also sets it. A spread of anything else (`{...attrs}`, `v-bind="attrs"`) is `dynamicAttrs: true`. The props that the component declares are not passed on as attributes, so they are listed in `omitInheritedAttrs`.
 
 ```vue
 <template>
@@ -326,9 +341,9 @@ The import resolver extracts the import bindings of a component file, which conn
 - Svelte `<script>` (via `@markuplint/svelte-parser/component-scanner`; the instance script is used before the module script)
 - Astro frontmatter (via `@markuplint/astro-parser/component-scanner`)
 - MDX top-level ESM (built-in)
-- JS/TS/JSX/TSX (`.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.mts`, `.cts`): analyzed with the TypeScript AST, because `es-module-lexer` cannot parse JSX syntax and non-standard TS constructs
+- JS/TS/JSX/TSX (`.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.mts`, `.cts`)
 
-A dynamic import with a string literal specifier (`import('./path')`) is a binding with `type: 'dynamic'`. Specifiers that are template literals or variables are excluded.
+A dynamic import with a string literal specifier (`import('./path')`) is a binding with `type: 'dynamic'`. A template literal without substitutions is such a string too. Other template literals and variables are excluded.
 
 A dynamic import gets the name that it is assigned to if its loader function is passed to a loader. Loaders are recognized by name: `lazy` (also `React.lazy`), `defineAsyncComponent`, `dynamic` (Next.js), and `loadable` and `Loadable` (react-loadable). Other names for a loader are recognized too:
 
@@ -381,6 +396,8 @@ A default export in JSX/TSX without a name is named after its file, so one file 
 
 A name that the file imports from a package (installed or not, directly or through a re-export) is not a component of the project. All scanned components with that name are dropped for that file, even if there is only one. Otherwise a `Button` imported from a package would be linted as the project's own `Button`. To define a pretender for a component from a package, write the entry in the config by hand. An entry without a `filePath` is never changed.
 
+Within a file, a component is the one that the name refers to there. If a file declares a variable with the name (`const Icon = icons[kind]`) and it is not a component that the scanner can analyze, a component of another file with the same name is not used for it.
+
 Programs that keep running and resolve pretenders again after files are edited (watch mode, editor extensions) must call [`clearPretenderCaches()`](#clearpretendercaches) after each edit. Otherwise changes such as a renamed export or a new `paths` alias in the tsconfig have no effect until the process ends.
 
 ## API
@@ -405,13 +422,13 @@ const pretenders = await scan([
 | ------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `files`                        | `readonly string[]`  | Absolute file paths to scan                                                                                                                                                                                                                         |
 | `options.ignoreComponentNames` | `readonly string[]`  | Component names to exclude from results (in a Vue, Svelte or Astro file, names are converted to PascalCase: `base-button` is `BaseButton`)                                                                                                          |
-| `options.followImports`        | `boolean`            | Whether the JSX scanner also scans the files that the given JS/TS files import (default `true`; `autoScan` passes `false` to keep its own depth limit)                                                                                              |
+| `options.followImports`        | `boolean`            | Whether the JSX scanner also scans the files that the given JS/TS files import, by a relative path, the name of a workspace package, or an alias of `paths` (default `true`; `autoScan` passes `false` to keep its own depth limit)                 |
 | `options.dependencies`         | `Set<string>`        | A set to which the scan adds the files that its result depends on (see [Dependencies](#dependencies))                                                                                                                                               |
 | `options.entry`                | `PretenderScanEntry` | The file being linted, `{ filePath: string; bindings: readonly ImportBinding[] }` (`filePath` is absolute). The names that it gives to imported components are added as pretenders. `autoScan` passes it. A `scan` of a fixed set of files has none |
 
 ### `jsxScanner(files, options)`
 
-Scans JSX/TSX files with the TypeScript compiler API.
+Scans JSX/TSX files with native code (see [Platforms](#platforms)).
 
 ```ts
 import { jsxScanner } from '@markuplint/pretenders';
@@ -461,7 +478,7 @@ const pretenders = await templateScanner(
 
 ### `analyzeImports(filePath, source)`
 
-Extracts the import bindings of a component file. The framework is detected from the file extension. For `.vue`, `.svelte`, `.astro`, and `.mdx`, the script, frontmatter or ESM block is extracted first. `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.mts`, and `.cts` are analyzed with the TypeScript AST, which can parse JSX syntax (`es-module-lexer` cannot).
+Extracts the import bindings of a component file. The framework is detected from the file extension. For `.vue`, `.svelte`, `.astro`, and `.mdx`, the script, frontmatter or ESM block is extracted first. If the code has a syntax error, the bindings of the statements without one are still found.
 
 Returns `null` if the file extension is not one of the above.
 
@@ -551,13 +568,13 @@ const resolved = await disambiguatePretenders(pretenders, {
 
 #### Parameters
 
-| Parameter              | Type                   | Description                                                                                                    |
-| ---------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `pretenders`           | `readonly Pretender[]` | The resolved list of pretenders                                                                                |
-| `options.filePath`     | `string`               | Absolute path of the file being linted                                                                         |
-| `options.sourceCode`   | `string`               | Full source text of the file being linted                                                                      |
-| `options.dependencies` | `Set<string>`          | A set to which the `tsconfig.json` files used to resolve imports are added (see [Dependencies](#dependencies)) |
-| `options.cwd`          | `string`               | The project root. Set it when the project itself is under a `node_modules` directory                           |
+| Parameter              | Type                   | Description                                                                                                                        |
+| ---------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `pretenders`           | `readonly Pretender[]` | The resolved list of pretenders                                                                                                    |
+| `options.filePath`     | `string`               | Absolute path of the file being linted                                                                                             |
+| `options.sourceCode`   | `string`               | Full source text of the file being linted                                                                                          |
+| `options.dependencies` | `Set<string>`          | A set to which the `tsconfig.json` and `jsconfig.json` files used to resolve imports are added (see [Dependencies](#dependencies)) |
+| `options.cwd`          | `string`               | The project root. Set it when the project itself is under a `node_modules` directory                                               |
 
 #### Returns
 
@@ -586,28 +603,27 @@ const pretenders = await autoScan('/absolute/path/to/Page.tsx', sourceCode);
 
 `Promise<Pretender[]>`: the pretenders for the entry file and the files that it imports.
 
-Results are cached for each entry path. A cached result is used when `sourceCode` and `options.depth` are the same. The modification time is not used, because unsaved content in an editor has none.
+The result of the last entry file is cached. It is used again when the path, `sourceCode` and `options.depth` are the same. The modification time is not used, because unsaved content in an editor has none.
 
-Files in `node_modules` are not followed, and circular imports are handled. In a JS/TS file, and in the top-level ESM of an MDX entry file, re-exports (`export ... from`, except type-only ones) are followed like imports, so the files that a barrel file re-exports from are also found. The depth limit applies to every file type. In JSX/TSX files too, TypeScript does not follow imports beyond the collected files.
+Files in `node_modules` are not followed, and circular imports are handled. In a JS/TS file, and in the top-level ESM of an MDX entry file, re-exports (`export ... from`, except type-only ones) are followed like imports, so the files that a barrel file re-exports from are also found. The depth limit applies to every file type. In JSX/TSX files too, no import is followed beyond the collected files.
 
 ### Dependencies
 
 `scan`, `autoScan` and `disambiguatePretenders` have an optional `dependencies` set. They add to it the absolute paths of the files that their result depends on, normalized with `/`. A program with a watch mode can watch these files to know when to resolve the pretenders again. The set gets:
 
 - the files passed to the scan
-- the source files that the TypeScript program reaches from them through relative imports and the names of workspace packages (a package that is linked into `node_modules` is recorded by its real path)
+- the JS/TS files that they import, and those that these import: by a relative path, by the name of a workspace package (a package that is linked into `node_modules` is recorded by its real path), or by an alias of the `paths` in a `tsconfig.json` or `jsconfig.json`
 - the files used to resolve an imported component (barrel files and the files that they re-export from)
-- the `tsconfig.json` used to resolve the imports, and the configs that it `extends`
+- the `tsconfig.json` or `jsconfig.json` used to resolve the imports, the projects that it references, and the configs that these `extends`
 
 It does not get:
 
 - declaration files and anything under `node_modules`. This includes the `.ts` and `.tsx` source of an installed package, which a plain `scan()` scans and `autoScan` does not
 - files that do not exist yet (a candidate for an import, a nearer `tsconfig.json`, a new match of a glob)
-- files that a plain `scan()` could reach only through a `paths` alias. The TypeScript program of the JSX scanner does not use a `tsconfig.json`, so it can't resolve aliases (`autoScan` resolves them itself)
 
 ### `clearPretenderCaches()`
 
-Clears the caches used to resolve imports and exports (module resolution, export tables, parsed JSX source files, `autoScan` results). These caches never expire. A program that keeps running and resolves pretenders again after files are edited (watch mode, an editor extension) must call this after each edit to a file in the `dependencies`. Otherwise changes such as a renamed export or a new `paths` alias in the tsconfig have no effect until the process ends.
+Clears the caches used to resolve imports and exports (module resolution, export tables, parsed files, `autoScan` results). These caches never expire. A program that keeps running and resolves pretenders again after files are edited (watch mode, an editor extension) must call this after each edit to a file in the `dependencies`. Otherwise changes such as a renamed export or a new `paths` alias in the tsconfig have no effect until the process ends.
 
 ```ts
 import { clearPretenderCaches } from '@markuplint/pretenders';

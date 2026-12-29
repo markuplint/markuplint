@@ -1,6 +1,6 @@
 use oxc_span::SourceType;
 
-use super::{returned, returned_by, returned_in};
+use super::{on_the_stack_for, returned, returned_by, returned_here, returned_in};
 
 const EVAL: &str = "The 'eval' function is not supported";
 const ARGUMENTS: &str = "Implicit 'arguments' is not supported";
@@ -172,14 +172,25 @@ fn does_not_say_what_a_name_is_for_when_it_can_be_a_function_in_a_block_elsewher
 }
 
 #[test]
-fn does_not_see_a_write_to_an_object_by_a_call_or_through_a_second_way_to_it() {
+fn does_not_see_what_is_done_with_an_object_that_is_caught() {
+    assert_eq!(
+        returned("function A(p) { const a = { b: 1 }; try { throw a; } catch (e) { e.c = 1; } return <i {...a} />; }"),
+        ["<i ...{b=1}>"]
+    );
+}
+
+#[test]
+fn does_not_see_a_write_through_a_second_way_to_the_props() {
     for (write, value, expected) in [
-        ("Object.assign(props, a);", "props.b", "param0.b"),
-        ("const a = [props]; a[0][props.k] = 1;", "props.b", "param0.b"),
+        ("const a = [props]; a[0][props.k] = 1;", "props.b", "?"),
         ("const a = [props]; a[0].b = 1;", "<p {...props} />", "<p ...param0>"),
+        ("const f = a => { a.b = 1; }; f(props);", "props.b", "?"),
+        ("g(props);", "props.b", "param0.b"),
     ] {
         assert_eq!(
-            returned(&format!("function A(props) {{ {write} return {value}; }}")),
+            returned(&format!(
+                "function A(props) {{ {write} return {value}; }} function g(a) {{ a.b = 1; }}"
+            )),
             [expected],
             "{write}"
         );
@@ -202,7 +213,7 @@ fn supports_a_function_in_a_block_that_nothing_outside_refers_to() {
 }
 
 #[test]
-fn supports_a_function_in_a_block_of_javascript_that_nothing_is_assigned_to() {
+fn supports_a_function_that_is_only_used_in_its_block_of_javascript() {
     let returned = |body: &str| {
         let source = format!("function A(p) {{ {body} }}");
         returned_in(SourceType::jsx().with_script(true), &source, 1)
@@ -210,11 +221,18 @@ fn supports_a_function_in_a_block_of_javascript_that_nothing_is_assigned_to() {
             .1
     };
     for body in [
+        "{ function f() { return 1; } p.a = f(); } return <a />;",
+        "if (p.a) { function f() {} f(); } return <a />;",
+    ] {
+        assert_eq!(returned(body), ["<a>"], "{body}");
+    }
+    // Outside of the block, the variable has no value when the block does not run
+    for body in [
         "{ function f() {} } return f;",
         "if (p.a) { function f() {} } return f;",
         "switch (p.a) { case 1: function f() {} } return f;",
     ] {
-        assert_eq!(returned(body), ["?"], "{body}");
+        assert_eq!(returned(body), unsupported(FUNCTION_IN_BLOCK), "{body}");
     }
     for body in [
         "{ function f() {} f = <a />; } return f;",
@@ -259,6 +277,11 @@ fn has_the_stack_for_code_that_is_nested_deeply() {
         expression("<a>", "", "</a>"),
         expression("<a b=", "<i/>", "/>"),
         expression("class{a=", "p", "}"),
+        // What these are is followed through each of them
+        expression("({...", "{}", "})"),
+        expression("({a:", "p", "}).a"),
+        expression("[", "p", "].map(b=>b)"),
+        expression("(b=>b)(", "p", ")"),
         statement("{", "}"),
         statement("if(p)", ";"),
         statement("for(;;)", ";"),
@@ -269,6 +292,52 @@ fn has_the_stack_for_code_that_is_nested_deeply() {
     for source in sources {
         assert!(has_result(&source), "{}", returned(&source).concat());
     }
+}
+
+#[test]
+fn has_something_unknown_when_too_many_calls_are_in_each_other() {
+    let chain_of = |length: usize| {
+        let functions: Vec<_> = (0..length)
+            .map(|i| format!("function f{i}(a) {{ return f{}(a); }}", i + 1))
+            .collect();
+        let functions = functions.concat();
+        returned(&format!(
+            "function A(p) {{ return f0(<a />); }} {functions} function f{length}(a) {{ return a; }}"
+        ))
+    };
+    assert_eq!(chain_of(10), ["<a>"]);
+    assert_eq!(chain_of(11), ["?"]);
+    assert_eq!(chain_of(1000), ["?"]);
+
+    // Twice as many calls with each function
+    let functions: Vec<_> = (0..30)
+        .map(|i| {
+            format!(
+                "function f{i}(a) {{ return <b>{{f{0}(a.b)}}{{f{0}(a.c)}}{{f{0}(a) || f{0}(a.d)}}</b>; }}",
+                i + 1
+            )
+        })
+        .collect();
+    let functions = functions.concat();
+    let source =
+        format!("function A(p) {{ return f0(p) || f0(p.a); }} {functions} function f30(a) {{ return a.e || a.f; }}");
+    assert!(returned(&source).concat().contains('?'));
+}
+
+#[test]
+fn has_something_unknown_for_an_object_that_is_larger_than_what_is_looked_at() {
+    let properties: Vec<_> = (0..200_000).map(|i| format!("a{i}: p,")).collect();
+    let source = format!("function A(p) {{ return {{ {} }}.a0; }}", properties.concat());
+    // Linux refuses a stack of the size for a file that is as long as this one. The code is not nested, so the least is enough
+    let mut result = on_the_stack_for("", || returned_here(SourceType::tsx(), &source, 1));
+    assert_eq!(result.swap_remove(0).1, ["?"]);
+}
+
+#[test]
+fn has_a_result_for_an_object_that_a_loop_makes_of_itself() {
+    let source = "function A(p) { let a = {}; while (p.a()) { const { b, ...c } = a; a = { ...c, d: a.b, b: a.d }; } return <i {...a} />; }";
+    let result = returned(source).concat();
+    assert!(result.starts_with("<i ...{") && result.contains('…'), "{result}");
 }
 
 #[test]
@@ -328,7 +397,7 @@ fn has_a_result_for_a_large_function_with_a_finally() {
 }
 
 #[test]
-fn does_not_decide_every_test_in_a_long_chain_of_them() {
+fn decides_every_test_in_a_long_chain_of_them() {
     let chain_of = |length: usize| {
         let steps: Vec<_> = (1..=length)
             .map(|i| format!("let v{i}; if (v{}) v{i} = true; else v{i} = false;", i - 1))
@@ -339,5 +408,5 @@ fn does_not_decide_every_test_in_a_long_chain_of_them() {
         ))
     };
     assert_eq!(chain_of(10), ["<a>"]);
-    assert_eq!(chain_of(100), ["<a>", "<b>"]);
+    assert_eq!(chain_of(1000), ["<a>"]);
 }

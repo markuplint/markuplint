@@ -690,3 +690,32 @@ test('[require-ancestor-068] a component that stands for a fragment is no ancest
 		},
 	]);
 });
+
+test.each([
+	['<div><template x-if="t"><area alt="a" href="b"></template></div>', ['<area alt="a" href="b">']],
+	['<div><template x-ref="t"><area alt="a" href="b"></template></div>', []],
+] as const)(
+	'[require-ancestor-069] the climb goes through a template only if its directive renders the content: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);
+
+test.each<[string, string[]]>([
+	['<html><body><template x-teleport="body"><area alt="a" href="b"></template></body></html>', []],
+	['<html><body><template x-teleport="body"><div><area alt="a" href="b"></div></template></body></html>', []],
+	['<html><body><template x-if="a"><area alt="a" href="b"></template></body></html>', ['<area alt="a" href="b">']],
+])(
+	'[require-ancestor-070] what is above the content that `x-teleport` renders is not known: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);

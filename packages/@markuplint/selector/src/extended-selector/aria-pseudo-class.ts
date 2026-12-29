@@ -1,8 +1,10 @@
+import type { SelectorElement } from '../types.js';
 import type { ARIAVersion, MLMLSpec } from '@markuplint/ml-spec';
 
 import {
 	validateAriaVersion,
 	ARIA_RECOMMENDED_VERSION,
+	hasNameOrAssumed,
 	getAccname,
 	labelledbyMayReferToUnknownId,
 } from '@markuplint/ml-spec';
@@ -11,7 +13,7 @@ import { InvalidSelectorError } from '../invalid-selector-error.js';
 import { ofRenderedElement } from './of-rendered-element.js';
 
 /**
- * Version syntax is parsed but not yet used for filtering.
+ * The version in the argument is the version of ARIA that the name is computed with: the recommended one without it.
  *
  * ## Accessible name resolution strategy
  *
@@ -36,6 +38,10 @@ import { ofRenderedElement } from './of-rendered-element.js';
  * For elements that do **not** have the method (e.g. plain DOM `Element`
  * instances in unit tests), the function falls back to the stateless
  * `getAccname()` from `@markuplint/ml-spec`.
+ *
+ * The name is asked for through `hasNameOrAssumed()` of `@markuplint/ml-spec`: a condition of the ARIA spec decides a role by
+ * this pseudo-class, and the computation of a name asks for such a role without reading a name when the answer is the same
+ * either way.
  */
 export function ariaPseudoClass(specs: MLMLSpec) {
 	return (content: string) => {
@@ -43,28 +49,7 @@ export function ariaPseudoClass(specs: MLMLSpec) {
 		return ofRenderedElement(el => {
 			const version = aria.version ?? ARIA_RECOMMENDED_VERSION;
 
-			// Prefer MLElement.getAccessibleName() (cached) over ml-spec's
-			// stateless getAccname(). The duck-typing check is necessary because
-			// SelectorElement is an interface that does not declare
-			// getAccessibleName — the concrete MLElement adds it at runtime.
-			const name =
-				'getAccessibleName' in el && typeof (el as Record<string, unknown>).getAccessibleName === 'function'
-					? (el as unknown as { getAccessibleName(v: ARIAVersion): string }).getAccessibleName(version)
-					: getAccname(el as Element, specs, version);
-			// An element whose name is in a branch of a conditional block, or in an element that its
-			// `aria-labelledby` may refer to, may have a name: the markup as written does not say which
-			// branch is rendered or what the id is. `MLElement#mayHaveAccessibleName` answers both; a DOM
-			// element has no such method, so the reference is asked directly.
-			const hasMayHaveAccessibleName =
-				'mayHaveAccessibleName' in el &&
-				typeof (el as Record<string, unknown>).mayHaveAccessibleName === 'function';
-			const hasName =
-				!!name ||
-				(hasMayHaveAccessibleName
-					? (el as unknown as { mayHaveAccessibleName(v: ARIAVersion): boolean }).mayHaveAccessibleName(
-							version,
-						)
-					: labelledbyMayReferToUnknownId(el as Element));
+			const hasName = hasNameOrAssumed(el, version, () => isNamed(el, specs, version));
 			switch (aria.type) {
 				case 'hasName': {
 					if (hasName) {
@@ -97,6 +82,37 @@ export function ariaPseudoClass(specs: MLMLSpec) {
 			}
 		});
 	};
+}
+
+/**
+ * Whether the element has a name, or may have one (see {@link ariaPseudoClass}).
+ */
+function isNamed(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	specs: MLMLSpec,
+	version: ARIAVersion,
+): boolean {
+	// Prefer MLElement.getAccessibleName() (cached) over ml-spec's
+	// stateless getAccname(). The duck-typing check is necessary because
+	// SelectorElement is an interface that does not declare
+	// getAccessibleName — the concrete MLElement adds it at runtime.
+	const name =
+		'getAccessibleName' in el && typeof (el as Record<string, unknown>).getAccessibleName === 'function'
+			? (el as unknown as { getAccessibleName(v: ARIAVersion): string }).getAccessibleName(version)
+			: getAccname(el as Element, specs, version);
+	// An element whose name is in a branch of a conditional block, or in an element that its
+	// `aria-labelledby` may refer to, may have a name: the markup as written does not say which
+	// branch is rendered or what the id is. `MLElement#mayHaveAccessibleName` answers both; a DOM
+	// element has no such method, so the reference is asked directly.
+	const hasMayHaveAccessibleName =
+		'mayHaveAccessibleName' in el && typeof (el as Record<string, unknown>).mayHaveAccessibleName === 'function';
+	return (
+		!!name ||
+		(hasMayHaveAccessibleName
+			? (el as unknown as { mayHaveAccessibleName(v: ARIAVersion): boolean }).mayHaveAccessibleName(version)
+			: labelledbyMayReferToUnknownId(el as Element))
+	);
 }
 
 /**

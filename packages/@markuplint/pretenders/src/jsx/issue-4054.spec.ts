@@ -93,6 +93,7 @@ describe('jsxScanner: issue #4054', () => {
 			expect(asOf('SameBranches')).toStrictEqual({
 				element: 'button',
 				attrs: [{ name: 'type', value: 'button' }],
+				dynamicAttrs: true,
 				slots: null,
 				contents: [{ dynamic: true }],
 			});
@@ -113,6 +114,7 @@ describe('jsxScanner: issue #4054', () => {
 		test('branches that disagree on the slot get an unknown content around the slot', () => {
 			expect(asOf('MixedSlotBranches')).toStrictEqual({
 				element: 'button',
+				dynamicAttrs: true,
 				slots: true,
 				contents: [{ dynamic: true }, { slot: true }],
 			});

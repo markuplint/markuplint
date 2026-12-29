@@ -40,6 +40,8 @@ const pretenders: readonly Pretender[] = [
 	{ selector: 'Box', as: { element: 'section', contents: [{ element: 'div', contents: [slot] }] } },
 	{ selector: 'Tmpl', as: 'template' },
 	{ selector: 'x-pass', as: '#fragment' },
+	{ selector: 'x-none', as: { element: '#fragment', contents: [{ element: 'i' }] } },
+	{ selector: 'x-nest', as: { element: '#fragment', contents: [{ element: '#fragment', contents: [slot] }] } },
 	{ selector: 'Drop', as: { element: 'div', slots: null } },
 	{ selector: 'Stop', as: { element: 'Unknown', contents: [{ element: 'div', contents: [slot] }] } },
 	{
@@ -670,18 +672,13 @@ test.each([
 );
 
 describe.each([
-	[
-		'only the first is given to a slot',
-		'<div><template shadowrootmode="open"><slot></slot></template>',
-		'</div>',
-		[],
-	],
-	['none is given to a slot', '<Drop>', '</Drop>', ['1']],
-])('three elements, of which %s', (_, open, close, expected) => {
+	['only the first is given to a slot', '<div><template shadowrootmode="open"><slot></slot></template>', '</div>'],
+	['none is given to a slot', '<Drop>', '</Drop>'],
+])('three elements, of which %s', (_, open, close) => {
 	test.each([
-		['~ b', expected],
-		['~ b + u', expected],
-		['~ b ~ u', expected],
+		['~ b', ['1']],
+		['~ b + u', ['1']],
+		['~ b ~ u', ['1']],
 		['~ b:not(:scope ~ b)', []],
 	])(
 		'the first is a component, which has the same after it as the element that it stands for: %s',
@@ -739,9 +736,9 @@ describe('`:has()` looks for what its argument says relative to the element', ()
 		// At the top of a file
 		['html', '<h2 n="1">a</h2><p>b</p>', 'h2:has(+ p)', ['1']],
 		['jsx', 'const a = <h2 n="1"/>; const b = <p/>;', 'h2:has(+ p)', []],
-		// Nothing tells which pieces of markup are rendered together
-		['jsx', 'const a = <Pass n="1"/>; const b = <b/>; const c = <Pass/>;', ':has(+ b)', ['?1']],
-		['jsx', 'const a = <Pass n="1"/>; const b = <b/>; const c = <Pass/>;', ':has(+ :not(b))', ['?1']],
+		// Two pieces of markup are no siblings, a component that renders only its contents included
+		['jsx', 'const a = <Pass n="1"/>; const b = <b/>; const c = <Pass/>;', ':has(+ b)', []],
+		['jsx', 'const a = <Pass n="1"/>; const b = <b/>; const c = <Pass/>;', ':has(+ :not(b))', []],
 		// What is in a condition is taken as rendered
 		['svelte', '<section n="1">{#if a}<b></b>{/if}</section>', 'section:has(b)', ['1']],
 		['svelte', '<section n="1">{#if a}<b></b>{/if}</section>', 'section:has(> b)', ['1']],
@@ -910,18 +907,20 @@ test.each([
 	['jsx', 'Card:has(~ li ~ Card)', '<Card/><li/>'],
 	['vue', 'Card:has(~ template ~ Card)', '<Card/><template v-if="a"/>'],
 ] as const)(
-	'%s: %s asks once what is next to an element, in a component that may not render it: %s',
+	'%s: %s reads as many as there are pairs, and not triples, in a component that may not render them: %s',
 	async (language, selector, items) => {
 		const count = async (length: number) => {
 			const doc = await load(language, `<Drop>${items.repeat(length)}</Drop>`);
-			const read = vi.spyOn(MLNode.prototype, 'prevNode', 'get');
+			const read = vi.spyOn(MLElement.prototype, 'isRenderedAway', 'get');
 			const matched = doc.nodeList.filter(node => node.is(node.ELEMENT_NODE) && node.matches(selector));
 			const { length: reads } = read.mock.calls;
 			read.mockRestore();
 			expect(matched.length).toBeGreaterThan(length - 3);
 			return reads;
 		};
-		expect((await count(20)) / (await count(10))).toBeLessThan(3);
+		// `:has(~ …)` walks those beside each element, as it does in an element that renders them. So twice the elements
+		// make four times the pairs, and it would be eight times to walk them again for each of the others
+		expect((await count(20)) / (await count(10))).toBeLessThan(5);
 	},
 );
 
@@ -1045,4 +1044,179 @@ test('a regular expression selector goes from no element to those before it agai
 		return questions;
 	};
 	expect(count(['b', 'i', 'b', 'zz']) / count(['b', 'zz'])).toBeLessThan(3);
+});
+
+describe('`A ~ B` and `A:has(~ B)` are about the same two elements', () => {
+	/** Each side of the combinator: `A ~ B` finds the `B`, and `A:has(~ B)` the `A` */
+	const both = async (language: Language, code: string, first: string, combinator: '+' | '~', second: string) => [
+		await select(language, code, `${first} ${combinator} ${second}`),
+		await select(language, code, `${first}:has(${combinator} ${second})`),
+	];
+
+	/** Where neither the one nor the other is next to it, and where it is */
+	const none = [[], []];
+	const pair = [['2'], ['1']];
+
+	test.each([
+		// A component that renders only its contents, beside a condition
+		['svelte', '<u><Pass n="1"/>{#if a}<b n="2"></b>{/if}</u>', 'Pass', 'b', pair, pair],
+		['svelte', '<u>{#if a}<b n="1"></b>{/if}<Pass n="2"/></u>', 'b', 'Pass', pair, pair],
+		['jsx', '<ul><Pass n="1"/><><li n="2"/></></ul>', 'Pass', 'li', pair, pair],
+		// Beside its contents, it is around them
+		['jsx', '<ul><Pass n="1"><li n="2"/></Pass></ul>', 'Pass', 'li', none, none],
+		['jsx', '<ul><i n="1"/><Pass><li n="2"/></Pass></ul>', 'i', 'li', pair, pair],
+		['jsx', '<ul><i n="1"/><Pass n="2"><li/></Pass></ul>', 'i', 'Pass', pair, pair],
+		['jsx', '<ul><Pass n="1"><li/></Pass><b n="2"/></ul>', 'Pass', 'b', pair, pair],
+		// An element that it renders is between the two
+		['jsx', '<ul><b n="1"/><Lead n="2"/></ul>', 'b', 'Lead', pair, pair],
+		['jsx', '<ul><b n="1"/><Lead><b n="2"/></Lead></ul>', 'b', 'b', pair, none],
+		// Nothing but a name finds what the output does not have
+		['jsx', '<ul><Pass n="1"/><Pass n="2"/></ul>', '*', '*', none, none],
+		['jsx', '<ul><Pass n="1"/><Pass n="2"/></ul>', 'Pass', 'Pass', pair, pair],
+		// What a component is given and does not render
+		['jsx', '<Drop><i n="1"/><b n="2"/></Drop>', 'i', 'b', pair, pair],
+		['jsx', '<ul><i n="1"/><Drop><b n="2"/></Drop></ul>', 'i', 'b', none, none],
+		// The template that a shadow root is made of, and the outlet of a slot
+		[
+			'html',
+			'<main><i n="1"></i><template n="2" shadowrootmode="open"></template></main>',
+			'i',
+			'template',
+			pair,
+			pair,
+		],
+		['vue', '<main><b n="1"/><slot n="2"/></main>', 'b', 'slot', pair, pair],
+		['vue', '<main><slot n="1"/><i n="2"/></main>', 'slot', 'i', pair, pair],
+		['vue', '<ul><template n="1" v-for="x in y"><b/></template><li n="2"/></ul>', 'template', 'li', pair, pair],
+		['vue', '<ul><li n="1"/><template n="2" v-for="x in y"><b/></template></ul>', 'li', 'template', pair, pair],
+		// It only tells the slot, and is written beside the others
+		[
+			'vue',
+			'<Card><template #a n="1"><b/></template><template #b n="2"><b/></template></Card>',
+			'template',
+			'template',
+			pair,
+			pair,
+		],
+		// Whether the attribute is there is not told
+		[
+			'vue',
+			'<Card><template #a n="1" v-bind="x"><b/></template><template #b n="2"><b/></template></Card>',
+			'template[title=a]',
+			'template',
+			[['?2'], ['?1']],
+			[['?2'], ['?1']],
+		],
+		// The HTML parser puts the `div` before the `table`
+		['html', '<section><table n="2"><div n="1"></div></table></section>', 'div', 'table', pair, pair],
+	] as const)('%s: %s: %s, %s', async (language, code, first, second, anywhere, next) => {
+		expect(await both(language, code, first, '~', second)).toStrictEqual(anywhere);
+		expect(await both(language, code, first, '+', second)).toStrictEqual(next);
+	});
+});
+
+describe('`A B` and `A:has(B)` are about the same two elements', () => {
+	test.each([
+		// A component is around what it is given, though it is not known to render it
+		['<main n="1"><Drop><p n="2"/></Drop></main>', 'main p', ['2']],
+		['<main n="1"><Drop><p n="2"/></Drop></main>', 'main:has(p)', ['1']],
+		['<main><Drop n="1"><p n="2"/></Drop></main>', 'div > p', ['2']],
+		['<main><Drop n="1"><p n="2"/></Drop></main>', 'div:has(> p)', ['1']],
+		// The content of a component that stands for a `template` is in it alone
+		['<main n="1"><Tmpl><b n="2"/></Tmpl></main>', 'main Tmpl b', ['2']],
+		['<main n="1"><Tmpl><b n="2"/></Tmpl></main>', 'main:has(Tmpl b)', ['1']],
+		['<main n="1"><Tmpl><b n="2"/></Tmpl></main>', 'main:has(> Tmpl > b)', ['1']],
+		['<main n="1"><Tmpl><b n="2"/></Tmpl></main>', 'main b', []],
+		['<main n="1"><Tmpl><b n="2"/></Tmpl></main>', 'main:has(b)', []],
+	])('%s: %s', async (code, selector, expected) => {
+		expect(await select('jsx', code, selector)).toStrictEqual(expected);
+	});
+
+	test('each of two that the output does not have, side by side, is around what it holds alone', async () => {
+		const code = '<ul n="1"><template v-for="x in y"><b/></template><template v-if="z"><i/></template></ul>';
+		expect(await select('vue', code, 'ul:has(template > b)')).toStrictEqual(['1']);
+		expect(await select('vue', code, 'ul:has(template > i)')).toStrictEqual(['1']);
+		expect(await select('vue', code, 'ul:has(template ~ template > b)')).toStrictEqual([]);
+	});
+
+	test.each([
+		// The slot that a snippet is for is not told, or the element that the component renders it in is not
+		['svelte', '<Unknown>{#snippet a()}<i/>{/snippet}<b/></Unknown>', 'Unknown', ['<i/>', '<b/>']],
+		['svelte', '<Box>{#snippet a()}<i/>{/snippet}<b/></Box>', 'Box', ['<div>', '#unknown']],
+		['svelte', '<Drop>{#snippet a()}<i/>{/snippet}<b/></Drop>', 'Drop', ['<i/>', '<b/>']],
+		['html', '<ul><x-none><b></b></x-none><u></u></ul>', 'ul', ['<x-none>', '<i>', '<b>', '<u>']],
+		['html', '<ul><x-none><b></b></x-none><u></u></ul>', 'x-none', ['<b>']],
+	] as const)('%s: %s: the elements that are met right in %s', async (language, code, name, expected) => {
+		const { nodeList } = await load(language, code);
+		const elements = nodeList.filter(node => node.is(node.ELEMENT_NODE));
+		const { placeChildren } = elements.find(({ rawName }) => rawName === name)!;
+		expect([...placeChildren].map(({ raw, localName }) => raw || localName)).toStrictEqual(expected);
+	});
+
+	test.each([
+		['p:first-child', ['2']],
+		['p + b', ['3']],
+		['b + i', ['5']],
+		// What the component is not told to render is a child of the element around all the same
+		['b ~ u', ['4']],
+		['main > u', ['4']],
+	])(
+		'the children of a custom element that renders them in a fragment in a fragment: %s',
+		async (selector, expected) => {
+			const code =
+				'<main n="1"><x-nest><p n="2"></p><b n="3"></b><u n="4" slot="x"></u></x-nest><i n="5"></i></main>';
+			const inOrder = selector === 'b + i' ? code.replace('<u n="4" slot="x"></u>', '') : code;
+			expect(await select('html', inOrder, selector)).toStrictEqual(expected);
+		},
+	);
+
+	test.each([
+		['<ul><template n="1" v-if="a"><li/></template><p :class="c"/></ul>', 'template', '.x'],
+		['<ul><slot n="1"><li/></slot><p :id="c"/></ul>', 'slot', '#x'],
+	])('the order of the list of a `:has()` makes no difference: %s', async (code, name, other) => {
+		expect(await select('vue', code, `${name}:has(+ p, + ${other})`)).toStrictEqual(['1']);
+		expect(await select('vue', code, `${name}:has(+ ${other}, + p)`)).toStrictEqual(['1']);
+	});
+
+	test('what is given to two slots of a component is not side by side', async () => {
+		const { nodeList } = await load('svelte', '<Unknown>{#snippet a()}<i/><u/>{/snippet}<b/></Unknown>');
+		const elements = nodeList.filter(node => node.is(node.ELEMENT_NODE));
+		const after = elements.map(el => [el.localName, [...el.getElementsBeside('after')].map(({ raw }) => raw)]);
+		expect(after.slice(1)).toStrictEqual([
+			['i', ['<u/>']],
+			['u', []],
+			['b', []],
+		]);
+	});
+});
+
+test.each([
+	['jsx', '<ul><i n="1"/><><li n="2"/></><b n="3"/></ul>', '<>'],
+	[
+		'vue',
+		'<ul><i n="1"/><template v-for="x in y"><li n="2"/></template><b n="3"/></ul>',
+		'<template v-for="x in y">',
+	],
+] as const)(
+	'%s: the siblings of what the output does not have are those that it is beside: %s',
+	async (language, code, raw) => {
+		const doc = await load(language, code);
+		const el = doc.nodeList.find(node => node.raw === raw);
+		if (!el?.is(el.ELEMENT_NODE)) {
+			throw new Error(`No ${raw}`);
+		}
+		expect([el.previousElementSibling?.getAttribute('n'), el.nextElementSibling?.getAttribute('n')]).toStrictEqual([
+			'1',
+			'3',
+		]);
+	},
+);
+
+test('a condition of a specification does not find an attribute of what the output does not have', async () => {
+	const doc = await load('vue', '<ul><li><slot tabindex="0"/></li></ul>');
+	const li = doc.querySelector('li')!;
+	expect([li.matchState(':has([tabindex])'), li.renderedMatchState(':has([tabindex])')]).toStrictEqual([
+		'matched',
+		'unmatched',
+	]);
 });

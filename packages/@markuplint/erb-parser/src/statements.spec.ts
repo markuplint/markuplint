@@ -79,7 +79,7 @@ describe('a block whose content the helper renders', () => {
 
 describe('what is not read', () => {
 	test.each([
-		['<% if a %>1<% def b %>2<% end %><% else %>3<% end %>', []],
+		['<% if a %>1<% def b %>2<% end %><% else %>3<% end %>', [['if(a) 1<% def b %>2<% end %>', 'if:else() 3']]],
 		['<% if a %>1<% b "%>" %>2<% else %>3<% end %>', []],
 		['<% if a %>1<%= <<~A\nend\nA\n%><% else %>3<% end %>', []],
 		['<% if a %>1', []],

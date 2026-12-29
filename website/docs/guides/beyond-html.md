@@ -58,52 +58,59 @@ You don't need to install and to specify it to the configuration.
 `@markuplint/jsx-parser` runs native code. The code for macOS, Windows and Linux on x64 and arm64 is installed with it. See [the FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code) if it cannot be loaded, or for another platform.
 :::
 
-:::caution[Unsupported syntaxes]
+### What can be checked in template languages {#template-languages}
 
-Complex attributes, and some branches in a CDATA section, are not supported in the following syntaxes.
+In PHP, Smarty, eRuby, EJS, Mustache, Handlebars, Nunjucks and Liquid, a tag can output anything: a part of an attribute, several elements, only an end tag, or nothing. What it outputs depends on values and on other files, and Markuplint doesn't run the template. It reads the markup that is written in the file, and treats the output of a tag as unknown content in that place.
 
-- [PHP](https://www.php.net/)
-- [Smarty](https://www.smarty.net/)
-- [eRuby](https://docs.ruby-lang.org/en/master/ERB.html)
-- [EJS](https://ejs.co/)
-- [Mustache](https://mustache.github.io/)/[Handlebars](https://handlebarsjs.com/)
-- [Nunjucks](https://mozilla.github.io/nunjucks/)
-- [Liquid](https://liquidjs.com/)
+So a template is checked correctly when the markup in the file is complete without that output. There is no end to the ways of writing one that isn't, and the source alone doesn't tell what they mean. The following are typical examples. They are written in Nunjucks, and the other languages are handled in the same way.
 
-### ✅ Available code
+#### ✅ Checked
 
-```html
-<div attr="{{ value }}"></div>
+| Code                                                                     | How it is read                                                      |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `<p class="a {{ b }}">`, `<p class={{ b }}>`                             | The value of the attribute is unknown.                              |
+| `<p {{ attrs }}>`, `<p data-{{ name }}="a">`                             | The element may have attributes that are not written.               |
+| `<h{{ level }}>…</h{{ level }}>`, `<{{ tag }} {{ attrs }}>…</{{ tag }}>` | The name of the element is unknown. The elements in it are checked. |
+| `<div>{{ content }}</div>`                                               | The content is unknown.                                             |
+| `{% if a %}<div class="b">{% else %}<div>{% endif %}…</div>`             | One branch at a time. See [conditions and loops](#branches).        |
+
+#### ⚠️ Not checked
+
+Nothing is reported about the following, even if there is a problem.
+
+| Code                                                                             | Reason                                                                                                              |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `<{{ tag }} class="a">` without `</{{ tag }}>`                                   | Read as text. Without an end tag of the same name, it can't be told from a less-than sign in a text (`a <{{ b }}`). |
+| `<{% if a %}a{% else %}span{% endif %}>…</{% if a %}a{% else %}span{% endif %}>` | Read as text, because a branch gives the name of the tag. Write the whole tag in each branch instead.               |
+| `<p {% if a %}class="b">{% else %}id="c">{% endif %}…</p>`                       | The start tag ends in a branch. The attributes in the branches are not checked. Write `>` after the condition.      |
+
+#### ❌ May be reported although the output is correct
+
+| Code                                                                               | What is reported                                                                                                                           |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `<html lang="en">{{ head }}<p>…</p></body></html>`                                 | The `head` element has no `title`, even if `{{ head }}` outputs `<head>…</head><body>`.                                                    |
+| A file that ends with `<body><main>`, and another that closes them                 | The first has unclosed elements, and the second has end tags without a start tag.                                                          |
+| `<div>{{ open }}…</section></div>`                                                 | `</section>` has no start tag, even if `{{ open }}` outputs `<section>`.                                                                   |
+| `<p class="a{{ b }} id="c">`                                                       | `c"` is not an attribute, even if `{{ b }}` outputs the closing quotation mark.                                                            |
+| `<svg><text><![CDATA[a{% if b %}c]]>{% else %}<b>d</b>]]>{% endif %}</text></svg>` | `</text>` and `</svg>` have no start tag. The CDATA section ends at the first `]]>`, so `<b>` is read as an element, which ends the `svg`. |
+
+If you can, write the start tag and the end tag in the same file, outside the output of a tag. Otherwise, turn off the rules that don't fit those files:
+
+```json class=config
+{
+  "overrideMode": "merge",
+  "overrides": {
+    "./partials/**/*": {
+      "rules": {
+        "no-orphaned-end-tag": false,
+        "no-unclosed-element-at-eof": false
+      }
+    }
+  }
+}
 ```
 
-<!-- prettier-ignore -->
-```html
-<div attr='{{ value }}'></div>
-```
-
-```html
-<div attr="{{ value }}-{{ value2 }}-{{ value3 }}"></div>
-```
-
-### ❌ Unavailable code
-
-Attribute values that are not quoted.
-
-<!-- prettier-ignore -->
-```html
-<div attr={{ value }}></div>
-```
-
-A CDATA section of SVG or MathML that a branch closes, with tags in a branch after it. The tags are checked as elements.
-
-<!-- prettier-ignore -->
-```php
-<svg><text><![CDATA[a<?php if ($x): ?>b]]><?php else: ?><b>c</b>]]><?php endif; ?></text></svg>
-```
-
-**PULL REQUEST WANTED**: These problems are recognized by developers and created as an issue [#240](https://github.com/markuplint/markuplint/issues/240).
-
-:::
+Forms like these are collected in [#240](https://github.com/markuplint/markuplint/issues/240).
 
 ### Conditions and loops of template languages {#branches}
 
@@ -128,7 +135,7 @@ In PHP, Smarty, eRuby, EJS, Mustache, Handlebars, Nunjucks and Liquid, the tags 
 There are two limitations:
 
 - Apart from the case above, conditions are not compared with each other. `<?php if ($a): ?>…<?php endif; ?><?php if (!$a): ?>…<?php endif; ?>` are treated as two statements that may both be rendered. Write a single statement with `else` instead. The exception is the pair of Mustache sections `{{#a}}…{{/a}}{{^a}}…{{/a}}`, which is how that language writes `else`.
-- A statement is recognized only when all of its tags are in the file and Markuplint knows each of them. For any other statement (a tag or a helper of your project, a function that takes a template), Markuplint cannot tell whether the content is rendered, so the content is handled like [the content of an expression](#what-the-rules-read) in JSX. A Handlebars helper is treated as a statement with branches when it has an `{{else}}`.
+- A statement is recognized only when all of its tags are in the file and Markuplint knows each of them. For any other statement (a tag or a helper of your project, a function that takes a template), Markuplint cannot tell where the content is rendered, or whether it is. The content is checked, but [not against the element around the statement](#what-the-rules-read). A Handlebars helper is treated as a statement with branches when it has an `{{else}}`.
 
 ### SVG at the root of a component {#svg-root}
 
@@ -266,13 +273,14 @@ This works for small projects, but the list becomes tedious to maintain as your 
 
 See the [`pretenders`](/docs/configuration/properties#pretenders) property reference for details.
 
-To enforce structural relationships between components (e.g., a `<Breadcrumbs>` must contain a `<BreadcrumbList>`), combine pretenders with the [`permitted-contents`](/docs/rules/permitted-contents) rule. The rule checks its tag entries against the component's name in the source as well as the content model of the HTML element that the component stands for, so you can validate the structure of your components together with the underlying HTML.
+To enforce structural relationships between components (e.g., a `<Breadcrumbs>` must contain a `<BreadcrumbList>`), combine pretenders with the [`permitted-contents`](/docs/rules/permitted-contents) rule. The rule checks its tag entries against the component's name in the source as well as the content model of the HTML element that the component stands for, so you can validate the structure of your components together with the underlying HTML. An entry for that HTML element (e.g., `nav`) applies to the component too.
 
 ### How rules interpret components and conditions {#what-the-rules-read}
 
 Rules check the rendered page, as far as it can be determined from the source:
 
 - Elements and text that a component itself renders (those that its pretender [declares](/docs/configuration/properties#pretenders/as-contents)) are part of the page. They are counted as headings, a `<main>`, table cells and so on. They are not written where the component is used, so violations are reported on the component. A problem between two elements of the same component is, in general, reported only in the component's own file.
+- A pretender doesn't change how the source is read. Rules about end tags, ignored tags and characters that need to be escaped go by the tag as written: `<x-field>` needs its end tag even if its pretender is an `input`.
 - Content passed to a component (children and slots) is treated as being inside the element that the component renders it in. When `Card` renders `<section><p>{children}</p></section>`, the children of `<Card>` are checked as children of the `<p>`. When the pretender does not specify the position, as for a slot other than the default one, the content is not checked against a parent.
 - Different branches of a condition are never rendered together. The two elements of `{a ? <main /> : <main />}`, of `v-if` and `v-else`, or of `<% if %>` and `<% else %>` in a [template language](#branches), are neither duplicates nor siblings. Two components in one file are handled the same way, because each is part of a different page.
 - An element in a condition is assumed to be rendered: `{a && <main />}` is counted together with another `<main />`. This also applies to the elements of two blocks that each have a condition (`{#if a}…{/if}{#if b}…{/if}` in Svelte, two `v-if` in Vue, two `<% if %>` in EJS). The elements of two expressions in JSX or Astro (`{a && <main />}{b && <main />}`) may never be rendered together, so they are not reported as duplicates. This is how rules count elements. For a [selector](/docs/guides/selectors#what-a-template-renders) that you write, it is undetermined whether two elements that each have a condition are siblings.
@@ -280,6 +288,9 @@ Rules check the rendered page, as far as it can be determined from the source:
 - The content of a loop is assumed to be rendered once.
 - Anything that cannot be determined from the source is not reported. An expression such as `{children}` in JSX, `{@html …}` in Svelte, `<%- … %>` in EJS or `<%= … %>` in eRuby, a component without a matching pretender, and an attribute that gives the content (`v-html`, `set:html`) may render any element.
 - Code is read as far as its output is known. `{"text"}` is that text, and `{null}` is nothing. An output that the language escapes (`{text}` in Svelte, `{{ text }}` in Vue, `<%= text %>` in EJS, `= text` in Pug) is text that is unknown, never an element.
+- In JSX, an element that is assigned to a variable or returned by a function in the same file is treated as being where the variable or the call is rendered. After `const title = <h2>…</h2>;`, `{title}` is that `<h2>`, and `<ul>{note}</ul>` is checked with the `<p>` of `const note = <p>…</p>;` as its child. The violation is reported on the element where it is written. An element that is rendered in several places is checked in only one of them, usually the first. When it cannot be determined where or whether it is rendered, it is not checked against a parent.
+- The parent is also unknown for markup that is passed to other code: an argument of a function from another file (`<ul>{wrap(<p>…</p>)}</ul>` in JSX and Astro), and the content of a helper, a macro or a custom tag in a template language (`<%= content_tag(:li) do %>` in eRuby, `{% call item() %}` in Nunjucks, `mixin` in Pug). What is in that markup is checked. The callback of `map` is rendered in its place, and so is the content of a loop, such as `items.forEach()` in EJS and `items.each do` in eRuby.
+- What is rendered in another place of the page is not part of the element it is written in: the first argument of `createPortal()` in JSX, and the content of `<template x-teleport>` in Alpine.js. `<button>{createPortal(<b>Name</b>, document.body)}</button>` has no name. It is still part of the page, so a duplicate `id` in it is reported.
 - What an element at the top of a component or a partial is placed in is unknown, so a condition of the specification on its parent is not checked.
 
 Not every rule follows all of these. The page of each rule describes how it differs.
@@ -297,6 +308,8 @@ Scanning needs `@markuplint/pretenders`, which `markuplint` does not install. To
 ```shell npm2yarn
 npm install -D @markuplint/pretenders
 ```
+
+The scan runs native code, which is installed with the package on macOS, Windows and Linux. See [the FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code) if it cannot be loaded, or if you use another platform.
 
 ```json class=config
 {

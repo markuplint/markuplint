@@ -272,7 +272,14 @@ describe('the error when there is no code', () => {
 
 describe('lazy', () => {
 	test('loads at the first call, and once', () => {
-		const binding = { parseJsx: () => ({ numbers: new Uint32Array(), text: '' }) };
+		const nodes = { numbers: new Uint32Array(), text: '' };
+		const binding = {
+			parseJsx: () => nodes,
+			scanComponents: () => nodes,
+			readCode: () => '',
+			resolve: () => '',
+			clearResolver: () => {},
+		};
 		const load = vi.fn(() => binding);
 		const get = lazy(load);
 		expect(load).not.toHaveBeenCalled();

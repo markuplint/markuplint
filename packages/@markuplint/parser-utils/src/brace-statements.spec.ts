@@ -286,3 +286,121 @@ describe('mayCallFunctionOfTemplate', () => {
 		expect(mayCallFunctionOfTemplate(code, language)).toBe(false);
 	});
 });
+
+describe('whether what is in the braces is rendered in another place', () => {
+	/** What is told of the last `{` */
+	const givesContent = (code: string, language: 'js' | 'php') =>
+		readBraceStatements(code, language)
+			.flatMap(event => (event.kind === 'open' && event.name === '{' ? [event.givesContent ?? false] : []))
+			.at(-1);
+
+	test.each([
+		'item(() => {',
+		'item(a => {',
+		'item(async a => {',
+		'item((a, { b }) => {',
+		'item(a, function () {',
+		'item(function* () {',
+		'item(async function a() {',
+		'item?.(() => {',
+		'a.item(() => {',
+		'a[b](() => {',
+		'a(b)(() => {',
+		'new Item(() => {',
+		'item({ a: () => {',
+		'item({ a() {',
+		'item({ "a"() {',
+		'item({ [a]() {',
+		'item({ async a(b) {',
+		'item([() => {',
+		'}, () => {',
+		'a ? item(() => {',
+		'if (a) { item(() => {',
+		'xs.forEach(x => { item(() => {',
+		'function item() {',
+		'async function item(a) {',
+		'const item = () => {',
+		'const item = function () {',
+		'forEach(() => {',
+		'a.from(b, () => {',
+	])('js: a function that is given or kept: %s', code => {
+		expect(givesContent(code, 'js')).toBe(true);
+	});
+
+	test.each([
+		'xs.forEach(x => {',
+		'xs?.forEach(x => {',
+		'xs.filter(a).reduce((a, b) => {',
+		'xs.some(function (x) {',
+		'Array.from(xs, x => {',
+		'item(() => { xs.forEach(x => {',
+		'(() => {',
+		'(async () => {',
+		'await (async () => {',
+		';(function () {',
+		'!function () {',
+		'void function () {',
+		'{',
+		'a: {',
+		'do {',
+		'try {',
+		'} catch (e) {',
+		'} finally {',
+		'with (a) {',
+		'if (a) {',
+		'for (const a of b) {',
+		'while (a()) {',
+		'switch (a) {',
+		'item({',
+		'const a = {',
+		'class A {',
+	])('js: another block: %s', code => {
+		expect(givesContent(code, 'js')).not.toBe(true);
+	});
+
+	test.each([
+		'item(function () {',
+		'item($a, function ($b) {',
+		'item(static function () use ($a) {',
+		'item(function &() {',
+		'item(function (int $a): ?string {',
+		'item(function () use ($a, &$b): int|string {',
+		'item(function (): \\A\\B {',
+		'$a->item(function () {',
+		'A::item(function () {',
+		'new Item(function () {',
+		"add_action('a', function () {",
+		"item(['a' => function () {",
+		'$item = function () {',
+		'function item() {',
+		'function &item($a = []) {',
+		'public static function item(): void {',
+		'if ($a): item(function () {',
+		'$array_map(function () {',
+	])('php: a function that is given or kept: %s', code => {
+		expect(givesContent(code, 'php')).toBe(true);
+	});
+
+	test.each([
+		'array_map(function ($a) {',
+		'\\array_map(function ($a) {',
+		'Array_Walk($a, function ($b): void {',
+		'call_user_func(function () {',
+		'$a->each(function ($b) {',
+		'$a?->map(function ($b) {',
+		'A::times(3, function () {',
+		'(function () {',
+		'echo (function () {',
+		'{',
+		'do {',
+		'try {',
+		'} catch (A | B $e) {',
+		'} finally {',
+		'if ($a) {',
+		'foreach (item($a) as $b) {',
+		'if ($a): try {',
+		'class A extends B {',
+	])('php: another block: %s', code => {
+		expect(givesContent(code, 'php')).not.toBe(true);
+	});
+});

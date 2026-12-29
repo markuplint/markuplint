@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { writeFile, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -516,6 +516,24 @@ describe('autoScan', () => {
 		}
 	});
 
+	test('the paths are of the working directory, also for the same entry in another one', async () => {
+		const project = await realpath(tmpDir);
+		const entryPath = path.join(project, 'a', 'entry.tsx');
+		await mkdir(path.dirname(entryPath));
+		const initial = process.cwd();
+		const found: (string | undefined)[] = [];
+		try {
+			for (const directory of [project, path.dirname(entryPath)]) {
+				process.chdir(directory);
+				const [entry] = await autoScan(entryPath, 'export const Entry = () => <p />;');
+				found.push(entry?.filePath?.replaceAll('\\', '/').replace(/:.*/, ''));
+			}
+		} finally {
+			process.chdir(initial);
+		}
+		expect(found).toStrictEqual(['a/entry.tsx', 'entry.tsx']);
+	});
+
 	test('a changed entry source is a cache miss', async () => {
 		const entryPath = path.join(tmpDir, 'entry.tsx');
 		const childPath = path.join(tmpDir, 'Child.tsx');
@@ -569,6 +587,16 @@ describe('autoScan', () => {
 			expect(result.find(p => p.selector === 'IconButton')).toMatchObject({
 				as: expect.objectContaining({ element: 'button' }),
 			});
+		});
+
+		test('a barrel with a syntax error leads to the components of its other statements', async () => {
+			await writeUiBarrel(
+				tmpDir,
+				"export { Link } from './Base';\nconst x = ;\nexport { IconButton } from './Base';",
+			);
+			const result = await autoScan(path.join(tmpDir, 'App.tsx'), entrySource);
+			expect(result.find(p => p.selector === 'Link')).toMatchObject({ as: { element: 'a' } });
+			expect(result.find(p => p.selector === 'IconButton')).toMatchObject({ as: { element: 'button' } });
 		});
 
 		test('a star re-export from a barrel resolves to the re-exported component', async () => {

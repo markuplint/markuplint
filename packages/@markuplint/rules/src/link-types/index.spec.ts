@@ -457,3 +457,14 @@ test('[link-types-046] `raw` is the keyword as it is written', async () => {
 		},
 	]);
 });
+
+test('[link-types-047] a link that is rendered in another place is not known to be in the body', async () => {
+	const lint = (body: string) =>
+		mlRuleTest(rule, `<html><head></head><body>${body}</body></html>`, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+	const link = '<link rel="canonical" href="a">';
+	expect((await lint(`<template x-teleport="head">${link}</template>`)).violations).toStrictEqual([]);
+	expect((await lint(`<template x-if="a">${link}</template>`)).violations).toHaveLength(1);
+});

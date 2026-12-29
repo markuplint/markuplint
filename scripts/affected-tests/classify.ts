@@ -106,8 +106,8 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 	/^packages\/@markuplint-test\//,
 	// Spec data and messages that nearly every rule spec reads at run time, by name.
 	/^packages\/@markuplint\/html-spec\/index\.(?:js|json|d\.ts)$/,
-	// The source of that data: `html-spec/CLAUDE.md` asks for the whole suite before a commit that
-	// touches it, as the data reaches the rule specs.
+	// The source of that data: `html-spec/CLAUDE.md` asks for the whole suite before a push of a
+	// change to it, as the data reaches the rule specs.
 	/^packages\/@markuplint\/html-spec\/src\//,
 	/^packages\/@markuplint\/i18n\/(?:locales\/|\$schema\.json$)/,
 ];
@@ -254,9 +254,9 @@ function dynamicPackage(name: string): DynamicPackage | null {
 			// which a spec writes without naming the package.
 			return { tokens: ['@markuplint/config-presets', 'markuplint:'], loadedByConsumers: true };
 		}
-		// Loaded by the JSX parser alone, and so by every spec that runs with that
+		// Loaded by the JSX parser and by the scan of components, and so by every spec that runs with one of them
 		case 'js-native': {
-			return { tokens: ['@markuplint/jsx-parser'], loadedByConsumers: false };
+			return { tokens: ['@markuplint/jsx-parser', '@markuplint/pretenders'], loadedByConsumers: true };
 		}
 		case 'rules':
 		case 'pretenders': {

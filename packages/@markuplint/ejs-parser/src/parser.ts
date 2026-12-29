@@ -1,6 +1,6 @@
 import { HtmlParser } from '@markuplint/html-parser';
 
-import { readStatements, rendersNothing } from './statements.js';
+import { readStatements, readStatementsOfOutput, rendersNothing } from './statements.js';
 
 /**
  * Parser for EJS (Embedded JavaScript) templates that extends the standard HTML parser.
@@ -43,12 +43,14 @@ class EJSParser extends HtmlParser {
 					end: '%>',
 					renderedText: [null],
 					rendersUnknownElement: false,
+					readStatements: readStatementsOfOutput,
 				},
 				{
 					type: 'ejs-output-unescaped',
 					start: '<%-',
 					end: '%>',
 					renderedText: [null],
+					readStatements: readStatementsOfOutput,
 				},
 				{
 					type: 'ejs-comment',

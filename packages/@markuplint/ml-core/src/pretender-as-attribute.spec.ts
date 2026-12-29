@@ -1,6 +1,6 @@
 import type { MLElement } from './ml-dom/node/element.js';
 import type { MLParser } from '@markuplint/ml-ast';
-import type { Pretender } from '@markuplint/ml-config';
+import type { OriginalNode, Pretender } from '@markuplint/ml-config';
 import type { ExtendedSpec, MLMLSpec } from '@markuplint/ml-spec';
 
 import htmlSpec from '@markuplint/html-spec';
@@ -317,5 +317,72 @@ describe('a pretender of `omitInheritedAttrs`', () => {
 			{ selector: 'Text', as: { element: 'p', omitInheritedAttrs: ['align'] } },
 		]);
 		expect(names(el)).toStrictEqual([]);
+	});
+});
+
+describe('a pretender of `dynamicAttrs`', () => {
+	const photo = (as: Omit<OriginalNode, 'element'>): readonly Pretender[] => [
+		{ selector: 'Photo', as: { element: 'img', ...as } },
+	];
+	const kinds = (el: Awaited<ReturnType<typeof elementOf>>) =>
+		[...el.attributes].map(attr => (attr.isSpread ? 'spread' : attr.name));
+
+	test('the element has a spread, which stands for what is not declared, after what is', async () => {
+		const attrs = [{ name: 'alt', value: 'a' }];
+		const el = await elementOf('<Photo />', 'Photo', photo({ dynamicAttrs: true, attrs }));
+		expect(kinds(el)).toStrictEqual(['alt', 'spread']);
+		expect(el.getAttribute('alt')).toBe('a');
+	});
+
+	test('it does not hand over what is written on the component', async () => {
+		const el = await elementOf('<Photo alt="a" />', 'Photo', photo({ dynamicAttrs: true }));
+		expect(kinds(el)).toStrictEqual(['spread']);
+	});
+
+	test('it is beside what is written on the component when that is handed over', async () => {
+		const el = await elementOf('<Photo alt="a" />', 'Photo', photo({ dynamicAttrs: true, inheritAttrs: true }));
+		expect(kinds(el)).toStrictEqual(['alt', 'spread']);
+	});
+
+	test('it is nothing when it is `false`', async () => {
+		const el = await elementOf('<Photo />', 'Photo', photo({ dynamicAttrs: false }));
+		expect(kinds(el)).toStrictEqual([]);
+	});
+});
+
+describe('a prop that a spread on the component may give', () => {
+	const button = (attrs: OriginalNode['attrs'], as?: Partial<OriginalNode>): readonly Pretender[] => [
+		{ selector: 'Item', as: { element: 'button', attrs, ...as } },
+	];
+	const attrsOf = (el: Awaited<ReturnType<typeof elementOf>>) =>
+		[...el.attributes].map(attr => (attr.isSpread ? '...' : attr.isDynamicValue ? `${attr.name}=?` : attr.name));
+	const label = { name: 'aria-label', value: { fromAttr: 'label', omitIfMissing: true } } as const;
+
+	test('the element may have the attribute, and what is declared is not overridden', async () => {
+		const pretenders = button([{ name: 'type', value: 'button' }, label]);
+		const el = await elementOf('<Item {...props} />', 'Item', pretenders);
+		expect(attrsOf(el)).toStrictEqual(['...', 'type']);
+		expect(el.getAttribute('type')).toBe('button');
+		expect(attrsOf(await elementOf('<Item />', 'Item', pretenders))).toStrictEqual(['type']);
+	});
+
+	test('the value is dynamic when the element has the attribute in any case', async () => {
+		const pretenders = button([{ name: 'aria-label', value: { fromAttr: 'label' } }]);
+		expect(attrsOf(await elementOf('<Item {...props} />', 'Item', pretenders))).toStrictEqual(['aria-label=?']);
+		expect(attrsOf(await elementOf('<Item />', 'Item', pretenders))).toStrictEqual(['aria-label']);
+	});
+
+	test('a prop that is written after it is that of the element', async () => {
+		const el = await elementOf('<Item {...props} label="a" />', 'Item', button([label]));
+		expect(attrsOf(el)).toStrictEqual(['aria-label']);
+	});
+
+	test('a prop that is written before it can have another value, as an attribute of an element does', async () => {
+		const el = await elementOf(
+			'<Item label="a" {...props} />',
+			'Item',
+			button([{ name: 'type', value: 'button' }, label]),
+		);
+		expect(attrsOf(el)).toStrictEqual(['aria-label', '...', 'type']);
 	});
 });

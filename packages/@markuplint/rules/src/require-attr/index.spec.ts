@@ -1580,3 +1580,63 @@ test.each([
 	});
 	expect(violations).toStrictEqual(expected);
 });
+
+describe('a directive satisfies the name that it is written with', () => {
+	const htmx = { specs: { '.*': '@markuplint/htmx-spec' } };
+	const vue = { specs: { '.*': '@markuplint/vue-spec' }, parser: { '.*': '@markuplint/vue-parser' } };
+	const astro = { parser: { '.*': '@markuplint/astro-parser' } };
+
+	test.each([
+		['hx-on:click', '<b hx-on:click="a">x</b>', htmx],
+		['data-hx-on:click', '<b data-hx-on:click="a">x</b>', htmx],
+		['data-hx-on:click', '<b DATA-HX-ON:click="a">x</b>', htmx],
+		[':title', '<template><b :title="a">x</b></template>', vue],
+		['title', '<template><b :title="a">x</b></template>', vue],
+		['@click', '<template><b @click="a">x</b></template>', vue],
+		['class:list', '<b class:list={a}>x</b>', astro],
+		['set:html', '<b set:html={a} />', astro],
+	])('[require-attr-079] %s: %s', async (name, code, config) => {
+		const nodeRule = [{ selector: 'b', rule: name }];
+		expect((await mlRuleTest(rule, code, { ...config, nodeRule })).violations).toStrictEqual([]);
+	});
+
+	test('[require-attr-080] is reported when it is not there', async () => {
+		const nodeRule = [{ selector: 'b', rule: 'hx-on:click' }];
+		const { violations } = await mlRuleTest(rule, '<b hx-get="a">x</b>', { ...htmx, nodeRule });
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'The "b" element expects the "hx-on:click" attribute',
+				raw: '<b hx-get="a">',
+			},
+		]);
+	});
+});
+
+test('[require-attr-081] the attributes of an ignored `html` tag are not those of a component that stands for an `html`', async () => {
+	const { violations } = await mlRuleTest(rule, '<div><x-a>a</x-a><html lang="ja"></div>', {
+		nodeRule: [{ selector: 'x-a', rule: 'lang' }],
+		pretenders: { data: [{ selector: 'x-a', as: 'html' }] },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 6,
+			message: 'The "html" element expects the "lang" attribute',
+			raw: '<x-a>',
+		},
+	]);
+});
+
+test('[require-attr-082] an `image` is an `img` to the HTML parser', async () => {
+	const messages = async (code: string, required: string | boolean = 'alt') =>
+		(await mlRuleTest(rule, code, { rule: required })).violations.map(({ message }) => message);
+	expect(await messages('<image src="a">')).toStrictEqual(['The "img" element expects the "alt" attribute']);
+	expect(await messages('<image src="a" alt="b">')).toStrictEqual([]);
+	expect(await messages('<image alt="b">', true)).toStrictEqual([
+		'The "img" element expects the "src" or the "srcset" attribute',
+	]);
+});

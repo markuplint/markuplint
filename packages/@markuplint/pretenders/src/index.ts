@@ -8,7 +8,7 @@
  * ## Scanning
  *
  * - {@link scan} — Unified entry point that dispatches to the appropriate scanner by file extension
- * - {@link jsxScanner} — Scans JSX/TSX files using the TypeScript compiler API
+ * - {@link jsxScanner} — Scans JSX/TSX files using the native code of `@markuplint/js-native`
  * - {@link templateScanner} — Scans Vue, Svelte, and Astro SFC files using markuplint's parsers
  *
  * ## Import resolution
@@ -51,8 +51,8 @@
  * ## Caching
  *
  * - {@link clearPretenderCaches} — Clears the module-level caches that back import/export
- *   resolution (module resolution, tsconfig parsing, export tables, parsed JSX
- *   `SourceFile`s, auto-scan results) and what was settled about the parsers: one that
+ *   resolution (module resolution, tsconfig parsing, export tables, what was found in
+ *   the source files, auto-scan results) and what was settled about the parsers: one that
  *   was not installed is looked for again, as the parsers are the user's to install while
  *   the host runs. A long-running host (watch mode, an editor
  *   extension) that re-resolves pretenders across file edits must call this after each
@@ -72,8 +72,11 @@
  *   A host that cannot watch, as it is called for one file after another, would have to clear the
  *   caches before each file. Instead it asks the {@link DiskRecord} that {@link clearPretenderCaches}
  *   gives: whether the disk still answers as it did when the caches were made. That covers a file that
- *   is made later, which no list of the files that were read can. The caches grow with the files that
- *   are linted (an entry file, its syntax tree included), so such a host clears them now and then too.
+ *   is made later, which no list of the files that were read can. A second host of the process reads
+ *   with the same caches ({@link getPretenderDiskRecord}): it would take them from the first one if it
+ *   cleared them. A host that knows what changes, as nothing but itself writes the files, says so
+ *   ({@link notePretenderFileWritten}) and need not ask the disk. Of a file that is linted nothing is
+ *   kept, the last one excepted, but for where its imports lead.
  *
  *   Content that has no on-disk representation yet (an editor's unsaved buffer) is handled
  *   separately, by passing it as `sources` to {@link scan} / {@link autoScan} rather than
@@ -84,10 +87,10 @@ import type { DiskRecord } from './disk-record.js';
 
 import { clearAutoScanCache } from './auto-scan.js';
 import { clearExportTableCache } from './dependency-mapper.js';
-import { startDiskRecord } from './disk-record.js';
+import { currentDiskRecord, recordWrite, startDiskRecord } from './disk-record.js';
 import { clearModuleResolutionCaches } from './import-resolver/resolve-module-file.js';
-import { clearSourceFileCache } from './jsx/compiler-host.js';
 import { clearScannerLoaderCaches } from './scanner-loader.js';
+import { clearSourceFiles } from './source-file.js';
 
 export type { AutoScanOptions } from './auto-scan.js';
 export { autoScan } from './auto-scan.js';
@@ -112,10 +115,40 @@ export type * from './types.js';
 export function clearPretenderCaches(): DiskRecord {
 	clearExportTableCache();
 	clearModuleResolutionCaches();
-	clearSourceFileCache();
+	clearSourceFiles();
 	clearAutoScanCache();
 	clearScannerLoaderCaches();
 	return startDiskRecord();
+}
+
+/**
+ * Gives the record since the module-level caches were cleared the last time, for a host that starts while the caches are
+ * those of another one.
+ *
+ * @returns The record. The host can read with the caches as they are when it is current, and clears them when not
+ */
+export function getPretenderDiskRecord(): DiskRecord {
+	return currentDiskRecord();
+}
+
+/**
+ * Takes in that the host has written a file: what the module-level caches have of its content is cleared. Where the imports
+ * lead is kept, as long as the file is none that decides it (`package.json`, `tsconfig.json`).
+ *
+ * @param filePath - The absolute path of the file, which was there before
+ * @returns Whether it was read for the pretenders, so that those the host keeps can be other ones now
+ */
+export function notePretenderFileWritten(filePath: string): boolean {
+	if (!recordWrite(filePath)) {
+		return false;
+	}
+	if (/\.json$/i.test(filePath)) {
+		clearPretenderCaches();
+	} else {
+		clearExportTableCache();
+		clearAutoScanCache();
+	}
+	return true;
 }
 
 // Companion Module pattern types

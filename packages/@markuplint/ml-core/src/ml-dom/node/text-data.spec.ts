@@ -80,6 +80,12 @@ describe('MLText#data', () => {
 		expect(textIn('<svg><script>a</script></svg>', 'script').isRawTextElementContent()).toBe(false);
 	});
 
+	test.each(['script', 'style'])('the content of a component that stands for a `%s` is not raw text', as => {
+		const { nodeList } = createTestDocument('<x-a>a</x-a>', { pretenders: [{ selector: 'x-a', as }] });
+		const texts = nodeList.filter(node => node.is(node.TEXT_NODE));
+		expect(texts.map(text => text.isRawTextElementContent())).toStrictEqual([false]);
+	});
+
 	test('of an element of that name in another namespace is decoded', () => {
 		expect(textIn('<svg><iframe>&lt;</iframe></svg>', 'iframe').data).toBe('<');
 	});
@@ -153,6 +159,14 @@ describe('MLText#data', () => {
 	])('in a component is read by the tags that are written: %s: %j', (code, as, data) => {
 		const { nodeList } = createTestDocument(code, { pretenders: [{ selector: 'x-a', as }] });
 		expect(nodeList.filter(node => node.is(node.TEXT_NODE)).map(text => text.data)).toStrictEqual([data]);
+	});
+
+	test.each(['svg', 'math'])('of a `template` that patches into `%s` is that of a CDATA section', element => {
+		const { nodeList } = createTestDocument(
+			`<${element}><?start name="x"?><?end?></${element}><template for="x">a&amp;<![CDATA[&amp;<b]]></template>`,
+		);
+		const text = nodeList.find(node => node.is(node.TEXT_NODE));
+		expect(text?.is(text.TEXT_NODE) && [text.mayHaveCDATASection, text.data]).toStrictEqual([true, 'a&&amp;<b']);
 	});
 
 	test('of an element is the decoded data of its text nodes', () => {

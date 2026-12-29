@@ -27,8 +27,8 @@
 {"col":6,"line":106,"message":"Require accessible name","raw":"<a href=\"#x\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":6,"line":106,"message":"Missing the end tag","raw":"<a href=\"#x\">","ruleId":"require-end-tag","severity":"warning"}
 {"col":15,"line":106,"message":"Missing \"x\" ID","raw":"#x","ruleId":"no-broken-fragment-link","severity":"warning"}
-{"col":60,"line":106,"message":"The element should not empty","raw":"","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":60,"line":106,"message":"Orphaned end tag detected","raw":"</a>","ruleId":"no-orphaned-end-tag","severity":"error"}
+{"col":64,"line":106,"message":"The element should not empty","raw":"","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":64,"line":106,"message":"Orphaned end tag detected","raw":"</p>","ruleId":"no-orphaned-end-tag","severity":"error"}
 {"col":3,"line":107,"message":"Missing the end tag","raw":"<p>","ruleId":"require-end-tag","severity":"warning"}
 {"col":6,"line":107,"message":"Missing the end tag","raw":"<b>","ruleId":"require-end-tag","severity":"warning"}

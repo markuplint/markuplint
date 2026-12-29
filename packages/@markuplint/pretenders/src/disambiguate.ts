@@ -221,7 +221,7 @@ function groupCandidates(
 
 /**
  * Picks the one candidate `filePath` actually refers to: first an import
- * binding resolved via TypeScript module resolution — and, when the imported
+ * binding resolved via {@link resolveModuleFile} — and, when the imported
  * module is a barrel that declares none of the candidates, through its
  * re-exports to the declaring file — then, only when the language allows it,
  * a same-file candidate (Vue filename self-reference; a JSX declaration in
@@ -249,7 +249,7 @@ function resolveWinner(
 		filePath,
 	);
 	// A dynamic binding found by name is one that `lazy(() => import('./X'))` assigned the name to,
-	// or that `const { X } = await import('./X')` declared (see `dynamicImportNames`), so it
+	// or that `const { X } = await import('./X')` declared, so it
 	// resolves like the static import of the export it names; one without a name is `'*'` and
 	// found by none.
 	if (!binding || binding.type === 'namespace') {

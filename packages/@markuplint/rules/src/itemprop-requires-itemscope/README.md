@@ -24,6 +24,8 @@ If the value of an `itemref` can't be determined from the source, it may refer t
 
 An element whose `id` can't be determined from the source is not reported either if an `itemref` in the same tree lists an ID, because the ID may refer to that element.
 
+An element in content that a framework renders in another place, such as a `<template x-teleport>` in Alpine.js, is not reported, because it may be inside an item there.
+
 <!-- prettier-ignore-end -->
 
 ❌ Examples of **incorrect** code for this rule

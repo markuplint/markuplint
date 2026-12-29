@@ -1,12 +1,18 @@
 import { describe, expect, test } from 'vitest';
 
-import { extractVueOptionsApiRegistrations } from './extract-script-source.js';
+import { SourceFile } from '../source-file.js';
+
 import { analyzeImports, resolveComponentImport, resolveSelectorImport } from './index.js';
 
-describe('extractVueOptionsApiRegistrations', () => {
+/** The `components` of a script, each as the key of the template and the name of the binding. */
+function registrationsOf(script: string) {
+	return new SourceFile('script.ts', script).module.registrations;
+}
+
+describe('a component that is registered', () => {
 	test('is the key the template uses and the name the binding has', () => {
 		expect(
-			extractVueOptionsApiRegistrations(
+			registrationsOf(
 				`export default { components: { Button, Btn: MyButton, 'foo-bar': Foo, Item: defineAsyncComponent(() => import('./Item.vue')) } }`,
 			),
 		).toStrictEqual([
@@ -18,9 +24,135 @@ describe('extractVueOptionsApiRegistrations', () => {
 	});
 
 	test('is nothing without a components object, or for a value that gives no name', () => {
-		expect(extractVueOptionsApiRegistrations('')).toStrictEqual([]);
-		expect(extractVueOptionsApiRegistrations('export default {}')).toStrictEqual([]);
-		expect(extractVueOptionsApiRegistrations('export default { components: { Foo: 1 } }')).toStrictEqual([]);
+		expect(registrationsOf('')).toStrictEqual([]);
+		expect(registrationsOf('export default {}')).toStrictEqual([]);
+		expect(registrationsOf('export default { components: { Foo: 1 } }')).toStrictEqual([]);
+	});
+});
+
+describe('the names of the bindings that are registered', () => {
+	const namesOf = (script: string) => registrationsOf(script).map(({ name }) => name);
+
+	test('extracts shorthand component names', () => {
+		const source = `
+import Button from './Button.vue'
+import Card from './Card.vue'
+export default {
+  components: { Button, Card }
+}`;
+		const result = namesOf(source);
+		expect(result).toStrictEqual(['Button', 'Card']);
+	});
+
+	test('extracts aliased component names (value is the import)', () => {
+		const source = `
+import MyBtn from './Button.vue'
+export default {
+  components: { Btn: MyBtn, Card }
+}`;
+		const result = namesOf(source);
+		expect(result).toStrictEqual(['MyBtn', 'Card']);
+	});
+
+	test('handles multiline component registration', () => {
+		const source = `
+import Button from './Button.vue'
+import Card from './Card.vue'
+import Input from './Input.vue'
+export default {
+  components: {
+    Button,
+    Card,
+    Input,
+  },
+  data() { return {} }
+}`;
+		const result = namesOf(source);
+		expect(result).toStrictEqual(['Button', 'Card', 'Input']);
+	});
+
+	test('returns empty array when no components property', () => {
+		const source = `
+export default {
+  data() { return {} }
+}`;
+		const result = namesOf(source);
+		expect(result).toStrictEqual([]);
+	});
+
+	test('returns empty array for empty source', () => {
+		const result = namesOf('');
+		expect(result).toStrictEqual([]);
+	});
+
+	test('works inside defineComponent wrapper', () => {
+		const source = `
+import { defineComponent } from 'vue'
+import Button from './Button.vue'
+export default defineComponent({
+  components: { Button }
+})`;
+		const result = namesOf(source);
+		expect(result).toStrictEqual(['Button']);
+	});
+
+	test('works with defineComponent and multiple components', () => {
+		const source = `
+import { defineComponent } from 'vue'
+import Button from './Button.vue'
+import Card from './Card.vue'
+export default defineComponent({
+  components: {
+    Button,
+    MyCard: Card,
+  },
+  setup() { return {} }
+})`;
+		const result = namesOf(source);
+		expect(result).toStrictEqual(['Button', 'Card']);
+	});
+
+	test('extracts the key of a component loaded with defineAsyncComponent', () => {
+		const source = `
+export default {
+  components: {
+    Item: defineAsyncComponent(() => import('./Item.vue')),
+    Other: defineAsyncComponent({ loader: () => import('./Other.vue'), delay: 200 }),
+    Card
+  }
+}`;
+		expect(namesOf(source)).toStrictEqual(['Item', 'Other', 'Card']);
+	});
+
+	test('gives no name for a value that is neither an identifier nor loads a module', () => {
+		const source = `
+export default {
+  components: { A: markRaw(Foo), B: () => 1, C: Ns.C, D }
+}`;
+		expect(namesOf(source)).toStrictEqual(['D']);
+	});
+
+	test('skips a spread and a method, and gives no name for a call that loads no module', () => {
+		const source = `
+export default {
+  components: { ...mixin, render() {}, Btn: markRaw(MyButton), Card }
+}`;
+		expect(namesOf(source)).toStrictEqual(['Card']);
+	});
+
+	test('keeps entries after a value that holds braces', () => {
+		const source = `
+export default {
+  components: { A: wrap({ loader: () => import('./A.vue') }), B }
+}`;
+		expect(namesOf(source)).toStrictEqual(['A', 'B']);
+	});
+
+	test('reads the first components registration, and not a property of another name', () => {
+		const source = `
+const other = { subcomponents: { X } }
+export default { components: { Button }, nested: { components: { Y } } }`;
+		expect(namesOf(source)).toStrictEqual(['Button']);
 	});
 });
 

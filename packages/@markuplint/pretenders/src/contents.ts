@@ -247,7 +247,7 @@ function isWrapper(contents: readonly PretenderContent[]) {
  * A component has no more than its name: what it renders is unknown here, so it stays a name that no spec knows.
  */
 function toSlot(
-	{ element, attrs, inheritAttrs, omitInheritedAttrs, contents }: ElementContent,
+	{ element, attrs, inheritAttrs, omitInheritedAttrs, dynamicAttrs, contents }: ElementContent,
 	namespace: NamespaceURI | null,
 ): Slot {
 	if (!isIntrinsicName(element) && element !== '#fragment') {
@@ -258,8 +258,10 @@ function toSlot(
 		element,
 		...(namespaceName ? { namespace: namespaceName } : {}),
 		...(attrs && attrs.length > 0 ? { attrs } : {}),
-		// A slot cannot tell what is left out, so that all of the attributes would be taken to be on it
+		// A slot cannot tell what is left out, so that all of the attributes would be taken to be on it: what the usage site
+		// writes may be on it, and is not told
 		...(inheritAttrs && !omitInheritedAttrs ? { inheritAttrs } : {}),
+		...(dynamicAttrs || (inheritAttrs && omitInheritedAttrs) ? { dynamicAttrs: true } : {}),
 		...(contents && !isTrivialContents(contents) ? { contents } : {}),
 	};
 }

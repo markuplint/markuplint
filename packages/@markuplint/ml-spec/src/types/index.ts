@@ -220,6 +220,27 @@ export type DirectivePattern = {
 	readonly togglesDisplay?: true;
 
 	/**
+	 * Whether this attribute makes the framework render the content of a `<template>` that has it, which the content of an
+	 * HTML `<template>` is not (`x-if` and `x-for` of Alpine.js). It is the source of `MLAttr#rendersTemplateContent`: the
+	 * elements in the `<template>` are then in the document around it, and the `<template>` is no element of the output.
+	 *
+	 * A spec has to declare it: a `<template>` with any other directive (`x-ref`) stays what it is in HTML. It is not
+	 * needed for a language whose parser says it of the element (`MLASTElement#renderedAway`, as `@markuplint/vue-parser`
+	 * does), which wins.
+	 */
+	readonly rendersTemplateContent?: true;
+
+	/**
+	 * Whether this attribute makes the framework render the content of a `<template>` that has it, but not where the
+	 * `<template>` is (`x-teleport` of Alpine.js). It is the source of `MLAttr#rendersTemplateContentElsewhere`: the
+	 * elements in the `<template>` are in the document, what they are in is not told, and the `<template>` stays an
+	 * element that shows nothing.
+	 *
+	 * On a `<template>` that has a directive with {@link DirectivePattern.rendersTemplateContent} too, that one wins.
+	 */
+	readonly rendersTemplateContentElsewhere?: true;
+
+	/**
 	 * The language of the code that the value is written in. A value that is nothing but a literal is
 	 * rendered as the framework renders it (see {@link MLMLSpec.literalValues}), which needs the
 	 * attribute to be the one the pattern names (`potentialName`) and the value to be what the attribute

@@ -86,3 +86,23 @@ describe('what is not read', () => {
 		expect(read(source)).toStrictEqual(expected);
 	});
 });
+
+test.each([
+	['{{#> layout}}<p>a</p>{{/layout}}', true],
+	['{{~#>layout a=b~}}<p>a</p>{{~/layout~}}', true],
+	['{{#*inline "a"}}<p>a</p>{{/inline}}', true],
+	['{{<a}}{{$b}}<p>a</p>{{/b}}{{/a}}', true],
+	['{{#link-to "a"}}<p>a</p>{{/link-to}}', true],
+	['{{#equalizer a}}<p>a</p>{{/equalizer}}', true],
+	['{{$a}}<p>a</p>{{/a}}', false],
+	['{{#a}}<p>a</p>{{/a}}', false],
+	['{{^a}}<p>a</p>{{/a}}', false],
+	['{{#each a}}<p>a</p>{{/each}}', false],
+	['{{#with a}}<p>a</p>{{/with}}', false],
+	['{{#foo a}}<p>a</p>{{else}}<p>b</p>{{/foo}}', false],
+	['{{#ifEquals a b}}<p>a</p>{{/ifEquals}}', false],
+	['{{#each-in a as |b c|}}<p>a</p>{{/each-in}}', false],
+	['{{#eq a b}}<p>a</p>{{/eq}}', false],
+])('whether what is in a tag is given to code: %s', (source, expected) => {
+	expect(parser.parse(source).nodeList.some(({ nodeName }) => nodeName === '#unknown')).toBe(expected);
+});

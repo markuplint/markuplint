@@ -155,10 +155,10 @@ describe('the nodes that are made of the numbers', () => {
 	});
 
 	test('are not made of native code of another release, which is no error of the source', () => {
-		const parser = parserOf(() => ({ numbers: new Uint32Array([0, 6, 0, 1, 0, 0]), text: '' }));
+		const parser = parserOf(() => ({ numbers: new Uint32Array([0, 9, 0, 1, 0, 0]), text: '' }));
 		expect(() => parser.parse('a')).toThrow(
 			new NativeCodeError(
-				'The native code gave a node of the kind 6: it is of another release than @markuplint/jsx-parser',
+				'The native code gave a node of the kind 9: it is of another release than @markuplint/jsx-parser',
 			),
 		);
 	});

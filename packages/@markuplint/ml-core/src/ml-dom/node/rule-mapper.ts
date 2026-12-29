@@ -7,6 +7,7 @@ import type { Specificity } from '@markuplint/selector';
 import { compareSpecificity } from '@markuplint/selector';
 
 import { log as coreLog } from '../../debug.js';
+import { isUnknownWrapper } from '../helper/slot-content.js';
 
 const ruleMapperLog = coreLog.extend('rule-mapper');
 const ruleMapperNodeLog = ruleMapperLog.extend('node');
@@ -54,7 +55,9 @@ export class RuleMapper {
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		document: MLDocument<any, any>,
 	) {
-		this.#nodeList = Object.freeze([document, ...document.nodeList]);
+		// A node comes after the one that has it, so the setting that it takes over is resolved. It does not in the order of
+		// the source, when JSX renders an element of a variable
+		this.#nodeList = Object.freeze([document, ...document.nodesInTreeOrder]);
 	}
 
 	apply() {
@@ -64,7 +67,6 @@ export class RuleMapper {
 		const nodeEnabled = ruleMapperNodeLog.enabled;
 		const nodeRuleEnabled = ruleMapperNodeRuleLog.enabled;
 
-		// A node comes after the one that has it, so the setting that it takes over is resolved
 		const resolved = new Map<MLNode<any, any>, Layers>();
 		for (const node of this.#nodeList) {
 			const handedOn = this.#resolve(node, resolved);
@@ -112,7 +114,8 @@ export class RuleMapper {
 		}
 		const parent = node.syntacticalParentNode;
 		const inherited = parent && resolved.get(parent);
-		if (!inherited) {
+		// What is rendered in another place is no text of the element that has the block
+		if (!inherited || (parent.is(parent.MARKUPLINT_PREPROCESSOR_BLOCK) && parent.rendersElsewhere)) {
 			return own;
 		}
 		// Most texts have no setting of their own, and share the record of their parent
@@ -163,7 +166,7 @@ export class RuleMapper {
 /**
  * Whether the node is where the settings of its texts begin. A fragment, and an element that is not rendered (`template`
  * with `v-if`), is an element that a selector may select (`*`, `template`), and hands the setting of its parent on when
- * none does.
+ * none does. What stands for the elements that code renders around what it is given (`isUnknownWrapper`) does so as well.
  */
 function isSelectable(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -177,7 +180,7 @@ function isSelectable(
 			return false;
 		}
 		case node.ELEMENT_NODE: {
-			return !node.isFragment && !(node as MLElement<any, any>).isRenderedAway;
+			return !node.isFragment && !(node as MLElement<any, any>).isRenderedAway && !isUnknownWrapper(node);
 		}
 	}
 	return true;

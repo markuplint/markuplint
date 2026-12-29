@@ -13,7 +13,7 @@ import { recordsOf } from './records.ts';
 import { WORKSPACE } from './workspace.ts';
 
 describe('the components of each project', () => {
-	// Each file is scanned by a TypeScript program of its own, several times
+	// Each file is scanned several times, with the files that it imports
 	test.each(recordsOf('pretenders'))('$file', { timeout: 60_000 }, async ({ file, run }) => {
 		const recordings = await run(WORKSPACE);
 		expect(recordings.filter(recording => recording.error)).toStrictEqual([]);

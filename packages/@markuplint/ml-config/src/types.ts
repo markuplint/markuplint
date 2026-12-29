@@ -423,6 +423,9 @@ export type OriginalNode = {
 	 *   The accessible name computation does not use the given children,
 	 *   because the component does not render them.
 	 *
+	 * Where the children of a component are a prop (JSX, MDX and Svelte), an attribute can give them as well. The content of
+	 * a component without children is then not known when it has `children` or a spread, unless this is `null`.
+	 *
 	 * @experimental
 	 */
 	readonly slots?: null | true | readonly Slot[];
@@ -513,6 +516,15 @@ export type OriginalNode = {
 	readonly omitInheritedAttrs?: readonly string[];
 
 	/**
+	 * `true` when the element may have attributes that are not declared: the component spreads an object on it that is not
+	 * its props (`<button {...useButton()} />`), or writes an attribute in some of its renders only. A rule does not judge
+	 * the element by the lack of an attribute then.
+	 *
+	 * @experimental
+	 */
+	readonly dynamicAttrs?: boolean;
+
+	/**
 	 * The name of the attribute written at the usage site that tells which element the component renders
 	 * (`as` of a polymorphic component):
 	 *
@@ -565,8 +577,7 @@ export type PretenderContent =
 			readonly omitInheritedAttrs?: readonly string[];
 
 			/**
-			 * `true` when the element may have attributes that are not declared: the component spreads an
-			 * object that is not its props (`<img {...getImageProps()} />`).
+			 * As {@link OriginalNode.dynamicAttrs}.
 			 */
 			readonly dynamicAttrs?: boolean;
 
@@ -639,7 +650,8 @@ export type PretenderAttr = {
 	 * as that attribute is, and any other code is dynamic. With `omitIfMissing`, the element has no such attribute when the usage site does
 	 * not write it, which is what a component that forwards an optional prop renders
 	 * (`<button type={kind}>` omits `type` when `kind` is `undefined`); without it, the
-	 * attribute is present and empty.
+	 * attribute is present and empty. When the usage site has a spread (`{...props}`), which may give the
+	 * prop, it is not known whether the element has the attribute, or what its value is.
 	 *
 	 * `fromAttr` finds the attribute by the rules of the framework that renders the usage
 	 * site. In Vue, `my-label` and `myLabel` are the same prop and `mylabel` is not. In JSX,
@@ -732,13 +744,14 @@ export interface PretenderScanOptions {
 	 * of the files whose content its result depends on. A watch-mode host
 	 * watches them to learn when to scan again (#4065).
 	 *
-	 * Recorded: the files given to the scan; the source files the TypeScript
-	 * program reaches from them through relative imports and the names of
-	 * workspace packages, those by their real paths (it follows none under
+	 * Recorded: the files given to the scan; the JavaScript and TypeScript
+	 * files that a plain `scan()` reaches from them through imports, those of
+	 * workspace packages by their real paths (it follows none under
 	 * `autoScan`, which has collected the files itself, within its depth);
 	 * the files read to resolve an imported component (barrels and the
-	 * files they re-export from); and the `tsconfig.json` the imports were
-	 * resolved with, with the configs it `extends`.
+	 * files they re-export from); and the `tsconfig.json` or `jsconfig.json`
+	 * the imports were resolved with, with the projects it references and
+	 * the configs that these `extends`.
 	 *
 	 * Not recorded — a change to these is picked up only by a later full
 	 * resolution of the config:
@@ -750,9 +763,6 @@ export interface PretenderScanOptions {
 	 *   nearer `tsconfig.json`, a new file matching a `scan` glob. A file that
 	 *   was removed and comes back is one of them: once the result no longer
 	 *   reads it, it is no longer reported.
-	 * - Files that a plain `scan()` could reach only through a `paths` alias —
-	 *   the TypeScript program the JSX scanner builds reads no `tsconfig.json`,
-	 *   so it knows no alias (`autoScan` resolves aliases itself).
 	 *
 	 * The scan only adds; the caller owns the set.
 	 */

@@ -280,3 +280,99 @@ test('[no-stray-start-tag-or-doctype-020] a doctype and an `html` tag in each br
 		}),
 	).toStrictEqual([]);
 });
+
+test.each(['html', 'head', 'body', 'div'])(
+	'[no-stray-start-tag-or-doctype-021] a component in a branch is where it is written, though it stands for a `%s`',
+	async as => {
+		// The `tr` is in the component in each render that has the `tr`, or in none that is told
+		expect(
+			await lint('<% if (a) { %><x-a><% } %><% if (a) { %><tr><% } %>b</tr></x-a>', {
+				rule: true,
+				parser: EJS,
+				pretenders: { data: [{ selector: 'x-a', as }] },
+			}),
+		).toStrictEqual([]);
+	},
+);
+
+test('[no-stray-start-tag-or-doctype-022] a component that stands for a `form` is no `form` that a tag is ignored for', async () => {
+	const pretenders = { data: [{ selector: 'x-form', as: 'form' }] };
+	const lintForms = (code: string) => lint(code, { rule: true, parser: EJS, pretenders });
+	expect(await lintForms('<x-form><form>a</form></x-form>')).toStrictEqual([]);
+	expect(await lintForms('<form><%= a %><x-form><form>b</form></x-form></form>')).toStrictEqual([]);
+	// One in a `form` is ignored
+	expect(await lintForms('<form><x-form><form>b</form></x-form></form>')).toStrictEqual([
+		detected(1, 15, 'A stray "form" start tag', '<form>'),
+	]);
+});
+
+test.each([
+	['div', '<foobar><tr>a</tr></foobar>', [[9, 'tr']]],
+	['div', '<div><foobar>a</foobar><tr>b</tr></div>', [[24, 'tr']]],
+	['div', '<foobar><div><td>a</td></div></foobar>', [[14, 'td']]],
+	['div', '<form><foobar><form>b</form></foobar></form>', [[15, 'form']]],
+	['table', '<foobar><tr>a</tr></foobar>', []],
+	['tbody', '<foobar><tr>a</tr></foobar>', []],
+	['template', '<foobar><tr>a</tr></foobar>', []],
+	['svg', '<foobar><tr>a</tr></foobar>', []],
+	[
+		{ element: 'svg', contents: [{ element: 'foreignObject', contents: [{ slot: true }] }] },
+		'<foobar><tr>a</tr></foobar>',
+		[[9, 'tr']],
+	],
+	// A `table` makes only the tags of a table right
+	['table', '<form><foobar><form>b</form></foobar></form>', [[15, 'form']]],
+	['template', '<form><foobar><form>b</form></foobar></form>', []],
+	['svg', '<form><foobar><form>b</form></foobar></form>', []],
+	['table', '<foobar><head>a</head></foobar>', [[9, 'head']]],
+	['template', '<foobar><head>a</head></foobar>', [[9, 'head']]],
+	['svg', '<foobar><head>a</head></foobar>', [[9, 'head']]],
+	['html', '<foobar><head>a</head></foobar>', []],
+	// Nothing is known of what it renders
+	['x-y', '<foobar><tr>a</tr></foobar>', []],
+	['x-y', '<div><foobar>a</foobar><tr>b</tr></div>', []],
+	[
+		{ element: 'div', contents: [{ element: 'table', contents: [{ slot: true }] }] },
+		'<foobar><tr>a</tr></foobar>',
+		[],
+	],
+	[
+		{ element: 'table', contents: [{ element: 'td', contents: [{ slot: true }] }] },
+		'<foobar><tr>a</tr></foobar>',
+		[[9, 'tr']],
+	],
+] as const)(
+	'[no-stray-start-tag-or-doctype-023] what a tag of a template language renders is told by its pretender: %j: %s',
+	async (as, code, reports) => {
+		expect(await lint(code, { rule: true, pretenders: { data: [{ selector: 'foobar', as }] } })).toStrictEqual(
+			reports.map(([col, name]) => detected(1, col, `A stray "${name}" start tag`, `<${name}>`)),
+		);
+		// Without one, nothing is known
+		expect(await lint(code)).toStrictEqual([]);
+	},
+);
+
+test.each(['html', 'head', 'body', 'table', 'template'])(
+	'[no-stray-start-tag-or-doctype-024] a tag that is ignored in a component is reported, though it stands for a `%s`',
+	async as => {
+		expect(
+			await lint('<x-a><tr>a</tr></x-a>', { rule: true, pretenders: { data: [{ selector: 'x-a', as }] } }),
+		).toStrictEqual([detected(1, 6, 'A stray "tr" start tag', '<tr>')]);
+	},
+);
+
+test.each(['div', 'table', 'template', 'svg', 'html'])(
+	'[no-stray-start-tag-or-doctype-025] a doctype is right in no element that a tag of a template language renders: `%s`',
+	async as => {
+		const pretenders = { data: [{ selector: 'foobar', as }] };
+		expect(await lint('<foobar><!doctype html></foobar>', { rule: true, pretenders })).toStrictEqual([
+			detected(1, 9, 'A stray doctype', '<!doctype html>'),
+		]);
+	},
+);
+
+test('[no-stray-start-tag-or-doctype-026] an `image` is an `img`, which opens no table for the tags after it', async () => {
+	expect(await lint('<div><image src="a"><tr></div>', { rule: true })).toStrictEqual([
+		detected(1, 21, 'A stray "tr" start tag', '<tr>'),
+	]);
+});

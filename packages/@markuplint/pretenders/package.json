@@ -29,18 +29,19 @@
 		"clean": "tsc --build --clean tsconfig.build.json"
 	},
 	"dependencies": {
+		"@markuplint/js-native": "5.11.0",
 		"@markuplint/ml-ast": "5.10.0",
 		"@markuplint/ml-config": "5.11.0",
 		"@markuplint/ml-spec": "5.11.0",
 		"@markuplint/parser-utils": "5.11.0",
 		"@markuplint/shared": "5.9.0",
-		"es-module-lexer": "^3.0.6",
 		"glob": "^15.0.9",
 		"meow": "^14.1.0",
 		"typescript": "~6.0.3"
 	},
 	"devDependencies": {
 		"@markuplint/astro-parser": "5.11.0",
+		"@markuplint/js-native-wasm32": "5.11.0",
 		"@markuplint/jsx-parser": "5.11.0",
 		"@markuplint/mdx-parser": "5.11.0",
 		"@markuplint/svelte-parser": "5.11.0",
@@ -49,6 +50,7 @@
 	},
 	"peerDependencies": {
 		"@markuplint/astro-parser": "^5.4.0",
+		"@markuplint/js-native-wasm32": "^5.11.0",
 		"@markuplint/jsx-parser": "^5.4.0",
 		"@markuplint/mdx-parser": "^5.4.0",
 		"@markuplint/svelte-parser": "^5.4.0",
@@ -56,6 +58,9 @@
 	},
 	"peerDependenciesMeta": {
 		"@markuplint/astro-parser": {
+			"optional": true
+		},
+		"@markuplint/js-native-wasm32": {
 			"optional": true
 		},
 		"@markuplint/jsx-parser": {

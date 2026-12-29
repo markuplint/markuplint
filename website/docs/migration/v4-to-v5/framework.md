@@ -32,4 +32,6 @@ Keep `@markuplint/alpine-parser` for `<template x-for>`. Change the spec from `@
 
 `ExtendedSpec.directivePatterns` maps directive attribute names to HTML attribute names without a parser. `@markuplint/htmx-spec` uses it.
 
+Set `rendersTemplateContent: true` for a directive that renders the content of a `<template>`, as `x-if` of Alpine.js does. Set `rendersTemplateContentElsewhere: true` for one that renders it in another place of the page, as `x-teleport` does: the content is then a part of the document, but not of the elements it is written in. The content of a `<template>` with any other directive is not a part of the document, as in HTML.
+
 `useIDLAttributeNames` is renamed to `acceptedAttrNames` (for example `'idl'`). `@markuplint/react-spec` and `@markuplint/svelte-spec` use the new name.

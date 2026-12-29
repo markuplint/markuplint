@@ -1,19 +1,19 @@
 import type { Framework, ScriptProps } from './analyze-script.js';
 import type { PretenderScanTemplateOptions } from './types.js';
-import type { ComponentScanResult } from '../component-scanner.js';
+import type { ComponentScanResult, ComponentScanner } from '../component-scanner.js';
 import type { ScannedIdentity } from '../compose-identity.js';
+import type { ImportBinding } from '../import-resolver/types.js';
+import type { SourceFile } from '../source-file.js';
 
-import fs from 'node:fs';
 import path from 'node:path';
 
 import { isTrivialContents } from '../contents.js';
 import { createScanner } from '../create-scanner.js';
-import { recordRead } from '../disk-record.js';
-import { scriptKindForJsxLang } from '../import-resolver/analyze-jsx-imports.js';
-import { analyzeImports, integrationPointsOf } from '../import-resolver/index.js';
+import { analyzeImports, integrationPointsOf, isJsxLang } from '../import-resolver/index.js';
 import { normalizePath, recordDependency } from '../import-resolver/resolve-module-file.js';
 import { PretenderDirector } from '../pretender-director.js';
 import { getScanner, loadComponentNameRule } from '../scanner-loader.js';
+import { readSourceFile, sourceFileOf } from '../source-file.js';
 
 import { analyzeScript, createTemplatePropResolver } from './analyze-script.js';
 import { componentNameOfFile, toPascalCase } from './derive-name.js';
@@ -69,11 +69,7 @@ function isInheritingAttrs(
 }
 
 function readScript(framework: Framework, { scriptSource }: ComponentScanResult, sourceCode: string): ScriptProps {
-	const props = analyzeScript(
-		framework,
-		scriptSource?.content,
-		scriptKindForJsxLang(scriptSource?.lang) ?? undefined,
-	);
+	const props = analyzeScript(framework, scriptSource?.content, isJsxLang(scriptSource?.lang));
 	// Those that the script declares in a way that is not read
 	const isUnread = props.declared?.length === 0 && VUE_DECLARES_PROPS.test(scriptsOf(sourceCode));
 	return isUnread ? { ...props, declared: null } : props;
@@ -104,6 +100,51 @@ function describeRoot(
 		...(isTrivialContents(contents) ? {} : { contents }),
 		...(isInheritingAttrs(framework, scan, props, sourceCode) ? { inheritAttrs: true } : {}),
 	};
+}
+
+/** What a file of a template says of its component, whatever it is scanned for. */
+type TemplateComponent = {
+	readonly identity: ScannedIdentity;
+	readonly line: number;
+	readonly col: number;
+	readonly bindings: readonly ImportBinding[];
+};
+
+/** Kept as long as the file is, which is as long as its text is the same and the parsers are not loaded again. */
+const components = new WeakMap<SourceFile, Promise<TemplateComponent | null>>();
+
+function componentOf(file: SourceFile, framework: Framework, scanner: ComponentScanner) {
+	let component = components.get(file);
+	if (!component) {
+		component = readComponent(file, framework, scanner);
+		components.set(file, component);
+	}
+	return component;
+}
+
+async function readComponent(
+	{ filePath, text }: SourceFile,
+	framework: Framework,
+	scanner: ComponentScanner,
+): Promise<TemplateComponent | null> {
+	const scan = scanner.scanComponent(text);
+	if (!scan) {
+		return null;
+	}
+	const props = readScript(framework, scan, text);
+	const identity = scan.roots
+		? describeTemplate(scan.roots, {
+				framework,
+				props,
+				fallsThrough: framework === 'vue' && !VUE_DISABLES_FALLTHROUGH.test(scriptsOf(text)),
+				integrationPoints: integrationPointsOf(filePath),
+			})
+		: describeRoot(framework, scan, props, text);
+	if (!identity) {
+		return null;
+	}
+	const imports = await analyzeImports(filePath, text);
+	return { identity, line: scan.line ?? 1, col: scan.col ?? 1, bindings: imports?.bindings ?? [] };
 }
 
 /**
@@ -153,50 +194,26 @@ export const templateScanner = createScanner<PretenderScanTemplateOptions>(async
 		// Recorded even when the read below fails: the file coming back is a change too.
 		recordDependency(options?.dependencies, filePath);
 
-		const overrideSource = options?.sources?.get(normalizePath(filePath));
-		let sourceCode: string;
-		if (overrideSource === undefined) {
-			recordRead(filePath);
-			try {
-				sourceCode = fs.readFileSync(filePath, 'utf8');
-			} catch (error: unknown) {
-				// eslint-disable-next-line no-console
-				console.warn(
-					`Failed to read component file: ${filePath}`,
-					error instanceof Error ? error.message : error,
-				);
-				continue;
-			}
-		} else {
-			sourceCode = overrideSource;
-		}
-
-		const scan = scanner.scanComponent(sourceCode);
-		if (!scan) {
+		const text = options?.sources?.get(normalizePath(filePath));
+		const file =
+			text === undefined
+				? readSourceFile(filePath, error => {
+						// eslint-disable-next-line no-console
+						console.warn(
+							`Failed to read component file: ${filePath}`,
+							error instanceof Error ? error.message : error,
+						);
+					})
+				: sourceFileOf(filePath, text);
+		const component = file && (await componentOf(file, framework, scanner));
+		if (!component) {
 			continue;
 		}
 
-		const props = readScript(framework, scan, sourceCode);
-		const identity = scan.roots
-			? describeTemplate(scan.roots, {
-					framework,
-					props,
-					fallsThrough: framework === 'vue' && !VUE_DISABLES_FALLTHROUGH.test(scriptsOf(sourceCode)),
-					integrationPoints: integrationPointsOf(filePath),
-				})
-			: describeRoot(framework, scan, props, sourceCode);
-		if (!identity) {
-			continue;
-		}
-
+		const { identity, line, col, bindings } = component;
 		const relFilePath = normalizePath(path.relative(cwd, filePath));
-
-		director.add(componentName, identity, relFilePath, scan.line ?? 1, scan.col ?? 1, relFilePath);
-
-		const importAnalysis = await analyzeImports(filePath, sourceCode);
-		if (importAnalysis) {
-			director.addImports(relFilePath, importAnalysis.bindings);
-		}
+		director.add(componentName, identity, relFilePath, line, col, relFilePath);
+		director.addImports(relFilePath, bindings);
 	}
 
 	return director.getPretenders(cwd, options?.sources, options?.dependencies, options?.entry);

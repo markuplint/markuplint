@@ -8,7 +8,7 @@ import type { SeverityOptions, Violation } from '@markuplint/ml-config';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
-import { ConfigProvider, resolveFiles } from '@markuplint/file-resolver';
+import { ConfigProvider, createPretenderStore, resolveFiles } from '@markuplint/file-resolver';
 import { ViolationCollector } from '@markuplint/ml-core';
 
 import { MLEngine } from '../api/index.js';
@@ -193,6 +193,8 @@ export async function command(files: readonly Readonly<Target>[], options: CLIOp
 	// loading/merging/plugin-resolution is done once per distinct config,
 	// not once per file. See #3997.
 	const configProvider = new ConfigProvider();
+	// For the same reason, the components of the pretenders are read once for all the files
+	const pretenderStore = createPretenderStore({ isOneRun: true });
 	const parsedSeverityParseError = parseSeverityFlag(options.severityParseError);
 	const parsedSeverityDeprecation = parseSeverityFlag(options.severityDeprecation);
 	const severity: SeverityOptions = {
@@ -235,6 +237,7 @@ export async function command(files: readonly Readonly<Target>[], options: CLIOp
 			severity,
 			...apiOptions,
 			configProvider,
+			pretenderStore,
 		};
 		const engine = new MLEngine(file, engineOptions);
 
@@ -251,12 +254,17 @@ export async function command(files: readonly Readonly<Target>[], options: CLIOp
 					configurationFile: configurationFile,
 					dependencies,
 					plugins: configSet.plugins,
-					errors: configSet.errs,
+					// The message of an error is not enumerable
+					errors: configSet.errs.map(error => ({ ...error, message: error.message })),
 					ruleDeprecations: configSet.ruleDeprecations,
 					appliedOverrides: configSet.appliedOverrides ?? [],
 				};
 			} else {
 				data = configSet.config;
+				// The configuration alone does not tell what was left out of it. STDOUT has nothing but JSON
+				for (const error of configSet.errs) {
+					process.stderr.write(`Warning: ${error.message}\n`);
+				}
 			}
 
 			process.stdout.write(JSON.stringify(data, null, 2) + '\n');
@@ -363,11 +371,15 @@ export async function command(files: readonly Readonly<Target>[], options: CLIOp
 			hasError = true;
 		}
 
-		if (fix && !fixDryRun) {
-			log('Overwrite file: %s', result.filePath);
-			await fs.writeFile(result.filePath, result.fixedCode, { encoding: 'utf8' });
-		} else if (fix && fixDryRun && result.sourceCode !== result.fixedCode) {
-			outputDryRunDiff(result.filePath, result.sourceCode, result.fixedCode);
+		// A file is not written as it was: it could be a component, which is read again when it has been written
+		if (fix && result.sourceCode !== result.fixedCode) {
+			if (fixDryRun) {
+				outputDryRunDiff(result.filePath, result.sourceCode, result.fixedCode);
+			} else {
+				log('Overwrite file: %s', result.filePath);
+				await fs.writeFile(result.filePath, result.fixedCode, { encoding: 'utf8' });
+				pretenderStore.noteWritten(path.resolve(result.filePath));
+			}
 		}
 	}
 

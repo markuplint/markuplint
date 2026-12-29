@@ -1,5 +1,5 @@
 import type { Node, SourceRange } from './types.js';
-import type { DefaultTreeAdapterMap } from 'parse5';
+import type { DefaultTreeAdapterMap, Parser } from 'parse5';
 
 import { html, InsertionMode, Token } from 'parse5';
 
@@ -140,6 +140,9 @@ export class SourceRecordingParser extends ContentPatchingParser {
 	/** The parts of the source that a text node is made of, one for each token of characters */
 	readonly #textRanges = new Map<Node, SourceRange[]>();
 
+	/** The end tags that make an element, by the element ({@link SourceRecordingParser.getEndTagThatMakes}) */
+	readonly #endTagsThatMake = new Map<Node, SourceRange>();
+
 	#sourceLength = 0;
 
 	#lastToken: Token.Token | null = null;
@@ -241,6 +244,18 @@ export class SourceRecordingParser extends ContentPatchingParser {
 	}
 
 	/**
+	 * The end tag that an element is made of: `</br>` makes a `br`, and `</p>` a `p` where none is open. parse5 gives the
+	 * element no location.
+	 *
+	 * @param node - An element of the tree
+	 * @returns The end tag, or `null` for any other element
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
+	 */
+	getEndTagThatMakes(node: Node): SourceRange | null {
+		return this.#endTagsThatMake.get(node) ?? null;
+	}
+
+	/**
 	 * Records an end tag that the tree construction is not given, as it is for no element that is open.
 	 *
 	 * @param range - Where the end tag is
@@ -311,6 +326,31 @@ export class SourceRecordingParser extends ContentPatchingParser {
 			this.#tokens.push({ startOffset, endOffset, tag: null });
 		}
 		super.onComment(token);
+	}
+
+	/**
+	 * The end of the file closes each `template` that is open, and parse5 gives an element that it closes the end tag that
+	 * is its `currentToken`. That is still the last tag of the file here, as parse5 only sets it for a tag, so the
+	 * `</template>` of the innermost one would be that of all of them.
+	 */
+	override onEof(token: Token.EOFToken) {
+		this.currentToken = token;
+		super.onEof(token);
+	}
+
+	override _insertFakeElement(...args: Parameters<Parser<DefaultTreeAdapterMap>['_insertFakeElement']>) {
+		super._insertFakeElement(...args);
+		const { current } = this.openElements;
+		const token = this.#lastToken;
+		if (
+			current &&
+			token?.type === Token.TokenType.END_TAG &&
+			token.location &&
+			(token as Token.TagToken).tagID === args[1]
+		) {
+			const { startOffset, endOffset } = token.location;
+			this.#endTagsThatMake.set(current, { startOffset, endOffset });
+		}
 	}
 
 	override _insertCharacters(token: Token.CharacterToken) {
