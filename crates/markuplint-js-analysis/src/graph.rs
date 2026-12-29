@@ -53,6 +53,11 @@ impl Graph {
         &self.preds[block]
     }
 
+    /// The block that every path to `block` goes through last before it. The entry has none.
+    pub fn dominator(&self, block: usize) -> Option<usize> {
+        self.dominators.immediate[block].filter(|&dominator| dominator != block)
+    }
+
     /// Whether every path to `position` goes through `earlier`.
     pub fn always_after(&self, position: Position, earlier: Position) -> bool {
         if earlier.0 == position.0 {
@@ -98,6 +103,8 @@ struct Dominators {
     entered: Vec<usize>,
     /// How many blocks each one dominates, itself included.
     size: Vec<usize>,
+    /// See [`immediate_dominators`].
+    immediate: Vec<Option<usize>>,
 }
 
 impl Dominators {
@@ -119,7 +126,11 @@ impl Dominators {
                 next[block] = entered[block] + 1;
             }
         }
-        Self { entered, size }
+        Self {
+            entered,
+            size,
+            immediate,
+        }
     }
 
     fn dominates(&self, dominator: usize, block: usize) -> bool {
