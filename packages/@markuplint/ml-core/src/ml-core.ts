@@ -481,6 +481,7 @@ export class MLCore {
 				literalValues: this.#parser.literalValues,
 				templateContent: this.#parser.templateContent,
 				slotElement: this.#parser.slotElement,
+				hasChildrenProp: this.#parser.hasChildrenProp,
 				tagNameCaseSensitive: this.#parser.tagNameCaseSensitive,
 				componentNameVariants: this.#parser.componentNameVariants,
 				// The parser's own rule, called on the parser: a method of a class that reads its own state

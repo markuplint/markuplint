@@ -119,6 +119,11 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	readonly slotElement: 'html' | 'framework';
 
 	/**
+	 * Whether an attribute or a spread can give a component its children (`MLParser#hasChildrenProp`).
+	 */
+	readonly hasChildrenProp: boolean;
+
+	/**
 	 * The rule currently being evaluated during a lint pass.
 	 * Set by the linting engine before rule evaluation begins and used by nodes
 	 * to retrieve their rule configuration. Null when no rule is being evaluated.
@@ -424,6 +429,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 			readonly literalValues?: LiteralValueDeclaration;
 			readonly templateContent?: 'separate-tree' | 'in-place';
 			readonly slotElement?: 'html' | 'framework';
+			readonly hasChildrenProp?: boolean;
 			readonly tagNameCaseSensitive?: boolean;
 			readonly componentNameVariants?: boolean;
 			readonly isComponentName?: (name: string) => boolean;
@@ -452,6 +458,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		this.literalValues = options?.literalValues;
 		this.templateContent = options?.templateContent;
 		this.slotElement = options?.slotElement ?? 'html';
+		this.hasChildrenProp = options?.hasChildrenProp ?? false;
 		this.endTag = options?.endTag ?? 'omittable';
 		this.#filename = options?.filename;
 		this.tagNameCaseSensitive = options?.tagNameCaseSensitive ?? false;

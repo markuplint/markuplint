@@ -5442,6 +5442,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			if (pretenderElement.attrs) {
 				attributes.push(...this.#createPretenderAttrs(pretenderElement.attrs, this.uuid));
 			}
+			if (pretenderElement.dynamicAttrs) {
+				attributes.push(this.#createUnknownAttrs(this.uuid));
+			}
 			aria = pretenderElement.aria;
 		}
 
@@ -5564,12 +5567,20 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * When the attribute is not written and `omitIfMissing` is set, the virtual element gets
 	 * no such attribute, as a component that forwards an `undefined` prop renders none.
 	 * Without `omitIfMissing`, it is an empty attribute.
+	 * A spread on the component (`{...props}`) may be what gives the prop, so then neither is told: the value is dynamic,
+	 * and with `omitIfMissing` the virtual element has a spread instead. That one comes before the attributes that are
+	 * declared, as it overrides none of them. After the attribute that gives the prop, it may give the prop another value, so
+	 * that spread comes after what takes the prop.
 	 *
 	 * `{ dynamic: true }` yields an attribute flagged `isDynamicValue`, which rules do not
 	 * validate.
 	 */
 	#createPretenderAttrs(attrs: readonly PretenderAttr[], uuidBase: string): MLASTAttr[] {
-		return attrs.flatMap(({ name, value }, i): MLASTAttr[] => {
+		const hasSpread = this.#attributes.some(attr => attr.isSpread === true);
+		let mayHaveMore = false;
+		// A spread after the attribute that is a prop can give the prop another value
+		const overridable = new Set<string>();
+		const declared = attrs.flatMap(({ name, value }, i): MLASTAttr[] => {
 			let isDynamic = value != null && typeof value === 'object' && 'dynamic' in value;
 			let _value = '';
 			// The code that the attribute is written as, when it is known
@@ -5591,9 +5602,18 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 					isVue ? attr => vuePropKey(attr.name) === vuePropKey(fromAttr) : undefined,
 				);
 				if (!origin && value.omitIfMissing) {
+					mayHaveMore ||= hasSpread;
 					return [];
 				}
-				if (origin?.literal) {
+				if (
+					origin &&
+					this.#attributes.slice(this.#attributes.indexOf(origin) + 1).some(attr => attr.isSpread)
+				) {
+					overridable.add(`${uuidBase}_attr_${i}`);
+				}
+				if (!origin && hasSpread) {
+					isDynamic = true;
+				} else if (origin?.literal) {
 					// The key of a literal is the code that it is written as (`true`, `"x"`, `0`), except for a number that
 					// is not finite (`Infinity` is a name, which is not a literal)
 					expression = literalToExpression(origin.literal);
@@ -5652,6 +5672,29 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				} as MLASTAttr),
 			];
 		});
+		if (!mayHaveMore && overridable.size === 0) {
+			return declared;
+		}
+		return [
+			...declared.filter(attr => overridable.has(attr.uuid)),
+			this.#createUnknownAttrs(`${uuidBase}_given`),
+			...declared.filter(attr => !overridable.has(attr.uuid)),
+		];
+	}
+
+	/**
+	 * Creates what stands for attributes that are not told: those that a pretender does not declare (`dynamicAttrs`), of
+	 * which it does not say what they override, so that they are taken to come after all the others, and those that a
+	 * spread on the component may give.
+	 */
+	#createUnknownAttrs(uuid: string): MLASTSpreadAttr {
+		return markPretendedAttr<MLASTSpreadAttr>({
+			...this._astToken,
+			uuid: `${uuid}_spread`,
+			type: 'spread',
+			nodeName: '#spread',
+			raw: '',
+		});
 	}
 
 	/**
@@ -5678,16 +5721,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			attributes.push(...this.#createPretenderAttrs(definition.attrs, uuid));
 		}
 		if (definition.dynamicAttrs) {
-			// Which of the attributes the spread overrides is not told, so that it is taken to come after all of them
-			attributes.push(
-				markPretendedAttr<MLASTSpreadAttr>({
-					...this._astToken,
-					uuid: `${uuid}_spread`,
-					type: 'spread',
-					nodeName: '#spread',
-					raw: '',
-				}),
-			);
+			attributes.push(this.#createUnknownAttrs(uuid));
 		}
 		const isComponent = this.ownerMLDocument.isComponentName(definition.element);
 		let elementType: ElementType = 'html';
