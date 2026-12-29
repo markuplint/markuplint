@@ -76,3 +76,18 @@ test.each([
 		block?.type === 'psblock' && [block.rendersNothing ?? false, block.renderedText?.length === 0],
 	).toStrictEqual([expected, expected]);
 });
+
+test.each([
+	['{capture name="a"}<p>a</p>{/capture}', true],
+	['{function name="a"}<p>a</p>{/function}', true],
+	['{item}<p>a</p>{/item}', true],
+	['{block name="a" assign="b"}<p>a</p>{/block}', true],
+	['{block name="a"}<p>a</p>{/block}', false],
+	['{strip}<p>a</p>{/strip}', false],
+	['{nocache}<p>a</p>{/nocache}', false],
+	['{textformat wrap=40}<p>a</p>{/textformat}', false],
+	['{include file="a"}<p>a</p>', false],
+	['{foreach $a as $b}<p>a</p>{/foreach}', false],
+])('whether what is in a tag is given to code: %s', (source, expected) => {
+	expect(parser.parse(source).nodeList.some(({ nodeName }) => nodeName === '#unknown')).toBe(expected);
+});
