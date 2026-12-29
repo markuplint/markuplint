@@ -36,9 +36,8 @@ const REACT_FRAGMENT = /^(?:React\.)?Fragment$/;
 
 // `sources`, `dependencies` and `entry` have no meaningful default (they are per-call
 // inputs / sinks), so they're excluded from the Required<> defaults and read
-// straight off `options`.
-const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'dependencies' | 'entry'>> = {
-	cwd: process.cwd(),
+// straight off `options`. The working directory can change after this is loaded.
+const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'cwd' | 'sources' | 'dependencies' | 'entry'>> = {
 	asFragment: [/(?:^|\.)provider$/i],
 	ignoreComponentNames: [],
 	taggedStylingComponent: [
@@ -102,134 +101,132 @@ const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'depend
  * @returns Discovered pretender mappings for all components found in the given files and,
  *          unless `followImports` is `false`, in the files they import
  */
-export const jsxScanner = createScanner<PretenderScanJSXOptions>(
-	(files, options = defaultOptions): Promise<Pretender[]> => {
-		const {
-			cwd = defaultOptions.cwd,
-			ignoreComponentNames = defaultOptions.ignoreComponentNames,
-			asFragment = defaultOptions.asFragment,
-			taggedStylingComponent = defaultOptions.taggedStylingComponent,
-			extendingWrapper = defaultOptions.extendingWrapper,
-			followImports = defaultOptions.followImports,
-			sources,
-			dependencies,
-			entry,
-		} = options;
+export const jsxScanner = createScanner<PretenderScanJSXOptions>((files, options = {}): Promise<Pretender[]> => {
+	const {
+		cwd = process.cwd(),
+		ignoreComponentNames = defaultOptions.ignoreComponentNames,
+		asFragment = defaultOptions.asFragment,
+		taggedStylingComponent = defaultOptions.taggedStylingComponent,
+		extendingWrapper = defaultOptions.extendingWrapper,
+		followImports = defaultOptions.followImports,
+		sources,
+		dependencies,
+		entry,
+	} = options;
 
-		const director = new PretenderDirector();
+	const director = new PretenderDirector();
 
-		// Every pattern is a copy of its own: `test()` / `exec()` of a `g` / `y` pattern moves `lastIndex`,
-		// which must not reach the `RegExp` that the caller gave, and a copy is shared by the scanner
-		// only. Each use resets `lastIndex`, so the results do not depend on how many names were
-		// tested before.
-		const compile = (pattern: string | Readonly<RegExp>) =>
-			typeof pattern === 'string' ? toRegexp(pattern) : new RegExp(pattern.source, pattern.flags);
-		const fragmentPatterns = asFragment.map(frag => compile(frag));
-		const taggedStylingPatterns = taggedStylingComponent.map(frag => compile(frag));
-		const wrapperPatterns = extendingWrapper.map(wrapper => {
-			if (typeof wrapper === 'string') {
-				return { pattern: compile(wrapper), numberOfArgument: 1 };
-			}
-			if ('identifier' in wrapper) {
-				return { pattern: compile(wrapper.identifier), numberOfArgument: wrapper.numberOfArgument };
-			}
+	// Every pattern is a copy of its own: `test()` / `exec()` of a `g` / `y` pattern moves `lastIndex`,
+	// which must not reach the `RegExp` that the caller gave, and a copy is shared by the scanner
+	// only. Each use resets `lastIndex`, so the results do not depend on how many names were
+	// tested before.
+	const compile = (pattern: string | Readonly<RegExp>) =>
+		typeof pattern === 'string' ? toRegexp(pattern) : new RegExp(pattern.source, pattern.flags);
+	const fragmentPatterns = asFragment.map(frag => compile(frag));
+	const taggedStylingPatterns = taggedStylingComponent.map(frag => compile(frag));
+	const wrapperPatterns = extendingWrapper.map(wrapper => {
+		if (typeof wrapper === 'string') {
 			return { pattern: compile(wrapper), numberOfArgument: 1 };
-		});
-
-		for (const file of moduleFiles(files, { followImports, sources, dependencies })) {
-			const relFilePath = normalizePath(path.relative(cwd, file.filePath));
-			director.addImports(relFilePath, file.module.bindings);
-			addComponents(file, relFilePath);
 		}
-
-		function isFragmentTag(tag: string) {
-			return (
-				REACT_FRAGMENT.test(tag) ||
-				fragmentPatterns.some(pattern => {
-					pattern.lastIndex = 0;
-					return pattern.test(tag);
-				})
-			);
+		if ('identifier' in wrapper) {
+			return { pattern: compile(wrapper.identifier), numberOfArgument: wrapper.numberOfArgument };
 		}
+		return { pattern: compile(wrapper), numberOfArgument: 1 };
+	});
 
-		function addComponents(file: SourceFile, filePath: string) {
-			const { text } = file;
-			const { components, nodes } = readScan(file.scan(wrapperPatterns.length > 0));
-			const locate = (offset: number) => {
-				const { line, column } = getPosition(text, offset);
-				return `${filePath}:${line}:${column}`;
+	for (const file of moduleFiles(files, { followImports, sources, dependencies })) {
+		const relFilePath = normalizePath(path.relative(cwd, file.filePath));
+		director.addImports(relFilePath, file.module.bindings);
+		addComponents(file, relFilePath);
+	}
+
+	function isFragmentTag(tag: string) {
+		return (
+			REACT_FRAGMENT.test(tag) ||
+			fragmentPatterns.some(pattern => {
+				pattern.lastIndex = 0;
+				return pattern.test(tag);
+			})
+		);
+	}
+
+	function addComponents(file: SourceFile, filePath: string) {
+		const { text } = file;
+		const { components, nodes } = readScan(file.scan(wrapperPatterns.length > 0));
+		const locate = (offset: number) => {
+			const { line, column } = getPosition(text, offset);
+			return `${filePath}:${line}:${column}`;
+		};
+		const describe = createDescriber(text, nodes, isFragmentTag, component =>
+			locate(components[component]?.offset ?? 0),
+		);
+
+		for (const { name: declaredName, offset, rendered, templateTags, calls } of components) {
+			const name = declaredName ?? componentNameOfFile(file.filePath);
+			if (name == null || ignoreComponentNames.includes(name)) {
+				continue;
+			}
+			const localName = declaredName ?? DEFAULT_LOCAL_NAME;
+			const { line, column } = getPosition(text, offset);
+			// The same key as `dependency-mapper` builds from the export table.
+			const key = `${filePath}#${localName}`;
+			const add = (identity: Identity) => {
+				director.add(name, identity, filePath, line, column, key, localName);
 			};
-			const describe = createDescriber(text, nodes, isFragmentTag, component =>
-				locate(components[component]?.offset ?? 0),
-			);
 
-			for (const { name: declaredName, offset, rendered, templateTags, calls } of components) {
-				const name = declaredName ?? componentNameOfFile(file.filePath);
-				if (name == null || ignoreComponentNames.includes(name)) {
-					continue;
-				}
-				const localName = declaredName ?? DEFAULT_LOCAL_NAME;
-				const { line, column } = getPosition(text, offset);
-				// The same key as `dependency-mapper` builds from the export table.
-				const key = `${filePath}#${localName}`;
-				const add = (identity: Identity) => {
-					director.add(name, identity, filePath, line, column, key, localName);
-				};
+			const draft = rendered === undefined ? undefined : describe(rendered);
+			if (draft) {
+				add(createIdentity(draft, 'foreign-object'));
+			}
 
-				const draft = rendered === undefined ? undefined : describe(rendered);
-				if (draft) {
-					add(createIdentity(draft, 'foreign-object'));
-				}
-
-				/**
-				 * ```
-				 * styled.button`
-				 * -------^
-				 *  margin: ${margin};
-				 *  padding: ${padding};
-				 * `
-				 * ```
-				 */
-				for (const range of templateTags) {
-					const tag = text.slice(...range);
-					for (const pattern of taggedStylingPatterns) {
-						pattern.lastIndex = 0;
-						const element = pattern.exec(tag)?.groups?.tagName;
-						if (element) {
-							add({ element, slots: true, inheritAttrs: true });
-						}
+			/**
+			 * ```
+			 * styled.button`
+			 * -------^
+			 *  margin: ${margin};
+			 *  padding: ${padding};
+			 * `
+			 * ```
+			 */
+			for (const range of templateTags) {
+				const tag = text.slice(...range);
+				for (const pattern of taggedStylingPatterns) {
+					pattern.lastIndex = 0;
+					const element = pattern.exec(tag)?.groups?.tagName;
+					if (element) {
+						add({ element, slots: true, inheritAttrs: true });
 					}
 				}
+			}
 
-				/**
-				 * ```
-				 * functionCaller(Button)
-				 * ---------------^
-				 * ```
-				 *
-				 * Options: `{ numberOfArgument: 2 }`
-				 * ```
-				 * namespace.functionCaller(true, Button)
-				 * -------------------------------^
-				 * ```
-				 */
-				for (const { callee, arguments: args } of calls) {
-					const caller = text.slice(...callee);
-					for (const { pattern, numberOfArgument } of wrapperPatterns) {
-						pattern.lastIndex = 0;
-						const range = args[numberOfArgument - 1];
-						const element = range && pattern.test(caller) ? text.slice(...range) : '';
-						if (element) {
-							add({ element, slots: true, inheritAttrs: true });
-						}
+			/**
+			 * ```
+			 * functionCaller(Button)
+			 * ---------------^
+			 * ```
+			 *
+			 * Options: `{ numberOfArgument: 2 }`
+			 * ```
+			 * namespace.functionCaller(true, Button)
+			 * -------------------------------^
+			 * ```
+			 */
+			for (const { callee, arguments: args } of calls) {
+				const caller = text.slice(...callee);
+				for (const { pattern, numberOfArgument } of wrapperPatterns) {
+					pattern.lastIndex = 0;
+					const range = args[numberOfArgument - 1];
+					const element = range && pattern.test(caller) ? text.slice(...range) : '';
+					if (element) {
+						add({ element, slots: true, inheritAttrs: true });
 					}
 				}
 			}
 		}
+	}
 
-		return Promise.resolve(director.getPretenders(cwd, sources, dependencies, entry));
-	},
-);
+	return Promise.resolve(director.getPretenders(cwd, sources, dependencies, entry));
+});
 
 /**
  * A string in the form of a regular expression literal is that regular expression

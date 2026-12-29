@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { writeFile, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -514,6 +514,24 @@ describe('autoScan', () => {
 		} finally {
 			readFileSyncSpy.mockRestore();
 		}
+	});
+
+	test('the paths are of the working directory, also for the same entry in another one', async () => {
+		const project = await realpath(tmpDir);
+		const entryPath = path.join(project, 'a', 'entry.tsx');
+		await mkdir(path.dirname(entryPath));
+		const initial = process.cwd();
+		const found: (string | undefined)[] = [];
+		try {
+			for (const directory of [project, path.dirname(entryPath)]) {
+				process.chdir(directory);
+				const [entry] = await autoScan(entryPath, 'export const Entry = () => <p />;');
+				found.push(entry?.filePath?.replaceAll('\\', '/').replace(/:.*/, ''));
+			}
+		} finally {
+			process.chdir(initial);
+		}
+		expect(found).toStrictEqual(['a/entry.tsx', 'entry.tsx']);
 	});
 
 	test('a changed entry source is a cache miss', async () => {
