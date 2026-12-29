@@ -153,9 +153,10 @@ As in the DOM, the content of a `<template>` element and a declarative shadow ro
 - `querySelector()`, `querySelectorAll()` and `getElementById()` search only the tree of the node they are called on. `closest()` and selectors stop at the boundary of that tree.
 - To search every tree, use `deepQuerySelectorAll()`, or `walkOn()`, which visits every node.
 - `el.getRootNode()` returns the tree that contains the element, and `el.treeParentElement` is the parent of the element in that tree.
-- `children`, siblings and `querySelectorAll()` are in the order of the DOM. `walkOn()` and `document.nodeList` are in the order of the source code. The two differ where the HTML parser moves an element: a `<div>` written directly in a `<table>` is placed before the table. `document.nodesInTreeOrder` has the nodes of `nodeList` in the order of the DOM.
+- `children`, siblings and `querySelectorAll()` are in the order of the DOM. `walkOn()` and `document.nodeList` are in the order of the source code. The two differ where the HTML parser moves an element: a `<div>` written directly in a `<table>` is placed before the table. They also differ where JSX renders an element from a variable or a function: the `<b>` of `const a = <b />; return <p>{a}</p>` comes before the `<p>` in the source code. `document.nodesInTreeOrder` has the nodes of `nodeList` in the order of the DOM.
 - `el.content` is the content of a `<template>` element. `el.shadowRoot` is the declarative shadow root attached to an element with `shadowrootmode="open"`.
 - `parentNode` and `parentElement` do cross the boundary. For the first element in a `<template>`, they return the `<template>` element.
+- What a framework renders in another place, such as the content of a `<template x-teleport>` in Alpine.js, is in the tree of the document, and `el.content` of the `<template>` is `null`. The parent there is unknown: `el.treeParentElement` is `null` at the top of the content, and `el.isRenderedElsewhere` is `true` for every element in it. A rule that requires an ancestor should not report such an element. The same applies to the first argument of `createPortal()` in JSX, where `parentNode` and `parentElement` are `null` at the top as well.
 
 ## Messages <abbr title="internationalization">i18n</abbr>
 
