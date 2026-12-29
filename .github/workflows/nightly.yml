@@ -3,14 +3,16 @@ name: Nightly
 # The tests that a pull request does not always run, on `dev`, once a day: the whole suite on Linux
 # with Node.js 24 and 26 (a pull request runs the specs that its change can affect, on Node.js 26
 # only), the path-sensitive specs on macOS and Windows (`vitest.cross-os.config.ts`), the
-# isolated-env sandboxes with three package managers, the whole suite on Bun and Deno, the native
+# isolated-env sandboxes with three package managers, the packed packages in the projects of users
+# (`consumer`, with the strict linkers of Yarn as well), the whole suite on Bun and Deno, the native
 # code on every platform that it is published for (`js-native.yml`, of which a pull request that
 # touches the code runs a part, and the merge queue all but the run on macOS on arm64), and the build
 # of the `Dockerfile`. When it fails it opens an Issue (or comments on the open one), because nobody
 # reads the run of a schedule; the next run that passes closes the Issue. The Issue is for a person to
 # look at: Bun, Deno and pnpm are `latest` here, so a failure can come from a release of theirs and
-# not from a commit; see `test/isolated-env/CLAUDE.md` for how to tell. GitHub may also have no runner
-# for a job, which then ran nothing. The images of the Docker build, Rust and the images of the
+# not from a commit; see `test/isolated-env/CLAUDE.md` for how to tell. So can one of `consumer`, from a
+# release of any package that it installs. GitHub may also have no runner for a job, which then ran
+# nothing. The images of the Docker build, Rust and the images of the
 # runners change without a commit too, which the comments of the jobs `docker` and `js-native`
 # explain.
 #
@@ -559,6 +561,84 @@ jobs:
                   DEBUG: ${{ matrix.env == 'ts-config-ts' && 'ml-*' || '' }}
               run: ${{ matrix.pm }} test
 
+    # The packages as they are published, in projects that list only what a user writes, with npm, pnpm
+    # and the strict linkers of Yarn. What each of them tells, and how to run one again after a failure:
+    # the module JSDoc of `scripts/consumer/index.ts`.
+    consumer:
+        needs: [prepare, build]
+        if: ${{ needs.prepare.outputs.run == 'true' }}
+        timeout-minutes: 20
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                installer: [npm, pnpm, yarn-pnp, yarn-pnpm]
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Use Node.js ${{ env.NODE_BUILD_VERSION }}
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ env.NODE_BUILD_VERSION }}
+
+            - name: Set up Yarn
+              uses: ./.github/actions/setup-yarn
+
+            - name: Get yarn cache directory path
+              id: yarn-cache-dir-path
+              run: echo "dir=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
+
+            - name: Cache Restore devDependencies
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: |
+                      **/node_modules
+                      ${{ steps.yarn-cache-dir-path.outputs.dir }}
+                  key: dev-depends-modules-ubuntu-latest-node${{ env.NODE_BUILD_VERSION }}-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
+
+            - name: Cache Restore Production
+              id: cache-restore-prod
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  enableCrossOsArchive: true
+                  path: |
+                      packages/*/lib
+                      packages/@*/*/lib
+                      packages/*/cjs
+                      packages/@*/*/cjs
+                      packages/*/esm
+                      packages/@*/*/esm
+                      packages/@markuplint/config-presets/preset.*.json
+                      packages/@markuplint/html-spec/index.js
+                      packages/@markuplint/html-spec/index.json
+                  key: prod-node${{ env.NODE_BUILD_VERSION }}-${{ github.sha }}
+
+            # Without the build, the packages are packed without their code, and every case fails on it.
+            - name: Stop when the build was not restored
+              if: steps.cache-restore-prod.outputs.cache-hit != 'true'
+              shell: bash
+              run: |
+                  echo '::error::The build of this commit is not in the cache. Start the Nightly workflow again with force on: running only the failed jobs again does not build.'
+                  exit 1
+
+            - name: Install dependencies
+              run: yarn install --immutable
+
+            - name: Build the native code
+              uses: ./.github/actions/build-js-native
+
+            # The action refuses a `packageManager` of another pnpm only, so the one of this repository, a
+            # Yarn, stays: `scripts/consumer/index.ts` gives it to the projects of Yarn.
+            - name: Install pnpm
+              if: matrix.installer == 'pnpm'
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+              with:
+                  version: latest # As in `isolated-env`
+                  run_install: false
+
+            - name: Install and run the packages
+              run: node --experimental-strip-types scripts/consumer/index.ts ${{ matrix.installer }}
+
     # The code that a release would publish, on every platform that it is for. It is built with the
     # stable release of Rust of the day, on the images of the runners of the day, so it can break
     # without a commit. So it runs on a night that `prepare` skips as well, as `docker` below does.
@@ -761,7 +841,7 @@ jobs:
     report:
         # Every job of this file is in this list: a job that is not does not count toward the verdict,
         # and the Issue would be closed while it is red.
-        needs: [prepare, build, test, test-cross-os, isolated-env, js-native, test-bun, test-deno, docker]
+        needs: [prepare, build, test, test-cross-os, isolated-env, consumer, js-native, test-bun, test-deno, docker]
         # Also when `prepare` itself failed: it has no output then, every job after it is skipped,
         # and a run that is red with no Issue is a night that nobody hears of. Not when the run was
         # cancelled by hand (`!cancelled()`, unlike `always()`), and not for a run that was started
@@ -845,7 +925,7 @@ jobs:
                           echo "$log"
                           echo '~~~'
                           echo
-                          echo 'The next run that passes closes this Issue. A commit that failed is tested again every night, and each run that fails adds a comment here. A failure of Bun, Deno or pnpm can come from a new release of theirs and not from a commit: see test/isolated-env/CLAUDE.md. A failure of the Docker build can come from a new release of the node or the rust image: see the comment above the docker job in .github/workflows/nightly.yml. A failure of js-native, or of a step that builds the native code, can come from a new stable release of Rust or from a new image of a runner: see the comment above the js-native job there. A job that has no log, and the annotation that it was not acquired by a runner, ran nothing, and says nothing of the commit: GitHub had no runner for it. To run the same commit again, start the Nightly workflow on dev with force on.'
+                          echo 'The next run that passes closes this Issue. A commit that failed is tested again every night, and each run that fails adds a comment here. A failure of Bun, Deno or pnpm can come from a new release of theirs and not from a commit: see test/isolated-env/CLAUDE.md. A failure of consumer can also come from a new release of a package of others, as its projects have no lock file: see the top of scripts/consumer/index.ts, which has the command to run it by hand. A failure of the Docker build can come from a new release of the node or the rust image: see the comment above the docker job in .github/workflows/nightly.yml. A failure of js-native, or of a step that builds the native code, can come from a new stable release of Rust or from a new image of a runner: see the comment above the js-native job there. A job that has no log, and the annotation that it was not acquired by a runner, ran nothing, and says nothing of the commit: GitHub had no runner for it. To run the same commit again, start the Nightly workflow on dev with force on.'
                       } > report.md
 
                       if [ -n "$NUMBER" ]; then

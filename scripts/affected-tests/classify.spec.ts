@@ -166,6 +166,9 @@ const ISOLATED_ENV_MANIFESTS_SPEC = 'packages/@markuplint/test-tools/src/isolate
 /** The spec that holds the concurrency group of `nightly.yml` to one per branch. */
 const NIGHTLY_CONCURRENCY_SPEC = 'packages/@markuplint/test-tools/src/workflow-nightly-concurrency.spec.ts';
 
+/** The spec that holds the installers of `nightly.yml` to those of the script. */
+const CONSUMER_SPEC = 'scripts/consumer/project.spec.ts';
+
 /** The spec that holds what names the platforms of the native code to one list. */
 const JS_NATIVE_PACKAGES_SPEC = 'scripts/js-native/packages.spec.ts';
 
@@ -187,7 +190,13 @@ describe('a file that no spec runs by itself', () => {
 		['.github/workflows/website.yml', EVERY_WORKFLOW],
 		[
 			'.github/workflows/nightly.yml',
-			[ISOLATED_ENV_MANIFESTS_SPEC, NIGHTLY_CONCURRENCY_SPEC, JS_NATIVE_PACKAGES_SPEC, ...EVERY_WORKFLOW],
+			[
+				ISOLATED_ENV_MANIFESTS_SPEC,
+				NIGHTLY_CONCURRENCY_SPEC,
+				CONSUMER_SPEC,
+				JS_NATIVE_PACKAGES_SPEC,
+				...EVERY_WORKFLOW,
+			],
 		],
 		['.github/workflows/js-native.yml', [JS_NATIVE_PACKAGES_SPEC, ...EVERY_WORKFLOW]],
 		['.github/workflows/publish.yml', [JS_NATIVE_PACKAGES_SPEC, ...EVERY_WORKFLOW]],

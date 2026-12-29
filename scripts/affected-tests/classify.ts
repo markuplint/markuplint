@@ -330,11 +330,12 @@ export const ROOT_INPUTS: readonly {
 	},
 	{
 		// The workflow whose `isolated-env` job writes the pnpm overrides of the sandboxes, which the manifest check holds to that step,
-		// and whose concurrency group keeps the runs of two branches apart.
+		// whose concurrency group keeps the runs of two branches apart, and whose `consumer` job names the installers.
 		pattern: /^\.github\/workflows\/nightly\.yml$/,
 		specs: () => [
 			'packages/@markuplint/test-tools/src/isolated-env-manifests.spec.ts',
 			'packages/@markuplint/test-tools/src/workflow-nightly-concurrency.spec.ts',
+			'scripts/consumer/project.spec.ts',
 		],
 	},
 	{
