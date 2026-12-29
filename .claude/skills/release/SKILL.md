@@ -258,7 +258,7 @@ npm view @markuplint/rules dist-tags
 
 - Version must match step 5; dist-tag must match the release channel (`latest` / `rc` / `beta` / `alpha`, or `v<major>` for a maintenance release). For a maintenance release also confirm `latest` still points at the current line.
 - Fixed mode can still partially publish. Spot-check core packages; if ANY mismatch is found, enumerate every public package (`npx lerna list --json`) and check each.
-- When the release has `@markuplint/js-native`, all of the packages of its `optionalDependencies` and `@markuplint/js-native-wasm32` have to be there in the same version: `npm view @markuplint/js-native-<platform>@<version> version` for each. Without one, the JSX parser and the scan of components fail on that platform alone, which no check on this machine shows. Then lint JSX in the [playground](https://playground.markuplint.dev/): it is the only place of ours that downloads the package of WebAssembly.
+- When the release has `@markuplint/js-native`, all of the packages of its `optionalDependencies` and `@markuplint/js-native-wasm32` have to be there in the same version: `npm view @markuplint/js-native-<platform>@<version> version` for each. Without one, the parsers of JSX and of tagged template literals and the scan of components fail on that platform alone, which no check on this machine shows. Then lint JSX in the [playground](https://playground.markuplint.dev/): it is the only place of ours that downloads the package of WebAssembly.
 - Confirm provenance attestations are present (`npm view markuplint --json` → `dist.attestations`).
 
 **Do not report the release as done before this step passes.**

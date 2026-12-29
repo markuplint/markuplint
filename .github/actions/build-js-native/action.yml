@@ -1,5 +1,5 @@
 name: Build the native code
-description: Put the code of `@markuplint/js-native` for this runner into its package. The specs of every package that reads JSX need it. Run it after `actions/setup-node`.
+description: Put the code of `@markuplint/js-native` for this runner into its package. The specs of every package that reads JSX or tagged template literals, or scans components, need it. Run it after `actions/setup-node`.
 
 # It takes minutes and few changes touch it, so it is built once for each state of its sources. `dev` saves it, where
 # every pull request finds it. The merge queue does not: no other run could read what it saved. Jobs that run at the same

@@ -23,12 +23,12 @@ The parser hierarchy, extension points, and design rationale are documented in t
 
 - `@markuplint/<lang>-parser` — parser package. Two kinds:
   - **Template engine parsers** extend `HtmlParser` and configure only `ignoreTags`.
-  - **Full framework parsers** extend `Parser` and implement `tokenize()`, `nodeize()`, `visitAttr()`, `detectElementType()`, delegating tokenization to the framework's own parser library. `jsx-parser` is the exception: its parser is our own, in Rust (`crates/markuplint-jsx-parser`, on Oxc), and gives the final list of nodes, so the package has no `nodeize()` and no `visitAttr()`. A change to how JSX is read is made there (`crates/CLAUDE.md`).
+  - **Full framework parsers** extend `Parser` and implement `tokenize()`, `nodeize()`, `visitAttr()`, `detectElementType()`, delegating tokenization to the framework's own parser library. `jsx-parser` is the exception: its parser is our own, in Rust (`crates/markuplint-jsx-parser`, on Oxc), and gives the final list of nodes, so the package has no `nodeize()` and no `visitAttr()`. A change to how JSX is read is made there (`crates/CLAUDE.md`). `tagged-template-literal-parser` finds its templates with the same crate (`templates.rs`), and gives each to `HtmlParser`.
 - `@markuplint/<lang>-spec` — spec package exporting an `ExtendedSpec` object (global attributes + per-element overrides).
 
 ## Rules (constraints — violations break the build or runtime contracts)
 
-1. **Template parsers must only configure `ignoreTags`** — never override `tokenize()` or `nodeize()`.
+1. **Template parsers must only configure `ignoreTags`** — never override `tokenize()` or `nodeize()`. When the patterns of a tag cannot tell where a block ends, give its `findBlocks`.
 2. **Full parsers must delegate tokenization to an external parser library** — never implement framework parsing from scratch.
 3. **Spec packages must only export an `ExtendedSpec` object** — no parsing logic.
 4. **Use `potentialName` for attribute mapping** — it tells markuplint which standard HTML attribute a framework attribute corresponds to.
