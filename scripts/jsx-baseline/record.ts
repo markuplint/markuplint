@@ -94,6 +94,7 @@ const FLAGS = {
 	literalValues: true,
 	templateContent: true,
 	slotElement: true,
+	hasChildrenProp: true,
 	tagNameCaseSensitive: true,
 	componentNameVariants: true,
 	attrNameCaseSensitive: true,

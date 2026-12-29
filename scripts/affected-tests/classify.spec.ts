@@ -454,9 +454,10 @@ describe('a package that a configuration names', () => {
 		expect(targets).not.toContain('packages/@markuplint/rules/src/other.spec.ts');
 	});
 
-	test('the native code of the JSX parser runs the specs that name that parser', () => {
+	test('the native code runs the specs of what loads it: the JSX parser, and the scan of components', () => {
 		const targets = affected(modified('packages/@markuplint/js-native/src/load.ts'));
 		expect(targets).toContain('packages/@markuplint/rules/src/jsx.spec.ts');
+		expect(targets).toContain('packages/markuplint/src/api/lint.spec.ts');
 		expect(targets).not.toContain('packages/@markuplint/rules/src/vue.spec.ts');
 		expect(targets).not.toContain('packages/@markuplint/rules/src/other.spec.ts');
 	});
