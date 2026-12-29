@@ -616,4 +616,32 @@ describe('a value of code that the JavaScript parser cannot read to the end', ()
 		const { attrValue, leftover } = attrTokenizer('b={1 2} c', [{ start: '{', end: '}', type: 'script', parser }]);
 		expect([attrValue, leftover]).toStrictEqual(['1 2', ' c']);
 	});
+
+	test.each([
+		['alt="{b ? "c" : "d"}" src="x"', 'alt', '"', '{b ? "c" : "d"}', '"', ' src="x"'],
+		['class="f {b ? "c" : "d"} g" id="1"', 'class', '"', 'f {b ? "c" : "d"} g', '"', ' id="1"'],
+		["class='f {b ? 'c' : 'd'}' id='1'", 'class', "'", "f {b ? 'c' : 'd'}", "'", " id='1'"],
+		['alt="{({ a: "1" }).a} {b ? "2" : "3"}"', 'alt', '"', '{({ a: "1" }).a} {b ? "2" : "3"}', '"', ''],
+		['title="plain { unclosed" next="y"', 'title', '"', 'plain { unclosed', '"', ' next="y"'],
+	])(
+		'%j: skips braced expressions inside quoted strings when expressionInBraces is true',
+		(raw, name, qStart, value, qEnd, rest) => {
+			const res = attrTokenizer(raw, [
+				{ start: '"', end: '"', type: 'string', expressionInBraces: true },
+				{ start: "'", end: "'", type: 'string', expressionInBraces: true },
+			]);
+			expect([res.attrName, res.quoteStart, res.attrValue, res.quoteEnd, res.leftover]).toStrictEqual([
+				name,
+				qStart,
+				value,
+				qEnd,
+				rest,
+			]);
+		},
+	);
+
+	test('does not skip braces in quoted strings when expressionInBraces is omitted', () => {
+		const res = attrTokenizer('alt="{b ? "c" : "d"}"', [{ start: '"', end: '"', type: 'string' }]);
+		expect([res.attrName, res.attrValue, res.leftover]).toStrictEqual(['alt', '{b ? ', 'c" : "d"}"']);
+	});
 });

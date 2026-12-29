@@ -178,6 +178,10 @@ describe('an attribute ends at the brace that closes it', () => {
 		[['{...a}', '{...b}', 'c={d}'], ''],
 		[['b={f({ a: c! })}', '{...{ a: d! }}', 'e={x! / 2}', 'g={y! / 2}'], ' '],
 		[['b={<T>(c: T) => ({ d: c })}', 'e={/}/}'], ' '],
+		[['src="a.png"', 'alt="{b ? "c" : "d"}"'], ' '],
+		[['class="f {b ? "c" : "d"}"', 'id="1"'], ' '],
+		[["class='f {b ? 'c' : 'd'}'", "id='1'"], ' '],
+		[['alt="{({ a: "1" }).a} {b ? "2" : "3"}"', 'src="a.png"'], ' '],
 	])('%j', (attrs, space) => {
 		const found = attrsOf(`<script lang="ts"></script><x-a ${attrs.join(space)}/>`);
 		expect(found.map(attr => attr.raw)).toStrictEqual(attrs);

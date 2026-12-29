@@ -505,8 +505,8 @@ export class SvelteParser extends Parser<SvelteNode> {
 		const isAttachment = ATTACHMENT.test(token.raw);
 		const attr = super.visitAttr(isAttachment ? { ...token, raw: maskAttachKeyword(token.raw) } : token, {
 			quoteSet: [
-				{ start: '"', end: '"', type: 'string' },
-				{ start: "'", end: "'", type: 'string' },
+				{ start: '"', end: '"', type: 'string', expressionInBraces: true },
+				{ start: "'", end: "'", type: 'string', expressionInBraces: true },
 				{ start: '{', end: '}', type: 'script' },
 			],
 			startState:

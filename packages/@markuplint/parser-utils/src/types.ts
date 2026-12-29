@@ -276,6 +276,7 @@ export type QuoteSet = {
 	readonly end: string;
 	readonly type: ValueType;
 	readonly parser?: CustomParser;
+	readonly expressionInBraces?: boolean;
 };
 
 /**

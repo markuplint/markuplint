@@ -163,6 +163,16 @@ export function attrTokenizer(
 					break;
 				}
 
+				if (valueType === 'string' && quoteSet[quoteTypeIndex]?.expressionInBraces && char === '{') {
+					const rest = `{${chars.rest()}`;
+					const end = findClosingBrace(rest);
+					if (end !== -1) {
+						attrValue += rest.slice(0, end + 1);
+						chars.replaceRest(rest.slice(end + 1));
+						break;
+					}
+				}
+
 				if (valueType === 'script') {
 					chars.unshift(char);
 					const rest = chars.rest();
