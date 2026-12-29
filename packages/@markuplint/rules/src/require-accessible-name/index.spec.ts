@@ -3449,3 +3449,31 @@ test.each([
 		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
 	},
 );
+
+test.each([
+	['<label for="x">{a ? <input type="text" id="x"/> : null}<input type="text" id="x"/></label>', [21, 56]],
+	['<label for="x">{!!a && <input type="text" id="x"/>}<input type="text" id="x"/></label>', [24, 52]],
+	['<label for="x">{a > 0 && <input type="text" id="x"/>}<input type="text" id="x"/></label>', [26, 54]],
+	['<label for="x">{a && <input type="text" id="x"/>}<input type="text" id="x"/></label>', [22, 50]],
+	['<label for="x">a{!!b && <input type="text" id="x"/>}</label>', []],
+	['<button type="button">{!!a && <span hidden>x</span>}</button>', [1]],
+	['<button type="button">{!!a && <span>x</span>}</button>', []],
+] as const)(
+	'[require-accessible-name-236] an expression that renders only elements gives no text to what it is in: %s',
+	async (code, cols) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations.map(({ col }) => col)).toStrictEqual(cols);
+	},
+);
+
+test.each([
+	['const A = ({ icon = <img src="b"/> }) => <button>{icon}</button>;', 21],
+	['const { a = <img src="b"/> } = c;', 13],
+	['class A extends f(<img src="b"/>) {}', 19],
+	['const a = { [f(<img src="b"/>)]: 1 };', 16],
+])('[require-accessible-name-237] JSX: reports an element in a default, a key and the like: %s', async (code, col) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col, message: 'Require accessible name', raw: '<img src="b"/>' },
+	]);
+});

@@ -591,4 +591,29 @@ describe('a value of code that the JavaScript parser cannot read to the end', ()
 		const { attrValue, leftover } = attrTokenizer('b={(l: string) => "𠮷"} c', [...quoteSet]);
 		expect([attrValue, leftover]).toStrictEqual(['(l: string) => "𠮷"', ' c']);
 	});
+
+	test.each([
+		['{...a} in {...b}', '...a', ' in {...b}'],
+		['b={...a}\n c={d}', '...a', '\n c={d}'],
+		['b={f({ a: c! })} d={e}', 'f({ a: c! })', ' d={e}'],
+	])('%j: what is after the value is not a part of it', (raw, value, rest) => {
+		const { attrValue, leftover } = attrTokenizer(
+			raw,
+			[...quoteSet],
+			raw.startsWith('{') ? AttrState.BeforeValue : undefined,
+		);
+		expect([attrValue, leftover]).toStrictEqual([value, rest]);
+	});
+
+	test('a parser that is given for the value reads it', () => {
+		// It takes numbers and spaces
+		const parser = (code: string) => {
+			const index = code.search(/[^\d\s]/);
+			if (index !== -1) {
+				throw Object.assign(new SyntaxError('Not a number'), { index });
+			}
+		};
+		const { attrValue, leftover } = attrTokenizer('b={1 2} c', [{ start: '{', end: '}', type: 'script', parser }]);
+		expect([attrValue, leftover]).toStrictEqual(['1 2', ' c']);
+	});
 });

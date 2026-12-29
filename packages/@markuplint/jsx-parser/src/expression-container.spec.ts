@@ -104,6 +104,18 @@ describe('the elements of a function whose result is rendered where it is writte
 		expect(read(expression)).toStrictEqual({ children, others });
 	});
 
+	test.each([
+		['{a.map(({ b = <b/> }) => <i/>)}', ['<i/>'], ['<b/>']],
+		['{a.map((b = <b/>) => { return <i/>; })}', ['<i/>'], ['<b/>']],
+		['{((b = <b/>) => b)()}', [], ['<b/>']],
+		['{({ b = <b/> } = a)}', [], ['<b/>']],
+		['{{ [c(<b/>)]: <i/> }}', ['<i/>'], ['<b/>']],
+		['{class extends c(<b/>) {}}', [], ['<b/>']],
+		['{import(c(<b/>))}', [], ['<b/>']],
+	])('nor are those of a default, a key and the like: %s', (expression, children, others) => {
+		expect(read(expression)).toStrictEqual({ children, others });
+	});
+
 	test('are read outside an element as well', () => {
 		expect(parser.parse('const a = (() => { return <b/>; })();').nodeList.map(node => node.raw)).toStrictEqual([
 			'<b/>',

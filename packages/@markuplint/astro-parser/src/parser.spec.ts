@@ -727,6 +727,25 @@ describe('Issue', () => {
 			expect(attrNames).toEqual(['type', 'commandfor']);
 		});
 
+		test('each attribute ends at the brace that closes it', () => {
+			const attrs = [
+				'{.../}/}',
+				'b={f({ a: c! })}',
+				'd={x! / 2}',
+				'e={y! / 2}',
+				'f=`${/}/}`',
+				'{...g as { h: I }}',
+			];
+			const start = findStartTag(parse(`<div ${attrs.join('\n')}>{j}</div>`));
+			expect(start.attributes.map((attr: any) => attr.raw)).toStrictEqual(attrs);
+		});
+
+		test('the HTML in a value is not taken for JSX', () => {
+			const attrs = ["b={<p>it's<br>c</p>}", "{...{ d: <p><!-- it's } -->e > f</p> }}", 'g="}"'];
+			const start = findStartTag(parse(`<X ${attrs.join(' ')}/>`));
+			expect(start.attributes.map((attr: any) => attr.raw)).toStrictEqual(attrs);
+		});
+
 		test('spread attribute with expression child on same element', () => {
 			const ast = parse('<div {...props}>{label}</div>');
 			expect(ast.parseError).toBeUndefined();

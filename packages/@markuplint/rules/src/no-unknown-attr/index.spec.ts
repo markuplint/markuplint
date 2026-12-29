@@ -2105,3 +2105,18 @@ test.each([
 	});
 	expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
 });
+
+test.each([
+	['svelte', '<script lang="ts"></script><a href={f({ a: b! })} {...{ c: d! }} foo={e}>g</a>', 66],
+	['astro', '<a href={f({ a: b! })} {...{ c: d! }} foo={e}>g</a>', 39],
+])(
+	'[no-unknown-attr-120] what is left of a value with the types of TypeScript is no attribute: %s',
+	async (language, code, col) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+		});
+		expect(violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: 'The "foo" attribute is disallowed', raw: 'foo' },
+		]);
+	},
+);
