@@ -18,6 +18,16 @@ const { NS, TAG_ID } = html;
 const CONTENT_NAMESPACES = new WeakMap<object, html.NS>();
 
 /**
+ * The namespace that the content of an element is read in, when it is a `template` that patches into SVG or MathML.
+ *
+ * @param node - A node of the tree that {@link ContentPatchingParser} makes
+ * @returns The namespace, or `undefined` for any other node, whose content is read in the namespace of the node
+ */
+export function getContentNamespace(node: Node): html.NS | undefined {
+	return CONTENT_NAMESPACES.get(node);
+}
+
+/**
  * `Parser` of parse5 that reads the content of a `template` that patches a range (`<template for>`) in the
  * namespace of the place that it patches, as the HTML Standard has it.
  *

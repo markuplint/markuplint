@@ -236,6 +236,18 @@ describe('isRenderedWith', () => {
 		});
 	});
 
+	describe('of what a variable gives, the parser says which are rendered', () => {
+		test.each<Case>([
+			['jsx', 'const f = a => { const c = a ? <i/> : <b/>; return <p>{c}</p>; };', 'never', 'never'],
+			['jsx', 'const f = () => { const c = <><i/><b/></>; return <p>{c}</p>; };', 'always', 'always'],
+			['jsx', 'const f = () => { const c = [<i/>, <b/>]; return <p>{c}</p>; };', 'always', 'always'],
+			['jsx', 'const f = a => { const c = a && <i/>; return <p>{c}<b/></p>; };', 'maybe', 'always'],
+			['jsx', '<p>{createPortal(a ? <i/> : <b/>, d)}</p>', 'never', 'never'],
+		])('%s: %s', async (...args) => {
+			await check(args);
+		});
+	});
+
 	describe('of two that are not in one chain, a condition around one of them may leave it out', () => {
 		test.each<Case>([
 			['svelte', '<p>{#if a}<i></i>{/if}<b></b></p>', 'maybe', 'always'],

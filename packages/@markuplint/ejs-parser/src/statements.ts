@@ -15,6 +15,18 @@ export function readStatements(code: string): readonly StatementEvent[] {
 }
 
 /**
+ * Reads what an output tag of EJS does to the statements of the template. A function in it may go on after the tag
+ * (`<%- item(() => { %>…<% }) %>`), and the tag renders what the call returns as well.
+ *
+ * @param code - The code between `<%=` and `%>`, or `<%-` and `%>`
+ * @returns What the code does
+ */
+export function readStatementsOfOutput(code: string): readonly StatementEvent[] {
+	const events = readStatements(code);
+	return events.length > 0 ? [...events, { kind: 'output' }] : [];
+}
+
+/**
  * Whether a scriptlet of EJS renders nothing: `<% const a = 1 %>`.
  *
  * The `include` without brackets is the one of EJS 2. A name alone (`<% a %>`) does nothing in EJS, but it does in other languages that have these delimiters, so it is not told.

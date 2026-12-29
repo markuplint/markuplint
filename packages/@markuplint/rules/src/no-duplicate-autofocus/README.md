@@ -9,7 +9,7 @@ Disallow multiple elements with the `autofocus` attribute specified within the s
 
 The scoping root of an element is the element itself if it is a `dialog` element or has a `popover` attribute. Otherwise it is the nearest ancestor that is one of these, or the whole document if there is none. Two `dialog` or `popover` elements can therefore each have their own `autofocus` target.
 
-An `autofocus` that can't be determined from the source is neither reported nor counted. An `autofocus` is not checked either when it is unknown whether the element or an ancestor has the `popover` attribute, because its scoping root is then unknown. An attribute can't be determined when:
+An `autofocus` that can't be determined from the source is neither reported nor counted. An `autofocus` is not checked either when it is unknown whether the element or an ancestor has the `popover` attribute, because its scoping root is then unknown. The same applies to content that a framework renders in another place (`<template x-teleport>` in Alpine.js, `createPortal()` in JSX), unless a `dialog` or `popover` element in that content contains it. An attribute can't be determined when:
 
 - its value is only known at render time
 - a spread attribute may set or override it

@@ -8,14 +8,17 @@ publish = false
 workspace = true
 
 [dependencies]
+markuplint-js-analysis = { path = "../markuplint-js-analysis" }
 markuplint-utf16 = { path = "../markuplint-utf16" }
 oxc_allocator = "=0.164.0"
 oxc_ast = "=0.164.0"
 oxc_ast_visit = "=0.164.0"
 oxc_diagnostics = "=0.164.0"
 oxc_parser = "=0.164.0"
+oxc_semantic = "=0.164.0"
 oxc_span = "=0.164.0"
 oxc_syntax = { version = "=0.164.0", features = ["to_js_string"] }
+rustc-hash = "2"
 
 [dev-dependencies]
 serde_json = "=1.0.157"

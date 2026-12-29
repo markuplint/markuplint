@@ -57,6 +57,14 @@ export interface AccnameResolver {
 	 * the element.
 	 */
 	getLabels?(el: AccnameElement): readonly AccnameElement[];
+	/**
+	 * Whether the role of the element allows a name from its content. Not asked in an `aria-labelledby` traversal, where
+	 * the content is read whatever the role is.
+	 *
+	 * The role may depend on a name (`:aria(has name)`), whose computation asks for roles in turn. An implementation that
+	 * computes the role asks for it through `answerForAnyName`, here, in `isEmbeddedControl` and in
+	 * `isExposedAsPresentational`: the time grows exponentially with the elements otherwise.
+	 */
 	allowsNameFromContent(el: AccnameElement): boolean;
 	isHidden(el: AccnameElement): boolean;
 	/**
@@ -77,6 +85,7 @@ export interface AccnameResolver {
 	/**
 	 * Checks if an element is exposed with an explicit `none` or `presentation`
 	 * role, so that Step 2E does not use its host language text alternative.
+	 * Asked only of an element that Step 2E may name.
 	 * When absent, no element is treated so.
 	 */
 	isExposedAsPresentational?(el: AccnameElement): boolean;

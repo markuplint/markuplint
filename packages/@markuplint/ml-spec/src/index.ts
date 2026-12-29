@@ -18,7 +18,7 @@
  * algorithm behavior are released as minor versions.
  *
  * Several module-level caches (element spec lookup, namespace resolution,
- * version-resolved ARIA, content-model category tables) are intentionally
+ * version-resolved ARIA, allowed child roles, content-model category tables) are intentionally
  * never invalidated: spec data is immutable after merging and a lint run uses
  * a single configuration. Long-running embedders (e.g. language servers)
  * should be aware that spec data is cached at first access for the process
@@ -40,7 +40,7 @@ export * from './algorithm/aria/get-computed-aria-props.js';
 export * from './algorithm/aria/get-computed-role.js';
 export * from './algorithm/aria/get-implicit-role.js';
 export * from './algorithm/aria/get-permitted-roles.js';
-export * from './algorithm/aria/has-required-owned-elements.js';
+export { hasRequiredOwnedElement, isRequiredOwnedElement } from './algorithm/aria/has-required-owned-elements.js';
 export * from './algorithm/aria/implicit-value.js';
 export * from './algorithm/aria/is-aria-true.js';
 export * from './algorithm/aria/is-exposed.js';
@@ -83,7 +83,7 @@ export {
 export type { PossibleHeadingLevelsOptions } from './algorithm/html/computed-heading-level.js';
 
 // Shared utilities
-export { memoizeAnswer } from './utils/answer-memo.js';
+export { answerForAnyName, hasNameOrAssumed, memoizeAnswer } from './utils/answer-memo.js';
 export * from './utils/get-attr-specs.js';
 export * from './utils/match-state.js';
 export * from './utils/selector-attr-names.js';

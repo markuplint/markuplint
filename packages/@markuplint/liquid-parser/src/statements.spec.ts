@@ -74,3 +74,18 @@ test.each([
 		block?.type === 'psblock' && [block.rendersNothing ?? false, block.renderedText?.length === 0],
 	).toStrictEqual([expected, expected]);
 });
+
+test.each([
+	['{% capture a %}<p>a</p>{% endcapture %}', true],
+	['{%- form "a" -%}<p>a</p>{%- endform -%}', true],
+	['{% tablerow a in b %}<p>a</p>{% endtablerow %}', true],
+	['{% highlight js %}<p>a</p>{% endhighlight %}', true],
+	['{% paginate a by 5 %}<p>a</p>{% endpaginate %}', false],
+	['{% ifchanged %}<p>a</p>{% endifchanged %}', false],
+	['{% raw %}<p>a</p>{% endraw %}', false],
+	['{% section "a" %}<p>a</p>', false],
+	['{% for a in b %}<p>a</p>{% endfor %}', false],
+	['{% case a %}{% when 1 %}<p>a</p>{% endcase %}', false],
+])('whether what is in a tag is given to code: %s', (source, expected) => {
+	expect(parser.parse(source).nodeList.some(({ nodeName }) => nodeName === '#unknown')).toBe(expected);
+});

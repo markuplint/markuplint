@@ -231,3 +231,16 @@ describe('Elements that are rendered', () => {
 		expect(violations).toStrictEqual([]);
 	});
 });
+
+test('[no-duplicate-autofocus-021] what is rendered in another place may be in a dialog there', async () => {
+	const lint = (code: string) =>
+		mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+	const code = '<input autofocus><template x-teleport="#a"><button autofocus>b</button></template>';
+	expect((await lint(code)).violations).toStrictEqual([]);
+	const inDialog =
+		'<template x-teleport="#a"><dialog><input autofocus><button autofocus>b</button></dialog></template>';
+	expect((await lint(inDialog)).violations).toHaveLength(1);
+});

@@ -2,9 +2,11 @@ import type { MLElement } from './element.js';
 import type { MLASTNode } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { keepAsRead, keepIfSettled, readWrittenElements } from '../helper/as-written.js';
+import { keepAsRead, keepIfSettled, readAsRendered } from '../helper/as-written.js';
 import { getPretenderDeclaredElements, withPretenderDeclaredElements } from '../helper/declared-elements.js';
+import { isUnknownWrapper } from '../helper/slot-content.js';
 import { getDOMValue } from '../helper/tree-scope.js';
+import type { WalkReach } from '../helper/walkers.js';
 import { walkTree, walkWrittenTree } from '../helper/walkers.js';
 import { getChildren } from '../manipulations/get-children.js';
 
@@ -48,7 +50,9 @@ export abstract class MLParentNode<
 	 * @see https://dom.spec.whatwg.org/#dom-parentnode-children
 	 */
 	get children(): HTMLCollectionOf<MLElement<T, O>> {
-		return readWrittenElements(() => this.#readChildren());
+		// They are the same ones while a component among them is read as it is written, so those that are kept are given: a
+		// selector that names a component asks for the siblings of each one in a long list
+		return readAsRendered(() => this.#readChildren());
 	}
 
 	#readChildren(): HTMLCollectionOf<MLElement<T, O>> {
@@ -117,6 +121,9 @@ export abstract class MLParentNode<
 	 * Selects the descendants in the tree order, within the tree of this node: not the elements in
 	 * the content of an HTML `template` element, which belong to a tree of their own.
 	 *
+	 * What the framework renders in another place (`MLNode#isRenderedElsewhere`) is selected from the root of the tree, and
+	 * not from an element that it is written in, as it is in the document and not in the element.
+	 *
 	 * What the output has no element for (a fragment, the `slot` of Vue) is no element of the tree, so `*` does not select
 	 * it. A selector that names it does, as a combinator finds it by its name (`combinator.ts` of `@markuplint/selector`).
 	 *
@@ -126,7 +133,7 @@ export abstract class MLParentNode<
 	querySelectorAll(selectors: string): NodeListOf<MLElement<T, O>> {
 		return keepAsRead(this.#selectedElements, selectors, this.ownerMLDocument, () => {
 			const isTemplate = this.is(this.ELEMENT_NODE) && this.isHTMLTemplateElement;
-			return toNodeList(isTemplate ? [] : this.#select(selectors, false));
+			return toNodeList(isTemplate ? [] : this.#select(selectors, this.#reach));
 		});
 	}
 
@@ -142,20 +149,20 @@ export abstract class MLParentNode<
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLParentNode`
 	 * @param selectors - A selector
-	 * @returns The matched elements in the order of the markup
+	 * @returns The matched elements in tree order, the content of a `template` in the place of the element
 	 */
 	deepQuerySelectorAll(selectors: string): readonly MLElement<T, O>[] {
 		return keepAsRead(this.#deepSelectedElements, selectors, this.ownerMLDocument, () =>
-			Object.freeze(this.#select(selectors, true)),
+			Object.freeze(this.#select(selectors, 'every-tree')),
 		);
 	}
 
-	#select(selectors: string, across: boolean): MLElement<T, O>[] {
+	#select(selectors: string, reach: WalkReach): MLElement<T, O>[] {
 		const elements: MLElement<T, O>[] = [];
 		walkWrittenTree(
 			this.getPureChildNodes(),
 			(node, flattened) => {
-				if (!node.is(node.ELEMENT_NODE)) {
+				if (!node.is(node.ELEMENT_NODE) || isUnknownWrapper(node)) {
 					return;
 				}
 				const isFound = flattened
@@ -165,7 +172,7 @@ export abstract class MLParentNode<
 					elements.push(node);
 				}
 			},
-			across,
+			reach,
 		);
 		return elements;
 	}
@@ -260,16 +267,25 @@ export abstract class MLParentNode<
 			return Object.freeze([]);
 		}
 		const nodeList: N[] = [];
-		walkTree([...this.childNodes], node => {
-			if (filter) {
-				const filtered = filter(node);
-				if (filtered) {
-					nodeList.push(filtered);
+		walkTree(
+			[...this.childNodes],
+			node => {
+				if (filter) {
+					const filtered = filter(node);
+					if (filtered) {
+						nodeList.push(filtered);
+					}
+					return;
 				}
-				return;
-			}
-			return node;
-		});
+				return node;
+			},
+			this.#reach,
+		);
 		return Object.freeze(nodeList);
+	}
+
+	/** How far a walk for the descendants of this node goes */
+	get #reach(): WalkReach {
+		return this.is(this.ELEMENT_NODE) ? 'element' : 'tree';
 	}
 }

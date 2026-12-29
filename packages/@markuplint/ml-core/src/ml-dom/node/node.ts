@@ -12,14 +12,15 @@ import type { RenderedWith } from '@markuplint/selector';
 import { branchesToPatterns, UnexpectedCallError } from '@markuplint/shared';
 
 import { isSettled, keepIfSettled } from '../helper/as-written.js';
-import { getChildNodesWithText, isFlattened, writesToldText } from '../helper/child-nodes.js';
+import { getChildNodesWithText, isFlattened, toChildNodes, writesToldText } from '../helper/child-nodes.js';
 import { combineChoices } from '../helper/combine-choices.js';
 import { getValuesOfExpression, isRenderedWith, isUnreadExpression } from '../helper/conditional-block.js';
 import { readValuesOfExpression } from '../helper/values-of-expression.js';
 import { getFlatBranches, getFlatPatterns } from '../helper/flat-branches.js';
 import { getHolder } from '../helper/rendered-children.js';
 import { getNodesOfComponent, isRenderedByComponent } from '../helper/slot-content.js';
-import { isRenderedAwayElement } from '../helper/tree-scope.js';
+import { toTreeOrder } from '../helper/tree-order.js';
+import { getElsewhereHolder, isRenderedAwayElement } from '../helper/tree-scope.js';
 import { MLToken } from '../token/token.js';
 
 import { isChildNode } from './child-node.js';
@@ -274,9 +275,7 @@ export abstract class MLNode<
 	 * @see https://dom.spec.whatwg.org/#ref-for-dom-node-childnodes%E2%91%A0
 	 */
 	get childNodes(): NodeListOf<MLChildNode<T, O>> {
-		return toNodeList(
-			[...this.getPureChildNodes()].flatMap(node => (isFlattened(node) ? [...node.childNodes] : [node])),
-		);
+		return toNodeList(toChildNodes(this.getPureChildNodes()));
 	}
 
 	/**
@@ -433,6 +432,9 @@ export abstract class MLNode<
 	 * An element that is rendered away (`MLElement#isRenderedAway`) is no parent, but passed through: the parent
 	 * of the `li` in `<ul><><li /></></ul>` is the `ul`.
 	 *
+	 * It is `null` as well for what is at the top of the content that is rendered in another place, which is in an
+	 * element that the markup does not tell ({@link MLNode.isRenderedElsewhere}).
+	 *
 	 * The other direction is `MLElement#treeChildren`, and `MLElement#treeSiblings` are those that have the same parent.
 	 *
 	 * The algorithms of `@markuplint/ml-spec` read it by `getTreeParentElement` of that package.
@@ -451,11 +453,35 @@ export abstract class MLNode<
 	}
 
 	/**
+	 * Whether the node is in content that is rendered in another place than the one where it is written, at any depth:
+	 * that of a `template` element with `x-teleport` of Alpine.js (`MLElement#rendersContentElsewhere`), or of
+	 * `createPortal()` of React (`MLBlock#rendersElsewhere`). It is in the tree of the document, but the elements above the
+	 * top of the content are not known, though {@link MLNode.treeParentElement} is `null` there. So a reader that takes
+	 * the lack of an ancestor for a problem does not decide it, as at the top of the content of a `template` element.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLNode`
+	 */
+	get isRenderedElsewhere(): boolean {
+		return this.renderedElsewhereBy !== null;
+	}
+
+	/**
+	 * What renders the node in another place than the one where it is written ({@link MLNode.isRenderedElsewhere}), the
+	 * innermost one: the `template` element with `x-teleport`, or the block of `createPortal()`. All that it has is
+	 * rendered in one place, so two nodes with the same one have the same unknown elements above them.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLNode`
+	 */
+	get renderedElsewhereBy(): MLElement<T, O> | MLBlock<T, O> | null {
+		return getElsewhereHolder(this);
+	}
+
+	/**
 	 * The parent node that may be `Element`, `Document`, `DocumentFragment`, and `null`.
 	 *
 	 * A block of a template language is walked through (`MLBlock#isTransparent`): a node in a block
 	 * has the node that contains the block as its parent. A node at the top of a fragment document
-	 * has none.
+	 * has none, and neither has one at the top of a block that renders it in another place.
 	 *
 	 * ## HTML:
 	 *
@@ -534,7 +560,7 @@ export abstract class MLNode<
 	}
 
 	/**
-	 * The previous node in the document-order `nodeList`.
+	 * The previous node in `nodeList`, which is in the order of the source.
 	 * Omitted (ghost) elements are skipped because they have no source tokens;
 	 * including them would break offset chains used for indentation analysis
 	 * and source reconstruction.
@@ -1099,8 +1125,8 @@ export abstract class MLNode<
 
 	/**
 	 * Finds subsequent nodes that match the given selector, in the tree of this node: what follows in
-	 * the markup but is in another tree (the content of an HTML `template` element) is not subsequent
-	 * to it.
+	 * the document but is in another tree (the content of an HTML `template` element) is not subsequent
+	 * to it. So is what is rendered in another place, unless this node is rendered there with it.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLNode`
 	 * @param selector - Optional selector to filter the nodes.
@@ -1109,16 +1135,17 @@ export abstract class MLNode<
 	findSubsequentNodes(selector?: string): MLChildNode<T, O>[] {
 		const matched: MLChildNode<T, O>[] = [];
 		const root = this.getRootNode();
-		for (const node of this.ownerMLDocument.nodeList) {
-			if (node.endOffset <= this.endOffset) {
-				continue;
-			}
-
+		const elsewhere = getElsewhereHolder(this);
+		const nodes = this.ownerMLDocument.nodesInTreeOrder;
+		const index = nodes.indexOf(this);
+		// A node that a component renders by itself is not among them: what is after the component is
+		const following = index === -1 ? nodes.filter(node => node.endOffset > this.endOffset) : nodes.slice(index + 1);
+		for (const node of following) {
 			if (this.contains(node)) {
 				continue;
 			}
 
-			if (node.getRootNode() !== root) {
+			if (node.getRootNode() !== root || getElsewhereHolder(node) !== elsewhere) {
 				continue;
 			}
 
@@ -1145,6 +1172,13 @@ export abstract class MLNode<
 		if (parent?.is(parent.ELEMENT_NODE) && isRenderedByComponent(this)) {
 			return getNodesOfComponent(parent);
 		}
+		if (parent && isChildNode(this) && isFlattened(this)) {
+			// `childNodes` has what this node holds in the place of this node
+			return [...parent.getPureChildNodes()].flatMap(node => (node === this ? [node] : toChildNodes([node])));
+		}
+		if (parent?.is(parent.MARKUPLINT_PREPROCESSOR_BLOCK) && parent.rendersElsewhere) {
+			return toChildNodes(parent.getPureChildNodes());
+		}
 		return [...(parent?.childNodes ?? this.#ownerDocument.nodeList)];
 	}
 
@@ -1160,8 +1194,21 @@ export abstract class MLNode<
 	}
 
 	/**
+	 * The `uuid` of the sibling that this node is before in the tree, when the HTML parser puts it before one that is
+	 * earlier in the source; `undefined` for any other node.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLNode`
+	 */
+	get movedBeforeUuid(): string | undefined {
+		return 'movedBeforeUuid' in this._astToken ? this._astToken.movedBeforeUuid : undefined;
+	}
+
+	/**
 	 * The child nodes as they are written: the nodes whose {@link syntacticalParentNode} this node is. A preprocessor
 	 * block and a fragment are among them, against {@link childNodes}, which puts what some of them hold in their place.
+	 *
+	 * They are in the order of the tree, which is not that of the source where the HTML parser moves a node: a `div` that is
+	 * directly in a `table` is before the table ({@link movedBeforeUuid}).
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLNode`
 	 */
@@ -1179,7 +1226,7 @@ export abstract class MLNode<
 			}
 
 			// Cache
-			this.#pureChildNodesCache = toNodeList(childNodes);
+			this.#pureChildNodesCache = toNodeList(toTreeOrder(childNodes));
 			return this.#pureChildNodesCache;
 		}
 		if (
@@ -1200,7 +1247,7 @@ export abstract class MLNode<
 				.filter(node => isChildNode(node));
 
 			// Cache
-			this.#pureChildNodesCache = toNodeList(childNodes);
+			this.#pureChildNodesCache = toNodeList(toTreeOrder(childNodes));
 			return this.#pureChildNodesCache;
 		}
 		// Cache
@@ -1214,6 +1261,8 @@ export abstract class MLNode<
 	 * or this node itself for a document fragment, and for a `template` element that is in no tree.
 	 * The syntax tree is followed through what a template engine renders away, so a block of a
 	 * template language between the `template` element and this node does not hide the `template`.
+	 * So it is through a `template` element that renders its content in another place
+	 * (`MLElement#rendersContentElsewhere`), as the content is put in the document.
 	 *
 	 * With `composed`, a shadow root is followed to its host.
 	 *
@@ -1253,7 +1302,11 @@ export abstract class MLNode<
 		}
 		let ancestor = this.syntacticalParentNode;
 		while (ancestor && !ancestor.is(ancestor.DOCUMENT_NODE)) {
-			if (ancestor.is(ancestor.ELEMENT_NODE) && ancestor.isHTMLTemplateElement) {
+			if (
+				ancestor.is(ancestor.ELEMENT_NODE) &&
+				ancestor.isHTMLTemplateElement &&
+				!ancestor.rendersContentElsewhere
+			) {
 				return ancestor.content ?? this.#ownerDocument;
 			}
 			ancestor = ancestor.syntacticalParentNode;
@@ -1484,7 +1537,10 @@ function getValuePatterns<T extends RuleConfigValue, O extends PlainData>(
 			parts.push([[node]]);
 			continue;
 		}
-		const values = isUnreadExpression(node) ? getValuesOfExpression(node) : [[...node.getPureChildNodes()]];
+		const isChoice =
+			isUnreadExpression(node) ||
+			(node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.rendersChildNodes === 'one');
+		const values = isChoice ? getValuesOfExpression(node) : [[...node.getPureChildNodes()]];
 		const choices = values.flatMap(value => getValuePatterns(value));
 		if (choices.length > 0) {
 			parts.push(choices);

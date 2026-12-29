@@ -104,7 +104,7 @@ fn does_not_see_the_body_from_the_parameters() {
         ("function A(p, q = p) { p = null; return q; }", &["param0", "param1"]),
         (
             "function A(p, q = () => { p = <b />; }) { return p; }",
-            &["param0", "?"],
+            &["param0", "<b>"],
         ),
     ]);
 }
@@ -174,7 +174,7 @@ fn tells_a_variable_from_a_type_with_its_name() {
             "function A<B>(p) { if (p.a) { var B = p.as; } return <B />; }",
             &["<{param0.as|undefined}>"],
         ),
-        ("function A<B>() { return <B />; function B() {} }", &["<{?}>"]),
+        ("function A<B>() { return <B />; function B() {} }", &["<{function}>"]),
         (
             "function A(p) { type B = string; const B = p.as; return <B />; }",
             &["<{param0.as}>"],
@@ -252,7 +252,7 @@ fn says_what_comes_from_outside_of_the_function() {
     let [(_, outer), (_, inner)] = super::returned_by("const f = B => () => <B />;", 2).try_into().unwrap();
     assert_eq!(
         (outer, inner),
-        (vec!["?".to_owned()], vec!["<{variable(B)}>".to_owned()])
+        (vec!["function".to_owned()], vec!["<{variable(B)}>".to_owned()])
     );
 }
 

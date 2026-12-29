@@ -165,11 +165,14 @@ You can't declare a namespace prefix. These are available:
 | `mml\|mi`            | An `mi` element of MathML                                                                |
 | `a` `*\|a`           | An `a` element in any namespace                                                          |
 | `\|a`                | An `a` element without a namespace. No element of an HTML document matches, not even `a` |
-| `[xlink\|href]`      | The `xlink:href` attribute                                                               |
+| `[xlink\|href]`      | The `xlink:href` attribute of an SVG or MathML element                                   |
+| `[xml\|lang]`        | The `xml:lang` attribute of an SVG or MathML element                                     |
 | `[href]` `[*\|href]` | `href` in any namespace, `xlink:href` included                                           |
 | `[\|href]`           | `href` without a namespace, so not `xlink:href`                                          |
 
-For `xml:lang`, write the whole name, `[xml\:lang]`. `[xml|lang]` does not match it.
+An attribute has a namespace only where the HTML parser gives it one: `xlink:href`, `xml:lang`, `xmlns` and a few others, on an element of SVG or MathML. On an HTML element, `xlink:href` is a plain name with a colon in it, so `[xlink|href]` and `[href]` don't match it. The whole name, `[xlink\:href]` or `[xml\:lang]`, matches in both cases.
+
+`[lang]` doesn't match `xml:lang`. `[href]` is the one selector without a prefix that matches an attribute by its local name: `[title]` doesn't match `xlink:title`.
 
 ### `:has()` {#has}
 
@@ -425,6 +428,8 @@ Type selectors compare the tag names of HTML elements case-insensitively, as in 
 
 In languages whose parser distinguishes the case (JSX, Svelte, Astro, and MDX), names are compared as written: `FooBar` matches `<FooBar>` but not `<foobar>`, and `DIV` does not match `<div>`. Write the selector in the same case as the tag. Vue has [its own rule](#case-of-tag-names-in-vue).
 
+The HTML parser changes one name: `<image>` in HTML is an `img` element, so `img` matches it and `image` does not. `image` matches the element of SVG, and the `<image>` of JSX, Vue and Svelte.
+
 #### Names with a prefix {#names-with-a-prefix}
 
 A name with a colon is a single name in HTML, so write the whole name: `th\:block` matches `<th:block>`, and `block` does not. In JSX and Vue, an SVG or MathML element with a prefix is matched by the name after the prefix, as in the DOM: `rect` matches `<svg:rect>`.
@@ -465,7 +470,7 @@ In a template of a framework, elements and attributes are often written differen
 | -------------------------------------------------------------------- | ------------------------------ |
 | `@click` `v-on:click` in Vue, `@click` `x-on:click` in Alpine.js     | `[onclick]`                    |
 | `:title` `v-bind:title` in Vue, `:title` `x-bind:title` in Alpine.js | `[title]`                      |
-| `hx-on:click` in htmx                                                | `[onclick]`                    |
+| `hx-on:click` `data-hx-on:click` in htmx                             | `[onclick]`                    |
 | `className` `htmlFor` in React                                       | `[class]` (or `.name`) `[for]` |
 | `class:name` `bind:value` in Svelte                                  | `[class]` `[value]`            |
 | `class:list` in Astro                                                | `[class]`                      |
@@ -479,7 +484,7 @@ Markuplint knows these names from the spec plugin of the framework, such as `@ma
 A directive that is not an attribute in the DOM is selected by the name as written: `[v-if]`, `[v-model]`, `[x-show]`, `[hx-get]`, and `[on\:click]` for `on:click` in Svelte.
 
 - Escape `:`, `.`, `@` and `|` with a backslash (`\\` in JSON).
-- The shorthand for an event of htmx is selected by the full name: `[hx-on\:htmx\:before-request]` for `hx-on::before-request`.
+- The shorthand for an event of htmx is selected by the full name: `[hx-on\:htmx\:before-request]` for `hx-on::before-request` and `data-hx-on::before-request`. The other attributes keep their names: `[hx-get]` does not match `data-hx-get`.
 - `[v-bind]` matches `v-bind="obj"`, and `[x-bind]` matches `x-bind="obj"`. The attributes that they set are unknown, as with other [spread attributes](#selectors-that-the-markup-does-not-decide).
 
 :::caution[Arguments and modifiers]
@@ -523,7 +528,7 @@ A compound selector (a selector without a combinator, or each part of one that i
 
 :::
 
-The option of [`permitted-contents`](/docs/rules/permitted-contents#tag-rules-with-the-pretenders-option) checks a component in only one of the two ways: by its own name if the `tag` of the rule is the name of a component with a pretender, and as the element in the pretender otherwise.
+The option of [`permitted-contents`](/docs/rules/permitted-contents#tag-rules-with-the-pretenders-option) matches a child component in both ways too, except in a rule whose `tag` is the name of a component with a pretender: there, a child is checked only by its own name.
 
 Both names also work for a component that is an ancestor or a sibling: if the pretender of `MyCard` is a `section`, `MyCard > p` and `section > p` both match the `<p>` in `<MyCard><p>`.
 
@@ -545,8 +550,11 @@ Name the component (`Unknown > p`), or do not depend on the parent: `* > p`, `di
 
 Combinators, `:has()`, `:closest()` and `:first-child` are evaluated on the elements that a framework template renders, which may differ from the elements written in it.
 
-- Elements that the framework does not output are skipped: a fragment (`<>`, `<Fragment>`), Vue's `<template v-if>`, and a component whose pretender maps it to a fragment. `ul > li` matches the `<li>` in `<ul><template v-if="a"><li>`. A selector that names such an element matches it where it is written, so `template > li` matches that `<li>` too.
-- A child passed to a component is inside the element that the component renders it in, if the pretender specifies that element ([`slots`](../configuration/properties#pretenders/as-slots) or [`contents`](../configuration/properties#pretenders/as-contents)). When `MyNav` renders `<nav><ul>{children}</ul></nav>`, `ul > li` matches the `<li>` in `<MyNav><li>`, and `nav > li` does not. Elements that the component itself renders are matched as well: `nav:has(ul)` matches `<MyNav>`.
+- Elements that the framework does not output are skipped: a fragment (`<>`, `<Fragment>`), Vue's `<template v-if>`, a `<template>` with `x-if` or `x-for` in Alpine.js, and a component whose pretender maps it to a fragment. `ul > li` matches the `<li>` in `<ul><template v-if="a"><li>`. A selector that names such an element matches it where it is written, so `template > li` matches that `<li>` too, and `template + p` and `ul:has(template)` match in the same way. A `<template>` with `x-if` or `x-for` in Alpine.js is a conditional block or a loop, not an element, so no selector names it.
+- What the framework renders in another place, such as the content of a `<template x-teleport>` in Alpine.js and the first argument of `createPortal()` in JSX, is not inside the elements it is written in: `section p` and `section:has(p)` do not match in `<section><template x-teleport="body"><p>`. It is in the document tree, but its parent and ancestors are unknown, as at the top of the content of a `<template>` element, and a selector does not find them: `p:not(section p)` matches that `<p>`, and `template > p` does not.
+- In JSX, an element that is assigned to a variable or returned by a function in the same file is matched where it is rendered: after `const item = <li />;`, `ul > li` matches the `<li>` in `<ul>{item}</ul>`.
+- The parent of markup that is passed to other code, such as `{wrap(<p />)}` in JSX and `{% call item() %}` in Nunjucks, is [undetermined](#selectors-that-the-markup-does-not-decide), like that of a child of a component without a pretender. `ul p` matches in `<ul>{wrap(<p />)}</ul>`, and `ul > p` is undetermined.
+- A child passed to a component is inside the element that the component renders it in, if the pretender specifies that element ([`slots`](../configuration/properties#pretenders/as-slots) or [`contents`](../configuration/properties#pretenders/as-contents)). When `MyNav` renders `<nav><ul>{children}</ul></nav>`, `ul > li` matches the `<li>` in `<MyNav><li>`, and `nav > li` does not. Elements that the component itself renders are matched as well: `nav:has(ul)` matches `<MyNav>`. A child that the component does not render (`"slots": null`) is still inside the component: `main p` and `main:has(p)` match in `<main><Hidden><p>`, for a `Hidden` that has it.
 - Elements in different branches of a condition (`{#if}` and `{:else}` in Svelte, `v-if` and `v-else` in Vue, `<% if %>` and `<% else %>` in a [template language](/docs/guides/beyond-html#branches)) are never rendered together, so they are not siblings: `li + li` does not match the second `<li>` of `{a ? <li /> : <li />}`. `a + b` and `a ~ b` skip the elements that are never rendered with `b`, and `:first-child` skips such elements before the element.
 - It is [undetermined](#selectors-that-the-markup-does-not-decide) whether two elements that each have a condition (`{a && <li />}{b && <li />}`) are siblings, though [a rule may count both](/docs/guides/beyond-html#what-the-rules-read).
 - Otherwise, an element in a condition is assumed to be rendered: `li + li` matches the last `<li>` of `{a && <li />}<li />`.
@@ -562,6 +570,7 @@ When the source does not contain enough information, the result of a selector is
 | `<script type={t}>`                               | `[type="module"]` | `[type]`                                   | The value, until render time                                  |
 | `<p {...props}>`                                  | `[title]`         | `p`                                        | Whether the spread attribute sets `title`                     |
 | The `<p>` in `<div><Unknown><p>`                  | `div > p`         | `div p`                                    | The parent, because `Unknown` has no [pretender](#components) |
+| The `<p>` in `<ul>{wrap(<p />)}</ul>`             | `ul > p`          | `ul p`                                     | The parent, because `wrap()` may render another element       |
 | The second `<li>` in `{a && <li />}{b && <li />}` | `li + li`         | `li`                                       | Whether both are [rendered](#what-a-template-renders)         |
 | The `<h3>` in `<section headingoffset={n}><h3>`   | `:heading(3)`     | `:heading` `:heading(3, 4, 5, 6, 7, 8, 9)` | The [level](#heading), unless every possible level is listed  |
 

@@ -22,6 +22,7 @@ import { getLabelableState } from '@markuplint/ml-spec';
 
 import { getLabelsForId, getPrecedingElementsOfId } from './id-reference.js';
 import { getRenderedChildrenOfEveryBranch } from './rendered-children.js';
+import { compareInTreeOrder } from './tree-order.js';
 import { getDOMValue, getReferenceForwardingHosts } from './tree-scope.js';
 import { rendersUnknownNode } from './unknown-content.js';
 
@@ -68,7 +69,7 @@ export function getLabels(
 	}
 	return [...labels]
 		.map(([label, isKnown]) => ({ label, isKnown }))
-		.toSorted((a, b) => a.label.startOffset - b.label.startOffset);
+		.toSorted((a, b) => compareInTreeOrder(a.label, b.label));
 }
 
 function getExplicitLabels(

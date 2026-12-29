@@ -1,7 +1,7 @@
 import type { MLASTPreprocessorSpecificBlock } from '@markuplint/ml-ast';
 import type { ParseTemplateResult } from 'astro-eslint-parser';
 
-import { rendersChildNodes, rendersOnlyElements } from '@markuplint/parser-utils';
+import { findGivenElements, rendersChildNodes, rendersOnlyElements } from '@markuplint/parser-utils';
 
 /**
  * The root `astro-eslint-parser` produces for a template. It has the comments of JavaScript of the whole source, which
@@ -44,8 +44,12 @@ export type Node =
 				readonly name?: string;
 				/** Whether the element is no part of what the component renders ({@link isBundled}) */
 				readonly isBundled?: true;
+				/** Whether the element is an `<image>` that is no `image` of SVG ({@link isImageOfHTML}) */
+				readonly isImageOfHTML?: true;
 				readonly children: readonly Node[];
 			})
+	/** What stands for the elements that code may render around what it is given (`{wrap(<b />)}`), which are not known */
+	| (Range & { readonly type: 'unknown'; readonly children: readonly Node[] })
 	| (Range &
 			SlotTarget & {
 				readonly type: 'expression';
@@ -128,6 +132,7 @@ function convert(node: ConvertibleNode): readonly Node[] {
 					end,
 					name: getName(node.openingElement.name),
 					...(isBundledElement(node.openingElement) ? { isBundled: true } : {}),
+					...(isImageOfHTML(node.openingElement) ? { isImageOfHTML: true } : {}),
 					...toSlotTarget(getSlotName(node)),
 					children: node.children.flatMap(child => {
 						if (child.type !== 'AstroScript') {
@@ -191,6 +196,8 @@ export function expressionOf(node: Node): unknown {
  * Empty gaps produce no `text`: an expression that ends with an element
  * (`{a && <b />}`) has no `text` for its closing part, which is the brace alone.
  *
+ * What is given to code that may render something around it is in a node of its own (`unknown`), one for each JSX node.
+ *
  * The nodes of an expression that starts with an element are read by the compiler as those of a template: what is between
  * and after them is a text that it writes to the page (`{<b /> x}` writes `x`, and a comment of JavaScript there as it
  * is). That text is not code.
@@ -203,11 +210,17 @@ function expressionChildren(
 		return [];
 	}
 
+	const given = findGivenElements(container.expression);
 	const children: Node[] = [];
 	// Skip the opening `{`
 	let cursor = container.start + 1;
 	for (const jsx of jsxNodes) {
-		for (const node of convert(jsx)) {
+		const converted = convert(jsx);
+		const nodes: readonly Node[] =
+			given.has(jsx) && converted.some(({ type }) => type === 'element')
+				? [{ type: 'unknown', start: converted[0]!.start, end: converted.at(-1)!.end, children: converted }]
+				: converted;
+		for (const node of nodes) {
 			if (node.start > cursor) {
 				children.push({ type: 'text', start: cursor, end: node.start });
 			}
@@ -272,11 +285,27 @@ export function isBundled(name: string, attrNames: readonly (string | null)[]): 
 		: name === 'script' && attrNames.every(attrName => attrName === 'src');
 }
 
-function isBundledElement({ name, attributes }: JsxElement['openingElement']): boolean {
-	return isBundled(
-		getName(name),
-		attributes.map(attr => (attr.type === 'JSXSpreadAttribute' ? null : getName(attr.name))),
+function isBundledElement(tag: JsxElement['openingElement']): boolean {
+	return isBundled(getName(tag.name), getAttrNames(tag));
+}
+
+/**
+ * Whether an `<image>` is meant for the `img` that the HTML parser makes of it: it has a `src`, and an `image` of SVG has
+ * a `href`.
+ */
+function isImageOfHTML(tag: JsxElement['openingElement']): boolean {
+	const attrNames = getAttrNames(tag);
+	return (
+		getName(tag.name) === 'image' &&
+		attrNames.includes('src') &&
+		!attrNames.includes('href') &&
+		!attrNames.includes('xlink:href')
 	);
+}
+
+/** The names of the attributes, with `null` for what is spread */
+function getAttrNames({ attributes }: JsxElement['openingElement']): readonly (string | null)[] {
+	return attributes.map(attr => (attr.type === 'JSXSpreadAttribute' ? null : getName(attr.name)));
 }
 
 /** Whether a node is the `JSXFragment` that stands for nodes written side by side, which the source does not have */

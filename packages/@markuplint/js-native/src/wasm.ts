@@ -1,10 +1,11 @@
-import type { Binding, ParseJsx } from './types.js';
+import type { Binding, ParseJsx, ScanComponents } from './types.js';
 
 /** What the module has: `crates/markuplint-js-bindings/src/wasm.rs` says what each is. */
 export interface WasmExports {
 	readonly memory: WebAssembly.Memory;
 	readonly allocate: (units: number) => number;
 	readonly parse_jsx: (source: number, units: number) => number;
+	readonly scan_components: (source: number, units: number, hasJsx: number, withCalls: number) => number;
 }
 
 /** What the module asks for: what an element is, by the place and the length of its name. */
@@ -55,11 +56,23 @@ export function bindWasm(instantiate: (elementTypeAt: ElementTypeAt) => WasmExpo
 		return instance;
 	};
 
-	const parseJsx: ParseJsx = (source, elementTypeOf) => {
+	/**
+	 * Gives a source to an instance, and reads what it answers.
+	 *
+	 * @param source - The source
+	 * @param elementTypeOf - Says what an element is, for what asks it
+	 * @param call - Calls the module with the place and the length of the source, and gives the place of the answer
+	 * @returns The numbers and the text, and the offset of the syntax error plus one, or 0
+	 */
+	const run = (
+		source: string,
+		elementTypeOf: Instance['elementTypeOf'],
+		call: (exports: WasmExports, place: number, units: number) => number,
+	) => {
 		const instance = idle ?? create(elementTypeOf);
 		idle = undefined;
 		instance.elementTypeOf = elementTypeOf;
-		const { memory, allocate, parse_jsx } = instance.exports;
+		const { memory, allocate } = instance.exports;
 
 		const place = allocate(source.length);
 		const units = new Uint16Array(memory.buffer, place, source.length);
@@ -67,7 +80,7 @@ export function bindWasm(instantiate: (elementTypeAt: ElementTypeAt) => WasmExpo
 			// eslint-disable-next-line unicorn/prefer-code-point -- a unit of UTF-16 is what the parser reads
 			units[index] = source.charCodeAt(index);
 		}
-		const head = parse_jsx(place, source.length);
+		const head = call(instance.exports, place, source.length);
 		// Only now, as the buffer is another one after the memory has grown
 		const { buffer } = memory;
 		const [error, numbers, numbersLength, text, textLength] = new Uint32Array(buffer, head, 5) as unknown as [
@@ -77,16 +90,30 @@ export function bindWasm(instantiate: (elementTypeAt: ElementTypeAt) => WasmExpo
 			number,
 			number,
 		];
-		const string = readString(instance.exports, text, textLength);
-		const result =
-			error > 0
-				? { message: string, offset: error - 1 }
-				: // A copy, as the next call writes over it
-					{ numbers: new Uint32Array(buffer, numbers, numbersLength).slice(), text: string };
+		const result = {
+			error,
+			// A copy, as the next call writes over it
+			numbers: new Uint32Array(buffer, numbers, numbersLength).slice(),
+			text: readString(instance.exports, text, textLength),
+		};
 		idle = instance;
 		return result;
 	};
-	return { parseJsx };
+
+	const parseJsx: ParseJsx = (source, elementTypeOf) => {
+		const { error, numbers, text } = run(source, elementTypeOf, (exports, ...given) => exports.parse_jsx(...given));
+		return error > 0 ? { message: text, offset: error - 1 } : { numbers, text };
+	};
+
+	const scanComponents: ScanComponents = (source, hasJsx, withCalls) => {
+		const { numbers, text } = run(
+			source,
+			() => 0,
+			(exports, ...given) => exports.scan_components(...given, Number(hasJsx), Number(withCalls)),
+		);
+		return { numbers, text };
+	};
+	return { parseJsx, scanComponents };
 }
 
 function readString({ memory }: WasmExports, place: number, length: number): string {

@@ -7,7 +7,7 @@ fn variable_after(body: &str) -> Vec<String> {
 }
 
 #[test]
-fn has_what_a_closure_writes_as_something_unknown() {
+fn has_what_a_closure_writes() {
     for body in [
         "const f = () => { x = <b />; }; f();",
         "function f() { x = <b />; } p.f(f);",
@@ -17,8 +17,20 @@ fn has_what_a_closure_writes_as_something_unknown() {
         "switch (p.a) { case 1: p.f(f); break; case 2: function f() { x = <b />; } }",
         "p.f(function () { x = <b />; });",
         "const f = () => () => { x = <b />; }; f()();",
+        "const f = (y = (x = <b />)) => {};",
+        "const f = () => { try { p.f(); } catch { x = <b />; } };",
+        "const o = { f() { x = <b />; } }; o.f();",
+        "const o = { get y() { return (x = <b />); } }; o.y;",
+        "class B { f() { x = <b />; } } new B().f();",
+        "class B { y = (x = <b />); } new B();",
+        "class B { static { x = <b />; } }",
+        "class B { static y = (x = <b />); }",
+        "class B { static accessor y = (x = <b />); }",
+    ] {
+        assert_eq!(variable_after(body), ["<a>", "<b>"], "{body}");
+    }
+    for body in [
         "const f = () => { x += 1; };",
-        "const f = () => { x ??= 1; };",
         "const f = () => { x++; };",
         "const f = () => { --x; };",
         "const f = () => { [x] = p.a; };",
@@ -27,19 +39,11 @@ fn has_what_a_closure_writes_as_something_unknown() {
         "const f = () => { for (x of p.a) {} };",
         "const f = () => { for (x in p.a) {} };",
         "const f = () => { for ([x] of p.a) {} };",
-        "const f = (y = (x = <b />)) => {};",
-        "const f = () => { try { p.f(); } catch { x = <b />; } };",
-        "const o = { f() { x = <b />; } }; o.f();",
         "const o = { set y(v) { x = v; } }; o.y = <b />;",
-        "const o = { get y() { return (x = <b />); } }; o.y;",
-        "class B { f() { x = <b />; } } new B().f();",
-        "class B { y = (x = <b />); } new B();",
-        "class B { static { x = <b />; } }",
-        "class B { static y = (x = <b />); }",
-        "class B { static accessor y = (x = <b />); }",
     ] {
         assert_eq!(variable_after(body), ["<a>", "?"], "{body}");
     }
+    assert_eq!(variable_after("const f = () => { x ??= 1; };"), ["<a>", "1"]);
 }
 
 #[test]
@@ -56,15 +60,15 @@ fn has_each_value_of_a_variable_that_a_closure_writes() {
     // When it is called is not known
     assert_eq!(
         variable_after("const f = () => { x = <b />; }; x = null;"),
-        ["<a>", "null", "?"]
+        ["<a>", "null", "<b>"]
     );
     assert_eq!(
         returned("function A(p) { const f = () => { p = <b />; }; return p; }"),
-        ["param0", "?"]
+        ["param0", "<b>"]
     );
     assert_eq!(
         returned("function A(p) { try { p.f(); return null; } catch (x) { p.f(() => { x = <b />; }); return x; } }"),
-        ["null", "?"]
+        ["null", "?", "<b>"]
     );
     // The number is there when `f` is called, but not when it is made
     assert_eq!(
@@ -121,20 +125,20 @@ fn has_the_function_that_a_variable_with_its_name_starts_with() {
     // `f` is made before the other function, and is called after it
     assert_eq!(
         returned("function A(p, x) { let y = null; function f() { y = x; } function x() {} f(); return y; }"),
-        ["null", "param1", "?"]
+        ["null", "param1", "function"]
     );
     assert_eq!(
         returned("function A() { var x; let y = null; function f() { y = x; } function x() {} f(); return y; }"),
-        ["null", "undefined", "?"]
+        ["null", "undefined", "function"]
     );
 }
 
 #[test]
 fn does_not_take_the_value_of_an_expression_for_a_variable() {
     for (expression, expected) in [
-        ("(p.a = <i />) || x", ["<i>", "<a>", "?"].as_slice()),
-        ("(p.a = x) ?? null", &["<a>", "?", "null"]),
-        ("p.a++ ? x : null", &["<a>", "?", "null"]),
+        ("(p.a = <i />) || x", ["<i>"].as_slice()),
+        ("(p.a = x) ?? null", &["<a>", "<b>"]),
+        ("p.a++ ? x : null", &["<a>", "<b>", "null"]),
     ] {
         let source = format!("function A(p) {{ let x = <a />; p.f(() => {{ x = <b />; }}); return {expression}; }}");
         assert_eq!(returned(&source), expected, "{expression}");
@@ -190,4 +194,22 @@ fn has_the_values_of_a_loop_variable_that_closures_read() {
         ),
         ["null", "param0.c", "param0.a"]
     );
+}
+
+#[test]
+fn does_not_take_what_a_test_says_for_what_is_read_after_a_write() {
+    super::assert_has([
+        (
+            "function A(p) { let x = <x />; const f = () => { x = null; }; if (x) { f(); const y = x; return y; } return <z />; }",
+            "null",
+        ),
+        (
+            "function A(p) { let x = <x />; const f = () => { x = null; }; let y = <b />; if (x) { f(); y = x; } return y; }",
+            "null",
+        ),
+        (
+            "function A(p) { let x = <x />; const f = () => { x = undefined; }; let y = <b />; if (x !== undefined) { f(); y = x; } return y; }",
+            "undefined",
+        ),
+    ]);
 }

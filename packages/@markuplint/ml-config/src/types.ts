@@ -423,6 +423,9 @@ export type OriginalNode = {
 	 *   The accessible name computation does not use the given children,
 	 *   because the component does not render them.
 	 *
+	 * Where the children of a component are a prop (JSX, MDX and Svelte), an attribute can give them as well. The content of
+	 * a component without children is then not known when it has `children` or a spread, unless this is `null`.
+	 *
 	 * @experimental
 	 */
 	readonly slots?: null | true | readonly Slot[];
@@ -513,6 +516,15 @@ export type OriginalNode = {
 	readonly omitInheritedAttrs?: readonly string[];
 
 	/**
+	 * `true` when the element may have attributes that are not declared: the component spreads an object on it that is not
+	 * its props (`<button {...useButton()} />`), or writes an attribute in some of its renders only. A rule does not judge
+	 * the element by the lack of an attribute then.
+	 *
+	 * @experimental
+	 */
+	readonly dynamicAttrs?: boolean;
+
+	/**
 	 * The name of the attribute written at the usage site that tells which element the component renders
 	 * (`as` of a polymorphic component):
 	 *
@@ -565,8 +577,7 @@ export type PretenderContent =
 			readonly omitInheritedAttrs?: readonly string[];
 
 			/**
-			 * `true` when the element may have attributes that are not declared: the component spreads an
-			 * object that is not its props (`<img {...getImageProps()} />`).
+			 * As {@link OriginalNode.dynamicAttrs}.
 			 */
 			readonly dynamicAttrs?: boolean;
 
@@ -639,7 +650,8 @@ export type PretenderAttr = {
 	 * as that attribute is, and any other code is dynamic. With `omitIfMissing`, the element has no such attribute when the usage site does
 	 * not write it, which is what a component that forwards an optional prop renders
 	 * (`<button type={kind}>` omits `type` when `kind` is `undefined`); without it, the
-	 * attribute is present and empty.
+	 * attribute is present and empty. When the usage site has a spread (`{...props}`), which may give the
+	 * prop, it is not known whether the element has the attribute, or what its value is.
 	 *
 	 * `fromAttr` finds the attribute by the rules of the framework that renders the usage
 	 * site. In Vue, `my-label` and `myLabel` are the same prop and `mylabel` is not. In JSX,

@@ -129,6 +129,7 @@ describe('the configuration of markuplint', () => {
 	test.each([
 		['a rule that does not exist', { rules: { 'no-such-rule': true } }],
 		['a selector of a rule that is not one', { nodeRules: [{ selector: 'p[', rules: {} }] }],
+		['a severity that is not one', { rules: { 'id-duplication': { severity: 'warn' } } }],
 		['a file that markuplint does not check', { excludeFiles: ['./a.html'] }],
 	])('%s is no reason not to read', async (_, config) => {
 		await useConfig(config);

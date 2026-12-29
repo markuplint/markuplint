@@ -15,7 +15,8 @@ import meta from './meta.js';
  *
  * - The content of an ordinary `template` element is placed where the markup does not tell
  *   (a script clones it into the document), so the rule does not decide and reports nothing,
- *   whether or not a matching ancestor stands outside of the `template`.
+ *   whether or not a matching ancestor stands outside of the `template`. So is what a framework renders in another
+ *   place than the one where it is written (`MLNode#isRenderedElsewhere`: `x-teleport` of Alpine.js).
  * - The content of a declarative shadow root is placed in its host, and it is a tree of its own:
  *   an ancestor outside of the shadow root is not an ancestor of the element, so it is reported.
  *
@@ -29,7 +30,7 @@ import meta from './meta.js';
  * not tell. A component whose pretender says what it renders is read as that element, and a web
  * component is the element that it is written as. What renders its children in place is no ancestor (`MLElement#isRenderedAway`),
  * even where the parser sees it as a component: a fragment (Vue's `slot` is one to its parser) and a
- * `template` with a directive.
+ * `template` with a directive that renders its content.
  *
  * When the content model says the ancestor is required only of an element with a parent node
  * (`descendantOfWithParentNode`, as the `area` element's is), an element that has no parent node in
@@ -69,7 +70,7 @@ export default createRule({
 				return;
 			}
 			const root = el.getRootNode();
-			if (root.is(root.DOCUMENT_FRAGMENT_NODE) && !isShadowRoot(root)) {
+			if (el.isRenderedElsewhere || (root.is(root.DOCUMENT_FRAGMENT_NODE) && !isShadowRoot(root))) {
 				return;
 			}
 			report({

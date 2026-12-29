@@ -12,7 +12,7 @@ import { getOwningParentElement } from './aria-owns.js';
 import { getExplicitRole } from './get-explicit-role.js';
 import { getImplicitRole } from './get-implicit-role.js';
 import { getNonPresentationalAncestor } from './get-non-presentational-ancestor.js';
-import { isRequiredOwnedElement } from './has-required-owned-elements.js';
+import { isRequiredOwnedElement, parseRequiredOwnedElement } from './has-required-owned-elements.js';
 import { matchesContextRole, mayMatchContextRole } from './matches-context-role.js';
 import { mayBeFocusable } from '../html/may-be-focusable.js';
 
@@ -31,10 +31,12 @@ import { mayBeFocusable } from '../html/may-be-focusable.js';
  *   resolves (`getOwningParentElement`). Circular references cannot occur
  *   because the ownership of `aria-owns.ts` has no cycle (it removes the
  *   references of a cycle until none is left); a change there that keeps a
- *   cycle makes these walks loop forever. The one way back is the name of the
+ *   cycle makes these walks loop forever. There are two ways back, each of which
+ *   the computation that it goes through ends (`memoizeAnswer`): the name of the
  *   element, which a condition such as `:aria(has name)` reads and which reads
- *   roles in turn: the computation of the name ends it (`memoizeAnswer`), and a
- *   role computed within it is not kept here.
+ *   roles in turn, and the ownership, which reads the roles of the ancestors of an
+ *   owner. A role that was computed from an unfinished one of them, or on an
+ *   assumption about a name (`answerForAnyName`), is not kept here.
  * - Cache entries become stale if an element's attributes are mutated after
  *   computation. This is acceptable because markuplint operates on a static
  *   document snapshot, whose elements say when they are settled (`getAnswers`):
@@ -281,7 +283,7 @@ function computeRole(
 	 * the role of the parent element has a required owned element,
 	 * `role=presentation` is to be ignored absolutely.
 	 */
-	if (explicitRole.role) {
+	if (explicitRole.role && isAllowedInSomeRole(implicitRole, specs, version)) {
 		const nonPresentationalAncestor = getNonPresentationalAncestor(el, specs, version);
 		if (
 			nonPresentationalAncestor.role &&
@@ -321,6 +323,33 @@ function computeRole(
 	}
 
 	return computedRole;
+}
+
+const allowedChildRoles = new WeakMap<object, ReadonlySet<string>>();
+
+/**
+ * Whether some role has the role among its Allowed Accessibility Child Roles. The ancestors of an element whose role is in
+ * no such list are not asked for: each would ask for its own ancestors, and for their names.
+ *
+ * @see https://w3c.github.io/aria/#mustContain
+ */
+function isAllowedInSomeRole(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	{ role }: ComputedRole,
+	specs: MLMLSpec,
+	version: ARIAVersion,
+): boolean {
+	const definition = ariaSpecs(specs, version);
+	let names = allowedChildRoles.get(definition);
+	if (!names) {
+		names = new Set(
+			[...definition.roles, ...definition.graphicsRoles, ...definition.dpubRoles]
+				.flatMap(owner => owner.requiredOwnedElements ?? owner.allowedAccessibilityChildRoles ?? [])
+				.map(query => parseRequiredOwnedElement(query)[0]),
+		);
+		allowedChildRoles.set(definition, names);
+	}
+	return !!role && names.has(role.name);
 }
 
 /**

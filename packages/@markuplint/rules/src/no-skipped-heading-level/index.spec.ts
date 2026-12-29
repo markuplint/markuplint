@@ -993,3 +993,82 @@ describe('content that is known in part', () => {
 		},
 	);
 });
+
+describe('the order of the tree', () => {
+	const raws = async (code: string, parser = 'html') =>
+		(await mlRuleTest(rule, code, { parser: { '.*': `@markuplint/${parser}-parser` } })).violations.map(
+			({ raw }) => raw,
+		);
+
+	test('[no-skipped-heading-level-061] a heading that is moved out of a table is before those in it', async () => {
+		expect(await raws('<h1>a</h1><table><tr><td><h3>c</h3></td></tr><h2>b</h2></table>')).toStrictEqual([]);
+		expect(await raws('<h1>a</h1><table><tr><td><h2>b</h2></td></tr><h3>c</h3></table>')).toStrictEqual(['<h3>']);
+	});
+
+	test('[no-skipped-heading-level-062] a block may render the heading between two when it is there in the tree', async () => {
+		// The block is after the `h1` that is moved, and before the `h3`
+		expect(await raws('<table><tr><td><%- x %><h3>c</h3></td></tr><h1>a</h1></table>', 'ejs')).toStrictEqual([]);
+		// The block is after both
+		expect(await raws('<table><h1>a</h1><tr><td><%- x %></td></tr><h3>c</h3></table>', 'ejs')).toStrictEqual([
+			'<h3>',
+		]);
+	});
+
+	test('[no-skipped-heading-level-063] what a block renders directly in a table is moved with the headings', async () => {
+		expect(await raws('<table><h1>a</h1><%- x %><h3>c</h3></table>', 'ejs')).toStrictEqual([]);
+		expect(await raws('<table><h1>a</h1><tr><%- x %></tr><h3>c</h3></table>', 'ejs')).toStrictEqual([]);
+		expect(await raws('<table><%- x %><h1>a</h1><h3>c</h3></table>', 'ejs')).toStrictEqual(['<h3>']);
+	});
+
+	test('[no-skipped-heading-level-064] what a block renders in a table in a cell stays in the cell', async () => {
+		expect(
+			await raws('<table><h1>a</h1><tr><td><table><%- x %></table></td></tr><h3>c</h3></table>', 'ejs'),
+		).toStrictEqual(['<h3>']);
+	});
+
+	test('[no-skipped-heading-level-065] what a block renders after a moved heading is before a heading in a cell', async () => {
+		const cell = '<tr><td><h3>c</h3></td></tr>';
+		expect(await raws(`<table>${cell}<h1>a</h1><%- x %></table>`, 'ejs')).toStrictEqual([]);
+		expect(await raws(`<table>${cell}<%- x %><h1>a</h1></table>`, 'ejs')).toStrictEqual(['<h3>']);
+		// Neither is moved, so nothing tells that the block renders more than rows
+		expect(await raws(`<h1>a</h1><table>${cell}<%- x %><p>b</p></table>`, 'ejs')).toStrictEqual(['<h3>']);
+	});
+});
+
+test.each<[string, string[]]>([
+	['<h1>a</h1><template x-teleport="body"><h3>b</h3></template>', []],
+	['<h1>a</h1><template x-teleport="body"><h2>b</h2></template><h3>c</h3>', ['<h3>']],
+	['<template x-teleport="body"><div><h1>a</h1><h3>b</h3></div></template>', ['<h3>']],
+	// What is above the two is not known, and is the same for both
+	['<template x-teleport="body"><h1>a</h1><h3>b</h3></template>', ['<h3>']],
+])(
+	'[no-skipped-heading-level-066] a heading that `x-teleport` renders is not after the one that it is written after: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);
+
+test.each<[string, string[]]>([
+	['const f = () => { const a = <h3>b</h3>; return <><h1>a</h1>{a}</>; };', ['<h3>']],
+	['const f = () => { const a = <h3>b</h3>; return <><h1>a</h1><h2>c</h2>{a}</>; };', []],
+	['const f = () => { const a = <h2>b</h2>; return <><h1>a</h1>{a}<h3>c</h3></>; };', []],
+	['const f = () => <><h1>a</h1>{createPortal(<h3>b</h3>, c)}</>;', []],
+])('[no-skipped-heading-level-067] JSX: a heading comes where it is rendered: %s', async (code, raws) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+});
+
+test.each([
+	'const A = () => <div><h1>a</h1>{h()}<table>{rows}</table></div>; function h() { return <h3>c</h3>; }',
+	'function h() { return <h3>c</h3>; } const A = () => <div><h1>a</h1>{h()}<table>{rows}</table></div>;',
+])(
+	'[no-skipped-heading-level-068] JSX: the code in a table is not before what is rendered before it: %s',
+	async code => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(['<h3>']);
+	},
+);

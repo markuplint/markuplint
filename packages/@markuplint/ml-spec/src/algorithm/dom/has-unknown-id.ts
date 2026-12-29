@@ -52,7 +52,9 @@ import { getReferencedElement } from '../aria/id-reference.js';
  * known until it is rendered, and `mayBeConsumed` for a prop that the component that a bare `as` attribute makes
  * stand for the element may take for itself (`MLAttr#mayBeConsumed`). `isAbsent` is true for one that the framework does
  * not output, `togglesDisplay` for one that shows and hides the element (`v-show`, `x-show`), and `isNamedBy` tells
- * whether a name is that of the attribute (`:style` of Vue is a `style`).
+ * whether a name is that of the attribute (`:style` of Vue is a `style`). `isPrefixedBy` tells what the
+ * name starts with, as written too, and `equal`, `startQuote` and `valueNode` are
+ * tokens of the source.
  */
 export type MLAttrLike = Attr & {
 	readonly isDynamicValue?: boolean;
@@ -60,6 +62,10 @@ export type MLAttrLike = Attr & {
 	readonly isAbsent?: true;
 	readonly togglesDisplay?: true;
 	readonly isNamedBy?: (name: string) => boolean;
+	readonly isPrefixedBy?: (prefix: string) => boolean;
+	readonly equal?: { readonly raw: string } | null;
+	readonly startQuote?: { readonly raw: string } | null;
+	readonly valueNode?: { readonly raw: string } | null;
 };
 
 /**

@@ -71,7 +71,7 @@
 {"line":106,"col":6,"raw":"<a href=\"#x\">","categories":["#flow","#interactive","#palpable","#phrasing"]}
 {"line":106,"col":19,"raw":"<div>","categories":["#flow","#palpable"]}
 {"line":106,"col":24,"raw":"","categories":["#flow","#palpable","#phrasing"]}
-{"line":106,"col":60,"raw":"","categories":["#flow","#palpable"]}
+{"line":106,"col":64,"raw":"","categories":["#flow","#palpable"]}
 {"line":107,"col":3,"raw":"<p>","categories":["#flow","#palpable"]}
 {"line":107,"col":6,"raw":"<b>","categories":["#flow","#palpable","#phrasing"]}
 {"line":107,"col":14,"raw":"<div>","categories":["#flow","#palpable"]}

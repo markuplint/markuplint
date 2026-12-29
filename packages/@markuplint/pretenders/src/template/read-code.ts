@@ -1,12 +1,10 @@
 import type { Framework } from './analyze-script.js';
-import type { ContentReader } from '../jsx/get-contents.js';
 import type { PretenderContent } from '@markuplint/ml-config';
 import type { Expression, Node } from 'typescript';
 
 import ts from 'typescript';
 
-import { collectReturnExpressions, skipWrappers } from '../jsx/collect-roots.js';
-import { readNode } from '../jsx/get-contents.js';
+import { collectReturnExpressions, readValue, skipWrappers } from './read-value.js';
 
 const {
 	createSourceFile,
@@ -45,19 +43,8 @@ export function readExpression(
 	code: readonly string[],
 	written: readonly (readonly PretenderContent[])[],
 ): readonly PretenderContent[] {
-	const { expression, sourceFile } = parseExpression(joinCode(code));
-	if (!expression) {
-		return [];
-	}
-	const reader: ContentReader = {
-		sourceFile,
-		isFragmentTag: () => false,
-		resolveProp: () => {},
-		// The code names nothing that is given to the component: what renders that has a syntax of its own
-		bindings: { tags: new Map(), children: new Map(), getPassedProps: () => {} },
-		placeholders: new Map(written.map((contents, i) => [nameOf(i), contents])),
-	};
-	return readNode(expression, reader);
+	const { expression } = parseExpression(joinCode(code));
+	return expression ? readValue(expression, new Map(written.map((contents, i) => [nameOf(i), contents]))) : [];
 }
 
 /**
@@ -210,5 +197,5 @@ function parseExpression(code: string) {
 	const [statement] = sourceFile.statements;
 	const array = statement && isExpressionStatement(statement) ? statement.expression : undefined;
 	const expressions = array && isArrayLiteralExpression(array) ? array.elements : [];
-	return { expression: expressions.at(-1), isAlone: expressions.length < 2, sourceFile };
+	return { expression: expressions.at(-1), isAlone: expressions.length < 2 };
 }

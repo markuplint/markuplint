@@ -374,6 +374,75 @@ describe('composeIdentity', () => {
 		});
 	});
 
+	test('a slot cannot tell which props are left out: what is written on it is not told', () => {
+		const li = {
+			element: 'li',
+			inheritAttrs: true,
+			omitInheritedAttrs: ['x'],
+			contents: [{ slot: true }],
+		} as const;
+		const inner = { element: 'ul', slots: [{ element: 'li', dynamicAttrs: true }], contents: [li] } as const;
+		const composed = composeIdentity({ element: 'W', slots: true, inheritAttrs: true }, inner);
+		expect(composed).toMatchObject({ slots: [{ element: 'li', dynamicAttrs: true }] });
+	});
+
+	describe('attributes that are not told (dynamicAttrs)', () => {
+		const inner = (as: Omit<Exclude<Identity, string>, 'element'>): Identity => ({
+			element: 'a',
+			slots: true,
+			...as,
+		});
+		const outer: Identity = { element: 'Inner', slots: true, dynamicAttrs: true };
+
+		test('those of the inner component stay', () => {
+			expect(composeIdentity('Inner', inner({ dynamicAttrs: true }))).toStrictEqual(
+				inner({ dynamicAttrs: true }),
+			);
+		});
+
+		test('those that the outer component writes are on the element that takes the props', () => {
+			expect(composeIdentity(outer, inner({ inheritAttrs: true }))).toStrictEqual(inner({ dynamicAttrs: true }));
+		});
+
+		test('those that the outer component writes can be the prop that an attribute takes', () => {
+			const attrs = [{ name: 'href', value: { fromAttr: 'to', omitIfMissing: true } }] as const;
+			expect(composeIdentity(outer, inner({ attrs }))).toStrictEqual(inner({ dynamicAttrs: true }));
+		});
+
+		test('an attribute that is there without the prop has a value that is not known', () => {
+			const attrs = [{ name: 'href', value: { fromAttr: 'to' } }];
+			expect(composeIdentity(outer, inner({ attrs }))).toStrictEqual(
+				inner({ attrs: [{ name: 'href', value: { dynamic: true } }], dynamicAttrs: true }),
+			);
+		});
+
+		test('those that the outer component writes do not reach an element that takes no props', () => {
+			const attrs = [{ name: 'href', value: '/' }];
+			expect(composeIdentity(outer, inner({ attrs }))).toStrictEqual(inner({ attrs }));
+		});
+
+		test('the attributes that the outer component writes beside them are there', () => {
+			expect(
+				composeIdentity({ ...outer, attrs: [{ name: 'href', value: '/' }] }, inner({ inheritAttrs: true })),
+			).toStrictEqual(inner({ attrs: [{ name: 'href', value: '/' }], dynamicAttrs: true }));
+		});
+
+		test('they are on the elements of the contents and on the slots that take the props', () => {
+			const link = { element: 'a', inheritAttrs: true, contents: [{ slot: true as const }] };
+			expect(
+				composeIdentity(outer, {
+					element: 'li',
+					slots: [{ element: 'a', inheritAttrs: true }],
+					contents: [{ element: 'b' }, link],
+				}),
+			).toStrictEqual({
+				element: 'li',
+				slots: [{ element: 'a', dynamicAttrs: true }],
+				contents: [{ element: 'b' }, { element: 'a', dynamicAttrs: true, contents: [{ slot: true }] }],
+			});
+		});
+	});
+
 	describe('an attribute that takes the value of a prop (fromAttr) of the inner component', () => {
 		const inner = {
 			element: 'button',
@@ -958,6 +1027,12 @@ describe('an inner component that renders the element that the usage site writes
 		const outer = { element: 'Text', attrs: [{ name: 'as', value: 'h2' }] } as const;
 		expect(composeIdentity(outer, inner)).toStrictEqual({ element: 'h2', slots: true });
 		expect(isElementUnknown(outer, inner)).toBe(false);
+	});
+
+	test('the outer component writes the element beside something that is not told: it is not known', () => {
+		const outer = { element: 'Text', attrs: [{ name: 'as', value: 'button' }], dynamicAttrs: true } as const;
+		expect(isElementUnknown(outer, inner)).toBe(true);
+		expect(isElementUnknown({ element: 'Text', dynamicAttrs: true }, inner)).toBe(false);
 	});
 
 	test('the outer component takes the element from one of its props: the prop tells it', () => {

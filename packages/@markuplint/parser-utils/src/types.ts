@@ -24,6 +24,7 @@ export type ParserOptions = {
 	readonly literalValues?: LiteralValueDeclaration;
 	readonly templateContent?: 'separate-tree' | 'in-place';
 	readonly slotElement?: 'html' | 'framework';
+	readonly hasChildrenProp?: boolean;
 	readonly endTagType?: EndTagType;
 	readonly ignoreTags?: readonly IgnoreTag[];
 	readonly maskChar?: string;
@@ -200,6 +201,8 @@ export type IgnoreTag = {
  *   - `mayHaveNoEnd`: the same tag is used with an end and without one (`{% set %}`)
  *   - `isRaw`: what is in it is text
  *   - `isInCode`: it starts nothing of the markup itself, and may be around what does: the `(` of `xs.forEach(x => {`
+ *   - `givesContent`: what is in it is given to code that may render something around it, or render it in another place
+ *     (`<%= content_tag(:li) do %>`, `{% call item() %}`). Not for code that is known to render its content in place
  *   - `pair`: two statements with the same `pair`, an `each` and an `if`, one right after the other, are the two
  *     branches of one (`{{#a}}…{{/a}}{{^a}}…{{/a}}`)
  * - `next`: the next branch of the innermost statement starts. `else` is the one for when no other is rendered.
@@ -220,6 +223,7 @@ export type StatementEvent =
 			readonly mayHaveNoEnd?: boolean;
 			readonly isRaw?: boolean;
 			readonly isInCode?: boolean;
+			readonly givesContent?: boolean;
 			readonly pair?: string;
 	  }
 	| {

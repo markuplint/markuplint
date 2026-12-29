@@ -169,11 +169,14 @@ CSSでは、`:is()`と`:where()`の無効な項目は無視されます。Markup
 | `mml\|mi`            | MathMLの`mi`要素                                                       |
 | `a` `*\|a`           | 名前空間を問わず、`a`要素                                              |
 | `\|a`                | 名前空間のない`a`要素（HTML文書の要素は、`a`も含めてどれも一致しない） |
-| `[xlink\|href]`      | `xlink:href`属性                                                       |
+| `[xlink\|href]`      | SVGまたはMathMLの要素の`xlink:href`属性                                |
+| `[xml\|lang]`        | SVGまたはMathMLの要素の`xml:lang`属性                                  |
 | `[href]` `[*\|href]` | 名前空間を問わず、`href`（`xlink:href`も含む）                         |
 | `[\|href]`           | 名前空間のない`href`（`xlink:href`は一致しない）                       |
 
-`xml:lang`は、名前全体を`[xml\:lang]`と書いてください。`[xml|lang]`は一致しません。
+属性が名前空間をもつのは、HTMLパーサーが与える場合だけです。SVGとMathMLの要素の`xlink:href`、`xml:lang`、`xmlns`など、一部の属性が当てはまります。HTML要素の`xlink:href`は、コロンを含むだけのただの名前なので、`[xlink|href]`にも`[href]`にも一致しません。名前全体を書いた`[xlink\:href]`や`[xml\:lang]`は、どちらの場合も一致します。
+
+`[lang]`は`xml:lang`に一致しません。接頭辞のないセレクタがローカル名で一致するのは、`[href]`だけです。`[title]`は`xlink:title`に一致しません。
 
 ### `:has()` {#has}
 
@@ -430,6 +433,8 @@ CSSセレクタと同じく**詳細度**が適用されるため、ルールを�
 
 JSX、Svelte、Astro、MDXのように、パーサーがタグ名の大文字・小文字を区別する言語では、書かれたとおりに比較します。`FooBar`は`<FooBar>`に一致しますが`<foobar>`には一致せず、`DIV`は`<div>`に一致しません。セレクタは、タグと同じ大文字・小文字で書いてください。Vueには[独自の規則](#case-of-tag-names-in-vue)があります。
 
+HTMLのパーサーが別の名前に変える要素が1つあります。HTMLの`<image>`は`img`要素になるため、`img`が一致し、`image`は一致しません。`image`は、SVGの要素と、JSX、Vue、Svelteの`<image>`に一致します。
+
 #### 接頭辞のある名前 {#names-with-a-prefix}
 
 HTMLでは、コロンを含む名前は全体で1つの名前です。セレクタにも全体を書きます。`th\:block`は`<th:block>`に一致し、`block`は一致しません。JSXとVueでは、接頭辞のあるSVG・MathML要素は、DOMと同じく接頭辞の後ろの名前で照合されます。`rect`は`<svg:rect>`に一致します。
@@ -470,7 +475,7 @@ ReactとVueでは、ディレクティブのない`<template>`の子要素は文
 | ---------------------------------------------------------------- | ---------------------------------- |
 | Vueの`@click` `v-on:click`、Alpine.jsの`@click` `x-on:click`     | `[onclick]`                        |
 | Vueの`:title` `v-bind:title`、Alpine.jsの`:title` `x-bind:title` | `[title]`                          |
-| htmxの`hx-on:click`                                              | `[onclick]`                        |
+| htmxの`hx-on:click` `data-hx-on:click`                           | `[onclick]`                        |
 | Reactの`className` `htmlFor`                                     | `[class]`（または`.name`） `[for]` |
 | Svelteの`class:name` `bind:value`                                | `[class]` `[value]`                |
 | Astroの`class:list`                                              | `[class]`                          |
@@ -484,7 +489,7 @@ Markuplintは、`@markuplint/vue-spec`のような、フレームワークのス
 DOMの属性にならないディレクティブは、書かれたとおりの名前で選びます。`[v-if]`、`[v-model]`、`[x-show]`、`[hx-get]`のほか、Svelteの`on:click`は`[on\:click]`です。
 
 - `:`、`.`、`@`、`|`は、バックスラッシュでエスケープしてください（JSONでは`\\`）。
-- htmxのイベントの省略記法は、省略しない名前で選びます。`hx-on::before-request`は`[hx-on\:htmx\:before-request]`です。
+- htmxのイベントの省略記法は、省略しない名前で選びます。`hx-on::before-request`と`data-hx-on::before-request`は`[hx-on\:htmx\:before-request]`です。そのほかの属性の名前は変わりません。`[hx-get]`は`data-hx-get`に一致しません。
 - `[v-bind]`は`v-bind="obj"`に、`[x-bind]`は`x-bind="obj"`に一致します。設定される属性は、ほかの[スプレッド属性](#selectors-that-the-markup-does-not-decide)と同じく判別できません。
 
 :::caution[引数と修飾子]
@@ -528,7 +533,7 @@ Vue、Svelte、Pugで要素の名前を文字列で指定した場合は、そ�
 
 :::
 
-[`permitted-contents`](/docs/rules/permitted-contents#tag-rules-with-the-pretenders-option)のオプションでは、コンポーネントは2つのうち片方の方法だけで判定されます。ルールの`tag`がプリテンダーのあるコンポーネントの名前なら、コンポーネントの名前で判定されます。それ以外の場合は、プリテンダーで指定した要素として判定されます。
+[`permitted-contents`](/docs/rules/permitted-contents#tag-rules-with-the-pretenders-option)のオプションでも、子のコンポーネントは両方の方法で判定されます。ただし、ルールの`tag`がプリテンダーのあるコンポーネントの名前なら、子はコンポーネントの名前だけで判定されます。
 
 祖先や兄弟のコンポーネントも、どちらの名前でも指定できます。`MyCard`のプリテンダーが`section`なら、`MyCard > p`も`section > p`も`<MyCard><p>`の`<p>`に一致します。
 
@@ -550,8 +555,11 @@ Vue、Svelte、Pugで要素の名前を文字列で指定した場合は、そ�
 
 結合子、`:has()`、`:closest()`、`:first-child`は、フレームワークのテンプレートがレンダリングする要素をもとに判定されます。これは、テンプレートに書かれた要素と異なることがあります。
 
-- フレームワークが出力しない要素は無視されます。フラグメント（`<>`、`<Fragment>`）、Vueの`<template v-if>`、プリテンダーでフラグメントを指定したコンポーネントが該当します。`ul > li`は`<ul><template v-if="a"><li>`の`<li>`に一致します。そのような要素の名前を含むセレクタは、書かれた位置の要素に一致します。そのため、`template > li`も同じ`<li>`に一致します。
-- コンポーネントに渡した子要素は、コンポーネントがそれをレンダリングする要素の中にあるものとして扱われます。ただし、その要素がプリテンダー（[`slots`](../configuration/properties#pretenders/as-slots)または[`contents`](../configuration/properties#pretenders/as-contents)）で指定されている場合に限ります。`MyNav`が`<nav><ul>{children}</ul></nav>`をレンダリングするなら、`ul > li`は`<MyNav><li>`の`<li>`に一致し、`nav > li`は一致しません。コンポーネント自身がレンダリングする要素にも一致します。`nav:has(ul)`は`<MyNav>`に一致します。
+- フレームワークが出力しない要素は無視されます。フラグメント（`<>`、`<Fragment>`）、Vueの`<template v-if>`、Alpine.jsの`x-if`・`x-for`が付いた`<template>`、プリテンダーでフラグメントを指定したコンポーネントが該当します。`ul > li`は`<ul><template v-if="a"><li>`の`<li>`に一致します。そのような要素の名前を含むセレクタは、書かれた位置の要素に一致します。そのため、`template > li`も同じ`<li>`に一致します。`template + p`や`ul:has(template)`も同様に一致します。ただし、Alpine.jsの`x-if`・`x-for`が付いた`<template>`は、要素ではなく条件ブロックやループとして扱われるため、セレクタでは指定できません。
+- フレームワークが別の場所にレンダリングする内容は、書かれた位置の要素の中にはないものとして扱われます。Alpine.jsの`<template x-teleport>`の内容と、JSXの`createPortal()`の第1引数が該当します。`<section><template x-teleport="body"><p>`では、`section p`も`section:has(p)`も一致しません。この内容は文書のツリーに属しますが、親と祖先は、`<template>`要素の内容の最上位と同じく不明で、セレクタの対象になりません。この`<p>`に`p:not(section p)`は一致し、`template > p`は一致しません。
+- JSXでは、同じファイルの中で変数に代入した要素や関数が返す要素は、レンダリングされる場所で判定されます。`const item = <li />;`があれば、`ul > li`は`<ul>{item}</ul>`の`<li>`に一致します。
+- ほかのコードに渡したマークアップ（JSXの`{wrap(<p />)}`、Nunjucksの`{% call item() %}`など）の親は、プリテンダーのないコンポーネントの子要素と同じく[判定できません](#selectors-that-the-markup-does-not-decide)。`<ul>{wrap(<p />)}</ul>`では、`ul p`は一致し、`ul > p`は判定できません。
+- コンポーネントに渡した子要素は、コンポーネントがそれをレンダリングする要素の中にあるものとして扱われます。ただし、その要素がプリテンダー（[`slots`](../configuration/properties#pretenders/as-slots)または[`contents`](../configuration/properties#pretenders/as-contents)）で指定されている場合に限ります。`MyNav`が`<nav><ul>{children}</ul></nav>`をレンダリングするなら、`ul > li`は`<MyNav><li>`の`<li>`に一致し、`nav > li`は一致しません。コンポーネント自身がレンダリングする要素にも一致します。`nav:has(ul)`は`<MyNav>`に一致します。コンポーネントがレンダリングしない子要素（`"slots": null`）も、コンポーネントの中にあるものとして扱われます。`Hidden`がそのようなコンポーネントなら、`<main><Hidden><p>`では`main p`と`main:has(p)`が一致します。
 - 条件の別々の分岐にある要素（Svelteの`{#if}`と`{:else}`、Vueの`v-if`と`v-else`、[テンプレート言語](/docs/guides/beyond-html#branches)の`<% if %>`と`<% else %>`）は、同時にレンダリングされないため、兄弟ではありません。`li + li`は`{a ? <li /> : <li />}`の2つ目の`<li>`に一致しません。`a + b`と`a ~ b`は、`b`と同時にレンダリングされない要素を無視します。`:first-child`も、対象の要素より前にあるそのような要素を無視します。
 - それぞれに条件が付いた2つの要素（`{a && <li />}{b && <li />}`）が兄弟かどうかは、[判定できません](#selectors-that-the-markup-does-not-decide)。ただし、[両方を件数に含めるルール](/docs/guides/beyond-html#what-the-rules-read)はあります。
 - それ以外の場合、条件の中の要素はレンダリングされるものとして扱われます。`li + li`は`{a && <li />}<li />`の最後の`<li>`に一致します。
@@ -567,6 +575,7 @@ Vue、Svelte、Pugで要素の名前を文字列で指定した場合は、そ�
 | `<script type={t}>`                         | `[type="module"]` | `[type]`                                   | レンダリング時に決まる値                                               |
 | `<p {...props}>`                            | `[title]`         | `p`                                        | スプレッド属性が`title`を設定するか                                    |
 | `<div><Unknown><p>`の`<p>`                  | `div > p`         | `div p`                                    | 親の要素（`Unknown`に対応する[プリテンダー](#components)がないため）   |
+| `<ul>{wrap(<p />)}</ul>`の`<p>`             | `ul > p`          | `ul p`                                     | 親の要素（`wrap()`がほかの要素をレンダリングする可能性があるため）     |
 | `{a && <li />}{b && <li />}`の2つ目の`<li>` | `li + li`         | `li`                                       | 両方が[レンダリングされる](#what-a-template-renders)か                 |
 | `<section headingoffset={n}><h3>`の`<h3>`   | `:heading(3)`     | `:heading` `:heading(3, 4, 5, 6, 7, 8, 9)` | 見出しの[レベル](#heading)（取りうるレベルをすべて列挙すれば一致する） |
 

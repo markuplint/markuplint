@@ -1,7 +1,10 @@
-use std::fmt;
+use std::{cell::RefCell, fmt, rc::Rc};
 
 use oxc_allocator::Allocator;
-use oxc_ast::{AstKind, ast::BindingIdentifier};
+use oxc_ast::{
+    AstKind,
+    ast::{BindingIdentifier, Expression, ObjectPropertyKind},
+};
 use oxc_diagnostics::OxcDiagnostic;
 use oxc_react_compiler::{
     EnvironmentConfig, ErrorCategory,
@@ -14,22 +17,28 @@ use oxc_react_compiler::{
     react_compiler_ssa::{eliminate_redundant_phi, enter_ssa},
     scope::ScopeResolver,
 };
-use oxc_semantic::{NodeId, Reference, ReferenceId, ScopeId, Semantic, SymbolFlags};
+use oxc_semantic::{NodeId, Reference, ReferenceId, ScopeId, Semantic, SymbolFlags, SymbolId};
 use oxc_span::{GetSpan, Span};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::{captures::resolve_captures, function::Function, ssa::check_ssa};
+use crate::{captures::resolve_captures, function::Function, ssa::check_ssa, unit::Unit};
 
-/// About twice what was found to be needed. A debug build takes some ten times what a release build does.
+/// About twice what was found to be needed, by code that is nested as deeply as its length allows and by the values that
+/// [`File::max_depth`] allows for that length. A debug build takes some ten times what a release build does.
 ///
 /// `has_the_stack_for_code_that_is_nested_deeply` (`tests/returned/limits.rs`) holds both. CI runs it in a debug build only,
 /// so run it with `--release` too after a change here or in the passes.
 const STACK_FOR_A_BYTE: usize = if cfg!(debug_assertions) { 32 * 1024 } else { 4 * 1024 };
-const LEAST_STACK: usize = 1024 * 1024;
+const LEAST_STACK: usize = if cfg!(debug_assertions) {
+    16 * 1024 * 1024
+} else {
+    2 * 1024 * 1024
+};
 
-/// The stack that [`Analysis::function`] can take for a function of this many bytes: it calls itself for what is nested in
-/// the code. This sets no limit, because a stack is only reserved, and what is not used costs nothing. But a system can
-/// refuse one that is larger than its memory, as Linux does. A smaller one is enough for code that is not nested so deeply.
+/// The stack that the analysis of a function can take, and that of its [`Origin`](crate::Origin)s, for a file of this many
+/// bytes: it calls itself for what is nested in the code, and the function can call any other one of the file. This sets no
+/// limit, because a stack is only reserved, and what is not used costs nothing. But a system can refuse one that is larger
+/// than its memory, as Linux does. A smaller one is enough for code that is not nested so deeply.
 #[must_use]
 pub fn stack_for(length: usize) -> usize {
     length
@@ -40,9 +49,48 @@ pub fn stack_for(length: usize) -> usize {
 /// The functions of one file, each analysed on request.
 pub struct Analysis<'s> {
     semantic: &'s Semantic<'s>,
+    /// Holds [`Self::units`].
+    memory: &'s Allocator,
+    /// The functions that others call, each with nothing when it has no result. Many can call one, and what each of those
+    /// calls is a large part of a file that is one bundle.
+    units: RefCell<FxHashMap<NodeId, Option<Rc<Unit<'s>>>>>,
     scope: ScopeResolver<'s>,
     /// See [`names_of_functions_in_blocks`].
     functions_in_blocks: Vec<Span>,
+}
+
+/// The other functions of the file, for one that calls them.
+pub trait File<'a> {
+    /// See [`Analysis::function_of`].
+    fn function_of(&self, symbol: SymbolId) -> Option<NodeId>;
+
+    /// A function as those that call it share it. Nothing when it has no result.
+    fn callee(&self, node: NodeId) -> Option<Rc<Unit<'a>>>;
+
+    /// How many values can be resolved, each for the one before it. What needs more is unknown.
+    ///
+    /// It grows with the file, as a long chain (`a || b || c …`) has a value for each part, and a part takes a few bytes. One
+    /// for ten bytes is what [`stack_for`] has the room for.
+    fn max_depth(&self) -> usize;
+}
+
+impl<'a, 's: 'a> File<'a> for Analysis<'s> {
+    fn function_of(&self, symbol: SymbolId) -> Option<NodeId> {
+        self.function_of(symbol)
+    }
+
+    fn callee(&self, node: NodeId) -> Option<Rc<Unit<'a>>> {
+        if let Some(unit) = self.units.borrow().get(&node) {
+            return unit.clone().map(|unit| unit as Rc<Unit<'a>>);
+        }
+        let unit = self.unit(node, self.memory).and_then(Result::ok).map(Rc::new);
+        self.units.borrow_mut().insert(node, unit.clone());
+        unit.map(|unit| unit as Rc<Unit<'a>>)
+    }
+
+    fn max_depth(&self) -> usize {
+        100 + self.semantic.source_text().len() / 10
+    }
 }
 
 /// Why a function has no result.
@@ -55,10 +103,13 @@ pub enum Failure {
 }
 
 impl<'s> Analysis<'s> {
-    /// `semantic` has to be built with its nodes (`SemanticBuilder::with_build_nodes`).
-    pub fn new(semantic: &'s Semantic<'s>) -> Self {
+    /// `semantic` has to be built with its nodes (`SemanticBuilder::with_build_nodes`). `memory` holds what the functions
+    /// share: those that are called by another one.
+    pub fn new(semantic: &'s Semantic<'s>, memory: &'s Allocator) -> Self {
         Self {
             semantic,
+            memory,
+            units: RefCell::default(),
             scope: ScopeResolver::new(semantic),
             functions_in_blocks: names_of_functions_in_blocks(semantic),
         }
@@ -69,27 +120,155 @@ impl<'s> Analysis<'s> {
     ///
     /// `None` when the node is not a function, or one without a body (an overload of TypeScript).
     ///
-    /// Nothing limits how deep the code can be nested, and a stack that overflows ends the process. So call it on a stack of
-    /// the size that [`stack_for`] gives for the length of the function.
+    /// Nothing limits how deep the code can be nested, and a stack that overflows ends the process. So call it, and what the
+    /// [`Function`] has, on a stack of the size that [`stack_for`] gives for the length of the file.
     ///
     /// # Errors
     ///
     /// See [`Failure`]. Nothing is known of what the function returns then.
     pub fn function<'a>(&'a self, node: NodeId, memory: &'a Allocator) -> Option<Result<Function<'a>, Failure>> {
+        let unit = self.unit(node, memory)?;
+        Some(unit.map(|unit| Function::new(self, node, unit)))
+    }
+
+    /// Analyses the value of a variable of the module, as what a function without parameters returns: see
+    /// [`Outside::Variable`](crate::Outside::Variable). It takes the same stack as [`Self::function`].
+    ///
+    /// `None` when it can become something else than it was made as. So it is for a `const` with one name (no pattern). A
+    /// string, an element and the like never change. Anything else (an object, a list, a call) has to be one that the file
+    /// does not export, and all that is done with it has to be one of these:
+    ///
+    /// - It is in JSX: `{...name}`, `{name}`, `<name.a />`
+    /// - It is an object literal whose values are all such as never change, and it is read by `name.a` or `{ ...name }`
+    ///
+    /// A list that `map` is called of, or an object in an object, is none of it.
+    ///
+    /// # Errors
+    ///
+    /// See [`Failure`].
+    pub fn variable<'a>(&'a self, symbol: SymbolId, memory: &'a Allocator) -> Option<Result<Function<'a>, Failure>> {
+        let scoping = self.semantic.scoping();
+        let node = scoping.symbol_declaration(symbol);
+        let nodes = self.semantic.nodes();
+        let AstKind::VariableDeclarator(declarator) = nodes.kind(node) else {
+            return None;
+        };
+        let value = declarator.init.as_ref()?;
+        let is_constant = scoping.symbol_flags(symbol).is_const_variable()
+            && declarator.id.is_binding_identifier()
+            && scoping.symbol_scope_id(symbol) == scoping.root_scope_id();
+        if !is_constant || !never_changes(value) && !self.is_only_read(symbol, node, value) {
+            return None;
+        }
+        let unit = self.analyse_node(node, &FunctionNode::Expression(value), memory);
+        Some(unit.map(|unit| Function::new(self, node, unit)))
+    }
+
+    /// Whether nothing in the file, and nothing that it gives the variable to, can write to what is in that. What is given to
+    /// an element is not written to, and neither is anything through a spread or a property that has nothing to write to.
+    fn is_only_read(&self, symbol: SymbolId, declarator: NodeId, value: &Expression<'_>) -> bool {
+        let nodes = self.semantic.nodes();
+        // Another module can do anything with it
+        let mut around = nodes.ancestor_kinds(declarator);
+        if around.any(|around| {
+            matches!(
+                around,
+                AstKind::ExportNamedDeclaration(_) | AstKind::ExportDeclaration(_)
+            )
+        }) {
+            return false;
+        }
+        let is_flat = match value.get_inner_expression() {
+            Expression::ObjectExpression(object) => object.properties.iter().all(
+                |property| matches!(property, ObjectPropertyKind::ObjectProperty(property) if never_changes(&property.value)),
+            ),
+            _ => false,
+        };
+        let mut references = self.semantic.symbol_references(symbol);
+        references.all(|reference| {
+            if !reference.is_value() {
+                return true;
+            }
+            let node = reference.node_id();
+            let parent = nodes.parent_id(node);
+            match nodes.kind(parent) {
+                AstKind::JSXSpreadAttribute(_)
+                | AstKind::JSXExpressionContainer(_)
+                | AstKind::JSXMemberExpression(_) => true,
+                AstKind::SpreadElement(_) => {
+                    is_flat && matches!(nodes.parent_kind(parent), AstKind::ObjectExpression(_))
+                }
+                AstKind::StaticMemberExpression(_) | AstKind::ComputedMemberExpression(_) => {
+                    is_flat && !reference.flags().is_member_write_target()
+                }
+                _ => false,
+            }
+        })
+    }
+
+    /// See [`Self::function`].
+    fn unit<'a>(&self, node: NodeId, memory: &'a Allocator) -> Option<Result<Unit<'a>, Failure>>
+    where
+        's: 'a,
+    {
         let function = match self.semantic.nodes().kind(node) {
             AstKind::Function(function) if function.body.is_some() => FunctionNode::Function(function),
             AstKind::ArrowFunctionExpression(arrow) => FunctionNode::Arrow(arrow),
             _ => return None,
         };
+        Some(self.analyse_node(node, &function, memory))
+    }
+
+    fn analyse_node<'a>(
+        &self,
+        node: NodeId,
+        function: &FunctionNode<'_, 'a>,
+        memory: &'a Allocator,
+    ) -> Result<Unit<'a>, Failure>
+    where
+        's: 'a,
+    {
         let span = self.semantic.nodes().get_node(node).span();
         let reason = if self.can_have_other_names(node) {
             "What is around the function can give another meaning to the names in it"
         } else if self.has_function_in_block(span) {
             "A function in a block is not supported when it is seen outside"
         } else {
-            return Some(self.analyse(&function, memory));
+            return self.analyse(function, memory);
         };
-        Some(Err(Failure::Unsupported(vec![OxcDiagnostic::error(reason)])))
+        Err(Failure::Unsupported(vec![OxcDiagnostic::error(reason)]))
+    }
+
+    /// The function that a variable always is: one that is declared with the name, or the first value of a variable that
+    /// nothing writes to.
+    fn function_of(&self, symbol: SymbolId) -> Option<NodeId> {
+        let scoping = self.semantic.scoping();
+        // What a namespace exports can be written to as its property
+        if scoping.symbol_is_mutated(symbol)
+            || scoping
+                .scope_flags(scoping.symbol_scope_id(symbol))
+                .is_ts_module_block()
+        {
+            return None;
+        }
+        let nodes = self.semantic.nodes();
+        let mut functions = scoping.symbol_declarations(symbol).filter_map(|declaration| {
+            match nodes.kind(declaration) {
+                // An overload has no body
+                AstKind::Function(function) => function.body.is_some().then_some(Some(declaration)),
+                AstKind::VariableDeclarator(declarator) => Some(declarator.init.as_ref().and_then(|init| {
+                    let is_name = declarator.id.is_binding_identifier();
+                    match init.get_inner_expression() {
+                        Expression::FunctionExpression(function) if is_name => Some(function.node_id()),
+                        Expression::ArrowFunctionExpression(arrow) if is_name => Some(arrow.node_id()),
+                        _ => None,
+                    }
+                })),
+                _ => Some(None),
+            }
+        });
+        let function = functions.next()??;
+        functions.next().is_none().then_some(function)
     }
 
     /// Whether one of [`names_of_functions_in_blocks`] is in this part of the source.
@@ -130,7 +309,10 @@ impl<'s> Analysis<'s> {
             })
     }
 
-    fn analyse<'a>(&'a self, function: &FunctionNode<'_, 'a>, memory: &'a Allocator) -> Result<Function<'a>, Failure> {
+    fn analyse<'a>(&self, function: &FunctionNode<'_, 'a>, memory: &'a Allocator) -> Result<Unit<'a>, Failure>
+    where
+        's: 'a,
+    {
         let mut env = environment(memory);
         let mut hir = lower(function, &self.scope, &mut env)?;
         // Only the lowering goes on after an error
@@ -138,7 +320,32 @@ impl<'s> Analysis<'s> {
             return Err(env.take_errors().into_iter().collect::<Vec<_>>().into());
         }
         run(PASSES, &mut hir, &mut env)?;
-        Ok(Function::new(hir, &env))
+        Ok(Unit::new(
+            hir,
+            &mut env,
+            matches!(function, FunctionNode::Expression(_)),
+        ))
+    }
+}
+
+/// Whether what an expression gives has nothing that can be written to.
+fn never_changes(expression: &Expression<'_>) -> bool {
+    match expression.get_inner_expression() {
+        Expression::ConditionalExpression(choice) => {
+            never_changes(&choice.consequent) && never_changes(&choice.alternate)
+        }
+        Expression::LogicalExpression(choice) => never_changes(&choice.left) && never_changes(&choice.right),
+        Expression::StringLiteral(_)
+        | Expression::NumericLiteral(_)
+        | Expression::BigIntLiteral(_)
+        | Expression::BooleanLiteral(_)
+        | Expression::NullLiteral(_)
+        | Expression::TemplateLiteral(_)
+        | Expression::UnaryExpression(_)
+        | Expression::BinaryExpression(_)
+        | Expression::JSXElement(_)
+        | Expression::JSXFragment(_) => true,
+        _ => false,
     }
 }
 
@@ -148,12 +355,15 @@ impl<'s> Analysis<'s> {
 /// about a name that is for either of the two:
 ///
 /// - In TypeScript, it does not know of the second one, and finds something else for the name or nothing.
-/// - In JavaScript, it takes both for one, although a write to one of them leaves the other one alone. And it does not find
-///   that one from the block when something between the two has the name.
+/// - In JavaScript, it takes both for one, although a write to one of them leaves the other one alone, and the one around the
+///   block has the function only from the place where that is declared. And it does not find that one from the block when
+///   something between the two has the name.
 fn names_of_functions_in_blocks(semantic: &Semantic<'_>) -> Vec<Span> {
     let scoping = semantic.scoping();
     // For each name, the scopes that have such a variable without Oxc saying so
     let mut scopes: FxHashMap<&str, FxHashSet<ScopeId>> = FxHashMap::default();
+    // The blocks in which Oxc is right about a name
+    let mut blocks = FxHashSet::default();
     for symbol in scoping.symbol_ids() {
         let mut declarations = scoping.symbol_declarations(symbol);
         // In a second block, the name has a symbol of its own
@@ -164,7 +374,7 @@ fn names_of_functions_in_blocks(semantic: &Semantic<'_>) -> Vec<Span> {
         let is_one_for_both = scoping.symbol_scope_id(symbol) != block;
         let is_found = scoping.find_binding(block, name) == Some(symbol);
         if is_one_for_both && is_found && !scoping.symbol_is_mutated(symbol) {
-            continue;
+            blocks.insert((name.as_str(), block));
         }
         let scopes = scopes.entry(name.as_str()).or_default();
         scopes.extend((!is_found).then_some(block));
@@ -178,14 +388,15 @@ fn names_of_functions_in_blocks(semantic: &Semantic<'_>) -> Vec<Span> {
         return vec![];
     }
     let can_be_for_one = |reference: &Reference| {
-        let Some(scopes) = scopes.get(semantic.reference_name(reference)) else {
+        let name = semantic.reference_name(reference);
+        let Some(scopes) = scopes.get(name) else {
             return false;
         };
         let found_in = reference.symbol_id().map(|symbol| scoping.symbol_scope_id(symbol));
         // What is nearer than such a variable hides it
         scoping
             .scope_ancestors(reference.scope_id())
-            .find(|scope| scopes.contains(scope) || found_in == Some(*scope))
+            .find(|scope| scopes.contains(scope) || found_in == Some(*scope) || blocks.contains(&(name, *scope)))
             .is_some_and(|scope| scopes.contains(&scope))
     };
     let mut names: Vec<_> = (0..scoping.references_len())

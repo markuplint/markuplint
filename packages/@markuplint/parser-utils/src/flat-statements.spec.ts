@@ -35,6 +35,10 @@ const EVENTS: Readonly<Record<string, readonly StatementEvent[]>> = {
 	'/block': [{ kind: 'close', name: 'block' }],
 	set: [{ kind: 'open', name: 'set', mayHaveNoEnd: true }],
 	'/set': [{ kind: 'close', name: 'set' }],
+	call: [{ kind: 'open', name: 'call', mayHaveNoEnd: true, givesContent: true }],
+	wrap: [{ kind: 'open', name: 'wrap', mayBranch: true, expression: 'wrap', givesContent: true }],
+	'/call': [{ kind: 'close', name: 'call' }],
+	'/wrap': [{ kind: 'close', name: 'wrap' }],
 	raw: [{ kind: 'open', name: 'raw', isRaw: true, mayHaveNoEnd: true }],
 	'/raw': [{ kind: 'close', name: 'raw' }],
 	'#a': [{ kind: 'open', name: 'a', type: 'each', expression: 'a', pair: 'a' }],
@@ -257,5 +261,31 @@ describe('the blocks that may be tags of a statement that is not understood', ()
 		['[raw]1', []],
 	])('%s', (source, expected) => {
 		expect(codesAt(source, find(source).undecidedBlocks)).toStrictEqual(expected);
+	});
+});
+
+describe('the tags whose content is given to code', () => {
+	test.each([
+		['[call]1[/call]', [['call', '/call']]],
+		[
+			'[call][each a][call]1[/call][/each][/call]',
+			[
+				['call', '/call'],
+				['call', '/call'],
+			],
+		],
+		['[block]1[/block][each a]2[/each]', []],
+		['[call]1[if a]2[/call]', []],
+		['[call]1[?]2[/call]', []],
+		['[raw][call]1[/raw][/call]', []],
+		['[call]1', []],
+		['[wrap]1[/wrap]', [['wrap', '/wrap']]],
+		// It is a condition
+		['[wrap]1[else]2[/wrap]', []],
+	])('%s', (source, expected) => {
+		const { given } = find(source);
+		expect(
+			given.map(({ startTagOffset, endTagOffset }) => codesAt(source, new Set([startTagOffset, endTagOffset]))),
+		).toStrictEqual(expected);
 	});
 });

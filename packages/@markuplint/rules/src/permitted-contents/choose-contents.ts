@@ -5,7 +5,6 @@ import { isUnknownWrapper } from '@markuplint/ml-core';
 import { getTextOfEveryRender, isUnknownText } from '../helpers.js';
 import { standsForBranch } from '../render-patterns.js';
 
-import { hasUserTagRule } from './content-model.js';
 import { fits } from './fits.js';
 import { flattenTransparent } from './flatten-transparent.js';
 import { acceptsText } from './matches-selector.js';
@@ -40,7 +39,7 @@ const MAX_SEQUENCES = 64;
  * @param rules - User-defined tag rules
  * @param specs - The resolved spec data for content model lookups
  * @param options - Validation behavior options
- * @param mode - Whether we are evaluating the element's `'origin'` or `'pretended'` identity
+ * @param mode - Which identity we are evaluating (see `Mode`)
  * @param evaluatedPatterns - See `representTransparentNodes`
  * @returns The model, whose transparent entry is at its top
  */
@@ -97,7 +96,7 @@ export function chooseContents(
  * @param rules - User-defined tag rules
  * @param specs - The resolved spec data for content model lookups
  * @param options - Validation behavior options
- * @param mode - Whether we are evaluating the element's `'origin'` or `'pretended'` identity
+ * @param mode - Which identity we are evaluating (see `Mode`)
  * @returns `false` when the content model has no choice of this kind
  */
 export function isTakenByAnyModel(
@@ -140,8 +139,8 @@ function readChildren(
 	options: EvaluationOptions,
 	mode: Mode,
 ) {
-	// The components are known by their names when a tag rule is written for the element, whatever the one around it has
-	const ignoresComponents = !!options.ignoresUnresolvedComponents && !hasUserTagRule(el, rules, mode);
+	// The components are known by their names when the element is read by a tag rule, whatever the one around it is read by
+	const ignoresComponents = !!options.ignoresUnresolvedComponents && mode === 'pretended';
 	const knownSequences = new Map<ChildNode, readonly (readonly ChildNode[])[]>();
 	const rendered = getRendered(children);
 	let unknown: Unknown = options.ignoreHasMutableChildren ? getUnknownChildren(el, mode) : 'none';

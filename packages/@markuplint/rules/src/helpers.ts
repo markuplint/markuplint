@@ -8,6 +8,7 @@ import {
 	endsInAnotherFlatBranch,
 	getComputedRole,
 	getDOMValue,
+	getNodesInPlace,
 	getRenderedChildNodes,
 	hasUnknownContent,
 	isConditionalBlock,
@@ -188,6 +189,10 @@ export function resolveForwardedReference<T extends RuleConfigValue, O extends P
  * so that `<div />` stays open. A language whose tags are those of XML (JSX, Vue, Svelte, Astro and MDX) ends any
  * element with it.
  *
+ * What is in a tag of a template language is in what the pretender says that the tag renders (`MLElement#isForeignElement`): the
+ * page has `<svg><path /></svg>` for `<my:icon><path /></my:icon>`. A component that runs in the browser would leave the `path`
+ * open, but the source does not tell which of the two it is, so nothing is reported.
+ *
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
  */
 export function isSelfClosed<T extends RuleConfigValue, O extends PlainData>(
@@ -343,6 +348,101 @@ export function closestMayMatch<T extends RuleConfigValue, O extends PlainData>(
 	return false;
 }
 
+/** The elements in a table that are no place for a node that is not of the table: the HTML parser puts it before the table */
+const PARTS_OF_TABLE = new Set(['colgroup', 'thead', 'tbody', 'tfoot', 'tr']);
+
+/** A block that is written directly in a table, or in a part of it that has no content of its own */
+interface CodeInTable {
+	readonly code: ChildNode<any, any>;
+	readonly table: Element<any, any>;
+}
+
+/** What {@link getMovableCodeBetween} reads of a document: its blocks in tables, and the place of each node in the tree */
+const codesInTables = new WeakMap<
+	Document<any, any>,
+	{ readonly codes: readonly CodeInTable[]; readonly order: ReadonlyMap<string, number> }
+>();
+
+function getCodesInTables(document: Document<any, any>) {
+	const cached = codesInTables.get(document);
+	if (cached) {
+		return cached;
+	}
+	const codes = document.nodeList.flatMap(node => {
+		if (!node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+			return [];
+		}
+		let parent = node.parentElement;
+		while (parent && isHTMLElementOf(parent, name => PARTS_OF_TABLE.has(name))) {
+			parent = parent.parentElement;
+		}
+		return parent && isHTMLElementOf(parent, name => name === 'table') ? [{ code: node, table: parent }] : [];
+	});
+	const order = new Map(document.nodesInTreeOrder.map((node, i) => [node.uuid, i]));
+	const result = { codes, order };
+	codesInTables.set(document, result);
+	return result;
+}
+
+function isHTMLElementOf(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	{ writtenTag: { localName, namespaceURI } }: Element<any, any>,
+	is: (name: string) => boolean,
+) {
+	return namespaceURI === HTML_NAMESPACE && is(localName);
+}
+
+/**
+ * The code directly in a table whose output may come between two nodes, one of which the HTML parser moves out of that
+ * table. What it renders is put before the table as they are, unless it is of a table, though the block stays in the table
+ * (`MLNode#movedBeforeUuid`). When neither is moved, the table is taken for one that has only its own content.
+ *
+ * @param before - A node
+ * @param after - A node that is after it in the tree
+ * @returns The blocks
+ */
+export function getMovableCodeBetween<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	before: Element<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	after: Element<T, O>,
+): readonly ChildNode<T, O>[] {
+	const { nodeList, nodesInTreeOrder } = before.ownerMLDocument;
+	if (nodeList === nodesInTreeOrder) {
+		return [];
+	}
+	const { codes, order } = getCodesInTables(before.ownerMLDocument);
+	return codes
+		.filter(({ code, table }) => {
+			const orderOfTable = order.get(table.uuid)!;
+			const isBeforeTable = (node: Element<T, O>) => (order.get(node.uuid) ?? Infinity) < orderOfTable;
+			const isMovedOut = (node: Element<T, O>) => isBeforeTable(node) && isMovedBefore(node, table);
+			// What the block renders is after what is moved out of the table before it, and before the table
+			const isBeforeOutput = (node: Element<T, O>) =>
+				isBeforeTable(node) && !(isMovedOut(node) && node.startOffset > code.startOffset);
+			return (isMovedOut(before) || isMovedOut(after)) && isBeforeOutput(before) && !isBeforeOutput(after);
+		})
+		.map(({ code }) => code);
+}
+
+/**
+ * Whether the HTML parser moves the node, or an element that it is in, before the table that it is written in. The offsets do
+ * not tell: JSX renders an element of a function before a table that it is written after, too.
+ */
+function isMovedBefore<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: Element<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	table: Element<T, O>,
+): boolean {
+	for (let moved: Element<T, O> | null = node; moved; moved = moved.parentElement) {
+		if (moved.movedBeforeUuid === table.uuid) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /**
  * The elements that match the selector in the tree `el` is in (`MLNode#getRootNode`), those that components render by
  * themselves included.
@@ -351,7 +451,7 @@ export function closestMayMatch<T extends RuleConfigValue, O extends PlainData>(
  * @template O - The rule options type
  * @param el - An element of the tree
  * @param selectors - A selector
- * @returns The elements in the order of the markup, none when `el` is in no tree
+ * @returns The elements in tree order, none when `el` is in no tree
  */
 export function querySelectorAllInTree<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -597,10 +697,12 @@ type NameValueOption<V> = (string | { readonly name: string; readonly value: V }
  * A name of an option is compared as the DOM compares attribute names (`MLAttr#isNamedBy`): ASCII
  * case-insensitive in the HTML syntax and for an HTML element that code sets through the DOM API
  * (JSX, MDX, Vue), exact for an SVG or MathML element there, and the props of a component are not
- * folded. The README of `no-unknown-attr` states it for users.
+ * folded. A name that a directive is written with names it as well (`MLAttr#isWrittenAs`). The README of
+ * `no-unknown-attr` states both for users.
  *
- * Among the entries, one spelled as the attribute is written wins over any other, and the last of
- * the same spelling wins. With no such entry, the last entry that the attribute accepts wins.
+ * Among the entries, one that is the name that a directive is written with wins over the one that it resolves to
+ * (`:title` over `title` for the `:title` of Vue). Then one of the same spelling as the attribute wins over the
+ * others, and the last of the same spelling, or of those that the attribute accepts, wins.
  * The table of an option is built once per content (`memoizeByContent`).
  *
  * @param stringValue - The value of a bare name
@@ -624,16 +726,18 @@ export function createNameOptionLookup<V>(stringValue: V): <T extends RuleConfig
 			return;
 		}
 		const { entries, exact } = tableOf(option);
+		const written = attr.nameNode?.raw;
+		if (written !== undefined && exact.has(written) && attr.isWrittenAs(written)) {
+			return exact.get(written);
+		}
+		const writtenEntry = entries.findLast(([name]) => attr.isWrittenAs(name));
+		if (writtenEntry) {
+			return writtenEntry[1];
+		}
 		if (exact.has(attr.name)) {
 			return exact.get(attr.name);
 		}
-		let found: V | undefined;
-		for (const [name, value] of entries) {
-			if (attr.isNamedBy(name)) {
-				found = value;
-			}
-		}
-		return found;
+		return entries.findLast(([name]) => attr.isNamedBy(name))?.[1];
 	};
 }
 
@@ -820,7 +924,7 @@ function mayRenderUnknown<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	ask: (node: ChildNode<T, O>, components: boolean) => boolean,
 ): boolean {
-	const askChildren = () => [...node.getPureChildNodes()].some(child => ask(child, components));
+	const askChildren = () => getNodesInPlace(node).some(child => ask(child, components));
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
 		return node.isUnread ? !isBlankCode(node.raw) : !isConditionalBlock(node) && askChildren();
 	}
@@ -858,7 +962,7 @@ export function mayRenderUnknownElement<T extends RuleConfigValue, O extends Pla
 		// It is `false` when the code adds nothing to what is written in it, which may be a `slot`
 		return (
 			node.rendersUnknownElement ||
-			[...node.getPureChildNodes()].some(child => mayRenderUnknownElement(child, components))
+			getNodesInPlace(node).some(child => mayRenderUnknownElement(child, components))
 		);
 	}
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.renderedText) {
@@ -973,7 +1077,7 @@ function someFragmentIn<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	predicate: (fragment: Element<T, O>) => boolean,
 ): boolean {
-	return [...node.getPureChildNodes()].some(child =>
+	return getNodesInPlace(node).some(child =>
 		child.is(child.ELEMENT_NODE)
 			? (child.isFragment || child.isRenderedAway) && predicate(child)
 			: child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && someFragmentIn(child, predicate),
@@ -1009,7 +1113,8 @@ export function accnameMayBeMutable(
 /**
  * The elements that have a name from what is in them by the rules of HTML-AAM, whatever their role is: from the whole
  * content, or from one child of it (the `legend` of a `fieldset`, the `caption` of a `table`). They are those that
- * `getElementSpecificName` of `@markuplint/ml-spec` reads the content of.
+ * `getElementSpecificName` of `@markuplint/ml-spec` reads the content of: not a `figure`, whose rule gives its `title`
+ * only, nor an `option`, whose rule gives its `label` attribute and leaves the content to its role.
  *
  * @see https://www.w3.org/TR/html-aam/#accessible-name-and-description-computation
  */
@@ -1017,9 +1122,7 @@ const ELEMENTS_NAMED_BY_CONTENT: ReadonlySet<string> = new Set([
 	'a',
 	'button',
 	'fieldset',
-	'figure',
 	'optgroup',
-	'option',
 	'summary',
 	'table',
 ]);

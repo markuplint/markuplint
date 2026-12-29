@@ -13,7 +13,8 @@ const NAME = 512;
 /**
  * A module in JavaScript with the layout of the one in Rust (`crates/markuplint-js-bindings/src/wasm.rs`). It gives the
  * source back as the text, and as the numbers its length and what the element of that name is. A source that starts with
- * `!` is a syntax error at 7, whose message is the source. Its memory grows at each call, as that of a module can.
+ * `!` is a syntax error at 7, whose message is the source. For the components, the numbers are its length and the flags. Its
+ * memory grows at each call, as that of a module can.
  */
 function fakeModule() {
 	const instances: WasmExports[] = [];
@@ -38,6 +39,13 @@ function fakeModule() {
 				memory.grow(1);
 				new Uint32Array(memory.buffer, place, 2).set([units, type]);
 				new Uint32Array(memory.buffer, 0, 5).set([0, place, 2, source, units]);
+				return 0;
+			},
+			scan_components: (source, units, ...flags) => {
+				const place = memory.buffer.byteLength;
+				memory.grow(1);
+				new Uint32Array(memory.buffer, place, 3).set([units, ...flags]);
+				new Uint32Array(memory.buffer, 0, 5).set([0, place, 3, source, units]);
 				return 0;
 			},
 		};
@@ -79,6 +87,28 @@ describe('a source', () => {
 
 	test('with a syntax error gives the message, and the offset, which the module has plus one', () => {
 		expect(setUp().parseJsx('!a', () => 0)).toStrictEqual({ message: '!a', offset: 7 });
+	});
+});
+
+describe('the components of a source', () => {
+	test.each([
+		[true, false, [3, 1, 0]],
+		[false, true, [3, 0, 1]],
+	])('are asked for with the flags as numbers: %s, %s', (hasJsx, withCalls, numbers) => {
+		expect(setUp().scanComponents('a\uD83Db', hasJsx, withCalls)).toStrictEqual({
+			numbers: new Uint32Array(numbers),
+			text: 'a\uD83Db',
+		});
+	});
+
+	test('are read by the instance that parses, and stay as they were', () => {
+		const { instances, parseJsx, scanComponents } = setUp();
+		parseJsx('a', () => 0);
+		const first = scanComponents('bc', true, true);
+		scanComponents('d', false, false);
+		parseJsx('e', () => 0);
+		expect(first).toStrictEqual({ numbers: new Uint32Array([2, 1, 1]), text: 'bc' });
+		expect(instances).toHaveLength(1);
 	});
 });
 

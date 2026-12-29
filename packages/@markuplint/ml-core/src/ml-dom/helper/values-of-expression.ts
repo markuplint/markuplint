@@ -2,6 +2,8 @@ import type { MLBlock } from '../node/block.js';
 import type { MLChildNode } from '../node/child-node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { getEndOffsetWithCloseTag } from './conditional-block.js';
+
 /**
  * One of the values that an expression may give ({@link readValuesOfExpression}).
  *
@@ -57,13 +59,42 @@ function read<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	block: MLBlock<T, O>,
 ): readonly ValueOfExpression<T, O>[] | null {
-	if (block.blockBehavior || block.rendersUnknownElement || !/^\{(?![#:@/{%])/.test(block.raw)) {
+	if (block.blockBehavior || block.rendersUnknownElement || !isInBraces(block)) {
 		return null;
 	}
 	const nodes = [...block.getPureChildNodes()];
 	const tokens = tokenize(block.ownerMLDocument.raw, block.startOffset + 1, nodes);
 	// Most expressions choose nothing, or their condition has no `?`
 	return tokens?.some(({ kind, text }) => kind === 'mark' && text === '?') ? readValues(tokens, nodes) : null;
+}
+
+/**
+ * Whether the code of a block renders the nodes that are in it and nothing beside them, neither a text nor another element:
+ * `{<b />}` of JSX and Astro, and the `a` in `{a}` after `const a = <b />`. An expression that chooses one of its nodes is read
+ * by {@link readValuesOfExpression}.
+ *
+ * @param block - The block
+ * @returns `true` if it renders its nodes alone
+ */
+export function rendersNodesAlone(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	block: MLBlock<any, any>,
+): boolean {
+	const nodes = [...block.getPureChildNodes()];
+	if (nodes.length === 0 || block.rendersUnknownElement !== false || block.renderedText) {
+		return false;
+	}
+	if (!isInBraces(block)) {
+		// The parser has read the value that it stands for
+		return !!block.rendersChildNodes;
+	}
+	const tokens = tokenize(block.ownerMLDocument.raw, block.startOffset + 1, nodes);
+	return !!tokens && withoutParentheses(tokens).every(({ kind }) => kind === 'node');
+}
+
+// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+function isInBraces(block: MLBlock<any, any>): boolean {
+	return /^\{(?![#:@/{%])/.test(block.raw);
 }
 
 /** @returns The tokens up to the brace that ends the expression, or `null` when the code is not read */
@@ -82,7 +113,7 @@ function tokenize(
 		const node = nodes[index];
 		if (node?.startOffset === offset) {
 			tokens.push({ kind: 'node', text: '', index });
-			offset = (node.is(node.ELEMENT_NODE) && node.closeTag?.endOffset) || node.endOffset;
+			offset = getEndOffsetWithCloseTag(node);
 			index++;
 			continue;
 		}

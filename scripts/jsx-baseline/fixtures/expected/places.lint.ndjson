@@ -1,0 +1,97 @@
+{"input":"<ul>{wrap(<p>a</p>)}</ul>","of":"lint"}
+{"input":"<ul>{wrap(<p>a</p>)}</ul>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<ul>{wrap(<><p>a</p></>, b)}</ul>","of":"lint"}
+{"input":"<ul>{wrap(<><p>a</p></>, b)}</ul>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<ul>{new Item(<p>a</p>)}</ul>","of":"lint"}
+{"input":"<ul>{new Item(<p>a</p>)}</ul>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<ul>{html`${<p>a</p>}`}</ul>","of":"lint"}
+{"input":"<ul>{html`${<p>a</p>}`}</ul>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<ul>{items.map(item => wrap(<p>a</p>))}</ul>","of":"lint"}
+{"input":"<ul>{items.map(item => wrap(<p>a</p>))}</ul>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<ul>{items.map(item => <p>a</p>)}</ul>","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p>","line":1,"col":24,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+[{"ruleId":"require-owned-elements","raw":"<ul>","line":1,"col":1,"message":"The \"list\" role expects the \"listitem\" role","severity":"error"}]
+{"input":"<ul>{items.map(item => <p>a</p>)}</ul>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<ul>{await Promise.all(items.map(async item => <p>a</p>))}</ul>","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p>","line":1,"col":48,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+{"input":"<ul>{await Promise.all(items.map(async item => <p>a</p>))}</ul>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<ul>{Array(3).fill(<p>a</p>)}</ul>","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p>","line":1,"col":20,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+{"input":"<ul>{Array(3).fill(<p>a</p>)}</ul>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<p>a{createPortal(<p>b</p>, document.body)}c</p>","of":"lint"}
+{"input":"<p>a{createPortal(<p>b</p>, document.body)}c</p>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<button>{createPortal(<b>a</b>, document.body)}</button>","of":"lint"}
+[{"ruleId":"no-empty-palpable-content","raw":"<button>","line":1,"col":1,"message":"The element should not empty","severity":"warning"}]
+[{"ruleId":"require-accessible-name","raw":"<button>","line":1,"col":1,"message":"Require accessible name","severity":"error"}]
+{"input":"<button>{createPortal(<b>a</b>, document.body)}</button>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"<ul>{a ? createPortal([<li key=\"a\">a</li>, <li key=\"b\">b</li>], b) : <p>c</p>}</ul>","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p>","line":1,"col":70,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+[{"ruleId":"require-owned-elements","raw":"<ul>","line":1,"col":1,"message":"The \"list\" role expects the \"listitem\" role","severity":"error"}]
+{"input":"<ul>{a ? createPortal([<li key=\"a\">a</li>, <li key=\"b\">b</li>], b) : <p>c</p>}</ul>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const f = () => { const a = <p>a</p>; return <ul>{a}</ul>; }","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p>","line":1,"col":29,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+[{"ruleId":"require-owned-elements","raw":"<ul>","line":1,"col":46,"message":"The \"list\" role expects the \"listitem\" role","severity":"error"}]
+{"input":"const f = () => { const a = <p>a</p>; return <ul>{a}</ul>; }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const f = b => { const a = b ? <p>a</p> : null; return <ul>{a}</ul>; }","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p>","line":1,"col":32,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+[{"ruleId":"require-owned-elements","raw":"<ul>","line":1,"col":56,"message":"The \"list\" role expects the \"listitem\" role","severity":"error"}]
+{"input":"const f = b => { const a = b ? <p>a</p> : null; return <ul>{a}</ul>; }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const f = b => { const a = b ? <b>a</b> : 'c'; return <h1>{a}</h1>; }","of":"lint"}
+{"input":"const f = b => { const a = b ? <b>a</b> : 'c'; return <h1>{a}</h1>; }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const f = b => { const a = b ? <summary>a</summary> : <summary>b</summary>; return <details>{a}<p>c</p></details>; }","of":"lint"}
+{"input":"const f = b => { const a = b ? <summary>a</summary> : <summary>b</summary>; return <details>{a}<p>c</p></details>; }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const f = b => { let a; if (b) { a = <p>a</p>; } else { a = <div>b</div>; } return <ul>{a}</ul>; }","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p>","line":1,"col":38,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+[{"ruleId":"permitted-contents","raw":"<div>","line":1,"col":61,"message":"The \"div\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+[{"ruleId":"require-owned-elements","raw":"<ul>","line":1,"col":84,"message":"The \"list\" role expects the \"listitem\" role","severity":"error"}]
+{"input":"const f = b => { let a; if (b) { a = <p>a</p>; } else { a = <div>b</div>; } return <ul>{a}</ul>; }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const f = () => { const a = [<li key=\"a\">a</li>, <p key=\"b\">b</p>]; return <ul>{a}</ul>; }","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p key=\"b\">","line":1,"col":50,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+{"input":"const f = () => { const a = [<li key=\"a\">a</li>, <p key=\"b\">b</p>]; return <ul>{a}</ul>; }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const f = b => { const a = []; for (const c of b) { a.push(<p key={c}>a</p>); } return <ul>{a}</ul>; }","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p key={c}>","line":1,"col":60,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+[{"ruleId":"require-owned-elements","raw":"<ul>","line":1,"col":88,"message":"The \"list\" role expects the \"listitem\" role","severity":"error"}]
+{"input":"const f = b => { const a = []; for (const c of b) { a.push(<p key={c}>a</p>); } return <ul>{a}</ul>; }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const item = a => <p key={a}>a</p>; const f = b => <ul>{b.map(item)}</ul>","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p key={a}>","line":1,"col":19,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+[{"ruleId":"require-owned-elements","raw":"<ul>","line":1,"col":52,"message":"The \"list\" role expects the \"listitem\" role","severity":"error"}]
+{"input":"const item = a => <p key={a}>a</p>; const f = b => <ul>{b.map(item)}</ul>","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const f = () => <ul>{item()}</ul>; function item() { return <p>a</p>; }","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p>","line":1,"col":61,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+[{"ruleId":"require-owned-elements","raw":"<ul>","line":1,"col":17,"message":"The \"list\" role expects the \"listitem\" role","severity":"error"}]
+{"input":"const f = () => <ul>{item()}</ul>; function item() { return <p>a</p>; }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const f = b => { const a = b ? <p>a</p> : b.c; return <ul>{a}</ul>; }","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p>","line":1,"col":32,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+{"input":"const f = b => { const a = b ? <p>a</p> : b.c; return <ul>{a}</ul>; }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const f = () => { const a = <p>a</p>; return <><ul>{a}</ul><div>{a}</div></>; }","of":"lint"}
+[{"ruleId":"permitted-contents","raw":"<p>","line":1,"col":29,"message":"The \"p\" element is not allowed in the \"ul\" element in this context","severity":"error"}]
+[{"ruleId":"require-owned-elements","raw":"<ul>","line":1,"col":48,"message":"The \"list\" role expects the \"listitem\" role","severity":"error"}]
+{"input":"const f = () => { const a = <p>a</p>; return <><ul>{a}</ul><div>{a}</div></>; }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const f = () => { const a = <p>a</p>; return <ul>{wrap(a)}</ul>; }","of":"lint"}
+{"input":"const f = () => { const a = <p>a</p>; return <ul>{wrap(a)}</ul>; }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
+{"input":"const f = () => { const a = <b>あ</b>; return <h1>い{a}う</h1>; }","of":"lint"}
+{"input":"const f = () => { const a = <b>あ</b>; return <h1>い{a}う</h1>; }","of":"lint fix"}
+[{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]

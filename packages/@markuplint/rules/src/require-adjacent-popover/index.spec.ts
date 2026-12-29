@@ -564,3 +564,55 @@ test('[require-adjacent-popover-033] the target is the popover of the component 
 		},
 	]);
 });
+
+test('[require-adjacent-popover-034] a tag that the HTML parser ignores renders nothing', async () => {
+	const code = '<div><button popovertarget="z">w</button></i><tr><div id="z" popover>p</div></div>';
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	expect((await mlRuleTest(rule, code.replace('</i>', 'a'))).violations).toHaveLength(1);
+});
+
+test.each<[string, string[]]>([
+	[
+		'<button popovertarget="p">a</button><template x-teleport="body"><p>b</p></template><div popover id="p">c</div>',
+		[],
+	],
+	['<button popovertarget="p">a</button>b<template x-teleport="body"><div popover id="p">c</div></template>', []],
+	[
+		'<template x-teleport="body"><div><button popovertarget="p">a</button>b<div popover id="p">c</div></div></template>',
+		['b'],
+	],
+	[
+		'<button popovertarget="p">a</button><template x-teleport="body"><p>b</p></template>d<div popover id="p">c</div>',
+		['d'],
+	],
+])(
+	'[require-adjacent-popover-035] what `x-teleport` renders is not between the trigger and the popover: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);
+
+test.each<[string, string[]]>([
+	[
+		'const A = () => <p><button popovertarget="x">a</button>{pop()}b</p>; function pop() { return <div popover id="x">c</div>; }',
+		[],
+	],
+	[
+		'const A = () => <p><button popovertarget="x">a</button>b{pop()}</p>; function pop() { return <div popover id="x">c</div>; }',
+		['b'],
+	],
+	[
+		'const A = () => { const pop = <div popover id="x">c</div>; return <p><button popovertarget="x">a</button>b{pop}</p>; };',
+		['b'],
+	],
+])(
+	'[require-adjacent-popover-036] what is between the two is told by where a popover is rendered, not written: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);

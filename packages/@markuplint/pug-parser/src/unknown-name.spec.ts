@@ -38,6 +38,7 @@ describe('An element that is written without its name', () => {
 	test('the definition of a mixin is a block', () => {
 		expect(parser.parse('mixin item\n  li\n    block').nodeList.map(node => node.nodeName)).toStrictEqual([
 			'#ps:Mixin',
+			'#unknown',
 			'li',
 			'#ps:MixinBlock',
 		]);

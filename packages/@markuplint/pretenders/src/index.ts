@@ -8,7 +8,7 @@
  * ## Scanning
  *
  * - {@link scan} — Unified entry point that dispatches to the appropriate scanner by file extension
- * - {@link jsxScanner} — Scans JSX/TSX files using the TypeScript compiler API
+ * - {@link jsxScanner} — Scans JSX/TSX files using the native code of `@markuplint/js-native`
  * - {@link templateScanner} — Scans Vue, Svelte, and Astro SFC files using markuplint's parsers
  *
  * ## Import resolution

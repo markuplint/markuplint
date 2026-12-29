@@ -63,6 +63,18 @@ describe('config.schema.json', () => {
 		expect(object?.properties?.omitInheritedAttrs).toStrictEqual({ type: 'array', items: { type: 'string' } });
 	});
 
+	test('the object form of `as` and a slot accept that the attributes are not all declared', () => {
+		const definitions = schema.definitions as unknown as Record<string, SchemaObject>;
+		const { as } = definitions.pretender!.properties as unknown as {
+			readonly as: { readonly oneOf: readonly SchemaObject[] };
+		};
+
+		expect(as.oneOf.find(variant => variant.properties)?.properties?.dynamicAttrs).toStrictEqual({
+			type: 'boolean',
+		});
+		expect(definitions.pretenderSlot?.properties?.dynamicAttrs).toStrictEqual({ type: 'boolean' });
+	});
+
 	test('a slot of `as` does not take what is only for the element of the component', () => {
 		const slot = (schema.definitions as unknown as Record<string, SchemaObject>).pretenderSlot;
 

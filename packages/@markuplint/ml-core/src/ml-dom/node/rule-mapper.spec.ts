@@ -18,6 +18,46 @@ function ruleOf(html: string, config: Config) {
 	);
 }
 
+describe('what code may render around what it is given', () => {
+	/** The value of the rule for each element that a rule walks, by the name of the element */
+	async function walk(code: string, config: Config) {
+		const { parser } = await import('@markuplint/jsx-parser');
+		const document = createTestDocument(code, { config, parser });
+		const values: [string, unknown][] = [];
+		await document.walkOn(
+			'Element',
+			el => {
+				values.push([el.rawName, el.rules['rule-a']]);
+			},
+			false,
+		);
+		return values;
+	}
+
+	const code = '<ul>{wrap(<li><b /></li>)}</ul>';
+
+	test('is no element that a rule meets', async () => {
+		expect(await walk(code, { rules: { 'rule-a': 'global' } })).toStrictEqual([
+			['ul', 'global'],
+			['li', 'global'],
+			['b', 'global'],
+		]);
+	});
+
+	test('takes no setting for itself, and `childNodeRules` go through it', async () => {
+		expect(await walk(code, { childNodeRules: [{ selector: 'ul', rules: { 'rule-a': 'child' } }] })).toStrictEqual([
+			['ul', undefined],
+			['li', 'child'],
+			['b', undefined],
+		]);
+		expect(await walk(code, { nodeRules: [{ selector: 'ul', rules: { 'rule-a': 'node' } }] })).toStrictEqual([
+			['ul', 'node'],
+			['li', undefined],
+			['b', undefined],
+		]);
+	});
+});
+
 describe('RuleMapper: which setting an element takes', () => {
 	const html = '<div><p><b></b></p></div>';
 
@@ -296,4 +336,17 @@ describe('`childNodeRules` reach an element that a block or a fragment has', () 
 			.map(el => el.nodeName.toLowerCase());
 		expect(names).toStrictEqual(expected);
 	});
+});
+
+test.each([
+	['written in the element', 'const g = () => <p>{<>a</>}</p>'],
+	['of a variable before the element', 'const g = () => { const w = <>a</>; return <p>{w}</p> }'],
+	['of a function after the element', 'const g = () => <p>{f()}</p>; function f() { return <>a</> }'],
+])('the text of a fragment has the setting of the element that it is rendered in: %s', async (_, code) => {
+	const document = createTestDocument(code, {
+		config: { rules: { 'rule-a': 'global' }, nodeRules: [{ selector: 'p', rules: { 'rule-a': 'node' } }] },
+		parser: await import('@markuplint/jsx-parser'),
+	});
+	const text = document.nodeList.find(node => node.is(node.TEXT_NODE) && node.raw === 'a');
+	expect(text?.rules['rule-a']).toBe('node');
 });

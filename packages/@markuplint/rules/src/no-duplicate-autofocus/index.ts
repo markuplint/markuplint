@@ -20,7 +20,8 @@ import meta from './meta.js';
  * the document.
  *
  * A `popover` attribute that the markup does not tell (a spread may set it, a component whose `as` attribute names
- * the element may set it or take it for itself) leaves the scoping root not known: `null`.
+ * the element may set it or take it for itself) leaves the scoping root not known: `null`. So does a place that the markup
+ * does not tell (the content of a `<template x-teleport>` of Alpine.js), which may be in a `dialog`.
  *
  * @see https://html.spec.whatwg.org/multipage/interaction.html#the-autofocus-attribute
  */
@@ -43,7 +44,7 @@ function getAutofocusScopingRoot(el: Element<boolean, null>): object | null {
 		}
 		current = current.treeParentElement;
 	}
-	return getMarkupPiece(el);
+	return el.isRenderedElsewhere ? null : getMarkupPiece(el);
 }
 
 /**

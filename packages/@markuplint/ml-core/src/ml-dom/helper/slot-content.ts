@@ -6,6 +6,7 @@ import type { KnownChildren, PretenderSlotContent } from '../node/types.js';
 import type { OriginalNode, PlainData, PretenderContent, RuleConfigValue, Slot } from '@markuplint/ml-config';
 
 import { isVoidElement } from '@markuplint/ml-spec';
+import { UNKNOWN_ELEMENT_NAME } from '@markuplint/parser-utils';
 
 import { rendersSomething } from './child-nodes.js';
 import { getGivenNodes, getNodesOfSameSlot } from './given-slot.js';
@@ -14,12 +15,6 @@ import { getGivenNodes, getNodesOfSameSlot } from './given-slot.js';
  * The definition of an element that a component renders inside the one that it stands for.
  */
 export type DeclaredElement = Extract<PretenderContent, { readonly element: string }> & Pick<Slot, 'namespace'>;
-
-/**
- * The name of a virtual element that stands for those that a component renders around something and that its pretender
- * does not tell. It is the name of no element, so that no selector finds it by its name.
- */
-export const UNKNOWN_ELEMENT = '#unknown';
 
 /**
  * What {@link createSlotContent} makes the virtual nodes with. Only `MLElement` can: a virtual element is made of the
@@ -42,7 +37,7 @@ type DeclaredNodeFactory<T extends RuleConfigValue, O extends PlainData> = {
 		knownChildren: KnownChildren | undefined,
 	) => MLElement<T, O>;
 	/**
-	 * Makes an element that stands for those that are not told ({@link UNKNOWN_ELEMENT}).
+	 * Makes an element that stands for those that are not told ({@link UNKNOWN_ELEMENT_NAME}).
 	 *
 	 * @param id - What tells the node from the others that the component declares
 	 * @param parent - The element that it is rendered in
@@ -102,8 +97,11 @@ type Place<T extends RuleConfigValue, O extends PlainData> = {
  * - The children of a component that is not known to render them (`slots: null`), when it renders something that is not
  *   known (`Children.map(children, …)` of React). They are none of its content.
  *
+ * Nor does the markup tell all of what is given: where an attribute may give the children ({@link mayBeGivenByAttr}),
+ * something that is not known is beside the place of them.
+ *
  * Each of these is in a virtual element of its own, which stands for the elements around it that are not told
- * ({@link UNKNOWN_ELEMENT}), in the innermost element that has every place that it may be at. So the elements around are
+ * ({@link UNKNOWN_ELEMENT_NAME}), in the innermost element that has every place that it may be at. So the elements around are
  * known to be above it, and nothing is said of the one that it is right in.
  *
  * @template T - The rule configuration value type
@@ -126,10 +124,12 @@ export function createSlotContent<T extends RuleConfigValue, O extends PlainData
 ): PretenderSlotContent<MLElement<T, O>, T, O> | undefined {
 	const { toDefaultSlot, toOtherSlots } = getGivenNodes(host);
 	const rendersGiven = definition.slots !== null;
-	const wrappersAlone = getWrappersAlone(definition);
-	const told = wrappersAlone ?? definition.contents;
-	const isWrapperTold = !told || countWrappers(told) <= 1;
 	const isGivenSomething = toDefaultSlot.some(node => rendersSomething(node));
+	const isGivenUnknown = rendersGiven && !isGivenSomething && mayBeGivenByAttr(host);
+	const wrappersAlone = getWrappersAlone(definition);
+	const written = wrappersAlone ?? definition.contents;
+	const told = isGivenUnknown ? addUnknownToSlots(written ?? []) : written;
+	const isWrapperTold = !told || countWrappers(told) <= 1;
 	factory.setChildNodes(as, rendersGiven && isWrapperTold ? toDefaultSlot : []);
 
 	const otherSlots = toOtherSlots.filter(nodes => nodes.some(node => rendersSomething(node)));
@@ -324,7 +324,8 @@ export function getUnknownWrapper<T extends RuleConfigValue, O extends PlainData
 
 /**
  * Whether a node is a virtual element that stands for those that a component renders around what is given to it, as its
- * pretender does not tell which ones they are (`PretenderSlotContent#unknownWrappers`).
+ * pretender does not tell which ones they are (`PretenderSlotContent#unknownWrappers`), or one that a parser puts around
+ * what is given to code (`createUnknownElement` of `@markuplint/parser-utils`).
  *
  * It is no element of the output. A reader takes it as it takes a component that no pretender resolves
  * (`MLElement#isUnresolvedComponent`), which it is one of.
@@ -338,7 +339,7 @@ export function isUnknownWrapper<T extends RuleConfigValue, O extends PlainData>
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<T, O>,
 ): boolean {
-	return node.is(node.ELEMENT_NODE) && node.localName === UNKNOWN_ELEMENT;
+	return node.is(node.ELEMENT_NODE) && node.localName === UNKNOWN_ELEMENT_NAME;
 }
 
 /**
@@ -390,6 +391,34 @@ function getWrappersAlone({ slots, contents }: OriginalNode): readonly DeclaredE
 			contents: inner.some(entry => 'slot' in entry) ? inner : [...inner, { slot: true }],
 		};
 	});
+}
+
+/**
+ * Whether an attribute may give a component the children that are not written in it: `children`, or a spread. The children
+ * that are written win over both.
+ */
+function mayBeGivenByAttr<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	host: MLElement<T, O>,
+): boolean {
+	return (
+		host.ownerMLDocument.hasChildrenProp &&
+		host.attributes.some(attr => attr.isSpread === true || attr.name === 'children')
+	);
+}
+
+/** Puts something that is not known beside each place of the given children, which come last when no place is told. */
+function addUnknownToSlots(contents: readonly PretenderContent[]): readonly PretenderContent[] {
+	if (!holdsSlot(contents)) {
+		return [...contents, { slot: true }, { dynamic: true }];
+	}
+	return contents.flatMap<PretenderContent>(entry =>
+		'slot' in entry
+			? [entry, { dynamic: true }]
+			: 'element' in entry && entry.contents && holdsSlot(entry.contents)
+				? [{ ...entry, contents: addUnknownToSlots(entry.contents) }]
+				: [entry],
+	);
 }
 
 function holdsSlot(contents: readonly PretenderContent[]): boolean {

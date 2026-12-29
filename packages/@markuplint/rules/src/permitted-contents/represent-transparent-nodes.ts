@@ -4,12 +4,12 @@ import { isUnknownWrapper } from '@markuplint/ml-core';
 import { isInterElementWhitespace } from '@markuplint/selector';
 
 import { chooseContents } from './choose-contents.js';
-import { resolveContentModel } from './content-model.js';
+import { getModeOfChild, resolveContentModelsOfChild } from './content-model.js';
 import { cmLog } from './debug.js';
 import { flattenTransparent } from './flatten-transparent.js';
 import { readTransparentModel } from './read-transparent-model.js';
 import { expandChildren, getContentOwner, getSlotContent } from './slot-content.js';
-import { isNotRendered, isTransparent, matches } from './utils.js';
+import { isNotRendered, isShadowTree, isTransparent, matches } from './utils.js';
 
 /** The nodes of {@link transparentMode}: a set that is replaced, not copied, by {@link withoutTransparentMode} */
 let tracked = new Set<ChildNode>();
@@ -30,18 +30,15 @@ export const transparentMode = {
 };
 
 /**
- * What {@link readBranches} gave for each transparent element, by whether its branches are evaluated: an element is in many
- * patterns of the elements around it, and each of them asks again.
+ * What {@link readBranches} gave for each transparent element, by the mode and by whether its branches are evaluated: an
+ * element is in many patterns of the elements around it, and each of them asks again.
  */
-let lookedThrough: Record<'evaluated' | 'opaque', Map<Element, Branches>> = {
-	evaluated: new Map(),
-	opaque: new Map(),
-};
+let lookedThrough = new Map<`${Mode} ${'evaluated' | 'opaque'}`, Map<Element, LookedThrough>>();
 
 /** Forgets the nodes that are tracked, before another element is evaluated. */
 export function clearTransparentMode(): void {
 	tracked = new Set();
-	lookedThrough = { evaluated: new Map(), opaque: new Map() };
+	lookedThrough = new Map();
 }
 
 /**
@@ -139,7 +136,7 @@ const MAX_PATTERNS = 1024;
  * @param rules - User-defined tag rules.
  * @param specs - The resolved spec data for content model lookups.
  * @param options - Validation behavior options.
- * @param mode - Whether we are evaluating the elements' `'origin'` or `'pretended'` identity.
+ * @param mode - Which identity we are evaluating (see `Mode`).
  * @param evaluatedPatterns - How many patterns of the children of the element are evaluated in all, this one included: each
  *   is multiplied by those of the transparent elements, so that they share the cap.
  * @param onMerged - Called when there are more patterns than the cap, so that nodes that are not rendered together are in one
@@ -178,8 +175,11 @@ export function representTransparentNodes(
 			// per resulting pattern — never once per branch — so
 			// conditional (`v-if`/`v-else`) branches don't multiply it.
 			// See https://github.com/markuplint/markuplint/issues/3928
-			for (const pattern of patterns) {
-				pattern.push(node);
+			// A component that is left out is not one: only what a tag rule makes it pass is.
+			if (!(options.ignoresUnresolvedComponents && node.is(node.ELEMENT_NODE) && node.isUnresolvedComponent())) {
+				for (const pattern of patterns) {
+					pattern.push(node);
+				}
 			}
 
 			const branches = node.is(node.ELEMENT_NODE) ? readBranches(node, rules, specs, options, mode) : null;
@@ -218,6 +218,12 @@ export function representTransparentNodes(
 /** The children that a transparent element stands for in its parent, in each of its conditional branches */
 type Branches = readonly (readonly ChildNode[])[];
 
+type LookedThrough = {
+	readonly branches: Branches;
+	/** How many content models the element may have, as far as the markup tells */
+	readonly countOfModels: number;
+};
+
 /**
  * Reads what a transparent element stands for in its parent.
  *
@@ -234,7 +240,7 @@ type Branches = readonly (readonly ChildNode[])[];
  * @param rules - User-defined tag rules
  * @param specs - The resolved spec data for content model lookups
  * @param options - Validation behavior options
- * @param mode - Whether we are evaluating the element's `'origin'` or `'pretended'` identity
+ * @param modeOfParent - The mode that the element around it is evaluated in
  * @returns The children in each branch. A branch in which the element takes them itself, by another branch of a `choice`, has
  *   none. It is `null` when the element is not looked through: no content model that it has for the children has a transparent
  *   entry, or it is a component whose children belong to an inner wrapper
@@ -245,12 +251,16 @@ function readBranches(
 	rules: readonly TagRule[],
 	specs: Specs,
 	options: EvaluationOptions,
-	mode: Mode,
+	modeOfParent: Mode,
 ): Branches | null {
-	const known = lookedThrough[options.evaluateConditionalChildNodes ? 'evaluated' : 'opaque'];
-	const knownBranches = known.get(el);
-	if (knownBranches) {
-		return knownBranches;
+	const mode = getModeOfChild(el, rules, modeOfParent);
+	const kind = `${mode} ${options.evaluateConditionalChildNodes ? 'evaluated' : 'opaque'}` as const;
+	const known = lookedThrough.get(kind) ?? new Map<Element, LookedThrough>();
+	lookedThrough.set(kind, known);
+	const found = known.get(el);
+	if (found) {
+		tellUndecided(found.countOfModels);
+		return found.branches;
 	}
 
 	// A component whose children sit inside an inner wrapper element (or one of
@@ -261,19 +271,24 @@ function readBranches(
 		return null;
 	}
 
-	const contents = resolveContentModel(el, rules, specs, mode);
+	const models = resolveContentModelsOfChild(el, rules, mode);
+	if (models.some(model => typeof model !== 'boolean' && mayBeTransparent(model))) {
+		tellUndecided(models.length);
+	}
+	const contents = models[Math.min(options.modelOfChild ?? 0, models.length - 1)];
 	if (contents == null || typeof contents === 'boolean' || !mayBeTransparent(contents)) {
 		return null;
 	}
 
 	const patterns = options.evaluateConditionalChildNodes ? el.conditionalChildNodes() : el.alternativeChildNodes();
-	const chosen = getChosenContents(el, specs, options, mode);
+	const chosen = getChosenContents(el, rules, options, mode);
 	let isTransparentInAny = false;
 	const branches: ChildNode[][] = [];
 	for (const [i, pattern] of patterns.entries()) {
-		const children = expandChildren(el, [...pattern], mode).filter(
+		const children = withContentOfTemplates(expandChildren(el, [...pattern], mode)).filter(
 			child =>
 				!isNotRendered(child) &&
+				!isShadowTree(child) &&
 				(options.evaluateConditionalChildNodes ||
 					!(child.is(child.TEXT_NODE) && isInterElementWhitespace(child.data))),
 		);
@@ -311,8 +326,27 @@ function readBranches(
 	if (!isTransparentInAny) {
 		return null;
 	}
-	known.set(el, branches);
+	known.set(el, { branches, countOfModels: models.length });
 	return branches;
+
+	function tellUndecided(countOfModels: number): void {
+		if (countOfModels > 1) {
+			options.undecided?.set(el, countOfModels);
+		}
+	}
+}
+
+/**
+ * Replaces each `template` that the framework renders away with what is in it: that is what the `<template #a>` of Vue passes
+ * to a component. One that stands for a branch (`v-if`) stays.
+ */
+// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+function withContentOfTemplates(nodes: readonly ChildNode[]): readonly ChildNode[] {
+	return nodes.flatMap(node =>
+		node.is(node.ELEMENT_NODE) && node.slotTarget !== undefined && node.isRenderedAway && !node.blockBehavior
+			? withContentOfTemplates([...node.childNodes])
+			: [node],
+	);
 }
 
 /**
@@ -327,24 +361,25 @@ export function mayBeTransparent(contents: Contents): boolean {
 }
 
 /** @see {@link getChosenContents} */
-const chosenContents = new WeakMap<Specs, WeakMap<Element, Map<string, Contents[]>>>();
+const chosenContents = new WeakMap<readonly TagRule[], WeakMap<Element, Map<string, Contents[]>>>();
 
 /**
  * What was chosen for each pattern of the children of an element that may be transparent. It is kept while the document is, and
  * not only for one element that is evaluated as {@link lookedThrough} is: to choose reads what is looked through in the
- * element, and each element around it asks again.
+ * element, and each element around it asks again. The tag rules differ by the element whose setting they are, and
+ * `normalizeTagRules` gives the same object for the same rules.
  */
 function getChosenContents(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
-	specs: Specs,
+	rules: readonly TagRule[],
 	options: EvaluationOptions,
 	mode: Mode,
 ): Contents[] {
-	let byElement = chosenContents.get(specs);
+	let byElement = chosenContents.get(rules);
 	if (!byElement) {
 		byElement = new WeakMap();
-		chosenContents.set(specs, byElement);
+		chosenContents.set(rules, byElement);
 	}
 	let byOptions = byElement.get(el);
 	if (!byOptions) {
@@ -356,6 +391,7 @@ function getChosenContents(
 		!!options.evaluateConditionalChildNodes,
 		!!options.ignoresUnresolvedComponents,
 		!!options.ignoreHasMutableChildren,
+		options.modelOfChild ?? 0,
 	].join(' ');
 	let chosen = byOptions.get(key);
 	if (!chosen) {

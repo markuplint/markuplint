@@ -174,3 +174,70 @@ test.each([
 		})),
 	);
 });
+
+test.each(['html', 'head', 'body', 'div'])(
+	'[no-stray-head-or-body-tag-015] a component in a branch is where it is written, though it stands for a `%s`',
+	async as => {
+		const { violations } = await mlRuleTest(
+			rule,
+			'<% if (a) { %><x-a><% } %><% if (a) { %><body><% } %>b</body></x-a>',
+			{
+				parser: { '.*': '@markuplint/ejs-parser' },
+				pretenders: { data: [{ selector: 'x-a', as }] },
+			},
+		);
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test.each(['html', 'body', 'template'])(
+	'[no-stray-head-or-body-tag-016] a tag that is ignored in a component is reported, though it stands for a `%s`',
+	async as => {
+		const lint = async (code: string) =>
+			(
+				await mlRuleTest(rule, code, {
+					parser: { '.*': '@markuplint/ejs-parser' },
+					pretenders: { data: [{ selector: 'x-a', as }] },
+				})
+			).violations;
+		const duplicate = {
+			severity: 'error',
+			message: 'A duplicate "body" start tag detected',
+			line: 1,
+			raw: '<body>',
+		};
+		expect(await lint('<x-a><body>a</body></x-a>')).toStrictEqual([{ ...duplicate, col: 6 }]);
+		// The component is not the `body` of the other branch
+		expect(await lint('<div><% if (a) { %><x-a>1</x-a><% } else { %><p><body></p><% } %>c</div>')).toStrictEqual([
+			{ ...duplicate, col: 49 },
+		]);
+	},
+);
+
+test.each([
+	['div', true],
+	['table', true],
+	['template', true],
+	['svg', true],
+	['html', false],
+])(
+	'[no-stray-head-or-body-tag-017] a `body` in a tag of a template language that renders a `%s`: reported: %s',
+	async (as, isReported) => {
+		const { violations } = await mlRuleTest(rule, '<div><foobar><body>a</foobar></div>', {
+			pretenders: { data: [{ selector: 'foobar', as }] },
+		});
+		expect(violations).toStrictEqual(
+			isReported
+				? [
+						{
+							severity: 'error',
+							line: 1,
+							col: 14,
+							message: 'A duplicate "body" start tag detected',
+							raw: '<body>',
+						},
+					]
+				: [],
+		);
+	},
+);

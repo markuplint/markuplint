@@ -106,6 +106,16 @@ describe('The slot of a component that a node written in it is passed to', () =>
 			],
 		],
 		[
+			'an element that is given to code',
+			'<Card>{wrap(<p slot="footer">a</p>)}</Card>',
+			[
+				['{', 'footer'],
+				['#unknown', undefined],
+				['p', 'footer'],
+				['}', 'footer'],
+			],
+		],
+		[
 			'an expression in which nothing names one',
 			'<Card>{a && <p>a</p>}{c}</Card>',
 			[
@@ -131,6 +141,7 @@ describe('A slot attribute that passes nothing to a component', () => {
 			'elements next to each other in an expression',
 			'<Card>{a && <p slot="footer">a</p><p slot="footer">b</p>}</Card>',
 		],
+		['an element that is given to code in an element', '<div>{wrap(<p slot="footer">a</p>)}</div>'],
 		['an expression in an element', '<div>{a && <p slot="footer">a</p>}</div>'],
 		['an element at the top', '<p slot="footer">a</p>'],
 	])('%s', (_, template) => {

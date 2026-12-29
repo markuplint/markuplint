@@ -63,6 +63,14 @@ pub enum NodeKind {
     Expression(Expression),
     /// `{...a}` between the tags of an element.
     Spread,
+    /// An element that is not written, around what is given to code: [`Kind::Unknown`].
+    Unknown {
+        namespace: Namespace,
+    },
+    /// See [`Kind::Elsewhere`].
+    Elsewhere(Expression),
+    /// See [`Kind::Value`].
+    Value(Expression),
 }
 
 #[derive(Debug)]
@@ -141,7 +149,8 @@ pub fn read<'a>(reader: &Reader, source: &'a [u16]) -> Result<Parsed<'a>, Syntax
 }
 
 /// U+FFFD, which stands for a surrogate without its other half, is one code unit as well: every offset stays the same.
-fn to_utf8(source: &[u16]) -> String {
+#[must_use]
+pub fn to_utf8(source: &[u16]) -> String {
     let ascii: Option<Vec<u8>> = source
         .iter()
         .map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii))
@@ -235,7 +244,8 @@ fn is_fragment(element: &Element) -> bool {
 }
 
 impl Parsed<'_> {
-    /// Gives the nodes in the order of the source.
+    /// Gives the nodes in the order of the source. A node can come before the one that it is in: an element that is rendered
+    /// where a variable is ([`Kind::Value`]).
     ///
     /// The type of an element is asked for once for each name, since the user can say what a component is by a function.
     /// The name of `<>` is empty.
@@ -243,7 +253,8 @@ impl Parsed<'_> {
     pub fn nodes(&self, element_type: impl FnMut(&str) -> ElementType) -> Vec<Node> {
         let mut placed = self.place(element_type);
         let mut entries = self.entries(&placed);
-        entries.sort_unstable_by_key(|entry| entry.span.start);
+        // One that stands around another one starts where that does, and is before it
+        entries.sort_by_key(|entry| entry.span.start);
 
         let mut starts = vec![0; placed.len()];
         let mut ends = vec![None; placed.len()];
@@ -317,15 +328,22 @@ impl Parsed<'_> {
                 Kind::Element(element) => Some(element),
                 _ => None,
             };
+            let is_unknown = matches!(node.kind, Kind::Unknown);
+            let is_elsewhere = matches!(node.kind, Kind::Elsewhere(_));
             // A node that is apart from its place or in an attribute is the root of a tree of its own, and so is an element
             // in one whose content is text
             let parent = place_of(node).filter(|outer| !placed[*outer].is_raw_text && !placed[*outer].is_left_out);
             let is_text_of_raw_text =
                 element.is_none() && matches!(node.place, Place::Child(outer) if placed[outer].is_raw_text);
-            // At a root, the names of what is there are all that tells
-            let (outer_namespace, known_namespace, is_in_open) = parent.map_or_else(
+            // At a root, the names of what is there are all that tells, and so they are in another place of the document
+            let (outer_namespace, known_namespace, is_in_open) = parent.filter(|_| !is_elsewhere).map_or_else(
                 || {
-                    let namespace = fragments[id].of_itself.namespace().unwrap_or(Namespace::Html);
+                    let names = if is_elsewhere {
+                        fragments[id].of_children
+                    } else {
+                        fragments[id].of_itself
+                    };
+                    let namespace = names.namespace().unwrap_or(Namespace::Html);
                     (namespace, Namespace::Html, true)
                 },
                 |parent| {
@@ -357,8 +375,8 @@ impl Parsed<'_> {
             } else {
                 FragmentNamespace::NotAsked
             };
-            let is_rendered_away = element.is_none_or(is_fragment);
-            let is_component = !is_rendered_away && element_type == ElementType::Authored;
+            let is_rendered_away = !is_unknown && element.is_none_or(is_fragment);
+            let is_component = is_unknown || (!is_rendered_away && element_type == ElementType::Authored);
             // A component that is written in an `svg` is taken to render there what it is given
             let is_open = if is_component {
                 known_namespace == Namespace::Html
@@ -378,7 +396,7 @@ impl Parsed<'_> {
             placed.push(Placed {
                 parent,
                 depth: parent.map_or(0, |parent| placed[parent].depth + 1),
-                is_left_out: node.is_overlooked || is_text_of_raw_text,
+                is_left_out: is_text_of_raw_text,
                 // A component can be one too, as the name is all that is asked: `<Script>`
                 is_raw_text: namespace == Namespace::Html
                     && ["script", "style"].iter().any(|raw| name.eq_ignore_ascii_case(raw)),
@@ -406,8 +424,8 @@ impl Parsed<'_> {
         for (id, node) in self.tree.nodes.iter().enumerate().rev() {
             let of_children = fragments[id].of_children;
             let of_itself = match &node.kind {
-                Kind::Text => Names::default(),
-                Kind::Expression(_) | Kind::Spread => of_children,
+                Kind::Text | Kind::Unknown | Kind::Elsewhere(_) => Names::default(),
+                Kind::Expression(_) | Kind::Spread | Kind::Value(_) => of_children,
                 Kind::Element(element) => match element.name.as_deref() {
                     _ if is_fragment(element) => of_children,
                     // It is of HTML or of SVG as what is in it is
@@ -436,7 +454,7 @@ impl Parsed<'_> {
                 &self.references(node.span),
             ))),
             Kind::Expression(braces) => self.rendered_text(braces),
-            Kind::Element(_) | Kind::Spread => None,
+            Kind::Element(_) | Kind::Spread | Kind::Unknown | Kind::Elsewhere(_) | Kind::Value(_) => None,
         };
         match (text, rendered) {
             (_, Some(RenderedText::Unknown)) => {}
@@ -479,6 +497,10 @@ impl Parsed<'_> {
                     }));
                     element.opening
                 }
+                Kind::Unknown => Span {
+                    start: node.span.start,
+                    end: node.span.start,
+                },
                 _ => node.span,
             };
             entries.push(Entry {
@@ -515,6 +537,16 @@ impl Parsed<'_> {
             },
             Kind::Expression(braces) => NodeKind::Expression(self.expression(braces)),
             Kind::Spread => NodeKind::Spread,
+            Kind::Unknown => NodeKind::Unknown {
+                namespace: place.namespace,
+            },
+            Kind::Elsewhere(braces) => NodeKind::Elsewhere(self.expression(braces)),
+            Kind::Value(value) => NodeKind::Value(Expression {
+                is_each: value.is_each,
+                renders_unknown_element: value.renders_unknown_element,
+                renders_child_nodes: value.renders_child_nodes,
+                text: value.renders_text.then(|| vec![None]),
+            }),
         }
     }
 

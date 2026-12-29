@@ -322,6 +322,13 @@ describe('a namespace prefix', () => {
 		['[html|href]', []],
 		['[svg|href]', []],
 		['[|lang]', []],
+		['[lang]', []],
+		['[*|lang]', ['g']],
+		[String.raw`[xml\:lang]`, ['g']],
+		[String.raw`[xlink\:href]`, ['a']],
+		['[href]', ['A', 'a', 'a']],
+		[String.raw`[xml|xml\:lang]`, []],
+		[String.raw`[*|xlink\:href]`, []],
 	])('%s matches the attributes of the namespace', (selector, expected) => {
 		expect(namesOf(selector, doc())).toStrictEqual(expected);
 	});
@@ -332,6 +339,14 @@ describe('a namespace prefix', () => {
 		doc.querySelector('i')!.setAttributeNS('http://www.w3.org/1999/xhtml', 'html:href', 'x');
 		expect(namesOf('[svg|href]', doc)).toStrictEqual(['P']);
 		expect(namesOf('[html|href]', doc)).toStrictEqual(['I']);
+	});
+
+	test('an attribute that declares a namespace is matched by its whole name, and by its local name with a namespace', () => {
+		const doc = html('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>');
+		expect(namesOf('[xmlns]', doc)).toStrictEqual(['svg']);
+		expect(namesOf('[|xmlns]', doc)).toStrictEqual([]);
+		expect(namesOf('[*|xlink]', doc)).toStrictEqual(['svg']);
+		expect(namesOf('[xlink]', doc)).toStrictEqual([]);
 	});
 
 	test.each([null, '', undefined])('a host may give %o for no namespace', none => {

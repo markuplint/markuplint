@@ -254,7 +254,7 @@ describe('a class component', () => {
 			]);
 		});
 
-		test('a `var` that a block declares from `this.props` is a prop in the function', async () => {
+		test('a `var` that a block declares from `this.props` is not known to be the prop outside of the block', async () => {
 			const source = [
 				'export class Cls extends Component {',
 				'	render() {',
@@ -269,7 +269,7 @@ describe('a class component', () => {
 				{
 					as: {
 						element: 'div',
-						attrs: [{ name: 'title', value: { fromAttr: 'label', omitIfMissing: true } }],
+						attrs: [{ name: 'title', value: { expression: 'label' } }],
 					},
 				},
 			]);
@@ -278,11 +278,6 @@ describe('a class component', () => {
 		test.each([
 			['the rest of a destructuring stays dynamic', 'const { a, ...rest } = this.props;', 'rest'],
 			['a nested pattern stays dynamic', 'const { a: { b } } = this.props;', 'b'],
-			[
-				'a name that `render` declares again in a block stays dynamic',
-				'const { label } = this.props;\n{ const label = 1; }',
-				'label',
-			],
 		])('%s', async (_, body, attr) => {
 			const source = `export class Cls extends Component {\n	render() {\n		${body}\n		return <button aria-label={${attr}} />;\n	}\n}`;
 			expect(named(await scan(source), 'Cls')).toMatchObject([
@@ -292,6 +287,12 @@ describe('a class component', () => {
 
 		test.each([
 			['a string-literal property name', "const { 'data-x': dx } = this.props;", 'dx', 'data-x'],
+			[
+				'a name that `render` declares again in a block',
+				'const { label } = this.props;\n{ const label = 1; }',
+				'label',
+				'label',
+			],
 			['an optional chain', '', 'this.props?.label', 'label'],
 			['a type assertion on `this.props`', '', '(this.props as Props).label', 'label'],
 		])('a prop through %s is the attribute the usage site writes', async (_, body, attr, prop) => {

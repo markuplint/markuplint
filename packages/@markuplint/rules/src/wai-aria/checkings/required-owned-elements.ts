@@ -367,7 +367,7 @@ function classifySlot(
  * nothing else: the shadow root is rendered in place of the light children, which include
  * the `template` that declares it and what a pretended component renders itself. This
  * comes first, as ml-core attaches the root to a pretended host that renders the children
- * written in it in itself. A `template` written in a block or a `template` with a directive
+ * written in it in itself. A `template` written in a block or in a `template` that is rendered away
  * may not be rendered, so `null` is returned for it (`getShadowRootTemplate`). The light children
  * are rendered only where a `slot` in the shadow root places them: the nodes assigned to it
  * (`MLElement#getAssignedNodes`) are classified in its place, and the light children that
@@ -531,7 +531,7 @@ function mayOwnUnknownNode(
  * exposes without the element.
  *
  * ml-core finds the `template` through what a template engine renders away (a block, a
- * `template` with a directive such as `v-if`), as the id lookups need a tree either way. Such
+ * `template` with a directive that renders its content, such as `v-if`), as the id lookups need a tree either way. Such
  * a wrapper, or a conditional branch (also one whose tags are beside its content, `<% if (a) { %>`) that leaves the `template` out, may render it or not,
  * and the host owns the shadow root or its light children accordingly. So what the host owns
  * is unknown unless the `template` is written right in the host and in every branch of its

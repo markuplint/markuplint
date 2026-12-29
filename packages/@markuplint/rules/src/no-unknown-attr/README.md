@@ -37,7 +37,7 @@ Whether two spellings are the same attribute is determined by the DOM, and depen
 - When code sets the name through the DOM API (JSX, MDX, Vue, and a dynamic attribute in Svelte), an HTML element converts the name to lower case, so `<div DATA-VALUE>` is `data-value`. An SVG or MathML element keeps the name as written, so `<svg ROLE>` is not `role` and is reported as unknown.
 - The props of a component are not converted to lower case. In Vue, `my-label` and `myLabel` are the same prop.
 
-The names and prefixes in the options (`allowAttrs`, `ignoreAttrNamePrefix`) are compared in the same way: an entry matches an attribute when the DOM treats the two names as the same attribute.
+The names and prefixes in the options (`allowAttrs`, `ignoreAttrNamePrefix`) are compared in the same way: an entry matches an attribute when the DOM treats the two names as the same attribute. An entry also matches a directive of a framework by the name as written: both `title` and `:title` match `:title` of Vue.
 
 ### Setting `allowAttrs` option {#setting-allow-attrs-option}
 

@@ -278,3 +278,54 @@ test('[no-duplicate-h1-022] the h1 of another branch is not counted', async () =
 		{ severity: 'warning', line: 1, col: 23, message: 'A heading of level 1 is duplicated', raw: '<h1>' },
 	]);
 });
+
+test.each([
+	['<template x-ref="t"><h1>a</h1></template><h1>b</h1>', []],
+	['<template x-if="t"><h1>a</h1></template><h1>b</h1>', [41]],
+])(
+	'[no-duplicate-h1-023] the h1 in a template is counted only if a directive renders the content: %s',
+	async (code, columns) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			rule: { options: { 'in-document-fragment': true } },
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ col }) => col)).toStrictEqual(columns);
+	},
+);
+
+test.each<[string, number[]]>([
+	['<h1>a</h1><template x-teleport="body"><h1>b</h1></template>', [39]],
+	['<h1>a</h1><template x-teleport.append="body"><h1>b</h1></template>', [46]],
+])('[no-duplicate-h1-024] the h1 in what `x-teleport` renders is counted: %s', async (code, columns) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		rule: { options: { 'in-document-fragment': true } },
+		parser: { '.*': '@markuplint/alpine-parser' },
+		specs: { '.*': '@markuplint/alpine-spec' },
+	});
+	expect(violations.map(({ col }) => col)).toStrictEqual(columns);
+});
+
+test.each<[string, string[]]>([
+	// It is of the level 2 when it is rendered in the `main`
+	[
+		'<!doctype html><html><body><h1>a</h1><main headingoffset="1"><div id="m"></div></main><template x-teleport="#m"><h1 aria-level="2">b</h1></template></body></html>',
+		[],
+	],
+	// No element of the page has an offset
+	[
+		'<!doctype html><html><body><h1>a</h1><main><div id="m"></div></main><template x-teleport="#m"><h1 aria-level="2">b</h1></template></body></html>',
+		['<h1 aria-level="2">'],
+	],
+	// The offset is told where the heading is rendered
+	[
+		'<!doctype html><html><body><h1>a</h1><main headingoffset="1"></main><template x-teleport="body"><div headingreset><h1 aria-level="2">b</h1></div></template></body></html>',
+		['<h1 aria-level="2">'],
+	],
+])('[no-duplicate-h1-025] the offset above what `x-teleport` renders is not known: %s', async (code, raws) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		parser: { '.*': '@markuplint/alpine-parser' },
+		specs: { '.*': '@markuplint/alpine-spec' },
+	});
+	expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+});

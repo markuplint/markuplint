@@ -19,7 +19,7 @@ These ids are not counted:
 - The id of a `template` element that may attach one: its parent is not in the file or is a component, or `shadowrootmode` is a dynamic value.
 - One of the ids of an element that has two `id` attributes, because only the other one takes effect. In HTML the first one is counted (the HTML parser drops the second), and in JSX the last one. `no-duplicate-attr` reports the other.
 
-In React and Vue, the children of a `template` element without a directive belong to the document tree, because these frameworks append them to the element itself.
+In React and Vue, the children of a `template` element without a directive belong to the document tree, because these frameworks append them to the element itself. The content that a framework renders in another place of the page, such as that of a `<template x-teleport>` in Alpine.js, belongs to the document tree.
 
 Elements in different branches of a condition (`{#if}` and `{:else}` in Svelte, `v-if` and `v-else` in Vue, `a ? … : …` in JSX and Astro, `<% if %>` and `<% else %>` in a [template language](/docs/guides/beyond-html#branches)) are never rendered together, so they are not compared with each other. Elements of two components in one file are not compared either, because each component is a separate tree. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
 

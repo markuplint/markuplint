@@ -146,19 +146,19 @@ EOF
 - Close with `)` after `EOF` to complete command substitution
 - The entire message must be wrapped in `"$(cat <<'EOF' ... EOF)"`
 
-# Pre-commit verification for spec changes
+# Verification for spec changes
 
-When committing changes to spec packages (Tier 2–3), run the full test suite:
+For changes to spec packages (Tier 2–3), run this before the commit:
 
 ```bash
-yarn test
 yarn lint-check
 ```
 
 `yarn lint` auto-fixes files, and the fixes would land unstaged; use the non-mutating `yarn lint-check` here.
 
-Spec data propagates to `@markuplint/rules` and `@markuplint/ml-spec` tests.
-Package-level tests alone will miss cross-package regressions.
+After the commit and before the push, run the tests as step 4 of the `pr` skill says
+(`yarn test:types` and `yarn test:affected`). Spec data propagates to `@markuplint/rules` and
+`@markuplint/ml-spec` tests: package-level tests alone will miss cross-package regressions.
 
 # Pre-commit verification for `crates/` changes
 

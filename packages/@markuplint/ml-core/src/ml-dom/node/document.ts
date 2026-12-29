@@ -52,6 +52,8 @@ import { FlatBranchIndex } from '../helper/flat-branches.js';
 import { nodeListToDebugMaps } from '../helper/debug.js';
 import { getPretenderDeclaredElements } from '../helper/declared-elements.js';
 import { createPretenderFinder } from '../helper/pretender-finder.js';
+import { isUnknownWrapper } from '../helper/slot-content.js';
+import { toTreeOrder } from '../helper/tree-order.js';
 import { sequentialWalker, syncWalk } from '../helper/walkers.js';
 
 import { nodeListToHTMLCollection, toHTMLCollection } from './node-list.js';
@@ -118,6 +120,11 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	readonly slotElement: 'html' | 'framework';
 
 	/**
+	 * Whether an attribute or a spread can give a component its children (`MLParser#hasChildrenProp`).
+	 */
+	readonly hasChildrenProp: boolean;
+
+	/**
 	 * The rule currently being evaluated during a lint pass.
 	 * Set by the linting engine before rule evaluation begins and used by nodes
 	 * to retrieve their rule configuration. Null when no rule is being evaluated.
@@ -146,8 +153,8 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	readonly isFragment: boolean;
 
 	/**
-	 * A flat, ordered array of all markuplint DOM nodes in the document,
-	 * used for sequential traversal and token-level operations.
+	 * A flat array of all markuplint DOM nodes in the document, in the order of the source, used for sequential
+	 * traversal and token-level operations. {@link nodesInTreeOrder} has them in the order of the tree.
 	 */
 	readonly nodeList: ReadonlyArray<MLNode<T, O>>;
 
@@ -160,9 +167,66 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	readonly flatBranches: FlatBranchIndex | null;
 
 	#hasConditionalNode: boolean | undefined;
+	#nodesInTreeOrder: MLDocument<T, O>['nodeList'] | undefined;
 	#ruleset: Ruleset | undefined;
 	#undecidedRuleSelector = false;
 	#hasPretended = false;
+
+	/**
+	 * The nodes of {@link nodeList}, the bogus ones included, in the order of the tree. The two differ where the HTML
+	 * parser moves a node (see {@link getPureChildNodes}), and where an element is rendered in another place than the one it
+	 * is written in (`const a = <b />; return <p>{a}</p>` of JSX). It is for what asks which of two nodes comes first in
+	 * the page; what reads the source around a node asks {@link nodeList}.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLDocument`
+	 */
+	get nodesInTreeOrder(): MLDocument<T, O>['nodeList'] {
+		this.#nodesInTreeOrder ??= this.#readNodesInTreeOrder();
+		return this.#nodesInTreeOrder;
+	}
+
+	#readNodesInTreeOrder(): MLDocument<T, O>['nodeList'] {
+		if (this.#isNodeListInTreeOrder()) {
+			return this.nodeList;
+		}
+		const childrenOf = new Map<string | null, MLNode<T, O>[]>();
+		for (const node of this.nodeList) {
+			const parent = node.syntacticalParentNode;
+			const uuid = !parent || parent.is(parent.DOCUMENT_NODE) ? null : parent.uuid;
+			const children = childrenOf.get(uuid);
+			if (children) {
+				children.push(node);
+			} else {
+				childrenOf.set(uuid, [node]);
+			}
+		}
+		const getChildren = (uuid: string | null) => toTreeOrder(childrenOf.get(uuid) ?? []).toReversed();
+		const nodes: MLNode<T, O>[] = [];
+		const rest = getChildren(null);
+		for (let node = rest.pop(); node; node = rest.pop()) {
+			nodes.push(node);
+			for (const child of getChildren(node.uuid)) {
+				rest.push(child);
+			}
+		}
+		return Object.freeze(nodes);
+	}
+
+	/** Whether each node comes after its parent, with nothing between the two that is not in the parent */
+	#isNodeListInTreeOrder(): boolean {
+		/** The node before, with what holds it, the outermost one first */
+		const path: string[] = [];
+		return this.nodeList.every(node => {
+			const parent = node.syntacticalParentNode;
+			const parentUuid = !parent || parent.is(parent.DOCUMENT_NODE) ? undefined : parent.uuid;
+			while (path.length > 0 && path.at(-1) !== parentUuid) {
+				path.pop();
+			}
+			const isAfterParent = path.at(-1) === parentUuid;
+			path.push(node.uuid);
+			return isAfterParent && node.movedBeforeUuid === undefined;
+		});
+	}
 
 	/**
 	 * Whether the document has a node that a conditional render may leave out ({@link mayBeLeftOut}): a
@@ -383,6 +447,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 			readonly literalValues?: LiteralValueDeclaration;
 			readonly templateContent?: 'separate-tree' | 'in-place';
 			readonly slotElement?: 'html' | 'framework';
+			readonly hasChildrenProp?: boolean;
 			readonly tagNameCaseSensitive?: boolean;
 			readonly componentNameVariants?: boolean;
 			readonly isComponentName?: (name: string) => boolean;
@@ -411,6 +476,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		this.literalValues = options?.literalValues;
 		this.templateContent = options?.templateContent;
 		this.slotElement = options?.slotElement ?? 'html';
+		this.hasChildrenProp = options?.hasChildrenProp ?? false;
 		this.endTag = options?.endTag ?? 'omittable';
 		this.#filename = options?.filename;
 		this.tagNameCaseSensitive = options?.tagNameCaseSensitive ?? false;
@@ -3672,9 +3738,12 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	}
 
 	/**
-	 * Walks the document tree, visiting nodes of the specified type and invoking
-	 * the walker callback for each one. Supports walking Element, Text, Comment,
-	 * Attr, and ElementCloseTag node types.
+	 * Walks the nodes of the specified type in the order of the source, which is that of {@link nodeList}, and invokes
+	 * the walker callback for each one: the reports of a rule come in the order that a reader meets them.
+	 * Supports walking Element, Text, Comment, Attr, and ElementCloseTag node types.
+	 *
+	 * An element that stands for those that code renders around what it is given (`isUnknownWrapper`) is not met: a rule
+	 * has nothing to say of it.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLDocument`
 	 * @param type - The node type to walk over
@@ -3693,7 +3762,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 		skipWhenRuleIsDisabled: boolean = true,
 	): Promise<void> {
 		return sequentialWalker(this.nodeList, node => {
-			if (skipWhenRuleIsDisabled && node.rule.disabled) {
+			if ((skipWhenRuleIsDisabled && node.rule.disabled) || isUnknownWrapper(node)) {
 				return;
 			}
 			if (type === 'Element' && node.is(node.ELEMENT_NODE)) {
@@ -3750,7 +3819,8 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	 * so the pretender link has to exist when rules are mapped.
 	 */
 	#pretending(findPretender: PretenderFinder) {
-		for (const node of this.nodeList) {
+		// A selector can ask for the element that a component around it stands for (`ul > Item`), so that one is first
+		for (const node of this.nodesInTreeOrder) {
 			if (node.is(node.ELEMENT_NODE)) {
 				node.pretending(findPretender);
 			}
@@ -3889,7 +3959,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 				continue;
 			}
 
-			const selectorTarget = node.is(node.ELEMENT_NODE) ? node : null;
+			const selectorTarget = node.is(node.ELEMENT_NODE) && !isUnknownWrapper(node) ? node : null;
 
 			// node specs and special rules for node by selector
 			for (const nodeRule of ruleset.nodeRules) {
@@ -4165,15 +4235,19 @@ function getRuleNames(
 /**
  * The nodes, each followed by those that are rendered in its place when it is not itself in the output: what is written
  * in a block (`{#if}`), a fragment, or a `template` with `v-if`. They are children of the element that has the block as
- * much as the block is.
+ * much as the block is. So is what is given to code, which stands for the element that is not known around it
+ * (`isUnknownWrapper`).
  */
 function getRenderedChildren<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	nodes: Iterable<MLNode<T, O>>,
 ): MLNode<T, O>[] {
-	return [...nodes].flatMap(node =>
-		node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) || (node.is(node.ELEMENT_NODE) && node.isRenderedAway)
+	return [...nodes].flatMap(node => {
+		if (isUnknownWrapper(node)) {
+			return getRenderedChildren(node.childNodes);
+		}
+		return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) || (node.is(node.ELEMENT_NODE) && node.isRenderedAway)
 			? [node, ...getRenderedChildren(node.childNodes)]
-			: [node],
-	);
+			: [node];
+	});
 }

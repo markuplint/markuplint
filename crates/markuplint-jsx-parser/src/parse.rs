@@ -95,9 +95,14 @@ impl<'a> Visit<'a> for Operators {
     }
 }
 
-/// More than a byte of the source takes in a debug build, which takes several times what a release build does.
-pub(crate) const STACK_FOR_A_BYTE: usize = 8 * 1024;
-const LEAST_STACK: usize = 1024 * 1024;
+/// More than a byte of the source takes in a debug build, which takes several times what a release build does. The analysis of
+/// the values ([`crate::values`]) takes more there, by [`markuplint_js_analysis::stack_for`].
+pub(crate) const STACK_FOR_A_BYTE: usize = if cfg!(debug_assertions) { 32 * 1024 } else { 8 * 1024 };
+const LEAST_STACK: usize = if cfg!(debug_assertions) {
+    16 * 1024 * 1024
+} else {
+    2 * 1024 * 1024
+};
 
 /// It has no limit but the address space, because it is only reserved: what the source does not use costs nothing.
 pub(crate) fn stack_for(source: &str) -> usize {
@@ -118,7 +123,8 @@ pub(crate) fn with_stack_for<T: Send>(source: &str, run: impl Fn() -> T + Sync) 
     with_stack_of(stack_for(source), run)
 }
 
-fn with_stack_of<T: Send>(mut size: usize, run: impl Fn() -> T + Sync) -> T {
+/// Runs something on a stack of its own, of this size or of the most that the system gives when that is less.
+pub fn with_stack_of<T: Send>(mut size: usize, run: impl Fn() -> T + Sync) -> T {
     thread::scope(|scope| {
         loop {
             match thread::Builder::new().stack_size(size).spawn_scoped(scope, &run) {

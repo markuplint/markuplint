@@ -32,4 +32,6 @@ htmxとAlpine.jsのパッケージ構成が変わりました。ほかのパー�
 
 `ExtendedSpec.directivePatterns`を使うと、パーサーなしでディレクティブの属性名をHTMLの属性名に対応付けられます。`@markuplint/htmx-spec`で使っています。
 
+Alpine.jsの`x-if`のように`<template>`の内容をレンダリングするディレクティブには、`rendersTemplateContent: true`を指定してください。`x-teleport`のように、ページの別の場所にレンダリングするディレクティブには、`rendersTemplateContentElsewhere: true`を指定してください。その内容は文書の一部として扱われますが、書かれた位置の要素の中にはないものとして扱われます。それ以外のディレクティブを持つ`<template>`の内容は、HTMLと同じく文書の一部として扱われません。
+
 `useIDLAttributeNames`は`acceptedAttrNames`に改名されました（値の例：`'idl'`）。`@markuplint/react-spec`と`@markuplint/svelte-spec`は新しい名前を使っています。
