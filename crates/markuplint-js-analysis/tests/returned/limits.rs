@@ -1,6 +1,6 @@
 use oxc_span::SourceType;
 
-use super::{returned, returned_by, returned_in};
+use super::{on_the_stack_for, returned, returned_by, returned_here, returned_in};
 
 const EVAL: &str = "The 'eval' function is not supported";
 const ARGUMENTS: &str = "Implicit 'arguments' is not supported";
@@ -327,11 +327,10 @@ fn has_something_unknown_when_too_many_calls_are_in_each_other() {
 #[test]
 fn has_something_unknown_for_an_object_that_is_larger_than_what_is_looked_at() {
     let properties: Vec<_> = (0..200_000).map(|i| format!("a{i}: p,")).collect();
-    let properties = properties.concat();
-    assert_eq!(
-        returned(&format!("function A(p) {{ return {{ {properties} }}.a0; }}")),
-        ["?"]
-    );
+    let source = format!("function A(p) {{ return {{ {} }}.a0; }}", properties.concat());
+    // Linux refuses a stack of the size for a file that is as long as this one. The code is not nested, so the least is enough
+    let mut result = on_the_stack_for("", || returned_here(SourceType::tsx(), &source, 1));
+    assert_eq!(result.swap_remove(0).1, ["?"]);
 }
 
 #[test]
