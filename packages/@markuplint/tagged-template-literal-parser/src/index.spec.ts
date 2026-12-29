@@ -241,9 +241,8 @@ describe('Complex expressions', () => {
 	});
 
 	test('expression with nested template literal', () => {
-		// The outer template's ${...} is split by ignoreBlock at the first }
-		// inside the inner template. This is a known limitation.
-		// The inner html`<li>${i}</li>` is correctly parsed as a separate template.
+		// The expression of the outer template is one block, whatever is in it.
+		// The inner html`<li>${i}</li>` is parsed as a separate template.
 		const doc = parse('const t = html`<ul>${items.map(i => html`<li>${i}</li>`)}</ul>`;');
 		const maps = nodeListToDebugMaps(doc.nodeList);
 
@@ -256,7 +255,7 @@ describe('Complex expressions', () => {
 		expect(maps).toContainEqual(expect.stringContaining('li: </li>'));
 
 		// Total node count is deterministic
-		expect(maps).toHaveLength(8);
+		expect(maps).toHaveLength(6);
 	});
 });
 
@@ -381,14 +380,94 @@ describe('Error handling', () => {
 	});
 });
 
-describe('Known limitations', () => {
-	test('object literal in expression causes incorrect splitting', () => {
-		// ${{ key: "value" }} has a nested } that ignoreBlock matches first
+describe('The end of an expression', () => {
+	test('object literal in expression', () => {
+		// ${{ key: "value" }} has a nested } before the one that ends it
 		const doc = parse('const t = html`<div>${{ key: "value" }}</div>`;');
 		const maps = nodeListToDebugMaps(doc.nodeList);
-		// The expression is split at the first } inside the object literal.
-		// This results in the trailing } appearing as a text node.
-		expect(maps).toContainEqual(expect.stringContaining('#text: }'));
+		expect(maps).not.toContainEqual(expect.stringContaining('#text: }'));
+		expect(maps).toContainEqual(expect.stringContaining('#ps:ttl-expression: ${{␣key:␣"value"␣}}'));
+	});
+
+	test.each([
+		['a function', '${items.map(i => { return i; })}'],
+		['a brace in a string', '${a ? "}" : "{"}'],
+		['a brace in a regular expression', '${a.replace(/}/, "")}'],
+		['a brace in a comment', '${/* } */ a}'],
+		['a template literal without a tag', '${`a-${b}`}'],
+		['a template literal in one of another', '${a ? css`b${c}` : `${`${d}`}`}'],
+		['white space and parentheses', '${ (a) }'],
+		['a line break', '${a.map(b => {\n\treturn b;\n})}'],
+	])('%s is in the expression', (_, expression) => {
+		const { nodeList } = parse(`html\`<p>${expression}</p>\``);
+		expect(nodeList.map(node => node.raw)).toStrictEqual(['<p>', expression, '</p>']);
+	});
+
+	test('in the value of an attribute, quoted or not', () => {
+		const { nodeList } = parse('html`<p class=${a({ b })} id="${a({ b })}-c" ${d({ e })}>f</p>`');
+		expect(nodeList.map(node => node.raw)).toStrictEqual([
+			'<p class=${a({ b })} id="${a({ b })}-c" ${d({ e })}>',
+			'f',
+			'</p>',
+		]);
+	});
+
+	test('in the name of a tag', () => {
+		const { nodeList } = parse('html`<h${ {n}.n }>a</h${ {n}.n }>`');
+		expect(nodeList.map(node => `${node.nodeName} ${node.raw}`)).toStrictEqual([
+			'h${ {n}.n } <h${ {n}.n }>',
+			'#text a',
+			'h${ {n}.n } </h${ {n}.n }>',
+		]);
+	});
+
+	test.each([
+		['a comment', '<!-- ${c({ d })} -->'],
+		['a textarea, with a string that has its end tag', '<textarea>${c("</textarea>", { d })}</textarea>'],
+	])('in %s', (_, content) => {
+		const { nodeList } = parse(`html\`${content}\``);
+		expect(nodeList.map(node => node.raw).join('')).toBe(content);
+	});
+
+	test.each(['style', 'script'])('in a %s, whose text is no node', name => {
+		const { nodeList } = parse(`html\`<${name}>a { b: \${c({ d }, "</${name}>")}; }</${name}><p>\``);
+		expect(nodeList.map(node => node.raw)).toStrictEqual([`<${name}>`, `</${name}>`, '<p>']);
+	});
+
+	test('moves nothing that is after it, with line breaks of two characters, a BOM and pairs of surrogates', () => {
+		const source = '\uFEFF"\u{1F600}"; html`<p a="${{\r\n b: "\u{1F600}" }}">\r\n${{ c }}</p>`';
+		const { nodeList } = parse(source);
+		expect(nodeList.map(({ raw, line, col, offset }) => [raw, line, col, offset])).toStrictEqual([
+			['<p a="${{\r\n b: "\u{1F600}" }}">', 1, 13, 12],
+			['\r\n', 2, 14, 36],
+			['${{ c }}', 3, 1, 38],
+			['</p>', 3, 9, 46],
+		]);
+	});
+
+	test('what is escaped is a text', () => {
+		const { nodeList } = parse('html`<p>\\${a} $\\{b} ${c}</p>`');
+		expect(nodeList.map(node => `${node.nodeName} ${node.raw}`)).toStrictEqual([
+			'p <p>',
+			'#text \\${a} $\\{b} ',
+			'#ps:ttl-expression ${c}',
+			'p </p>',
+		]);
+	});
+
+	test('is found between two `---`, which are no front matter in a template', () => {
+		const { nodeList } = parse('html`\n---\na: ${b}\n---\n<p>${a}</p>`', { ignoreFrontMatter: true });
+		expect(nodeList.map(node => node.raw)).toStrictEqual(['\n---\na: ', '${b}', '\n---\n', '<p>', '${a}', '</p>']);
+	});
+
+	test('is found in each template after the first', () => {
+		const { nodeList } = parse('html`${{ a }}`;\n  html`<b>${{ b }}</b>`;\n');
+		expect(nodeList.map(({ raw, line, col, offset }) => [raw, line, col, offset])).toStrictEqual([
+			['${{ a }}', 1, 6, 5],
+			['<b>', 2, 8, 23],
+			['${{ b }}', 2, 11, 26],
+			['</b>', 2, 19, 34],
+		]);
 	});
 });
 

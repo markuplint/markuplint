@@ -32,7 +32,7 @@ import { html } from 'lit';
 const greeting = html` <h1>Hello ${name}</h1> `;
 ```
 
-The parser does not parse what is inside `${...}`. It keeps each expression in the AST as a `#ps:ttl-expression` node.
+The parser keeps each `${...}` expression in the AST as one `#ps:ttl-expression` node, and does not check the code in it. A template literal with a supported tag inside an expression (e.g., ``${items.map(i => html`<li>${i}</li>`)}``) is parsed separately, as markup of its own.
 
 ## Supported tag names
 
@@ -54,5 +54,4 @@ The parser runs native code. The code for your platform is installed with this p
 
 ## :warning: Known limitations
 
-- An expression may be split at the wrong place when it has a `}` in it (e.g., `${{ key: value }}`), because the parser matches only the delimiters `${` and `}`.
 - Files that contain JSX syntax (`.tsx`) may fail to parse, because the parser reads them as TypeScript without JSX. Use `@markuplint/jsx-parser` for them.
