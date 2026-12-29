@@ -4,6 +4,8 @@ import path from 'node:path';
 
 import { beforeAll, describe, expect, test } from 'vitest';
 
+import { normalizePath } from '../import-resolver/resolve-module-file.js';
+
 import { jsxScanner } from './index.js';
 
 const fixture = path.resolve(import.meta.dirname, '..', '..', 'test', 'fixtures', '014-component-props.tsx');
@@ -56,21 +58,21 @@ describe('the props that a component takes for itself', () => {
 		});
 	});
 
-	test('a name that the body declares again is not trusted to be the rest binding', () => {
+	test('a name that the body declares again is what that declares, and not the rest binding', () => {
 		expect(asOf('Shadowed')).toStrictEqual({
 			element: 'p',
 			slots: null,
-			contents: [{ dynamic: true }],
-			inheritAttrs: true,
 		});
 	});
 
-	test('a spread of anything but the rest binding may pass the props on', () => {
+	test('a spread of anything but the rest binding may have attributes and children of its own', () => {
 		expect(asOf('Mixed')).toStrictEqual({
 			element: 'p',
 			slots: true,
 			contents: [{ dynamic: true }, { slot: true }],
 			inheritAttrs: true,
+			omitInheritedAttrs: ['align'],
+			dynamicAttrs: true,
 		});
 	});
 
@@ -132,6 +134,13 @@ describe('the prop that tells the element a component renders', () => {
 		});
 	});
 
+	test('a default that is an empty string is no element', async () => {
+		const file = path.resolve(import.meta.dirname, 'x.tsx');
+		const source = "export const X = ({ as: Tag = '' }) => <Tag />;";
+		const pretenders = await jsxScanner([file], { sources: new Map([[normalizePath(file), source]]) });
+		expect(pretenders.map(({ as }) => as)).toStrictEqual([{ element: 'Tag', slots: null, elementFromAttr: 'as' }]);
+	});
+
 	test('a default that is not a string is not the element', () => {
 		expect(asOf('ComputedDefault')).toStrictEqual({
 			element: 'Tag',
@@ -141,9 +150,9 @@ describe('the prop that tells the element a component renders', () => {
 		});
 	});
 
-	test('a name that the body declares again is not trusted to be the prop', () => {
+	test('a name that the body declares again is what that declares, and not the prop', () => {
 		expect(asOf('Redeclared')).toStrictEqual({
-			element: 'Tag',
+			element: 'span',
 			slots: true,
 			inheritAttrs: true,
 			omitInheritedAttrs: ['as'],
@@ -199,8 +208,13 @@ describe('the prop that tells the element a component renders', () => {
 		});
 	});
 
-	test('a prop that is read as a member (`props.as`) is not the tag prop: the tag is the name in the source', () => {
-		expect(asOf('PropsDotAs')).toStrictEqual({ element: 'Tag', slots: true, inheritAttrs: true });
+	test('a prop that is read as a member (`props.as`) is the tag prop as well', () => {
+		expect(asOf('PropsDotAs')).toStrictEqual({
+			element: 'Tag',
+			slots: true,
+			elementFromAttr: 'as',
+			inheritAttrs: true,
+		});
 	});
 });
 
@@ -212,12 +226,12 @@ describe('the patterns that a component takes its props in', () => {
 		asOf = (selector: string) => pretenders.find(p => p.selector === selector)?.as;
 	});
 
-	test('a prop whose name is computed is not known, so the rest may hold it', () => {
+	test('a prop whose name is computed is not known, and so is what the rest is without', () => {
 		expect(asOf('ComputedKey')).toStrictEqual({
 			element: 'p',
 			slots: true,
-			inheritAttrs: true,
-			omitInheritedAttrs: ['align'],
+			contents: [{ dynamic: true }, { slot: true }],
+			dynamicAttrs: true,
 		});
 	});
 

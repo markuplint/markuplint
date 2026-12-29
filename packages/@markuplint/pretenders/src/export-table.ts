@@ -268,7 +268,7 @@ function collectLoads(
  * @param node - The expression of `export default`
  * @returns The name of the wrapped binding, or `undefined`
  */
-export function wrappedIdentifier(
+function wrappedIdentifier(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: ts.Expression,
 ): string | undefined {

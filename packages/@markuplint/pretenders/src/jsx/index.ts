@@ -1,65 +1,43 @@
 /**
  * @module @markuplint/pretenders/jsx
  *
- * JSX/TSX scanner for discovering pretender mappings. Analyzes component source
- * files using the TypeScript compiler API to determine which native HTML elements
- * each component renders, including support for styled-components, HOC wrappers,
- * and fragment providers.
+ * JSX/TSX scanner for discovering pretender mappings. What each component of a file
+ * renders is read by the native code (`scanComponents` of `@markuplint/js-native`, the
+ * crate `markuplint-component-scanner`), which knows nothing of the options: the patterns
+ * are regular expressions of JavaScript. What they say (styled-components, HOC wrappers,
+ * fragment providers), how the branches of a component become one pretender, and what
+ * composes the components of several files is here, and shared with the scanner of the
+ * templates. The TypeScript compiler API finds the files and the imports.
  */
 
-import type { Root } from './collect-roots.js';
-import type { Draft } from './create-identify.js';
-import type { ContentReader } from './get-contents.js';
 import type { PretenderScanJSXOptions } from './types.js';
+import type { Identity } from '../types.js';
 import type { Pretender } from '@markuplint/ml-config';
-import type {
-	ClassDeclaration,
-	ExportAssignment,
-	FunctionDeclaration,
-	JSDoc,
-	Node,
-	SourceFile,
-	VariableDeclaration,
-} from 'typescript';
+import type { SourceFile } from 'typescript';
 
 import path from 'node:path';
 
+import { scanComponents } from '@markuplint/js-native';
 import { getPosition } from '@markuplint/parser-utils/location';
 import { regexParser } from '@markuplint/shared';
 import ts from 'typescript';
 
-import { intersect, isIntrinsicName, mergeBranches } from '../contents.js';
 import { createScanner } from '../create-scanner.js';
-import { DEFAULT_LOCAL_NAME, wrappedIdentifier } from '../export-table.js';
+import { createIdentity } from '../draft.js';
+import { DEFAULT_LOCAL_NAME } from '../export-table.js';
 import { collectImportBindings } from '../import-resolver/analyze-jsx-imports.js';
 import { normalizePath, recordDependency } from '../import-resolver/resolve-module-file.js';
 import { PretenderDirector } from '../pretender-director.js';
 import { componentNameOfFile } from '../template/derive-name.js';
 
-import { collectReturnExpressions, findClassRender, findComponentFunction, resolveRoots } from './collect-roots.js';
 import { createCachingCompilerHost } from './compiler-host.js';
-import { createIdentity, mergeDrafts } from './create-identify.js';
-import { finder } from './finder.js';
-import { getAttributes, toPretenderAttrs } from './get-attributes.js';
-import { readNode, readRootContents } from './get-contents.js';
-import { createPropResolver, findPropsBindings } from './resolve-prop.js';
+import { createDescriber } from './describe.js';
+import { readScan } from './read-scan.js';
 
-const {
-	createProgram,
-	forEachChild,
-	isCallExpression,
-	isClassDeclaration,
-	isExportAssignment,
-	isFunctionDeclaration,
-	isJsxSpreadAttribute,
-	isTaggedTemplateExpression,
-	isVariableDeclaration,
-	isVariableStatement,
-	JsxEmit,
-} = ts;
+const { createProgram, JsxEmit } = ts;
 
-// `noLib`/`types: []` skip loading lib.d.ts and @types packages, which this
-// scanner never needs (it only walks JSX syntax, never type-checks).
+// `noLib`/`types: []` skip loading lib.d.ts and @types packages, which this scanner never needs: the program only
+// finds the files that the others import.
 const COMPILER_OPTIONS: ts.CompilerOptions = {
 	jsx: JsxEmit.ReactJSX,
 	allowJs: true,
@@ -69,6 +47,9 @@ const COMPILER_OPTIONS: ts.CompilerOptions = {
 
 // The names that `@markuplint/jsx-parser` takes for a fragment
 const REACT_FRAGMENT = /^(?:React\.)?Fragment$/;
+
+/** The files of TypeScript in which `<T>a` is a type assertion, and nothing is JSX. */
+const NO_JSX = /\.[cm]?ts$/i;
 
 // `sources`, `dependencies` and `entry` have no meaningful default (they are per-call
 // inputs / sinks), so they're excluded from the Required<> defaults and read
@@ -89,15 +70,14 @@ const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'depend
 
 /**
  * A scanner function that analyzes JSX/TSX source files to discover pretender mappings.
- * Uses the TypeScript compiler API to parse and traverse the AST, identifying component
- * definitions and the native HTML elements they render.
  *
  * Which element a component is decided by the values its own `return` points can
- * produce. A nested function such as `items.map(i => <li />)` is not one of them, and
- * a result that is not statically known (`return children`) is ignored rather than
+ * produce, followed through its variables, its objects and the functions of the same file. A
+ * result that is not statically known (`return children`) is ignored rather than
  * guessed. Branches rendering different elements produce no pretender, because any
  * single choice would be a false positive for the other branch. Branches rendering the
- * same element keep only what all of them agree on.
+ * same element keep only what all of them agree on, and the rest makes the attributes
+ * unknown (`dynamicAttrs`), as a spread of an unknown object does.
  *
  * What the component renders is recorded as `contents` (its elements, its texts and the place of
  * `{children}`) and `slots` (the element that directly wraps `{children}`), so that the children
@@ -107,7 +87,7 @@ const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'depend
  *
  * An attribute whose value is just a prop of the component (`aria-label={label}`,
  * `aria-label={props.label}`) is `{ fromAttr: 'label', omitIfMissing: true }`: the attribute
- * the usage site writes, absent when it does not write it (see `createPropResolver`).
+ * the usage site writes, absent when it does not write it.
  * That is why the scanner never writes `aria`: `aria-label` and the like are attributes, and
  * the accessible name algorithm computes the name from them, `aria-labelledby` included.
  *
@@ -120,7 +100,7 @@ const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'depend
  * - Class components: a class that extends `Component` or `PureComponent` (`React.Component` too)
  *   and has an instance `render`, a method or a property that holds a function. The base class is
  *   recognized by its name alone, as a loader is; a class that extends any other name is none, as
- *   the scanner decides by syntax and cannot tell what it is (see `findClassRender`). The props are
+ *   the scanner decides by syntax and cannot tell what it is. The props are
  *   `this.props.x` and `const { x } = this.props` in `render`.
  * - Styled-components (`styled.element` tagged templates)
  * - HOC / wrapper function patterns
@@ -185,7 +165,7 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 				recordDependency(dependencies, sourceFile.fileName);
 				const relFilePath = normalizePath(path.relative(cwd, sourceFile.fileName));
 				director.addImports(relFilePath, collectImportBindings(sourceFile));
-				forEachChild(sourceFile, node => visit(node, sourceFile));
+				addComponents(sourceFile, relFilePath);
 			}
 		}
 
@@ -199,199 +179,34 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 			);
 		}
 
-		/**
-		 * Describes what a component renders in one branch.
-		 */
-		function toDraft(root: Root, reader: ContentReader): Draft {
-			const { sourceFile, resolveProp, bindings } = reader;
-			const contents = readRootContents(root, reader);
-
-			/**
-			 * ```
-			 * return <><Foo /><Bar /></>
-			 * -------^
-			 * ```
-			 */
-			if (root.type === 'fragment') {
-				return { element: '#fragment', attrs: [], hasSpread: false, contents };
-			}
-
-			const tag = root.element.tagName.getText(sourceFile);
-			// The tag that the component takes from a prop (`<Tag>` of `{ as: Tag = 'p' }`) is the element that the
-			// usage site writes, and the default when it does not. Without a default the component renders no element
-			// then, and stays the name of the tag (a component that is not resolved) until the usage site writes one.
-			// A tag that begins with a lower-case letter is an intrinsic element, never a variable (`<label>` is not the `label` prop)
-			const tagBinding = isIntrinsicName(tag) ? undefined : bindings.tags.get(tag);
-			// What a spread passes on is the props but those that the component takes for itself, and that holds
-			// for the spread of the rest binding only: any other spread (`{...props}`) passes on all of them.
-			const spreads = root.element.attributes.properties.filter(attr => isJsxSpreadAttribute(attr));
-			const omitted = intersect(
-				spreads.map(({ expression }) => bindings.getPassedProps(expression)?.omitted ?? []),
-			);
-			return {
-				element: tagBinding?.defaultElement || tag,
-				attrs: toPretenderAttrs(getAttributes(root.element, sourceFile, resolveProp)),
-				hasSpread: spreads.length > 0,
-				...(tagBinding ? { elementFromAttr: tagBinding.prop } : {}),
-				...(omitted.length > 0 ? { omitInheritedAttrs: omitted } : {}),
-				contents,
+		function addComponents({ fileName, text }: Pick<SourceFile, 'fileName' | 'text'>, filePath: string) {
+			const scanned = scanComponents(text, !NO_JSX.test(fileName), wrapperPatterns.length > 0);
+			const { components, nodes } = readScan(scanned);
+			const locate = (offset: number) => {
+				const { line, column } = getPosition(text, offset);
+				return `${filePath}:${line}:${column}`;
 			};
-		}
-
-		function visit(
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			root: Node,
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			sourceFile: SourceFile,
-		) {
-			const find = finder(sourceFile);
-
-			/**
-			 * ```
-			 * const Component = ...
-			 * ------^
-			 * ```
-			 */
-			find(root, isVariableDeclaration, define);
-
-			/**
-			 * ```
-			 * function Component (...) {...}
-			 * ---------^
-			 * ```
-			 */
-			find(root, isFunctionDeclaration, define);
-
-			/**
-			 * ```
-			 * class Component extends React.Component {...}
-			 * ------^
-			 * ```
-			 */
-			find(root, isClassDeclaration, define);
-
-			/**
-			 * ```
-			 * export default () => ...
-			 * ^
-			 * ```
-			 */
-			find(root, isExportAssignment, defineDefault);
-		}
-
-		function define(
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			dec: VariableDeclaration | FunctionDeclaration | ClassDeclaration,
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			sourceFile: SourceFile,
-		) {
-			// A class that is no React class component is not read at all, `styled` templates
-			// in it included (see `findClassRender`).
-			if (isClassDeclaration(dec) && !findClassRender(dec)) {
-				return;
-			}
-			if (!dec.name) {
-				/**
-				 * ```
-				 * export default function () {...}
-				 * ^
-				 * ```
-				 */
-				if (isFunctionDeclaration(dec) || isClassDeclaration(dec)) {
-					defineDefault(dec, sourceFile);
-				}
-				return;
-			}
-			const variableName = dec.name.getText(sourceFile);
-
-			if (ignoreComponentNames.includes(variableName) || optsOut(dec)) {
-				return;
-			}
-
-			const { line, column } = getPosition(sourceFile.text, dec.name.pos);
-
-			/**
-			 * ```
-			 * const Component = ...
-			 * ------------------^
-			 *
-			 * function Component (...) {...}
-			 * --------------------------^
-			 * ```
-			 */
-			findBody(dec, variableName, sourceFile, line, column);
-		}
-
-		function defineDefault(
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			dec: ExportAssignment | FunctionDeclaration | ClassDeclaration,
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			sourceFile: SourceFile,
-		) {
-			// `export = ...` is not a default export, and `export default Component` or
-			// `export default memo(Component)` stands for a declaration that `define` takes
-			// (see `wrappedIdentifier`).
-			if (isExportAssignment(dec) && (dec.isExportEquals || wrappedIdentifier(dec.expression) != null)) {
-				return;
-			}
-
-			const name = componentNameOfFile(sourceFile.fileName);
-			if (name == null || ignoreComponentNames.includes(name) || optsOut(dec)) {
-				return;
-			}
-
-			const { line, column } = getPosition(sourceFile.text, dec.getStart(sourceFile));
-			findBody(dec, name, sourceFile, line, column, DEFAULT_LOCAL_NAME);
-		}
-
-		function findBody(
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			root: Node,
-			name: string,
-			// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-			sourceFile: SourceFile,
-			line: number,
-			col: number,
-			localName = name,
-		) {
-			const filePath = normalizePath(path.relative(cwd, sourceFile.fileName));
-			// The same key as `dependency-mapper` builds from the export table.
-			const key = `${filePath}#${localName}`;
-			const find = finder(sourceFile);
-
-			/**
-			 * ```
-			 * const Component = () => <Foo />
-			 * ---------------------------^
-			 * ```
-			 *
-			 * Only the component's own return points decide which element it is, so
-			 * a nested function (`items.map(i => <li />)`) is not one of them.
-			 */
-			const fn = findComponentFunction(
-				isVariableDeclaration(root) ? root.initializer : isExportAssignment(root) ? root.expression : root,
+			const describe = createDescriber(text, nodes, isFragmentTag, component =>
+				locate(components[component]?.offset ?? 0),
 			);
-			if (fn) {
-				const reader: ContentReader = {
-					sourceFile,
-					isFragmentTag,
-					resolveProp: createPropResolver(fn),
-					bindings: findPropsBindings(fn),
-				};
-				const returned = collectReturnExpressions(fn);
-				const merged = mergeDrafts(
-					returned
-						.flatMap(expression => resolveRoots(expression, sourceFile, isFragmentTag))
-						.map(root => toDraft(root, reader)),
-					() => mergeBranches(returned.map(expression => readNode(expression, reader))),
-				);
-				if (merged) {
-					director.add(name, createIdentity(merged, 'foreign-object'), filePath, line, col, key, localName);
-				}
-			}
 
-			find(root, isTaggedTemplateExpression, tagged => {
-				const tag = tagged.tag.getText(sourceFile);
+			for (const { name: declaredName, offset, rendered, templateTags, calls } of components) {
+				const name = declaredName ?? componentNameOfFile(fileName);
+				if (name == null || ignoreComponentNames.includes(name)) {
+					continue;
+				}
+				const localName = declaredName ?? DEFAULT_LOCAL_NAME;
+				const { line, column } = getPosition(text, offset);
+				// The same key as `dependency-mapper` builds from the export table.
+				const key = `${filePath}#${localName}`;
+				const add = (identity: Identity) => {
+					director.add(name, identity, filePath, line, column, key, localName);
+				};
+
+				const draft = rendered === undefined ? undefined : describe(rendered);
+				if (draft) {
+					add(createIdentity(draft, 'foreign-object'));
+				}
 
 				/**
 				 * ```
@@ -402,30 +217,16 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 				 * `
 				 * ```
 				 */
-				for (const pattern of taggedStylingPatterns) {
-					pattern.lastIndex = 0;
-					const tagName = pattern.exec(tag)?.groups?.tagName;
-					if (!tagName) {
-						continue;
+				for (const range of templateTags) {
+					const tag = text.slice(...range);
+					for (const pattern of taggedStylingPatterns) {
+						pattern.lastIndex = 0;
+						const element = pattern.exec(tag)?.groups?.tagName;
+						if (element) {
+							add({ element, slots: true, inheritAttrs: true });
+						}
 					}
-					director.add(
-						name,
-						{
-							element: tagName,
-							slots: true,
-							inheritAttrs: true,
-						},
-						filePath,
-						line,
-						col,
-						key,
-						localName,
-					);
 				}
-			});
-
-			find(root, isCallExpression, method => {
-				const caller = method.expression.getText(sourceFile);
 
 				/**
 				 * ```
@@ -439,57 +240,23 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 				 * -------------------------------^
 				 * ```
 				 */
-				for (const { pattern, numberOfArgument } of wrapperPatterns) {
-					pattern.lastIndex = 0;
-					if (!pattern.test(caller)) {
-						continue;
+				for (const { callee, arguments: args } of calls) {
+					const caller = text.slice(...callee);
+					for (const { pattern, numberOfArgument } of wrapperPatterns) {
+						pattern.lastIndex = 0;
+						const range = args[numberOfArgument - 1];
+						const element = range && pattern.test(caller) ? text.slice(...range) : '';
+						if (element) {
+							add({ element, slots: true, inheritAttrs: true });
+						}
 					}
-
-					const arg = method.arguments[numberOfArgument - 1];
-					const tagName = arg?.getText(sourceFile);
-
-					if (!tagName) {
-						continue;
-					}
-
-					director.add(
-						name,
-						{
-							element: tagName,
-							slots: true,
-							inheritAttrs: true,
-						},
-						filePath,
-						line,
-						col,
-						key,
-						localName,
-					);
 				}
-			});
+			}
 		}
 
 		return Promise.resolve(director.getPretenders(cwd, sources, dependencies, entry));
 	},
 );
-
-/**
- * Whether the JSDoc of the declaration carries `@pretends null`. The comment before `const A = …` is that of the statement,
- * and says it of the first variable.
- */
-function optsOut(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	dec: Node,
-) {
-	const list = isVariableDeclaration(dec) ? dec.parent : undefined;
-	const statement = list?.parent;
-	const isFirst = statement && isVariableStatement(statement) && statement.declarationList.declarations[0] === dec;
-	const pretendsTag = [dec, ...(isFirst ? [statement] : [])]
-		.flatMap(node => ('jsDoc' in node ? ((node.jsDoc as JSDoc[] | undefined) ?? []) : []))
-		.flatMap(doc => doc.tags ?? [])
-		.find(doc => doc.tagName.text.toLowerCase() === 'pretends');
-	return pretendsTag?.comment === 'null';
-}
 
 /**
  * A string in the form of a regular expression literal is that regular expression

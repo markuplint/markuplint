@@ -1,7 +1,7 @@
 import type { Framework, ScriptProps, TemplatePropResolver } from './analyze-script.js';
 import type { ScannedIdentity } from '../compose-identity.js';
 import type { ElementContent, NamedPlace, PassedContents } from '../contents.js';
-import type { Draft } from '../jsx/create-identify.js';
+import type { Draft } from '../draft.js';
 import type { IntegrationPoints } from '@markuplint/ml-ast';
 import type { PretenderContent } from '@markuplint/ml-config';
 import type { TemplateElement, TemplateNode } from '@markuplint/parser-utils';
@@ -9,7 +9,8 @@ import type { TemplateElement, TemplateNode } from '@markuplint/parser-utils';
 import { isVoidElement } from '@markuplint/ml-spec';
 
 import { holdsSlot, intersect, isIntrinsicName, joinTexts, mergeBranches, toOptional } from '../contents.js';
-import { createIdentity, mergeDrafts } from '../jsx/create-identify.js';
+import { createIdentity, mergeDrafts } from '../draft.js';
+import { vueSetupNames } from '../import-resolver/index.js';
 
 import { createTemplatePropResolver } from './analyze-script.js';
 import { toPascalCase } from './derive-name.js';
@@ -106,13 +107,38 @@ function toFragment(contents: readonly PretenderContent[]): Draft {
 }
 
 function toDraft(root: TemplateElement, element: string, reader: Reader): Draft {
-	const { attrs = [], inheritAttrs = false, omitInheritedAttrs } = readAttributes(root, reader);
-	const draft = { element, attrs, hasSpread: inheritAttrs, ...(omitInheritedAttrs ? { omitInheritedAttrs } : {}) };
+	const { attrs = [], inheritAttrs = false, omitInheritedAttrs, dynamicAttrs } = readAttributes(root, reader);
+	const draft = {
+		element,
+		...(root.isComponent && isDeclaredInFile(element, reader) ? { declaredAt: null } : {}),
+		attrs,
+		hasSpread: inheritAttrs,
+		...(omitInheritedAttrs ? { omitInheritedAttrs } : {}),
+		...(dynamicAttrs ? { dynamicAttrs } : {}),
+	};
 	if (!root.isComponent) {
 		return { ...draft, contents: isVoidElement({ localName: element }) ? [] : readNodes(root.contents, reader) };
 	}
 	const { contents, passed } = readGiven(root, reader);
 	return { ...draft, contents, ...(passed.size > 0 ? { passed } : {}) };
+}
+
+/**
+ * Whether the name of a component is that of a variable of the file (`const Icon = icons[kind]`, a prop, a name that a
+ * block of the template declares), and not of an import. A component of another file with the same name is not it.
+ *
+ * Vue looks for a variable of the script in each spelling of the tag, and for a prop only after that. It does not look at
+ * what the template declares (`v-slot="{ Icon }"`).
+ *
+ * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/transformElement.ts#resolveSetupReference
+ */
+function isDeclaredInFile(tag: string, { framework, props, hidden }: Reader): boolean {
+	if (framework === 'vue') {
+		const names = vueSetupNames(tag);
+		const variable = names.find(name => props.others.has(name));
+		return variable === undefined ? names.some(name => props.names.has(name)) : !props.imported.has(variable);
+	}
+	return hidden.has(tag) || props.names.has(tag) || (props.others.has(tag) && !props.imported.has(tag));
 }
 
 function readNodes(nodes: readonly TemplateNode[] = [], reader: Reader): readonly PretenderContent[] {

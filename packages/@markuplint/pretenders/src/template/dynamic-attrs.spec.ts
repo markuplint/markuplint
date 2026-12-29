@@ -41,6 +41,7 @@ describe('templateScanner dynamic attributes (issue #4058)', () => {
 				{ name: 'value', value: { dynamic: true } },
 				{ name: 'data-id', value: { dynamic: true } },
 			],
+			dynamicAttrs: true,
 			slots: null,
 		});
 	});
@@ -54,6 +55,7 @@ describe('templateScanner dynamic attributes (issue #4058)', () => {
 				{ name: 'disabled', value: { expression: 'disabled' } },
 				{ name: 'data-id', value: { dynamic: true } },
 			],
+			dynamicAttrs: true,
 			slots: null,
 		});
 	});

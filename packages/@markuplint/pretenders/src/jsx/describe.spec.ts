@@ -11,7 +11,8 @@ import { jsxScanner } from './index.js';
 /** What the component `X` is, which is written as an expression, or as a declaration */
 async function scan(code: string): Promise<unknown> {
 	const file = path.resolve(import.meta.dirname, 'x.tsx');
-	const source = /^(?:class|function|const) /.test(code) ? `export ${code}` : `export const X = ${code};`;
+	const declared = /^(?:class|function|const) /.test(code) ? code : `const X = ${code};`;
+	const source = `import { Children } from 'react'; export ${declared}`;
 	const pretenders = await jsxScanner([file], { sources: new Map([[normalizePath(file), source]]) });
 	return pretenders.find(({ selector }) => selector === 'X')?.as;
 }
@@ -86,6 +87,11 @@ describe('the elements that a component renders by itself', () => {
 		['() => <p><Fragment><i /></Fragment></p>', { element: 'p', slots: null, contents: [i] }],
 		['() => <p><React.Fragment key="a"><i /></React.Fragment></p>', { element: 'p', slots: null, contents: [i] }],
 		['() => <p><A.Provider value={1}><i /></A.Provider></p>', { element: 'p', slots: null, contents: [i] }],
+		// A provider under another name, either of which says so
+		['() => <p><Provider><i /></Provider></p>; const Provider = Q', { element: 'p', slots: null, contents: [i] }],
+		['() => <p><P><i /></P></p>; const P = Q.Provider', { element: 'p', slots: null, contents: [i] }],
+		['() => <Provider><i /></Provider>; const Provider = Q', { element: 'i', slots: null }],
+		['() => <Provider><i /></Provider>; const Provider = "b"', { element: 'b', slots: null, contents: [i] }],
 		[
 			'() => <p>{[<i key="a" />, "a"]}</p>',
 			{ element: 'p', slots: null, contents: [{ ...i, attrs: key }, text('a')] },
@@ -442,7 +448,7 @@ describe('the element that the children are in', () => {
 			await scan('({ a, children, ...rest }) => <div><p {...rest}>{children}</p><b {...rest} /></div>'),
 		).toStrictEqual({
 			element: 'div',
-			slots: [{ element: 'p' }],
+			slots: [{ element: 'p', dynamicAttrs: true }],
 			contents: [
 				{ element: 'p', inheritAttrs: true, omitInheritedAttrs: ['a'], contents: [slot] },
 				{ element: 'b', inheritAttrs: true, omitInheritedAttrs: ['a'], contents: [] },
@@ -495,8 +501,14 @@ describe('the children given to a component that spreads its props', () => {
 			{ element: 'p', slots: true, inheritAttrs: true },
 		],
 		['props => <Box {...props} />', { element: 'Box', slots: true, inheritAttrs: true }],
-		['props => <p {...(a ? props : {})} />', { element: 'p', slots: true, inheritAttrs: true }],
-		['props => <p {...{ ...props, id: "a" }} />', { element: 'p', slots: true, inheritAttrs: true }],
+		[
+			'props => <p {...(a ? props : {})} />',
+			{ element: 'p', slots: true, dynamicAttrs: true, contents: [dynamic, slot] },
+		],
+		[
+			'props => <p {...{ ...props, id: "a" }} />',
+			{ element: 'p', slots: true, inheritAttrs: true, attrs: [{ name: 'id', value: 'a' }] },
+		],
 		[
 			'props => <p children="a" {...props} />',
 			{ element: 'p', slots: true, inheritAttrs: true, contents: [dynamic, slot] },
@@ -525,9 +537,9 @@ describe('the children given to a component that spreads its props', () => {
 			'props => <p {...props} children="a" />',
 			{ element: 'p', slots: null, inheritAttrs: true, contents: [text('a')] },
 		],
-		['() => <p {...{ id: "a" }} />', { element: 'p', slots: null, inheritAttrs: true }],
-		['({ a }) => <p {...(a ? { "aria-label": a } : {})} />', { element: 'p', slots: null, inheritAttrs: true }],
-		['({ a }) => <p {...(a && { "aria-label": a })} />', { element: 'p', slots: null, inheritAttrs: true }],
+		['() => <p {...{ id: "a" }} />', { element: 'p', slots: null, attrs: [{ name: 'id', value: 'a' }] }],
+		['({ a }) => <p {...(a ? { "aria-label": a } : {})} />', { element: 'p', slots: null, dynamicAttrs: true }],
+		['({ a }) => <p {...(a && { "aria-label": a })} />', { element: 'p', slots: null, dynamicAttrs: true }],
 	])('are not rendered when the element has no children, or has others: %s', async (code, as) => {
 		expect(await scan(code)).toStrictEqual(as);
 	});
@@ -535,13 +547,13 @@ describe('the children given to a component that spreads its props', () => {
 	test.each<Case>([
 		[
 			'() => { const p = useP(); return <p {...p} />; }',
-			{ element: 'p', slots: null, inheritAttrs: true, contents: [dynamic] },
+			{ element: 'p', slots: null, dynamicAttrs: true, contents: [dynamic] },
 		],
-		['({ a }) => <p {...a} />', { element: 'p', slots: null, inheritAttrs: true, contents: [dynamic] }],
-		['() => <p {...{ children: a }} />', { element: 'p', slots: null, inheritAttrs: true, contents: [dynamic] }],
+		['({ a }) => <p {...a} />', { element: 'p', slots: null, dynamicAttrs: true, contents: [dynamic] }],
+		['() => <p {...{ children: a }} />', { element: 'p', slots: null, contents: [dynamic] }],
 		[
 			'props => <p {...props} {...a} />',
-			{ element: 'p', slots: true, inheritAttrs: true, contents: [dynamic, slot] },
+			{ element: 'p', slots: true, inheritAttrs: true, dynamicAttrs: true, contents: [dynamic, slot] },
 		],
 	])('are not known to be the only ones when another object may have some: %s', async (code, as) => {
 		expect(await scan(code)).toStrictEqual(as);
