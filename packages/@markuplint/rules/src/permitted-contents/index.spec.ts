@@ -8117,3 +8117,16 @@ describe('an attribute of what the output does not have', () => {
 		},
 	);
 });
+
+test.each([
+	['<ul>{a.map(({ icon = <p>b</p> }) => <li>{icon}</li>)}</ul>', []],
+	['<ul>{a.map(({ icon = <ul><p>b</p></ul> }) => <li>{icon}</li>)}</ul>', ['<p>']],
+	// What the function returns is in it
+	['<ul>{a.map(({ icon }) => <p>{icon}</p>)}</ul>', ['<p>']],
+])(
+	'[permitted-contents-537] JSX: the default of a parameter is not in the element that the function is written in: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);

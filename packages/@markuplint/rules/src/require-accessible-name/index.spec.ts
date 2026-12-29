@@ -3449,3 +3449,15 @@ test.each([
 		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
 	},
 );
+
+test.each([
+	['const A = ({ icon = <img src="b"/> }) => <button>{icon}</button>;', 21],
+	['const { a = <img src="b"/> } = c;', 13],
+	['class A extends f(<img src="b"/>) {}', 19],
+	['const a = { [f(<img src="b"/>)]: 1 };', 16],
+])('[require-accessible-name-237] JSX: reports an element in a default, a key and the like: %s', async (code, col) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col, message: 'Require accessible name', raw: '<img src="b"/>' },
+	]);
+});
