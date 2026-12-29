@@ -11621,7 +11621,7 @@ __metadata:
     textlint-rule-preset-ja-spacing: "npm:3.1.0"
     textlint-rule-preset-ja-technical-writing: "npm:12.1.0"
     textlint-rule-preset-japanese: "npm:10.1.0"
-    textlint-rule-preset-jtf-style: "npm:3.1.0"
+    textlint-rule-preset-jtf-style: "npm:3.1.1"
     ts-node: "npm:10.9.2"
     tsx: "npm:4.23.16"
     typescript: "npm:6.0.3"
@@ -11720,7 +11720,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"match-index@npm:^1.0.1, match-index@npm:^1.0.3":
+"match-index@npm:^1.0.1, match-index@npm:^1.0.3, match-index@npm:^1.0.4":
   version: 1.0.4
   resolution: "match-index@npm:1.0.4"
   dependencies:
@@ -16535,7 +16535,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"textlint-rule-preset-jtf-style@npm:3.1.0, textlint-rule-preset-jtf-style@npm:^3.1.0":
+"textlint-rule-preset-jtf-style@npm:3.1.1":
+  version: 3.1.1
+  resolution: "textlint-rule-preset-jtf-style@npm:3.1.1"
+  dependencies:
+    analyze-desumasu-dearu: "npm:^2.1.2"
+    japanese-numerals-to-number: "npm:^1.0.2"
+    match-index: "npm:^1.0.4"
+    moji: "npm:^0.5.1"
+    regexp.prototype.flags: "npm:^1.5.3"
+    textlint-rule-helper: "npm:^2.6.0"
+  checksum: 10c0/e6499862d3d68c27087d46883e21059e197dd10d911adcacf7caffb635637130fe90867b099ee4814ac979edab494d6026f8dd2d906302ba32dc4e43fa9c51f1
+  languageName: node
+  linkType: hard
+
+"textlint-rule-preset-jtf-style@npm:^3.1.0":
   version: 3.1.0
   resolution: "textlint-rule-preset-jtf-style@npm:3.1.0"
   dependencies:
