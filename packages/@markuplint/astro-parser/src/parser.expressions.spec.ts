@@ -273,3 +273,71 @@ test.each([
 	const block = parser.parse(code).nodeList.find(node => node.type === 'psblock');
 	expect(block?.type === 'psblock' && block.rendersUnknownElement).toBe(expected);
 });
+
+describe('an element that is given to code is in one that is not known', () => {
+	test('one for each element', () => {
+		expect(map('<p>{wrap(<a></a>, <b>c</b>)}</p>')).toStrictEqual([
+			'[1:1]>[1:4](0,3)p: <p>',
+			'[1:4]>[1:10](3,9)#ps:MustacheTag: {wrap(',
+			'[1:10]>[1:10](9,9)#unknown(👻): ',
+			'[1:10]>[1:13](9,12)a: <a>',
+			'[1:13]>[1:17](12,16)a: </a>',
+			'[1:19]>[1:19](18,18)#unknown(👻): ',
+			'[1:19]>[1:22](18,21)b: <b>',
+			'[1:22]>[1:23](21,22)#text: c',
+			'[1:23]>[1:27](22,26)b: </b>',
+			'[1:27]>[1:29](26,28)#ps:MustacheTag: )}',
+			'[1:29]>[1:33](28,32)p: </p>',
+		]);
+	});
+
+	/** The names from the outermost element to the innermost one */
+	const path = (code: string, name: string) => {
+		const { nodeList } = parser.parse(code);
+		const names: string[] = [];
+		let node = nodeList.find(({ nodeName }) => nodeName === name);
+		while (node) {
+			names.unshift(node.nodeName);
+			const { parentNodeUuid, depth }: (typeof nodeList)[number] = node;
+			const parent = nodeList.find(({ uuid }) => uuid === parentNodeUuid);
+			expect(depth).toBe(parent ? parent.depth + 1 : 0);
+			expect(parent && 'childNodes' in parent ? parent.childNodes : [node]).toContain(node);
+			node = parent;
+		}
+		return names;
+	};
+
+	test.each([
+		['<ul>{wrap(<b />)}</ul>', ['ul', '#ps:MustacheTag', '#unknown', 'b']],
+		['{wrap(<b />)}', ['#ps:MustacheTag', '#unknown', 'b']],
+		['<ul>{wrap(<><b /></>)}</ul>', ['ul', '#ps:MustacheTag', '#unknown', '#jsx-fragment', 'b']],
+		[
+			'<ul>{wrap(<i>{wrap(<b />)}</i>)}</ul>',
+			['ul', '#ps:MustacheTag', '#unknown', 'i', '#ps:MustacheTag', '#unknown', 'b'],
+		],
+		// They are written side by side
+		['<ul>{wrap(() => <i /><b />)}</ul>', ['ul', '#ps:MustacheTag', '#unknown', 'b']],
+		['<ul>{items.map(item => <b />)}</ul>', ['ul', '#ps:MustacheTag', 'b']],
+		['<ul>{[<b />, a].filter(Boolean)}</ul>', ['ul', '#ps:MustacheTag', 'b']],
+	])('%s', (code, expected) => {
+		expect(path(code, 'b')).toStrictEqual(expected);
+	});
+
+	test('its namespace is told as that of what is in a component', () => {
+		const namespaceOf = (code: string, name: string) => {
+			const node = parser.parse(code).nodeList.find(({ nodeName }) => nodeName === name);
+			return node?.type === 'starttag' && node.namespace;
+		};
+		expect(namespaceOf('<svg>{wrap(<a />)}</svg>', 'a')).toBe('http://www.w3.org/2000/svg');
+		expect(namespaceOf('<svg>{wrap(<a />)}</svg>', '#unknown')).toBe('http://www.w3.org/2000/svg');
+		expect(namespaceOf('{wrap(<g />)}', 'g')).toBe('http://www.w3.org/2000/svg');
+		expect(namespaceOf('<div>{wrap(<a />)}</div>', 'a')).toBe('http://www.w3.org/1999/xhtml');
+	});
+
+	test('a comment of the code is of no element, and one in an element is of that element', () => {
+		const comments = (code: string) =>
+			parser.parse(code).nodeList.flatMap(({ type, raw }) => (type === 'comment' ? [raw] : []));
+		expect(comments('<p>{wrap(/* a */ <b />)}</p>')).toStrictEqual(['/* a */']);
+		expect(comments('<p>{wrap(<b a={/* b */ 1} />)}</p>')).toStrictEqual([]);
+	});
+});
