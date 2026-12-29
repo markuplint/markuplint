@@ -4,10 +4,9 @@ use std::{fmt, mem};
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    ArrowFunctionExpression, AssignmentTargetPattern, BindingPattern, CallExpression, Class, ClassBody,
-    ForStatementLeft, FormalParameters, Function, FunctionBody, ImportExpression, JSXAttributeItem, JSXAttributeValue,
-    JSXChild, JSXElement, JSXFragment, ObjectMethodProperty, ObjectProperty, Program, ReturnStatement,
-    TSInterfaceDeclaration, TSType,
+    ArrowFunctionExpression, AssignmentTargetPattern, CallExpression, Class, FormalParameters, Function, FunctionBody,
+    ImportExpression, JSXAttributeItem, JSXAttributeValue, JSXChild, JSXElement, JSXFragment, Program, PropertyKey,
+    ReturnStatement,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::GetSpan;
@@ -59,20 +58,14 @@ pub struct Node {
     pub place: Place,
     /// Whether the code between the node and its [`Place`] leaves open where the node is rendered:
     ///
-    /// - The body of a function or of a class, as in `{() => { return <b/> }}` and not in `{() => <b/>}`. What a function
+    /// - A class, and the body of a function, as in `{() => { return <b/> }}` and not in `{() => <b/>}`. What a function
     ///   returns is not apart when its result is rendered where it is called: `{(() => { return <b/> })()}` and
     ///   `{a.map(() => { return <b/> })}`.
     /// - What is called, when it is no such function: `{[<b/>].map(a)}`.
+    /// - The default of a parameter or of a pattern, a computed key, and the argument of `import()`.
     ///
     /// In the MLAST such a node is the root of a tree of its own.
     pub is_apart: bool,
-    /// Whether the node is in a place that is not linted: in the default of a parameter or of a pattern, the computed key
-    /// of an object, what a class extends, the decorators of the class itself, the argument of `import()`, the left side of
-    /// `for`-`in` and `for`-`of`, or a type.
-    ///
-    /// A known limitation, and nothing that these places ask for: the JSX in them is rendered like any other. The MLAST
-    /// leaves the nodes out.
-    pub is_overlooked: bool,
     pub kind: Kind,
 }
 
@@ -159,7 +152,6 @@ impl SourceTree {
             },
             place: Place::Root,
             is_apart: false,
-            is_overlooked: false,
             called: None,
             returned: None,
         };
@@ -171,10 +163,9 @@ impl SourceTree {
 struct Reader<'s> {
     source: &'s str,
     tree: SourceTree,
-    /// These three are of what is visited next, as in [`Node`].
+    /// These two are of what is visited next, as in [`Node`].
     place: Place,
     is_apart: bool,
-    is_overlooked: bool,
     /// The function whose result the innermost call around renders where it is.
     called: Option<oxc_span::Span>,
     /// `is_apart` of what the innermost function around returns, when a call renders it.
@@ -187,7 +178,6 @@ impl Reader<'_> {
             span: span.into(),
             place: self.place,
             is_apart: self.is_apart,
-            is_overlooked: self.is_overlooked,
             kind,
         });
         self.tree.nodes.len() - 1
@@ -211,13 +201,6 @@ impl Reader<'_> {
         let outer = mem::replace(&mut self.returned, returned);
         visit(self);
         self.returned = outer;
-    }
-
-    fn overlooked(&mut self, visit: impl FnOnce(&mut Self)) {
-        let outer = self.is_overlooked;
-        self.is_overlooked = true;
-        visit(self);
-        self.is_overlooked = outer;
     }
 }
 
@@ -299,22 +282,8 @@ impl<'a> Visit<'a> for Reader<'_> {
         });
     }
 
-    fn visit_class_body(&mut self, it: &ClassBody<'a>) {
-        self.apart(true, |reader| walk::walk_class_body(reader, it));
-    }
-
     fn visit_class(&mut self, it: &Class<'a>) {
-        self.overlooked(|reader| {
-            reader.visit_decorators(&it.decorators);
-            if let Some(parameters) = &it.type_parameters {
-                reader.visit_ts_type_parameter_declaration(parameters);
-            }
-            if let Some(heritage) = &it.heritage {
-                reader.visit_class_heritage(heritage);
-            }
-            reader.visit_ts_class_implements_list(&it.implements);
-        });
-        self.visit_class_body(&it.body);
+        self.apart(true, |reader| walk::walk_class(reader, it));
     }
 
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
@@ -325,49 +294,27 @@ impl<'a> Visit<'a> for Reader<'_> {
             reader.visit_expression(&it.callee);
         });
         if let Some(arguments) = &it.type_arguments {
-            self.overlooked(|reader| reader.visit_ts_type_parameter_instantiation(arguments));
+            self.visit_ts_type_parameter_instantiation(arguments);
         }
         self.visit_arguments(&it.arguments);
         self.called = outer;
     }
 
     fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {
-        self.overlooked(|reader| walk::walk_import_expression(reader, it));
+        self.apart(true, |reader| walk::walk_import_expression(reader, it));
     }
 
-    fn visit_object_property(&mut self, it: &ObjectProperty<'a>) {
-        self.overlooked(|reader| reader.visit_property_key(&it.key));
-        self.visit_expression(&it.value);
-    }
-
-    fn visit_object_method_property(&mut self, it: &ObjectMethodProperty<'a>) {
-        self.overlooked(|reader| reader.visit_property_key(&it.key));
-        self.visit_function(&it.value, ScopeFlags::Function);
+    // Only a computed key has an expression, and in a type, nothing else has one
+    fn visit_property_key(&mut self, it: &PropertyKey<'a>) {
+        self.apart(true, |reader| walk::walk_property_key(reader, it));
     }
 
     fn visit_formal_parameters(&mut self, it: &FormalParameters<'a>) {
-        self.overlooked(|reader| walk::walk_formal_parameters(reader, it));
-    }
-
-    fn visit_binding_pattern(&mut self, it: &BindingPattern<'a>) {
-        self.overlooked(|reader| walk::walk_binding_pattern(reader, it));
+        self.apart(true, |reader| walk::walk_formal_parameters(reader, it));
     }
 
     fn visit_assignment_target_pattern(&mut self, it: &AssignmentTargetPattern<'a>) {
-        self.overlooked(|reader| walk::walk_assignment_target_pattern(reader, it));
-    }
-
-    fn visit_for_statement_left(&mut self, it: &ForStatementLeft<'a>) {
-        self.overlooked(|reader| walk::walk_for_statement_left(reader, it));
-    }
-
-    // A type has an expression only in the computed name of a member
-    fn visit_ts_type(&mut self, it: &TSType<'a>) {
-        self.overlooked(|reader| walk::walk_ts_type(reader, it));
-    }
-
-    fn visit_ts_interface_declaration(&mut self, it: &TSInterfaceDeclaration<'a>) {
-        self.overlooked(|reader| walk::walk_ts_interface_declaration(reader, it));
+        self.apart(true, |reader| walk::walk_assignment_target_pattern(reader, it));
     }
 }
 

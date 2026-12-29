@@ -378,7 +378,7 @@ impl Parsed<'_> {
             placed.push(Placed {
                 parent,
                 depth: parent.map_or(0, |parent| placed[parent].depth + 1),
-                is_left_out: node.is_overlooked || is_text_of_raw_text,
+                is_left_out: is_text_of_raw_text,
                 // A component can be one too, as the name is all that is asked: `<Script>`
                 is_raw_text: namespace == Namespace::Html
                     && ["script", "style"].iter().any(|raw| name.eq_ignore_ascii_case(raw)),
