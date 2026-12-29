@@ -1399,7 +1399,7 @@ JSX・MDX・Svelteでは、コンポーネントの子要素もpropsの一つな
 
 `pretenders`の**オブジェクト形式**では、`scan`フィールドで**動的コンポーネントスキャン**を有効にできます。Markuplintがコンポーネントのファイルをスキャンしてプリテンダーを生成するため、すべてのコンポーネントを手で列挙する必要はありません。
 
-スキャンには`@markuplint/pretenders`が必要です。`markuplint`をインストールしても、このパッケージはインストールされません。プロジェクトに追加してください。Vue、Svelte、Astroのファイルをスキャンするには、その言語のパーサーパッケージ（`@markuplint/vue-parser`、`@markuplint/svelte-parser`、`@markuplint/astro-parser`）も必要です。`@markuplint/pretenders`がない場合、Markuplintはインストール方法を示すメッセージを出力して失敗します。`.js`・`.jsx`・`.ts`・`.tsx`のファイルの読み取りには[ネイティブコード](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code)が必要です。macOS・Windows・Linuxでは、このパッケージと一緒にインストールされます。
+スキャンには`@markuplint/pretenders`が必要です。`markuplint`をインストールしても、このパッケージはインストールされません。プロジェクトに追加してください。Vue、Svelte、Astroのファイルをスキャンするには、その言語のパーサーパッケージ（`@markuplint/vue-parser`、`@markuplint/svelte-parser`、`@markuplint/astro-parser`）も必要です。`@markuplint/pretenders`がない場合、Markuplintはインストール方法を示すメッセージを出力して失敗します。このパッケージは[ネイティブコード](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code)で動作します。macOS・Windows・Linuxでは、ネイティブコードも一緒にインストールされます。
 
 ```shell npm2yarn
 npm install -D @markuplint/pretenders
@@ -1446,6 +1446,8 @@ Reactのクラスコンポーネントも、次の両方を満たせばスキャ
 スキャンするコンポーネントファイルのglobパターン（またはその配列）を指定します。必須です。
 相対パスのパターンは、設定ファイルのあるディレクトリが基準となります。
 
+一致したJS/TSファイルがインポートするJS/TSファイルもスキャンします。相対パス、ワークスペースのパッケージ名、`tsconfig.json`または`jsconfig.json`の`paths`のエイリアスによるインポートが対象です。
+
 ##### `scan[].ignoreComponentNames`
 
 スキャン結果から除外するコンポーネント名の配列を指定します。ファイル名から付けられた名前も対象です。省略可能です。
@@ -1491,7 +1493,7 @@ Reactのクラスコンポーネントも、次の両方を満たせばスキャ
 検査対象のファイルから最大8段までインポートをたどります。次のものも、インポートと同じようにたどります。
 
 - JS/TSファイルの再エクスポート（`export ... from`）。検査対象のファイル自身がMDXの場合は、そのファイルの再エクスポートも含みます。そのため、バレルファイル経由でインポートしたコンポーネントも検出されます。バレルファイルの経由も1段に含めます。
-- 文字列リテラルを指定した動的な`import()`（Reactの`lazy(() => import('./Item'))`など）。テンプレートリテラルや変数を指定したものはたどりません。
+- 文字列リテラルを指定した動的な`import()`（Reactの`lazy(() => import('./Item'))`など）。変数や、埋め込みのあるテンプレートリテラルを指定したものはたどりません。
 
 段数の上限は、オブジェクト形式の`depth`で変更できます。`0`を指定すると、検査対象のファイル自身だけが対象になります。`extends`で設定をマージする場合は、後の設定の`auto`が前の設定の`auto`を丸ごと置き換えます。そのため、`{}`を指定すると上限は8に戻ります。
 
@@ -1579,7 +1581,7 @@ Reactのクラスコンポーネントも、次の両方を満たせばスキャ
 
 Vueのファイルで`lang="tsx"`または`lang="jsx"`を指定したスクリプトは、`.tsx`ファイルとして解析されます。そのため、JSXを含んでいてもインポートが検出されます。
 
-MDXファイルのESMに、es-module-lexerで解析できないJSXが含まれている場合は、TypeScriptのパーサーがTSXとして解析します。このパーサーが構文エラーを検出したスクリプトは、インポートがないものとして扱われます。
+MDXファイルのESMは、TSXとして解析されます。ファイルに構文エラーがあっても、エラーのない文にあるインポートとエクスポートは検出されます。
 
 ##### 解決できないコンポーネント {#pretenders/auto-unresolved}
 

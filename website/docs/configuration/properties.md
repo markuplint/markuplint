@@ -1419,7 +1419,7 @@ This property is **experimental** and may change in future releases.
 
 In the **object form** of `pretenders`, the `scan` field enables **dynamic component scanning**. Markuplint scans your component files and creates the pretenders, so you don't have to list every component by hand.
 
-Scanning needs `@markuplint/pretenders`, which `markuplint` does not install. Add it to your project. To scan Vue, Svelte, or Astro files, you also need the parser package for that language (`@markuplint/vue-parser`, `@markuplint/svelte-parser`, `@markuplint/astro-parser`). Without `@markuplint/pretenders`, Markuplint fails with a message that says how to install it. Reading `.js`, `.jsx`, `.ts` and `.tsx` files needs [native code](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code), which is installed with it on macOS, Windows and Linux.
+Scanning needs `@markuplint/pretenders`, which `markuplint` does not install. Add it to your project. To scan Vue, Svelte, or Astro files, you also need the parser package for that language (`@markuplint/vue-parser`, `@markuplint/svelte-parser`, `@markuplint/astro-parser`). Without `@markuplint/pretenders`, Markuplint fails with a message that says how to install it. The package runs [native code](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code), which is installed with it on macOS, Windows and Linux.
 
 ```shell npm2yarn
 npm install -D @markuplint/pretenders
@@ -1463,6 +1463,8 @@ The base class is recognized only by its name. Markuplint does not check which m
 
 Specify a glob pattern (or an array of glob patterns) for the component files to scan. Required.
 A relative pattern is resolved from the directory of the configuration file.
+
+The JS/TS files that the matched JS/TS files import are scanned too: by a relative path, by the name of a workspace package, or by an alias of `paths` in `tsconfig.json` or `jsconfig.json`.
 
 ##### `scan[].ignoreComponentNames`
 
@@ -1509,7 +1511,7 @@ In the object form, `auto: true` scans the import graph of the linted file to fi
 Markuplint follows imports up to 8 levels deep from the linted file. These are followed too:
 
 - Re-exports (`export ... from`) in a JS/TS file, and in the linted file itself when it is MDX. Components imported through a barrel file are therefore found. Passing through the barrel file uses one level.
-- Dynamic `import()` calls with a string literal, such as `lazy(() => import('./Item'))` in React. Calls with a template literal or a variable are not followed.
+- Dynamic `import()` calls with a string literal, such as `lazy(() => import('./Item'))` in React. Calls with a variable, or with a template literal that has substitutions, are not followed.
 
 To change the limit, specify an object with `depth`. `0` covers only the linted file itself. When configs are merged through `extends`, the later `auto` replaces the earlier one as a whole, so `{}` resets the limit to 8:
 
@@ -1597,7 +1599,7 @@ The function passed to a loader can also be written in these ways:
 
 A script with `lang="tsx"` or `lang="jsx"` in a Vue file is parsed as a `.tsx` file, so its imports are found even if it contains JSX.
 
-If the ESM of an MDX file contains JSX that es-module-lexer can't parse, it is parsed as TSX with the TypeScript parser. A script in which that parser finds a syntax error is treated as having no imports.
+The ESM of an MDX file is parsed as TSX. If a file has a syntax error, the imports and exports in its other statements are still found.
 
 ##### Components that can't be resolved {#pretenders/auto-unresolved}
 
