@@ -93,7 +93,7 @@ export type TemplateLanguage = {
 	 * Reads a node that the language has a meaning of its own for.
 	 *
 	 * @param node - A block or an element
-	 * @param next - The sibling after it
+	 * @param next - The sibling after it that is no comment
 	 * @param read - Reads the nodes in it
 	 * @returns What it renders, or `undefined` for one that is read as any other
 	 */
@@ -223,7 +223,7 @@ function readNodes(nodes: readonly MLASTChildNode[], isPassed: boolean, language
 			continue;
 		}
 		const behavior = node.blockBehavior?.type;
-		const own = language.readNode?.(node, siblings[i + 1], (children, isPassedToo = false) =>
+		const own = language.readNode?.(node, nextOf(siblings, i), (children, isPassedToo = false) =>
 			readNodes(children, isPassedToo, language),
 		);
 		if (!own && behavior && behavior !== 'end') {
@@ -248,6 +248,16 @@ function readNodes(nodes: readonly MLASTChildNode[], isPassed: boolean, language
 
 	const trimsTexts = language.trimsTexts ?? false;
 	return language.isPreformatted ? result.filter(node => !isEmptyText(node)) : trim(result, trimsTexts);
+}
+
+/** The next sibling that is no comment: that of code is a root of the document, wherever in the block it is. */
+function nextOf(siblings: readonly MLASTChildNode[], index: number): MLASTChildNode | undefined {
+	for (let i = index + 1; i < siblings.length; i++) {
+		if (siblings[i]?.type !== 'comment') {
+			return siblings[i];
+		}
+	}
+	return undefined;
 }
 
 type Chain = {

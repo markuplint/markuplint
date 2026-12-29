@@ -45,6 +45,23 @@ describe('expressions', () => {
 	});
 });
 
+describe('the code of an expression goes up to its end when there is a comment', () => {
+	test('before the element', () => {
+		expect(roots('{x && (// c\n<b />)}')).toStrictEqual([
+			{ code: ['x && (// c\n', ')'], nodes: [[{ element: 'b' }]] },
+		]);
+	});
+
+	test('in the code that the element has', () => {
+		expect(roots('{x && (<b>{(// c\n<i />)}</b>)}')).toStrictEqual([
+			{
+				code: ['x && (', ')'],
+				nodes: [[{ element: 'b', contents: [{ code: ['(// c\n', ')'], nodes: [[{ element: 'i' }]] }] }]],
+			},
+		]);
+	});
+});
+
 describe('slots', () => {
 	test.each([
 		['the default one', '<slot />', [{ slot: 'default' }]],
