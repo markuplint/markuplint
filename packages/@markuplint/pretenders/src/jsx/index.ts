@@ -7,49 +7,32 @@
  * are regular expressions of JavaScript. What they say (styled-components, HOC wrappers,
  * fragment providers), how the branches of a component become one pretender, and what
  * composes the components of several files is here, and shared with the scanner of the
- * templates. The TypeScript compiler API finds the files and the imports.
+ * templates.
  */
 
 import type { PretenderScanJSXOptions } from './types.js';
+import type { SourceFile } from '../source-file.js';
 import type { Identity } from '../types.js';
 import type { Pretender } from '@markuplint/ml-config';
-import type { SourceFile } from 'typescript';
 
 import path from 'node:path';
 
-import { scanComponents } from '@markuplint/js-native';
 import { getPosition } from '@markuplint/parser-utils/location';
 import { regexParser } from '@markuplint/shared';
-import ts from 'typescript';
 
 import { createScanner } from '../create-scanner.js';
 import { createIdentity } from '../draft.js';
 import { DEFAULT_LOCAL_NAME } from '../export-table.js';
-import { collectImportBindings } from '../import-resolver/analyze-jsx-imports.js';
-import { normalizePath, recordDependency } from '../import-resolver/resolve-module-file.js';
+import { normalizePath } from '../import-resolver/resolve-module-file.js';
 import { PretenderDirector } from '../pretender-director.js';
 import { componentNameOfFile } from '../template/derive-name.js';
 
-import { createCachingCompilerHost } from './compiler-host.js';
 import { createDescriber } from './describe.js';
+import { moduleFiles } from './module-files.js';
 import { readScan } from './read-scan.js';
-
-const { createProgram, JsxEmit } = ts;
-
-// `noLib`/`types: []` skip loading lib.d.ts and @types packages, which this scanner never needs: the program only
-// finds the files that the others import.
-const COMPILER_OPTIONS: ts.CompilerOptions = {
-	jsx: JsxEmit.ReactJSX,
-	allowJs: true,
-	noLib: true,
-	types: [],
-};
 
 // The names that `@markuplint/jsx-parser` takes for a fragment
 const REACT_FRAGMENT = /^(?:React\.)?Fragment$/;
-
-/** The files of TypeScript in which `<T>a` is a type assertion, and nothing is JSX. */
-const NO_JSX = /\.[cm]?ts$/i;
 
 // `sources`, `dependencies` and `entry` have no meaningful default (they are per-call
 // inputs / sinks), so they're excluded from the Required<> defaults and read
@@ -59,9 +42,9 @@ const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'sources' | 'depend
 	asFragment: [/(?:^|\.)provider$/i],
 	ignoreComponentNames: [],
 	taggedStylingComponent: [
-		// PropertyAccessExpression: styled.button`css-prop: value;`
+		// A member: styled.button`css-prop: value;`
 		/^styled\.(?<tagName>[a-z][\da-z]*)$/i,
-		// CallExpression: styled(Button)`css-prop: value;`
+		// A call: styled(Button)`css-prop: value;`
 		/^styled\s*\(\s*(?<tagName>[a-z][\da-z]*)\s*\)$/i,
 	],
 	extendingWrapper: [],
@@ -153,20 +136,10 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 			return { pattern: compile(wrapper), numberOfArgument: 1 };
 		});
 
-		const compilerOptions = followImports ? COMPILER_OPTIONS : { ...COMPILER_OPTIONS, noResolve: true };
-		const host = createCachingCompilerHost(compilerOptions, sources);
-		const program = createProgram(files, compilerOptions, host);
-
-		for (const sourceFile of program.getSourceFiles()) {
-			if (!sourceFile.isDeclarationFile) {
-				// The program reaches files beyond `files` through the imports that TypeScript
-				// resolves without a `tsconfig.json`; a change to any of them can change what is
-				// scanned.
-				recordDependency(dependencies, sourceFile.fileName);
-				const relFilePath = normalizePath(path.relative(cwd, sourceFile.fileName));
-				director.addImports(relFilePath, collectImportBindings(sourceFile));
-				addComponents(sourceFile, relFilePath);
-			}
+		for (const file of moduleFiles(files, { followImports, sources, dependencies })) {
+			const relFilePath = normalizePath(path.relative(cwd, file.filePath));
+			director.addImports(relFilePath, file.module.bindings);
+			addComponents(file, relFilePath);
 		}
 
 		function isFragmentTag(tag: string) {
@@ -179,9 +152,9 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 			);
 		}
 
-		function addComponents({ fileName, text }: Pick<SourceFile, 'fileName' | 'text'>, filePath: string) {
-			const scanned = scanComponents(text, !NO_JSX.test(fileName), wrapperPatterns.length > 0);
-			const { components, nodes } = readScan(scanned);
+		function addComponents(file: SourceFile, filePath: string) {
+			const { text } = file;
+			const { components, nodes } = readScan(file.scan(wrapperPatterns.length > 0));
 			const locate = (offset: number) => {
 				const { line, column } = getPosition(text, offset);
 				return `${filePath}:${line}:${column}`;
@@ -191,7 +164,7 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 			);
 
 			for (const { name: declaredName, offset, rendered, templateTags, calls } of components) {
-				const name = declaredName ?? componentNameOfFile(fileName);
+				const name = declaredName ?? componentNameOfFile(file.filePath);
 				if (name == null || ignoreComponentNames.includes(name)) {
 					continue;
 				}
