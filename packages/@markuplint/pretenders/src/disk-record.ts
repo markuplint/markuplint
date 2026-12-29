@@ -5,8 +5,7 @@
  *
  * Most of the caches are keyed by a path, so that they do not notice a change on the disk. A host that watches the
  * files clears them when one changes. A host that cannot watch, as it is called for one file after another (a plugin of
- * another tool), would have to clear them before each file, and what is read again then can be the whole project: a
- * `tsconfig.json` with `references` lists its files.
+ * another tool), would have to clear them before each file, and what is read again then can be the whole project.
  *
  * The files that a scan has read (`dependencies`) do not tell such a host when to clear: a file that is made later is
  * none of them, though it can be the module that an import did not find, or a nearer `tsconfig.json`. So a record has
@@ -16,9 +15,10 @@
  * asked, and not where the cache is used.
  */
 
-import type ts from 'typescript';
-
+import fs from 'node:fs';
 import path from 'node:path';
+
+import { isFatalError } from '@markuplint/shared';
 
 import { isSymbolicLink, statOf } from './stat-of.js';
 
@@ -26,7 +26,7 @@ import { isSymbolicLink, statOf } from './stat-of.js';
  * The coarsest time stamp of a file system in use, in milliseconds: FAT counts in 2 seconds. What has changed within it
  * can change again and keep its time stamp.
  */
-export const TIME_STAMP_PRECISION = 2000;
+const TIME_STAMP_PRECISION = 2000;
 
 type Kind = 'directory' | 'file';
 
@@ -51,6 +51,18 @@ function stampOf(filePath: string): string | undefined {
 	return isSettled ? [mtimeMs, ctimeMs, size, ino].join(' ') : undefined;
 }
 
+/** The path without links, or the path itself when nothing is there. */
+function realPathOf(filePath: string): string {
+	try {
+		return fs.realpathSync.native(filePath);
+	} catch (error) {
+		if (isFatalError(error)) {
+			throw error;
+		}
+		return filePath;
+	}
+}
+
 function isThere(filePath: string, kind: Kind): boolean {
 	const stats = statOf(filePath);
 	return (kind === 'file' ? stats?.isFile() : stats?.isDirectory()) ?? false;
@@ -62,7 +74,20 @@ function isThere(filePath: string, kind: Kind): boolean {
 export class DiskRecord {
 	readonly #reads = new Map<string, string | undefined>();
 	readonly #absences = new Map<string, Absences>();
+	/** The paths of {@link #reads} by the real ones, but for those that are still to be resolved. */
+	readonly #keysOfRealPaths = new Map<string, string>();
+	#unresolved: string[] = [];
 	#isClosed = false;
+
+	/** Whether the caches have been cleared since, or a load has failed. */
+	get isClosed(): boolean {
+		return this.#isClosed;
+	}
+
+	/** How many files and directories {@link isCurrent} asks the disk for, which is what it takes its time for. */
+	get size(): number {
+		return this.#reads.size + this.#absences.size;
+	}
 
 	/**
 	 * Whether the caches hold: they have not been cleared, and the disk gives the same answers. It is asked for the state
@@ -103,9 +128,31 @@ export class DiskRecord {
 	 * @param filePath - The absolute path of the file or the directory
 	 */
 	recordRead(filePath: string): void {
-		if (!this.#reads.has(filePath)) {
-			this.#reads.set(filePath, stampOf(filePath));
+		const key = path.normalize(filePath);
+		if (!this.#reads.has(key)) {
+			this.#reads.set(key, stampOf(key));
+			this.#unresolved.push(key);
 		}
+	}
+
+	/**
+	 * Takes in that a file has been written. {@link isCurrent} is `false` from then on, for a host that has read it before.
+	 * It is the same file by whichever path it was read and written, as links in a workspace lead to files of the project.
+	 *
+	 * @param filePath - The absolute path of the file
+	 * @returns Whether it is one of those that were read
+	 */
+	recordWrite(filePath: string): boolean {
+		for (const key of this.#unresolved) {
+			this.#keysOfRealPaths.set(realPathOf(key), key);
+		}
+		this.#unresolved = [];
+		const key = this.#keysOfRealPaths.get(realPathOf(path.normalize(filePath)));
+		if (key === undefined) {
+			return false;
+		}
+		this.#reads.set(key, undefined);
+		return true;
 	}
 
 	/**
@@ -153,6 +200,25 @@ export function startDiskRecord(): DiskRecord {
 }
 
 /**
+ * Gives the record that is written to now, for one more host that reads with the caches as they are.
+ *
+ * @returns The record since the caches were cleared the last time
+ */
+export function currentDiskRecord(): DiskRecord {
+	return current;
+}
+
+/**
+ * {@link DiskRecord.recordWrite} of the current record.
+ *
+ * @param filePath - The absolute path of the file that has been written
+ * @returns Whether it is one of those that were read
+ */
+export function recordWrite(filePath: string): boolean {
+	return current.recordWrite(filePath);
+}
+
+/**
  * Ends the record without a new one, for a cache with a result that can be another one though the disk is the same: the
  * failure of a load. The caches are used until they are cleared, and a host that asks clears them at its next file.
  */
@@ -162,8 +228,7 @@ export function closeDiskRecord(): void {
 
 /**
  * {@link DiskRecord.recordRead} of the current record. What is installed is told by the `package.json` of its package,
- * which each install writes, so that the thousands of declaration files that the TypeScript program reads for an import
- * of a library are not looked at.
+ * which each install writes, so that the declaration files that an import of a library leads to are not looked at.
  *
  * @param filePath - The absolute path of the file or the directory
  */
@@ -196,39 +261,4 @@ export function recordMissingPackage(name: string, directory: string): void {
 	if (parent !== directory) {
 		recordMissingPackage(name, parent);
 	}
-}
-
-/** What asks the disk in a host of the TypeScript compiler. */
-type LookupHost = Pick<ts.ModuleResolutionHost, 'directoryExists' | 'fileExists' | 'readFile'>;
-
-/**
- * Makes the methods by which a host of the TypeScript compiler asks the disk record what they are asked: what the
- * compiler caches of a module resolution is made from the answers.
- *
- * @param host - What gives the answers
- * @returns The methods, to put in the place of those of the host
- */
-export function recordLookups(host: LookupHost): Required<LookupHost> {
-	return {
-		fileExists(filePath) {
-			const exists = host.fileExists(filePath);
-			if (exists) {
-				recordRead(filePath);
-			} else {
-				recordAbsence(filePath, 'file');
-			}
-			return exists;
-		},
-		directoryExists(directory) {
-			const exists = host.directoryExists?.(directory) ?? true;
-			if (!exists) {
-				recordAbsence(directory, 'directory');
-			}
-			return exists;
-		},
-		readFile(filePath) {
-			recordRead(filePath);
-			return host.readFile(filePath);
-		},
-	};
 }

@@ -1,114 +1,48 @@
 import { describe, test, expect } from 'vitest';
 
-import ts from 'typescript';
+import { SourceFile } from '../source-file.js';
 
-import { collectImportBindings } from './analyze-jsx-imports.js';
-import { dynamicImportNames, forEachDynamicImportCall, loadedExport } from './dynamic-import-name.js';
 import { parseImports } from './parse-imports.js';
 
-function sourceFile(code: string) {
-	return ts.createSourceFile('test.tsx', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+function bindingsOf(code: string) {
+	return new SourceFile('test.tsx', code).module.bindings;
 }
 
-/** The specifier of every dynamic import `forEachDynamicImportCall` visits, in the order it visits them. */
-function visitedSpecifiers(node: ts.Node) {
-	const specifiers: string[] = [];
-	forEachDynamicImportCall(node, call => {
-		const [specifier] = call.arguments;
-		specifiers.push(specifier && ts.isStringLiteral(specifier) ? specifier.text : '<not a string literal>');
-		return;
-	});
-	return specifiers;
+/** The specifiers of the dynamic imports, in the order of the bindings. */
+function foundSpecifiers(code: string) {
+	return bindingsOf(code).map(({ source }) => source);
 }
 
-/** The first dynamic import call of the source. */
-function firstCall(code: string) {
-	const call = forEachDynamicImportCall(sourceFile(code), found => found);
-	if (!call) {
-		throw new Error(`no dynamic import in: ${code}`);
-	}
-	return call;
+/** The names that the dynamic imports of a module are bound to. */
+function namesOf(code: string, module = './a') {
+	return bindingsOf(code)
+		.filter(({ source, localName }) => source === module && localName !== '*')
+		.map(({ localName, importedName, type }) => ({
+			localName,
+			importedName,
+			...(type === 'namespace' ? { type } : {}),
+		}));
 }
 
-/** The last dynamic import call of the source. */
-function lastCall(code: string) {
-	let last: ts.CallExpression | undefined;
-	forEachDynamicImportCall(sourceFile(code), found => {
-		last = found;
-		return;
-	});
-	if (!last) {
-		throw new Error(`no dynamic import in: ${code}`);
-	}
-	return last;
+/** What the export of a `const L` is said to load. */
+function loadedExport(code: string) {
+	const entry = new SourceFile('test.tsx', `${code}\nexport { L };`).exports.byName.get('L');
+	return (entry?.kind === 'local' && entry.wraps) || null;
 }
 
-/** The initializer of the first `const` of the source. */
-function initializerOf(code: string) {
-	const [statement] = sourceFile(code).statements;
-	if (!statement || !ts.isVariableStatement(statement)) {
-		throw new Error(`not a variable statement: ${code}`);
-	}
-	const initializer = statement.declarationList.declarations[0]?.initializer;
-	if (!initializer) {
-		throw new Error(`no initializer in: ${code}`);
-	}
-	return initializer;
-}
-
-describe('forEachDynamicImportCall', () => {
-	test('visits the dynamic imports of a function body, an arrow function and the top level', () => {
+describe('the dynamic imports of a file', () => {
+	test('are those of a function body, an arrow function and the top level', () => {
 		const code = [
 			"const a = () => import('./a');",
 			"function f() { return import('./b'); }",
 			"import('./c');",
 		].join('\n');
-		expect(visitedSpecifiers(sourceFile(code))).toStrictEqual(['./a', './b', './c']);
+		expect(foundSpecifiers(code)).toStrictEqual(['./a', './b', './c']);
 	});
 
-	test('visits them in source order, an import in a callback after the one it follows', () => {
+	test('are in source order, an import in a callback after the one it follows', () => {
 		const code = "foo(import('./a').then(() => import('./b')), import('./c'));";
-		expect(visitedSpecifiers(sourceFile(code))).toStrictEqual(['./a', './b', './c']);
-	});
-
-	test('visits an import whose specifier is not a string literal', () => {
-		expect(visitedSpecifiers(sourceFile('import(path);'))).toStrictEqual(['<not a string literal>']);
-	});
-
-	test('visits the node itself when it is a dynamic import', () => {
-		const call = firstCall("import('./a');");
-		expect(visitedSpecifiers(call)).toStrictEqual(['./a']);
-	});
-
-	test('stops at the first truthy result, and returns it', () => {
-		const seen: string[] = [];
-		const found = forEachDynamicImportCall(sourceFile("import('./a'); import('./b'); import('./c');"), call => {
-			const [specifier] = call.arguments;
-			const text = specifier && ts.isStringLiteral(specifier) ? specifier.text : '';
-			seen.push(text);
-			return text === './b' ? text : undefined;
-		});
-		expect(found).toBe('./b');
-		expect(seen).toStrictEqual(['./a', './b']);
-	});
-
-	test('visits every call and returns undefined for a callback that returns nothing', () => {
-		let visited = 0;
-		const found = forEachDynamicImportCall(sourceFile("import('./a'); import('./b');"), () => {
-			visited++;
-		});
-		expect(found).toBeUndefined();
-		expect(visited).toBe(2);
-	});
-
-	test('does not stop at a falsy result', () => {
-		let visited = 0;
-		const found = forEachDynamicImportCall(sourceFile("import('./a'); import('./b');"), () => {
-			visited++;
-			return false;
-		});
-		expect(found).toBeUndefined();
-		expect(visited).toBe(2);
+		expect(foundSpecifiers(code)).toStrictEqual(['./a', './b', './c']);
 	});
 
 	test.each([
@@ -117,49 +51,48 @@ describe('forEachDynamicImportCall', () => {
 		['a static import', "import a from './a';"],
 		['a re-export', "export * from './a';"],
 		['a `require` call', "const a = require('./a');"],
-	])('does not visit %s', (_, code) => {
-		expect(visitedSpecifiers(sourceFile(code))).toStrictEqual([]);
+		['an import whose specifier is not a string literal', 'import(path);'],
+	])('do not have %s', (_, code) => {
+		expect(bindingsOf(code).filter(({ type }) => type === 'dynamic')).toStrictEqual([]);
 	});
 });
 
-describe('dynamicImportNames', () => {
-	const names = (code: string) => dynamicImportNames(firstCall(code));
-
+describe('the names of a dynamic import', () => {
 	test.each([
 		['`satisfies` on the import', "const A = lazy(() => import('./a') satisfies Promise<never>);"],
 		['a type assertion on the import', "const A = lazy(() => import('./a') as Promise<never>);"],
 		['an options object with a `loader`', "const A = defineAsyncComponent({ loader: () => import('./a') });"],
 		['a wrapper inside another call', "const A = memo(lazy(() => import('./a')));"],
 	])('is the variable the loader is assigned to, for %s', (_, code) => {
-		expect(names(code)).toStrictEqual([{ localName: 'A', importedName: 'default' }]);
+		expect(namesOf(code)).toStrictEqual([{ localName: 'A', importedName: 'default' }]);
 	});
 
 	test('is the string-literal key of a `components` option', () => {
 		expect(
-			names("export default { components: { 'Item': defineAsyncComponent(() => import('./a')) } };"),
+			namesOf("export default { components: { 'Item': defineAsyncComponent(() => import('./a')) } };"),
 		).toStrictEqual([{ localName: 'Item', importedName: 'default' }]);
 	});
 
 	test('is the export that the `.then` of a `loader` option reads', () => {
-		expect(names("const A = defineAsyncComponent({ loader: () => import('./a').then(m => m.B) });")).toStrictEqual([
-			{ localName: 'A', importedName: 'B' },
-		]);
+		expect(
+			namesOf("const A = defineAsyncComponent({ loader: () => import('./a').then(m => m.B) });"),
+		).toStrictEqual([{ localName: 'A', importedName: 'B' }]);
 	});
 
 	test('is each variable a loader call that takes a loader function held by a name is assigned to', () => {
 		const code = ["const load = () => import('./a');", 'const A = lazy(load);', 'const B = lazy(load);'].join('\n');
-		expect(names(code)).toStrictEqual([
+		expect(namesOf(code)).toStrictEqual([
 			{ localName: 'A', importedName: 'default' },
 			{ localName: 'B', importedName: 'default' },
 		]);
 	});
 
 	test('is the variable an awaited import is read into, as the export it takes', () => {
-		expect(names("const { B: X } = await import('./a');")).toStrictEqual([{ localName: 'X', importedName: 'B' }]);
+		expect(namesOf("const { B: X } = await import('./a');")).toStrictEqual([{ localName: 'X', importedName: 'B' }]);
 	});
 
 	test('is the whole module for a variable that holds the awaited import', () => {
-		expect(names("const UI = await import('./a');")).toStrictEqual([
+		expect(namesOf("const UI = await import('./a');")).toStrictEqual([
 			{ localName: 'UI', importedName: '*', type: 'namespace' },
 		]);
 	});
@@ -170,13 +103,11 @@ describe('dynamicImportNames', () => {
 		['an `export default`', "export default lazy(() => import('./a'));"],
 		['a `.then` that reads two things', "const A = lazy(() => import('./a').then(m => ({ default: m.B, o: 1 })));"],
 	])('is none for %s', (_, code) => {
-		expect(names(code)).toStrictEqual([]);
+		expect(namesOf(code)).toStrictEqual([]);
 	});
 });
 
-describe('loadedExport', () => {
-	const loaded = (code: string) => loadedExport(initializerOf(code));
-
+describe('the export that a loader call loads', () => {
 	test.each([
 		['a loader call', "const L = lazy(() => import('./b/Item'));", 'default'],
 		['a member loader call', "const L = React.lazy(() => import('./b/Item'));", 'default'],
@@ -198,7 +129,12 @@ describe('loadedExport', () => {
 			'default',
 		],
 	])('is the module and the export of %s', (_, code, importedName) => {
-		expect(loaded(code)).toStrictEqual({ source: './b/Item', importedName });
+		expect(loadedExport(code)).toStrictEqual({
+			kind: 're-export',
+			source: './b/Item',
+			importedName,
+			viaImport: true,
+		});
 	});
 
 	test.each([
@@ -210,14 +146,12 @@ describe('loadedExport', () => {
 		],
 		['an expression that is not a call', 'const L = Item;'],
 	])('is null for %s', (_, code) => {
-		expect(loaded(code)).toBeNull();
+		expect(loadedExport(code)).toBeNull();
 	});
 });
 
 describe('the dynamic imports that the two readers of a script bind', () => {
-	// `collectImportBindings` reads the syntax tree; `parseImports` reads the positions that
-	// es-module-lexer reports and names them with the syntax tree. They decide separately which calls
-	// are dynamic imports, so the bindings they give a source must agree.
+	// `parseImports` reads a script block, and the other a file; a block without a syntax error is read as a file is.
 	test.each([
 		['a loader assigned to a variable', "const A = lazy(() => import('./a'));"],
 		['an export read by `.then`', "const A = lazy(() => import('./a').then(m => m.B));"],
@@ -242,19 +176,18 @@ describe('the dynamic imports that the two readers of a script bind', () => {
 		['an import and a type import of one module', "const p = import('./a') as Promise<typeof import('./a')>;"],
 		['an `import(` in a comment', "// import('./a')\nconst A = 1;"],
 		['an `import(` in a template literal', "const s = `import('./a')`;"],
-	])('agree for %s', async (_, code) => {
-		expect(await parseImports(code)).toStrictEqual(collectImportBindings(sourceFile(code)));
+	])('agree for %s', (_, code) => {
+		expect(parseImports(code)).toStrictEqual(bindingsOf(code));
 	});
 
-	test('keeps an import that the lexer reports where the parser found no call and a syntax error', async () => {
-		expect(await parseImports("let t: typeof import('./a');\nconst = ;")).toMatchObject([
-			{ source: './a', type: 'dynamic' },
-		]);
+	test('agree for a block with a syntax error', () => {
+		const code = "let t: typeof import('./a');\nconst B = lazy(() => import('./b'));\nconst = ;";
+		expect(parseImports(code)).toMatchObject([{ localName: 'B', source: './b', type: 'dynamic' }]);
+		expect(bindingsOf(code)).toStrictEqual(parseImports(code));
 	});
 });
 
 describe('a variable that a `.then` callback assigns the module to', () => {
-	const names = (code: string) => dynamicImportNames(firstCall(code));
 	const item = (importedName = 'default') => [{ localName: 'Item', importedName }];
 	const assign = (declaration: string, callback = 'm => { Item = m.default }') =>
 		`${declaration}\nimport('./a').then(${callback});`;
@@ -279,20 +212,20 @@ describe('a variable that a `.then` callback assigns the module to', () => {
 		['a read in a condition', assign('let Item;\nif (Item) {}')],
 		['a `for…of` variable of the same name in its own scope', assign('let Item;\nfor (const Item of list) {}')],
 	])('is that variable as the default export, for %s', (_, code) => {
-		expect(names(code)).toStrictEqual(item());
+		expect(namesOf(code)).toStrictEqual(item());
 	});
 
 	test('is the export that the callback reads', () => {
-		expect(names(assign('let Item;', 'm => { Item = m.Y }'))).toStrictEqual(item('Y'));
+		expect(namesOf(assign('let Item;', 'm => { Item = m.Y }'))).toStrictEqual(item('Y'));
 	});
 
 	test('is the export that a destructured parameter takes', () => {
-		expect(names(assign('let Item;', '({ Y }) => { Item = Y }'))).toStrictEqual(item('Y'));
-		expect(names(assign('let Item;', '({ default: C }) => { Item = C }'))).toStrictEqual(item());
+		expect(namesOf(assign('let Item;', '({ Y }) => { Item = Y }'))).toStrictEqual(item('Y'));
+		expect(namesOf(assign('let Item;', '({ default: C }) => { Item = C }'))).toStrictEqual(item());
 	});
 
 	test('is the whole module when the callback assigns the module itself', () => {
-		expect(names(assign('let Item;', 'm => { Item = m }'))).toStrictEqual([
+		expect(namesOf(assign('let Item;', 'm => { Item = m }'))).toStrictEqual([
 			{ localName: 'Item', importedName: '*', type: 'namespace' },
 		]);
 	});
@@ -335,7 +268,7 @@ describe('a variable that a `.then` callback assigns the module to', () => {
 		['a parameter of that name', "function f(Item) { import('./a').then(m => { Item = m.default }); }"],
 		['a name that no scope declares', "import('./a').then(m => { Item = m.default });"],
 	])('is none for %s', (_, code) => {
-		expect(names(code)).toStrictEqual([]);
+		expect(namesOf(code)).toStrictEqual([]);
 	});
 
 	test('is none for two callbacks that assign the same variable', () => {
@@ -344,23 +277,22 @@ describe('a variable that a `.then` callback assigns the module to', () => {
 			"import('./a').then(m => { Item = m.default });",
 			"import('./b').then(m => { Item = m.default });",
 		].join('\n');
-		expect(names(code)).toStrictEqual([]);
-		expect(dynamicImportNames(lastCall(code))).toStrictEqual([]);
+		expect(namesOf(code)).toStrictEqual([]);
+		expect(namesOf(code, './b')).toStrictEqual([]);
 	});
 
 	test('is the export that a `.then` callback returns, for the variable the loader is assigned to', () => {
-		expect(names("const A = lazy(() => import('./a').then(m => { return m.B; }));")).toStrictEqual([
+		expect(namesOf("const A = lazy(() => import('./a').then(m => { return m.B; }));")).toStrictEqual([
 			{ localName: 'A', importedName: 'B' },
 		]);
 	});
 });
 
 describe('a loader function held in a variable that is written after its declaration', () => {
-	const names = (code: string) => dynamicImportNames(firstCall(code));
 	const declare = (write: string) => `let load = () => import('./a');\n${write}\nconst A = lazy(load);`;
 
 	test('is followed while nothing writes the variable', () => {
-		expect(names(declare(''))).toStrictEqual([{ localName: 'A', importedName: 'default' }]);
+		expect(namesOf(declare(''))).toStrictEqual([{ localName: 'A', importedName: 'default' }]);
 	});
 
 	test.each([
@@ -371,6 +303,6 @@ describe('a loader function held in a variable that is written after its declara
 		['a `for…of` head', 'for (load of list) {}'],
 		['a compound assignment', 'load ||= other;'],
 	])('is not followed after %s', (_, write) => {
-		expect(names(declare(write))).toStrictEqual([]);
+		expect(namesOf(declare(write))).toStrictEqual([]);
 	});
 });

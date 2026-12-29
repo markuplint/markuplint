@@ -3,7 +3,6 @@ import { writeFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import ts from 'typescript';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import {
@@ -184,7 +183,7 @@ describe('resolveModuleFile: jsconfig.json and project references', () => {
 	});
 });
 
-describe('resolveModuleFile: listing the files of a project', () => {
+describe('resolveModuleFile: the files of a project', () => {
 	let tmpDir: string;
 	const write = async (relPath: string, content: object | string) => {
 		const filePath = path.join(tmpDir, relPath);
@@ -210,23 +209,29 @@ describe('resolveModuleFile: listing the files of a project', () => {
 		await write('tsconfig.json', { ...aliased, include: ['src'] });
 		await write('src/Button.vue', '<template><button /></template>');
 		const importer = await write('src/Page.tsx', '');
-		const readDirectory = vi.spyOn(ts.sys, 'readDirectory');
+		for (let i = 0; i < 20; i++) {
+			await write(`src/other/${i}.tsx`, '');
+		}
+		const stat = vi.spyOn(fs, 'statSync');
 
 		expect(resolveModuleFile(importer, '@/Button')).toBe(resolved('src/Button.vue'));
-		expect(readDirectory).not.toHaveBeenCalled();
+		expect(stat.mock.calls.filter(([file]) => String(file).includes('other'))).toStrictEqual([]);
 	});
 
-	test('walks a referenced project once, and never the config that references it', async () => {
+	test('does not walk a referenced project either', async () => {
 		await write('tsconfig.json', { references: [{ path: './tsconfig.app.json' }] });
 		await write('tsconfig.app.json', { ...aliased, include: ['src'] });
 		await write('src/Button.vue', '<template><button /></template>');
 		const importers = [await write('src/A.tsx', ''), await write('src/B.tsx', '')];
-		const readDirectory = vi.spyOn(ts.sys, 'readDirectory');
+		for (let i = 0; i < 20; i++) {
+			await write(`src/other/${i}.tsx`, '');
+		}
+		const stat = vi.spyOn(fs, 'statSync');
 
 		for (const importer of importers) {
 			expect(resolveModuleFile(importer, '@/Button')).toBe(resolved('src/Button.vue'));
 		}
-		expect(readDirectory).toHaveBeenCalledTimes(1);
+		expect(stat.mock.calls.filter(([file]) => String(file).includes('other'))).toStrictEqual([]);
 	});
 
 	test('knows the files of a project that was the nearest config of an importer before', async () => {
@@ -238,6 +243,18 @@ describe('resolveModuleFile: listing the files of a project', () => {
 
 		expect(resolveModuleFile(nearest, '@/Button')).toBe(resolved('app/src/Button.vue'));
 		expect(resolveModuleFile(outside, '@/Button')).toBe(resolved('app/src/Button.vue'));
+	});
+
+	test('takes `paths` from the directory of the config that has them, for a template file too', async () => {
+		// As the config that Nuxt writes
+		await write('tsconfig.json', { extends: './.nuxt/tsconfig.json' });
+		await write('.nuxt/tsconfig.json', { compilerOptions: { paths: { '~/*': ['../*'] } } });
+		await write('components/Button.vue', '<template><button /></template>');
+		await write('components/use.ts', 'export {};');
+		const importer = await write('pages/index.vue', '');
+
+		expect(resolveModuleFile(importer, '~/components/Button.vue')).toBe(resolved('components/Button.vue'));
+		expect(resolveModuleFile(importer, '~/components/use')).toBe(resolved('components/use.ts'));
 	});
 
 	test('attributes an importer to a project whose `include` comes from the config it extends', async () => {
@@ -357,11 +374,14 @@ describe('a project that has been listed (long-running processes)', () => {
 		const now = Date.now();
 		vi.spyOn(Date, 'now').mockReturnValue(now + 10_000);
 		expect(resolveModuleFile(page, '@/Button')).toBe(button());
-		const readDirectory = vi.spyOn(fs, 'readdirSync');
+		for (let i = 0; i < 20; i++) {
+			await write(`src/other/${i}.tsx`, '');
+		}
+		const stat = vi.spyOn(fs, 'statSync');
 		for (const filePath of outside) {
 			expect(resolveModuleFile(filePath, '@/Button')).toBeNull();
 		}
-		expect(readDirectory).not.toHaveBeenCalled();
+		expect(stat.mock.calls.filter(([file]) => String(file).includes('other'))).toStrictEqual([]);
 	});
 });
 

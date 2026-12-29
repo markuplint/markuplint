@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 
-import { extractVueScript, extractVueOptionsApiComponents, extractMdxEsm } from './extract-script-source.js';
+import { extractVueScript, extractMdxEsm } from './extract-script-source.js';
 
 describe('extractVueScript: the `lang` of the block', () => {
 	test.each([
@@ -87,130 +87,6 @@ export default { components: { Button } }
 		expect(result).not.toBeNull();
 		expect(result!.content).toContain("import Button from './Button.vue'");
 		expect(result!.content).not.toContain('ref');
-	});
-});
-
-describe('extractVueOptionsApiComponents', () => {
-	test('extracts shorthand component names', () => {
-		const source = `
-import Button from './Button.vue'
-import Card from './Card.vue'
-export default {
-  components: { Button, Card }
-}`;
-		const result = extractVueOptionsApiComponents(source);
-		expect(result).toStrictEqual(['Button', 'Card']);
-	});
-
-	test('extracts aliased component names (value is the import)', () => {
-		const source = `
-import MyBtn from './Button.vue'
-export default {
-  components: { Btn: MyBtn, Card }
-}`;
-		const result = extractVueOptionsApiComponents(source);
-		expect(result).toStrictEqual(['MyBtn', 'Card']);
-	});
-
-	test('handles multiline component registration', () => {
-		const source = `
-import Button from './Button.vue'
-import Card from './Card.vue'
-import Input from './Input.vue'
-export default {
-  components: {
-    Button,
-    Card,
-    Input,
-  },
-  data() { return {} }
-}`;
-		const result = extractVueOptionsApiComponents(source);
-		expect(result).toStrictEqual(['Button', 'Card', 'Input']);
-	});
-
-	test('returns empty array when no components property', () => {
-		const source = `
-export default {
-  data() { return {} }
-}`;
-		const result = extractVueOptionsApiComponents(source);
-		expect(result).toStrictEqual([]);
-	});
-
-	test('returns empty array for empty source', () => {
-		const result = extractVueOptionsApiComponents('');
-		expect(result).toStrictEqual([]);
-	});
-
-	test('works inside defineComponent wrapper', () => {
-		const source = `
-import { defineComponent } from 'vue'
-import Button from './Button.vue'
-export default defineComponent({
-  components: { Button }
-})`;
-		const result = extractVueOptionsApiComponents(source);
-		expect(result).toStrictEqual(['Button']);
-	});
-
-	test('works with defineComponent and multiple components', () => {
-		const source = `
-import { defineComponent } from 'vue'
-import Button from './Button.vue'
-import Card from './Card.vue'
-export default defineComponent({
-  components: {
-    Button,
-    MyCard: Card,
-  },
-  setup() { return {} }
-})`;
-		const result = extractVueOptionsApiComponents(source);
-		expect(result).toStrictEqual(['Button', 'Card']);
-	});
-
-	test('extracts the key of a component loaded with defineAsyncComponent', () => {
-		const source = `
-export default {
-  components: {
-    Item: defineAsyncComponent(() => import('./Item.vue')),
-    Other: defineAsyncComponent({ loader: () => import('./Other.vue'), delay: 200 }),
-    Card
-  }
-}`;
-		expect(extractVueOptionsApiComponents(source)).toStrictEqual(['Item', 'Other', 'Card']);
-	});
-
-	test('gives no name for a value that is neither an identifier nor loads a module', () => {
-		const source = `
-export default {
-  components: { A: markRaw(Foo), B: () => 1, C: Ns.C, D }
-}`;
-		expect(extractVueOptionsApiComponents(source)).toStrictEqual(['D']);
-	});
-
-	test('skips a spread and a method, and gives no name for a call that loads no module', () => {
-		const source = `
-export default {
-  components: { ...mixin, render() {}, Btn: markRaw(MyButton), Card }
-}`;
-		expect(extractVueOptionsApiComponents(source)).toStrictEqual(['Card']);
-	});
-
-	test('keeps entries after a value that holds braces', () => {
-		const source = `
-export default {
-  components: { A: wrap({ loader: () => import('./A.vue') }), B }
-}`;
-		expect(extractVueOptionsApiComponents(source)).toStrictEqual(['A', 'B']);
-	});
-
-	test('reads the first components registration, and not a property of another name', () => {
-		const source = `
-const other = { subcomponents: { X } }
-export default { components: { Button }, nested: { components: { Y } } }`;
-		expect(extractVueOptionsApiComponents(source)).toStrictEqual(['Button']);
 	});
 });
 

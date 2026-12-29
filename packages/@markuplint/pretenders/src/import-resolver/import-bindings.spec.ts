@@ -1,53 +1,53 @@
 import { describe, test, expect } from 'vitest';
 
-import ts from 'typescript';
+import { SourceFile } from '../source-file.js';
 
-import { collectImportBindings, scriptKindForJsxLang } from './analyze-jsx-imports.js';
+import { isJsxLang } from './index.js';
 
-function sourceFile(code: string) {
-	return ts.createSourceFile('test.tsx', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+function bindingsOf(code: string) {
+	return new SourceFile('test.tsx', code).module.bindings;
 }
 
-describe('scriptKindForJsxLang', () => {
+describe('isJsxLang', () => {
 	test.each([
-		['tsx', ts.ScriptKind.TSX],
-		['TSX', ts.ScriptKind.TSX],
-		['jsx', ts.ScriptKind.JSX],
-		['Jsx', ts.ScriptKind.JSX],
-		['ts', null],
-		['js', null],
-		['', null],
-		[undefined, null],
-	])('lang %j is the script kind %j', (lang, kind) => {
-		expect(scriptKindForJsxLang(lang)).toBe(kind);
+		['tsx', true],
+		['TSX', true],
+		['jsx', true],
+		['Jsx', true],
+		['ts', false],
+		['js', false],
+		['', false],
+		[undefined, false],
+	])('lang %j can have JSX: %j', (lang, expected) => {
+		expect(isJsxLang(lang)).toBe(expected);
 	});
 });
 
-describe('collectImportBindings', () => {
+describe('the bindings of a file', () => {
 	test('default import', () => {
-		const bindings = collectImportBindings(sourceFile("import Item from './a';"));
+		const bindings = bindingsOf("import Item from './a';");
 		expect(bindings).toStrictEqual([
 			{ localName: 'Item', importedName: 'default', source: './a', type: 'default' },
 		]);
 	});
 
 	test('named import', () => {
-		const bindings = collectImportBindings(sourceFile("import { Item } from './a';"));
+		const bindings = bindingsOf("import { Item } from './a';");
 		expect(bindings).toStrictEqual([{ localName: 'Item', importedName: 'Item', source: './a', type: 'named' }]);
 	});
 
 	test('named import with alias', () => {
-		const bindings = collectImportBindings(sourceFile("import { Item as ListItem } from './a';"));
+		const bindings = bindingsOf("import { Item as ListItem } from './a';");
 		expect(bindings).toStrictEqual([{ localName: 'ListItem', importedName: 'Item', source: './a', type: 'named' }]);
 	});
 
 	test('namespace import', () => {
-		const bindings = collectImportBindings(sourceFile("import * as NS from './a';"));
+		const bindings = bindingsOf("import * as NS from './a';");
 		expect(bindings).toStrictEqual([{ localName: 'NS', importedName: '*', source: './a', type: 'namespace' }]);
 	});
 
 	test('default + named import', () => {
-		const bindings = collectImportBindings(sourceFile("import Item, { Other } from './a';"));
+		const bindings = bindingsOf("import Item, { Other } from './a';");
 		expect(bindings).toStrictEqual([
 			{ localName: 'Item', importedName: 'default', source: './a', type: 'default' },
 			{ localName: 'Other', importedName: 'Other', source: './a', type: 'named' },
@@ -55,31 +55,28 @@ describe('collectImportBindings', () => {
 	});
 
 	test('type-only import declaration is skipped entirely', () => {
-		const bindings = collectImportBindings(sourceFile("import type { Item } from './a';"));
+		const bindings = bindingsOf("import type { Item } from './a';");
 		expect(bindings).toStrictEqual([]);
 	});
 
 	test('inline type-only named specifier is skipped, siblings are kept', () => {
-		const bindings = collectImportBindings(sourceFile("import { type Item, Other } from './a';"));
+		const bindings = bindingsOf("import { type Item, Other } from './a';");
 		expect(bindings).toStrictEqual([{ localName: 'Other', importedName: 'Other', source: './a', type: 'named' }]);
 	});
 
 	test('side-effect import contributes no bindings', () => {
-		const bindings = collectImportBindings(sourceFile("import './a';"));
+		const bindings = bindingsOf("import './a';");
 		expect(bindings).toStrictEqual([]);
 	});
 
 	test('extracts imports correctly even when the file also contains JSX syntax', () => {
-		// Regression guard: es-module-lexer (used elsewhere in this package) fails to
-		// parse TSX source containing JSX syntax; this AST-based extractor must not.
-		const bindings = collectImportBindings(
-			sourceFile("import { Item } from './a';\nexport const A = () => <Item>x</Item>;"),
-		);
+		// Regression guard: a lexer of ES modules does not read JSX; this must
+		const bindings = bindingsOf("import { Item } from './a';\nexport const A = () => <Item>x</Item>;");
 		expect(bindings).toStrictEqual([{ localName: 'Item', importedName: 'Item', source: './a', type: 'named' }]);
 	});
 
 	test('multiple import declarations are all collected', () => {
-		const bindings = collectImportBindings(sourceFile("import A from './a';\nimport { B } from './b';"));
+		const bindings = bindingsOf("import A from './a';\nimport { B } from './b';");
 		expect(bindings).toStrictEqual([
 			{ localName: 'A', importedName: 'default', source: './a', type: 'default' },
 			{ localName: 'B', importedName: 'B', source: './b', type: 'named' },
@@ -88,17 +85,15 @@ describe('collectImportBindings', () => {
 
 	describe('dynamic imports', () => {
 		test('a string literal specifier inside `lazy(() => import(...))` is a dynamic binding', () => {
-			const bindings = collectImportBindings(
-				sourceFile("const Item = lazy(() => import('./Item'));\nexport const W = () => <Item />;"),
-			);
+			const bindings = bindingsOf("const Item = lazy(() => import('./Item'));\nexport const W = () => <Item />;");
 			expect(bindings).toStrictEqual([
 				{ localName: 'Item', importedName: 'default', source: './Item', type: 'dynamic' },
 			]);
 		});
 
 		test('a dynamic import nested in a function body is collected', () => {
-			const bindings = collectImportBindings(
-				sourceFile('export async function load() {\n\tconst m = await import("./Item");\n\treturn m;\n}'),
+			const bindings = bindingsOf(
+				'export async function load() {\n\tconst m = await import("./Item");\n\treturn m;\n}',
 			);
 			expect(bindings).toStrictEqual([
 				{ localName: 'm', importedName: '*', source: './Item', type: 'namespace' },
@@ -106,40 +101,36 @@ describe('collectImportBindings', () => {
 		});
 
 		test('a template literal specifier is excluded', () => {
-			const bindings = collectImportBindings(sourceFile('const A = lazy(() => import(`./${name}`));'));
+			const bindings = bindingsOf('const A = lazy(() => import(`./${name}`));');
 			expect(bindings).toStrictEqual([]);
 		});
 
-		test('a template literal specifier without substitutions is excluded, as for Vue', () => {
-			const bindings = collectImportBindings(sourceFile('const A = lazy(() => import(`./Item`));'));
-			expect(bindings).toStrictEqual([]);
+		test('a template literal specifier without substitutions is a string, as for Vue', () => {
+			const bindings = bindingsOf('const A = lazy(() => import(`./Item`));');
+			expect(bindings).toStrictEqual([
+				{ localName: 'A', importedName: 'default', source: './Item', type: 'dynamic' },
+			]);
 		});
 
 		test('an `import(...).then(...)` chain is collected through the inner call', () => {
-			const bindings = collectImportBindings(
-				sourceFile("const A = lazy(() => import('./a').then(m => ({ default: m.A })));"),
-			);
+			const bindings = bindingsOf("const A = lazy(() => import('./a').then(m => ({ default: m.A })));");
 			expect(bindings).toStrictEqual([{ localName: 'A', importedName: 'A', source: './a', type: 'dynamic' }]);
 		});
 
 		test('a dynamic import inside a class method is collected', () => {
-			const bindings = collectImportBindings(
-				sourceFile("class Loader {\n\tload() {\n\t\treturn import('./a');\n\t}\n}"),
-			);
+			const bindings = bindingsOf("class Loader {\n\tload() {\n\t\treturn import('./a');\n\t}\n}");
 			expect(bindings).toStrictEqual([{ localName: '*', importedName: '*', source: './a', type: 'dynamic' }]);
 		});
 
 		test('a dynamic import with an import attributes argument is collected', () => {
-			const bindings = collectImportBindings(
-				sourceFile("const A = import('./a.json', { with: { type: 'json' } });"),
-			);
+			const bindings = bindingsOf("const A = import('./a.json', { with: { type: 'json' } });");
 			expect(bindings).toStrictEqual([
 				{ localName: '*', importedName: '*', source: './a.json', type: 'dynamic' },
 			]);
 		});
 
 		test('the same specifier imported twice yields one binding per call', () => {
-			const bindings = collectImportBindings(sourceFile("const A = import('./a');\nconst B = import('./a');"));
+			const bindings = bindingsOf("const A = import('./a');\nconst B = import('./a');");
 			expect(bindings).toStrictEqual([
 				{ localName: '*', importedName: '*', source: './a', type: 'dynamic' },
 				{ localName: '*', importedName: '*', source: './a', type: 'dynamic' },
@@ -147,9 +138,7 @@ describe('collectImportBindings', () => {
 		});
 
 		test('a static binding of the same name is kept next to the dynamic one', () => {
-			const bindings = collectImportBindings(
-				sourceFile("import { Item } from './x';\nconst L = lazy(() => import('./Item'));"),
-			);
+			const bindings = bindingsOf("import { Item } from './x';\nconst L = lazy(() => import('./Item'));");
 			expect(bindings).toStrictEqual([
 				{ localName: 'Item', importedName: 'Item', source: './x', type: 'named' },
 				{ localName: 'L', importedName: 'default', source: './Item', type: 'dynamic' },
@@ -157,8 +146,8 @@ describe('collectImportBindings', () => {
 		});
 
 		test('a dynamic import in a JSX attribute expression is collected', () => {
-			const bindings = collectImportBindings(
-				sourceFile("export const A = () => <Suspense fallback={import('./Spinner')}>x</Suspense>;"),
+			const bindings = bindingsOf(
+				"export const A = () => <Suspense fallback={import('./Spinner')}>x</Suspense>;",
 			);
 			expect(bindings).toStrictEqual([
 				{ localName: '*', importedName: '*', source: './Spinner', type: 'dynamic' },
@@ -166,38 +155,38 @@ describe('collectImportBindings', () => {
 		});
 
 		test('a dynamic import in an `export default` expression is collected', () => {
-			const bindings = collectImportBindings(sourceFile("export default lazy(() => import('./Item'));"));
+			const bindings = bindingsOf("export default lazy(() => import('./Item'));");
 			expect(bindings).toStrictEqual([{ localName: '*', importedName: '*', source: './Item', type: 'dynamic' }]);
 		});
 
 		test('an `import()` without a string literal argument is excluded', () => {
-			expect(collectImportBindings(sourceFile('const A = import();'))).toStrictEqual([]);
-			expect(collectImportBindings(sourceFile('const A = import(1);'))).toStrictEqual([]);
+			expect(bindingsOf('const A = import();')).toStrictEqual([]);
+			expect(bindingsOf('const A = import(1);')).toStrictEqual([]);
 		});
 
 		test('a variable specifier is excluded', () => {
-			const bindings = collectImportBindings(sourceFile('const A = lazy(() => import(path));'));
+			const bindings = bindingsOf('const A = lazy(() => import(path));');
 			expect(bindings).toStrictEqual([]);
 		});
 
 		test('a concatenated specifier is excluded', () => {
-			const bindings = collectImportBindings(sourceFile("const A = lazy(() => import('./' + name));"));
+			const bindings = bindingsOf("const A = lazy(() => import('./' + name));");
 			expect(bindings).toStrictEqual([]);
 		});
 
 		test('a type-position `typeof import()` is excluded', () => {
-			const bindings = collectImportBindings(sourceFile("type T = typeof import('./a');"));
+			const bindings = bindingsOf("type T = typeof import('./a');");
 			expect(bindings).toStrictEqual([]);
 		});
 
 		test('`import.meta` is excluded', () => {
-			const bindings = collectImportBindings(sourceFile('const url = import.meta.url;'));
+			const bindings = bindingsOf('const url = import.meta.url;');
 			expect(bindings).toStrictEqual([]);
 		});
 
 		test('static and dynamic imports are collected in source order', () => {
-			const bindings = collectImportBindings(
-				sourceFile("import A from './a';\nconst B = lazy(() => import('./b'));\nimport { C } from './c';"),
+			const bindings = bindingsOf(
+				"import A from './a';\nconst B = lazy(() => import('./b'));\nimport { C } from './c';",
 			);
 			expect(bindings).toStrictEqual([
 				{ localName: 'A', importedName: 'default', source: './a', type: 'default' },
@@ -241,13 +230,11 @@ describe('collectImportBindings', () => {
 				"const A = lazy(async () => { const m = await import('./a'); return m.default; });",
 			],
 		])('is the variable assigned to, for %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toStrictEqual([named('A')]);
+			expect(bindingsOf(code)).toStrictEqual([named('A')]);
 		});
 
 		test('is the variable assigned to, in a function body too', () => {
-			const bindings = collectImportBindings(
-				sourceFile("function f() {\n\tconst A = lazy(() => import('./a'));\n}"),
-			);
+			const bindings = bindingsOf("function f() {\n\tconst A = lazy(() => import('./a'));\n}");
 			expect(bindings).toStrictEqual([named('A')]);
 		});
 
@@ -263,33 +250,31 @@ describe('collectImportBindings', () => {
 				"const A = lazy(() => import('./a').then(function (m) { return m.B; }));",
 			],
 		])('is the export `.then` reads, for %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toStrictEqual([named('A', 'B')]);
+			expect(bindingsOf(code)).toStrictEqual([named('A', 'B')]);
 		});
 
 		test('is the export `.then` reads, for a destructured parameter', () => {
-			const bindings = collectImportBindings(
-				sourceFile("const A = lazy(() => import('./a').then(({ B }) => ({ default: B })));"),
-			);
+			const bindings = bindingsOf("const A = lazy(() => import('./a').then(({ B }) => ({ default: B })));");
 			expect(bindings).toStrictEqual([named('A', 'B')]);
 		});
 
 		test('is the export `.then` reads, with a loader option', () => {
-			const bindings = collectImportBindings(
-				sourceFile("const A = defineAsyncComponent({ loader: () => import('./a').then(m => m.B) });"),
+			const bindings = bindingsOf(
+				"const A = defineAsyncComponent({ loader: () => import('./a').then(m => m.B) });",
 			);
 			expect(bindings).toStrictEqual([named('A', 'B')]);
 		});
 
 		test('is the string-literal key of a component registered in a `components` option', () => {
-			const bindings = collectImportBindings(
-				sourceFile("export default { components: { 'Item': defineAsyncComponent(() => import('./a')) } };"),
+			const bindings = bindingsOf(
+				"export default { components: { 'Item': defineAsyncComponent(() => import('./a')) } };",
 			);
 			expect(bindings).toStrictEqual([named('Item')]);
 		});
 
 		test('is the key of a component registered in a `components` option', () => {
-			const bindings = collectImportBindings(
-				sourceFile("export default { components: { Item: defineAsyncComponent(() => import('./a')) } };"),
+			const bindings = bindingsOf(
+				"export default { components: { Item: defineAsyncComponent(() => import('./a')) } };",
 			);
 			expect(bindings).toStrictEqual([named('Item')]);
 		});
@@ -323,7 +308,7 @@ describe('collectImportBindings', () => {
 			['a `.then` followed by a `.catch`', "const A = lazy(() => import('./a').then(m => m.B).catch(fallback));"],
 			['a call that is not a loader', "const A = useMemo(() => import('./a'), []);"],
 		])('is none for %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toStrictEqual([unnamed]);
+			expect(bindingsOf(code)).toStrictEqual([unnamed]);
 		});
 
 		test.each([
@@ -337,20 +322,16 @@ describe('collectImportBindings', () => {
 			],
 			['`loadable` under any name', "import l from '@loadable/component';\nconst A = l(() => import('./a'));"],
 		])('is the default export, for %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toContainEqual(named('A'));
+			expect(bindingsOf(code)).toContainEqual(named('A'));
 		});
 
 		test('is the default export, for a loader the file declares a variable of the same name for', () => {
-			const bindings = collectImportBindings(
-				sourceFile("const lazy = React.lazy;\nconst A = lazy(() => import('./a'));"),
-			);
+			const bindings = bindingsOf("const lazy = React.lazy;\nconst A = lazy(() => import('./a'));");
 			expect(bindings).toStrictEqual([named('A')]);
 		});
 
 		test('is none for a default import of another module under any name', () => {
-			const bindings = collectImportBindings(
-				sourceFile("import load from './load';\nconst A = load(() => import('./a'));"),
-			);
+			const bindings = bindingsOf("import load from './load';\nconst A = load(() => import('./a'));");
 			expect(bindings).toContainEqual(unnamed);
 		});
 
@@ -392,7 +373,7 @@ describe('collectImportBindings', () => {
 				"const A = lazy(() => import('./a').then(({ default: C }) => ({ default: C })));",
 			],
 		])('is the default export, for %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toStrictEqual([named('A')]);
+			expect(bindingsOf(code)).toStrictEqual([named('A')]);
 		});
 
 		test.each([
@@ -418,7 +399,7 @@ describe('collectImportBindings', () => {
 				"const A = lazy(async () => { const { B: C } = await import('./a'); return C; });",
 			],
 		])('is the export the loader reads, for %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toStrictEqual([named('A', 'B')]);
+			expect(bindingsOf(code)).toStrictEqual([named('A', 'B')]);
 		});
 
 		test.each([
@@ -489,7 +470,7 @@ describe('collectImportBindings', () => {
 				"const A = lazy(() => import('./a').then(({ B }) => other));",
 			],
 		])('is none, for %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toStrictEqual([unnamed]);
+			expect(bindingsOf(code)).toStrictEqual([unnamed]);
 		});
 
 		test.each([
@@ -511,7 +492,7 @@ describe('collectImportBindings', () => {
 			['a non-null assertion on the export', "const A = (await import('./a')).default!;", 'A', 'default'],
 			['a default value in the pattern', "const { B: A = X } = await import('./a');", 'A', 'B'],
 		])('is the variable the awaited import is read into, for %s', (_, code, localName, importedName) => {
-			expect(collectImportBindings(sourceFile(code))).toStrictEqual([named(localName, importedName)]);
+			expect(bindingsOf(code)).toStrictEqual([named(localName, importedName)]);
 		});
 
 		test.each([
@@ -535,14 +516,12 @@ describe('collectImportBindings', () => {
 			['an assignment', "let A; A = (await import('./a')).default;"],
 			['a member of the export', "const A = (await import('./a')).default.B;"],
 		])('is none for an awaited import read into %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toStrictEqual([unnamed]);
+			expect(bindingsOf(code)).toStrictEqual([unnamed]);
 		});
 
 		test('is the key of a component registered with a loader that reads the module in a statement', () => {
-			const bindings = collectImportBindings(
-				sourceFile(
-					"export default { components: { A: defineAsyncComponent(async () => { const m = await import('./a'); return m; }) } };",
-				),
+			const bindings = bindingsOf(
+				"export default { components: { A: defineAsyncComponent(async () => { const m = await import('./a'); return m; }) } };",
 			);
 			expect(bindings).toStrictEqual([named('A')]);
 		});
@@ -603,7 +582,7 @@ describe('collectImportBindings', () => {
 				"const l = React.lazy;\nfunction f() {\n\tconst A = l(() => import('./a'));\n}",
 			],
 		])('is the variable assigned to, for a loader aliased by an assignment: %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toContainEqual(named('A'));
+			expect(bindingsOf(code)).toContainEqual(named('A'));
 		});
 
 		test.each([
@@ -665,7 +644,7 @@ describe('collectImportBindings', () => {
 				"const UI = await import('./a').then(m => m, () => fallback);",
 			],
 		])('is none for %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toStrictEqual([unnamed]);
+			expect(bindingsOf(code)).toStrictEqual([unnamed]);
 		});
 
 		test.each([
@@ -675,23 +654,21 @@ describe('collectImportBindings', () => {
 			['the whole module in parentheses', "const UI = (await import('./a'));"],
 			['the whole module in a function body', "async function f() {\n\tconst UI = await import('./a');\n}"],
 		])('is a namespace under the variable the awaited import is read into, for %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toStrictEqual([
+			expect(bindingsOf(code)).toStrictEqual([
 				{ localName: 'UI', importedName: '*', source: './a', type: 'namespace' },
 			]);
 		});
 
 		test('is a namespace for an awaited import in the head of a `for` in the loader function', () => {
-			const bindings = collectImportBindings(
-				sourceFile("const A = lazy(async () => {\n\tfor (const m = await import('./a'); ; ) {}\n});"),
+			const bindings = bindingsOf(
+				"const A = lazy(async () => {\n\tfor (const m = await import('./a'); ; ) {}\n});",
 			);
 			expect(bindings).toStrictEqual([{ localName: 'm', importedName: '*', source: './a', type: 'namespace' }]);
 		});
 
 		test('names the loader variable A as the export B, not the awaited import B as B', () => {
-			const bindings = collectImportBindings(
-				sourceFile(
-					"const A = lazy(async () => { const { B } = await import('./a'); return { default: B }; });",
-				),
+			const bindings = bindingsOf(
+				"const A = lazy(async () => { const { B } = await import('./a'); return { default: B }; });",
 			);
 			expect(bindings).toStrictEqual([named('A', 'B')]);
 		});
@@ -746,45 +723,37 @@ describe('collectImportBindings', () => {
 				"const load = async () => { const m = await import('./a'); return m.default; };\nconst A = lazy(load);",
 			],
 		])('is the variable assigned to, for %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toStrictEqual([named('A')]);
+			expect(bindingsOf(code)).toStrictEqual([named('A')]);
 		});
 
 		test('is the key of a component registered in a `components` option', () => {
-			const bindings = collectImportBindings(
-				sourceFile(
-					"const load = () => import('./a');\nexport default { components: { Item: defineAsyncComponent(load) } };",
-				),
+			const bindings = bindingsOf(
+				"const load = () => import('./a');\nexport default { components: { Item: defineAsyncComponent(load) } };",
 			);
 			expect(bindings).toStrictEqual([named('Item')]);
 		});
 
 		test('is the export `.then` reads', () => {
-			const bindings = collectImportBindings(
-				sourceFile("const load = () => import('./a').then(m => m.B);\nconst A = lazy(load);"),
-			);
+			const bindings = bindingsOf("const load = () => import('./a').then(m => m.B);\nconst A = lazy(load);");
 			expect(bindings).toStrictEqual([named('A', 'B')]);
 		});
 
 		test('names the import once under each variable of the loader calls that take the function', () => {
-			const bindings = collectImportBindings(
-				sourceFile("const load = () => import('./a');\nconst A = lazy(load);\nconst B = lazy(load);"),
+			const bindings = bindingsOf(
+				"const load = () => import('./a');\nconst A = lazy(load);\nconst B = lazy(load);",
 			);
 			expect(bindings).toStrictEqual([named('A'), named('B')]);
 		});
 
 		test('names the import under the variable of a wrapped loader call too, for a function declaration', () => {
-			const bindings = collectImportBindings(
-				sourceFile(
-					"function load() { return import('./a'); }\nconst A = lazy(load);\nconst B = memo(lazy(load));",
-				),
+			const bindings = bindingsOf(
+				"function load() { return import('./a'); }\nconst A = lazy(load);\nconst B = memo(lazy(load));",
 			);
 			expect(bindings).toStrictEqual([named('A'), named('B')]);
 		});
 
 		test('names the import under the call that takes the function, and leaves another use of it', () => {
-			const bindings = collectImportBindings(
-				sourceFile("const load = () => import('./a');\nconst A = lazy(load);\nconst p = load();"),
-			);
+			const bindings = bindingsOf("const load = () => import('./a');\nconst A = lazy(load);\nconst p = load();");
 			expect(bindings).toStrictEqual([named('A')]);
 		});
 
@@ -802,16 +771,14 @@ describe('collectImportBindings', () => {
 				"function load() { return import('./a'); }\nload = () => import('./b');\nconst A = lazy(load);",
 			],
 		])('names neither import for %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code)).map(b => [b.localName, b.source])).toStrictEqual([
+			expect(bindingsOf(code).map(b => [b.localName, b.source])).toStrictEqual([
 				['*', './a'],
 				['*', './b'],
 			]);
 		});
 
 		test('names the import of a `let` that is declared with the function and never assigned again', () => {
-			const bindings = collectImportBindings(
-				sourceFile("let load = () => import('./a');\nconst A = lazy(load);\nconst other = 1;"),
-			);
+			const bindings = bindingsOf("let load = () => import('./a');\nconst A = lazy(load);\nconst other = 1;");
 			expect(bindings).toStrictEqual([named('A')]);
 		});
 
@@ -844,7 +811,7 @@ describe('collectImportBindings', () => {
 				"const load = () => import('./a');\n{\n\tconst load = other;\n\tconst A = lazy(load);\n}",
 			],
 		])('is not named for %s', (_, code) => {
-			expect(collectImportBindings(sourceFile(code))).toStrictEqual([unnamed]);
+			expect(bindingsOf(code)).toStrictEqual([unnamed]);
 		});
 	});
 });

@@ -347,13 +347,34 @@ export default { render: () => <><A /></>, components: { Item } }
 			});
 
 			test('a script that declares no `lang` is not read as JSX, whatever another attribute says', async () => {
-				// `data-lang` is no `lang`: the lexer rejects the JSX, and the TypeScript parser reads JSX as TypeScript
+				// `data-lang` is no `lang`: so the script is no TSX, and its JSX is a syntax error
 				const source = `<script setup data-lang="tsx">
 import Item from "./Item.vue"
-const r = () => <><A /></>
+const r = () => <><A b={import('./Fake.vue')} /></>
 </script>`;
 				const result = await analyzeImports('App.vue', source);
-				expect(result!.bindings).toStrictEqual([]);
+				expect(result!.bindings).toStrictEqual([item]);
+			});
+
+			test.each(['ts', 'tsx'])('reads the rest of a script with a syntax error, in %s', async lang => {
+				const source = `<script setup lang="${lang}">
+import Item from "./Item.vue"
+const r = () => ${lang === 'tsx' ? '<><A /></>' : 'null'}
+const f = () => { await x }
+const x =
+</script>`;
+				const result = await analyzeImports('App.vue', source);
+				expect(result!.bindings).toStrictEqual([item]);
+			});
+
+			test.each([
+				['in a method on its own lines', 'components: { Item },\n  data() {\n    const = ;\n  },'],
+				['next to the registration', 'components: { Item }, data() { const = ; }'],
+				['in the registration', 'components: { Item, = }'],
+			])('reads the components of the Options API in a script with a syntax error %s', async (_, options) => {
+				const source = `<script>\nimport Item from "./Item.vue"\nexport default {\n  ${options}\n}\n</script>`;
+				const result = await analyzeImports('App.vue', source);
+				expect(result!.bindings).toStrictEqual([item]);
 			});
 		});
 	});

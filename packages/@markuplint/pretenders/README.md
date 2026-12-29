@@ -35,7 +35,7 @@ markuplint needs this package for the `pretenders.scan` and `pretenders.auto` op
 
 ### Platforms
 
-The JSX scanner runs native code, which is installed with this package on macOS and Windows (x64 and arm64) and on Linux (x64 and arm64, with glibc 2.28 or later, or with musl). It reads each `.js`, `.jsx`, `.ts` and `.tsx` file of a scan, those that a Vue, Svelte or Astro file imports included. If the code is not found, or on another platform, see [the FAQ](https://markuplint.dev/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code).
+This package runs native code, which is installed with this package on macOS and Windows (x64 and arm64) and on Linux (x64 and arm64, with glibc 2.28 or later, or with musl). Every scan needs it, whatever the language of the components: it reads JavaScript and TypeScript, the scripts of Vue, Svelte and Astro files included, and finds the files that they import. If the code is not found, or on another platform, see [the FAQ](https://markuplint.dev/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code).
 
 ## CLI usage
 
@@ -156,7 +156,7 @@ A name imported from a package is not looked up among the components of the proj
 - No `paths` pattern in the TypeScript project of the importing file matches it.
 - That project has no `baseUrl`.
 
-The TypeScript project of a file is the nearest `tsconfig.json`, or the nearest `jsconfig.json` if there is no tsconfig. If that file only has `references` to other projects, it is the referenced project whose `include` or `files` contain the importing file.
+The TypeScript project of a file is the nearest `tsconfig.json` or `jsconfig.json`. If a directory has both, it is the `tsconfig.json`. If that file only has `references` to other projects, it is the referenced project whose `include` or `files` contain the importing file.
 
 An alias that only a bundler knows (`resolve.alias` in Vite) therefore looks like a package. Declare it in `paths` in `tsconfig.json` or `jsconfig.json`.
 
@@ -341,9 +341,9 @@ The import resolver extracts the import bindings of a component file, which conn
 - Svelte `<script>` (via `@markuplint/svelte-parser/component-scanner`; the instance script is used before the module script)
 - Astro frontmatter (via `@markuplint/astro-parser/component-scanner`)
 - MDX top-level ESM (built-in)
-- JS/TS/JSX/TSX (`.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.mts`, `.cts`): analyzed with the TypeScript AST, because `es-module-lexer` cannot parse JSX syntax and non-standard TS constructs
+- JS/TS/JSX/TSX (`.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.mts`, `.cts`)
 
-A dynamic import with a string literal specifier (`import('./path')`) is a binding with `type: 'dynamic'`. Specifiers that are template literals or variables are excluded.
+A dynamic import with a string literal specifier (`import('./path')`) is a binding with `type: 'dynamic'`. A template literal without substitutions is such a string too. Other template literals and variables are excluded.
 
 A dynamic import gets the name that it is assigned to if its loader function is passed to a loader. Loaders are recognized by name: `lazy` (also `React.lazy`), `defineAsyncComponent`, `dynamic` (Next.js), and `loadable` and `Loadable` (react-loadable). Other names for a loader are recognized too:
 
@@ -422,7 +422,7 @@ const pretenders = await scan([
 | ------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `files`                        | `readonly string[]`  | Absolute file paths to scan                                                                                                                                                                                                                         |
 | `options.ignoreComponentNames` | `readonly string[]`  | Component names to exclude from results (in a Vue, Svelte or Astro file, names are converted to PascalCase: `base-button` is `BaseButton`)                                                                                                          |
-| `options.followImports`        | `boolean`            | Whether the JSX scanner also scans the files that the given JS/TS files import (default `true`; `autoScan` passes `false` to keep its own depth limit)                                                                                              |
+| `options.followImports`        | `boolean`            | Whether the JSX scanner also scans the files that the given JS/TS files import, by a relative path, the name of a workspace package, or an alias of `paths` (default `true`; `autoScan` passes `false` to keep its own depth limit)                 |
 | `options.dependencies`         | `Set<string>`        | A set to which the scan adds the files that its result depends on (see [Dependencies](#dependencies))                                                                                                                                               |
 | `options.entry`                | `PretenderScanEntry` | The file being linted, `{ filePath: string; bindings: readonly ImportBinding[] }` (`filePath` is absolute). The names that it gives to imported components are added as pretenders. `autoScan` passes it. A `scan` of a fixed set of files has none |
 
@@ -478,7 +478,7 @@ const pretenders = await templateScanner(
 
 ### `analyzeImports(filePath, source)`
 
-Extracts the import bindings of a component file. The framework is detected from the file extension. For `.vue`, `.svelte`, `.astro`, and `.mdx`, the script, frontmatter or ESM block is extracted first. `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.mts`, and `.cts` are analyzed with the TypeScript AST, which can parse JSX syntax (`es-module-lexer` cannot).
+Extracts the import bindings of a component file. The framework is detected from the file extension. For `.vue`, `.svelte`, `.astro`, and `.mdx`, the script, frontmatter or ESM block is extracted first. If the code has a syntax error, the bindings of the statements without one are still found.
 
 Returns `null` if the file extension is not one of the above.
 
@@ -568,13 +568,13 @@ const resolved = await disambiguatePretenders(pretenders, {
 
 #### Parameters
 
-| Parameter              | Type                   | Description                                                                                                    |
-| ---------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `pretenders`           | `readonly Pretender[]` | The resolved list of pretenders                                                                                |
-| `options.filePath`     | `string`               | Absolute path of the file being linted                                                                         |
-| `options.sourceCode`   | `string`               | Full source text of the file being linted                                                                      |
-| `options.dependencies` | `Set<string>`          | A set to which the `tsconfig.json` files used to resolve imports are added (see [Dependencies](#dependencies)) |
-| `options.cwd`          | `string`               | The project root. Set it when the project itself is under a `node_modules` directory                           |
+| Parameter              | Type                   | Description                                                                                                                        |
+| ---------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `pretenders`           | `readonly Pretender[]` | The resolved list of pretenders                                                                                                    |
+| `options.filePath`     | `string`               | Absolute path of the file being linted                                                                                             |
+| `options.sourceCode`   | `string`               | Full source text of the file being linted                                                                                          |
+| `options.dependencies` | `Set<string>`          | A set to which the `tsconfig.json` and `jsconfig.json` files used to resolve imports are added (see [Dependencies](#dependencies)) |
+| `options.cwd`          | `string`               | The project root. Set it when the project itself is under a `node_modules` directory                                               |
 
 #### Returns
 
@@ -603,28 +603,27 @@ const pretenders = await autoScan('/absolute/path/to/Page.tsx', sourceCode);
 
 `Promise<Pretender[]>`: the pretenders for the entry file and the files that it imports.
 
-Results are cached for each entry path. A cached result is used when `sourceCode` and `options.depth` are the same. The modification time is not used, because unsaved content in an editor has none.
+The result of the last entry file is cached. It is used again when the path, `sourceCode` and `options.depth` are the same. The modification time is not used, because unsaved content in an editor has none.
 
-Files in `node_modules` are not followed, and circular imports are handled. In a JS/TS file, and in the top-level ESM of an MDX entry file, re-exports (`export ... from`, except type-only ones) are followed like imports, so the files that a barrel file re-exports from are also found. The depth limit applies to every file type. In JSX/TSX files too, TypeScript does not follow imports beyond the collected files.
+Files in `node_modules` are not followed, and circular imports are handled. In a JS/TS file, and in the top-level ESM of an MDX entry file, re-exports (`export ... from`, except type-only ones) are followed like imports, so the files that a barrel file re-exports from are also found. The depth limit applies to every file type. In JSX/TSX files too, no import is followed beyond the collected files.
 
 ### Dependencies
 
 `scan`, `autoScan` and `disambiguatePretenders` have an optional `dependencies` set. They add to it the absolute paths of the files that their result depends on, normalized with `/`. A program with a watch mode can watch these files to know when to resolve the pretenders again. The set gets:
 
 - the files passed to the scan
-- the source files that the TypeScript program reaches from them through relative imports and the names of workspace packages (a package that is linked into `node_modules` is recorded by its real path)
+- the JS/TS files that they import, and those that these import: by a relative path, by the name of a workspace package (a package that is linked into `node_modules` is recorded by its real path), or by an alias of the `paths` in a `tsconfig.json` or `jsconfig.json`
 - the files used to resolve an imported component (barrel files and the files that they re-export from)
-- the `tsconfig.json` used to resolve the imports, and the configs that it `extends`
+- the `tsconfig.json` or `jsconfig.json` used to resolve the imports, the projects that it references, and the configs that these `extends`
 
 It does not get:
 
 - declaration files and anything under `node_modules`. This includes the `.ts` and `.tsx` source of an installed package, which a plain `scan()` scans and `autoScan` does not
 - files that do not exist yet (a candidate for an import, a nearer `tsconfig.json`, a new match of a glob)
-- files that a plain `scan()` could reach only through a `paths` alias. The TypeScript program of the JSX scanner does not use a `tsconfig.json`, so it can't resolve aliases (`autoScan` resolves them itself)
 
 ### `clearPretenderCaches()`
 
-Clears the caches used to resolve imports and exports (module resolution, export tables, parsed JSX source files, `autoScan` results). These caches never expire. A program that keeps running and resolves pretenders again after files are edited (watch mode, an editor extension) must call this after each edit to a file in the `dependencies`. Otherwise changes such as a renamed export or a new `paths` alias in the tsconfig have no effect until the process ends.
+Clears the caches used to resolve imports and exports (module resolution, export tables, parsed files, `autoScan` results). These caches never expire. A program that keeps running and resolves pretenders again after files are edited (watch mode, an editor extension) must call this after each edit to a file in the `dependencies`. Otherwise changes such as a renamed export or a new `paths` alias in the tsconfig have no effect until the process ends.
 
 ```ts
 import { clearPretenderCaches } from '@markuplint/pretenders';

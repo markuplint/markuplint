@@ -2700,7 +2700,6 @@ __metadata:
     "@markuplint/svelte-parser": "npm:5.11.0"
     "@markuplint/test-tools": "npm:5.11.0"
     "@markuplint/vue-parser": "npm:5.11.0"
-    es-module-lexer: "npm:^3.0.6"
     glob: "npm:^15.0.9"
     meow: "npm:^14.1.0"
     typescript: "npm:~6.0.3"
@@ -8331,7 +8330,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"es-module-lexer@npm:^3.0.4, es-module-lexer@npm:^3.0.6":
+"es-module-lexer@npm:^3.0.4":
   version: 3.0.6
   resolution: "es-module-lexer@npm:3.0.6"
   checksum: 10c0/ff6b05a95656c6c12460726bbda7c4a015755021002c726a6aabc5e988045737047c40697233cfb13c5f4c10ca6dab3bc39d68de372da3612ef7e42b0a80a8fc

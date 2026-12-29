@@ -571,6 +571,16 @@ describe('autoScan', () => {
 			});
 		});
 
+		test('a barrel with a syntax error leads to the components of its other statements', async () => {
+			await writeUiBarrel(
+				tmpDir,
+				"export { Link } from './Base';\nconst x = ;\nexport { IconButton } from './Base';",
+			);
+			const result = await autoScan(path.join(tmpDir, 'App.tsx'), entrySource);
+			expect(result.find(p => p.selector === 'Link')).toMatchObject({ as: { element: 'a' } });
+			expect(result.find(p => p.selector === 'IconButton')).toMatchObject({ as: { element: 'button' } });
+		});
+
 		test('a star re-export from a barrel resolves to the re-exported component', async () => {
 			await writeUiBarrel(tmpDir, "export * from './Base';");
 

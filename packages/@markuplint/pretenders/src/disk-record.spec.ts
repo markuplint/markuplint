@@ -5,7 +5,15 @@ import path from 'node:path';
 import { waitForNextTimeStamp } from '@markuplint/test-tools/disk-clock';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { closeDiskRecord, recordAbsence, recordMissingPackage, recordRead, startDiskRecord } from './disk-record.js';
+import {
+	closeDiskRecord,
+	currentDiskRecord,
+	recordAbsence,
+	recordMissingPackage,
+	recordRead,
+	recordWrite,
+	startDiskRecord,
+} from './disk-record.js';
 
 let directory = '';
 
@@ -244,4 +252,37 @@ describe('a record that has ended', () => {
 		closeDiskRecord();
 		expect(record.isCurrent()).toBe(false);
 	});
+});
+
+describe('a file that has been written by the process', () => {
+	beforeEach(async () => {
+		await mkdir(at('ui'));
+		await writeFile(at('ui', 'a.tsx'), 'a');
+		await wait(10);
+	});
+
+	test('is a change when it was read', () => {
+		const record = startDiskRecord();
+		recordRead(at('ui', 'a.tsx'));
+		expect([recordWrite(at('b.tsx')), record.isCurrent()]).toStrictEqual([false, true]);
+		expect([recordWrite(at('ui', 'a.tsx')), record.isCurrent()]).toStrictEqual([true, false]);
+	});
+
+	test.each([
+		['its real path, and written by a link', 'ui', 'linked'],
+		['a link, and written by its real path', 'linked', 'ui'],
+	])('is a change when it was read by %s', async (_, read, written) => {
+		await symlink(at('ui'), at('linked'), 'junction');
+		const record = startDiskRecord();
+		recordRead(at(read, 'a.tsx'));
+		expect([recordWrite(at(written, 'a.tsx')), record.isCurrent()]).toStrictEqual([true, false]);
+	});
+});
+
+test('the record of now ends with the caches', () => {
+	const record = startDiskRecord();
+	recordRead(at('a.tsx'));
+	expect([currentDiskRecord(), record.size, record.isClosed]).toStrictEqual([record, 1, false]);
+	closeDiskRecord();
+	expect(record.isClosed).toBe(true);
 });
