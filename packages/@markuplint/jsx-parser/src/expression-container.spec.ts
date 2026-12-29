@@ -96,12 +96,24 @@ describe('the elements of a function whose result is rendered where it is writte
 		expect(read(expression)).toStrictEqual({ children, others });
 	});
 
-	test.each([
-		['{[<b/>].map(b => <i/>)}', ['<i/>'], ['<b/>']],
-		['{[a && <b/>].filter(Boolean)}', [], ['<b/>']],
-		['{a(<b/>)(<i/>)}', ['<i/>'], ['<b/>']],
-	])('nor are those that other code is called on: %s', (expression, children, others) => {
-		expect(read(expression)).toStrictEqual({ children, others });
+	test.each([['{[<b/>].map(b => <i/>)}', ['<i/>'], ['<b/>']]])(
+		'nor are those that other code is called on: %s',
+		(expression, children, others) => {
+			expect(read(expression)).toStrictEqual({ children, others });
+		},
+	);
+
+	test('nor are those of a call whose result is called, and what that one is given is in an element that is not known', () => {
+		const { nodeList } = parser.parse('<p>{a(<b/>)(<i/>)}</p>');
+		const nameOfParent = (raw: string) => {
+			const uuid = nodeList.find(node => node.raw === raw)!.parentNodeUuid;
+			return nodeList.find(node => node.uuid === uuid)?.nodeName;
+		};
+		expect([nameOfParent('<b/>'), nameOfParent('<i/>')]).toStrictEqual([undefined, '#unknown']);
+	});
+
+	test('are children of the expression when they are items of a list that a method gives back', () => {
+		expect(read('{[a && <b/>].filter(Boolean)}')).toStrictEqual({ children: ['<b/>'], others: [] });
 	});
 
 	test.each([

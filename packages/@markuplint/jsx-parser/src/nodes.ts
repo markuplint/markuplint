@@ -22,7 +22,7 @@ import type { JsxNodes } from '@markuplint/js-native';
 import type { Token } from '@markuplint/parser-utils';
 
 import { NativeCodeError } from '@markuplint/js-native';
-import { ParserError, PositionFinder } from '@markuplint/parser-utils';
+import { createUnknownElement, ParserError, PositionFinder } from '@markuplint/parser-utils';
 
 /**
  * How many levels of nodes a source can have. An element with a text in it has two.
@@ -53,6 +53,12 @@ const COMMENT = 3;
 const EXPRESSION = 4;
 /** `{...a}` between the tags of an element. */
 const SPREAD_CHILD = 5;
+/** What stands around an element that is given to code. */
+const UNKNOWN = 6;
+/** What is rendered in another place of the document. */
+const ELSEWHERE = 7;
+/** The part of an expression that gives elements which are written in another place. */
+const VALUE = 8;
 
 const SPREAD_ATTRIBUTE = 0;
 const NO_VALUE = 1;
@@ -68,7 +74,15 @@ const RENDERS_CHILD_NODES = [
 	undefined,
 	'always',
 	'together',
+	'one',
 ] as const satisfies readonly MLASTPreprocessorSpecificBlock['rendersChildNodes'][];
+
+const BLOCK_NAMES = {
+	[EXPRESSION]: '#ps:JSXExpressionContainer',
+	[SPREAD_CHILD]: '#ps:JSXSpreadChild',
+	[ELSEWHERE]: '#ps:JSXPortal',
+	[VALUE]: '#ps:JSXValue',
+} as const;
 
 type Writable<T> = { -readonly [Key in keyof T]: T[Key] };
 
@@ -203,11 +217,17 @@ export function toNodeList(
 		nodeList.push(node);
 		(parent?.childNodes as MLASTChildNode[] | undefined)?.push(node);
 	};
+	/** The nodes that come before the one that they are in: an element that is rendered where a variable is. */
+	const early: { readonly node: number; readonly parent: number }[] = [];
 	while (next < numbers.length) {
 		const kind = read();
 		const start = read();
 		const end = read();
-		const parent = nodeList[read() - 1] as MLASTElement | MLASTPreprocessorSpecificBlock | undefined;
+		const parentIndex = read() - 1;
+		const parent = nodeList[parentIndex] as MLASTElement | MLASTPreprocessorSpecificBlock | undefined;
+		if (parentIndex >= nodeList.length) {
+			early.push({ node: nodeList.length, parent: parentIndex });
+		}
 		const common = { depth: depth + read(), parentNodeUuid: parent?.uuid ?? null };
 		if (common.depth >= MAX_LEVELS) {
 			throw new ParserError(
@@ -289,22 +309,33 @@ export function toNodeList(
 				);
 				break;
 			}
+			case UNKNOWN: {
+				add(
+					createUnknownElement(token(source, start, end), { ...common, namespace: NAMESPACES[read()]! }),
+					parent,
+				);
+				break;
+			}
 			case EXPRESSION:
+			case ELSEWHERE:
+			case VALUE:
 			case SPREAD_CHILD: {
 				const whole = token(source, start, end);
 				const { isEach, ...rendered } =
-					kind === EXPRESSION ? readExpression(start) : { isEach: false, rendersUnknownElement: true };
+					kind === SPREAD_CHILD ? { isEach: false, rendersUnknownElement: true } : readExpression(start);
 				add(
 					{
 						...whole,
 						...common,
 						type: 'psblock',
-						nodeName: kind === EXPRESSION ? '#ps:JSXExpressionContainer' : '#ps:JSXSpreadChild',
+						nodeName: BLOCK_NAMES[kind],
 						blockBehavior: isEach ? { type: 'each', expression: whole.raw } : null,
 						childNodes: [],
 						isBogus: false,
 						isFragment: true,
-						...rendered,
+						...(kind === ELSEWHERE
+							? { ...rendered, rendersElsewhere: true, rendersUnknownElement: false, renderedText: [] }
+							: rendered),
 					},
 					parent,
 				);
@@ -316,6 +347,16 @@ export function toNodeList(
 				);
 			}
 		}
+	}
+	for (const { node, parent } of early) {
+		const child = nodeList[node] as Writable<MLASTChildNode>;
+		const { uuid, childNodes } = nodeList[parent] as MLASTElement | MLASTPreprocessorSpecificBlock;
+		child.parentNodeUuid = uuid;
+		(childNodes as MLASTChildNode[]).push(child as MLASTChildNode);
+	}
+	for (const { parent } of early) {
+		const { childNodes } = nodeList[parent] as MLASTElement | MLASTPreprocessorSpecificBlock;
+		(childNodes as MLASTChildNode[]).sort((a, b) => a.offset - b.offset);
 	}
 	return nodeList;
 }
