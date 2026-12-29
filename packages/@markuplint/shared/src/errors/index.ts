@@ -91,9 +91,11 @@
  * `@markuplint/selector`); consumers should import from the domain package
  * when one exists. Package-local errors that are not part of the tier
  * classification intentionally stay in their own package: `CircularReferenceError`
- * in `@markuplint/file-resolver`, and `NativeCodeError` in `@markuplint/js-native`,
- * which ends the run, because the installation is at fault and every file of that
- * parser would fail alike.
+ * in `@markuplint/file-resolver`, and `NativeCodeError` in `@markuplint/js-native`.
+ * That one ends the run when a parser throws it, because the installation is at fault and
+ * every file of that parser would fail alike. When the scan of components throws it, it is
+ * the `config-error` of each file whose configuration asks for the scan, as a missing
+ * `@markuplint/pretenders` is: the other files can be linted.
  */
 
 export { ConfigLoadError } from './config-error.js';
