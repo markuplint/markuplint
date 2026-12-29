@@ -60,7 +60,7 @@ fn has_what_is_made_for_each_item() {
         ("return p.a.flatMap(i => <a />);", &["list(<a>*)"]),
         (
             "return [<a />, p.b && <b />, null].filter(Boolean);",
-            &["list(<a>, param0.b|<b>*)"],
+            &["list(<a>, falsy|<b>*)"],
         ),
         ("return [<a />, <b />].filter(p.f);", &["list(<a>*, <b>*)"]),
         ("return { map: () => <a /> }.map(i => <b />);", &["?"]),

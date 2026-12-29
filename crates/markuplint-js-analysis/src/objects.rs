@@ -8,7 +8,7 @@ use rustc_hash::FxHashSet;
 
 use crate::{
     calls::Called,
-    changes::{Argument, Changes, Role},
+    changes::{Argument, Changes, Role, Subject},
     function::{Arguments, Frame, FrameId, Function, Node, UNKNOWN},
     origin::{Attribute, Item, Literal, Value},
     unit::{Kind, Name, Unit},
@@ -19,6 +19,8 @@ use crate::{
 pub struct Read {
     values: Rc<[Value]>,
     can_be_absent: bool,
+    /// Whether one of the values is `undefined` whenever the object is without it, as the same property of the input is.
+    is_absence_said: bool,
 }
 
 /// What an object has that has nothing of its own.
@@ -112,6 +114,7 @@ impl<'a> Function<'a> {
                 let Read {
                     values: of_it,
                     can_be_absent,
+                    is_absence_said,
                 } = self.read(*source, name);
                 // What it has of the input is written to as well
                 let is_of_the_input = |value: &Value| matches!(self.node(*value), Node::Property { .. });
@@ -122,7 +125,7 @@ impl<'a> Function<'a> {
                         *value
                     }
                 }));
-                if can_be_absent {
+                if can_be_absent && !is_absence_said {
                     values.push(if OF_EVERY_OBJECT.contains(&name) {
                         UNKNOWN
                     } else {
@@ -169,6 +172,7 @@ impl<'a> Function<'a> {
         let unknown = Read {
             values: Rc::new([UNKNOWN]),
             can_be_absent: true,
+            is_absence_said: false,
         };
         match self.read.borrow().get(&(object, name)) {
             Some(Some(read)) => return read.clone(),
@@ -178,6 +182,8 @@ impl<'a> Function<'a> {
         self.read.borrow_mut().insert((object, name), None);
         let mut values = vec![];
         let mut can_be_absent = true;
+        // It is without the property when each part of it is, so what one of them says is enough
+        let mut is_absence_said = false;
         for part in self.parts(object).iter().rev() {
             match *part {
                 Attribute::Named { name: other, value } => {
@@ -190,6 +196,7 @@ impl<'a> Function<'a> {
                     let of_it = self.read_of_any(value, name);
                     values.extend(of_it.values.iter());
                     can_be_absent = of_it.can_be_absent;
+                    is_absence_said |= of_it.is_absence_said;
                 }
             }
             if !can_be_absent || !self.step() {
@@ -203,6 +210,7 @@ impl<'a> Function<'a> {
         let read = Read {
             values: values.into(),
             can_be_absent,
+            is_absence_said,
         };
         self.read.borrow_mut().insert((object, name), Some(read.clone()));
         read
@@ -212,7 +220,9 @@ impl<'a> Function<'a> {
     fn read_of_any(&self, value: Value, name: &'a str) -> Read {
         let mut values = vec![];
         let mut can_be_absent = self.is_resolving(value);
+        let mut is_absence_said = !can_be_absent;
         for source in &*self.resolve(value) {
+            let mut is_said = false;
             let is_absent = match self.node(*source) {
                 Node::Rest { taken, .. } if taken.contains(&name) => true,
                 // The items of a list, and the letters of a string, have the index as their name
@@ -231,6 +241,7 @@ impl<'a> Function<'a> {
                 _ if self.is_made(*source) => {
                     let read = self.read(*source, name);
                     values.extend(read.values.iter());
+                    is_said = read.is_absence_said;
                     read.can_be_absent
                 }
                 Node::Unknown => {
@@ -243,6 +254,7 @@ impl<'a> Function<'a> {
                         || self
                             .frame_of(*source)
                             .is_some_and(|frame| self.is_written(frame, |written| written.has_property(name)));
+                    is_said = !is_written;
                     values.push(if is_written {
                         UNKNOWN
                     } else {
@@ -252,10 +264,12 @@ impl<'a> Function<'a> {
                 }
             };
             can_be_absent |= is_absent;
+            is_absence_said &= is_said || !is_absent;
         }
         Read {
             values: values.into(),
             can_be_absent,
+            is_absence_said,
         }
     }
 
@@ -288,10 +302,20 @@ impl<'a> Function<'a> {
     fn parts_of(&self, object: Value) -> Vec<Attribute<'a>> {
         match self.node(object) {
             Node::Object(parts) => parts.to_vec(),
-            Node::Place(frame, id)
-                if !self.is_list(object) && !self.fate(frame, id, Role::itself(false), true).is_lost =>
-            {
-                self.first_parts(object)
+            Node::Place(frame, id) if !self.is_list(object) => {
+                let is_rest = self.defined(object, |_, _, _, definition| {
+                    matches!(definition.kind, Kind::Rest { .. })
+                });
+                let subject = if is_rest == Some(true) {
+                    Subject::Rest
+                } else {
+                    Subject::Object
+                };
+                if self.fate(frame, id, Role::itself(subject), true).is_lost {
+                    vec![ANYTHING]
+                } else {
+                    self.first_parts(object)
+                }
             }
             _ => vec![ANYTHING],
         }
@@ -430,7 +454,7 @@ impl<'a> Function<'a> {
         for Argument { call, index, role } in &changes.arguments {
             let call = self.place(frame, *call);
             let Called { frames, has_others } = self.called(call);
-            if has_others {
+            if has_others && !role.is_of_rest() {
                 return None;
             }
             for called in &*frames {
@@ -470,7 +494,7 @@ impl<'a> Function<'a> {
                     }
                 }
                 // Something that is not known has the object
-                _ if frame != FrameId::OWN => return None,
+                _ if frame != FrameId::OWN && !role.is_of_rest() => return None,
                 _ => {}
             }
         }
@@ -512,7 +536,7 @@ impl<'a> Function<'a> {
         let Node::Place(frame, id) = self.node(made) else {
             return None;
         };
-        let fate = self.fate(frame, id, Role::itself(true), true);
+        let fate = self.fate(frame, id, Role::itself(Subject::List), true);
         items.extend(fate.pushed.iter().map(|item| match *item {
             Item::One(value) | Item::Any(value) => Item::Any(value),
             Item::Each(list) => Item::Any(self.value(Node::Item { list, index: None })),

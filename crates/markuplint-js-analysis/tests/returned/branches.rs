@@ -20,7 +20,7 @@ fn has_what_is_left_of_the_left_side() {
         ("'a' in p && <b />", &["false", "<b>"]),
         ("p instanceof Date && <b />", &["false", "<b>"]),
         ("Boolean(p.a) && <b />", &["false", "<b>"]),
-        ("p.a && <b />", &["param0.a", "<b>"]),
+        ("p.a && <b />", &["falsy", "<b>"]),
         ("p.a > 0 || <b />", &["true", "<b>"]),
         ("!p.a ?? <b />", &["true", "false"]),
         ("void 0 ?? <b />", &["<b>"]),

@@ -3,7 +3,7 @@
 use std::{panic, thread};
 
 use markuplint_js_analysis::{
-    Analysis, Attribute, Element, Function, Imported, Item, Literal, Origin, Outside, Tag, Value, stack_for,
+    Analysis, Attribute, Element, Function, Imported, Ingredient, Item, Literal, Origin, Outside, Tag, Value, stack_for,
 };
 use oxc_allocator::Allocator;
 use oxc_parser::Source;
@@ -15,6 +15,7 @@ mod calls;
 mod closures;
 mod constants;
 mod control_flow;
+mod ingredients;
 mod limits;
 mod lists;
 mod names;
@@ -62,7 +63,35 @@ fn on_the_stack_for<T: Send>(source: &str, run: impl FnOnce() -> T + Send) -> T 
     })
 }
 
+/// What the first function of a source returns is made of, where it is not told.
+fn ingredients(source: &str) -> Vec<String> {
+    on_the_stack_for(source, || {
+        let result = for_functions(SourceType::tsx(), source, 1, |function, scoping| {
+            let mut writer = Writer::new(function, scoping);
+            let values = function.ingredients(function.result());
+            let written = values.into_iter().map(|Ingredient { value, is_input }| {
+                let written = writer.value(value);
+                if is_input { format!("({written})") } else { written }
+            });
+            written.collect()
+        });
+        result.into_iter().flat_map(|(_, result)| result).collect()
+    })
+}
+
 fn returned_here(source_type: SourceType, source: &str, count: usize) -> Vec<(String, Vec<String>)> {
+    for_functions(source_type, source, count, |function, scoping| {
+        Writer::new(function, scoping).all(function.returned())
+    })
+}
+
+/// Asks something of the first functions of a source. Each has the text of the function with it.
+fn for_functions(
+    source_type: SourceType,
+    source: &str,
+    count: usize,
+    ask: impl Fn(&Function<'_>, &Scoping) -> Vec<String>,
+) -> Vec<(String, Vec<String>)> {
     let allocator = Allocator::default();
     let parsed = Source::from_str(source, source_type, &allocator).parse();
     assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
@@ -75,7 +104,7 @@ fn returned_here(source_type: SourceType, source: &str, count: usize) -> Vec<(St
     let memory = Allocator::default();
     let functions = semantic.nodes().iter().filter_map(|node| {
         let result = match analysis.function(node.id(), &memory)? {
-            Ok(function) => Writer::new(&function, semantic.scoping()).all(function.returned()),
+            Ok(function) => ask(&function, semantic.scoping()),
             Err(failure) => vec![failure.to_string()],
         };
         Some((node.kind().span().source_text(source).to_owned(), result))
@@ -142,7 +171,13 @@ impl<'f, 'a> Writer<'f, 'a> {
             Origin::Function(_) => "function".to_owned(),
             Origin::Literal(Literal::String(text)) => format!("'{text}'"),
             Origin::Literal(Literal::Boolean(value)) => value.to_string(),
+            Origin::Literal(Literal::Number(number)) => number.value().to_string(),
             Origin::Literal(literal) => format!("{literal:?}").to_lowercase(),
+            Origin::Text(parts) => {
+                let parts: Vec<_> = parts.into_iter().map(|part| self.value(part)).collect();
+                format!("text({})", parts.join(" + "))
+            }
+            Origin::Falsy => "falsy".to_owned(),
             Origin::This => "this".to_owned(),
             Origin::Outside(Outside::Import { module, name }) => match name {
                 Imported::Module => format!("import({module})"),

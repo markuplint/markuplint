@@ -22,8 +22,9 @@
 //!
 //! These are followed, as components are made of them:
 //!
-//! - The branches of `?:`, `&&`, `||` and `??`, with what each side can still be there: `a && <b />` is the element, or what
-//!   `a` is when it is falsy.
+//! - The branches of `?:`, `&&`, `||` and `??`, with what each side can still be there: `a && <b />` is the element, or
+//!   something falsy.
+//! - The parts of a string that the code puts together.
 //! - A call of a function of the same file, for the arguments of that call, unless it is `async`, a generator or running
 //!   already. The function is one that is written where it is called, a variable that nothing writes to, or an argument.
 //! - `map`, `flatMap` and `filter` of a list, and `Children.map` of React.
@@ -48,6 +49,7 @@
 //! These could make a result wrong, and nothing of them is looked for:
 //!
 //! - Another function does not write to the props that it is given (`f(props)`), whether it is in the file or from elsewhere,
+//!   nor does one from elsewhere to the rest of them (`const { a, ...rest } = props; f(rest)`),
 //!   and nothing writes through a second way to them (`const a = [props]; a[0].b = 1`). React does not allow it. What the
 //!   function itself writes to a property of them makes that [`Origin::Unknown`], from its start to its end, and in the
 //!   functions that it calls.
@@ -80,6 +82,7 @@ mod captures;
 mod changes;
 mod function;
 mod graph;
+mod ingredients;
 mod objects;
 mod origin;
 #[cfg(test)]
@@ -89,4 +92,5 @@ mod unit;
 
 pub use analysis::{Analysis, Failure, stack_for};
 pub use function::Function;
-pub use origin::{Attribute, Element, Imported, Item, Literal, Origin, Outside, Tag, Value};
+pub use ingredients::Ingredient;
+pub use origin::{Attribute, Element, Imported, Item, Literal, Number, Origin, Outside, Tag, Value};

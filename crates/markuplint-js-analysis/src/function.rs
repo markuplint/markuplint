@@ -4,6 +4,7 @@ use std::{
     rc::Rc,
 };
 
+use oxc_ast::ast::BinaryOperator;
 use oxc_react_compiler::react_compiler_hir::{
     BlockId, IdentifierId, InstructionValue, JsxAttribute, JsxTag, PrimitiveValue,
 };
@@ -15,7 +16,7 @@ use crate::{
     calls::Called,
     changes::{Changes, Role},
     objects::{Fate, Read},
-    origin::{Attribute, Element, Item, Literal, Origin, Tag, Value},
+    origin::{Attribute, Element, Item, Literal, Number, Origin, Tag, Value},
     unit::{Definition, Guard, Kind, Site, Test, Unit, Written},
 };
 
@@ -44,6 +45,8 @@ pub struct Function<'a> {
     pub(crate) parts: Found<Value, Rc<[Attribute<'a>]>>,
     pub(crate) read: Found<(Value, &'a str), Read>,
     pub(crate) lists: Found<Value, Option<Rc<[Item]>>>,
+    /// Whether the first parameter is an object in any case ([`Self::given_an_object`]).
+    is_given_an_object: bool,
     steps: Cell<usize>,
     /// How many values are being resolved, each for the one before it.
     depth: Cell<usize>,
@@ -75,6 +78,8 @@ pub enum Arguments {
     /// Those of the function that is analysed.
     Own,
     Unknown,
+    /// Not known, but for what they are made of ([`Function::ingredients`]).
+    MadeOf(Value),
     Given(Rc<[Item]>),
 }
 
@@ -82,6 +87,8 @@ pub enum Arguments {
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub enum Node<'a> {
     Unknown,
+    /// See [`Origin::Falsy`].
+    Falsy,
     Literal(Literal<'a>),
     /// A value of the graph. The frame is one of the function that has it.
     Place(FrameId, IdentifierId),
@@ -112,6 +119,8 @@ pub enum Node<'a> {
         value: Value,
         is_deep: bool,
     },
+    /// Something in this value of which nothing else is known.
+    Within(Value),
     OneOf(Rc<[Value]>),
 }
 
@@ -163,6 +172,7 @@ impl<'a> Function<'a> {
             parts: RefCell::default(),
             read: RefCell::default(),
             lists: RefCell::default(),
+            is_given_an_object: false,
             steps: Cell::new(0),
             depth: Cell::new(0),
         };
@@ -177,14 +187,27 @@ impl<'a> Function<'a> {
         function
     }
 
+    /// Takes the function for one that is always called with an object first, as React calls a component. The default value of
+    /// that parameter is then never what it is.
+    #[must_use]
+    pub fn given_an_object(mut self) -> Self {
+        self.is_given_an_object = true;
+        self
+    }
+
     /// What a call of the function can give: the origins of the value of each `return`, and `undefined` when its end is
     /// reached. For an `async` function, that is what its promise resolves to. There is none when the function always throws.
     pub fn returned(&self) -> Vec<Origin<'a>> {
+        self.origins(self.result())
+    }
+
+    /// The value that has the origins of [`Self::returned`].
+    pub fn result(&self) -> Value {
         if self.unit(0).bodies[0].hir.generator {
             // An iterator, and not what it returns
-            return vec![Origin::Unknown];
+            return UNKNOWN;
         }
-        self.origins(self.value(Node::Returned(FrameId::OWN)))
+        self.value(Node::Returned(FrameId::OWN))
     }
 
     /// What can make `value`, in the order of the source as far as the graph keeps it, each origin once. There is none for a
@@ -193,13 +216,18 @@ impl<'a> Function<'a> {
     /// In a loop, an element can have itself in it (`x = <a>{x}</a>`): what follows the parts has to stop at a value that it
     /// is following already.
     pub fn origins(&self, value: Value) -> Vec<Origin<'a>> {
-        self.steps.set(MAX_STEPS);
+        self.restart();
         let mut seen = FxHashSet::default();
         self.resolve(value)
             .iter()
             .map(|source| self.origin(*source))
             .filter(|origin| seen.insert(origin.clone()))
             .collect()
+    }
+
+    /// Gives the steps of a new question.
+    pub(crate) fn restart(&self) {
+        self.steps.set(MAX_STEPS);
     }
 
     pub(crate) fn unit(&self, index: usize) -> Rc<Unit<'a>> {
@@ -401,7 +429,13 @@ impl<'a> Function<'a> {
             Node::Flat { value, is_deep } => Some(self.flat(value, is_deep)),
             Node::OneOf(values) => Some(values.to_vec()),
             Node::Rest { object, taken } => self.rest(object, &taken),
-            Node::Unknown | Node::Literal(_) | Node::Object(_) | Node::List { .. } | Node::Property { .. } => None,
+            Node::Within(_) => Some(vec![UNKNOWN]),
+            Node::Unknown
+            | Node::Falsy
+            | Node::Literal(_)
+            | Node::Object(_)
+            | Node::List { .. }
+            | Node::Property { .. } => None,
         }
     }
 
@@ -412,7 +446,8 @@ impl<'a> Function<'a> {
             return vec![UNKNOWN];
         }
         let sources = self.resolve(value);
-        let known = |source: Value| self.is_object(source) || matches!(self.node(source), Node::Literal(_));
+        let known =
+            |source: Value| self.is_object(source) || matches!(self.node(source), Node::Literal(_) | Node::Falsy);
         sources
             .iter()
             .map(|source| if known(*source) { *source } else { UNKNOWN })
@@ -441,13 +476,8 @@ impl<'a> Function<'a> {
                     return Some(vec![assigned]);
                 };
                 let sources = self.resolve(assigned);
-                Some(
-                    sources
-                        .iter()
-                        .copied()
-                        .filter(|source| self.can_be(*source, test))
-                        .collect(),
-                )
+                let sources = sources.iter().filter(|source| self.can_be(**source, test));
+                Some(sources.flat_map(|source| self.kept(*source, test)).collect())
             }
             Kind::Phi(operands) => {
                 let operands = operands
@@ -458,12 +488,12 @@ impl<'a> Function<'a> {
             Kind::Variable(ids) => Some(ids.iter().map(|id| place(*id)).collect()),
             Kind::Param(index) => match self.frame(frame).arguments {
                 Arguments::Own => None,
-                Arguments::Unknown => Some(vec![UNKNOWN]),
+                Arguments::Unknown | Arguments::MadeOf(_) => Some(vec![UNKNOWN]),
                 Arguments::Given(items) => Some(vec![self.argument(&items, *index)]),
             },
             Kind::RestOfParams(_) => match self.frame(frame).arguments {
                 Arguments::Given(_) => None,
-                Arguments::Own | Arguments::Unknown => Some(vec![UNKNOWN]),
+                Arguments::Own | Arguments::Unknown | Arguments::MadeOf(_) => Some(vec![UNKNOWN]),
             },
             Kind::Property { object, name } => self.property(value, place(*object), name),
             Kind::Computed { object, key } => Some(self.computed_property(value, place(*object), place(*key))),
@@ -494,7 +524,7 @@ impl<'a> Function<'a> {
                 }
             }
             Kind::This | Kind::Outside(_) | Kind::Rest { .. } => None,
-            Kind::Super => Some(vec![UNKNOWN]),
+            Kind::Super | Kind::RestOfList(_) => Some(vec![UNKNOWN]),
             Kind::Instruction(index) => match unit.instruction(definition.body, *index) {
                 InstructionValue::Primitive { value, .. } => match value {
                     PrimitiveValue::String(text) => Some(vec![
@@ -504,8 +534,10 @@ impl<'a> Function<'a> {
                     PrimitiveValue::Boolean(value) => Some(vec![self.literal(Literal::Boolean(*value))]),
                     PrimitiveValue::Null => Some(vec![self.literal(Literal::Null)]),
                     PrimitiveValue::Undefined => Some(vec![self.literal(Literal::Undefined)]),
-                    // The number itself is asked for by `can_be`
-                    PrimitiveValue::Number(_) | PrimitiveValue::BigInt { .. } => None,
+                    PrimitiveValue::Number(number) => {
+                        Some(vec![self.literal(Literal::Number(Number::new(number.value())))])
+                    }
+                    PrimitiveValue::BigInt { .. } => None,
                 },
                 InstructionValue::JSXText { value, .. } => Some(vec![
                     value
@@ -531,29 +563,28 @@ impl<'a> Function<'a> {
         self.is_resolving(value) || self.resolve(value).iter().any(|source| self.can_be(*source, test))
     }
 
+    /// What is left of a source that can be such a one.
+    fn kept(&self, source: Value, test: Test) -> Vec<Value> {
+        match (self.node(source), test) {
+            (Node::Literal(_), _) | (_, Test::Truthy | Test::Present | Test::Defined) => vec![source],
+            (_, Test::Falsy) => vec![self.value(Node::Falsy)],
+            (_, Test::Nullish) => [Literal::Null, Literal::Undefined]
+                .map(|literal| self.literal(literal))
+                .into(),
+        }
+    }
+
     fn can_be(&self, source: Value, test: Test) -> bool {
         let is_truthy = match self.node(source) {
+            Node::Falsy => return test != Test::Truthy,
             Node::Literal(literal) => match literal {
                 Literal::String(string) => !string.is_empty(),
                 Literal::Boolean(value) => value,
+                Literal::Number(number) => number.value() != 0.0 && !number.value().is_nan(),
                 Literal::Null => return matches!(test, Test::Falsy | Test::Nullish | Test::Defined),
                 Literal::Undefined => return matches!(test, Test::Falsy | Test::Nullish),
             },
-            Node::Place(..) => {
-                let number = self.instruction(source, |_, _, instruction| match instruction {
-                    InstructionValue::Primitive {
-                        value: PrimitiveValue::Number(number),
-                        ..
-                    } => Some(number.value()),
-                    _ => None,
-                });
-                match number.flatten() {
-                    Some(number) => number != 0.0 && !number.is_nan(),
-                    None if self.is_object(source) => true,
-                    None => return true,
-                }
-            }
-            _ if self.is_object(source) => true,
+            _ if self.is_known_object(source) => true,
             _ => return true,
         };
         match test {
@@ -578,11 +609,15 @@ impl<'a> Function<'a> {
                 }
                 match (self.node(*a), self.node(*b)) {
                     (Node::Literal(a), Node::Literal(b)) => {
-                        can_be |= a == b;
-                        can_differ |= a != b;
+                        let is_equal = match (a, b) {
+                            (Literal::Number(a), Literal::Number(b)) => a.is_equal(b),
+                            _ => a == b,
+                        };
+                        can_be |= is_equal;
+                        can_differ |= !is_equal;
                     }
-                    (Node::Literal(_), _) if self.is_object(*b) => can_differ = true,
-                    (_, Node::Literal(_)) if self.is_object(*a) => can_differ = true,
+                    (Node::Literal(_), _) if self.is_known_object(*b) => can_differ = true,
+                    (_, Node::Literal(_)) if self.is_known_object(*a) => can_differ = true,
                     _ => return (true, true),
                 }
             }
@@ -610,6 +645,17 @@ impl<'a> Function<'a> {
                     )
                 })
                 .unwrap_or(false)
+    }
+
+    /// Whether a source is an object, one that the function is given included.
+    fn is_known_object(&self, source: Value) -> bool {
+        self.is_object(source)
+            || self.is_given_an_object
+                && self
+                    .defined(source, |frame, _, _, definition| {
+                        frame == FrameId::OWN && matches!(definition.kind, Kind::Param(0))
+                    })
+                    .unwrap_or(false)
     }
 
     /// Whether a block can run in a call.
@@ -654,7 +700,7 @@ impl<'a> Function<'a> {
     }
 
     /// What makes a value that is its own source.
-    fn origin(&self, source: Value) -> Origin<'a> {
+    pub(crate) fn origin(&self, source: Value) -> Origin<'a> {
         if self.is_list(source) {
             return self
                 .items(source)
@@ -673,13 +719,48 @@ impl<'a> Function<'a> {
                 })
                 .unwrap_or(Origin::Unknown),
             Node::Object(_) => self.origin_of_object(source),
+            Node::Falsy => Origin::Falsy,
             Node::Unknown
             | Node::List { .. }
             | Node::Returned(_)
             | Node::Item { .. }
+            | Node::Within(_)
             | Node::Flat { .. }
             | Node::OneOf(_) => Origin::Unknown,
         }
+    }
+
+    /// Whether a value is a string in any case.
+    fn is_text(&self, value: Value, known: &mut FxHashMap<Value, bool>) -> bool {
+        let sources = self.resolve(value);
+        !sources.is_empty()
+            && sources.iter().all(|source| {
+                if matches!(self.node(*source), Node::Literal(Literal::String(_))) {
+                    return true;
+                }
+                if let Some(is_text) = known.get(source) {
+                    return *is_text;
+                }
+                // In a loop, a string can be made of itself: `a = a + 'b'`
+                known.insert(*source, true);
+                let sides = self.instruction(*source, |frame, _, instruction| match instruction {
+                    InstructionValue::TemplateLiteral { .. } => Some(vec![]),
+                    InstructionValue::BinaryExpression {
+                        operator: BinaryOperator::Addition,
+                        left,
+                        right,
+                        ..
+                    } => Some([left, right].map(|side| self.place(frame, side.identifier)).into()),
+                    _ => None,
+                });
+                let is_text = match sides.flatten().as_deref() {
+                    None => false,
+                    Some([]) => true,
+                    Some(sides) => sides.iter().any(|side| self.is_text(*side, known)),
+                };
+                known.insert(*source, is_text);
+                is_text
+            })
     }
 
     fn origin_of_place(
@@ -740,6 +821,32 @@ impl<'a> Function<'a> {
                         children: children.iter().flatten().map(|child| place(child.identifier)).collect(),
                         span,
                     }),
+                    InstructionValue::TemplateLiteral { quasis, subexprs, .. } => {
+                        let mut values = vec![];
+                        for (index, quasi) in quasis.iter().enumerate() {
+                            let text = quasi.cooked.as_ref().map(|text| text.as_str());
+                            values.push(
+                                text.flatten()
+                                    .map_or(UNKNOWN, |text| self.literal(Literal::String(text))),
+                            );
+                            values.extend(subexprs.get(index).map(|value| place(value.identifier)));
+                        }
+                        Origin::Text(values)
+                    }
+                    InstructionValue::BinaryExpression {
+                        operator: BinaryOperator::Addition,
+                        left,
+                        right,
+                        ..
+                    } => {
+                        let sides = [left, right].map(|side| place(side.identifier));
+                        // What is added to a string becomes one
+                        if sides.iter().any(|side| self.is_text(*side, &mut FxHashMap::default())) {
+                            Origin::Text(sides.into())
+                        } else {
+                            Origin::Unknown
+                        }
+                    }
                     _ => Origin::Unknown,
                 }
             }

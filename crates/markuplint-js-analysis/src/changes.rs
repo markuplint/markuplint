@@ -10,6 +10,16 @@ use crate::{
     unit::{Kind, Unit, Use, User},
 };
 
+/// What the changes are looked for of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Subject {
+    Object,
+    /// The rest of an object, which another function does not write to: the module documentation of the crate says that of
+    /// the props, and this is what a component makes of them.
+    Rest,
+    List,
+}
+
 /// What a value has to do with the object or the list whose changes are looked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Role {
@@ -17,17 +27,20 @@ pub struct Role {
     is_itself: bool,
     /// Whether it is surely a list. The methods of anything else are not known by their names.
     is_list: bool,
-    /// Whether what is looked for is a list.
-    is_of_list: bool,
+    subject: Subject,
 }
 
 impl Role {
-    pub fn itself(is_list: bool) -> Self {
+    pub fn itself(subject: Subject) -> Self {
         Self {
             is_itself: true,
-            is_list,
-            is_of_list: is_list,
+            is_list: subject == Subject::List,
+            subject,
         }
+    }
+
+    pub fn is_of_rest(self) -> bool {
+        self.subject == Subject::Rest
     }
 
     /// That of an object that has the value in it.
@@ -178,7 +191,7 @@ impl Walk<'_, '_> {
     /// `id` is something out of what has the object: that, or something else that has it.
     fn add_content(&mut self, id: IdentifierId, role: Role) {
         self.pending
-            .extend([(id, Role::itself(role.is_of_list)), (id, role.holder())]);
+            .extend([(id, Role::itself(role.subject)), (id, role.holder())]);
     }
 
     fn look_at(&mut self, one: Use, id: IdentifierId, role: Role) {
@@ -244,7 +257,7 @@ impl Walk<'_, '_> {
                 }
             }
             InstructionValue::CallExpression { callee, args, .. } => {
-                if callee.identifier == id {
+                if callee.identifier == id && !role.is_of_rest() {
                     self.lose();
                 }
                 self.call(id, role, result, callee.identifier, args);
@@ -263,7 +276,7 @@ impl Walk<'_, '_> {
             InstructionValue::TemplateLiteral { .. }
             | InstructionValue::UnaryExpression { .. }
             | InstructionValue::BinaryExpression { .. } => {
-                if !self.only_compares(instruction) {
+                if !self.only_compares(id, instruction) {
                     self.become_text(role);
                 }
             }
@@ -275,8 +288,8 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// Whether an operator only looks at which object, or what kind of thing, a value is.
-    fn only_compares(&self, instruction: &InstructionValue<'_>) -> bool {
+    /// Whether an operator only looks at which object, or what kind of thing, a value is, or at the names in it.
+    fn only_compares(&self, id: IdentifierId, instruction: &InstructionValue<'_>) -> bool {
         let is_nothing = |place: &Place| {
             let value = self.unit.original(place.identifier);
             matches!(
@@ -301,6 +314,7 @@ impl Walk<'_, '_> {
                 operator, left, right, ..
             } => match operator {
                 BinaryOperator::StrictEquality | BinaryOperator::StrictInequality => true,
+                BinaryOperator::In => right.identifier == id && left.identifier != id,
                 BinaryOperator::Equality | BinaryOperator::Inequality => is_nothing(left) || is_nothing(right),
                 _ => false,
             },
@@ -384,7 +398,7 @@ impl Walk<'_, '_> {
                 PlaceOrSpread::Spread(spread) => {
                     has_spread = true;
                     // Of the list itself, only the items are given
-                    if spread.place.identifier == id && !is_itself {
+                    if spread.place.identifier == id && !is_itself && !role.is_of_rest() {
                         self.lose();
                     }
                     continue;
@@ -422,6 +436,7 @@ impl Walk<'_, '_> {
                         self.give_items(&args[1..], role);
                     }
                 }
+                _ if has_spread && role.is_of_rest() => {}
                 _ if has_spread => self.lose(),
                 _ => self.changes.arguments.push(Argument {
                     call: result,
@@ -437,7 +452,10 @@ impl Walk<'_, '_> {
         let method = self.unit.method(function).map(|(_, name)| name);
         // A method of an object has that as its `this`
         let Some(name) = method.filter(|_| role.is_list) else {
-            return self.lose();
+            if !role.is_of_rest() {
+                self.lose();
+            }
+            return;
         };
         // These make strings of the items
         if ["join", "toSorted"].contains(&name) && !role.is_itself {

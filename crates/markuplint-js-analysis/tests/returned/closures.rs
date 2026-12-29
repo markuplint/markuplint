@@ -31,7 +31,6 @@ fn has_what_a_closure_writes() {
     }
     for body in [
         "const f = () => { x += 1; };",
-        "const f = () => { x ??= 1; };",
         "const f = () => { x++; };",
         "const f = () => { --x; };",
         "const f = () => { [x] = p.a; };",
@@ -44,6 +43,7 @@ fn has_what_a_closure_writes() {
     ] {
         assert_eq!(variable_after(body), ["<a>", "?"], "{body}");
     }
+    assert_eq!(variable_after("const f = () => { x ??= 1; };"), ["<a>", "1"]);
 }
 
 #[test]
