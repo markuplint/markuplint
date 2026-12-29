@@ -546,7 +546,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			this.#authoredElementName = options?.authoredElementName;
 
 			let frontMatter: string | null = null;
-			if (options?.ignoreFrontMatter) {
+			// Code that starts at an offset is not the head of a source, where front matter is
+			if (options?.ignoreFrontMatter && startsAtDocumentHead(options)) {
 				timer.push('ignoreFrontMatter');
 				// The masked BOM is part of the front matter's raw, not of what it is looked for in
 				const fm = ignoreFrontMatter(masked ? this.rawCode.slice(BOM.length) : this.rawCode);
