@@ -1,12 +1,18 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, test, expect } from 'vitest';
 
-import { installedWith, readWorkspaceManifests } from './workspace-manifests.js';
+import { installedWith, isInternal, readWorkspaceManifests } from './workspace-manifests.js';
 
 /**
  * Guards what installing `markuplint` brings: the packages that it loads only when a configuration needs
  * them (`@markuplint/pretenders`, and the parsers and frameworks behind it) are the user's to install, so
  * they are not reached through `dependencies` or `optionalDependencies` — the latter are installed by
  * default by npm, Yarn and pnpm.
+ *
+ * Of the packages that a user installs, only those of {@link WITH_TYPESCRIPT} bring the compiler of TypeScript, not even by
+ * a package of others: the native code reads TypeScript, and a project has the version that it wants.
  *
  * `@markuplint/textlint-plugin-markup` is the other way round: it depends on the packages of `markuplint`, and
  * none of them brings it, or textlint.
@@ -28,6 +34,71 @@ const OPTIONAL = [
 
 /** What the packages above depend on: a package of this repository that lists one directly brings it in by itself. */
 const FRAMEWORK_LIBRARIES = ['vue-eslint-parser', 'svelte', 'astro-eslint-parser', 'textlint', '@textlint/types'];
+
+/** They run the compiler: to parse a tagged template, and to compile the rule that they create. */
+const WITH_TYPESCRIPT = ['@markuplint/create-rule', '@markuplint/tagged-template-literal-parser'];
+
+/** What each package of others that is in `yarn.lock` depends on, by its name and range. */
+const locked = new Map<string, readonly string[]>(
+	readFileSync(path.resolve(import.meta.dirname, '../../../../yarn.lock'), 'utf8')
+		.split('\n\n')
+		.flatMap(block => {
+			const [key = '', ...lines] = block.trim().split('\n');
+			const start = lines.indexOf('  dependencies:') + 1;
+			const rest = start === 0 ? [] : lines.slice(start);
+			const end = rest.findIndex(line => !line.startsWith('    '));
+			const dependencies = (end === -1 ? rest : rest.slice(0, end)).map(line =>
+				line.trim().replaceAll('"', '').replace(': ', '@'),
+			);
+			return key
+				.replace(/:$/, '')
+				.replaceAll('"', '')
+				.split(', ')
+				.map(descriptor => [descriptor, dependencies] as const);
+		}),
+);
+
+/** Every package that installing one brings, those that the packages of others depend on included. */
+function allInstalledWith(name: string): ReadonlySet<string> {
+	const names = new Set(installedWith(name, manifests));
+	const queue = [...names].flatMap(internal => {
+		const manifest = manifests.get(internal);
+		return Object.entries({ ...manifest?.dependencies, ...manifest?.optionalDependencies })
+			.filter(([dependency]) => !isInternal(dependency))
+			.map(([dependency, range]) => `${dependency}@npm:${range}`);
+	});
+	const seen = new Set<string>();
+	for (let current = queue.shift(); current !== undefined; current = queue.shift()) {
+		if (seen.has(current)) {
+			continue;
+		}
+		seen.add(current);
+		names.add(current.slice(0, current.indexOf('@', 1)));
+		const dependencies = locked.get(current);
+		if (!dependencies) {
+			throw new Error(`yarn.lock has no ${current}`);
+		}
+		queue.push(...dependencies);
+	}
+	return names;
+}
+
+describe('the compiler of TypeScript', () => {
+	const published = [...manifests.values()].filter(manifest => !manifest.private).map(manifest => manifest.name);
+
+	test('comes with the packages that run it, and with no other', () => {
+		const names = published.filter(name => {
+			const all = allInstalledWith(name);
+			return all.has('typescript') || all.has('@typescript-eslint/typescript-estree');
+		});
+		expect(names.toSorted()).toStrictEqual(WITH_TYPESCRIPT);
+	});
+
+	test('the packages of others are followed', () => {
+		// `svelte` depends on it, and no package of this repository does
+		expect(allInstalledWith('@markuplint/svelte-parser')).toContain('esrap');
+	});
+});
 
 describe('what installing markuplint installs', () => {
 	test('reaches the core packages', () => {
