@@ -1035,7 +1035,46 @@ const Text = ({ align, ...rest }) => {
 </Text>;
 ```
 
-Names are compared case-insensitively. The JSX scanner sets this field for the props that a component destructures alongside the rest of its props (`({ align, ...rest }) => <p {...rest} />`). The template scanners for Vue, Svelte, and Astro don't set it.
+Names are compared case-insensitively. The scanners set this field. The JSX scanner sets it for the props that a component destructures alongside the rest of its props (`({ align, ...rest }) => <p {...rest} />`), and the template scanners for Vue, Svelte, and Astro set it for the props that the component declares.
+
+#### `as.dynamicAttrs` {#pretenders/as-dynamic-attrs}
+
+:::caution[Experimental]
+This property is **experimental** and may change in future releases.
+:::
+
+Specify `true` if the element may have attributes that you can't declare. Optional. The default is `false`.
+
+This is the case when the component spreads an object other than its props on the element, or writes an attribute only under a condition. Rules then don't report an attribute as missing.
+
+```jsx
+const Photo = ({ photo }) => {
+  return <img {...getImageProps(photo)} />;
+};
+```
+
+```json class=config
+{
+  "pretenders": [
+    {
+      "selector": "Photo",
+      "as": {
+        "element": "img",
+        "dynamicAttrs": true
+      }
+    }
+  ]
+}
+```
+
+```jsx
+{
+  /* Evaluated as <img {...unknown}>. A missing `alt` is not reported. */
+}
+<Photo photo={photo} />;
+```
+
+The scanners set this field.
 
 #### `as.elementFromAttr` {#pretenders/as-element-from-attr}
 
@@ -1127,6 +1166,8 @@ Specify an attribute value. Optional. If you omit it, the attribute is a boolean
 `fromAttr` looks up the attribute where the component is used, following the rules of the framework that renders it. In Vue, `my-label` and `myLabel` are the same prop, but `mylabel` is not. In JSX, the match is exact, so `Label` is not `label`. In an HTML-based syntax, names are compared as in the DOM, ignoring ASCII case. In `fromAttr`, write the name the way the component declares its prop.
 
 If the attribute is written twice, `fromAttr` uses the one that the framework keeps. In JSX and MDX, that is the last one, because a later prop replaces an earlier one. In Vue and in an HTML-based syntax, it is the first one. In JSX, `<MyButton label="a" label="b" />` results in `b`.
+
+If the attribute isn't written but the component has a spread (`<MyButton {...props} />`), the spread may pass the prop. In that case, Markuplint doesn't report the attribute as missing, as with an element that has a spread. Without `omitIfMissing`, the element has the attribute with an unknown value, which isn't checked.
 
 :::caution[Experimental]
 How `fromAttr` finds the attribute is **experimental** and may change in future releases.
@@ -1257,7 +1298,7 @@ Specify what the component renders in the outermost element, in order. Optional.
   - `contents`: the contents of the element, as a list in the same format. An empty list means that the element is empty. If you omit it, the contents are unknown.
   - `optional`: `true` if the component doesn't always render the element, because it is in a condition or a loop.
   - `inheritAttrs` and `omitInheritedAttrs`: as with [`as.inheritAttrs`](#asinheritattrs), the element has the attributes written on the component.
-  - `dynamicAttrs`: `true` if the element may have attributes that are not declared.
+  - `dynamicAttrs`: as with [`as.dynamicAttrs`](#pretenders/as-dynamic-attrs), the element may have attributes that are not declared.
 - `{ "text": "Save" }`: text that the component always renders there.
 - `{ "slot": true }`: the position of the children passed to the component.
 - `{ "dynamic": true }`: something whose content is unknown, such as an expression, a conditional, or another component. Markuplint then doesn't check whether a required child is missing.
@@ -1350,6 +1391,8 @@ Rules treat the elements and text in `contents` as part of the page, together wi
 - Anything the list leaves unknown is not reported: the contents of an element without `contents`, and anything that is `{ "dynamic": true }`. For example, `require-accessible-name` does not report a component whose only possible name is such an entry.
 - The list has no entry for slots other than the default one. Anything passed to such a slot (`<template #head>` in Vue, `slot="head"` in Astro) is assumed to be where the list leaves the content unknown, or anywhere in the component if the list leaves nothing unknown.
 
+In JSX, MDX and Svelte, the children of a component are a prop, so an attribute can also pass them. If a component has a `children` attribute or a spread (`<MyButton {...props} />`) but no children written in it, its children are unknown and are not reported as missing. This doesn't apply if `slots` is `null`.
+
 If the component renders several elements at its root, set `element` to `"#fragment"`. The component itself is then not an element, and its `contents` take its place in the parent.
 
 #### `filePath` {#pretenders/file-path}
@@ -1376,7 +1419,7 @@ This property is **experimental** and may change in future releases.
 
 In the **object form** of `pretenders`, the `scan` field enables **dynamic component scanning**. Markuplint scans your component files and creates the pretenders, so you don't have to list every component by hand.
 
-Scanning needs `@markuplint/pretenders`, which `markuplint` does not install. Add it to your project. To scan Vue, Svelte, or Astro files, you also need the parser package for that language (`@markuplint/vue-parser`, `@markuplint/svelte-parser`, `@markuplint/astro-parser`). Without `@markuplint/pretenders`, Markuplint fails with a message that says how to install it.
+Scanning needs `@markuplint/pretenders`, which `markuplint` does not install. Add it to your project. To scan Vue, Svelte, or Astro files, you also need the parser package for that language (`@markuplint/vue-parser`, `@markuplint/svelte-parser`, `@markuplint/astro-parser`). Without `@markuplint/pretenders`, Markuplint fails with a message that says how to install it. Reading `.js`, `.jsx`, `.ts` and `.tsx` files needs [native code](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code), which is installed with it on macOS, Windows and Linux.
 
 ```shell npm2yarn
 npm install -D @markuplint/pretenders
@@ -1591,6 +1634,7 @@ type OriginalNode = {
 
   inheritAttrs?: boolean;
   omitInheritedAttrs?: string[];
+  dynamicAttrs?: boolean; // @experimental
   elementFromAttr?: string;
   attrs?: {
     name: string;

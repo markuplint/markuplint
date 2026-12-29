@@ -306,6 +306,8 @@ Scanning needs `@markuplint/pretenders`, which `markuplint` does not install. To
 npm install -D @markuplint/pretenders
 ```
 
+The scan reads `.js`, `.jsx`, `.ts` and `.tsx` files with native code, which is installed with the package on macOS, Windows and Linux. See [the FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code) if it cannot be loaded, or if you use another platform.
+
 ```json class=config
 {
   "pretenders": {
