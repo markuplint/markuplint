@@ -3477,3 +3477,41 @@ test.each([
 		{ severity: 'error', line: 1, col, message: 'Require accessible name', raw: '<img src="b"/>' },
 	]);
 });
+
+test.each<[string, string[]]>([
+	['<button><template x-teleport="body"><b>a</b></template></button>', ['<button>']],
+	['<button><template x-teleport.prepend="body"><b>a</b></template></button>', ['<button>']],
+	['<button><template x-teleport="body"><b x-text="a"></b></template></button>', ['<button>']],
+	['<button><template x-teleport="body"><b>a</b></template>b</button>', []],
+	['<label>a<template x-teleport="body"><input></template></label>', ['<input>']],
+])(
+	'[require-accessible-name-238] what `x-teleport` renders gives no name to the element that it is written in: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);
+
+test.each<[string, string[]]>([
+	['<button>{createPortal(<b>a</b>, c)}</button>', ['<button>']],
+	['<button>{createPortal(<b>a</b>, c)}b</button>', []],
+	['const f = () => { const a = <b>a</b>; return <button>{a}</button>; };', []],
+	['const f = () => { const a = <img src="b" alt="" />; return <button>{a}</button>; };', ['<button>']],
+	['const f = () => { const a = <img src="b" alt="" />; return <button>{a} b</button>; };', []],
+	['const f = b => { const a = b ? <img src="b" alt="" /> : null; return <button>{a}</button>; };', ['<button>']],
+	['const f = b => { const a = b ? <img src="b" alt="" /> : "c"; return <button>{a}</button>; };', []],
+	['const f = b => { const a = b ? <img src="b" alt="" /> : b.c; return <button>{a}</button>; };', []],
+	['<button>{<img src="b" alt="" />}</button>', ['<button>']],
+	['<button>{(<img src="b" alt="" />)}</button>', ['<button>']],
+	['<button>{[<img src="b" alt="" />, "c"]}</button>', []],
+	['<button>{a(<img src="b" alt="" />)}</button>', []],
+])(
+	'[require-accessible-name-239] JSX: what an expression renders in an element gives its name: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);

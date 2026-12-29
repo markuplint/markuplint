@@ -8,6 +8,7 @@ import {
 	endsInAnotherFlatBranch,
 	getComputedRole,
 	getDOMValue,
+	getNodesInPlace,
 	getRenderedChildNodes,
 	hasUnknownContent,
 	isConditionalBlock,
@@ -415,17 +416,31 @@ export function getMovableCodeBetween<T extends RuleConfigValue, O extends Plain
 		.filter(({ code, table }) => {
 			const orderOfTable = order.get(table.uuid)!;
 			const isBeforeTable = (node: Element<T, O>) => (order.get(node.uuid) ?? Infinity) < orderOfTable;
-			// What is before a sibling that it is written after is moved out of that one
-			const isMovedOut = (node: Element<T, O>) =>
-				isBeforeTable(node) &&
-				node.startOffset > table.startOffset &&
-				(table.parentElement?.contains(node) ?? true);
+			const isMovedOut = (node: Element<T, O>) => isBeforeTable(node) && isMovedBefore(node, table);
 			// What the block renders is after what is moved out of the table before it, and before the table
 			const isBeforeOutput = (node: Element<T, O>) =>
 				isBeforeTable(node) && !(isMovedOut(node) && node.startOffset > code.startOffset);
 			return (isMovedOut(before) || isMovedOut(after)) && isBeforeOutput(before) && !isBeforeOutput(after);
 		})
 		.map(({ code }) => code);
+}
+
+/**
+ * Whether the HTML parser moves the node, or an element that it is in, before the table that it is written in. The offsets do
+ * not tell: JSX renders an element of a function before a table that it is written after, too.
+ */
+function isMovedBefore<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: Element<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	table: Element<T, O>,
+): boolean {
+	for (let moved: Element<T, O> | null = node; moved; moved = moved.parentElement) {
+		if (moved.movedBeforeUuid === table.uuid) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
@@ -909,7 +924,7 @@ function mayRenderUnknown<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	ask: (node: ChildNode<T, O>, components: boolean) => boolean,
 ): boolean {
-	const askChildren = () => [...node.getPureChildNodes()].some(child => ask(child, components));
+	const askChildren = () => getNodesInPlace(node).some(child => ask(child, components));
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
 		return node.isUnread ? !isBlankCode(node.raw) : !isConditionalBlock(node) && askChildren();
 	}
@@ -947,7 +962,7 @@ export function mayRenderUnknownElement<T extends RuleConfigValue, O extends Pla
 		// It is `false` when the code adds nothing to what is written in it, which may be a `slot`
 		return (
 			node.rendersUnknownElement ||
-			[...node.getPureChildNodes()].some(child => mayRenderUnknownElement(child, components))
+			getNodesInPlace(node).some(child => mayRenderUnknownElement(child, components))
 		);
 	}
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.renderedText) {
@@ -1062,7 +1077,7 @@ function someFragmentIn<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	predicate: (fragment: Element<T, O>) => boolean,
 ): boolean {
-	return [...node.getPureChildNodes()].some(child =>
+	return getNodesInPlace(node).some(child =>
 		child.is(child.ELEMENT_NODE)
 			? (child.isFragment || child.isRenderedAway) && predicate(child)
 			: child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && someFragmentIn(child, predicate),

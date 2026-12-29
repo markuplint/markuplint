@@ -704,3 +704,18 @@ test.each([
 		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
 	},
 );
+
+test.each<[string, string[]]>([
+	['<html><body><template x-teleport="body"><area alt="a" href="b"></template></body></html>', []],
+	['<html><body><template x-teleport="body"><div><area alt="a" href="b"></div></template></body></html>', []],
+	['<html><body><template x-if="a"><area alt="a" href="b"></template></body></html>', ['<area alt="a" href="b">']],
+])(
+	'[require-ancestor-070] what is above the content that `x-teleport` renders is not known: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);

@@ -364,3 +364,14 @@ test('[itemprop-requires-itemscope-029] nodeRules turn the rule off for a proper
 		},
 	]);
 });
+
+test.each<[string, string[]]>([
+	['<div itemscope><template x-teleport="body"><i itemprop="a">a</i></template></div>', []],
+	['<template x-if="a"><i itemprop="a">a</i></template>', ['<i itemprop="a">']],
+])('[itemprop-requires-itemscope-030] what `x-teleport` renders may be in an item: %s', async (code, raws) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		parser: { '.*': '@markuplint/alpine-parser' },
+		specs: { '.*': '@markuplint/alpine-spec' },
+	});
+	expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+});

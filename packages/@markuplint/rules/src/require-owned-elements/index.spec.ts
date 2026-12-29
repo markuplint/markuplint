@@ -1862,3 +1862,31 @@ test.each([
 		expect(violations.map(({ raw }) => raw)).toStrictEqual(expected);
 	},
 );
+
+test.each<[string, string[]]>([
+	['<ul><template x-teleport="body"><li>a</li></template></ul>', ['<ul>']],
+	['<ul><template x-teleport.append="body"><li>a</li></template></ul>', ['<ul>']],
+	['<ul><li>b</li><template x-teleport="body"><li>a</li></template></ul>', []],
+	['<template x-teleport="body"><ul><li>a</li></ul></template>', []],
+	['<template x-teleport="body"><ul><div>a</div></ul></template>', ['<ul>']],
+	['<ul><template x-teleport="body" x-if="a"><li>a</li></template></ul>', []],
+])(
+	'[require-owned-elements-137] what `x-teleport` renders is not owned by the element that it is written in: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);
+
+test.each<[string, string[]]>([
+	['<ul>{createPortal(<li>a</li>, b)}</ul>', ['<ul>']],
+	['const f = () => { const a = <li>a</li>; return <ul>{a}</ul>; };', []],
+	['const f = () => { const a = <b>a</b>; return <ul>{a}</ul>; };', ['<ul>']],
+	['<ul>{a(<b>a</b>)}</ul>', []],
+])('[require-owned-elements-138] JSX: an element owns what an expression renders in it: %s', async (code, raws) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+});

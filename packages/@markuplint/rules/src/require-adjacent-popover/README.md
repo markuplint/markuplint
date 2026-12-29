@@ -16,6 +16,8 @@ This rule detects popover triggers by either of these:
 - The `popovertarget` attribute
 - The [Invoker Commands API](https://open-ui.org/components/invokers.explainer/) (`commandfor` attribute with a popover-related `command` value: `toggle-popover`, `show-popover`, or `hide-popover`)
 
+A popover that a framework renders in another place, such as the content of a `<template x-teleport>` in Alpine.js or the first argument of `createPortal()` in JSX, is not checked against a trigger outside that content, because what is between the two is unknown.
+
 A popover that a component itself renders (one that a [pretender](/docs/guides/beyond-html#pretenders) declares in `contents` or as a slot wrapper) is not checked, because the rule searches for the target among the nodes written after the trigger. See [How rules interpret components and conditions](/docs/guides/beyond-html#what-the-rules-read).
 
 ❌ Examples of **incorrect** code for this rule

@@ -72,6 +72,10 @@ export default createRule({
 			}
 
 			const subsequentNodes = trigger.findSubsequentNodes();
+			// What is between the two is not known when one of them is rendered in another place than the one where it is written
+			if (!subsequentNodes.includes(target) && (target.isRenderedElsewhere || trigger.isRenderedElsewhere)) {
+				continue;
+			}
 
 			for (const node of subsequentNodes) {
 				if (node === target) {
