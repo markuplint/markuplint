@@ -14,6 +14,7 @@ import {
 	readInterpolation,
 	readModule,
 	readScript,
+	readTaggedTemplates,
 	resolveModule,
 	scanComponents,
 } from './index.js';
@@ -265,6 +266,19 @@ describe('the code of a component', () => {
 		expect(readCalled('a()')).toStrictEqual([['a']]);
 		expect(readCalled('a.b?.()')).toStrictEqual([['a', 'b']]);
 		expect(readCalled('a()()')).toStrictEqual([null]);
+	});
+});
+
+describe('the tagged template literals of a source', () => {
+	test('are found, with the offsets in code units', () => {
+		expect(readTaggedTemplates("'\u{1F600}'; <T>a.html`b${c}`; `d`")).toStrictEqual([
+			{ name: 'html', content: [16, 21], expressions: [[17, 21]] },
+		]);
+		expect(readTaggedTemplates('')).toStrictEqual([]);
+	});
+
+	test('are none in a source with a syntax error, which is given in their place', () => {
+		expect(readTaggedTemplates("'\u{1F600}'; a.;")).toStrictEqual({ message: expect.any(String), offset: 8 });
 	});
 });
 
