@@ -166,6 +166,14 @@ export type IgnoreTag = {
 	readonly start: Readonly<RegExp> | string;
 	readonly end: Readonly<RegExp> | string;
 	/**
+	 * Gives the blocks in the order of the code, none of them in another, for a language in which `start` and `end` do not
+	 * tell them: the `}` that ends a `${a}` can be another one than the first. The two patterns are not used then.
+	 *
+	 * @param code - The code that is parsed, without the masks of other tags. The white space for the offset of an embedded
+	 *   source is before it
+	 */
+	readonly findBlocks?: (code: string) => Iterable<Pick<Code, 'index' | 'startTag' | 'taggedCode' | 'endTag'>>;
+	/**
 	 * What every block of the tag renders, whatever its code is (`MLASTPreprocessorSpecificBlock#renderedText`): `[]`
 	 * for a comment, `[null]` for an output. Without it, {@link readStatements} tells it, or else the block may be the
 	 * start or the end of a condition around what is beside it (`<% if (a) { %>` … `<% } %>`).

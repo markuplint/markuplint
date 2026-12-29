@@ -270,6 +270,46 @@ describe('ignoreBlock: the flags and the assertions of a pattern', () => {
 	});
 });
 
+describe('ignoreBlock: the blocks that a tag gives itself', () => {
+	const block = (index: number, taggedCode: string) => ({ index, startTag: '${', taggedCode, endTag: '}' });
+	const maskOf = (source: string, blocks: readonly ReturnType<typeof block>[]) =>
+		ignoreBlock(source, [{ type: 'a', start: '${', end: '}', findBlocks: () => blocks }], '@');
+
+	test('are masked, and not what the patterns find', () => {
+		const { replaced, stack } = maskOf('a${ {b: {}} }c\\${d}${e}', [block(1, ' {b: {}} '), block(19, 'e')]);
+		expect(replaced).toBe('a<!@@@@@@@@@>c\\${d}<!@>');
+		expect(stack).toStrictEqual([
+			{ ...block(1, ' {b: {}} '), type: 'a', resolved: false },
+			{ ...block(19, 'e'), type: 'a', resolved: false },
+		]);
+	});
+
+	test('keep their line breaks', () => {
+		expect(maskOf('${a\n}\n', [block(0, 'a\n')]).replaced).toBe('<!@\n>\n');
+	});
+
+	test('can be none', () => {
+		expect(maskOf('${a}', [])).toMatchObject({ replaced: '${a}', stack: [] });
+	});
+
+	test.each([
+		['in another', [block(0, 'a{b}'), block(2, 'b')]],
+		['in another order than that of the code', [block(4, 'b'), block(0, 'a')]],
+	])('are refused %s', (_, blocks) => {
+		expect(() => maskOf('${a}${b}', blocks)).toThrow(TypeError);
+	});
+
+	test('are given the source, and not what another tag has masked', () => {
+		const given: string[] = [];
+		const findBlocks = (code: string) => {
+			given.push(code);
+			return [];
+		};
+		ignoreBlock('<%a%>${b}', [...tags, { type: 'a', start: '${', end: '}', findBlocks }]);
+		expect(given).toStrictEqual(['<%a%>${b}']);
+	});
+});
+
 describe('ignoreBlock: a block in another one', () => {
 	const nunjucks = [
 		{ type: 'tag', start: '{%', end: '%}' },

@@ -98,7 +98,8 @@ function startsAtDocumentHead(options?: ParseOptions): boolean {
  *   valid HTML plus extra attributes.
  * - **`HtmlParser` subclass** (from `@markuplint/html-parser`) configuring
  *   only `ignoreTags` when the syntax is HTML with embedded template
- *   expressions (EJS, ERB, Liquid, Mustache, Nunjucks, PHP, Smarty) — the
+ *   expressions (EJS, ERB, Liquid, Mustache, Nunjucks, PHP, Smarty, and
+ *   tagged template literals, whose blocks `IgnoreTag.findBlocks` gives) — the
  *   expressions are masked before HTML parsing and restored as `psblock`
  *   nodes, so no external parsing library is needed.
  * - **Direct `Parser` subclass** only when the document structure itself
