@@ -87,6 +87,28 @@ fn an_alias_of_a_jsconfig_is_resolved_without_a_tsconfig() {
     assert_eq!(found, some("/t/src/components/Button.vue"));
 }
 
+/// As the config that Nuxt writes. A component and a script are found in the same way.
+#[test]
+fn an_alias_is_a_path_from_the_config_that_has_it() {
+    let files = Files::new(&[
+        ("/t/tsconfig.json", r#"{ "extends": "./.nuxt/tsconfig.json" }"#),
+        (
+            "/t/.nuxt/tsconfig.json",
+            r#"{ "compilerOptions": { "paths": { "~/*": ["../*"] } } }"#,
+        ),
+        ("/t/components/A.vue", ""),
+        ("/t/components/b.ts", ""),
+        ("/t/pages/index.vue", ""),
+    ]);
+    for (specifier, expected) in [
+        ("~/components/A.vue", "/t/components/A.vue"),
+        ("~/components/A", "/t/components/A.vue"),
+        ("~/components/b", "/t/components/b.ts"),
+    ] {
+        assert_eq!(files.resolve("/t/pages/index.vue", specifier), some(expected));
+    }
+}
+
 #[test]
 fn the_referenced_project_that_has_the_importer_gives_the_paths() {
     let files = Files::new(&[

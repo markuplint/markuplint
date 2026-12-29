@@ -239,11 +239,8 @@ fn find(host: &Host, governing: &Governing, directory: &str, specifier: &str) ->
         if specifier.starts_with('.') {
             return find_by_name(host, &paths::node_resolve(directory, specifier));
         }
-        let by_paths = options.paths.as_ref().and_then(|mappings| {
-            let (config, _) = governing.config.as_ref()?;
-            let base = (options.base_url.as_deref()).unwrap_or_else(|| paths::node_directory(config));
-            find_by_mappings(host, mappings, base, specifier)
-        });
+        let by_paths = (options.paths.as_ref())
+            .and_then(|mappings| find_by_mappings(host, mappings, &options.paths_base, specifier));
         by_paths.or_else(|| {
             let base = options.base_url.as_ref()?;
             find_by_name(host, &paths::node_resolve(base, specifier))
