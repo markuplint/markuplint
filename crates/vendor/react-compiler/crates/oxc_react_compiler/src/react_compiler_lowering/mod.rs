@@ -29,6 +29,8 @@ pub fn convert_binding_kind(kind: &crate::scope::BindingKind) -> BindingKind {
 pub enum FunctionNode<'b, 'a> {
     Function(&'b Function<'a>),
     Arrow(&'b ArrowFunctionExpression<'a>),
+    /// The value of a variable of the module, as what a function without parameters returns. Not upstream's.
+    Expression(&'b oxc_ast::ast::Expression<'a>),
 }
 
 impl FunctionNode<'_, '_> {
@@ -37,6 +39,7 @@ impl FunctionNode<'_, '_> {
         match self {
             FunctionNode::Function(f) => f.scope_id.get(),
             FunctionNode::Arrow(a) => a.scope_id.get(),
+            FunctionNode::Expression(_) => None,
         }
     }
 
@@ -69,6 +72,7 @@ impl FunctionNode<'_, '_> {
                 );
                 Span::new(arrow.span.start, end.min(arrow.span.end))
             }
+            FunctionNode::Expression(expression) => expression.span(),
         }
     }
 }

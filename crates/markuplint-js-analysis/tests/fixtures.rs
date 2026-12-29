@@ -84,7 +84,8 @@ fn analyse(name: String, source: &str, result: &mut Result) {
         .with_build_nodes(true)
         .build(&parsed.program)
         .semantic;
-    let analysis = Analysis::new(&semantic);
+    let shared = Allocator::default();
+    let analysis = Analysis::new(&semantic, &shared);
     let mut memory = Allocator::default();
     for node in semantic.nodes().iter() {
         match analysis.function(node.id(), &memory) {

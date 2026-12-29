@@ -45,7 +45,7 @@ fn knows_what_many_of_the_programs_return() {
     let Said {
         exact, more, unknown, ..
     } = say(COMMITTED);
-    assert_eq!((exact, more, unknown), (484, 154, 362));
+    assert_eq!((exact, more, unknown), (487, 112, 401));
 }
 
 fn say(path: &str) -> Said {
@@ -66,7 +66,12 @@ fn say(path: &str) -> Said {
             .filter(|outcome| {
                 // Only an element that comes straight through variables and branches has to be named in any case
                 let may_be_unknown = is_unknown && !has_failed && !outcome.starts_with('<');
-                !may_be_unknown && !origins.contains(outcome.trim_start_matches('~'))
+                let is_said = if *outcome == "other" {
+                    origins.iter().any(|origin| is_object(origin))
+                } else {
+                    origins.contains(outcome.trim_start_matches('~'))
+                };
+                !may_be_unknown && !is_said
             })
             .collect();
         if !missing.is_empty() {
@@ -85,7 +90,7 @@ fn say(path: &str) -> Said {
 }
 
 /// The names in a program that nothing has. They would be a fault of what makes the programs, and in sloppy mode one that no
-/// run shows.
+/// run shows. `q` is the parameter of `A` for the functions after it.
 fn unknown_names(source: &str) -> Vec<String> {
     let allocator = Allocator::default();
     let parsed = Source::from_str(source, SourceType::tsx(), &allocator).parse();
@@ -93,8 +98,13 @@ fn unknown_names(source: &str) -> Vec<String> {
     let names = semantic.scoping().root_unresolved_references().keys();
     names
         .map(ToString::to_string)
-        .filter(|name| !matches!(name.as_str(), "Object" | "undefined"))
+        .filter(|name| !matches!(name.as_str(), "Boolean" | "Object" | "arguments" | "q" | "undefined"))
         .collect()
+}
+
+/// An object, a list or a function that the program makes.
+fn is_object(origin: &str) -> bool {
+    origin.starts_with('{') || origin.starts_with("list(") || origin == "function"
 }
 
 /// What `?`, `<e0>.a` and the like stand for can be anything.
@@ -104,5 +114,9 @@ fn is_known(origin: &str) -> bool {
     let is_of_the_input = origin
         .strip_prefix("param0.o")
         .is_some_and(|names| names.split('.').all(|name| matches!(name, "" | "a" | "b")));
-    is_in("<e", '>') || is_in("'", '\'') || is_of_the_input || matches!(origin, "null" | "undefined" | "true" | "false")
+    is_in("<e", '>')
+        || is_in("'", '\'')
+        || is_of_the_input
+        || is_object(origin)
+        || matches!(origin, "null" | "undefined" | "true" | "false")
 }
