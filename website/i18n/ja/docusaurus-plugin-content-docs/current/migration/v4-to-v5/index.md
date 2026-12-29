@@ -61,7 +61,7 @@ npx skills add markuplint/markuplint@migrations/v4-v5
 
 | 領域                                                         | 概要                                                                                                                                                                                     | 影響を受ける人           |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| [Node.js](/docs/migration/v4-to-v5/nodejs)                   | 最小バージョンはv24.0.0（v4のドキュメントではv18.18.0）。JSXパーサーの対応環境。TypeScriptのターゲットはES2022。                                                                         | 全員                     |
+| [Node.js](/docs/migration/v4-to-v5/nodejs)                   | 最小バージョンはv24.0.0（v4のドキュメントではv18.18.0）。JSXパーサーとタグ付きテンプレートリテラルパーサーの対応環境。TypeScriptのターゲットはES2022。                                   | 全員                     |
 | [CLI](/docs/migration/v4-to-v5/cli)                          | `--fix-dry-run`の追加。警告をデフォルトで許容（`--no-allow-warnings`でv4の動作に戻る）。`--config`はマージしない。`--show-config=details`で解決後の設定を確認できる。                    | CLI、CI                  |
 | [設定](/docs/migration/v4-to-v5/config)                      | `ruleCommonSettings`、名前付きnodeRules、配列の上書き、オプションの浅いマージ、標準タグへのプリテンダーの無効化、`:closest()`の非推奨化、`overrides`の複数のglobがマッチしたときの順序。 | 設定を書く人             |
 | [ARIA](/docs/migration/v4-to-v5/aria)                        | デフォルトがARIA 1.3になる。`wai-aria`は21ルールに展開され、v4でデフォルト無効だった検査やv4になかった検査も実行される。                                                                 | 全員                     |

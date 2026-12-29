@@ -55,7 +55,7 @@ You don't need to install and to specify it to the configuration.
 :::
 
 :::note
-`@markuplint/jsx-parser` runs native code. The code for macOS, Windows and Linux on x64 and arm64 is installed with it. See [the FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code) if it cannot be loaded, or for another platform.
+`@markuplint/jsx-parser` and `@markuplint/tagged-template-literal-parser` run native code. The code for macOS, Windows and Linux on x64 and arm64 is installed with them. See [the FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code) if it cannot be loaded, or for another platform.
 :::
 
 ### What can be checked in template languages {#template-languages}

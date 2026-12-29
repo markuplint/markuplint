@@ -29,7 +29,7 @@ node-version: [24]
 
 ## 対応環境 {#platforms}
 
-v5.12から、`@markuplint/jsx-parser`はネイティブコードを実行します。そのため、Node.jsが動作する環境でも使えないことがあります。対応する環境は[サポートポリシー](/community/support-policy#platforms)にあります。それ以外の環境で使う場合や、ネイティブコードが見つからない場合の対処は、[FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code)を参照してください。
+v5.12から、`@markuplint/jsx-parser`と`@markuplint/tagged-template-literal-parser`はネイティブコードを実行します。そのため、Node.jsが動作する環境でも使えないことがあります。対応する環境は[サポートポリシー](/community/support-policy#platforms)にあります。それ以外の環境で使う場合や、ネイティブコードが見つからない場合の対処は、[FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code)を参照してください。
 
 ## ポリフィル
 

@@ -57,7 +57,7 @@ npm install -D @markuplint/vue-parser @markuplint/vue-spec
 
 :::note
 
-`@markuplint/jsx-parser`はネイティブコードで動作します。macOS、Windows、Linuxのx64とarm64のものが一緒にインストールされます。読み込めないときや、それ以外の環境については[FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code)を参照してください。
+`@markuplint/jsx-parser`と`@markuplint/tagged-template-literal-parser`はネイティブコードで動作します。macOS、Windows、Linuxのx64とarm64のものが一緒にインストールされます。読み込めないときや、それ以外の環境については[FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code)を参照してください。
 
 :::
 
