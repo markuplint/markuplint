@@ -4416,9 +4416,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@renovatebot/base-image@npm:14.17.0":
-  version: 14.17.0
-  resolution: "@renovatebot/base-image@npm:14.17.0"
+"@renovatebot/base-image@npm:14.17.1":
+  version: 14.17.1
+  resolution: "@renovatebot/base-image@npm:14.17.1"
   dependencies:
     "@containerbase/base": "npm:15.1.53"
   peerDependencies:
@@ -4426,7 +4426,7 @@ __metadata:
   peerDependenciesMeta:
     zod:
       optional: true
-  checksum: 10c0/cebbf09eb7745abe9fd939f0a1e9f10b9edf213670ae9b1922c1dede9889779b258f7ff8263b150c2f73f6370585279cdcd678cc8f499fd562cea9e77269db42
+  checksum: 10c0/1e5ed63513e3fbda9d19a0dfe39bab7338bc4fc9a7f7cf0383cfb9b0e088a4cf51ed816a383e8469985fc46b0567bf34a985db9a9f15d85429f575f78fa37084
   languageName: node
   linkType: hard
 
@@ -9348,9 +9348,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"google-auth-library@npm:11.4.0":
-  version: 11.4.0
-  resolution: "google-auth-library@npm:11.4.0"
+"google-auth-library@npm:11.4.1":
+  version: 11.4.1
+  resolution: "google-auth-library@npm:11.4.1"
   dependencies:
     base64-js: "npm:^1.3.0"
     ecdsa-sig-formatter: "npm:^1.0.11"
@@ -9358,7 +9358,7 @@ __metadata:
     gcp-metadata: "npm:^9.2.1"
     google-logging-utils: "npm:^2.1.0"
     jws: "npm:^4.0.0"
-  checksum: 10c0/c203e5a9fd1a8c6f531341d608933dd0213a1c6aea5fc249c7d7b2589373ecc62d1d3666cdd0873cba0f0a54dc9473b5cbaaea1e108eddf6714a3be5d945dff2
+  checksum: 10c0/94d2fbb11a1d0fc9a9505e0216fec64c786593ea9294ae0f108781a4c8b7123ae3b7f1c95b14c5d501a9d566d59e24663ef96043aa631210d3a4f4e67a142a31
   languageName: node
   linkType: hard
 
@@ -11607,7 +11607,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.83.0"
     oxlint: "npm:1.98.0"
-    renovate: "npm:45.47.1"
+    renovate: "npm:45.47.3"
     semver: "npm:7.8.6"
     textlint: "npm:16.2.1"
     textlint-filter-rule-comments: "npm:1.3.0"
@@ -14839,9 +14839,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:45.47.1":
-  version: 45.47.1
-  resolution: "renovate@npm:45.47.1"
+"renovate@npm:45.47.3":
+  version: 45.47.3
+  resolution: "renovate@npm:45.47.3"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1176.0"
     "@aws-sdk/client-ec2": "npm:3.1176.0"
@@ -14874,7 +14874,7 @@ __metadata:
     "@pnpm/parse-overrides": "npm:1001.0.4"
     "@qnighy/marshal": "npm:0.1.3"
     "@redis/client": "npm:6.4.0"
-    "@renovatebot/base-image": "npm:14.17.0"
+    "@renovatebot/base-image": "npm:14.17.1"
     "@renovatebot/detect-tools": "npm:5.0.0"
     "@renovatebot/good-enough-parser": "npm:4.0.3"
     "@renovatebot/osv-offline": "npm:4.5.13"
@@ -14915,7 +14915,7 @@ __metadata:
     github-url-from-git: "npm:1.5.0"
     glob: "npm:14.0.9"
     global-agent: "npm:3.0.0"
-    google-auth-library: "npm:11.4.0"
+    google-auth-library: "npm:11.4.1"
     got: "npm:16.3.2"
     graph-data-structure: "npm:4.5.0"
     handlebars: "npm:4.7.10"
@@ -14975,7 +14975,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/cfeff19a1b2fae47adf42fa7dc55726d370e53053bea40ea95e3c1c0292c4366d9f90788413fd3937a22f01778fb7f92a284eb2947f22313015991219d4075ac
+  checksum: 10c0/5da8dc93af605833f7a110996f32d0b4a75206a0ffa7fd27a9cd96600af15cd7ef60641f0f085c7412757365343eadca89b236dd6a9a78d7876faf7614f74983
   languageName: node
   linkType: hard
 
