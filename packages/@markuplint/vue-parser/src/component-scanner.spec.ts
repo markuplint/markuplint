@@ -18,6 +18,17 @@ describe('componentScanner (Vue)', () => {
 			expect(result!.hasSlots).toBe(false);
 		});
 
+		test('decodes the character references of the values, as the language does', () => {
+			const attrsOf = (source: string) => componentScanner.scanComponent(source)!.attrs;
+			expect(attrsOf('<template><p title="&#116;rue &amp; b" lang="&notit" /></template>')).toStrictEqual([
+				{ name: 'title', value: 'true & b' },
+				{ name: 'lang', value: '&notit' },
+			]);
+			expect(attrsOf('<template><Item title="a &amp; b" /></template>')).toStrictEqual([
+				{ name: 'title', value: 'a & b' },
+			]);
+		});
+
 		test('detects slot usage', () => {
 			const source = `<template>
 	<div class="wrapper">
