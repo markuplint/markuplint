@@ -98,7 +98,7 @@
 		"lint-staged": "17.7.1",
 		"npm-run-all2": "9.1.0",
 		"oxfmt": "0.83.0",
-		"oxlint": "1.98.0",
+		"oxlint": "1.99.0",
 		"renovate": "45.47.6",
 		"semver": "7.8.6",
 		"textlint": "16.2.1",
