@@ -27,10 +27,11 @@ env:
 
 jobs:
     fmt-clippy-test:
-        # Ubuntu only: Rust layer is pure computation (string processing, data
-        # transformation) with no platform-dependent I/O, path handling, or
-        # system calls. Cross-platform concerns (file paths, line endings,
-        # Unicode normalization) are handled by the Node.js/TS layer.
+        # Ubuntu only: the Rust layer is computation and makes no system calls.
+        # `markuplint-module-resolver` asks its caller for the files, so its tests
+        # have the paths of Windows on a file system in memory. What Node.js answers
+        # on each platform is tested with the specs of `@markuplint/pretenders`
+        # (`vitest.cross-os.config.ts`).
         # Three things are the system's: how large a stack a thread can have (`with_stack_for` of
         # `markuplint-jsx-parser`), how the thread of the addon ends when Node.js unloads it (`read` in
         # `addon.rs` of `markuplint-js-bindings`), and what happens when an array of the addon is freed
