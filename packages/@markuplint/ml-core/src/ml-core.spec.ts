@@ -49,6 +49,17 @@ describe('MLCore#update', () => {
 		expect(pretendedLocalName(core)).toBe('span');
 	});
 
+	test('takes the severity of the updated configuration, and keeps it when update() is called without one', async () => {
+		const core = createCore('<p></p>', []);
+		core.update({
+			severity: { deprecation: 'info' },
+			ruleDeprecations: [{ deprecatedName: 'a', replacedBy: ['b'] }],
+		});
+		expect((await core.verify()).violations.map(({ severity }) => severity)).toStrictEqual(['info']);
+		core.update({ ruleDeprecations: [{ deprecatedName: 'a', replacedBy: ['b'] }] });
+		expect((await core.verify()).violations.map(({ severity }) => severity)).toStrictEqual(['info']);
+	});
+
 	test('keeps the construction-time pretenders when update() is called without any', () => {
 		const core = createCore('<custom-el></custom-el>', [{ selector: 'custom-el', as: 'div' }]);
 

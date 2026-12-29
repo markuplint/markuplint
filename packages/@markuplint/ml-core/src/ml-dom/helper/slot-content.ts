@@ -102,6 +102,9 @@ type Place<T extends RuleConfigValue, O extends PlainData> = {
  * - The children of a component that is not known to render them (`slots: null`), when it renders something that is not
  *   known (`Children.map(children, …)` of React). They are none of its content.
  *
+ * Nor does the markup tell all of what is given: where an attribute may give the children ({@link mayBeGivenByAttr}),
+ * something that is not known is beside the place of them.
+ *
  * Each of these is in a virtual element of its own, which stands for the elements around it that are not told
  * ({@link UNKNOWN_ELEMENT}), in the innermost element that has every place that it may be at. So the elements around are
  * known to be above it, and nothing is said of the one that it is right in.
@@ -126,10 +129,12 @@ export function createSlotContent<T extends RuleConfigValue, O extends PlainData
 ): PretenderSlotContent<MLElement<T, O>, T, O> | undefined {
 	const { toDefaultSlot, toOtherSlots } = getGivenNodes(host);
 	const rendersGiven = definition.slots !== null;
-	const wrappersAlone = getWrappersAlone(definition);
-	const told = wrappersAlone ?? definition.contents;
-	const isWrapperTold = !told || countWrappers(told) <= 1;
 	const isGivenSomething = toDefaultSlot.some(node => rendersSomething(node));
+	const isGivenUnknown = rendersGiven && !isGivenSomething && mayBeGivenByAttr(host);
+	const wrappersAlone = getWrappersAlone(definition);
+	const written = wrappersAlone ?? definition.contents;
+	const told = isGivenUnknown ? addUnknownToSlots(written ?? []) : written;
+	const isWrapperTold = !told || countWrappers(told) <= 1;
 	factory.setChildNodes(as, rendersGiven && isWrapperTold ? toDefaultSlot : []);
 
 	const otherSlots = toOtherSlots.filter(nodes => nodes.some(node => rendersSomething(node)));
@@ -390,6 +395,34 @@ function getWrappersAlone({ slots, contents }: OriginalNode): readonly DeclaredE
 			contents: inner.some(entry => 'slot' in entry) ? inner : [...inner, { slot: true }],
 		};
 	});
+}
+
+/**
+ * Whether an attribute may give a component the children that are not written in it: `children`, or a spread. The children
+ * that are written win over both.
+ */
+function mayBeGivenByAttr<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	host: MLElement<T, O>,
+): boolean {
+	return (
+		host.ownerMLDocument.hasChildrenProp &&
+		host.attributes.some(attr => attr.isSpread === true || attr.name === 'children')
+	);
+}
+
+/** Puts something that is not known beside each place of the given children, which come last when no place is told. */
+function addUnknownToSlots(contents: readonly PretenderContent[]): readonly PretenderContent[] {
+	if (!holdsSlot(contents)) {
+		return [...contents, { slot: true }, { dynamic: true }];
+	}
+	return contents.flatMap<PretenderContent>(entry =>
+		'slot' in entry
+			? [entry, { dynamic: true }]
+			: 'element' in entry && entry.contents && holdsSlot(entry.contents)
+				? [{ ...entry, contents: addUnknownToSlots(entry.contents) }]
+				: [entry],
+	);
 }
 
 function holdsSlot(contents: readonly PretenderContent[]): boolean {

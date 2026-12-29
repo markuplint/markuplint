@@ -129,7 +129,8 @@ function startsAtDocumentHead(options?: ParseOptions): boolean {
  * does not tell what is around its roots, and {@link rendersElsewhere} where the language has other places of that kind
  * than what is given to a component. An element that has its name from a string (`<component is="p">`) is given to
  * {@link visitElement} with that name as `valueName`: what asks how the compiler reads the tag asks
- * `MLASTElement.writtenName`.
+ * `MLASTElement.writtenName`. A parser of a language whose markup the HTML parser of the browser reads as it is written
+ * gives each element to {@link renameAsHTMLParser} once it has its children, as Pug and Astro do.
  *
  * @template Node - The language-specific AST node type produced by the tokenizer
  * @template State - An optional parser state type that persists across tokenization
@@ -140,6 +141,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	readonly #literalValues?: LiteralValueDeclaration;
 	readonly #templateContent?: 'separate-tree' | 'in-place';
 	readonly #slotElement: 'html' | 'framework' = 'html';
+	readonly #hasChildrenProp: boolean = false;
 	readonly #defaultState: State;
 	readonly #endTagType: EndTagType = 'omittable';
 	readonly #ignoreTags: readonly IgnoreTag[] = [];
@@ -224,6 +226,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		this.#literalValues = options?.literalValues ?? this.#literalValues;
 		this.#templateContent = options?.templateContent ?? this.#templateContent;
 		this.#slotElement = options?.slotElement ?? this.#slotElement;
+		this.#hasChildrenProp = options?.hasChildrenProp ?? this.#hasChildrenProp;
 		this.#endTagType = options?.endTagType ?? this.#endTagType;
 		this.#ignoreTags = options?.ignoreTags ?? this.#ignoreTags;
 		this.#maskChar = options?.maskChar ?? this.#maskChar;
@@ -299,6 +302,13 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 */
 	get slotElement(): 'html' | 'framework' {
 		return this.#slotElement;
+	}
+
+	/**
+	 * Whether what is written in a component is its prop `children`. See {@link MLParser.hasChildrenProp}.
+	 */
+	get hasChildrenProp(): boolean {
+		return this.#hasChildrenProp;
 	}
 
 	/**
@@ -772,6 +782,11 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 
 			const filteredNodes: MLASTNodeTreeItem[] = [];
 			for (const node of nodes) {
+				// An element that the source has no start tag of is one of its own: `</p></p>` makes two at one offset
+				if (node.type === 'starttag' && node.raw === '') {
+					filteredNodes.push(node);
+					continue;
+				}
 				// Remove duplicated nodes
 				const id = `${node.offset}:${node.offset + node.raw.length}:${node.nodeName}:${node.type}:${node.raw}`;
 				if (existence.has(id)) {
@@ -2053,6 +2068,8 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				prevNode?.nodeName === '#text' &&
 				node.type === 'text' &&
 				node.nodeName === '#text' &&
+				// `<table><colgroup> x`: the space is in the `colgroup`, and the `x` is put before the table
+				prevNode.parentNodeUuid === node.parentNodeUuid &&
 				prevNode.offset + prevNode.raw.length === node.offset
 			) {
 				const newNode = this.#concatTextNodes(prevNode, node);

@@ -24,6 +24,7 @@ export type ParserOptions = {
 	readonly literalValues?: LiteralValueDeclaration;
 	readonly templateContent?: 'separate-tree' | 'in-place';
 	readonly slotElement?: 'html' | 'framework';
+	readonly hasChildrenProp?: boolean;
 	readonly endTagType?: EndTagType;
 	readonly ignoreTags?: readonly IgnoreTag[];
 	readonly maskChar?: string;

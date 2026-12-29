@@ -164,6 +164,17 @@ describe('safeScriptParser', () => {
 		});
 	});
 
+	test.each([
+		['...a', '}\n  b={c}/>'],
+		['...a', '}\n  id="d"\n  b={c}/>'],
+		['...{ a: { b } }', '}\n c={d}/>'],
+		['...a()', '}\n  {...b}\n c={d}/>'],
+		['...a /* } */', '}\n c={d}/>'],
+		[' ', '}\n c={d}/>'],
+	])('%j ends before %j', (validScript, leftover) => {
+		expect(safeScriptParser(`${validScript}${leftover}`)).toStrictEqual({ validScript, leftover });
+	});
+
 	test('classList.map((c) => `${c.toLowerCase()}`).join(",")} ', () => {
 		expect(safeScriptParser('classList.map((c) => `${c.toLowerCase()}`).join(",")} ')).toStrictEqual({
 			validScript: 'classList.map((c) => `${c.toLowerCase()}`).join(",")',

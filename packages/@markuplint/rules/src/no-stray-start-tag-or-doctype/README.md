@@ -65,7 +65,7 @@ A file that is not a whole document may be inserted anywhere. The rule therefore
 In a template language, what is rendered can't always be determined from the source. The rule doesn't report a tag, and `no-orphaned-end-tag` doesn't report its end tag, in either of these cases:
 
 - A template language block comes before the tag in the same parent. For a `form` in a `form`, it may be anywhere between the two. Comments don't count, and neither do the tags of a condition or a loop that Markuplint [recognizes](/docs/guides/beyond-html#branches).
-- An element whose name doesn't exist in HTML (`<cfset>`) comes before the tag in the same parent, or contains the tag. It may be a tag of a template language. Custom elements don't count.
+- An element whose name doesn't exist in HTML (`<cfset>`) comes before the tag in the same parent, or contains the tag. It may be a tag of a template language. Custom elements don't count. If a [pretender](/docs/guides/beyond-html#pretenders) matches the element, the rule goes by what it renders: a `<tr>` in one that renders a `div` is reported, and a `<tr>` in one that renders a `table` isn't.
 
 <!-- prettier-ignore -->
 ```php

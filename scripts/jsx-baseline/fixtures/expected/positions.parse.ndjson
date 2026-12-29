@@ -8,23 +8,31 @@
 [{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":2,"line":1,"col":3,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"function f(a=<x-a/>){}","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":13,"line":1,"col":14,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"(a=<x-a/>)=>1","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":3,"line":1,"col":4,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"const {a=<x-a/>}=p","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":9,"line":1,"col":10,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"function f({a=<x-a/>}){}","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":14,"line":1,"col":15,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"({[g(<x-a/>)]:1})","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":5,"line":1,"col":6,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"class A extends f(<x-a/>){}","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":18,"line":1,"col":19,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"@d(<x-a/>) class A{}","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":3,"line":1,"col":4,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"class A{@d(<x-a/>) m(){}}","of":"mlast"}
 [{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":11,"line":1,"col":12,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"for(const {a=<x-a/>} of b){}","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":13,"line":1,"col":14,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"new F(<x-a/>)","of":"mlast"}
 [{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":6,"line":1,"col":7,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
@@ -71,6 +79,7 @@
 [{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":15,"line":1,"col":16,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"import(f(<x-a/>))","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":9,"line":1,"col":10,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"enum A{b=f(<x-a/>)}","of":"mlast"}
 [{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":11,"line":1,"col":12,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
@@ -97,9 +106,11 @@
 [{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":10,"line":1,"col":11,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"class A{constructor(@d(<x-a/>) b){}}","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":23,"line":1,"col":24,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"({get a(){return <x-a/>}})","of":"mlast"}
 [{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":17,"line":1,"col":18,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]
 {"input":"({a=<x-a/>}=p)","of":"mlast"}
+[{"type":"starttag","nodeName":"x-a","raw":"<x-a/>","offset":4,"line":1,"col":5,"attributes":[],"blockBehavior":null,"childNodes":[],"depth":0,"elementType":"web-component","fragmentNamespace":"http://www.w3.org/1999/xhtml","isFragment":false,"isGhost":false,"namespace":"http://www.w3.org/1999/xhtml","pairNodeUuid":null,"parentNodeUuid":null,"tagCloseChar":"/>","tagOpenChar":"<"}]
 [{"type":"document","isFragment":true,"rawIsSource":true,"missingUuids":0,"repeatedUuids":0}]

@@ -56,7 +56,8 @@
  * brace that closes a value (`parse-literal-expression.ts`, `is-braced-expression.ts` and
  * `find-closing-brace.ts` in `@markuplint/parser-utils`, whose `catch` wraps espree's reading of
  * the author's own code alone, and takes its `SyntaxError` for "not a literal", "not one
- * expression" and "not closed here"),
+ * expression" and "no token here"; the last takes a `TypeError` as well, which espree throws at an
+ * end tag of JSX that closes nothing),
  * the compiled pattern regular expression check (`Pattern` in `defs.ts` of `@markuplint/types`,
  * whose `catch` wraps the two `new RegExp` calls on the author's `pattern` value alone — the
  * author's input, not markuplint's code — and takes their `SyntaxError` for "no compiled pattern
@@ -90,9 +91,11 @@
  * `@markuplint/selector`); consumers should import from the domain package
  * when one exists. Package-local errors that are not part of the tier
  * classification intentionally stay in their own package: `CircularReferenceError`
- * in `@markuplint/file-resolver`, and `NativeCodeError` in `@markuplint/js-native`,
- * which ends the run, because the installation is at fault and every file of that
- * parser would fail alike.
+ * in `@markuplint/file-resolver`, and `NativeCodeError` in `@markuplint/js-native`.
+ * That one ends the run when a parser throws it, because the installation is at fault and
+ * every file of that parser would fail alike. When the scan of components throws it, it is
+ * the `config-error` of each file whose configuration asks for the scan, as a missing
+ * `@markuplint/pretenders` is: the other files can be linted.
  */
 
 export { ConfigLoadError } from './config-error.js';

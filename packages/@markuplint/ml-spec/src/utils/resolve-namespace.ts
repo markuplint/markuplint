@@ -27,6 +27,9 @@ const namespaceURIMap: Record<Namespace, NamespaceURI> = {
  * namespace URI. Handles explicit namespace prefixes (e.g., `"svg:circle"`) and
  * falls back to HTML namespace when not specified. Results are cached.
  *
+ * It is not for the name of an attribute: which of those has a namespace depends on the element and on a fixed list of
+ * the HTML Standard, not on the prefix (`MLAttr#namespaceURI` of `@markuplint/ml-core`).
+ *
  * @param name - The element name, optionally prefixed with a namespace (e.g., `"svg:circle"` or `"div"`)
  * @param namespaceURI - The namespace URI string, or null (defaults to XHTML namespace)
  * @returns The resolved namespace information including qualified name, local name, namespace shorthand, and full URI

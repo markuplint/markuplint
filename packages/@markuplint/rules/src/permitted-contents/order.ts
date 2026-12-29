@@ -28,7 +28,7 @@ import { Collection, mergeHints, modelLog } from './utils.js';
  * @param specs - The resolved spec data for content model lookups.
  * @param options - Validation behavior options.
  * @param depth - The current recursion depth, used for debug logging and nested pattern matching.
- * @param mode - Whether we are evaluating the element's `'origin'` or `'pretended'` identity.
+ * @param mode - Which identity we are evaluating (see `Mode`).
  *               Propagated unchanged into `complexBranch` so downstream selector matching
  *               honors the same view.
  * @returns A result indicating overall match status and the matched/unmatched node partitioning.

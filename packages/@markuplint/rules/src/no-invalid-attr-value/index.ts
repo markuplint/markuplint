@@ -55,7 +55,8 @@ export default createRule<boolean, Option>({
 	defaultOptions: {},
 	async verify({ document, report, t }) {
 		// Whether an entry of `allowAttrs` is the attribute is up to the attribute: the DOM decides
-		// whether two spellings are one name (`MLAttr#isNamedBy`).
+		// whether two spellings are one name, and a directive has the name that it is written with
+		// as well (`MLAttr#isNamedBy`).
 		const lookupAllowed = createNameOptionLookup<AttributeType | Pattern>('Any');
 
 		await document.walkOn('Attr', attr => {

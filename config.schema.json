@@ -402,6 +402,9 @@
 										"type": "string"
 									}
 								},
+								"dynamicAttrs": {
+									"type": "boolean"
+								},
 								"slots": {
 									"oneOf": [
 										{
@@ -608,6 +611,9 @@
 					}
 				},
 				"inheritAttrs": {
+					"type": "boolean"
+				},
+				"dynamicAttrs": {
 					"type": "boolean"
 				},
 				"contents": {

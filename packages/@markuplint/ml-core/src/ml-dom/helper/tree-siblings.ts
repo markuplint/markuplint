@@ -5,44 +5,61 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 import { elementsAsWritten } from './as-written.js';
 
 /**
- * The nodes that have one parent in the tree, in the order of the tree.
+ * One of the nodes that have one parent in the tree, or an element that is written among them and is no node of the
+ * output.
  *
- * How the elements are read at the moment (`MLElement#readAsWritten`) decides whether some nodes are there:
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ */
+export type SiblingEntry<T extends RuleConfigValue, O extends PlainData> = {
+	readonly node: MLChildNode<T, O>;
+	/**
+	 * - `node`: it is one of the nodes
+	 * - `component`: a component that stands for a fragment, or a fragment that a pretender declares. As it is written, a
+	 *   component is one of the nodes, and what it renders is not
+	 * - `template`: a `template` that a declarative shadow root may be made of. It is one of the nodes unless it is in no tree
+	 *   (`MLElement#isInNoTree`)
+	 * - `beside`: an element that is only written beside the nodes: a fragment, a `<template v-if>`, a light child of a
+	 *   custom element that its component renders in another place
+	 */
+	readonly kind: 'node' | 'component' | 'template' | 'beside';
+	/** What is in its place, or is rendered after it as a part of it (the fallback content of a `slot`) */
+	readonly inner: readonly SiblingEntry<T, O>[];
+};
+
+/**
+ * The nodes that have one parent in the tree, in the order of the tree, and the elements that are written among them.
  *
- * - A component that stands for a fragment is rendered as other nodes in its place. As it is written, it is a node itself,
- *   and those are in it.
- * - A `template` element that a declarative shadow root is made of is in no tree (`MLElement#isInNoTree`). Which one that is
- *   depends on the element around them, and on what is before it.
- *
- * A selector that names a component (`Pass:has(~ Pass)`) reads each one in a long list as it is written, and asks for the
- * place of every two of them. So this has all of the nodes, and tells which of them are there when it is asked.
+ * How the elements are read at the moment (`MLElement#readAsWritten`) decides whether some nodes are there
+ * ({@link SiblingEntry.kind}). A selector that names a component (`Pass:has(~ Pass)`) reads each one in a long list as it is
+ * written, and asks for what is beside every one of them. So this has all of the nodes, and tells which of them are there when
+ * it is asked.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
  */
 export class TreeSiblings<T extends RuleConfigValue, O extends PlainData> {
-	readonly #nodes: readonly MLChildNode<T, O>[];
-	readonly #endsOfUncertain: ReadonlyMap<MLChildNode<T, O>, number>;
-	readonly #hasTemplate: boolean;
+	/** The nodes, each before what is in its place */
+	readonly #nodes: MLChildNode<T, O>[] = [];
+	/** Those that are not always there */
+	readonly #kinds = new Map<MLChildNode<T, O>, 'component' | 'template' | 'beside'>();
+	/** For each one that has something in its place, the place after the last one of it */
+	readonly #ends = new Map<MLChildNode<T, O>, number>();
+	#hasTemplate = false;
 	/** The nodes that are there while no element is read in a way that changes it */
 	#usual: readonly MLChildNode<T, O>[] | null = null;
 	#places: ReadonlyMap<MLChildNode<T, O>, number> | null = null;
 
 	/**
-	 * @param nodes - The nodes, with those that may not be there. A component that stands for a fragment is before those that
-	 *   it renders
-	 * @param endsOfUncertain - For each one that may not be there, the place after the last one of those that it renders, or
-	 *   after itself
+	 * @param entries - The nodes, and the elements that are written among them
 	 */
-	constructor(nodes: readonly MLChildNode<T, O>[], endsOfUncertain: ReadonlyMap<MLChildNode<T, O>, number>) {
-		this.#nodes = nodes;
-		this.#endsOfUncertain = endsOfUncertain;
-		this.#hasTemplate = [...endsOfUncertain.keys()].some(node => !standsForFragment(node));
+	constructor(entries: readonly SiblingEntry<T, O>[]) {
+		this.#add(entries);
 	}
 
 	/**
 	 * @param node - A node
-	 * @returns Whether it is one of the nodes, there at the moment or not
+	 * @returns Whether it is one of the nodes or is written among them, there at the moment or not
 	 */
 	has(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -53,7 +70,7 @@ export class TreeSiblings<T extends RuleConfigValue, O extends PlainData> {
 
 	/** @returns The nodes that are there at the moment. They are one array, unless an element is read in a way that changes it */
 	getNodes(): readonly MLChildNode<T, O>[] {
-		const mayDiffer = elementsAsWritten.some(({ el }) => this.#hasTemplate || this.#endsOfUncertain.has(el));
+		const mayDiffer = elementsAsWritten.some(({ el }) => this.#hasTemplate || this.#kinds.has(el));
 		if (mayDiffer) {
 			return this.#readNodes();
 		}
@@ -62,56 +79,113 @@ export class TreeSiblings<T extends RuleConfigValue, O extends PlainData> {
 	}
 
 	/**
-	 * @param node - A node
-	 * @param other - Another one
-	 * @returns Whether the other one is before the node in {@link getNodes}, or `undefined` if the node is not in them
+	 * @returns The elements that are there at the moment, with those that are rendered away (`MLElement#isRenderedAway`),
+	 *   each before what is in its place
 	 */
-	isAfter(
+	getElements(): readonly MLElement<T, O>[] {
+		const isThere = this.#ignoreWhatIsInComponents();
+		return this.#nodes.filter(
+			(node, i): node is MLElement<T, O> =>
+				node.is(node.ELEMENT_NODE) && !(this.#kinds.get(node) === 'template' && node.isInNoTree) && isThere(i),
+		);
+	}
+
+	/**
+	 * The elements on one side of an element, with those that the output does not have (`MLElement#isRenderedAway`,
+	 * `MLElement#isInNoTree`). What an element holds is on no side of it, and neither is the element on a side of what it holds.
+	 *
+	 * @param el - An element that {@link has} tells to be here
+	 * @param side - The side
+	 * @yields The elements, the nearest first. One that the output does not have is as near as what is in its place
+	 */
+	*getElementsBeside(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		node: MLChildNode<T, O>,
-		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		other: MLChildNode<T, O>,
-	): boolean | undefined {
-		const place = this.#getPlace(node);
-		const placeOfOther = this.#getPlace(other);
-		return place === undefined ? undefined : placeOfOther !== undefined && placeOfOther < place;
+		el: MLElement<T, O>,
+		side: 'before' | 'after',
+	): Generator<MLElement<T, O>, undefined> {
+		const place = this.#getPlaces().get(el);
+		if (place === undefined) {
+			return;
+		}
+		const isThere = this.#ignoreWhatIsInComponents();
+		if (side === 'after') {
+			for (let i = this.#ends.get(el) ?? place + 1; i < this.#nodes.length; i++) {
+				const node = this.#nodes[i]!;
+				if (node.is(node.ELEMENT_NODE) && isThere(i)) {
+					yield node;
+				}
+			}
+			return;
+		}
+		for (let i = place - 1; i >= 0; i--) {
+			const node = this.#nodes[i]!;
+			const holdsElement = this.#ends.size > 0 && (this.#ends.get(node) ?? 0) > place;
+			if (!holdsElement && node.is(node.ELEMENT_NODE) && isThere(i)) {
+				yield node;
+			}
+		}
+	}
+
+	/** @returns Whether a node at a place is there, and not in a component that is read as it is written and holds it then */
+	#ignoreWhatIsInComponents(): (place: number) => boolean {
+		const components = elementsAsWritten
+			.map(({ el }) => el)
+			.filter(el => this.#kinds.get(el) === 'component')
+			.map(el => [this.#getPlaces().get(el)!, this.#ends.get(el)!] as const);
+		return place => components.every(([start, end]) => place <= start || end <= place);
+	}
+
+	#add(entries: readonly SiblingEntry<T, O>[]) {
+		for (const { node, kind, inner } of entries) {
+			this.#nodes.push(node);
+			if (kind !== 'node') {
+				this.#kinds.set(node, kind);
+			}
+			this.#hasTemplate ||= kind === 'template';
+			if (inner.length > 0 || kind === 'component') {
+				this.#add(inner);
+				this.#ends.set(node, this.#nodes.length);
+			}
+		}
 	}
 
 	#readNodes(): readonly MLChildNode<T, O>[] {
+		if (this.#kinds.size === 0) {
+			return this.#nodes;
+		}
 		const nodes: MLChildNode<T, O>[] = [];
 		for (let i = 0; i < this.#nodes.length; i++) {
 			const node = this.#nodes[i]!;
-			if (this.#isThere(node)) {
+			const kind = this.#kinds.get(node);
+			if (this.#isThere(node, kind)) {
 				nodes.push(node);
-				i = (this.#endsOfUncertain.get(node) ?? i + 1) - 1;
+				if (kind === 'component') {
+					i = this.#ends.get(node)! - 1;
+				}
 			}
 		}
 		return nodes;
 	}
 
-	#getPlace(
-		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-		node: MLChildNode<T, O>,
-	): number | undefined {
-		const places = this.#getPlaces();
-		const place = places.get(node);
-		if (place === undefined || !this.#isThere(node)) {
-			return undefined;
-		}
-		const isInAnother = elementsAsWritten.some(
-			({ el }) => (places.get(el) ?? place) < place && place < (this.#endsOfUncertain.get(el) ?? 0),
-		);
-		return isInAnother ? undefined : place;
-	}
-
 	#isThere(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		node: MLChildNode<T, O>,
+		kind: SiblingEntry<T, O>['kind'] | undefined,
 	): boolean {
-		return (
-			!this.#endsOfUncertain.has(node) ||
-			!(standsForFragment(node) || (node.is(node.ELEMENT_NODE) && node.isInNoTree))
-		);
+		switch (kind) {
+			case 'component': {
+				return !standsForFragment(node);
+			}
+			case 'template': {
+				return !(node.is(node.ELEMENT_NODE) && node.isInNoTree);
+			}
+			case 'beside': {
+				return false;
+			}
+			default: {
+				return true;
+			}
+		}
 	}
 
 	#getPlaces(): ReadonlyMap<MLChildNode<T, O>, number> {

@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 /** The programs that are in the repository, for `cargo test` to read. */
-export const COMMITTED = { seed: 1, count: 1000 } as const;
+export const COMMITTED = { seed: 5, count: 1000 } as const;
 
 /** The file that they are in. `yarn js-analysis-programs` writes it. */
 export const FILE = fileURLToPath(

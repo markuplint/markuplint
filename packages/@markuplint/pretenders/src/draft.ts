@@ -1,9 +1,9 @@
-import type { PassedContents, SlotInfo } from '../contents.js';
-import type { ScannedIdentity } from '../compose-identity.js';
+import type { ScannedIdentity } from './compose-identity.js';
+import type { PassedContents, SlotInfo } from './contents.js';
 import type { IntegrationPoints } from '@markuplint/ml-ast';
 import type { PretenderAttr, PretenderContent } from '@markuplint/ml-config';
 
-import { findSlots, holdsSlot, intersect, isTrivialContents, mergeAttrs, mergeBranches } from '../contents.js';
+import { findSlots, holdsSlot, intersect, isTrivialContents, mergeAttrs, mergeBranches } from './contents.js';
 
 /**
  * What one render branch of a component says about the element it pretends to be,
@@ -20,12 +20,16 @@ export type Draft = Pick<SlotInfo, 'contents'> & {
 	readonly elementFromAttr?: string;
 	/**
 	 * The props that the component takes for itself, which the spread does not pass on to the element
-	 * (`({ align, ...rest }) => <p {...rest} />`: `align`). Only the spread of the rest binding is read,
-	 * so it is present with `hasSpread` only, and holds what every spread of the element leaves out.
+	 * (`({ align, ...rest }) => <p {...rest} />`: `align`). It is present with `hasSpread` only, and holds
+	 * what every spread of the props on the element leaves out.
 	 */
 	readonly omitInheritedAttrs?: readonly string[];
+	/** Whether the element may have attributes that `attrs` does not have, as an object that is not told is spread on it. */
+	readonly dynamicAttrs?: boolean;
 	/** What a component is given in its named slots, for an element that is one */
 	readonly passed?: PassedContents;
+	/** Where the component that the element is is declared, when it is in the same file ({@link ScannedIdentity}) */
+	readonly declaredAt?: string | null;
 };
 
 /**
@@ -42,7 +46,17 @@ export type Draft = Pick<SlotInfo, 'contents'> & {
  * @returns The identity, without the members that say nothing
  */
 export function createIdentity(draft: Draft, integrationPoints: IntegrationPoints): ScannedIdentity {
-	const { element, attrs, hasSpread, contents, elementFromAttr, omitInheritedAttrs, passed } = draft;
+	const {
+		element,
+		attrs,
+		hasSpread,
+		contents,
+		elementFromAttr,
+		omitInheritedAttrs,
+		dynamicAttrs,
+		passed,
+		declaredAt,
+	} = draft;
 
 	return {
 		element,
@@ -52,7 +66,9 @@ export function createIdentity(draft: Draft, integrationPoints: IntegrationPoint
 		...(isTrivialContents(contents) ? {} : { contents }),
 		...(hasSpread ? { inheritAttrs: true as const } : {}),
 		...(hasSpread && omitInheritedAttrs && omitInheritedAttrs.length > 0 ? { omitInheritedAttrs } : {}),
+		...(dynamicAttrs ? { dynamicAttrs } : {}),
 		...(passed ? { passed } : {}),
+		...(declaredAt === undefined ? {} : { declaredAt }),
 	};
 }
 
@@ -62,10 +78,11 @@ export function createIdentity(draft: Draft, integrationPoints: IntegrationPoint
  *
  * - The element must be the same in every branch, and so must be the prop that tells it
  *   (`elementFromAttr`): a branch that renders the element as the usage site writes it and a branch
- *   that renders it as it is are not one element.
+ *   that renders it as it is are not one element. Neither are two components with the same name.
  * - An attribute remains if every branch has it: with its value if they agree, and
  *   as `{ dynamic: true }` if they do not (`aria-label="x"` vs `aria-label={label}`).
- *   The spread only remains if every branch has it, and what it leaves out (`omitInheritedAttrs`) is what
+ *   One that only some of them have is not declared, and the element may have attributes that are not (`dynamicAttrs`).
+ *   So it is with the spread, and what it leaves out (`omitInheritedAttrs`) is what
  *   every branch leaves out: a prop that one branch passes on is passed on.
  * - What the element holds is what the branches have in common ({@link mergeBranches}).
  *
@@ -91,20 +108,34 @@ export function mergeDrafts(
 			return { element: '#fragment', attrs: [], hasSpread: false, contents: rendered };
 		}
 	}
-	if (rest.some(draft => draft.element !== first.element || draft.elementFromAttr !== first.elementFromAttr)) {
+	const isSame = (draft: Draft) =>
+		draft.element === first.element &&
+		draft.elementFromAttr === first.elementFromAttr &&
+		draft.declaredAt === first.declaredAt;
+	if (!rest.every(isSame)) {
 		return undefined;
 	}
 
 	const omitted = intersect(drafts.map(draft => draft.omitInheritedAttrs ?? []));
+	const attrs = mergeAttrs(
+		drafts.map(draft => draft.attrs),
+		'omit',
+	);
+	const hasSpread = drafts.every(draft => draft.hasSpread);
+	const dynamicAttrs = drafts.some(
+		draft =>
+			draft.dynamicAttrs ||
+			draft.hasSpread !== hasSpread ||
+			draft.attrs.some(({ name }) => !attrs.some(attr => attr.name === name)),
+	);
 	const names = new Set(drafts.flatMap(({ passed }) => [...(passed?.keys() ?? [])]));
 	return {
 		element: first.element,
 		...(first.elementFromAttr === undefined ? {} : { elementFromAttr: first.elementFromAttr }),
-		attrs: mergeAttrs(
-			drafts.map(draft => draft.attrs),
-			'omit',
-		),
-		hasSpread: drafts.every(draft => draft.hasSpread),
+		...(first.declaredAt === undefined ? {} : { declaredAt: first.declaredAt }),
+		attrs,
+		hasSpread,
+		...(dynamicAttrs ? { dynamicAttrs } : {}),
 		...(omitted.length > 0 ? { omitInheritedAttrs: omitted } : {}),
 		contents: mergeBranches(drafts.map(draft => draft.contents)),
 		...(names.size > 0

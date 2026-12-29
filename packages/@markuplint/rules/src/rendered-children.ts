@@ -51,7 +51,7 @@ export function selectContentOwners<T extends RuleConfigValue, O extends PlainDa
 }
 
 /**
- * The elements that match a selector in every tree of the document, in the order of the markup, with those that
+ * The elements that match a selector in every tree of the document, in tree order, with those that
  * components render by themselves in the place where they render them: what a rule reads that judges an element by the
  * others of its tree (the heading before a heading, a second `main`), as a page has them all. One of the second kind that
  * may not be rendered there is left out ({@link isKnownToBeRendered}).

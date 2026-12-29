@@ -59,6 +59,7 @@ class MDXParser extends MarkdownAwareParser {
 			integrationPoints: 'foreign-object',
 			// remark strips a leading BOM itself and counts from the next character
 			leadingBom: 'strip',
+			hasChildrenProp: true,
 		});
 	}
 

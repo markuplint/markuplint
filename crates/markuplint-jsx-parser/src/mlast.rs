@@ -141,7 +141,8 @@ pub fn read<'a>(reader: &Reader, source: &'a [u16]) -> Result<Parsed<'a>, Syntax
 }
 
 /// U+FFFD, which stands for a surrogate without its other half, is one code unit as well: every offset stays the same.
-fn to_utf8(source: &[u16]) -> String {
+#[must_use]
+pub fn to_utf8(source: &[u16]) -> String {
     let ascii: Option<Vec<u8>> = source
         .iter()
         .map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii))
@@ -378,7 +379,7 @@ impl Parsed<'_> {
             placed.push(Placed {
                 parent,
                 depth: parent.map_or(0, |parent| placed[parent].depth + 1),
-                is_left_out: node.is_overlooked || is_text_of_raw_text,
+                is_left_out: is_text_of_raw_text,
                 // A component can be one too, as the name is all that is asked: `<Script>`
                 is_raw_text: namespace == Namespace::Html
                     && ["script", "style"].iter().any(|raw| name.eq_ignore_ascii_case(raw)),

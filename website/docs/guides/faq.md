@@ -58,9 +58,9 @@ You need to know HTML to decide how to fix the code. We recommend looking up the
 
 This is likely a bug, but please check the following first:
 
-- Are you using a [syntax with known limitations](/docs/guides/beyond-html#supported-syntaxes)? ([#240](https://github.com/markuplint/markuplint/issues/240))
+- Is it a template whose markup is completed by the output of a tag or by another file? See [what can be checked in template languages](/docs/guides/beyond-html#template-languages).
 
-If the issue is related to unsupported syntax, please disable the rule partially for now. If not, please report it to us.
+If so, turn off the rule for that file. If not, please report it to us.
 
 ## I want to know more
 
@@ -110,7 +110,7 @@ markuplint "**/*.html"
 
 ### The JSX parser cannot load its native code
 
-`@markuplint/jsx-parser` runs native code. Each platform has its own package for it, such as `@markuplint/js-native-linux-x64-gnu`, and the package manager installs the one for your platform as an optional dependency. The error lists the packages that were tried and why each one failed. Up to v5.11, the parser was written in JavaScript and had no such package.
+`@markuplint/jsx-parser` runs native code, and so does `@markuplint/pretenders`, which reads the `.js`, `.jsx`, `.ts` and `.tsx` files that a scan (`pretenders.scan`, `pretenders.auto` or `npx @markuplint/pretenders`) finds. A project of Vue, Svelte or Astro needs it too if its scan reaches such a file. Each platform has its own package for it, such as `@markuplint/js-native-linux-x64-gnu`, and the package manager installs the one for your platform as an optional dependency. The error lists the packages that were tried and why each one failed. Up to v5.11, the parser was written in JavaScript and had no such package.
 
 - If the package is not installed: reinstall the dependencies on the machine that runs Markuplint, including the optional ones (don't use `npm install --omit=optional`). A `node_modules` created on another platform doesn't contain the package. This happens when you copy it into a container or restore it from a CI cache. Debian and Alpine images also count as different platforms, because their C libraries differ. If the package is still missing, your `package-lock.json` may have been written on another platform by npm earlier than 11.3.0 ([npm/cli#4828](https://github.com/npm/cli/issues/4828)). Remove `package-lock.json` and `node_modules`, and install again with a newer npm.
 - If you install on one platform and run on another: tell the package manager which platform you run on. Use `npm install --os=linux --cpu=x64 --libc=musl`, or the `supportedArchitectures` setting of [pnpm](https://pnpm.io/settings#supportedarchitectures) and [Yarn](https://yarnpkg.com/configuration/yarnrc#supportedArchitectures).
@@ -120,7 +120,7 @@ markuplint "**/*.html"
   npm install -D @markuplint/js-native-wasm32@<version>
   ```
 
-  The results are the same, but it is slower. Code nested hundreds of levels deep is a `parse-error` with both builds, and the WebAssembly build reaches its limit at a shallower depth. When you update `@markuplint/jsx-parser`, update this package to the version of `@markuplint/js-native` too. It is not loaded if the versions differ.
+  The results are the same, but it is slower. Code nested hundreds of levels deep is a `parse-error` with both builds, and the WebAssembly build reaches its limit at a shallower depth. When you update `@markuplint/jsx-parser` or `@markuplint/pretenders`, update this package to the version of `@markuplint/js-native` too. It is not loaded if the versions differ.
 
 - If you use Deno: allow it to load native code with `--allow-ffi`. You also need a local `node_modules` directory (`"nodeModulesDir": "auto"` in `deno.json`), because [Deno supports native code](https://docs.deno.com/runtime/fundamentals/node/) only there.
 - If you use WebContainer (e.g., StackBlitz): it cannot load native code, so the WebAssembly build is downloaded with pnpm on the first run. If the download fails, install `@markuplint/js-native-wasm32` in the project as described above.

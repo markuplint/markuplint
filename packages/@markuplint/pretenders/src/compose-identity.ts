@@ -9,11 +9,17 @@ import { findSlots, holdsSlot, isTrivialContents, joinTexts } from './contents.j
 
 /**
  * What a scanner says of a component before it is put together with the component that it renders. What it passes to the
- * named slots of that component, and where its own are ({@link NamedPlace}), has no place in a pretender
- * ({@link toPretended}).
+ * named slots of that component, where its own are ({@link NamedPlace}), and where that component is declared have no
+ * place in a pretender ({@link toPretended}).
  */
 export type ScannedIdentity = Exclude<Identity, string> & {
 	readonly passed?: PassedContents;
+	/**
+	 * Where the component that `element` names is declared (`file:line:col`), when the same file declares the name, or
+	 * `null` when that is no component that the scanner describes (`const Item = make()`). `undefined` when the file does
+	 * not declare the name, or the scanner does not tell.
+	 */
+	readonly declaredAt?: string | null;
 };
 
 type DetailedIdentity = ScannedIdentity;
@@ -67,6 +73,8 @@ export type ComposeOptions = {
  * - An attribute of `inner` that takes the value of one of its props (`{ fromAttr }`)
  *   takes what `outer` writes for that prop instead, because the usage site of `inner` is
  *   now `outer`. It is omitted when `outer` does not pass the prop on.
+ * - When `outer` may write attributes that are not declared (`dynamicAttrs`), so may each element of `inner` that takes
+ *   a prop.
  *
  * ARIA properties (`aria`) are not composed, and the result carries those of `inner`.
  * The scanners do not write `aria` at all: they write `aria-label` and the like as attributes
@@ -231,7 +239,10 @@ export function toPretended(identity: Identity, integrationPoints: IntegrationPo
 	if (typeof identity === 'string') {
 		return identity;
 	}
-	const { passed, ...rest } = toPretendedContents(identity);
+	const pretended = toPretendedContents(identity);
+	const { passed } = pretended;
+	// Every component that is known is put in its place by now
+	const rest = omit(pretended, ['passed', 'declaredAt']);
 	const given = [...(passed?.values() ?? [])].flat();
 	if (!holdsSlot(given)) {
 		return rest;
@@ -290,11 +301,12 @@ function composeAttrs(outer: Identity, inner: DetailedIdentity, options?: Compos
 	const isVue = options?.vue === true;
 	const written: WrittenAttrs =
 		typeof outer === 'string'
-			? { attrs: [], isSpread: false, omitted: [], isVue }
+			? { attrs: [], isSpread: false, omitted: [], isDynamic: false, isVue }
 			: {
 					attrs: outer.attrs ?? [],
 					isSpread: outer.inheritAttrs === true,
 					omitted: outer.omitInheritedAttrs ?? [],
+					isDynamic: outer.dynamicAttrs === true,
 					isVue,
 				};
 	const { slots, contents, passed } = inner;
@@ -306,6 +318,7 @@ function composeAttrs(outer: Identity, inner: DetailedIdentity, options?: Compos
 			'attrs',
 			'inheritAttrs',
 			'omitInheritedAttrs',
+			'dynamicAttrs',
 			'slots',
 			'contents',
 			'passed',
@@ -327,16 +340,21 @@ type WrittenAttrs = {
 	readonly isSpread: boolean;
 	/** The props that the outer component takes for itself, which the spread does not pass on */
 	readonly omitted: readonly string[];
+	/** Whether the outer component may write attributes that are not in `attrs` */
+	readonly isDynamic: boolean;
 	readonly isVue: boolean;
 };
 
-type AttrsOfElement = Pick<DetailedIdentity, 'attrs' | 'inheritAttrs' | 'omitInheritedAttrs' | 'elementFromAttr'>;
+type AttrsOfElement = Pick<
+	DetailedIdentity,
+	'attrs' | 'inheritAttrs' | 'omitInheritedAttrs' | 'dynamicAttrs' | 'elementFromAttr'
+>;
 
 /**
  * The attributes of an element that `inner` renders, once `outer` writes the props of `inner`.
  */
 function composeAttrsOfElement(
-	{ attrs, inheritAttrs, omitInheritedAttrs = [], elementFromAttr }: AttrsOfElement,
+	{ attrs, inheritAttrs, omitInheritedAttrs = [], dynamicAttrs, elementFromAttr }: AttrsOfElement,
 	written: WrittenAttrs,
 ): Omit<AttrsOfElement, 'elementFromAttr'> {
 	const own = (attrs ?? []).flatMap(attr => resolveAttr(attr, written));
@@ -349,22 +367,27 @@ function composeAttrsOfElement(
 	const composed = inheritAttrs ? addAttrs(own, passedOn) : own;
 	const isSpread = inheritAttrs === true && written.isSpread;
 	const omitted = isSpread ? [...new Set([...written.omitted, ...omitInheritedAttrs])] : [];
+	const takesProp = inheritAttrs || attrs?.some(({ value }) => typeof value === 'object' && 'fromAttr' in value);
+	const isDynamic = dynamicAttrs || (written.isDynamic && takesProp);
 
 	return {
 		...(composed.length > 0 ? { attrs: composed } : {}),
 		...(isSpread ? { inheritAttrs: true } : {}),
 		...(omitted.length > 0 ? { omitInheritedAttrs: omitted } : {}),
+		...(isDynamic ? { dynamicAttrs: true } : {}),
 	};
 }
 
 function composeAttrsOfSlot(slot: Slot, written: WrittenAttrs): Slot {
-	const { attrs, inheritAttrs, omitInheritedAttrs } = composeAttrsOfElement(slot, written);
+	const { attrs, inheritAttrs, omitInheritedAttrs, dynamicAttrs } = composeAttrsOfElement(slot, written);
 	const { contents } = slot;
 	return {
-		...omit(slot, ['attrs', 'inheritAttrs', 'contents']),
+		...omit(slot, ['attrs', 'inheritAttrs', 'dynamicAttrs', 'contents']),
 		...(attrs ? { attrs } : {}),
-		// A slot cannot tell what is left out, so that all of the attributes would be taken to be on it
+		// A slot cannot tell what is left out, so that all of the attributes would be taken to be on it: what the usage site
+		// writes may be on it, and is not told
 		...(inheritAttrs && !omitInheritedAttrs ? { inheritAttrs } : {}),
+		...(dynamicAttrs || (inheritAttrs && omitInheritedAttrs) ? { dynamicAttrs: true } : {}),
 		...(contents ? { contents: composeAttrsOfContents(contents, written) } : {}),
 	};
 }
@@ -378,7 +401,7 @@ function composeAttrsOfContents(
 			return entry;
 		}
 		const composed: ElementContent = {
-			...omit(entry, ['attrs', 'inheritAttrs', 'omitInheritedAttrs', 'contents']),
+			...omit(entry, ['attrs', 'inheritAttrs', 'omitInheritedAttrs', 'dynamicAttrs', 'contents']),
 			...composeAttrsOfElement(entry, written),
 			...(entry.contents ? { contents: composeAttrsOfContents(entry.contents, written) } : {}),
 		};
@@ -433,7 +456,8 @@ export function isElementUnknown(outer: Identity, inner: Identity, options?: Com
 		return false;
 	}
 	const { value } = written;
-	if (isSpreading(outer)) {
+	// So may one that is not told, which can be after it
+	if (isSpreading(outer) || outer.dynamicAttrs === true) {
 		return true;
 	}
 	if (typeof value === 'string') {
@@ -477,10 +501,12 @@ function isSameAttrName(a: string, b: string, isVue: boolean) {
  *   and is dynamic as well.
  * - `outer` does not write it, but spreads its props: the usage site of `outer` may have it,
  *   so the attribute is left as it is.
- * - Neither: the prop is `undefined`. The attribute is omitted if `inner` says that it is
+ * - `outer` spreads an object that is not told: it may have it. The attribute is left out if `inner` omits it without the
+ *   prop, as one that is not told (`dynamicAttrs`), and is dynamic otherwise.
+ * - None of these: the prop is `undefined`. The attribute is omitted if `inner` says that it is
  *   omitted then (`omitIfMissing`), and is empty otherwise.
  */
-function resolveAttr(attr: PretenderAttr, { attrs, isSpread, isVue }: WrittenAttrs): PretenderAttr[] {
+function resolveAttr(attr: PretenderAttr, { attrs, isSpread, isDynamic, isVue }: WrittenAttrs): PretenderAttr[] {
 	const { value } = attr;
 	if (typeof value !== 'object' || !('fromAttr' in value)) {
 		return [attr];
@@ -504,7 +530,10 @@ function resolveAttr(attr: PretenderAttr, { attrs, isSpread, isVue }: WrittenAtt
 		return [attr];
 	}
 
-	return value.omitIfMissing ? [] : [{ name: attr.name }];
+	if (value.omitIfMissing) {
+		return [];
+	}
+	return [isDynamic ? { name: attr.name, value: { dynamic: true } } : { name: attr.name }];
 }
 
 /**

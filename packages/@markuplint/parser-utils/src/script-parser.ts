@@ -44,9 +44,10 @@ export function safeScriptParser(script: string, parse: CustomParser = defaultPa
 
 	// Support for spread operator
 	if (validScript.trim() === '') {
-		const coverStart = '$={';
+		// In a parenthesis, no semicolon is inserted at a line break after the closing brace
+		const coverStart = '($={';
 		const coverEnd = '}';
-		({ validScript } = safeParse(`${coverStart}${script}${coverEnd}`, parse));
+		({ validScript } = safeParse(`${coverStart}${script}${coverEnd})`, parse));
 		const coverEndLastIndex = validScript.lastIndexOf(coverEnd);
 		validScript =
 			validScript.length > coverStart.length + coverEnd.length

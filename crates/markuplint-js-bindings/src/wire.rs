@@ -163,7 +163,7 @@ impl Wire {
         }
     }
 
-    fn string(&mut self, units: impl Iterator<Item = u16>) -> Span {
+    pub(crate) fn string(&mut self, units: impl Iterator<Item = u16>) -> Span {
         let start = self.text.len();
         self.text.extend(units);
         Span {
@@ -172,16 +172,16 @@ impl Wire {
         }
     }
 
-    fn span(&mut self, span: Span) {
+    pub(crate) fn span(&mut self, span: Span) {
         self.number(span.start);
         self.number(span.end);
     }
 
-    fn index(&mut self, index: Option<usize>) {
+    pub(crate) fn index(&mut self, index: Option<usize>) {
         self.number(index.map_or(0, |index| index + 1));
     }
 
-    fn number(&mut self, number: usize) {
+    pub(crate) fn number(&mut self, number: usize) {
         self.numbers.push(to_u32(number));
     }
 }

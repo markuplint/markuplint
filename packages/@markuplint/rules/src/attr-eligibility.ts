@@ -10,9 +10,10 @@ import { attrMatchState, findAttrSpec, namePatternOf, namespaceKeyOf } from './h
 
 /**
  * Attribute namespaces that are exempt from spec-based name/eligibility
- * checking regardless of what `attrSpecs` says: `data-*` and `adapt-*` are
- * any-type by definition, and ARIA (`aria-*` / `role`) is validated by the
- * dedicated ARIA rules, not here. A family of names that the spec data defines
+ * checking: `data-*` and `adapt-*` are any-type by definition, and ARIA
+ * (`aria-*` / `role`) is validated by the dedicated ARIA rules, not here. The one
+ * exception is a `data-*` that a spec has under its whole name (`data-hx-boost` of
+ * htmx), which the spec gives a type. A family of names that the spec data defines
  * (`msg-*`) is an entry with a key ending with `-*` instead (`findAttrSpec`), so
  * that its flags and type apply to every member.
  */
@@ -63,12 +64,13 @@ export function resolveAttrEligibility<T extends RuleConfigValue, O extends Plai
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	attr?: Attr<T, O>,
 ): AttrEligibility {
+	let spec = attr ? findAttrSpec(attrSpecs, attr) : attrSpecs.find(s => s.name === name);
+
 	// The name that the DOM gives the attribute is what a pattern of a namespace is tested against
-	if (EXEMPT_NAME_PATTERN.test(attr ? namespaceKeyOf(attr) : name)) {
+	const key = attr ? namespaceKeyOf(attr) : name;
+	if (EXEMPT_NAME_PATTERN.test(key) && !(key.startsWith('data-') && spec && namePatternOf(spec) === null)) {
 		return { status: 'exempt' };
 	}
-
-	let spec = attr ? findAttrSpec(attrSpecs, attr) : attrSpecs.find(s => s.name === name);
 
 	if (!spec) {
 		// The key of a family of names (`msg-*`) is no name to suggest

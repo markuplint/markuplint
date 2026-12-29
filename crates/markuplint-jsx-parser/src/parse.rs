@@ -118,7 +118,8 @@ pub(crate) fn with_stack_for<T: Send>(source: &str, run: impl Fn() -> T + Sync) 
     with_stack_of(stack_for(source), run)
 }
 
-fn with_stack_of<T: Send>(mut size: usize, run: impl Fn() -> T + Sync) -> T {
+/// Runs something on a stack of its own, of this size or of the most that the system gives when that is less.
+pub fn with_stack_of<T: Send>(mut size: usize, run: impl Fn() -> T + Sync) -> T {
     thread::scope(|scope| {
         loop {
             match thread::Builder::new().stack_size(size).spawn_scoped(scope, &run) {

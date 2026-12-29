@@ -41,6 +41,7 @@ export type FlatPart<N> =
 /**
  * The elements that a document has one of, whatever the source has: the parser adds the attributes of a second tag to
  * the first one. So the one of a branch is there for the other branches as well.
+ * The parser goes by the tag (`MLElement#writtenTag`): a component that stands for a `body` is where it is written.
  */
 const ELEMENTS_OF_DOCUMENT: ReadonlySet<string> = new Set(['html', 'head', 'body']);
 
@@ -146,7 +147,8 @@ function readFlatBranches(
 	if (!node.is(node.ELEMENT_NODE)) {
 		return getFlatBranchesOfPlace(node);
 	}
-	if (ELEMENTS_OF_DOCUMENT.has(node.localName) && node.namespaceURI === HTML_NAMESPACE) {
+	const { localName, namespaceURI } = node.writtenTag;
+	if (ELEMENTS_OF_DOCUMENT.has(localName) && namespaceURI === HTML_NAMESPACE) {
 		return [];
 	}
 	if (!node.isOmitted) {
@@ -253,10 +255,10 @@ export function haveOtherBranches(a: readonly FlatBranch[], b: readonly FlatBran
  * Puts the nodes of each statement together.
  *
  * @template N - The type of the nodes
- * @param nodes - Nodes in the order of the source, such as the children of an element
+ * @param nodes - Nodes in the order that they are rendered in, such as the children of an element
  * @param around - The branches that are known to be rendered: those that the parent is in. The statements that they are
  *   of are not read
- * @returns The parts, in the order of the source. The tags of a statement, which are in none of its branches, come after it
+ * @returns The parts, in the order of the nodes. The tags of a statement, which are in none of its branches, come after it
  *   apart from the first one
  */
 export function groupByFlatStatement<N extends MLNode<any, any>>(
@@ -289,7 +291,7 @@ export function groupByFlatStatement<N extends MLNode<any, any>>(
  * The nodes in each way that the statements are rendered, a statement being a choice of one of its branches.
  *
  * @template N - The type of the nodes
- * @param nodes - Nodes in the order of the source
+ * @param nodes - Nodes in the order that they are rendered in
  * @param around - See {@link groupByFlatStatement}
  * @param limit - See {@link combineChoices}
  * @param canRenderNone - Whether a conditional that does not have a branch for when no other is rendered (`else`) is

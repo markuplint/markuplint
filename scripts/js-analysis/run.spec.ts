@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { mulberry32 } from '../spec-baseline/stats.ts';
 
-import { unfollowed } from './marks.ts';
+import { maybeUnknown } from './marks.ts';
 import { run } from './run.ts';
 
 const returned = (program: string) => run(program, mulberry32(1));
@@ -12,11 +12,13 @@ describe('run', () => {
 		['function A(p) { return p.is() ? <e0/> : <e1/>; }', ['<e0>', '<e1>']],
 		['async function A(p) { await p.later(); return <e0/>; }', ['<e0>']],
 		['class A extends Object { constructor(p) { return p.is() ? <e0/> : <e1/>; } }', ['<e0>', '<e1>']],
-		[`export const A = (p) => ${unfollowed('<e0/>')};`, ['~<e0>']],
+		[`export const A = (p) => ${maybeUnknown('<e0/>')};`, ['~<e0>']],
 		['function A(p) { return p.box(p.o.a).v; }', ['param0.o.a']],
 		['function A(p) { p.o.a = null; return p.o.a; }', ['null']],
 		['function A(p) { return [null, undefined, true, "a"][p.index()]; }', ["'a'", 'null', 'true', 'undefined']],
 		['function A(p) { return ["a b", 1, {}, []][p.index()]; }', ['other']],
+		['function A(p) { const o = {}; p.keep(o, <e0/>); while (p.goesOn()); return o.a; }', ['undefined', '~<e0>']],
+		['function A(p) { return g(); } const g = () => q.o.a;', ['param0.o.a']],
 	])('says what %s returns', async (program, expected) => {
 		expect(await returned(program)).toStrictEqual(expected);
 	});

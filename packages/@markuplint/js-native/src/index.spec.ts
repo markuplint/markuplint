@@ -5,7 +5,7 @@ import { Worker } from 'node:worker_threads';
 
 import { describe, expect, test } from 'vitest';
 
-import { parseJsx } from './index.js';
+import { parseJsx, scanComponents } from './index.js';
 
 const isHTML = () => 0;
 
@@ -128,4 +128,52 @@ test('a source of nothing has no nodes', () => {
 
 test('a syntax error is at a code unit', () => {
 	expect(parseJsx('"\u{1F600}"; <a', isHTML)).toStrictEqual({ message: expect.any(String), offset: 8 });
+});
+
+describe('the components of a source', () => {
+	const read = (...given: Parameters<typeof scanComponents>) => {
+		const { numbers, text } = scanComponents(...given);
+		return { components: numbers[0], text };
+	};
+
+	test('are found, with the offsets in code units', () => {
+		// One component with the name `A`, after 14 units, that renders the node 4 (after the four that each file has)
+		expect(scanComponents('"\u{1F600}"; function A() { return <b/> }', true, false)).toStrictEqual({
+			numbers: new Uint32Array([1, 1, 0, 1, 14, 5, 0, 0, 5, 0, 2, 3, 0, 3, 2, 2, 1, 7, 1, 2, 0, 0, 0, 0, 0]),
+			text: 'Ab',
+		});
+	});
+
+	test('are not those of a type assertion when the source cannot have JSX', () => {
+		const source = 'const A = () => <b>c</b>;';
+		expect(read(source, true, false)).toStrictEqual({ components: 1, text: 'Acb' });
+		expect(read(source, false, false)).toStrictEqual({ components: 0, text: '' });
+	});
+
+	test('are the declarations with a call too when the calls are asked for', () => {
+		expect(read('const A = f(B);', true, false).components).toBe(0);
+		expect(read('const A = f(B);', true, true)).toStrictEqual({ components: 1, text: 'A' });
+	});
+
+	test('are none in a source that has nothing', () => {
+		expect(read('', true, true)).toStrictEqual({ components: 0, text: '' });
+	});
+
+	test('are none in a source that is no code', () => {
+		expect(read('const A = <', true, true)).toStrictEqual({ components: 0, text: '' });
+	});
+
+	test('are found in a source that is nested deeply', () => {
+		const depth = 5000;
+		const source = `const A = () => ${'<b>'.repeat(depth)}${'</b>'.repeat(depth)};`;
+		expect(read(source, true, false).components).toBe(1);
+	});
+
+	test('have their numbers in memory of JavaScript, which can be transferred', () => {
+		const { numbers } = scanComponents('const A = () => <b/>;', true, false) as {
+			readonly numbers: Uint32Array<ArrayBuffer>;
+		};
+		const before = [...numbers];
+		expect([...structuredClone(numbers, { transfer: [numbers.buffer] })]).toStrictEqual(before);
+	});
 });

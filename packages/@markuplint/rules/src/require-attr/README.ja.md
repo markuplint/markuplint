@@ -14,6 +14,8 @@ description: 設定または仕様で必須とされている属性が要素に�
 
 `<img>`要素の`src`属性は[HTML Living Standard](https://momdo.github.io/html/)では必須となります。
 
+設定で属性を必須にした場合、フレームワークのディレクティブは、書かれたとおりの名前と、解決後の名前のどちらも満たします。たとえばVueの`:title`は、必須の`:title`も、必須の`title`も満たします。
+
 <!-- textlint-disable ja-technical-writing/ja-no-mixed-period -->
 
 ❌ 間違ったコード例

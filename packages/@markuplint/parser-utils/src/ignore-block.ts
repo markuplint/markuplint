@@ -427,7 +427,10 @@ function restoreTagName(
 	if (!name) {
 		return;
 	}
-	Object.assign(node, { nodeName: source.slice(name.start, name.end) });
+	const writtenName = source.slice(name.start, name.end);
+	// A name that has a block in it is not one that the HTML parser changes
+	const isRenamed = node.type === 'starttag' && node.renamedFrom !== undefined;
+	Object.assign(node, isRenamed ? { renamedFrom: writtenName } : { nodeName: writtenName, renamedFrom: undefined });
 	for (const tag of blocks.overlapping(name.start, name.end)) {
 		tag.resolved = true;
 	}

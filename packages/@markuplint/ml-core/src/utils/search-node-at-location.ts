@@ -29,13 +29,13 @@ export interface LocatedNode extends LocatedToken {
  * (`#ml-block`) holds the elements nested in it, and an omitted element
  * (`<tbody>` with an empty source) starts where its first child does.
  *
- * The list is in document order, as the parser sorts its nodes by offset, so the
+ * The list is in the order of the source, as the parser sorts its nodes by offset, so the
  * search stops at the first node that starts after the position. It works on the
  * structural `LocatedNode` so that it reads the node list of any version of the
  * engine: the language server searches the document of the markuplint the user
  * installed, and the suppressions search a node list cast to their own type.
  *
- * @param nodeList - The nodes of a document, in document order.
+ * @param nodeList - The nodes of a document, in the order of the source.
  * @param line - The 1-based line number to search at.
  * @param col - The 1-based column number to search at.
  * @returns The node at the location, or `null` if there is none.

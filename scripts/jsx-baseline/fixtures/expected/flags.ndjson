@@ -5,6 +5,7 @@
 [{"name":"literalValues","value":null}]
 [{"name":"templateContent","value":null}]
 [{"name":"slotElement","value":"html"}]
+[{"name":"hasChildrenProp","value":true}]
 [{"name":"tagNameCaseSensitive","value":true}]
 [{"name":"componentNameVariants","value":false}]
 [{"name":"attrNameCaseSensitive","value":true}]

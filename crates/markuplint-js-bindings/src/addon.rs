@@ -19,7 +19,7 @@ use napi::{
 use napi_derive::napi;
 
 use crate::{
-    element_type_of,
+    components, element_type_of,
     wire::{Wire, to_u32},
 };
 
@@ -44,9 +44,9 @@ fn read(env: Env, source: &[u16]) -> Result<std::result::Result<Parsed<'_>, Synt
     READER.with_borrow(|reader| Ok(mlast::read(reader.as_ref().expect("it was made above"), source)))
 }
 
-/// The nodes of a source, in the form that `wire.rs` describes.
+/// The nodes of a source, in the form that `wire.rs` describes, or the components of it, in that of `component_wire.rs`.
 #[napi(object)]
-pub struct JsxNodes<'env> {
+pub struct Numbers<'env> {
     pub numbers: Uint32ArraySlice<'env>,
     pub text: Utf16String,
 }
@@ -71,7 +71,7 @@ pub fn parse_jsx<'env>(
     env: &'env Env,
     source: Utf16String,
     element_type: Function<String, u32>,
-) -> Result<Either<JsxNodes<'env>, JsxSyntaxError>> {
+) -> Result<Either<Numbers<'env>, JsxSyntaxError>> {
     let parsed = match read(*env, &source)? {
         Ok(parsed) => parsed,
         Err(error) => {
@@ -97,9 +97,23 @@ pub fn parse_jsx<'env>(
     if let Some(error) = thrown {
         return Err(error);
     }
-    let wire = Wire::new(&nodes);
-    Ok(Either::A(JsxNodes {
+    Ok(Either::A(numbers(env, Wire::new(&nodes))?))
+}
+
+/// Finds the components of a source, and says what each renders: see `components`.
+///
+/// # Errors
+///
+/// When there is no memory for the numbers.
+#[napi(catch_unwind)]
+#[allow(clippy::needless_pass_by_value)]
+pub fn scan_components(env: &Env, source: Utf16String, has_jsx: bool, with_calls: bool) -> Result<Numbers<'_>> {
+    numbers(env, components(&source, has_jsx, with_calls))
+}
+
+fn numbers(env: &Env, wire: Wire) -> Result<Numbers<'_>> {
+    Ok(Numbers {
         numbers: Uint32ArraySlice::copy_from(env, wire.numbers)?,
         text: wire.text.into(),
-    }))
+    })
 }

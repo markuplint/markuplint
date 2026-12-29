@@ -14,7 +14,7 @@ Markuplintは[設定ファイル](/docs/configuration)が見つからない場�
     "a11y/html-lang": false,
 
     // 名前付きルールの深刻度を変更
-    "a11y/no-autofocus-outside-dialog": "warning",
+    "a11y/no-autofocus-outside-dialog": { "severity": "warning" },
 
     // 名前空間内のすべての名前付きルールを無効化
     "a11y/*": false,

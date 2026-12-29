@@ -18,6 +18,8 @@ The rule reports nothing for a tree that contains any of the following, because 
 - An element with an attribute that replaces its children with markup (`v-html`, `x-html`, `dangerouslySetInnerHTML`, or `set:html` in Astro)
 - A component without a matching [pretender](/docs/guides/beyond-html#pretenders). In Vue, this includes a kebab-case tag such as `<my-comp>`, which Vue resolves to a component unless the project configures it as a custom element. It doesn't include Vue's built-in components, which render what is written in them
 - A component whose pretender has an unknown entry (`{ dynamic: true }`) in `contents`
+- In JSX, MDX and Svelte, a component without written children that has a spread or a `children` attribute (`<Card {...props} />`), because these can give it the children. It doesn't include a component whose pretender renders none (`slots: null`)
+- A component whose pretender declares an element that may have attributes that are not declared (`dynamicAttrs`)
 - Unknown content: `{children}`, a template language block that is neither a condition nor a loop, such as an include, or a `slot` in Vue, Svelte, and Astro
 
 A tree is still checked when the pretender of a component declares its `contents`. The IDs of the elements declared in `contents` and of the slot wrappers belong to the tree that the component is in, so you can refer to them. The exception is a component that a declarative shadow root is attached to, because the shadow root is rendered in their place. If a declared element has a dynamic `id`, takes over a spread attribute from the place where the component is used, or is itself a component name, the rule reports nothing for the tree, as in the list above.

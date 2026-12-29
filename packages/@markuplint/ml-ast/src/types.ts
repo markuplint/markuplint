@@ -118,6 +118,23 @@ interface MLASTAbstractNode extends MLASTToken {
 	 * Use {@link parentNodeUuid} instead.
 	 */
 	readonly parentNode?: MLASTParentNode | null;
+	/**
+	 * UUID of the sibling that this node is before in the DOM, though it is after it in the source: the HTML parser puts
+	 * what is not allowed in a table before the table, and it moves what is misnested. `undefined` for any other node. The
+	 * sibling can have the property too, and it can be missing where a parser has left it out of the tree.
+	 *
+	 * The lists ({@link MLASTDocument.nodeList}, {@link MLASTElement.childNodes}) stay in the order of the source, since
+	 * positions, the tokens before and after a node, and the restored blocks of a template language are read from it. A
+	 * node at the top is in no other list than `nodeList`, so another order of `childNodes` could not tell its place.
+	 * `MLNode#getPureChildNodes` of `@markuplint/ml-core` puts the children in the order of the DOM.
+	 *
+	 * A parser that makes nodes anew from those of the HTML parser (Pug) carries the property over, and gives it the UUID
+	 * of the node that is in the place of the sibling.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#appropriate-place-for-inserting-a-node
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm
+	 */
+	readonly movedBeforeUuid?: string;
 }
 
 /**
@@ -158,9 +175,18 @@ export interface MLASTElement extends MLASTAbstractNode {
 	/**
 	 * What the source has in the place of the name, when a string of the code gives the name: `svelte:element` of
 	 * `<svelte:element this="p">`, `component` of `<component is="p">`, and `#{"p"}` of Pug. `nodeName` is the name that
-	 * the string gives (`p`), and {@link elementType} is of that name. `undefined` when `nodeName` is what is written.
+	 * the string gives (`p`), and {@link elementType} is of that name. `undefined` when no string gives it: `nodeName` is what is written then, except
+	 * for {@link renamedFrom}.
 	 */
 	readonly writtenName?: string;
+	/**
+	 * The name that the tag has, when the HTML parser gives the element another one: `image` (or `IMAGE`) of an element
+	 * whose `nodeName` is `img`. `undefined` for any other element, `image` of SVG included. It is not
+	 * {@link writtenName}, as no code names the element.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
+	 */
+	readonly renamedFrom?: string;
 	/**
 	 * What the names of the elements beside this one tell of the namespace, where nothing around them tells it: at the top of a
 	 * component, or in what is given to another one. `null` when they tell nothing (`<Foo />` alone), and {@link namespace}
@@ -171,6 +197,15 @@ export interface MLASTElement extends MLASTAbstractNode {
 	 * that the component renders may tell more.
 	 */
 	readonly fragmentNamespace?: NamespaceURI | null;
+	/**
+	 * The namespace that the parser reads the content of the element in, where it is not {@link namespace}: that of the place that
+	 * a `template` element patches (`<template for>`), which is SVG or MathML there. `undefined` for any other element.
+	 *
+	 * The text that is directly in the element needs it: it can have a CDATA section.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/scripting.html#the-template-element
+	 */
+	readonly contentNamespace?: NamespaceURI;
 	/** Whether this element acts as a fragment (no actual DOM node, e.g. a JSX fragment `<>` or a Vue `<template>` wrapper) */
 	readonly isFragment: boolean;
 	/** Attributes on this element */
@@ -191,7 +226,8 @@ export interface MLASTElement extends MLASTAbstractNode {
 	 * `<template>` that has `v-if`, `v-else-if`, `v-else`, `v-for` or `v-slot`. The parser says it for
 	 * every `template` element of such a language, `false` for one that stays an element (a `template`
 	 * without those, or with `v-show`, `:id`), so that it holds without the spec of the framework.
-	 * `undefined` for a parser that does not say: the directive attributes that the spec resolves tell.
+	 * `undefined` for a parser that does not say: the directives that the spec declares to render the content of a
+	 * `template` tell (`DirectivePattern#rendersTemplateContent` of `@markuplint/ml-spec`).
 	 *
 	 * Unlike {@link MLASTElement.isFragment} it does not flatten the element out of the child nodes:
 	 * what a rule reads as the children of the parent (`MLNode#childNodes`) is decided by
@@ -777,8 +813,8 @@ export interface MLASTDocument {
 	/** The full original source code */
 	readonly raw: string;
 	/**
-	 * Depth-first flattened list of all AST nodes in document order (the
-	 * order they appear in the source) — nodes also appear in their parent's
+	 * Depth-first flattened list of all AST nodes in the order they appear in the
+	 * source, not in that of the DOM (see `movedBeforeUuid` of a node) — nodes also appear in their parent's
 	 * `childNodes`. UUID cross-references (`parentNodeUuid`, `pairNodeUuid`)
 	 * are resolved against this list, so every node referenced by UUID must
 	 * be present in it.
@@ -914,6 +950,18 @@ export interface MLParser {
 	 * configuration `specs` is, and not every framework has a spec package (Astro).
 	 */
 	slotElement?: 'html' | 'framework';
+
+	/**
+	 * Whether what is written in a component is its prop `children`, so that an attribute or a spread can give it as well: in
+	 * JSX, MDX included, and in Svelte. Absent means `false`.
+	 *
+	 * > You can think of the `children` prop as having a "hole" that can be "filled in" by its parent components with
+	 * > arbitrary JSX.
+	 *
+	 * @see https://react.dev/learn/passing-props-to-a-component#passing-jsx-as-children
+	 * @see https://svelte.dev/docs/svelte/snippet#Passing-snippets-to-components-Implicit-children-snippet
+	 */
+	hasChildrenProp?: boolean;
 
 	/** Whether tag names should be treated as case-sensitive (e.g. for XHTML or JSX) */
 	tagNameCaseSensitive?: boolean;

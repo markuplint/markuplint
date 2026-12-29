@@ -43,6 +43,7 @@ describe('the root of the component', () => {
 				element: 'ul',
 				slots: true,
 				...(ext === 'vue' ? { inheritAttrs: true } : {}),
+				dynamicAttrs: true,
 			});
 		},
 	);
@@ -527,5 +528,38 @@ describe('attributes', () => {
 		expect(await scan('vue', vue('<p><img alt="a"></p>'))).toMatchObject({
 			contents: [{ element: 'img', attrs: [{ name: 'alt', value: 'a' }] }],
 		});
+	});
+});
+
+describe('a component whose name the file declares', () => {
+	const Icon = { vue: vue('<button><slot /></button>'), svelte: '<button></button>', astro: '<button></button>' };
+	const elementOf = async (framework: Framework, source: string) => {
+		const as = await scan(framework, source, { Icon: Icon[framework] });
+		return typeof as === 'string' ? as : as?.element;
+	};
+
+	test.each([
+		['vue', vue('<Icon />', 'const Icon = icons[kind]')],
+		['vue', vue('<icon />', 'const { icon } = icons')],
+		['vue', vue('<Icon />', 'const { Icon } = defineProps(["Icon"])')],
+		['svelte', svelte('<Icon />', 'const Icon = icons[kind]')],
+		['svelte', svelte('<Icon />', 'let { icon: Icon } = $props()')],
+		['svelte', svelte('{#if a}{@const Icon = icons[kind]}<Icon />{/if}')],
+		['svelte', svelte('{#await a then Icon}<Icon />{/await}', "import Icon from './Icon.svelte'")],
+		['astro', astro('<Icon />', 'const Icon = icons[kind]')],
+		['astro', astro('<Icon />', 'const { icon: Icon } = Astro.props')],
+	] as const)('[%s] is not the one of another file: %s', async (framework, source) => {
+		expect(await elementOf(framework, source)).toMatch(/^icon$/i);
+	});
+
+	test.each([
+		['vue', vue('<Icon />')],
+		['vue', vue('<Icon />', "import Icon from './Icon.vue'")],
+		['vue', vue('<icon />', "import Icon from './Icon.vue'; defineProps(['icon'])")],
+		['vue', vue('<Icon />', "const Icon = defineAsyncComponent(() => import('./Icon.vue'))")],
+		['svelte', svelte('<Icon />', "import Icon from './Icon.svelte'")],
+		['astro', astro('<Icon />', "import Icon from './Icon.astro'")],
+	] as const)('[%s] is the one that is imported or registered: %s', async (framework, source) => {
+		expect(await elementOf(framework, source)).toBe('button');
 	});
 });
