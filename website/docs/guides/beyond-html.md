@@ -58,52 +58,59 @@ You don't need to install and to specify it to the configuration.
 `@markuplint/jsx-parser` runs native code. The code for macOS, Windows and Linux on x64 and arm64 is installed with it. See [the FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code) if it cannot be loaded, or for another platform.
 :::
 
-:::caution[Unsupported syntaxes]
+### What can be checked in template languages {#template-languages}
 
-Complex attributes, and some branches in a CDATA section, are not supported in the following syntaxes.
+In PHP, Smarty, eRuby, EJS, Mustache, Handlebars, Nunjucks and Liquid, a tag can output anything: a part of an attribute, several elements, only an end tag, or nothing. What it outputs depends on values and on other files, and Markuplint doesn't run the template. It reads the markup that is written in the file, and treats the output of a tag as unknown content in that place.
 
-- [PHP](https://www.php.net/)
-- [Smarty](https://www.smarty.net/)
-- [eRuby](https://docs.ruby-lang.org/en/master/ERB.html)
-- [EJS](https://ejs.co/)
-- [Mustache](https://mustache.github.io/)/[Handlebars](https://handlebarsjs.com/)
-- [Nunjucks](https://mozilla.github.io/nunjucks/)
-- [Liquid](https://liquidjs.com/)
+So a template is checked correctly when the markup in the file is complete without that output. There is no end to the ways of writing one that isn't, and the source alone doesn't tell what they mean. The following are typical examples. They are written in Nunjucks, and the other languages are handled in the same way.
 
-### ✅ Available code
+#### ✅ Checked
 
-```html
-<div attr="{{ value }}"></div>
+| Code                                                                     | How it is read                                                      |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `<p class="a {{ b }}">`, `<p class={{ b }}>`                             | The value of the attribute is unknown.                              |
+| `<p {{ attrs }}>`, `<p data-{{ name }}="a">`                             | The element may have attributes that are not written.               |
+| `<h{{ level }}>…</h{{ level }}>`, `<{{ tag }} {{ attrs }}>…</{{ tag }}>` | The name of the element is unknown. The elements in it are checked. |
+| `<div>{{ content }}</div>`                                               | The content is unknown.                                             |
+| `{% if a %}<div class="b">{% else %}<div>{% endif %}…</div>`             | One branch at a time. See [conditions and loops](#branches).        |
+
+#### ⚠️ Not checked
+
+Nothing is reported about the following, even if there is a problem.
+
+| Code                                                                             | Reason                                                                                                              |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `<{{ tag }} class="a">` without `</{{ tag }}>`                                   | Read as text. Without an end tag of the same name, it can't be told from a less-than sign in a text (`a <{{ b }}`). |
+| `<{% if a %}a{% else %}span{% endif %}>…</{% if a %}a{% else %}span{% endif %}>` | Read as text, because a branch gives the name of the tag. Write the whole tag in each branch instead.               |
+| `<p {% if a %}class="b">{% else %}id="c">{% endif %}…</p>`                       | The start tag ends in a branch. The attributes in the branches are not checked. Write `>` after the condition.      |
+
+#### ❌ May be reported although the output is correct
+
+| Code                                                                               | What is reported                                                                                                                           |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `<html lang="en">{{ head }}<p>…</p></body></html>`                                 | The `head` element has no `title`, even if `{{ head }}` outputs `<head>…</head><body>`.                                                    |
+| A file that ends with `<body><main>`, and another that closes them                 | The first has unclosed elements, and the second has end tags without a start tag.                                                          |
+| `<div>{{ open }}…</section></div>`                                                 | `</section>` has no start tag, even if `{{ open }}` outputs `<section>`.                                                                   |
+| `<p class="a{{ b }} id="c">`                                                       | `c"` is not an attribute, even if `{{ b }}` outputs the closing quotation mark.                                                            |
+| `<svg><text><![CDATA[a{% if b %}c]]>{% else %}<b>d</b>]]>{% endif %}</text></svg>` | `</text>` and `</svg>` have no start tag. The CDATA section ends at the first `]]>`, so `<b>` is read as an element, which ends the `svg`. |
+
+If you can, write the start tag and the end tag in the same file, outside the output of a tag. Otherwise, turn off the rules that don't fit those files:
+
+```json class=config
+{
+  "overrideMode": "merge",
+  "overrides": {
+    "./partials/**/*": {
+      "rules": {
+        "no-orphaned-end-tag": false,
+        "no-unclosed-element-at-eof": false
+      }
+    }
+  }
+}
 ```
 
-<!-- prettier-ignore -->
-```html
-<div attr='{{ value }}'></div>
-```
-
-```html
-<div attr="{{ value }}-{{ value2 }}-{{ value3 }}"></div>
-```
-
-### ❌ Unavailable code
-
-Attribute values that are not quoted.
-
-<!-- prettier-ignore -->
-```html
-<div attr={{ value }}></div>
-```
-
-A CDATA section of SVG or MathML that a branch closes, with tags in a branch after it. The tags are checked as elements.
-
-<!-- prettier-ignore -->
-```php
-<svg><text><![CDATA[a<?php if ($x): ?>b]]><?php else: ?><b>c</b>]]><?php endif; ?></text></svg>
-```
-
-**PULL REQUEST WANTED**: These problems are recognized by developers and created as an issue [#240](https://github.com/markuplint/markuplint/issues/240).
-
-:::
+Forms like these are collected in [#240](https://github.com/markuplint/markuplint/issues/240).
 
 ### Conditions and loops of template languages {#branches}
 
