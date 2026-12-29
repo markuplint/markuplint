@@ -178,7 +178,7 @@ fn does_not_say_what_a_rest_has_after_a_computed_key() {
 
 #[test]
 fn has_both_sides_of_a_logical_expression() {
-    assert_eq!(returned("const A = ({ x }) => x && <p />;"), ["param0.x", "<p>"]);
+    assert_eq!(returned("const A = ({ x }) => x && <p />;"), ["falsy", "<p>"]);
     assert_eq!(returned("const A = ({ x }) => x || <p />;"), ["param0.x", "<p>"]);
     assert_eq!(returned("const A = ({ x }) => x ?? <p />;"), ["param0.x", "<p>"]);
 }
@@ -242,8 +242,8 @@ fn does_not_guess_an_element_of_a_list() {
 }
 
 #[test]
-fn does_not_say_the_value_of_a_number_or_of_half_a_character() {
-    assert_eq!(returned("const A = () => <td colSpan={2} />;"), ["<td colSpan=?>"]);
+fn says_the_value_of_a_number_and_not_of_half_a_character() {
+    assert_eq!(returned("const A = () => <td colSpan={2} />;"), ["<td colSpan=2>"]);
     assert_eq!(returned("const A = () => <p title={'\\uD800'} />;"), ["<p title=?>"]);
     assert_eq!(
         returned("const A = () => <p title='&#xD800;'>&#xD800;</p>;"),

@@ -25,7 +25,7 @@ fn has_what_an_object_is_made_with() {
             "{...rest(param0 without b) aria-label=param0.b}",
         ),
         ("const a = { ['ro' + 'le']: 'link' };", "{role='link'}"),
-        ("const a = { b: 1, [p.a]: 2 };", "{b=? ...?}"),
+        ("const a = { b: 1, [p.a]: 2 };", "{b=1 ...?}"),
         (
             "const a = { b() {}, get c() { return 1; }, set d(x) {} };",
             "{b=function c=? d=?}",
@@ -330,7 +330,7 @@ fn has_what_is_written_to_something_that_can_be_the_props() {
 
 #[test]
 fn has_the_rest_of_what_can_be_nothing() {
-    check([("const { b, ...a } = p.x ? null : { c: 1 };", "{...{}|{c=?}}")]);
+    check([("const { b, ...a } = p.x ? null : { c: 1 };", "{...{}|{c=1}}")]);
     assert_eq!(
         returned("function A(p) { const { a, ...b } = { ...(p.x ? null : { c: 1 }) }; return b.d; }"),
         ["undefined"]
@@ -339,6 +339,39 @@ fn has_the_rest_of_what_can_be_nothing() {
         returned("function A(p) { const { role } = { ...[p.a] }; return role; }"),
         ["undefined"]
     );
+}
+
+#[test]
+fn has_the_rest_of_the_props_after_a_function_was_given_them() {
+    for uses in [
+        "f(a);",
+        "f(...p.c, a);",
+        "const c = f({ a }); c.d = 1;",
+        "useMemo(() => a.c, [a]);",
+        "a.onClick(1);",
+        "'c' in a;",
+        "const c = d => 'e' in d; c(a);",
+        "const c = d => f(d); c(a);",
+    ] {
+        check([(
+            format!("const {{ b, ...a }} = p; {uses}").as_str(),
+            "rest(param0 without b)",
+        )]);
+    }
+    for uses in [
+        "a.c = 1;",
+        "delete a.c;",
+        "Object.assign(a, p.c);",
+        "const c = d => { d.e = 1; }; c(a);",
+        "a[p.c] = 1;",
+    ] {
+        check([(format!("const {{ b, ...a }} = p; {uses}").as_str(), "{...?}")]);
+    }
+    // An object that the component makes itself can be one that a function fills
+    check([
+        ("const a = { ...p }; f(a);", "{...?}"),
+        ("const a = {}; 'c' in a;", "{}"),
+    ]);
 }
 
 #[test]

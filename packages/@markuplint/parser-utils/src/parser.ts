@@ -141,6 +141,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	readonly #literalValues?: LiteralValueDeclaration;
 	readonly #templateContent?: 'separate-tree' | 'in-place';
 	readonly #slotElement: 'html' | 'framework' = 'html';
+	readonly #hasChildrenProp: boolean = false;
 	readonly #defaultState: State;
 	readonly #endTagType: EndTagType = 'omittable';
 	readonly #ignoreTags: readonly IgnoreTag[] = [];
@@ -225,6 +226,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		this.#literalValues = options?.literalValues ?? this.#literalValues;
 		this.#templateContent = options?.templateContent ?? this.#templateContent;
 		this.#slotElement = options?.slotElement ?? this.#slotElement;
+		this.#hasChildrenProp = options?.hasChildrenProp ?? this.#hasChildrenProp;
 		this.#endTagType = options?.endTagType ?? this.#endTagType;
 		this.#ignoreTags = options?.ignoreTags ?? this.#ignoreTags;
 		this.#maskChar = options?.maskChar ?? this.#maskChar;
@@ -300,6 +302,13 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 	 */
 	get slotElement(): 'html' | 'framework' {
 		return this.#slotElement;
+	}
+
+	/**
+	 * Whether what is written in a component is its prop `children`. See {@link MLParser.hasChildrenProp}.
+	 */
+	get hasChildrenProp(): boolean {
+		return this.#hasChildrenProp;
 	}
 
 	/**

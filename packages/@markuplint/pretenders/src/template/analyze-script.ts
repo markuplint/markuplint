@@ -73,6 +73,8 @@ export type ScriptProps = {
 	readonly names: ReadonlyMap<string, { readonly prop: string; readonly hasDefault: boolean }>;
 	/** The names that the script gives to anything else at the top level */
 	readonly others: ReadonlySet<string>;
+	/** Those of the {@link ScriptProps.others} that are imported */
+	readonly imported: ReadonlySet<string>;
 	/**
 	 * The props that a Vue component declares (`defineProps`, `defineModel`), or `null` when it declares some that the
 	 * script does not tell (`defineProps<Props>()`)
@@ -112,6 +114,7 @@ export function analyzeScript(
 	const objects = new Set<string>(BUILTIN_OBJECTS[framework]);
 	const rests = new Set<string>(BUILTIN_REST[framework]);
 	const declaredElsewhere = new Set<string>();
+	const imported = new Set<string>();
 	const omitted = new Map<string, readonly string[] | null>();
 	const names = new Map<string, { readonly prop: string; readonly hasDefault: boolean }>();
 	const declared: (readonly string[] | null)[] = [];
@@ -123,6 +126,7 @@ export function analyzeScript(
 		omitted,
 		names,
 		others: declaredElsewhere,
+		imported,
 		declared: declared.includes(null) ? null : declared.flatMap(declaration => declaration ?? []),
 	});
 
@@ -148,6 +152,9 @@ export function analyzeScript(
 
 		for (const name of getDeclaredNames(statement)) {
 			declaredElsewhere.add(name);
+			if (isImportDeclaration(statement)) {
+				imported.add(name);
+			}
 		}
 	}
 

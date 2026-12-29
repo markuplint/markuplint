@@ -36,6 +36,11 @@ pub enum Origin<'a> {
     /// A function that is written here, by its span. That of the module is [`Outside::Variable`].
     Function(Span),
     Literal(Literal<'a>),
+    /// The strings that these values become, one after the other: a template, or a sum with a string in it.
+    Text(Vec<Value>),
+    /// What is left of something on the left of `&&`, which is all that is known of it: `false`, `null`, `undefined`, an
+    /// empty string, or a number or a `BigInt` that is zero or `NaN`.
+    Falsy,
     /// The `this` of the function, which an arrow function has from the code around it.
     This,
     Outside(Outside<'a>),
@@ -102,13 +107,33 @@ pub enum Item {
     Any(Value),
 }
 
-/// A value that is written in the source, or that its constants come to (`'a' + 'b'`). A number and a `BigInt` are
-/// [`Origin::Unknown`].
+/// A value that is written in the source, or that its constants come to (`'a' + 'b'`). A `BigInt` is [`Origin::Unknown`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Literal<'a> {
     /// A string without lone surrogates, or the text of an element.
     String(&'a str),
     Boolean(bool),
+    Number(Number),
     Null,
     Undefined,
+}
+
+/// A number, by its bits: `0` and `-0` are two, and `NaN` is one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Number(u64);
+
+impl Number {
+    pub(crate) fn new(value: f64) -> Self {
+        Self(if value.is_nan() { f64::NAN } else { value }.to_bits())
+    }
+
+    pub fn value(self) -> f64 {
+        f64::from_bits(self.0)
+    }
+
+    /// As `===` compares them.
+    #[allow(clippy::float_cmp, reason = "JavaScript compares them so")]
+    pub(crate) fn is_equal(self, other: Self) -> bool {
+        self.value() == other.value()
+    }
 }

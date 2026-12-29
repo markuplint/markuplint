@@ -1,3 +1,4 @@
+import type { ScannedIdentity } from './compose-identity.js';
 import type { PretenderDirectorMap } from './pretender-director.js';
 import type { Identifier, Identity, PretenderScanEntry } from './types.js';
 import type { ImportBinding } from './import-resolver/types.js';
@@ -180,6 +181,7 @@ export function dependencyMapper(
 			}
 			const lookupKey = resolveHop(
 				elName,
+				typeof identity === 'string' ? undefined : (identity as ScannedIdentity).declaredAt,
 				currentFile,
 				key,
 				map,
@@ -356,9 +358,14 @@ export function unescapeSelectorIdent(selector: string): string {
  * Resolves the map key that `elName` (the current hop's rendered element/component
  * name) should be looked up under, preferring file-context resolution over the
  * flat name index.
+ *
+ * When the scanner tells that the file itself declares the name (`declaredAt`), the component is the one that is declared
+ * there, or the one that a dynamic import gives that variable, and no other with the name: not one of another file, nor one
+ * that an inner function of the file hides.
  */
 function resolveHop(
 	elName: string,
+	declaredAt: string | null | undefined,
 	currentFile: string | undefined,
 	ownKey: string,
 	map: Readonly<PretenderDirectorMap>,
@@ -367,13 +374,24 @@ function resolveHop(
 	keyOfSameFile: (key: string) => string | undefined,
 	env: ResolveEnv,
 ): string {
+	const bindings = (currentFile && importsByFile?.get(currentFile)) || [];
+	let imported = bindings;
 	if (currentFile) {
 		const sameFileKey = `${currentFile}#${elName}`;
-		if (sameFileKey !== ownKey && map.has(sameFileKey)) {
+		if (declaredAt !== undefined) {
+			if (map.get(sameFileKey)?.[2] === declaredAt) {
+				return sameFileKey;
+			}
+			// Only a dynamic import can be what a variable holds that the file declares itself
+			imported = bindings.filter(({ type }) => type === 'dynamic');
+			if (!resolveComponentImport(elName, imported, currentFile)) {
+				return elName;
+			}
+		} else if (sameFileKey !== ownKey && map.has(sameFileKey)) {
 			return sameFileKey;
 		}
 
-		const resolved = resolveThroughImport(elName, currentFile, importsByFile, env, map);
+		const resolved = resolveThroughImport(elName, currentFile, imported, env, map);
 		if (resolved === FROM_PACKAGE) {
 			// A name that no key stands for: the chain ends here.
 			return elName;
@@ -538,7 +556,7 @@ export function resolveModule(importerAbs: string, source: string, env: Declarat
 }
 
 /**
- * Resolves `elName` through the import bindings recorded for `currentFile`,
+ * Resolves `elName` through `bindings`, the imports of `currentFile`,
  * returning the map key of the file/name it actually refers to, or `null`
  * when it can't be confirmed (a bare namespace name, a dynamic import that is not assigned to
  * a name, unresolved modules, or export tables that don't confirm the binding). A dynamic import
@@ -551,15 +569,10 @@ export function resolveModule(importerAbs: string, source: string, env: Declarat
 function resolveThroughImport(
 	elName: string,
 	currentFile: string,
-	importsByFile: ReadonlyMap<string, readonly ImportBinding[]> | undefined,
+	bindings: readonly ImportBinding[],
 	env: ResolveEnv,
 	map: Readonly<PretenderDirectorMap>,
 ): string | typeof FROM_PACKAGE | null {
-	const bindings = importsByFile?.get(currentFile);
-	if (!bindings) {
-		return null;
-	}
-
 	// A binding that a tag cannot refer to in the language of the file is not looked at (`isComponentBinding`).
 	const binding = resolveComponentImport(
 		elName,

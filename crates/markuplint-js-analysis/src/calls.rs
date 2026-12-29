@@ -19,7 +19,7 @@ const MAX_DEPTH: usize = 10;
 const MAX_ITEMS: usize = 20;
 
 /// A function that a call can run.
-struct Target {
+pub(crate) struct Target {
     unit: usize,
     body: usize,
     around: Option<FrameId>,
@@ -133,10 +133,12 @@ impl<'a> Function<'a> {
         (!targets.is_empty()).then_some(move |arguments: Rc<[Item]>| {
             let mut results = vec![];
             for target in &targets {
-                results.push(match self.enter_call(target, call, arguments.clone()) {
-                    Some(frame) => self.value(Node::Returned(frame)),
-                    None => UNKNOWN,
-                });
+                results.push(
+                    match self.enter_call(target, call, Arguments::Given(arguments.clone())) {
+                        Some(frame) => self.value(Node::Returned(frame)),
+                        None => UNKNOWN,
+                    },
+                );
             }
             results.extend(has_others.then_some(UNKNOWN));
             self.one_of(results)
@@ -148,7 +150,8 @@ impl<'a> Function<'a> {
     /// taken apart.
     fn map_children(&self, call: Value, children: Value, function: Value) -> Option<Vec<Value>> {
         let results = self.results(call, function)?;
-        let value = results([Item::One(UNKNOWN), Item::One(UNKNOWN)].into());
+        let child = self.value(Node::Within(children));
+        let value = results([Item::One(child), Item::One(UNKNOWN)].into());
         let item = self.value(Node::Flat { value, is_deep: true });
         let mut values = vec![self.list_by(call, vec![Item::Any(item)])];
         if self.any_can_be(children, Test::Nullish) {
@@ -241,7 +244,7 @@ impl<'a> Function<'a> {
         let (targets, mut has_others) = self.targets(callee);
         let mut frames = vec![];
         for target in &targets {
-            match self.enter_call(target, call, arguments.clone()) {
+            match self.enter_call(target, call, Arguments::Given(arguments.clone())) {
                 Some(frame) => frames.push(frame),
                 None => has_others = true,
             }
@@ -269,7 +272,7 @@ impl<'a> Function<'a> {
     }
 
     /// The functions that a value can be, and whether it can be something else too.
-    fn targets(&self, function: Value) -> (Vec<Target>, bool) {
+    pub(crate) fn targets(&self, function: Value) -> (Vec<Target>, bool) {
         let mut targets = vec![];
         let mut has_others = false;
         if self.is_resolving(function) {
@@ -299,7 +302,7 @@ impl<'a> Function<'a> {
     }
 
     /// Nothing for a function that is running already, one whose result is not what it returns, and too many of them.
-    fn enter_call(&self, target: &Target, call: Value, arguments: Rc<[Item]>) -> Option<FrameId> {
+    pub(crate) fn enter_call(&self, target: &Target, call: Value, arguments: Arguments) -> Option<FrameId> {
         let Target { unit, body, around } = *target;
         let hir = &self.unit(unit).bodies[body].hir;
         if hir.is_async || hir.generator || self.number_of_frames() > MAX_FRAMES || !self.step() {
@@ -318,7 +321,7 @@ impl<'a> Function<'a> {
             unit,
             body,
             around,
-            arguments: Arguments::Given(arguments),
+            arguments,
             call: Some(call),
         }))
     }

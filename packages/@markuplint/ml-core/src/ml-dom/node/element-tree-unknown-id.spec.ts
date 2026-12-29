@@ -136,7 +136,15 @@ describe('MLElement#treeMayHoldUnknownId', () => {
 		]);
 		expect(unknown(doc.querySelector('div'))).toBe(true);
 		const plain = await jsx('<><X {...props} /><div></div></>', [{ selector: 'X', as: 'h2' }]);
-		expect(unknown(plain.querySelector('div'))).toBe(false);
+		// The spread may give the `children`, which are any elements
+		expect(unknown(plain.querySelector('div'))).toBe(true);
+	});
+
+	test('a spread of the usage brings nothing to a component that takes neither attributes nor children', async () => {
+		const doc = await jsx('<><X {...props} /><div></div></>', [
+			{ selector: 'X', as: { element: 'h2', slots: null } },
+		]);
+		expect(unknown(doc.querySelector('div'))).toBe(false);
 	});
 
 	test.each([['<><div>{children}</div></>'], ['<><div></div>{cond && <i />}</>']])(

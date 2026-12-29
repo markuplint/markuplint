@@ -3,9 +3,9 @@ use std::{cell::OnceCell, mem::replace};
 use oxc_ast::ast::{BinaryOperator, LogicalOperator};
 use oxc_react_compiler::{
     react_compiler_hir::{
-        BlockId, FunctionExpressionType, FunctionId, HirFunction, IdentifierId, InstructionKind, InstructionValue,
-        NonLocalBinding, ObjectPropertyKey, ObjectPropertyOrSpread, ParamPattern, Pattern, PlaceOrSpread,
-        PrimitiveValue, PropertyLiteral, Terminal, UnaryOperator, environment::Environment,
+        ArrayPatternElement, BlockId, FunctionExpressionType, FunctionId, HirFunction, IdentifierId, InstructionKind,
+        InstructionValue, NonLocalBinding, ObjectPropertyKey, ObjectPropertyOrSpread, ParamPattern, Pattern,
+        PlaceOrSpread, PrimitiveValue, PropertyLiteral, Terminal, UnaryOperator, environment::Environment,
         visitors::each_instruction_value_operand_with_functions,
     },
     react_compiler_ssa::enter_ssa::placeholder_function,
@@ -114,6 +114,8 @@ pub enum Kind<'a> {
         object: IdentifierId,
         taken: Vec<&'a str>,
     },
+    /// The items of a list that are left (`[a, ...rest] = list`). Which ones they are is not told.
+    RestOfList(IdentifierId),
     Undefined,
     /// `true` or `false`
     Boolean,
@@ -246,9 +248,13 @@ impl<'a> Unit<'a> {
     pub fn function(&self, id: IdentifierId) -> Option<usize> {
         match self.result(id)? {
             InstructionValue::FunctionExpression { lowered_func, .. }
-            | InstructionValue::ObjectMethod { lowered_func, .. } => self.body_of.get(&lowered_func.func).copied(),
+            | InstructionValue::ObjectMethod { lowered_func, .. } => self.body_of(lowered_func.func),
             _ => None,
         }
+    }
+
+    pub fn body_of(&self, function: FunctionId) -> Option<usize> {
+        self.body_of.get(&function).copied()
     }
 
     /// Whether a function is another one, or in it.
@@ -410,6 +416,11 @@ impl<'a> Unit<'a> {
                         {
                             let object = value.identifier;
                             define(id, Kind::Rest { object, taken });
+                        }
+                        if let Pattern::Array(pattern) = &lvalue.pattern
+                            && let Some(ArrayPatternElement::Spread(rest)) = pattern.items.last()
+                        {
+                            define(rest.place.identifier, Kind::RestOfList(value.identifier));
                         }
                     }
                     InstructionValue::StoreContext { lvalue, value, .. } => {

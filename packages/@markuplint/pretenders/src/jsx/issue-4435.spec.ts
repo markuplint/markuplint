@@ -78,12 +78,12 @@ describe('jsxScanner: attributes written as code', () => {
 		});
 	});
 
-	test('a call and a template literal with a substitution are the code as well', () => {
+	test('a call is the code as well, and a template literal that is known is a string', () => {
 		expect(asOf('Calls')).toStrictEqual({
 			element: 'div',
 			attrs: [
 				{ name: 'title', value: { expression: 'String(1)' } },
-				{ name: 'data-a', value: { expression: '`a${1}`' } },
+				{ name: 'data-a', value: 'a1' },
 			],
 			slots: null,
 		});

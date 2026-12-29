@@ -165,6 +165,7 @@ describe('templateScanner: inheritAttrs', () => {
 		expect(await scan('SpreadOther.svelte')).toStrictEqual({
 			element: 'button',
 			attrs: [forward('aria-label', 'label')],
+			dynamicAttrs: true,
 			slots: true,
 		});
 	});

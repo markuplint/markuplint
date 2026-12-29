@@ -2688,6 +2688,8 @@ __metadata:
   resolution: "@markuplint/pretenders@workspace:packages/@markuplint/pretenders"
   dependencies:
     "@markuplint/astro-parser": "npm:5.11.0"
+    "@markuplint/js-native": "npm:5.11.0"
+    "@markuplint/js-native-wasm32": "npm:5.11.0"
     "@markuplint/jsx-parser": "npm:5.11.0"
     "@markuplint/mdx-parser": "npm:5.11.0"
     "@markuplint/ml-ast": "npm:5.10.0"
@@ -2704,12 +2706,15 @@ __metadata:
     typescript: "npm:~6.0.3"
   peerDependencies:
     "@markuplint/astro-parser": ^5.4.0
+    "@markuplint/js-native-wasm32": ^5.11.0
     "@markuplint/jsx-parser": ^5.4.0
     "@markuplint/mdx-parser": ^5.4.0
     "@markuplint/svelte-parser": ^5.4.0
     "@markuplint/vue-parser": ^5.4.0
   peerDependenciesMeta:
     "@markuplint/astro-parser":
+      optional: true
+    "@markuplint/js-native-wasm32":
       optional: true
     "@markuplint/jsx-parser":
       optional: true

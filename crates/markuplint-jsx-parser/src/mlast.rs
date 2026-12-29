@@ -141,7 +141,8 @@ pub fn read<'a>(reader: &Reader, source: &'a [u16]) -> Result<Parsed<'a>, Syntax
 }
 
 /// U+FFFD, which stands for a surrogate without its other half, is one code unit as well: every offset stays the same.
-fn to_utf8(source: &[u16]) -> String {
+#[must_use]
+pub fn to_utf8(source: &[u16]) -> String {
     let ascii: Option<Vec<u8>> = source
         .iter()
         .map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii))

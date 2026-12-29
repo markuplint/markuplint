@@ -175,7 +175,7 @@ fn does_not_say_what_a_name_is_for_when_it_can_be_a_function_in_a_block_elsewher
 fn does_not_see_what_is_done_with_an_object_that_is_caught() {
     assert_eq!(
         returned("function A(p) { const a = { b: 1 }; try { throw a; } catch (e) { e.c = 1; } return <i {...a} />; }"),
-        ["<i ...{b=?}>"]
+        ["<i ...{b=1}>"]
     );
 }
 

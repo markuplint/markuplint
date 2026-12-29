@@ -31,6 +31,7 @@ const sources = [
 ];
 
 let errors = 0;
+let components = 0;
 for (const source of sources) {
 	const parse = ({ parseJsx }) => {
 		const names = [];
@@ -40,7 +41,15 @@ for (const source of sources) {
 	const expected = parse(wasm);
 	assert.deepEqual(parse(native), expected, source);
 	errors += 'message' in expected.result ? 1 : 0;
+
+	const scan = ({ scanComponents }) => scanComponents(source, true, true);
+	const scanned = scan(wasm);
+	assert.deepEqual(scan(native), scanned, source);
+	components += scanned.numbers[0];
 }
 assert.ok(errors > 0 && errors < sources.length / 2);
+assert.ok(components > 50);
 
-process.stdout.write(`${sources.length} sources, ${errors} of them with a syntax error: the same\n`);
+process.stdout.write(
+	`${sources.length} sources, ${errors} of them with a syntax error, and ${components} components: the same\n`,
+);

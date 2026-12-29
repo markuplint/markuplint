@@ -8,7 +8,7 @@ An API and a CLI that generate the data for [pretenders](https://markuplint.dev/
 
 | Framework   | Extensions                   | Scanner           | Approach                              |
 | ----------- | ---------------------------- | ----------------- | ------------------------------------- |
-| React / JSX | `.js`, `.jsx`, `.ts`, `.tsx` | `jsxScanner`      | TypeScript compiler API               |
+| React / JSX | `.js`, `.jsx`, `.ts`, `.tsx` | `jsxScanner`      | Native code (`@markuplint/js-native`) |
 | Vue         | `.vue`                       | `templateScanner` | MLAST via `@markuplint/vue-parser`    |
 | Svelte      | `.svelte`                    | `templateScanner` | MLAST via `@markuplint/svelte-parser` |
 | Astro       | `.astro`                     | `templateScanner` | MLAST via `@markuplint/astro-parser`  |
@@ -32,6 +32,10 @@ To scan Vue, Svelte or Astro files, also install the parser package for that lan
 The JSX scanner needs no parser. The parser of a language also decides which names are component names in it (and, for Vue, which tags are native). To resolve components in JSX and MDX with `pretenders.auto`, install `@markuplint/jsx-parser` and `@markuplint/mdx-parser`. If the parser of a language is not installed, the rule that most languages share is used.
 
 markuplint needs this package for the `pretenders.scan` and `pretenders.auto` options, and for a pretender that has a `filePath`. That includes a pretender written by hand, one from a scan, and one in the data of `pretenders.files` and `pretenders.imports` (the CLI below writes `filePath`). If the package is missing, markuplint fails with an error that says how to install it.
+
+### Platforms
+
+The JSX scanner runs native code, which is installed with this package on macOS and Windows (x64 and arm64) and on Linux (x64 and arm64, with glibc 2.28 or later, or with musl). It reads each `.js`, `.jsx`, `.ts` and `.tsx` file of a scan, those that a Vue, Svelte or Astro file imports included. If the code is not found, or on another platform, see [the FAQ](https://markuplint.dev/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code).
 
 ## CLI usage
 
@@ -170,9 +174,16 @@ The following are not watched, so changes to them are applied only when the conf
 
 ### JSX scanner
 
-The JSX scanner analyzes the components in a file with the TypeScript compiler API. It searches for functions that return elements, and uses the name of the function or of the variable that holds it. For example, if a function named `Foo` returns a `<div>`, the component `Foo` pretends to be a `div`. A default export without a name (`export default () => …`, `export default function () {…}`, `export default memo(() => …)`) is named after its file, as a template component is (see [Template scanner](#template-scanner)).
+The JSX scanner analyzes the components in a file with native code written in Rust (`@markuplint/js-native`). It searches for functions that return elements, and uses the name of the function or of the variable that holds it. For example, if a function named `Foo` returns a `<div>`, the component `Foo` pretends to be a `div`. A default export without a name (`export default () => …`, `export default function () {…}`, `export default memo(() => …)`) is named after its file, as a template component is (see [Template scanner](#template-scanner)).
 
 React class components are supported too. A class that extends `Component` or `PureComponent` (also `React.Component`, with or without type arguments) and has an instance method `render`, or a property `render` that holds a function, pretends to be the element that `render` returns. Its props are `this.props.x` and `const { x } = this.props`. `children` is always the content, not a prop. A `static render` is not used.
+
+A declaration with `@pretends null` in the JSDoc comment right before it is not scanned. The comment is before the statement, `export` included, or before the name of the variable:
+
+```jsx
+/** @pretends null */
+export const Icon = () => <svg />;
+```
 
 The base class is recognized only by its name, like a loader, and the module that `Component` is imported from is not checked. A class that extends any other name (your own base class, `Preact.Component`, `import { Component as C }`) is skipped, because the scanner does not type-check and can't determine what the base class does with `render`.
 
@@ -241,7 +252,7 @@ const Field = ({ label, children }) => (
 ]
 ```
 
-The element of a component is determined by what its own `return` statements can return. A function nested in the returned element (`items.map(...)`) is not a return of the component.
+The element of a component is determined by what its own `return` statements can return. A function nested in the returned element (`items.map(...)`) is not a return of the component. A value is followed through variables, conditions, objects and lists, and the calls of functions in the same file, so an element that is stored in a variable first (`const root = <div />; return root;`) is found too. What an imported function returns is unknown.
 
 - If branches render different elements, no pretender is created.
 - If branches render the same element, only the attributes that they share are kept, and the slot only if they agree on it.
@@ -253,9 +264,12 @@ Attributes are recorded as follows:
 - A string literal (`title="x"`) is a static value.
 - An expression is `{ "expression": "code" }`, with the code as it is written. For example, `aria-busy={true}` is `{ "expression": "true" }`, `title={'x'}` is `{ "expression": "'x'" }`, and `tabIndex={selected ? 0 : -1}` is `{ "expression": "selected ? 0 : -1" }`. The scanner does not check whether the code is a literal. `@markuplint/ml-core` interprets it in the same way as the code in an element written directly. A literal becomes what the framework renders (`aria-busy={true}` is `aria-busy="true"`, and `disabled={false}` is no attribute), and any other code is a dynamic value.
 - A prop of the component passed on as it is (`aria-label={label}` or `aria-label={props.label}`) is `{ "fromAttr": "label", "omitIfMissing": true }`. The attribute gets the value written where the component is used, and is omitted if none is written there.
-- A prop with a default value (`({ type = 'button' })`), the rest of the props, and an expression that is more than the name of a prop (`label ?? 'x'`) are `{ "expression": "code" }`, which is dynamic. Only the syntax is checked, so if the component declares the same name again inside, the name is not treated as the prop.
-- A spread of the rest of the props (`({ align, ...rest }) => <p {...rest} />`) is `inheritAttrs`. The props that are taken out before the rest are `omitInheritedAttrs` (`["align"]`), because the rest does not have them. Destructuring in the body (`const { align, ...rest } = props`) is supported too. A spread of anything else (`{...props}`) passes on every prop.
-- If the tag is a prop with a default string (`({ as: Tag = 'p', ...rest }) => <Tag {...rest} />`), it is `element: "p"` and `elementFromAttr: "as"`. The element is the value written for the prop where the component is used, or `p` if none is written. Without a default, `element` is the name of the tag, which is a component that stays unresolved until a value is written for the prop. Only the JSX scanner writes `elementFromAttr`. The template scanners do not.
+- A prop with a default value (`({ type = 'button' })`), the rest of the props, and an expression that is more than a prop (`label ?? 'x'`) are `{ "expression": "code" }`, which is dynamic. If the value is the same in every case, it is that value, also for a name (`` const id = `a-${1}` ``, or `const n = 1` for `tabIndex={n}`).
+- An attribute that only some of the branches write is not recorded, and the pretender has `dynamicAttrs: true`: the element may have attributes that are not recorded.
+- A spread of the rest of the props (`({ align, ...rest }) => <p {...rest} />`) is `inheritAttrs`. The props that are taken out before the rest are `omitInheritedAttrs` (`["align"]`), because the rest does not have them. Destructuring in the body (`const { align, ...rest } = props`) is supported too. A spread of all the props (`{...props}`) passes on every prop.
+- A spread of an object that the component creates (`{...{ id: 'a' }}`, `{...defaults}`) is recorded as its attributes. A spread of anything else (`{...getProps()}`) is `dynamicAttrs: true`.
+- If the tag is a prop with a default string (`({ as: Tag = 'p', ...rest }) => <Tag {...rest} />`, or `const Tag = props.as ?? 'p'`), it is `element: "p"` and `elementFromAttr: "as"`. The element is the value written for the prop where the component is used, or `p` if none is written. Without a default, `element` is the name of the tag, which is a component that stays unresolved until a value is written for the prop. Only the JSX scanner writes `elementFromAttr`. The template scanners do not.
+- A character reference in a value (`title="a &amp; b"`) is recorded as the character that the language reads it as.
 - `aria-label` and similar attributes are recorded as attributes, never as `aria`. `aria.name` would take precedence over `aria-labelledby`, and the source of a component does not say that. The accessible name is computed from the attributes.
 
 Known limitations:
@@ -264,6 +278,7 @@ Known limitations:
   - Its own `slots` and `contents` are combined with those of `Base`. The `span` above is placed where `Base` renders its children.
   - The attributes that it writes on `Base` (`<Base type="submit">`) are added only if `Base` spreads its props (`inheritAttrs`), because that is the only way they reach the element. If both write the same attribute, it is kept when the values are the same, and is dynamic otherwise.
   - The result has `inheritAttrs` only if both components spread their props.
+  - If the outer component may write attributes that are not recorded (`dynamicAttrs`), so may each element that gets a prop of `Base`.
   - An attribute of `Base` that uses a prop of `Base` (`{ "fromAttr" }`) gets the value that the outer component writes for that prop. It is omitted if the outer component does not pass the prop.
   - ARIA properties are not merged.
 - Content for a slot other than the default one (`<template #head>` in Vue, `slot="head"` in Astro) is not placed in `contents`. The place of such a slot is recorded as `{ "dynamic": true }`.
@@ -288,7 +303,7 @@ The scanner gets the declared props from the script (`<script setup>` in Vue, th
 
 These are not supported: `props` in the Options API, a type that is not a literal (`defineProps<Props>()`), and a prop with a default value. If a Vue prop has the Boolean type and is not passed, its value is `false`, not `undefined`, so Vue renders the attribute with `"false"`. The scanner omits the attribute, because it does not resolve types.
 
-`inheritAttrs` is set if the root element spreads the props (`{...rest}` from destructuring, `{...$$restProps}`, `{...Astro.props}`). In Vue, attributes fall through to the root element of a template with a single root, so it is set for those components unless they have `inheritAttrs: false`. `v-bind="$attrs"` on the root also sets it. The props that the component declares are not passed on as attributes, so they are listed in `omitInheritedAttrs`.
+`inheritAttrs` is set if the root element spreads the props (`{...rest}` from destructuring, `{...$$restProps}`, `{...Astro.props}`). In Vue, attributes fall through to the root element of a template with a single root, so it is set for those components unless they have `inheritAttrs: false`. `v-bind="$attrs"` on the root also sets it. A spread of anything else (`{...attrs}`, `v-bind="attrs"`) is `dynamicAttrs: true`. The props that the component declares are not passed on as attributes, so they are listed in `omitInheritedAttrs`.
 
 ```vue
 <template>
@@ -381,6 +396,8 @@ A default export in JSX/TSX without a name is named after its file, so one file 
 
 A name that the file imports from a package (installed or not, directly or through a re-export) is not a component of the project. All scanned components with that name are dropped for that file, even if there is only one. Otherwise a `Button` imported from a package would be linted as the project's own `Button`. To define a pretender for a component from a package, write the entry in the config by hand. An entry without a `filePath` is never changed.
 
+Within a file, a component is the one that the name refers to there. If a file declares a variable with the name (`const Icon = icons[kind]`) and it is not a component that the scanner can analyze, a component of another file with the same name is not used for it.
+
 Programs that keep running and resolve pretenders again after files are edited (watch mode, editor extensions) must call [`clearPretenderCaches()`](#clearpretendercaches) after each edit. Otherwise changes such as a renamed export or a new `paths` alias in the tsconfig have no effect until the process ends.
 
 ## API
@@ -411,7 +428,7 @@ const pretenders = await scan([
 
 ### `jsxScanner(files, options)`
 
-Scans JSX/TSX files with the TypeScript compiler API.
+Scans JSX/TSX files with native code (see [Platforms](#platforms)).
 
 ```ts
 import { jsxScanner } from '@markuplint/pretenders';

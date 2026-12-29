@@ -14,6 +14,7 @@ export * from './parse-literal-expression.js';
 export * from './parser-error.js';
 export * from './parser.js';
 export * from './position-finder.js';
+export * from './decode-value-of.js';
 export * from './read-template.js';
 export * from './rename-as-html-parser.js';
 export * from './rendered-text.js';

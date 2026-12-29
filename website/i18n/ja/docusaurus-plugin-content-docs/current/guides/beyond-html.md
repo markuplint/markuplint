@@ -309,6 +309,8 @@ ReactやVueなどのカスタムコンポーネントは、実際に何をレン
 npm install -D @markuplint/pretenders
 ```
 
+`.js`・`.jsx`・`.ts`・`.tsx`のファイルは、ネイティブコードで読み取ります。ネイティブコードは、macOS・Windows・Linuxではこのパッケージと一緒にインストールされます。読み込めない場合や、ほかの環境を使う場合は、[FAQ](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code)を参照してください。
+
 ```json class=config
 {
   "pretenders": {

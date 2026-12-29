@@ -45,7 +45,7 @@ fn knows_what_many_of_the_programs_return() {
     let Said {
         exact, more, unknown, ..
     } = say(COMMITTED);
-    assert_eq!((exact, more, unknown), (487, 112, 401));
+    assert_eq!((exact, more, unknown), (487, 115, 398));
 }
 
 fn say(path: &str) -> Said {
@@ -61,6 +61,7 @@ fn say(path: &str) -> Said {
             .iter()
             .any(|origin| origin.starts_with("broken: ") || origin.starts_with("unsupported: "));
         let is_unknown = origins.iter().any(|origin| !is_known(origin));
+        let has_falsy = origins.contains("falsy");
         let missing: Vec<_> = outcomes
             .split(' ')
             .filter(|outcome| {
@@ -71,7 +72,8 @@ fn say(path: &str) -> Said {
                 } else {
                     origins.contains(outcome.trim_start_matches('~'))
                 };
-                !may_be_unknown && !is_said
+                let is_falsy = matches!(*outcome, "null" | "undefined" | "false" | "''") && has_falsy;
+                !may_be_unknown && !is_said && !is_falsy
             })
             .collect();
         if !missing.is_empty() {
@@ -118,5 +120,5 @@ fn is_known(origin: &str) -> bool {
         || is_in("'", '\'')
         || is_of_the_input
         || is_object(origin)
-        || matches!(origin, "null" | "undefined" | "true" | "false")
+        || matches!(origin, "null" | "undefined" | "true" | "false" | "falsy")
 }
