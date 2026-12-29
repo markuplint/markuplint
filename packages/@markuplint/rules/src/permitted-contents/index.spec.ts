@@ -1,6 +1,6 @@
 import type { OriginalNode, PretenderContent } from '@markuplint/ml-config';
 
-import type { TagRule } from './types.js';
+import type { Options, TagRule } from './types.js';
 
 import { mlRuleTest } from 'markuplint';
 import { describe, expect, test } from 'vitest';
@@ -7970,3 +7970,163 @@ test('[permitted-contents-483] :model(nonEmptyText) in the setting is #nonEmptyT
 		},
 	]);
 });
+
+describe('the tree of the HTML parser', () => {
+	const lint = async (code: string, config: object = {}) =>
+		(await mlRuleTest(rule, code, { ...config })).violations.map(({ col, message }) => ({ col, message }));
+
+	test.each([
+		['<div><image src="a"></div>', 6, 'div'],
+		['<div><IMAGE src="a"></div>', 6, 'div'],
+		['<ul><image src="a"></ul>', 5, 'ul'],
+	])(
+		'[permitted-contents-487] no content model has an `image`, though the parser makes it an `img`: %s',
+		async (code, col, parent) => {
+			expect(await lint(code)).toStrictEqual([
+				{
+					col,
+					message: `The "image" element is not allowed in the "${parent}" element in this context`,
+				},
+			]);
+		},
+	);
+
+	test('[permitted-contents-488] it is not the transparent element around an `image` that disallows it', async () => {
+		expect(await lint('<div><a href="#"><image src="a"></a></div>')).toStrictEqual([
+			{
+				col: 18,
+				message:
+					'The "image" element is not allowed in the "div" element through the transparent model in this context',
+			},
+		]);
+	});
+
+	test.each([
+		['img', []],
+		['*', []],
+		['image', [{ col: 1, message: 'Require one or more elements. (Need "image")' }]],
+	])(
+		'[permitted-contents-490] a content model of the user takes an `image` as the element of the DOM: %s',
+		async (oneOrMore, expected) => {
+			const value = [{ tag: 'x-a', contents: [{ oneOrMore }] }];
+			expect(await lint('<x-a><image src="a"></x-a>', { rule: { value } })).toStrictEqual(expected);
+			// The model of another element is still that of the specification
+			expect(await lint('<div><image src="a"></div>', { rule: { value } })).toHaveLength(1);
+		},
+	);
+
+	test.each([
+		'<details><table><summary>a</summary></table></details>',
+		'<fieldset><table><legend>a</legend></table></fieldset>',
+	])('[permitted-contents-489] what is moved out of a table is before it: %s', async code => {
+		expect(await lint(code)).toStrictEqual([]);
+	});
+});
+
+test.each([
+	['vue', '<template><ul><Tmpl><b></b></Tmpl></ul></template>'],
+	['vue', '<template><ul><Tmpl v-for="x in xs"><b></b></Tmpl></ul></template>'],
+	['vue', '<template><ul><Tmpl v-if="x"><b></b></Tmpl></ul></template>'],
+	['svelte', '<ul><Tmpl on:click={f}><b></b></Tmpl></ul>'],
+	['vue', '<template><ul><Pass v-for="x in xs"><b></b></Pass></ul></template>', '<b>'],
+])(
+	'[permitted-contents-531] a directive of a component that stands for a template renders no content of it, unlike one that stands for a fragment (%s): %s',
+	async (language, code, ...raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+			specs: { '.*': `@markuplint/${language}-spec` },
+			pretenders: {
+				data: [
+					{ selector: 'Tmpl', as: { element: 'template', inheritAttrs: true } },
+					{ selector: 'Pass', as: '#fragment' },
+				],
+			},
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);
+
+describe('an attribute of what the output does not have', () => {
+	const lint = async (
+		language: string,
+		code: string,
+		settings: Parameters<typeof mlRuleTest<TagRule[], Options>>[2] = {},
+	) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${language}-parser` },
+			...settings,
+		});
+		return violations.map(({ line, col, raw }) => ({ line, col, raw }));
+	};
+
+	test.each([
+		['astro', '<button><span><slot tabindex="0"></slot></span></button>'],
+		['vue', '<template><button><span><slot tabindex="0"></slot></span></button></template>'],
+		['vue', '<template><button><span><template v-if="x" tabindex="0"></template></span></button></template>'],
+	])('[permitted-contents-532] makes no element interactive (%s): %s', async (language, code) => {
+		expect(await lint(language, code)).toStrictEqual([]);
+	});
+
+	test('[permitted-contents-533] is not one that a component does not pass on either', async () => {
+		const pretenders = {
+			data: [
+				{ selector: 'Item', as: 'ul' },
+				{ selector: 'Push', as: { element: 'button', attrs: [{ name: 'id', value: 'a' }] } },
+			],
+		};
+		// The button has no slot of the name, so it is not told to hold the `ul`
+		expect(await lint('astro', '<Push><Item slot="x" tabindex="0"></Item></Push>', { pretenders })).toStrictEqual(
+			[],
+		);
+		expect(await lint('astro', '<Push><Item></Item></Push>', { pretenders })).toStrictEqual([
+			{ line: 1, col: 7, raw: '<Item>' },
+		]);
+	});
+
+	test('[permitted-contents-534] is not taken for one of what it holds', async () => {
+		expect(await lint('astro', '<button><span><slot><b tabindex="0"></b></slot></span></button>')).toStrictEqual([
+			{ line: 1, col: 21, raw: '<b tabindex="0">' },
+		]);
+	});
+
+	test('[permitted-contents-535] a content model of the user finds a component by its name', async () => {
+		const settings = {
+			rule: { value: [{ tag: 'x-list', contents: [{ zeroOrMore: 'li:has(Icon)' }] }] },
+			pretenders: { data: [{ selector: 'Icon', as: '#fragment' }] },
+		};
+		expect(await lint('jsx', '<x-list><li><Icon /></li></x-list>', settings)).toStrictEqual([]);
+		expect(await lint('jsx', '<x-list><li><b /></li></x-list>', settings)).toStrictEqual([
+			{ line: 1, col: 9, raw: '<li>' },
+		]);
+	});
+
+	test.each([
+		['<ul><li><slot tabindex="0"></slot></li></ul>', 'li:has([tabindex])', ['<ul>']],
+		['<ul><Item><slot tabindex="0"></slot></Item></ul>', 'li:has([tabindex])', ['<ul>']],
+		['<ul><Item><b tabindex="0"></b></Item></ul>', 'li:has([tabindex])', []],
+		['<ul><Item><slot tabindex="0"></slot></Item></ul>', 'li:has(slot)', []],
+		['<ul><Item tabindex="0"></Item></ul>', 'Item[tabindex]', []],
+	])(
+		'[permitted-contents-536] is not met by a content model of the user either: %s: %s',
+		async (code, oneOrMore, raws) => {
+			const violations = await lint('astro', code, {
+				rule: { value: [{ tag: 'ul', contents: [{ oneOrMore }] }] },
+				pretenders: { data: [{ selector: 'Item', as: 'li' }] },
+			});
+			expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+		},
+	);
+});
+
+test.each([
+	['<ul>{a.map(({ icon = <p>b</p> }) => <li>{icon}</li>)}</ul>', []],
+	['<ul>{a.map(({ icon = <ul><p>b</p></ul> }) => <li>{icon}</li>)}</ul>', ['<p>']],
+	// What the function returns is in it
+	['<ul>{a.map(({ icon }) => <p>{icon}</p>)}</ul>', ['<p>']],
+])(
+	'[permitted-contents-537] JSX: the default of a parameter is not in the element that the function is written in: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);

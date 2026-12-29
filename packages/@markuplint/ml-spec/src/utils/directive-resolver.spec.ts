@@ -242,6 +242,33 @@ describe('resolveDirective', () => {
 		});
 	});
 
+	describe('the patterns of htmx with the data- prefix', () => {
+		const compiled = compileDirectivePatterns([
+			{
+				pattern: '^(?:data-)?hx-on([:-])htmx\\1(.+)$',
+				potentialName: 'hx-on:htmx:$2',
+				isDirective: true as const,
+			},
+			{ pattern: '^(?:data-)?hx-on[:-]{2}(.+)$', potentialName: 'hx-on:htmx:$1', isDirective: true as const },
+			{ pattern: '^(?:data-)?hx-on[:-](.+)$', potentialName: 'on$1', isDirective: true as const },
+		]);
+
+		test.each([
+			['data-hx-on:click', 'onclick'],
+			['data-hx-on-click', 'onclick'],
+			['data-hx-on:my-event', 'onmy-event'],
+			['hx-on:my-event', 'onmy-event'],
+			['data-hx-on:htmx:load', 'hx-on:htmx:load'],
+			['data-hx-on-htmx-load', 'hx-on:htmx:load'],
+			['data-hx-on::load', 'hx-on:htmx:load'],
+			['data-hx-on--load', 'hx-on:htmx:load'],
+			['hx-on:click', 'onclick'],
+			['hx-on-htmx-load', 'hx-on:htmx:load'],
+		])('resolves %s to %s', (name, expected) => {
+			expect(resolveDirective(name, compiled)?.potentialName).toBe(expected);
+		});
+	});
+
 	describe('x-transition patterns', () => {
 		const patterns = [{ pattern: '^x-transition(?:$|:|\\.)', isDirective: true as const }];
 		const compiled = compileDirectivePatterns(patterns);
@@ -389,5 +416,14 @@ describe('duplicateKey', () => {
 		expect(resolveDirective('.id', compiled)?.duplicateKey).toBe('.id');
 		expect(resolveDirective('.view-box.camel', compiled)?.duplicateKey).toBe('.viewBox');
 		expect(resolveDirective('.id.attr', compiled)?.duplicateKey).toBe('^.id');
+	});
+
+	test('a pattern tells that the attribute renders the content of a `template` only when it declares it', () => {
+		const compiled = compileDirectivePatterns([
+			{ pattern: '^x-if$', isDirective: true, rendersTemplateContent: true },
+			{ pattern: '^x-ref$', isDirective: true },
+		]);
+		expect(resolveDirective('x-if', compiled)?.rendersTemplateContent).toBe(true);
+		expect(resolveDirective('x-ref', compiled)).not.toHaveProperty('rendersTemplateContent');
 	});
 });

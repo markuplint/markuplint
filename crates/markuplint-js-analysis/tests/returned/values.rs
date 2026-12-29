@@ -91,11 +91,8 @@ fn keeps_both_branches_when_a_variable_can_have_two_values() {
 }
 
 #[test]
-fn keeps_both_branches_of_a_conditional_expression_with_a_constant() {
-    assert_eq!(
-        returned("const A = () => false ? <a /> : <button />;"),
-        ["<a>", "<button>"]
-    );
+fn leaves_out_the_branch_of_a_conditional_expression_that_a_constant_never_takes() {
+    assert_eq!(returned("const A = () => false ? <a /> : <button />;"), ["<button>"]);
 }
 
 #[test]
@@ -364,19 +361,23 @@ fn does_not_take_a_read_of_an_object_for_a_write_to_it() {
     }
     assert_eq!(
         returned("function A(props) { return props?.a!.b; }"),
-        ["param0.a|undefined.b", "undefined"]
+        ["param0.a.b", "undefined"]
     );
 }
 
 #[test]
 fn does_not_guess_what_a_spread_has_after_a_write() {
     assert_eq!(
+        returned("function A(props) { Object.assign(props, a); return <input {...props} />; }"),
+        ["<input ...?>"]
+    );
+    assert_eq!(
         returned("function A(props) { props.type = 'button'; return <input {...props} />; }"),
         ["<input ...?>"]
     );
     assert_eq!(
         returned("function A({ label, ...rest }) { rest.type = 'button'; return <input {...rest} title={label} />; }"),
-        ["<input ...? title=param0.label>"]
+        ["<input ...{...?} title=param0.label>"]
     );
 }
 

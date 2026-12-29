@@ -278,3 +278,18 @@ test('[no-duplicate-h1-022] the h1 of another branch is not counted', async () =
 		{ severity: 'warning', line: 1, col: 23, message: 'A heading of level 1 is duplicated', raw: '<h1>' },
 	]);
 });
+
+test.each([
+	['<template x-ref="t"><h1>a</h1></template><h1>b</h1>', []],
+	['<template x-if="t"><h1>a</h1></template><h1>b</h1>', [41]],
+])(
+	'[no-duplicate-h1-023] the h1 in a template is counted only if a directive renders the content: %s',
+	async (code, columns) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			rule: { options: { 'in-document-fragment': true } },
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ col }) => col)).toStrictEqual(columns);
+	},
+);

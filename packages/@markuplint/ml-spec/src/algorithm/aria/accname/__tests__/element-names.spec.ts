@@ -1,6 +1,10 @@
+import type { AccnameElement } from '../types.js';
+
+import specs from '@markuplint/html-spec';
 import { describe, expect, test } from 'vitest';
 
-import { computeAccessibleName } from '../compute.js';
+import { computeAccessibleName, computeAccessibleNameInternal } from '../compute.js';
+import { getElementSpecificName, mayHaveElementSpecificName } from '../element-names.js';
 
 import { createTestResolver, element, textNode } from './test-helpers.js';
 
@@ -811,5 +815,62 @@ describe('element-specific name computation (HTML-AAM §4.1, and the specificati
 			expect(result.name).toBe('Custom label');
 			expect(result.source).toBe('aria-label');
 		});
+	});
+});
+
+describe('mayHaveElementSpecificName', () => {
+	const SVG = 'http://www.w3.org/2000/svg';
+	const names = specs.specs.map(({ name }) => name).filter(name => !name.includes(':'));
+	const attrs = { alt: 'a', href: '#', label: 'a', title: 'a' };
+	const children = ['legend', 'caption', 'title'];
+
+	function nameOf(el: AccnameElement) {
+		return getElementSpecificName(el, createTestResolver(), new Set(), computeAccessibleNameInternal, false);
+	}
+
+	function createChild(localName: string, namespaceURI?: string) {
+		return element(localName, { children: [textNode('a')], namespaceURI });
+	}
+
+	test.each(names)('agrees with the rules for an element that has every source: %s', name => {
+		const el = element(name, { attrs, children: children.map(child => createChild(child)) });
+		expect(mayHaveElementSpecificName(el, createTestResolver())).toBe(nameOf(el) !== null);
+	});
+
+	test.each(['alt', 'href', 'label', 'title', 'legend', 'caption'])(
+		'no element that has one source only is left out: %s',
+		source => {
+			const elements = names.map(name =>
+				element(
+					name,
+					source in attrs && source !== 'title'
+						? { attrs: { [source]: 'a' } }
+						: {
+								attrs: source === 'title' ? { title: 'a' } : {},
+								children: [createChild(source), textNode('a')],
+							},
+				),
+			);
+			const named = elements.filter(el => nameOf(el) !== null);
+			expect(named.filter(el => !mayHaveElementSpecificName(el, createTestResolver()))).toStrictEqual([]);
+		},
+	);
+
+	test.each([
+		['a', false],
+		['fieldset', false],
+		['table', false],
+		['button', true],
+		['img', true],
+		['input', true],
+	])('an element without a source: %s', (name, expected) => {
+		const el = element(name, { children: [textNode('a')] });
+		expect(mayHaveElementSpecificName(el, createTestResolver())).toBe(expected);
+	});
+
+	test('an element of SVG may have the name of its title', () => {
+		const circle = (content: AccnameElement[]) => element('circle', { children: content, namespaceURI: SVG });
+		expect(mayHaveElementSpecificName(circle([createChild('title', SVG)]), createTestResolver())).toBe(true);
+		expect(mayHaveElementSpecificName(circle([]), createTestResolver())).toBe(false);
 	});
 });

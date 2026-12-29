@@ -3,6 +3,7 @@ import type { SelectorElement } from './types.js';
 import { JSDOM } from 'jsdom';
 import { describe, expect, test } from 'vitest';
 
+import { withOutputOnly } from './combinator.js';
 import { Selector } from './selector.js';
 
 /**
@@ -61,16 +62,27 @@ class Host implements SelectorElement {
 		return this.previousElementSibling;
 	}
 
-	get treeChildren(): readonly Host[] {
-		return this.children.flatMap(child => (child.isRenderedAway ? child.treeChildren : [child]));
-	}
-
 	get treeParentElement(): Host | null {
 		return this.parentElement?.isRenderedAway ? this.parentElement.treeParentElement : this.parentElement;
 	}
 
-	get treeSiblings() {
-		return this.isRenderedAway ? undefined : (this.treeParentElement?.treeChildren ?? [this]);
+	get placeChildren(): readonly Host[] {
+		return this.children.flatMap(child => (child.isRenderedAway ? [child, ...child.placeChildren] : [child]));
+	}
+
+	getElementsBeside(side: 'before' | 'after') {
+		const place = this.treeParentElement?.placeChildren ?? [this];
+		const i = place.indexOf(this);
+		return side === 'before'
+			? place
+					.slice(0, i)
+					.filter(other => !other.placeHas(this))
+					.toReversed()
+			: place.slice(i + 1).filter(other => !this.placeHas(other));
+	}
+
+	placeHas(other: Host): boolean {
+		return this.isRenderedAway && this.placeChildren.includes(other);
 	}
 
 	readAsWritten<R>(read: () => R): R {
@@ -118,7 +130,7 @@ describe('an element that the output does not have', () => {
 		['p', 'p:has(+ template)', true],
 		['p', 'p:has(+ u)', false],
 		['p', 'p:has(~ template)', true],
-		['p', 'p:has(~ slot)', false],
+		['p', 'p:has(~ slot)', true],
 		['p', 'p:has(~ template b)', true],
 		['p', 'p:has(~ :not(i, b, u))', false],
 		['u', 'b + u', true],
@@ -151,7 +163,7 @@ describe('`:has()`', () => {
 	});
 
 	test('finds what the output does not have in a block of a template language', () => {
-		const tree = Object.assign(el('div'), { childElementsOfEveryBranch: [away('template')] });
+		const tree = Object.defineProperty(el('div'), 'placeChildren', { value: [away('template')] });
 		expect(new Selector('div:has(template)').match(tree)).not.toBe(false);
 		expect(new Selector('div:has(:not(template))').match(tree)).toBe(false);
 	});
@@ -208,4 +220,55 @@ test.each([
 	const found = fragment.querySelector(name);
 	expect(found).not.toBeNull();
 	expect(new Selector(selector).match(found as Element, fragment) !== false).toBe(expected);
+});
+
+describe('withOutputOnly', () => {
+	const find = (tree: Host, name: string, selector: string) => [
+		matches(tree, name, selector),
+		withOutputOnly(() => matches(tree, name, selector)),
+	];
+
+	test('an attribute alone does not find what the output does not have, and a type does', () => {
+		const tree = el('div', el('p', away('slot', el('b'))));
+		const slot = tree.children[0]!.children[0]!;
+		Object.defineProperty(slot, 'attributes', { value: [{ name: 'tabindex', localName: 'tabindex', value: '0' }] });
+		expect(find(tree, 'p', 'p:has([tabindex])')).toStrictEqual([true, false]);
+		expect(find(tree, 'p', 'p:has(slot[tabindex])')).toStrictEqual([true, true]);
+		expect(find(tree, 'p', 'p:has(:is([tabindex], i))')).toStrictEqual([true, false]);
+		expect(find(tree, 'p', 'p:has(:is([tabindex], slot))')).toStrictEqual([true, true]);
+		expect(find(tree, 'b', '[tabindex] > b')).toStrictEqual([true, false]);
+		expect(find(tree, 'b', 'slot > b')).toStrictEqual([true, true]);
+		// The element that the selector is asked about
+		expect(find(tree, 'slot', '[tabindex]')).toStrictEqual([true, true]);
+		expect(find(tree, 'slot', '[tabindex]:has(> b)')).toStrictEqual([true, true]);
+	});
+
+	test.each([true, false])('is told apart in what a selector keeps: asked first: %s', isFirst => {
+		const tree = el('div', away('slot', el('span', el('b'))));
+		const slot = tree.children[0]!;
+		Object.defineProperty(slot, 'attributes', { value: [{ name: 'tabindex', localName: 'tabindex', value: '0' }] });
+		const b = slot.children[0]!.children[0]!;
+		// What is found for such an element is kept for the next match
+		for (const node of [slot, slot.children[0]!, b]) {
+			Object.defineProperty(node, 'isSettled', { value: true });
+		}
+		const selector = new Selector('[tabindex] > span > b');
+		const ask = (isOutputOnly: boolean) =>
+			(isOutputOnly ? withOutputOnly(() => selector.match(b)) : selector.match(b)) !== false;
+		const [first, second] = [ask(isFirst), ask(!isFirst)];
+		expect([first, second]).toStrictEqual([!isFirst, isFirst]);
+	});
+
+	test('holds for the match alone', () => {
+		expect(() =>
+			withOutputOnly(() => {
+				throw new Error('in the match');
+			}),
+		).toThrow('in the match');
+		const tree = el('p', away('slot'));
+		Object.defineProperty(tree.children[0], 'attributes', {
+			value: [{ name: 'tabindex', localName: 'tabindex', value: '0' }],
+		});
+		expect(matches(tree, 'p', 'p:has([tabindex])')).toBe(true);
+	});
 });

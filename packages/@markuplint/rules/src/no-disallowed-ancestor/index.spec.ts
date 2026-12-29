@@ -819,3 +819,17 @@ test('[no-disallowed-ancestor-072] an element that a component renders on a cond
 		disallowed(7, '<main>'),
 	);
 });
+
+test.each([
+	['<article><template x-if="t"><main>a</main></template></article>', ['<main>']],
+	['<article><template x-ref="t"><main>a</main></template></article>', []],
+] as const)(
+	'[no-disallowed-ancestor-073] the check goes through a template only if its directive renders the content: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);

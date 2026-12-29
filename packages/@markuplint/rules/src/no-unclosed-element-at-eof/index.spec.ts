@@ -406,3 +406,68 @@ test('[no-unclosed-element-at-eof-017] white space between the solidus and the "
 		},
 	]);
 });
+
+test.each(['p', 'li', 'br', 'div'])(
+	'[no-unclosed-element-at-eof-022] a component needs its end tag, though it stands for a `%s`',
+	async as => {
+		const lint = async (code: string) =>
+			(
+				await mlRuleTest(rule, code, {
+					parser: { '.*': '@markuplint/ejs-parser' },
+					pretenders: { data: [{ selector: 'x-a', as }] },
+				})
+			).violations;
+		const unclosed = {
+			severity: 'error',
+			message: 'The "x-a" element is not closed at the end of the file',
+			line: 1,
+			raw: '<x-a>',
+		};
+		expect(await lint('<x-a>a')).toStrictEqual([{ ...unclosed, col: 1 }]);
+		expect(await lint('<x-a>a<% if (a) { %></x-a><% } %>')).toStrictEqual([{ ...unclosed, col: 1 }]);
+		// The end tag of the `div` closes it in the other render
+		expect(await lint('<div><x-a>a<% if (a) { %></x-a><% } %></div>')).toStrictEqual([]);
+	},
+);
+
+test.each([
+	// A heading closes a heading, and a component that stands for one is none
+	['<x-a>a<% if (a) { %></x-a><% } %><h2>b</h2>', [[1, 'x-a', '<x-a>']]],
+	['<h1>a<% if (a) { %></h1><% } %><x-b>b</x-b>', [[1, 'h1', '<h1>']]],
+	// The element in the place of the one that is cut has the same tag
+	['<div><% if (a) { %><x-a class="a"><% } else { %><x-a><% } %>c</div>', []],
+	['<div><% if (a) { %><x-a class="a"><% } else { %><x-b><% } %>c</div>', [[20, 'x-a', '<x-a class="a">']]],
+] as const)(
+	'[no-unclosed-element-at-eof-023] what ends an element is told by the tags, though both components stand for an `h1`: %s',
+	async (code, reports) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/ejs-parser' },
+			pretenders: { data: [{ selector: 'x-a, x-b', as: 'h1' }] },
+		});
+		expect(violations).toStrictEqual(
+			reports.map(([col, name, raw]) => ({
+				severity: 'error',
+				line: 1,
+				col,
+				message: `The "${name}" element is not closed at the end of the file`,
+				raw,
+			})),
+		);
+	},
+);
+
+test('[no-unclosed-element-at-eof-024] what a tag of a template language has in it is in the `svg` that it renders', async () => {
+	const lint = async (code: string, selector: string) =>
+		(await mlRuleTest(rule, code, { pretenders: { data: [{ selector, as: 'svg' }] } })).violations.map(
+			({ col, raw }) => ({ col, raw }),
+		);
+	expect(await lint('<my:icon><path />', 'my\\:icon')).toStrictEqual([{ col: 1, raw: '<my:icon>' }]);
+	expect(await lint('<my:icon><path />', 'other')).toStrictEqual([
+		{ col: 1, raw: '<my:icon>' },
+		{ col: 10, raw: '<path />' },
+	]);
+	expect(await lint('<x-icon><path />', 'x-icon')).toStrictEqual([
+		{ col: 1, raw: '<x-icon>' },
+		{ col: 9, raw: '<path />' },
+	]);
+});

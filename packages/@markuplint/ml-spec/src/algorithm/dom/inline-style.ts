@@ -70,30 +70,87 @@ function getMarkupValue(
 	el: Element,
 	property: 'display' | 'visibility' | 'content-visibility',
 ): string | null {
+	const directive = getDirectiveValue(el, property);
 	const value =
-		getDirectiveValue(el, property) ??
-		getDeclaredValue(el, property) ??
+		(directive === undefined ? getDeclaredValue(el, property) : directive) ??
 		(property === 'content-visibility' ? null : getPresentationAttribute(el, property));
 	return value === 'revert' || value === 'revert-layer' ? null : value;
 }
 
 /**
- * The value of the style directive of Svelte (`style:display="none"`), which wins over the `style` attribute.
+ * The value of the style directive of Svelte (`style:display="none"`), which wins over the `style` attribute: Svelte
+ * takes the property out of that one, also when the directive gives no value (`style:display={null}`).
  *
+ * @returns The value, {@link UNKNOWN_VALUE}, null when it gives none, or `undefined` when there is no directive
  * @see https://svelte.dev/docs/svelte/style
  */
 function getDirectiveValue(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 	property: string,
-): string | null {
+): string | null | undefined {
 	const name = [`style:${property}|important`, `style:${property}`].find(directive => el.hasAttribute(directive));
-	if (!name) {
-		return null;
+	const attr = name === undefined ? null : (el.getAttributeNode(name) as MLAttrLike | null);
+	if (!attr || !isStyleDirective(attr)) {
+		return undefined;
 	}
-	const attr = el.getAttributeNode(name) as MLAttrLike | null;
-	// Without a value it is that of the variable of the name
-	return (!attr?.isDynamicValue && attr?.value.trim().toLowerCase()) || UNKNOWN_VALUE;
+	const value = readDirectiveValue(attr);
+	// CSS drops a value that is not valid
+	return value !== null && isInvalid(property, value) ? null : value;
+}
+
+/**
+ * It is read from what is written: the spec of Svelte says that the value of every style directive is code, so that no
+ * rule checks it as that of a `style` attribute. Code that is nothing but a string of one word, `null` or `undefined` is
+ * read too.
+ */
+function readDirectiveValue(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: MLAttrLike,
+): string | null {
+	const written = attr.valueNode?.raw ?? attr.value;
+	const code = attr.startQuote?.raw === '{' ? written : /^\{([^{}]*)\}$/.exec(written)?.[1];
+	if (code !== undefined) {
+		if (/^\s*(?:null|undefined)\s*$/.test(code)) {
+			return null;
+		}
+		const text = /^\s*(["'`])([\w-]*)\1\s*$/.exec(code)?.[2];
+		return text === undefined ? UNKNOWN_VALUE : text.toLowerCase() || null;
+	}
+	if (written.includes('{') || attr.equal?.raw === '') {
+		// Without a value it is that of the variable of the name
+		return UNKNOWN_VALUE;
+	}
+	return attr.value.trim().toLowerCase() || null;
+}
+
+/**
+ * The `style` attribute itself. With the spec of Svelte, `style:color="red"` has the name `style` too, and
+ * {@link getDirectiveValue} is what reads it.
+ */
+function getStyleAttr(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+): MLAttrLike | null {
+	const attr = el.getAttributeNode('style') as MLAttrLike | null;
+	if (!attr || !isStyleDirective(attr)) {
+		return attr;
+	}
+	return attrsOf(el).find(other => !other.isAbsent && other.isNamedBy?.('style') && !isStyleDirective(other)) ?? null;
+}
+
+/**
+ * The element as `@markuplint/ml-core` hands it over. `attrNameRoute` is what tells Svelte, the one syntax with this
+ * route, also when its spec is not loaded: `style:display` of HTML or Vue is an attribute that does nothing.
+ */
+type MLElementLike = { readonly ownerMLDocument?: { readonly attrNameRoute?: string } };
+
+function isStyleDirective(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: MLAttrLike,
+): boolean {
+	const { ownerMLDocument } = (attr.ownerElement ?? {}) as MLElementLike;
+	return ownerMLDocument?.attrNameRoute === 'dom-api-when-dynamic' && attr.isPrefixedBy?.('style:') === true;
 }
 
 /**
@@ -105,13 +162,15 @@ function mayDisplayBeSetByCode(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): boolean {
+	const isToggled = attrsOf(el).some(attr => attr.togglesDisplay);
+	if (isToggled || getDirectiveValue(el, 'display') !== undefined) {
+		return isToggled;
+	}
+	const style = getStyleAttr(el);
 	return (
 		hasStyleOfCodeBeside(el) ||
-		(hasDynamicAttr(el, 'style') &&
-			splitDeclarations(el.getAttribute('style') ?? '').some(
-				({ name, value }) => name === null || value === null,
-			)) ||
-		attrsOf(el).some(attr => attr.togglesDisplay)
+		(!!style?.isDynamicValue &&
+			splitDeclarations(style.value).some(({ name, value }) => name === null || value === null))
 	);
 }
 
@@ -119,8 +178,8 @@ function hasStyleOfCodeBeside(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): boolean {
-	const written = el.getAttributeNode('style');
-	return attrsOf(el).some(attr => attr !== written && isDynamicAttrOf(attr, 'style'));
+	const written = getStyleAttr(el);
+	return attrsOf(el).some(attr => attr !== written && isDynamicAttrOf(attr, 'style') && !isStyleDirective(attr));
 }
 
 /**
@@ -212,7 +271,7 @@ function getDeclaredValue(
 	el: Element,
 	property: string,
 ): string | null {
-	const style = el.getAttribute('style');
+	const style = getStyleAttr(el)?.value;
 	// Most elements have none, and every element of a document is asked
 	if (!style?.toLowerCase().includes(property)) {
 		return null;

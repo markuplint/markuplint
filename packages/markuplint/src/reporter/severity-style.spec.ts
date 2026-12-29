@@ -37,7 +37,7 @@ describe('Standard', () => {
 		['error', '[red]'],
 		['warning', '[208]'],
 		['info', '[blue]'],
-		// A name that is no severity, which a configuration may have, looks like a warning
+		// A name that is no severity, which a rule of a plugin may have, looks like a warning
 		['warn', '[208]'],
 	])('%s has a color of its own', (severity, color) => {
 		expect(standardReporter(resultsOf(severity), options)[0]).toContain(`${color}${severity}: the message`);

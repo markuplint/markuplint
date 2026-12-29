@@ -327,3 +327,17 @@ test('[no-duplicate-visible-main-023] a main that a callback of `map` returns is
 		},
 	]);
 });
+
+test.each([
+	['<template x-ref="t"><main>a</main></template><main>b</main>', []],
+	['<template x-if="t"><main>a</main></template><main>b</main>', [45]],
+])(
+	'[no-duplicate-visible-main-024] the main in a template is counted only if a directive renders the content: %s',
+	async (code, columns) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ col }) => col)).toStrictEqual(columns);
+	},
+);

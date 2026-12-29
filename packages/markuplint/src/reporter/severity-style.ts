@@ -22,7 +22,7 @@ const STYLES: ReadonlyMap<string, SeverityStyle> = new Map<Severity, SeveritySty
  * that shows it as a warning says that `--max-warnings` and `--no-allow-warnings` count it.
  *
  * @param severity - The severity of a violation, or the most severe one of a run. The type is `string` because the
- *   `severity` of a rule in a configuration is not checked before it gets here
+ *   default severity of a rule of a plugin is not checked before it gets here
  * @returns The look, which is that of a warning for a name that is no severity
  */
 export function styleOfSeverity(severity: string): SeverityStyle {

@@ -324,3 +324,13 @@ describe('MLElement#treeMayHoldUnknownId', () => {
 		expect(must(doc.querySelector('div')).treeMayHoldUnknownId()).toBe(true);
 	});
 });
+
+test('what is subsequent to an element that a component renders is after the component', async () => {
+	const doc = await jsx('<div><p>a</p><Heading>Q</Heading><p>b</p></div>', [heading([{ element: 'i' }])]);
+	const declared = must(getPretenderDeclaredElements(must(doc.querySelector('Heading'))));
+	expect(
+		must(declared.before[0])
+			.findSubsequentNodes('p')
+			.map(p => p.textContent),
+	).toStrictEqual(['b']);
+});

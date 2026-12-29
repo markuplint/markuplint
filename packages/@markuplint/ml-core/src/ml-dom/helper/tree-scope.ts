@@ -99,10 +99,7 @@ export function isTransparent<T extends RuleConfigValue, O extends PlainData>(
  * Whether the framework or the template engine renders an element of the syntax tree away and renders its
  * children in its place: a fragment, and a `template` that the parser says is rendered away
  * (`MLASTElement#renderedAway`, which holds without the spec of the framework), or, for a parser that does
- * not say, one with a directive that the spec resolves ({@link hasDirectiveTemplate}).
- *
- * A parser that says is believed over the attributes: Vue renders `<template v-if>` away but leaves
- * `<template v-show>` a `template` element, which {@link hasDirectiveTemplate} cannot tell apart.
+ * not say, one with a directive that the spec declares to render its content ({@link hasDirectiveTemplate}).
  *
  * @param el - An element
  * @returns `true` if the output has no element for it
@@ -118,28 +115,29 @@ export function isRenderedAwayElement<T extends RuleConfigValue, O extends Plain
 }
 
 /**
- * Whether the element is a `template` that has a directive of a template engine (Vue's `v-if`,
- * `v-for`, `v-slot`). The engine renders its children in place of it and drops it, so it is not
- * an HTML `template` element. It is what {@link isRenderedAwayElement} asks for a parser that does not say
- * (`MLASTElement#renderedAway`): it cannot tell Vue's `v-show` from `v-if`.
+ * Whether the element is a `template` that has a directive that renders its content (`x-if` of Alpine.js:
+ * `MLAttr#rendersTemplateContent`). The framework puts the children in the document, so they are not the content of an
+ * HTML `template` element. It is what {@link isRenderedAwayElement} asks for a parser that does not say
+ * (`MLASTElement#renderedAway`).
+ *
+ * It is about the tag: a directive of a component that stands for a `template` is about the component, and what the
+ * component stands for stays. A `template` that becomes a declarative shadow root, or may become one, is none either: the
+ * HTML parser consumes it before the framework runs.
  *
  * @param el - An element
  * @returns `true` if it is such a `template`
  */
-export function hasDirectiveTemplate<T extends RuleConfigValue, O extends PlainData>(
+function hasDirectiveTemplate<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<T, O>,
 ): boolean {
-	if (el.localName !== 'template') {
+	if (el.localName !== 'template' || el.writtenTag.localName !== 'template') {
 		return false;
 	}
-	for (const attr of el.attributes) {
-		// A spread attribute (`{...props}`) sets attributes of the element, which stays
-		if (attr.isDirective && attr.localName !== '#spread') {
-			return true;
-		}
-	}
-	return false;
+	return (
+		[...el.attributes].some(attr => attr.rendersTemplateContent) &&
+		(!['open', 'closed'].includes(getShadowRootModeState(el)) || decideAttachment(el) === 'not-attached')
+	);
 }
 
 /**
@@ -305,27 +303,35 @@ function rendersChildrenInItself<T extends RuleConfigValue, O extends PlainData>
 }
 
 /**
- * The `template` elements that sit in the output under the host, in the order of the markup,
+ * The `template` elements that sit in the output under the host, in tree order,
  * seen through what the engine renders away.
  *
  * @param host - A shadow host candidate
- * @returns The `template` elements, which are HTML ones
+ * @param end - The `template` to stop before. Nothing is asked of it: whether it is an HTML one may be what is being decided
+ * @yields The `template` elements, which are HTML ones
+ * @returns Whether it stopped at `end`
  */
-function getTemplatesOfHost<T extends RuleConfigValue, O extends PlainData>(
+function* getTemplatesOfHost<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	host: MLNode<T, O>,
-): MLElement<T, O>[] {
-	const templates: MLElement<T, O>[] = [];
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	end?: MLElement<T, O>,
+): Generator<MLElement<T, O>, boolean> {
 	for (const child of host.getPureChildNodes()) {
+		if (child === end) {
+			return true;
+		}
 		if (isTransparent(child)) {
-			templates.push(...getTemplatesOfHost(child));
+			if (yield* getTemplatesOfHost(child, end)) {
+				return true;
+			}
 			continue;
 		}
 		if (child.is(child.ELEMENT_NODE) && isHTMLTemplateElement(child)) {
-			templates.push(child);
+			yield child;
 		}
 	}
-	return templates;
+	return false;
 }
 
 /**
@@ -353,9 +359,14 @@ export function getDeclarativeShadowRootAttachment<T extends RuleConfigValue, O 
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	template: MLElement<T, O>,
 ): DeclarativeShadowRootAttachment {
-	if (!isHTMLTemplateElement(template)) {
-		return 'not-attached';
-	}
+	return isHTMLTemplateElement(template) ? decideAttachment(template) : 'not-attached';
+}
+
+/** {@link getDeclarativeShadowRootAttachment} of an element that is a `template` when the HTML parser reads it */
+function decideAttachment<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	template: MLElement<T, O>,
+): DeclarativeShadowRootAttachment {
 	const mode = getShadowRootModeState(template);
 	if (mode === 'none') {
 		return 'not-attached';
@@ -374,10 +385,7 @@ export function getDeclarativeShadowRootAttachment<T extends RuleConfigValue, O 
 
 	// The first `template` that asks for a shadow root and can have one takes the host.
 	let undecided = false;
-	for (const earlier of getTemplatesOfHost(host)) {
-		if (earlier === template) {
-			break;
-		}
+	for (const earlier of getTemplatesOfHost(host, template)) {
 		const earlierMode = getShadowRootModeState(earlier);
 		if (earlierMode === 'none') {
 			continue;
@@ -404,7 +412,8 @@ export function getShadowRootTemplate<T extends RuleConfigValue, O extends Plain
 	host: MLElement<T, O>,
 ): MLElement<T, O> | null {
 	return (
-		getTemplatesOfHost(host).find(template => getDeclarativeShadowRootAttachment(template) === 'attached') ?? null
+		[...getTemplatesOfHost(host)].find(template => getDeclarativeShadowRootAttachment(template) === 'attached') ??
+		null
 	);
 }
 

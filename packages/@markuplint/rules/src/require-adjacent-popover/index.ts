@@ -86,6 +86,8 @@ export default createRule({
 							// Element is focusable
 							mayBeFocusable(node, node.ownerMLDocument.specs))) ||
 					(node.is(node.TEXT_NODE) &&
+						// A tag that the HTML parser ignores (`</i>` that closes nothing) renders nothing
+						!node.isBogus &&
 						// Text node has characters other than ASCII white space (a no-break space is one)
 						hasText(node.nodeValue))
 				) {

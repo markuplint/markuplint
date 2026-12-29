@@ -3,6 +3,10 @@
  * `no-stray-start-tag-or-doctype`, `no-stray-head-or-body-tag` and `no-orphaned-end-tag`. One place, so that a start tag
  * that one rule leaves alone does not have its end tag reported by another.
  *
+ * What the parser does with a tag depends on the tags around it as they are written, so the elements are read by
+ * `Element#writtenTag`, not as what their pretenders make them. A pretender tells one thing here: what a tag of a template
+ * language renders ({@link mayBeInPage}).
+ *
  * @module
  */
 import type { Document, Element, FlatBranch, RuleConfigValue, Text } from '@markuplint/ml-core';
@@ -10,13 +14,14 @@ import type { PlainData } from '@markuplint/ml-config';
 
 import {
 	areWrittenInOtherFlatBranches,
+	getChildNamespace,
 	getFlatBranchesIn,
 	groupByFlatStatement,
 	rendersOneOf,
 } from '@markuplint/ml-core';
 import { isVoidElement } from '@markuplint/ml-spec';
 
-import { append } from './helpers.js';
+import { append, isSelfClosed } from './helpers.js';
 import { mayBeApart } from './render-patterns.js';
 import { getRawWithoutCDATA, getTextKind, HTML_NAMESPACE } from './text-content-elements.js';
 
@@ -71,12 +76,12 @@ export function getStrayTags<T extends RuleConfigValue, O extends PlainData = un
 			documentTags.push({ name: documentTagName, node });
 		}
 		if (node.is(node.ELEMENT_NODE) && lacksEndTag(node)) {
-			append(unclosed, node.localName.toLowerCase(), node);
+			append(unclosed, node.writtenTag.localName.toLowerCase(), node);
 		}
 		if (node.is(node.ELEMENT_NODE) && node.closeTag && document.hasConditionalNode) {
 			const endTags = getEndTags(node);
 			if (endTags.some(tag => getFlatBranchesIn(tag, node).length > 0)) {
-				append(closedInBranches, node.localName.toLowerCase(), { el: node, endTags });
+				append(closedInBranches, node.writtenTag.localName.toLowerCase(), { el: node, endTags });
 			}
 		}
 		if (!node.is(node.TEXT_NODE) || !node.isBogus) {
@@ -140,12 +145,11 @@ function getDocumentTagName<T extends RuleConfigValue, O extends PlainData>(
 	if (node.is(node.DOCUMENT_TYPE_NODE)) {
 		return '';
 	}
-	return node.is(node.ELEMENT_NODE) &&
-		!node.isOmitted &&
-		node.namespaceURI === HTML_NAMESPACE &&
-		DOCUMENT_TAGS.has(node.localName)
-		? node.localName
-		: null;
+	if (!node.is(node.ELEMENT_NODE) || node.isOmitted) {
+		return null;
+	}
+	const { localName, namespaceURI } = node.writtenTag;
+	return namespaceURI === HTML_NAMESPACE && DOCUMENT_TAGS.has(localName) ? localName : null;
 }
 
 /**
@@ -167,6 +171,13 @@ function isFirstInItsBranch<T extends RuleConfigValue, O extends PlainData>(
 	return tagsBefore.every(tag => tag.name !== name || isInOtherBranch(tag)) && tagsBefore.some(isInOtherBranch);
 }
 
+function getTagName<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+): string {
+	return el.writtenTag.localName;
+}
+
 /** What is asked of a node for each tag in it */
 type FactsOfParents<T extends RuleConfigValue, O extends PlainData> = Map<
 	AnyNode<T, O>,
@@ -186,8 +197,13 @@ function lacksEndTag<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<T, O>,
 ): boolean {
-	const isSelfClosing = el.namespaceURI !== HTML_NAMESPACE && el.tagCloseChar.startsWith('/');
-	return !el.isOmitted && !el.closeTag && !el.sharesEndTag && !isVoidElement(el) && !isSelfClosing;
+	return (
+		!el.isOmitted &&
+		!el.closeTag &&
+		!el.sharesEndTag &&
+		!isVoidElement(el.writtenTag) &&
+		!isSelfClosed(el, el.ownerMLDocument)
+	);
 }
 
 /**
@@ -307,9 +323,10 @@ function isOneRendered<T extends RuleConfigValue, O extends PlainData>(
  * branches are rendered together: `<tr>` is in the `ul` of
  * `<% if (a) { %><table><% } else { %><ul><% } %><% if (a) { %><tr><% } %>`, though the page has it in the `table`. So it may
  * be when a block is before the tag in its parent, when what is around the tag, or the end tag of an element before it, is in a
- * branch that the tag is not in, or when an element whose name HTML does not have (`<cfset>`, `<c:if>`: a tag of a template language, which the HTML
- * parser takes for an element) is before it there or is around it. A comment, the front matter, and the tags of a
- * condition or a loop that the parser reads render nothing, so they do not count.
+ * branch that the tag is not in, or when an element whose name HTML does not have (`<cfset>`, `<c:if>`: a tag of a template
+ * language, which the HTML parser takes for an element) is before it there or is around it, unless its pretender tells what it
+ * renders. A comment, the front matter, and the tags of a condition or a loop that the parser reads render nothing, so they do
+ * not count.
  *
  * What is around the parent tells nothing of most tags: `<td>` in a `div` is ignored wherever the `div` is. A `form` is
  * ignored for the `form` that it is in, however deep, so the blocks between the two count.
@@ -324,9 +341,10 @@ function mayBeInPage<T extends RuleConfigValue, O extends PlainData>(
 	factsOfParents: FactsOfParents<T, O>,
 ): boolean {
 	let areBlocksRead = true;
+	let child: AnyNode<T, O> = node;
 	let parent: AnyNode<T, O> | null = node.syntacticalParentNode;
 	while (parent) {
-		if (isOfTemplate(parent, document) || mayBeApart(node, parent)) {
+		if (isOfTemplate(parent, document, { name, child }) || mayBeApart(node, parent, getTagName)) {
 			return true;
 		}
 		if (areBlocksRead) {
@@ -334,11 +352,10 @@ function mayBeInPage<T extends RuleConfigValue, O extends PlainData>(
 			if (!facts) {
 				const children = [...parent.getPureChildNodes()];
 				facts = {
-					firstOfTemplate:
-						children.find(child => isOfTemplate(child, document, true))?.startOffset ?? Infinity,
-					endTagsInBranches: children.flatMap(child =>
-						child.is(child.ELEMENT_NODE)
-							? getEndTags(child).filter(tag => getFlatBranchesIn(tag, document).length > 0)
+					firstOfTemplate: children.find(before => isOfTemplate(before, document))?.startOffset ?? Infinity,
+					endTagsInBranches: children.flatMap(before =>
+						before.is(before.ELEMENT_NODE)
+							? getEndTags(before).filter(tag => getFlatBranchesIn(tag, document).length > 0)
 							: [],
 					),
 				};
@@ -356,8 +373,9 @@ function mayBeInPage<T extends RuleConfigValue, O extends PlainData>(
 			break;
 		}
 		if (parent.is(parent.ELEMENT_NODE)) {
-			areBlocksRead &&= name === 'form' && parent.localName !== 'form';
+			areBlocksRead &&= name === 'form' && parent.writtenTag.localName !== 'form';
 		}
+		child = parent;
 		parent = parent.syntacticalParentNode;
 	}
 	return false;
@@ -373,26 +391,96 @@ function isAfterEndTagOfAnotherBranch<T extends RuleConfigValue, O extends Plain
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	endTags: readonly AnyNode<T, O>[],
 ): boolean {
-	return endTags.some(tag => tag.startOffset < node.startOffset && mayBeApart(node, tag));
+	return endTags.some(tag => tag.startOffset < node.startOffset && mayBeApart(node, tag, getTagName));
 }
 
 /**
  * Whether what a node renders is not known, such that a table or a form may be open after it, or in it.
  *
- * @param isBefore - Whether the node is before the tag. A block that is around it with a known behavior (`if`, `each`) renders the
- *   tag where the block is
+ * @param tagInIt - The name of the tag, and the child of the node that the tag is in, or is; `undefined` when the node is before
+ *   the tag. A block that is around it with a known behavior (`if`, `each`) renders the tag where the block is
  */
 function isOfTemplate<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: AnyNode<T, O>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	document: Document<T, O>,
-	isBefore = false,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	tagInIt?: { readonly name: string; readonly child: AnyNode<T, O> },
 ): boolean {
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-		return isBefore ? !node.rendersNothing : node.isUnread;
+		return tagInIt ? node.isUnread : !node.rendersNothing;
 	}
-	return node.is(node.ELEMENT_NODE) && isUnknownElement(node, document);
+	return (
+		node.is(node.ELEMENT_NODE) &&
+		isUnknownElement(node, document) &&
+		(node.pretenderContext?.type !== 'pretender' ||
+			(tagInIt
+				? mayHoldIgnoredTag(tagInIt.child.treeParentElement, tagInIt.name, document)
+				: !isNativeElement(node, document)))
+	);
+}
+
+/** The start tags that are ignored out of a table */
+const TABLE_TAGS = ['caption', 'col', 'colgroup', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr'];
+
+const TABLE_CONTEXTS: ReadonlySet<string> = new Set(['colgroup', 'table', 'tbody', 'tfoot', 'thead', 'tr']);
+
+/**
+ * The elements of HTML that a tag which is ignored in others is right in. A second `<html>`, a doctype and a `<form>` in a
+ * `form` are right in none.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
+ */
+const HOLDERS_OF_IGNORED_TAGS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+	...TABLE_TAGS.map(name => [name, TABLE_CONTEXTS] as const),
+	['head', new Set(['html'])],
+	['body', new Set(['html'])],
+	['frameset', new Set(['html'])],
+	['frame', new Set(['frameset'])],
+]);
+
+/**
+ * What the parser takes for no element in SVG and MathML either: a doctype, and the tags that leave them and are ignored in the
+ * HTML around.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+ */
+const IGNORED_IN_FOREIGN_CONTENT: ReadonlySet<string> = new Set(['', 'head', 'body']);
+
+/**
+ * Whether a tag that the parser ignores in a component may be one of the page, by the element that the pretender says that the
+ * component renders its children in: `<tr>` in one that renders a `table`, and not in one that renders a `div`.
+ *
+ * @param holder - The element, or `null` in a `template`, where a table may start with any of its tags, and a `form` is not in
+ *   the one around the `template`
+ * @param name - The name of the tag, or an empty string of a doctype
+ */
+function mayHoldIgnoredTag<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	holder: Element<T, O> | null,
+	name: string,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	document: Document<T, O>,
+): boolean {
+	if (!holder) {
+		return name === 'form' || TABLE_TAGS.includes(name);
+	}
+	const { localName, namespaceURI } = holder;
+	const encoding = holder.getAttribute('encoding');
+	if (getChildNamespace(null, namespaceURI, localName, encoding, document.integrationPoints) !== HTML_NAMESPACE) {
+		return !IGNORED_IN_FOREIGN_CONTENT.has(name);
+	}
+	return !isNativeElement(holder, document) || (HOLDERS_OF_IGNORED_TAGS.get(name)?.has(localName) ?? false);
+}
+
+function isNativeElement<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	document: Document<T, O>,
+): boolean {
+	return document.isNativeTag(el.localName, el.namespaceURI);
 }
 
 function isUnknownElement<T extends RuleConfigValue, O extends PlainData>(
@@ -401,7 +489,8 @@ function isUnknownElement<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	document: Document<T, O>,
 ): boolean {
-	return el.elementType !== 'web-component' && !document.isNativeTag(el.localName, el.namespaceURI);
+	const { localName, namespaceURI } = el.writtenTag;
+	return el.elementType !== 'web-component' && !document.isNativeTag(localName, namespaceURI);
 }
 
 /**
@@ -419,7 +508,8 @@ export function hasAttributeOfStrayTag<T extends RuleConfigValue, O extends Plai
 	el: Element<T, O>,
 	name: string,
 ): boolean {
-	if ((el.localName !== 'html' && el.localName !== 'body') || el.namespaceURI !== HTML_NAMESPACE) {
+	const { localName, namespaceURI } = el.writtenTag;
+	if ((localName !== 'html' && localName !== 'body') || namespaceURI !== HTML_NAMESPACE) {
 		return false;
 	}
 	return el.ownerMLDocument.nodeList.some(node => {
@@ -431,7 +521,7 @@ export function hasAttributeOfStrayTag<T extends RuleConfigValue, O extends Plai
 			.replaceAll(/=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/g, ' ')
 			.toLowerCase()
 			.split(/[\s/]+/);
-		return tagName === el.localName && names.includes(name.toLowerCase());
+		return tagName === localName && names.includes(name.toLowerCase());
 	});
 }
 
@@ -443,8 +533,8 @@ function isInTemplate<T extends RuleConfigValue, O extends PlainData>(
 	while (parent && !parent.is(parent.DOCUMENT_NODE)) {
 		if (
 			parent.is(parent.ELEMENT_NODE) &&
-			parent.localName === 'template' &&
-			parent.namespaceURI === HTML_NAMESPACE
+			parent.writtenTag.localName === 'template' &&
+			parent.writtenTag.namespaceURI === HTML_NAMESPACE
 		) {
 			return true;
 		}

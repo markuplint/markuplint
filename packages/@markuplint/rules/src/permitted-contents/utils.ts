@@ -25,7 +25,7 @@ import type {
 import type { SelectorMatchedResult, SelectorResult } from '@markuplint/selector';
 import type { ReadonlyDeep } from 'type-fest';
 
-import { createSelector, isInterElementWhitespace } from '@markuplint/selector';
+import { createSelector, isInterElementWhitespace, withOutputOnly } from '@markuplint/selector';
 
 import { getKnownTextOfCode, getTextOfEveryRender } from '../helpers.js';
 
@@ -34,7 +34,8 @@ import { transparentMode } from './represent-transparent-nodes.js';
 
 /**
  * The name that the source gives an element, whatever a pretender says of it: that of the tag, or the string that names the
- * element (`p` of `<component is="p">`).
+ * element (`p` of `<component is="p">`). It is `image`, in lower case, for the `<image>` or `<IMAGE>` that
+ * the HTML parser makes an `img`.
  *
  * @param el - The element
  * @returns The name
@@ -43,7 +44,7 @@ export function getWrittenName(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): string {
-	return el.isNamedByValue ? el.readAsWritten(() => el.localName) : el.rawName;
+	return el.renamedFrom?.toLowerCase() ?? (el.isNamedByValue ? el.readAsWritten(() => el.localName) : el.rawName);
 }
 
 /**
@@ -65,6 +66,21 @@ export function isNotRendered(
 		node.is(node.COMMENT_NODE) ||
 		(node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && (node.rendersNothing || getKnownTextOfCode(node) === ''))
 	);
+}
+
+/**
+ * Whether a child is a `template` whose content is the shadow tree of its parent (`shadowrootmode`), as far as the markup tells:
+ * the parser attaches it, and it is no child in the DOM.
+ *
+ * @param node - The child node to test.
+ * @returns True if the node is no child.
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inhead
+ */
+export function isShadowTree(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode,
+): boolean {
+	return node.is(node.ELEMENT_NODE) && node.isInNoTree;
 }
 
 /**
@@ -100,7 +116,11 @@ export function isModel(model: ReadonlyDeep<Model | PermittedContentPattern[]>):
  *
  * When `mode === 'origin'`, the selector is matched with the element as it is
  * written, not with the one that a pretender gives in its place
- * (`MLElement#readAsWritten`).
+ * (`MLElement#readAsWritten`). When it is `'tag-rule'`, a component is matched in both ways, as the selectors
+ * of a configuration are: `Item` and `li` both match an `Item` that stands for an `li`, and `:not(li)` does not.
+ *
+ * A content model is about the output, so what the child holds is not met by an attribute alone of an element that the
+ * output does not have (`withOutputOnly`): `<slot tabindex="0">` of a framework makes nothing interactive.
  *
  * @param selector - The CSS selector string to test against.
  * @param node - The child node to test.
@@ -118,6 +138,15 @@ export function matches(
 	mode: Mode,
 	ignoresUnresolvedComponents = false,
 ) {
+	if (
+		mode === 'tag-rule' &&
+		node.is(node.ELEMENT_NODE) &&
+		node.isPretending &&
+		// One that the markup does not decide is permitted, as below
+		withOutputOnly(() => createSelector(selector, specs as MLMLSpec).matchSubject(node))
+	) {
+		return { matched: true };
+	}
 	const match = () => matchesAsItIs(selector, node, specs, ignoresUnresolvedComponents);
 	return mode === 'origin' && node.is(node.ELEMENT_NODE) ? node.readAsWritten(match) : match();
 }
@@ -129,7 +158,7 @@ function matchesAsItIs(
 	specs: Specs,
 	ignoresUnresolvedComponents: boolean,
 ) {
-	const selectorResult = createSelector(selector, specs as MLMLSpec).search(node);
+	const selectorResult = withOutputOnly(() => createSelector(selector, specs as MLMLSpec).search(node));
 
 	const matched = selectorResult.filter((r): r is SelectorMatchedResult => r.matched);
 
@@ -184,7 +213,7 @@ export function getDisallowedNodes(
 	node: Element,
 	specs: Specs,
 ): readonly ChildNode[] | null {
-	const results = createSelector(selector, specs as MLMLSpec).search(node);
+	const results = withOutputOnly(() => createSelector(selector, specs as MLMLSpec).search(node));
 	if (results.some(result => result.matched || result.unknown)) {
 		return null;
 	}

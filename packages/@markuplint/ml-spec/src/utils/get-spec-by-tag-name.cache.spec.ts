@@ -3,8 +3,8 @@ import { describe, expect, test, vi } from 'vitest';
 import { getSpecByTagName } from './get-spec-by-tag-name.js';
 
 // The result of a lookup is kept for the list of specs it was made in: a list that has an entry
-// the other has not (the specs of the document plus a rule's own, as `permitted-contents` does for
-// the `tag` rules of its option) is not told it has none by a lookup made in the other first.
+// the other has not (the specs differ by document, as `@markuplint/vue-spec` extends those of a Vue
+// file) is not told it has none by a lookup made in the other first.
 describe('getSpecByTagName keeps its results for each list of specs', () => {
 	test('a name that one list lacks is found in another that has it, whichever is searched first', () => {
 		const base = [{ name: 'a' }];

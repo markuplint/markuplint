@@ -6,6 +6,7 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { keepAsRead } from './as-written.js';
 import { getMarkupPiece } from './markup-piece.js';
+import { compareInTreeOrder } from './tree-order.js';
 import { getDOMValue } from './tree-scope.js';
 
 /**
@@ -87,7 +88,7 @@ export function getPrecedingElementsOfId<T extends RuleConfigValue, O extends Pl
 	return [...byPiece.values()].flatMap(elements => {
 		const index = elements.indexOf(el);
 		return index === -1
-			? elements.filter(element => element.startOffset < el.startOffset)
+			? elements.filter(element => compareInTreeOrder(element, el) < 0)
 			: elements.slice(0, index);
 	});
 }

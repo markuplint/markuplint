@@ -2,6 +2,7 @@ import specs from '@markuplint/html-spec';
 import { createJSDOMElement as c } from '@markuplint/test-tools';
 import { test, expect, describe, vi } from 'vitest';
 
+import { hasNameOrAssumed } from '../../utils/answer-memo.js';
 import { getAccname } from './accname-computation.js';
 
 const version = '1.2' as const;
@@ -605,5 +606,42 @@ describe('What is not rendered in an element is no text of a name', () => {
 		['<svg><video>c</video></svg>', 'c'],
 	])('%s has the name "%s"', (html, name) => {
 		expect(getAccname(c(`<button>${html}</button>`), specs, version)).toBe(name);
+	});
+});
+
+describe('an element whose matches() knows :aria()', () => {
+	const HAS_NAME = /:aria\(has( no)? name\)/;
+
+	/** Lets the elements evaluate the conditions of the ARIA spec, and tells the names that these read */
+	function createElement(html: string) {
+		const el = c(html);
+		const namesRead: string[] = [];
+		for (const target of [el, ...el.querySelectorAll('*')]) {
+			const hasName = () =>
+				hasNameOrAssumed(target, '1.3', () => {
+					namesRead.push(target.localName);
+					return getAccname(target, specs, '1.3') !== '';
+				});
+			const native = target.matches.bind(target);
+			Object.assign(target, {
+				matches: (selector: string) => {
+					const [condition, no] = HAS_NAME.exec(selector) ?? [];
+					return condition
+						? native(selector.replace(condition, '') || '*') && hasName() === !no
+						: native(selector);
+				},
+			});
+		}
+		return { el, namesRead };
+	}
+
+	test.each([
+		['<button><section>a</section></button>', 'a'],
+		['<button><img src="a" title="t"></button>', 't'],
+		['<button><section title="t"></section></button>', 't'],
+	])('%s: the names of what it holds are not read', (html, name) => {
+		const { el, namesRead } = createElement(html);
+		expect(getAccname(el, specs, '1.3')).toBe(name);
+		expect(namesRead).toStrictEqual([]);
 	});
 });

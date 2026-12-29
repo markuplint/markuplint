@@ -304,11 +304,17 @@ const spec: ExtendedSpec = {
 			isDirective: true,
 			isDynamicValue: true,
 		},
-		// v-slot:name or #name shorthand
+		/**
+		 * The directives of a `<template>` that Vue renders as its content alone (see `templateContent` below). It is for a
+		 * parser that does not say so of the element: a template in an HTML or a Pug file.
+		 *
+		 * @see https://github.com/vuejs/core/blob/main/packages/compiler-core/src/parser.ts#isFragmentTemplate
+		 */
 		{
-			pattern: '^(?:v-slot:|#)',
+			pattern: '^(?:v-(?:if|else-if|else|for|slot)$|v-slot:|#)',
 			isDirective: true,
 			isDynamicValue: true,
+			rendersTemplateContent: true,
 		},
 		/**
 		 * `v-html` replaces the children of the element with the markup that its value gives, which the
@@ -345,7 +351,7 @@ const spec: ExtendedSpec = {
 			isDynamicValue: true,
 			togglesDisplay: true,
 		},
-		// Other v-* directives (v-if, v-for, etc.)
+		// Other v-* directives (v-once, v-memo, a custom one, etc.)
 		{
 			pattern: '^v-',
 			isDirective: true,
@@ -362,7 +368,8 @@ const spec: ExtendedSpec = {
 	 *
 	 * `@markuplint/vue-parser` declares the same value (`MLParser#templateContent`), so that a file
 	 * is read right without this spec in the configuration. It also says of each `template` whether it is
-	 * a fragment (`MLASTElement#renderedAway`), by the same list of directives. Change both together.
+	 * a fragment (`MLASTElement#renderedAway`), by the list of directives that has `rendersTemplateContent` above.
+	 * Change both together.
 	 */
 	templateContent: 'in-place',
 	/**

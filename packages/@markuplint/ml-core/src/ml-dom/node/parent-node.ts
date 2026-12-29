@@ -2,7 +2,7 @@ import type { MLElement } from './element.js';
 import type { MLASTNode } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { keepAsRead, keepIfSettled, readWrittenElements } from '../helper/as-written.js';
+import { keepAsRead, keepIfSettled, readAsRendered } from '../helper/as-written.js';
 import { getPretenderDeclaredElements, withPretenderDeclaredElements } from '../helper/declared-elements.js';
 import { getDOMValue } from '../helper/tree-scope.js';
 import { walkTree, walkWrittenTree } from '../helper/walkers.js';
@@ -48,7 +48,9 @@ export abstract class MLParentNode<
 	 * @see https://dom.spec.whatwg.org/#dom-parentnode-children
 	 */
 	get children(): HTMLCollectionOf<MLElement<T, O>> {
-		return readWrittenElements(() => this.#readChildren());
+		// They are the same ones while a component among them is read as it is written, so those that are kept are given: a
+		// selector that names a component asks for the siblings of each one in a long list
+		return readAsRendered(() => this.#readChildren());
 	}
 
 	#readChildren(): HTMLCollectionOf<MLElement<T, O>> {
@@ -142,7 +144,7 @@ export abstract class MLParentNode<
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLParentNode`
 	 * @param selectors - A selector
-	 * @returns The matched elements in the order of the markup
+	 * @returns The matched elements in tree order, the content of a `template` in the place of the element
 	 */
 	deepQuerySelectorAll(selectors: string): readonly MLElement<T, O>[] {
 		return keepAsRead(this.#deepSelectedElements, selectors, this.ownerMLDocument, () =>

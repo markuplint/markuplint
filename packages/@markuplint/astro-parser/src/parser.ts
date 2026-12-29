@@ -18,13 +18,14 @@ import {
 	getNamespace,
 	inferFragmentNamespace,
 	readRenderedText,
+	renameAsHTMLParser,
 } from '@markuplint/parser-utils';
 
 import { astroParse } from './astro-parser.js';
 import { detectBlockBehavior } from './detect-block-behavior.js';
 import { ASTRO_LITERAL_VALUES } from './literal-values.js';
 import { RawContentParser, hasRawHtml, isRawElement } from './raw-content-parser.js';
-import { extractSpreadAttribute, splitTemplateLiteralAttribute } from './spread-attr.js';
+import { splitTemplateLiteralAttribute } from './template-literal-attr.js';
 import { expressionOf, toNodes } from './to-nodes.js';
 
 /**
@@ -374,7 +375,7 @@ class AstroParser extends Parser<Node> {
 			if (node.name === undefined || node.name === 'a' || isFragmentName(node.name)) {
 				yield* this.#getElementNames(node.children);
 			} else if (this.detectElementType(node.name) !== 'authored') {
-				yield node.name;
+				yield node.isImageOfHTML ? 'img' : node.name;
 			}
 		}
 	}
@@ -478,6 +479,9 @@ class AstroParser extends Parser<Node> {
 		if (element?.type === 'starttag' && endTag?.type === 'endtag') {
 			this.#readRawContent(element, endTag.offset);
 		}
+		if (element?.type === 'starttag') {
+			renameAsHTMLParser(element);
+		}
 
 		return nodes;
 	}
@@ -524,45 +528,12 @@ class AstroParser extends Parser<Node> {
 	/**
 	 * Visits an attribute token, handling Astro-specific syntax including
 	 * curly-brace expression values, shorthand attributes (`{name}`),
-	 * spread attributes (`{...expr}`, including TypeScript and nested
-	 * expressions, see #3856; root cause originally reported as #3824),
-	 * and template directives (e.g., `class:list`, `set:html`).
+	 * spread attributes (`{...expr}`), and template directives (e.g., `class:list`, `set:html`).
 	 *
 	 * @param token - The token representing the attribute
 	 * @returns The parsed attribute node with Astro-specific metadata
 	 */
 	visitAttr(token: Token) {
-		// The spread pre-pass MUST run before `super.visitAttr()`: falling
-		// through to the base path routes the token through the espree-based
-		// `safeScriptParser`, which reproduces the truncation and
-		// `Invalid tag syntax` failures of #3824 / #3856.
-		const spreadHit = extractSpreadAttribute(token.raw);
-		if (spreadHit) {
-			let spreadLine = token.line;
-			let spreadCol = token.col;
-			for (const c of spreadHit.leadingSpace) {
-				if (c === '\n') {
-					spreadLine++;
-					spreadCol = 1;
-				} else {
-					spreadCol++;
-				}
-			}
-			const spread = super.visitSpreadAttr({
-				raw: spreadHit.spreadRaw,
-				offset: token.offset + spreadHit.leadingSpace.length,
-				line: spreadLine,
-				col: spreadCol,
-			});
-			// `extractSpreadAttribute` already validates the `{...EXPR}` shape
-			// so `super.visitSpreadAttr` is expected to return a node here.
-			// Falling through to the generic attr path is a defensive safeguard
-			// against future shape changes in the parent class.
-			if (spread) {
-				return spreadHit.leftover ? { ...spread, __rightText: spreadHit.leftover } : spread;
-			}
-		}
-
 		const templateLiteralAttr = this.#visitTemplateLiteralAttr(token);
 		const attr =
 			templateLiteralAttr ??

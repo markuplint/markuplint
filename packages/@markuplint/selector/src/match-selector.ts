@@ -178,8 +178,8 @@ class SelectorTarget {
 	/** The matching of an element that a combinator leads to */
 	toStep(): Step<SelectorMatches> {
 		const { nodeName, attrName, attrValue } = this.#selector;
-		const names =
-			attrName || attrValue || (nodeName && !matchesAnyName(nodeName)) ? NAMING.element : NAMING.nothing;
+		const ofAttribute = attrName || attrValue ? NAMING.element : NAMING.nothing;
+		const names = nodeName && !matchesAnyName(nodeName) ? NAMING.type : ofAttribute;
 		return {
 			names: { least: names, most: attrName ? NAMING.directive : names },
 			isScope: false,

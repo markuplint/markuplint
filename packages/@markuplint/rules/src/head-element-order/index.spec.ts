@@ -802,3 +802,11 @@ test('[head-element-order-048] a component has the place of the entry that names
 		},
 	]);
 });
+
+test.each([
+	'<html><head><title>x</title><meta charset="utf-8"></head><script>a</script><body>b</body></html>',
+	'<html><head><script>a</script><title>x</title></head>\n<meta charset="utf-8">\n<body>b</body></html>',
+])('[head-element-order-049] what is written after `head` is not written twice: %s', async code => {
+	expect((await mlRuleTest(rule, code)).violations.length).toBeGreaterThan(0);
+	expect((await mlRuleTest(rule, code, undefined, true)).fixedCode).toBe(code);
+});

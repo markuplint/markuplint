@@ -19,6 +19,7 @@ import { readValuesOfExpression } from '../helper/values-of-expression.js';
 import { getFlatBranches, getFlatPatterns } from '../helper/flat-branches.js';
 import { getHolder } from '../helper/rendered-children.js';
 import { getNodesOfComponent, isRenderedByComponent } from '../helper/slot-content.js';
+import { toTreeOrder } from '../helper/tree-order.js';
 import { isRenderedAwayElement } from '../helper/tree-scope.js';
 import { MLToken } from '../token/token.js';
 
@@ -534,7 +535,7 @@ export abstract class MLNode<
 	}
 
 	/**
-	 * The previous node in the document-order `nodeList`.
+	 * The previous node in `nodeList`, which is in the order of the source.
 	 * Omitted (ghost) elements are skipped because they have no source tokens;
 	 * including them would break offset chains used for indentation analysis
 	 * and source reconstruction.
@@ -1099,7 +1100,7 @@ export abstract class MLNode<
 
 	/**
 	 * Finds subsequent nodes that match the given selector, in the tree of this node: what follows in
-	 * the markup but is in another tree (the content of an HTML `template` element) is not subsequent
+	 * the document but is in another tree (the content of an HTML `template` element) is not subsequent
 	 * to it.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLNode`
@@ -1109,11 +1110,11 @@ export abstract class MLNode<
 	findSubsequentNodes(selector?: string): MLChildNode<T, O>[] {
 		const matched: MLChildNode<T, O>[] = [];
 		const root = this.getRootNode();
-		for (const node of this.ownerMLDocument.nodeList) {
-			if (node.endOffset <= this.endOffset) {
-				continue;
-			}
-
+		const nodes = this.ownerMLDocument.nodesInTreeOrder;
+		const index = nodes.indexOf(this);
+		// A node that a component renders by itself is not among them: what is after the component is
+		const following = index === -1 ? nodes.filter(node => node.endOffset > this.endOffset) : nodes.slice(index + 1);
+		for (const node of following) {
 			if (this.contains(node)) {
 				continue;
 			}
@@ -1145,6 +1146,12 @@ export abstract class MLNode<
 		if (parent?.is(parent.ELEMENT_NODE) && isRenderedByComponent(this)) {
 			return getNodesOfComponent(parent);
 		}
+		if (parent && isChildNode(this) && isFlattened(this)) {
+			// `childNodes` has what this node holds in the place of this node
+			return [...parent.getPureChildNodes()].flatMap(node =>
+				node !== this && isFlattened(node) ? [...node.childNodes] : [node],
+			);
+		}
 		return [...(parent?.childNodes ?? this.#ownerDocument.nodeList)];
 	}
 
@@ -1160,8 +1167,21 @@ export abstract class MLNode<
 	}
 
 	/**
+	 * The `uuid` of the sibling that this node is before in the tree, when the HTML parser puts it before one that is
+	 * earlier in the source; `undefined` for any other node.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLNode`
+	 */
+	get movedBeforeUuid(): string | undefined {
+		return 'movedBeforeUuid' in this._astToken ? this._astToken.movedBeforeUuid : undefined;
+	}
+
+	/**
 	 * The child nodes as they are written: the nodes whose {@link syntacticalParentNode} this node is. A preprocessor
 	 * block and a fragment are among them, against {@link childNodes}, which puts what some of them hold in their place.
+	 *
+	 * They are in the order of the tree, which is not that of the source where the HTML parser moves a node: a `div` that is
+	 * directly in a `table` is before the table ({@link movedBeforeUuid}).
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLNode`
 	 */
@@ -1179,7 +1199,7 @@ export abstract class MLNode<
 			}
 
 			// Cache
-			this.#pureChildNodesCache = toNodeList(childNodes);
+			this.#pureChildNodesCache = toNodeList(toTreeOrder(childNodes));
 			return this.#pureChildNodesCache;
 		}
 		if (
@@ -1200,7 +1220,7 @@ export abstract class MLNode<
 				.filter(node => isChildNode(node));
 
 			// Cache
-			this.#pureChildNodesCache = toNodeList(childNodes);
+			this.#pureChildNodesCache = toNodeList(toTreeOrder(childNodes));
 			return this.#pureChildNodesCache;
 		}
 		// Cache

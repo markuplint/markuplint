@@ -58,9 +58,9 @@ You need to know HTML to decide how to fix the code. We recommend looking up the
 
 This is likely a bug, but please check the following first:
 
-- Are you using a [syntax with known limitations](/docs/guides/beyond-html#supported-syntaxes)? ([#240](https://github.com/markuplint/markuplint/issues/240))
+- Is it a template whose markup is completed by the output of a tag or by another file? See [what can be checked in template languages](/docs/guides/beyond-html#template-languages).
 
-If the issue is related to unsupported syntax, please disable the rule partially for now. If not, please report it to us.
+If so, turn off the rule for that file. If not, please report it to us.
 
 ## I want to know more
 
