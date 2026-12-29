@@ -214,10 +214,12 @@ impl<'a> AnyFunction<'a> {
         }
     }
 
-    /// Whether the function can end without a value: the last statement leaves it open.
+    /// Whether the function can end without a value: the last statement leaves it open, or a `return` has none.
     pub fn may_return_nothing(self) -> bool {
         match self.body() {
-            Some(Ok(body)) => !matches!(body.statements.last(), Some(Statement::ReturnStatement(_))),
+            Some(Ok(body)) => {
+                !matches!(body.statements.last(), Some(Statement::ReturnStatement(_))) || Returned::of(body).has_bare
+            }
             _ => false,
         }
     }
@@ -227,6 +229,7 @@ impl<'a> AnyFunction<'a> {
 #[derive(Default)]
 struct Returned<'a> {
     values: Vec<&'a Expression<'a>>,
+    has_bare: bool,
 }
 
 impl<'a> Returned<'a> {
@@ -239,7 +242,10 @@ impl<'a> Returned<'a> {
 
 impl<'a> Visit<'a> for Returned<'a> {
     fn visit_return_statement(&mut self, it: &ReturnStatement<'a>) {
-        self.values.extend(&self.alloc(it).argument);
+        match &self.alloc(it).argument {
+            Some(value) => self.values.push(value),
+            None => self.has_bare = true,
+        }
     }
 
     fn visit_expression(&mut self, _: &Expression<'a>) {}

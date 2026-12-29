@@ -178,6 +178,9 @@ fn a_function_that_is_called_where_it_is_written_gives_what_it_returns() {
             "(() => { try { return □ } catch { return □ } finally { a() } })()",
             "(#0|#1|-)",
         ),
+        ("(() => { for (const a of b) return □; return })()", "(#0|-)"),
+        ("(() => { if (a) return; return □ })()", "(#0|-)"),
+        ("(() => { if (a) { return; } return □ })()", "(#0|-)"),
         ("(() => { const b = () => { return; }; return □ })()", "#0"),
     ] {
         assert_eq!(value(code), expected, "{code}");
