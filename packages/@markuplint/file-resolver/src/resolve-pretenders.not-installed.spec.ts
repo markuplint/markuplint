@@ -5,14 +5,17 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { disambiguatePretendersForFile, resolvePretenders } from './resolve-pretenders.js';
 
-/** The parsers that `@markuplint/pretenders` loads, which the message has to name: they are its optional peers. */
+/**
+ * The parsers that `@markuplint/pretenders` loads, which the message has to name: they are its optional peers. The one that
+ * is no parser is for a platform without native code, and the error of `@markuplint/js-native` names it there.
+ */
 const PARSERS = Object.keys(
 	(
 		JSON.parse(
 			readFileSync(path.resolve(import.meta.dirname, '..', '..', 'pretenders', 'package.json'), 'utf8'),
 		) as { peerDependencies: Record<string, string> }
 	).peerDependencies,
-);
+).filter(name => name.endsWith('-parser'));
 
 /**
  * `@markuplint/pretenders` is made to be missing, as Node reports a package that is not installed: the code
