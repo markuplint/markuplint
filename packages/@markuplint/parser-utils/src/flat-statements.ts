@@ -10,6 +10,12 @@ export type StatementBlock = {
 	readonly isComment: boolean;
 };
 
+/** The tags that something is written between, by the offsets of their blocks */
+export type RangeOfTags = {
+	readonly startTagOffset: number;
+	readonly endTagOffset: number;
+};
+
 type EventInBlock = {
 	readonly event: StatementEvent;
 	readonly blockIndex: number;
@@ -28,6 +34,11 @@ export type FlatStatements = {
 	 * condition
 	 */
 	readonly undecidedBlocks: ReadonlySet<number>;
+	/**
+	 * The tags whose content is given to code that may render something around it (`givesContent` of
+	 * {@link StatementEvent}). As with a statement, every block between them is understood.
+	 */
+	readonly given: readonly RangeOfTags[];
 };
 
 type OpenEvent = Extract<StatementEvent, { readonly kind: 'open' }>;
@@ -70,8 +81,8 @@ type ClosedStatement = {
  *
  * @param source - The source
  * @param blocks - The blocks, in the order of the source
- * @returns The statements that are understood, the blocks that are nothing but tags of them, and those that may be tags of
- *   other ones
+ * @returns The statements that are understood, the blocks that are nothing but tags of them, those that may be tags of
+ *   other ones, and the tags whose content is given to code
  */
 export function findFlatStatements(source: string, blocks: readonly StatementBlock[]): FlatStatements {
 	const statements: (MLASTFlatStatement | null)[] = [];
@@ -79,6 +90,7 @@ export function findFlatStatements(source: string, blocks: readonly StatementBlo
 	const branchesOf = new Map<number, (readonly MLASTFlatBranch[] | null)[]>();
 	/** The branches of the statements that are in the result as a part of the one before them */
 	const joined: (readonly MLASTFlatBranch[])[] = [];
+	const given: RangeOfTags[] = [];
 	let open: OpenStatement[] = [];
 	let lastClosed: ClosedStatement | null = null;
 
@@ -166,6 +178,14 @@ export function findFlatStatements(source: string, blocks: readonly StatementBlo
 				}
 				endBranch(statement, block);
 				open.pop();
+				// A tag that has an `else` as it may have one is a condition, and renders its content in its place
+				const isCondition = statement.event.mayBranch && statement.branches.length > 0;
+				if (statement.event.givesContent && !isCondition && statement.startBlockIndex !== blockIndex) {
+					given.push({
+						startTagOffset: blocks[statement.startBlockIndex]!.startOffset,
+						endTagOffset: block.startOffset,
+					});
+				}
 				if (statement.isBroken || statement.branches.length === 0 || statement.startBlockIndex === blockIndex) {
 					break;
 				}
@@ -227,6 +247,7 @@ export function findFlatStatements(source: string, blocks: readonly StatementBlo
 		statements: found,
 		tagsOfStatements: new Set(tagsOfStatements),
 		undecidedBlocks: new Set(undecidedBlocks),
+		given,
 	};
 }
 
