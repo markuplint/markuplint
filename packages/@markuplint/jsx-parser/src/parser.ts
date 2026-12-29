@@ -50,6 +50,7 @@ export class JSXParser extends Parser<JsxNodes> {
 			// @see https://github.com/facebook/react/blob/main/packages/react-dom-bindings/src/client/ReactFiberConfigDOM.js#getChildHostContextProd
 			integrationPoints: 'foreign-object',
 			markupInCode: true,
+			hasChildrenProp: true,
 		});
 		this.#parseJsx = parseJsx;
 	}
