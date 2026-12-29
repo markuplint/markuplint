@@ -378,6 +378,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
+name = "markuplint-component-scanner"
+version = "0.0.0"
+dependencies = [
+ "markuplint-js-analysis",
+ "markuplint-jsx-parser",
+ "markuplint-utf16",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_ast_visit",
+ "oxc_parser",
+ "oxc_semantic",
+ "oxc_span",
+ "oxc_syntax",
+ "rustc-hash",
+]
+
+[[package]]
 name = "markuplint-js-analysis"
 version = "0.0.0"
 dependencies = [
@@ -395,6 +412,7 @@ dependencies = [
 name = "markuplint-js-bindings"
 version = "0.0.0"
 dependencies = [
+ "markuplint-component-scanner",
  "markuplint-jsx-parser",
  "napi",
  "napi-build",

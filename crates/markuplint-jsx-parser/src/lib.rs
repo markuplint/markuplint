@@ -16,6 +16,8 @@ mod text;
 mod tree;
 
 pub use braces::{Braces, PieceText, RendersChildNodes, TextPiece};
+pub use mlast::to_utf8;
+pub use parse::with_stack_of;
 pub use reader::Reader;
 pub use syntax_error::SyntaxError;
 pub use text::Reference;

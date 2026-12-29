@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use markuplint_jsx_parser::{Reader, mlast};
 
 use crate::{
-    element_type_of,
+    components, element_type_of,
     wire::{Wire, to_u32},
 };
 
@@ -48,7 +48,7 @@ pub extern "C" fn allocate(units: usize) -> *mut u16 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn parse_jsx(source: *mut u16, units: usize) -> *const u32 {
     // SAFETY: as the caller promises
-    let source = unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(source, units)) };
+    let source = unsafe { take(source, units) };
     let mut answer = Answer::default();
     match READER.with(|reader| mlast::read(reader, &source)) {
         Ok(parsed) => {
@@ -57,21 +57,55 @@ pub unsafe extern "C" fn parse_jsx(source: *mut u16, units: usize) -> *const u32
                 // SAFETY: JavaScript reads the name before it answers, and keeps no pointer
                 element_type_of(unsafe { element_type(name.as_ptr(), name.len()) })
             });
-            let wire = Wire::new(&nodes);
-            answer.numbers = wire.numbers;
-            answer.text = wire.text;
+            answer.set(Wire::new(&nodes));
         }
         Err(error) => {
             answer.head[0] = to_u32(error.offset + 1);
             answer.text = error.message.encode_utf16().collect();
         }
     }
-    answer.head[1] = to_u32(answer.numbers.as_ptr().addr());
-    answer.head[2] = to_u32(answer.numbers.len());
-    answer.head[3] = to_u32(answer.text.as_ptr().addr());
-    answer.head[4] = to_u32(answer.text.len());
-    ANSWER.with_borrow_mut(|kept| {
-        *kept = answer;
-        kept.head.as_ptr()
-    })
+    answer.keep()
+}
+
+/// Finds the components of a source: see `components`. What is given back is as that of [`parse_jsx`], and never an error.
+///
+/// # Safety
+///
+/// As that of [`parse_jsx`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn scan_components(source: *mut u16, units: usize, has_jsx: u32, with_calls: u32) -> *const u32 {
+    // SAFETY: as the caller promises
+    let source = unsafe { take(source, units) };
+    let mut answer = Answer::default();
+    answer.set(components(&source, has_jsx != 0, with_calls != 0));
+    answer.keep()
+}
+
+/// The source that JavaScript has written.
+///
+/// # Safety
+///
+/// As that of [`parse_jsx`].
+unsafe fn take(source: *mut u16, units: usize) -> Box<[u16]> {
+    // SAFETY: as the caller promises
+    unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(source, units)) }
+}
+
+impl Answer {
+    fn set(&mut self, wire: Wire) {
+        self.numbers = wire.numbers;
+        self.text = wire.text;
+    }
+
+    /// Keeps it until the next call, and says where it is.
+    fn keep(mut self) -> *const u32 {
+        self.head[1] = to_u32(self.numbers.as_ptr().addr());
+        self.head[2] = to_u32(self.numbers.len());
+        self.head[3] = to_u32(self.text.as_ptr().addr());
+        self.head[4] = to_u32(self.text.len());
+        ANSWER.with_borrow_mut(|kept| {
+            *kept = self;
+            kept.head.as_ptr()
+        })
+    }
 }

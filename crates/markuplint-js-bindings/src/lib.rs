@@ -8,11 +8,15 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 mod addon;
+mod component_wire;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 mod wire;
 
+use markuplint_component_scanner::{Language, scan};
 use markuplint_jsx_parser::mlast::ElementType;
+
+use crate::wire::Wire;
 
 /// What JavaScript says an element is: 0 for HTML, 1 for a custom element and 2 for a component.
 fn element_type_of(number: u32) -> ElementType {
@@ -21,4 +25,11 @@ fn element_type_of(number: u32) -> ElementType {
         2 => ElementType::Authored,
         _ => ElementType::Html,
     }
+}
+
+/// Finds the components of a source, and says what each renders. `has_jsx` is false only for a file of TypeScript that can
+/// have none, and `with_calls` is for whom the calls in a component say something.
+fn components(source: &[u16], has_jsx: bool, with_calls: bool) -> Wire {
+    let language = if has_jsx { Language::Jsx } else { Language::TypeScript };
+    component_wire::components(&scan(source, language, with_calls))
 }
