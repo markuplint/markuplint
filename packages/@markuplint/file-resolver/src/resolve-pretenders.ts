@@ -296,7 +296,7 @@ async function resolveTargetIndependentPretenders(
 			// The patterns are absolute paths of the platform (`#pathResolve`), which Windows writes
 			// with backslashes, and a glob reads one as an escape unless it is a slash. Only there:
 			// elsewhere a backslash is the escape a pattern may mean (`\[id\]`, a directory of brackets).
-			const options = record ? { fs: recordSearch(record) } : {};
+			const options = { fs: searchInOrder(record) };
 			const globResults = await Promise.all(
 				patterns.map(p => glob(process.platform === 'win32' ? normalizeForGlob(p) : p, options)),
 			);
@@ -316,31 +316,41 @@ async function resolveTargetIndependentPretenders(
 }
 
 /**
- * The methods by which `glob` looks for files, all of them whichever it uses. A file that is made later in a
- * directory that it has read may match the pattern, as may one at a path that a pattern names in full.
+ * The methods by which `glob` looks for files, all of them whichever it uses.
+ *
+ * It gives the files in the order in which it reads their names. Of two components with one name, a tag that no import tells
+ * about is the first one, and that is not to differ between the runtimes and the systems: Node.js sorts the names on some of
+ * them, and Bun on none.
+ *
+ * @param record - Where to record what is looked at. A file that is made later in a directory that has been read may match
+ *   the pattern, as may one at a path that a pattern names in full
  */
-function recordSearch(record: PretenderDiskRecord): NonNullable<GlobOptions['fs']> {
+function searchInOrder(record: PretenderDiskRecord | undefined): NonNullable<GlobOptions['fs']> {
 	const recordMissing = (filePath: string) => (error: unknown) => {
-		record.recordAbsence(filePath, 'file');
+		record?.recordAbsence(filePath, 'file');
 		throw error;
 	};
 	return {
 		readdir(directory, options, callback) {
-			record.recordRead(directory);
-			fs.readdir(directory, options, callback);
+			record?.recordRead(directory);
+			fs.readdir(directory, options, (error, entries) => callback(error, entries && inOrder(entries)));
 		},
 		readdirSync(directory, options) {
-			record.recordRead(directory);
-			return fs.readdirSync(directory, options);
+			record?.recordRead(directory);
+			return inOrder(fs.readdirSync(directory, options));
 		},
 		promises: {
-			readdir(directory, options) {
-				record.recordRead(directory);
-				return fs.promises.readdir(directory, options);
+			async readdir(directory, options) {
+				record?.recordRead(directory);
+				return inOrder(await fs.promises.readdir(directory, options));
 			},
 			lstat: filePath => fs.promises.lstat(filePath).catch(recordMissing(filePath)),
 		},
 	};
+}
+
+function inOrder(entries: readonly fs.Dirent[]): fs.Dirent[] {
+	return entries.toSorted((a, b) => (a.name < b.name ? -1 : 1));
 }
 
 /**
