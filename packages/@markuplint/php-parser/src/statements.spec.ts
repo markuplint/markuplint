@@ -96,3 +96,17 @@ test.each([
 		block?.type === 'psblock' && [block.rendersNothing ?? false, block.renderedText?.length === 0],
 	).toStrictEqual([expected, expected]);
 });
+
+test.each([
+	['<?php item(function () { ?><p>a</p><?php }); ?>', true],
+	['<? item(function () { ?><p>a</p><? }); ?>', true],
+	['<?= item(function () { ?><p>a</p><?php }) ?>', true],
+	['<?php function item() { ?><p>a</p><?php } ?>', true],
+	['<?php if ($a): item(function () { ?><p>a</p><?php }); endif; ?>', true],
+	['<?php array_map(function ($a) { ?><p>a</p><?php }, $b); ?>', false],
+	['<?php foreach ($a as $b) { ?><p>a</p><?php } ?>', false],
+	['<?php if ($a): ?><p>a</p><?php endif; ?>', false],
+	['<?= item($a) ?><p>a</p>', false],
+])('whether what is in a tag is given to code: %s', (source, expected) => {
+	expect(parser.parse(source).nodeList.some(({ nodeName }) => nodeName === '#unknown')).toBe(expected);
+});

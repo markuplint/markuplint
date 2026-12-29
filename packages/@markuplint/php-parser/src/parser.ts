@@ -1,3 +1,5 @@
+import type { StatementEvent } from '@markuplint/parser-utils';
+
 import { HtmlParser } from '@markuplint/html-parser';
 import { braceCodeRendersNothing, readBraceStatements } from '@markuplint/parser-utils';
 
@@ -6,6 +8,18 @@ import { braceCodeRendersNothing, readBraceStatements } from '@markuplint/parser
  * @returns What the code does to the statements of the template
  */
 const readStatements = (code: string) => readBraceStatements(code, 'php');
+
+/**
+ * A function in an echo tag may go on after the tag (`<?= item(function () { ?>…<?php }) ?>`), and the tag renders what the
+ * call returns as well.
+ *
+ * @param code - The code between `<?=` and `?>`
+ * @returns What the code does to the statements of the template
+ */
+const readStatementsOfEcho = (code: string): readonly StatementEvent[] => {
+	const events = readStatements(code);
+	return events.length > 0 ? [...events, { kind: 'output' }] : [];
+};
 
 /**
  * @param code - The code between `<?php` and `?>`
@@ -48,6 +62,7 @@ class PHPParser extends HtmlParser {
 					start: '<?=',
 					end: '?>',
 					renderedText: [null],
+					readStatements: readStatementsOfEcho,
 				},
 				{
 					type: 'php-short-tag',
