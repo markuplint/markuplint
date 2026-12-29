@@ -252,6 +252,7 @@
 [{"name":"nested/Button.tsx"}]
 [{"name":"nested/index.ts"}]
 [{"name":"props.tsx"}]
+[{"name":"tsconfig.json"}]
 [{"name":"values.tsx"}]
 {"input":"barrel/index.ts","of":"autoScan"}
 [{"selector":"AliasedObject","localName":"AliasedObject","line":30,"col":16,"as":{"contents":[{"dynamic":true}],"dynamicAttrs":true,"element":"div","slots":null},"file":"props.tsx"}]
@@ -323,6 +324,7 @@
 [{"name":"nested/Button.tsx"}]
 [{"name":"nested/index.ts"}]
 [{"name":"props.tsx"}]
+[{"name":"tsconfig.json"}]
 [{"name":"values.tsx"}]
 {"input":"barrel/index.ts","of":"jsxScanner with fragments"}
 [{"selector":"AliasedObject","localName":"AliasedObject","line":30,"col":16,"as":{"contents":[{"dynamic":true}],"dynamicAttrs":true,"element":"div","slots":null},"file":"props.tsx"}]
@@ -355,6 +357,7 @@
 [{"name":"nested/Button.tsx"}]
 [{"name":"nested/index.ts"}]
 [{"name":"props.tsx"}]
+[{"name":"tsconfig.json"}]
 [{"name":"values.tsx"}]
 {"input":"barrel/index.ts","of":"jsxScanner with wrappers"}
 [{"selector":"AliasedObject","localName":"AliasedObject","line":30,"col":16,"as":{"contents":[{"dynamic":true}],"dynamicAttrs":true,"element":"div","slots":null},"file":"props.tsx"}]
@@ -387,6 +390,7 @@
 [{"name":"nested/Button.tsx"}]
 [{"name":"nested/index.ts"}]
 [{"name":"props.tsx"}]
+[{"name":"tsconfig.json"}]
 [{"name":"values.tsx"}]
 {"input":"barrel/index.ts","of":"jsxScanner with styling"}
 [{"selector":"AliasedObject","localName":"AliasedObject","line":30,"col":16,"as":{"contents":[{"dynamic":true}],"dynamicAttrs":true,"element":"div","slots":null},"file":"props.tsx"}]
@@ -419,6 +423,7 @@
 [{"name":"nested/Button.tsx"}]
 [{"name":"nested/index.ts"}]
 [{"name":"props.tsx"}]
+[{"name":"tsconfig.json"}]
 [{"name":"values.tsx"}]
 {"input":"barrel/index.ts","of":"autoScan to depth 0"}
 {"input":"barrel/index.ts","of":"autoScan to depth 0 dependencies"}
@@ -485,6 +490,7 @@
 [{"name":"nested/Button.tsx"}]
 [{"name":"nested/index.ts"}]
 [{"name":"props.tsx"}]
+[{"name":"tsconfig.json"}]
 [{"name":"values.tsx"}]
 {"input":"barrel/index.ts","of":"autoScan of an unsaved buffer"}
 [{"selector":"AliasedObject","localName":"AliasedObject","line":30,"col":16,"as":{"contents":[{"dynamic":true}],"dynamicAttrs":true,"element":"div","slots":null},"file":"props.tsx"}]
@@ -1097,6 +1103,7 @@
 [{"name":"nested/Button.tsx"}]
 [{"name":"nested/index.ts"}]
 [{"name":"props.tsx"}]
+[{"name":"tsconfig.json"}]
 {"input":"nested/index.ts","of":"autoScan"}
 [{"selector":"AliasedObject","localName":"AliasedObject","line":30,"col":16,"as":{"contents":[{"dynamic":true}],"dynamicAttrs":true,"element":"div","slots":null},"file":"props.tsx"}]
 [{"selector":"Button","localName":"Button","line":2,"col":24,"as":{"attrs":[{"name":"href","value":{"fromAttr":"href","omitIfMissing":true}}],"element":"a","slots":true},"file":"nested/Button.tsx"}]
@@ -1139,6 +1146,7 @@
 [{"name":"nested/Button.tsx"}]
 [{"name":"nested/index.ts"}]
 [{"name":"props.tsx"}]
+[{"name":"tsconfig.json"}]
 {"input":"nested/index.ts","of":"jsxScanner with fragments"}
 [{"selector":"AliasedObject","localName":"AliasedObject","line":30,"col":16,"as":{"contents":[{"dynamic":true}],"dynamicAttrs":true,"element":"div","slots":null},"file":"props.tsx"}]
 [{"selector":"Button","localName":"Button","line":2,"col":24,"as":{"attrs":[{"name":"href","value":{"fromAttr":"href","omitIfMissing":true}}],"element":"a","slots":true},"file":"nested/Button.tsx"}]
@@ -1156,6 +1164,7 @@
 [{"name":"nested/Button.tsx"}]
 [{"name":"nested/index.ts"}]
 [{"name":"props.tsx"}]
+[{"name":"tsconfig.json"}]
 {"input":"nested/index.ts","of":"jsxScanner with wrappers"}
 [{"selector":"AliasedObject","localName":"AliasedObject","line":30,"col":16,"as":{"contents":[{"dynamic":true}],"dynamicAttrs":true,"element":"div","slots":null},"file":"props.tsx"}]
 [{"selector":"Button","localName":"Button","line":2,"col":24,"as":{"attrs":[{"name":"href","value":{"fromAttr":"href","omitIfMissing":true}}],"element":"a","slots":true},"file":"nested/Button.tsx"}]
@@ -1173,6 +1182,7 @@
 [{"name":"nested/Button.tsx"}]
 [{"name":"nested/index.ts"}]
 [{"name":"props.tsx"}]
+[{"name":"tsconfig.json"}]
 {"input":"nested/index.ts","of":"jsxScanner with styling"}
 [{"selector":"AliasedObject","localName":"AliasedObject","line":30,"col":16,"as":{"contents":[{"dynamic":true}],"dynamicAttrs":true,"element":"div","slots":null},"file":"props.tsx"}]
 [{"selector":"Button","localName":"Button","line":2,"col":24,"as":{"attrs":[{"name":"href","value":{"fromAttr":"href","omitIfMissing":true}}],"element":"a","slots":true},"file":"nested/Button.tsx"}]
@@ -1190,6 +1200,7 @@
 [{"name":"nested/Button.tsx"}]
 [{"name":"nested/index.ts"}]
 [{"name":"props.tsx"}]
+[{"name":"tsconfig.json"}]
 {"input":"nested/index.ts","of":"autoScan to depth 0"}
 {"input":"nested/index.ts","of":"autoScan to depth 0 dependencies"}
 [{"name":"nested/index.ts"}]
@@ -1228,6 +1239,7 @@
 [{"name":"nested/Button.tsx"}]
 [{"name":"nested/index.ts"}]
 [{"name":"props.tsx"}]
+[{"name":"tsconfig.json"}]
 {"input":"nested/index.ts","of":"autoScan of an unsaved buffer"}
 [{"selector":"AliasedObject","localName":"AliasedObject","line":30,"col":16,"as":{"contents":[{"dynamic":true}],"dynamicAttrs":true,"element":"div","slots":null},"file":"props.tsx"}]
 [{"selector":"Button","localName":"Button","line":2,"col":24,"as":{"attrs":[{"name":"href","value":{"fromAttr":"href","omitIfMissing":true}}],"element":"a","slots":true},"file":"nested/Button.tsx"}]
