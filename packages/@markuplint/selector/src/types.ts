@@ -236,6 +236,12 @@ export interface SelectorElement extends SelectorNode {
 	 * so that `:has()` does not look into them. Absent means they are not.
 	 */
 	readonly isHTMLTemplateElement?: boolean;
+	/**
+	 * Whether the element is in what a framework renders in another place than the one where it is written, in the tree of
+	 * the document (`x-teleport` of Alpine.js, `createPortal()` of React). The elements above the top of it are not told, as
+	 * those of {@link SelectorNode#isTemplateContent} are not. Absent means that it is not.
+	 */
+	readonly isRenderedElsewhere?: boolean;
 	readonly previousElementSibling: SelectorElement | null;
 	readonly nextElementSibling: SelectorElement | null;
 	readonly children: Iterable<SelectorElement>;
