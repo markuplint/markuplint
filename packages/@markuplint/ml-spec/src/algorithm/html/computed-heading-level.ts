@@ -47,6 +47,11 @@ type HeadingOffsetElement = {
 	 * method, so every attribute of a DOM is known.
 	 */
 	mayHaveUnknownAttribute?(qualifiedName: string): boolean;
+	/**
+	 * What the walk reads to tell that the elements above the top are not known: `MLNode#renderedElsewhereBy` of
+	 * `@markuplint/ml-core` (`x-teleport` of Alpine.js, `createPortal()` of React). A DOM `Element` has no such property.
+	 */
+	readonly renderedElsewhereBy?: object | null;
 };
 
 const HEADING_RANK: Readonly<Record<string, number>> = {
@@ -175,7 +180,9 @@ export type PossibleHeadingLevelsOptions = {
  *   pretender resolved, which renders what the markup does not show;
  * - the ancestors of a tree that is a part of a page (`MLDocument#isFragment`: a component, a partial, a JSX
  *   file) and of the content of a `template` element (`MLDocumentFragment#isTemplateContent`), which are at the
- *   usage site and not in the file. Its top adds an offset the same way.
+ *   usage site and not in the file. Its top adds an offset the same way;
+ * - the ancestors of what a framework renders in another place (`MLNode#renderedElsewhereBy`). In a page, they are among
+ *   the elements of the page, so they add an offset only when one of those has a `headingoffset`, or may have one.
  *
  * An offset that is not known is any of 0 to 8 (8 or more makes every heading level 9), and an unknown
  * `headingreset` is read both as present and as absent. The bounds the markup does tell are kept, so that a rule
@@ -299,7 +306,7 @@ const ANY_OFFSET: readonly number[] = Array.from({ length: MAX_OFFSET + 1 }, (_,
  */
 type WalkStep = {
 	/**
-	 * The element, or the tree of a fragment: what two walks have in common when the value of this step is the
+	 * The element, the tree of a fragment, or what renders the content in another place: what two walks have in common when the value of this step is the
 	 * same fact for both.
 	 */
 	readonly source: object;
@@ -351,12 +358,29 @@ function collectSteps(
 		}
 		inclusiveAncestor = getHeadingOffsetParent(inclusiveAncestor);
 	}
+	const isFragmentRead = !options?.fragmentAsDocument;
+	// The place that the content is rendered in is no more than one of the elements of a page, but any place for a part of one
+	if (top.renderedElsewhereBy) {
+		const page = top.getRootNode?.() as
+			| { readonly isFragment?: boolean; querySelectorAll?(selectors: string): Iterable<HeadingOffsetElement> }
+			| undefined;
+		const mayHaveOffset =
+			(isFragmentRead && page?.isFragment === true) ||
+			[...(page?.querySelectorAll?.('*') ?? [])].some(
+				above =>
+					isHTMLElement(above) && (above.hasAttribute('headingoffset') || isUnknown(above, 'headingoffset')),
+			);
+		if (mayHaveOffset) {
+			steps.push({ source: top.renderedElsewhereBy, known: 0, unknownOffset: true, unknownReset: false });
+		}
+		return steps;
+	}
 	// The walk reached the top of the tree: a file that is a part of a page has the ancestors of its usage site above
 	// it, and so has the content of a `template` element, which is inserted where the markup does not tell
 	const root = top.getRootNode?.() as
 		| { readonly isFragment?: boolean; readonly isTemplateContent?: boolean }
 		| undefined;
-	if (!options?.fragmentAsDocument && root && (root.isFragment === true || root.isTemplateContent === true)) {
+	if (isFragmentRead && root && (root.isFragment === true || root.isTemplateContent === true)) {
 		steps.push({ source: root as object, known: 0, unknownOffset: true, unknownReset: false });
 	}
 	return steps;
