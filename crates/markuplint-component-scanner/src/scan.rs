@@ -1,13 +1,13 @@
 use std::ops::Range;
 
 use markuplint_js_analysis::{Analysis, stack_for};
-use markuplint_jsx_parser::{to_utf8, with_stack_of};
+use markuplint_jsx_parser::{Language, to_utf8, with_stack_of};
 use markuplint_utf16::Utf16Index;
 use oxc_allocator::Allocator;
 use oxc_ast::{AstKind, ast::Expression};
 use oxc_parser::{ParseOptions, Source};
 use oxc_semantic::{Scoping, Semantic, SemanticBuilder, SymbolId};
-use oxc_span::{SourceType, Span};
+use oxc_span::Span;
 use oxc_syntax::operator::AssignmentOperator;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -15,15 +15,6 @@ use crate::{
     find::{Declaration, find, wrapped},
     rendered::{File, Node, NodeId, Nodes, Rendering, render},
 };
-
-/// How a file is read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Language {
-    /// JavaScript, or TypeScript with JSX.
-    Jsx,
-    /// TypeScript without JSX, where `<T>a` is a type assertion.
-    TypeScript,
-}
 
 /// The components of a file. The places are in UTF-16 code units of the source.
 #[derive(Debug, Default)]
@@ -70,16 +61,12 @@ pub fn scan(source: &[u16], language: Language, with_calls: bool) -> Scan {
 }
 
 fn scan_here(source: &str, language: Language, with_calls: bool) -> Scan {
-    let source_type = match language {
-        Language::Jsx => SourceType::tsx(),
-        Language::TypeScript => SourceType::ts(),
-    };
     let allocator = Allocator::default();
     let options = ParseOptions {
         allow_return_outside_function: true,
         ..ParseOptions::default()
     };
-    let parsed = Source::from_str(source, source_type, &allocator).parse_with_options(options);
+    let parsed = Source::from_str(source, language.source_type(), &allocator).parse_with_options(options);
     let program = &parsed.program;
     let semantic = SemanticBuilder::new().with_build_nodes(true).build(program).semantic;
     let found = find(program, source);

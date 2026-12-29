@@ -15,12 +15,13 @@ use oxc_syntax::scope::ScopeFlags;
 use crate::{
     braces::{Braces, RendersChildNodes, holds_element},
     calls::{FunctionInPlace, InPlace, functions_of_table, functions_written_in, portal},
-    parse::{parse, with_stack_for},
+    parse::{Language, parse, with_stack_for},
     syntax_error::SyntaxError,
     values,
 };
 
-/// A piece of the source: in bytes in a [`SourceTree`], in UTF-16 code units in [`mlast`](crate::mlast).
+/// A piece of the source: in bytes in a [`SourceTree`], in UTF-16 code units in
+/// [`mlast`](crate::mlast) and [`templates`](crate::templates).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Span {
     pub start: usize,
@@ -175,7 +176,7 @@ impl SourceTree {
     /// Reads a source on the stack of the caller, which has to be large enough ([`stack_for`](crate::parse::stack_for)).
     pub(crate) fn read_here(source: &str) -> Result<Self, SyntaxError> {
         let allocator = Allocator::default();
-        let program = parse(&allocator, source)?;
+        let program = parse(&allocator, source, Language::Jsx)?;
         let mut tree = Self::new(&program);
         values::place(&mut tree, &program);
         Ok(tree)

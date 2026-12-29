@@ -13,7 +13,8 @@ mod json;
 mod script;
 
 pub use called::{Called, read_called};
-pub use code::{Framework, Language};
+pub use code::Framework;
 pub use expression::{Expression, Node, NodeId, Rendered, read_expression, read_interpolation};
 pub use json::{called_to_json, nodes_to_json};
+pub use markuplint_jsx_parser::Language;
 pub use script::{PropName, ScriptProps, read_script};

@@ -2,8 +2,10 @@
 //! so that the addon and the module of WebAssembly have no more than that to pass on. The other side of it, with a name
 //! and a type for each, is `packages/@markuplint/js-native/src/index.ts`.
 
+use markuplint_jsx_parser::templates;
 use markuplint_module_index as module;
 use markuplint_template_code::{self as template, Framework};
+use serde_json::json;
 
 /// Answers a question about code. `option` is what the question needs beside the code.
 pub fn read_code(question: u32, code: &[u16], option: u32) -> String {
@@ -26,7 +28,23 @@ pub fn read_code(question: u32, code: &[u16], option: u32) -> String {
         }
         2 => template::read_expression(&pieces_of(code)).to_json(),
         3 => template::nodes_to_json(&template::read_interpolation(framework_of(option), code)),
-        _ => template::called_to_json(&template::read_called(code)),
+        4 => template::called_to_json(&template::read_called(code)),
+        _ => tagged_templates(code),
+    }
+}
+
+/// The tagged template literals of a source, or its syntax error. A place is its two offsets, in UTF-16 code units.
+fn tagged_templates(code: &[u16]) -> String {
+    match templates::read(code) {
+        Ok(found) => found
+            .iter()
+            .map(|it| {
+                let expressions: Vec<_> = it.expressions.iter().map(|it| [it.start, it.end]).collect();
+                json!({ "name": it.name, "content": [it.content.start, it.content.end], "expressions": expressions })
+            })
+            .collect::<serde_json::Value>()
+            .to_string(),
+        Err(error) => json!({ "message": error.message, "offset": error.offset }).to_string(),
     }
 }
 

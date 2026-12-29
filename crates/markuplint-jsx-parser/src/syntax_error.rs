@@ -3,14 +3,14 @@
 use oxc_allocator::Allocator;
 use oxc_diagnostics::OxcDiagnostic;
 
-use crate::parse::parse_with_oxc;
+use crate::parse::{Language, parse_with_oxc};
 
 /// Why a source is not linted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyntaxError {
     pub message: String,
     /// The place to look at, in the unit of what was read: bytes for [`SourceTree::read`](crate::SourceTree::read), and
-    /// UTF-16 code units for [`mlast::read`](crate::mlast::read).
+    /// UTF-16 code units for [`mlast::read`](crate::mlast::read) and [`templates::read`](crate::templates::read).
     pub offset: usize,
 }
 
@@ -91,7 +91,13 @@ const NOT_A_PATTERN: &str = "Invalid assignment in object literal";
 const LONGEST_FOUND: usize = 20;
 
 /// Finds the first thing that makes a source unreadable. The text is what was parsed in its place, which is as long.
-pub(crate) fn find(source: &str, text: &str, diagnostics: &[OxcDiagnostic], is_fatal: bool) -> Option<SyntaxError> {
+pub(crate) fn find(
+    source: &str,
+    text: &str,
+    language: Language,
+    diagnostics: &[OxcDiagnostic],
+    is_fatal: bool,
+) -> Option<SyntaxError> {
     // Oxc gives those of its lexer before those of its parser, and after both those that depend on whether the source is
     // a module, so the first is found by its place. So is what it stopped at, which counts whatever it is: the last.
     let place = |diagnostic: &&OxcDiagnostic| {
@@ -104,7 +110,7 @@ pub(crate) fn find(source: &str, text: &str, diagnostics: &[OxcDiagnostic], is_f
         .filter(|diagnostic| !(is_accepted(diagnostic) || is_fatal && diagnostic.message == NOT_A_PATTERN))
         .min_by_key(place)
         .or_else(|| diagnostics.iter().max_by_key(place).filter(|_| is_fatal))
-        .map(|diagnostic| locate(source, text, diagnostic))
+        .map(|diagnostic| locate(source, text, language, diagnostic))
 }
 
 fn is_accepted(diagnostic: &OxcDiagnostic) -> bool {
@@ -116,7 +122,7 @@ fn is_accepted(diagnostic: &OxcDiagnostic) -> bool {
         || ACCEPTED_MESSAGES.iter().any(|part| diagnostic.message.contains(part))
 }
 
-fn locate(source: &str, text: &str, diagnostic: &OxcDiagnostic) -> SyntaxError {
+fn locate(source: &str, text: &str, language: Language, diagnostic: &OxcDiagnostic) -> SyntaxError {
     let (start, end) = label(diagnostic, 0).unwrap_or((source.len(), source.len()));
     let message = diagnostic.message.to_string();
     let found = source.get(start..end).unwrap_or_default();
@@ -139,7 +145,9 @@ fn locate(source: &str, text: &str, diagnostic: &OxcDiagnostic) -> SyntaxError {
     }
     if message == "Unexpected token" {
         // Where only text is left, what the parser wants is the end tag
-        if let Some(open) = unclosed(text).into_iter().next() {
+        if language == Language::Jsx
+            && let Some(open) = unclosed(text).into_iter().next()
+        {
             return open.error;
         }
         return SyntaxError {
@@ -159,7 +167,7 @@ fn locate(source: &str, text: &str, diagnostic: &OxcDiagnostic) -> SyntaxError {
         // whose line break Oxc counts in, and the end of the file for a template, a comment or the value of an attribute.
         let is_line = found.starts_with(['"', '\''])
             && found.ends_with(['\n', '\r'])
-            && (end < source.len() || !goes_on(text, start));
+            && (end < source.len() || !goes_on(text, start, language));
         return SyntaxError {
             message,
             offset: if is_line { end - 1 } else { end },
@@ -169,10 +177,10 @@ fn locate(source: &str, text: &str, diagnostic: &OxcDiagnostic) -> SyntaxError {
 }
 
 /// Whether what starts at `start` and is not terminated has all that follows in it.
-fn goes_on(source: &str, start: usize) -> bool {
+fn goes_on(source: &str, start: usize, language: Language) -> bool {
     let longer = [source, " "].concat();
     let allocator = Allocator::default();
-    parse_with_oxc(&allocator, &longer)
+    parse_with_oxc(&allocator, &longer, language)
         .diagnostics
         .iter()
         .any(|diagnostic| label(diagnostic, 0) == Some((start, longer.len())))
@@ -215,7 +223,7 @@ struct Unclosed {
 fn unclosed(source: &str) -> Vec<Unclosed> {
     let closed = [source, "</_></_>"].concat();
     let allocator = Allocator::default();
-    parse_with_oxc(&allocator, &closed)
+    parse_with_oxc(&allocator, &closed, Language::Jsx)
         .diagnostics
         .iter()
         .filter(|diagnostic| diagnostic.message.starts_with(NO_CLOSING_TAG))
@@ -430,7 +438,7 @@ mod tests {
         let mut faults = Vec::new();
         for (entry, source) in EXAMPLES {
             let allocator = Allocator::default();
-            let given = parse_with_oxc(&allocator, source).diagnostics;
+            let given = parse_with_oxc(&allocator, source, Language::Jsx).diagnostics;
             let is_given = given.iter().any(|diagnostic| {
                 diagnostic.code.number.as_deref() == Some(*entry) || diagnostic.message.contains(entry)
             });
