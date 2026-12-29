@@ -15,6 +15,7 @@ mod calls;
 mod closures;
 mod constants;
 mod control_flow;
+mod elements;
 mod ingredients;
 mod limits;
 mod lists;
@@ -74,6 +75,16 @@ fn ingredients(source: &str) -> Vec<String> {
                 if is_input { format!("({written})") } else { written }
             });
             written.collect()
+        });
+        result.into_iter().flat_map(|(_, result)| result).collect()
+    })
+}
+
+/// The elements and the fragments that the first function of a source makes.
+fn elements(source: &str) -> Vec<String> {
+    on_the_stack_for(source, || {
+        let result = for_functions(SourceType::tsx(), source, 1, |function, scoping| {
+            Writer::new(function, scoping).all(function.elements())
         });
         result.into_iter().flat_map(|(_, result)| result).collect()
     })

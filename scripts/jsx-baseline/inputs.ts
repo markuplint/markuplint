@@ -3,8 +3,9 @@
  *
  * - The snippets (`fixtures/snippets/*.json`, lists of code) are for the parser. `syntax` has the syntax that TypeScript
  *   and JavaScript allow or refuse around JSX, `positions` one `<x-a/>` in each place of the grammar that an expression
- *   can be in, and `boundaries` the characters, names, attributes and texts
- *   that a position or a decoded value goes wrong on.
+ *   can be in, `boundaries` the characters, names, attributes and texts
+ *   that a position or a decoded value goes wrong on, and `places` the elements that are rendered in another place than
+ *   the one that they are written in, or in one that is not told.
  * - `components` (`fixtures/components`) is a project whose components a scanner has to follow through variables,
  *   branches, props, wrappers and modules, and a page (`page.tsx`) that is wrong only when it is known what they render.
  * - The other projects are the fixtures of the specs of `@markuplint/pretenders` and `markuplint`, read where they
@@ -28,7 +29,7 @@ const FIXTURES = fileURLToPath(new URL('fixtures', import.meta.url));
 export const EXPECTED = join(FIXTURES, 'expected');
 
 /** The names of the lists of snippets. */
-export const SNIPPET_GROUPS = ['syntax', 'positions', 'boundaries'] as const;
+export const SNIPPET_GROUPS = ['syntax', 'positions', 'boundaries', 'places'] as const;
 
 /** Files that import each other. */
 export interface Project {

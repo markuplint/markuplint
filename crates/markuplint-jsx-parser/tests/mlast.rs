@@ -120,7 +120,8 @@ fn the_content_of_a_raw_text_element_is_no_node_but_for_its_elements() {
                     NodeKind::EndTag { .. } => "end",
                     NodeKind::Text { .. } => "text",
                     NodeKind::Comment { .. } => "comment",
-                    NodeKind::Expression(_) | NodeKind::Spread => "block",
+                    NodeKind::Expression(_) | NodeKind::Spread | NodeKind::Elsewhere(_) | NodeKind::Value(_) => "block",
+                    NodeKind::Unknown { .. } => "unknown",
                 };
                 (kind, node.parent, node.depth)
             })
@@ -148,6 +149,53 @@ fn the_content_of_a_raw_text_element_is_no_node_but_for_its_elements() {
     );
     // It is of SVG as well where only the name of what it is in tells so
     assert_eq!(kinds("<g><style>a</style></g>"), kinds("<svg><style>a</style></svg>"));
+}
+
+#[test]
+fn an_unknown_element_is_an_empty_one_before_what_is_in_it() {
+    let nodes = read(&utf16("<p>{a(<b>c</b>)}</p>"));
+    let found: Vec<_> = nodes
+        .iter()
+        .map(|node| {
+            (
+                node.span,
+                node.parent,
+                node.depth,
+                matches!(node.kind, NodeKind::Unknown { .. }),
+            )
+        })
+        .collect();
+    let at = |start, end| Span { start, end };
+    assert_eq!(
+        found,
+        [
+            (at(0, 3), None, 0, false),
+            (at(3, 16), Some(0), 1, false),
+            (at(6, 6), Some(1), 2, true),
+            (at(6, 9), Some(2), 3, false),
+            (at(9, 10), Some(3), 4, false),
+            (at(10, 14), Some(2), 3, false),
+            (at(16, 20), None, 0, false),
+        ]
+    );
+}
+
+#[test]
+fn what_is_given_to_code_is_in_the_namespace_that_its_names_tell_where_nothing_else_does() {
+    use Namespace::{Html, Svg};
+    for (source, namespaces) in [
+        // As what is given to a component
+        ("<p>{a(<path/>)}</p>", &[Html, Svg][..]),
+        ("<svg>{a(<b/>)}</svg>", &[Svg, Svg]),
+        // It is in another place of the document, whatever is around it
+        ("<svg>{createPortal(<b/>, a)}</svg>", &[Svg, Html]),
+        ("<p>{createPortal(<><path/></>, a)}</p>", &[Html, Svg, Svg]),
+        ("<><path/>{createPortal(<b/>, a)}</>", &[Svg, Svg, Html]),
+    ] {
+        let nodes = read(&utf16(source));
+        let found: Vec<_> = start_tags(&nodes).map(|tag| tag.namespace).collect();
+        assert_eq!(found, namespaces, "{source}");
+    }
 }
 
 #[test]

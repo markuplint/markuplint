@@ -72,6 +72,183 @@ export function rendersOnlyElements(expression: unknown): boolean {
 	return false;
 }
 
+/**
+ * Which of the elements that are written in an expression are given to code that may render something around them, or
+ * render them in another place, for a language that writes them in JavaScript as JSX does: that of `wrap(<b />)`, of
+ * `t("a", { b: x => <b>{x}</b> })` and of a tagged template.
+ *
+ * A call that is known to have them in its result as they are gives them to none: `map` and the like for what the callback
+ * makes, a function that is called where it is written, and a method of an array that only chooses or orders its items.
+ *
+ * An element in another one is not looked at, as the other one is around it whatever the code does.
+ *
+ * @param expression - The syntax tree of the expression, in which `JSXElement` and `JSXFragment` are the elements
+ * @returns The nodes of the elements
+ */
+export function findGivenElements(expression: unknown): ReadonlySet<unknown> {
+	const found = new Set<unknown>();
+	findGiven(expression, false, found);
+	return found;
+}
+
+function findGiven(value: unknown, isGiven: boolean, found: Set<unknown>): void {
+	if (Array.isArray(value)) {
+		for (const item of value) {
+			findGiven(item, isGiven, found);
+		}
+		return;
+	}
+	if (typeof value !== 'object' || value === null) {
+		return;
+	}
+	if (isNode(value)) {
+		switch (value.type) {
+			case 'JSXElement':
+			case 'JSXFragment': {
+				if (isGiven) {
+					found.add(value);
+				}
+				return;
+			}
+			case 'NewExpression': {
+				findGiven(value.arguments, true, found);
+				return;
+			}
+			case 'TaggedTemplateExpression': {
+				findGiven(value.tag, isGiven, found);
+				findGiven(value.quasi, true, found);
+				return;
+			}
+			case 'CallExpression': {
+				const callee = unwrapAll(value.callee);
+				const args = Array.isArray(value.arguments) ? value.arguments : [];
+				const inPlace = getArgsInPlace(callee, args);
+				if (isNode(callee) && callee.type === 'MemberExpression') {
+					findGiven(callee.object, isGiven || !keepsItems(callee), found);
+					findGiven(callee.property, isGiven, found);
+				} else {
+					findGiven(callee, isGiven, found);
+				}
+				for (const arg of args) {
+					findGiven(arg, isGiven || !inPlace.includes(arg), found);
+				}
+				return;
+			}
+		}
+	}
+	for (const [key, child] of Object.entries(value)) {
+		if (key !== 'parent') {
+			findGiven(child, isGiven, found);
+		}
+	}
+}
+
+/**
+ * The arguments of a call that the result has as they are, or has what they return.
+ *
+ * The callback of `map` is the first argument, or the second one (`React.Children.map(children, callback)`). An element in
+ * the callback of `filter` is rendered nowhere, and is taken for one of `map`, as it is where the block is read
+ * (`detectBlockBehavior` of `@markuplint/astro-parser`).
+ *
+ * `calls.rs` of the crate `markuplint-jsx-parser` reads the same for JSX, but for `filter`, and with the functions of React.
+ */
+function getArgsInPlace(callee: unknown, args: readonly unknown[]): readonly unknown[] {
+	switch (getMethodName(callee)) {
+		case 'filter':
+		case 'flatMap':
+		case 'map': {
+			return [args.slice(0, 2).find(arg => isCallback(arg))];
+		}
+		case 'concat': {
+			return args;
+		}
+		case 'fill': {
+			// `Array(3).fill(<br />)`
+			return args.slice(0, 1);
+		}
+		case 'all': {
+			// For the items of a list that each have to be waited for: `items.map(async item => <li />)`
+			return isObjectOf(callee, 'Promise') ? args : [];
+		}
+		case 'of': {
+			return isObjectOf(callee, 'Array') ? args : [];
+		}
+		case 'reduce':
+		case 'reduceRight': {
+			// The second one is what the list starts from, whatever the callback is
+			return args.slice(isCallback(args[0]) ? 0 : 1, 2);
+		}
+		case 'from': {
+			if (!isObjectOf(callee, 'Array')) {
+				return [];
+			}
+			// Without a callback, the result has the items of the first one
+			return args.length === 1 ? args : args.slice(1, 2).filter(arg => isCallback(arg));
+		}
+		default: {
+			return [];
+		}
+	}
+}
+
+/** Whether what is called is a method of the object of that name: `Promise.all` */
+function isObjectOf(callee: unknown, name: string): boolean {
+	const object = isNode(callee) ? callee.object : null;
+	return isNode(object) && object.type === 'Identifier' && object.name === name;
+}
+
+/** The methods of an array whose result has the items as they are, or is one of them */
+const METHODS_KEEPING_ITEMS: ReadonlySet<string> = new Set([
+	'at',
+	'concat',
+	'fill',
+	'filter',
+	'find',
+	'findLast',
+	'flat',
+	'reverse',
+	'slice',
+	'sort',
+	'toReversed',
+	'toSorted',
+]);
+
+/**
+ * Whether what is written before the name of a method is rendered as it is when the method is called: the items of a list,
+ * or a function in an object that is written there (`{ a: () => <b /> }[key]()`).
+ */
+function keepsItems(callee: ESTreeNode): boolean {
+	const method = getMethodName(callee);
+	const object = unwrapAll(callee.object);
+	return (
+		(method !== null && METHODS_KEEPING_ITEMS.has(method)) || (isNode(object) && object.type === 'ObjectExpression')
+	);
+}
+
+/** The name of the method that is called. What a private method (`this.#map`) or `a[map]` is is not told. */
+function getMethodName(callee: unknown): string | null {
+	return isNode(callee) &&
+		callee.type === 'MemberExpression' &&
+		callee.computed !== true &&
+		isNode(callee.property) &&
+		callee.property.type === 'Identifier' &&
+		typeof callee.property.name === 'string'
+		? callee.property.name
+		: null;
+}
+
+/** Whether an argument is a function that is written there, or one of two (`a ? b => <b /> : c => <i />`) */
+function isCallback(arg: unknown): boolean {
+	const node = unwrapAll(arg);
+	return (
+		isFunction(node) ||
+		(isNode(node) &&
+			node.type === 'ConditionalExpression' &&
+			isCallback(node.consequent) &&
+			isCallback(node.alternate))
+	);
+}
+
 /** What a function gives: its body, or what its `return` statements have */
 function getResults({ body }: ESTreeNode): readonly unknown[] {
 	return isNode(body) && body.type === 'BlockStatement' ? findReturned(body) : [body];
@@ -96,7 +273,10 @@ function findReturned(value: unknown): readonly unknown[] {
 }
 
 function isFunction(node: unknown): node is ESTreeNode {
-	return isNode(node) && (node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression');
+	return (
+		isNode(node) &&
+		(node.type === 'ArrowFunctionExpression' || (node.type === 'FunctionExpression' && node.generator !== true))
+	);
 }
 
 /** `null` is for code that no element is written in. */
@@ -177,12 +357,13 @@ function isArrowFunction(node: unknown): node is ESTreeNode {
 
 /**
  * `items.map`, `items.flatMap` or `React.Children.map`, whose callback is after the children. What a private method of the
- * name (`this.#map`) does with a callback is not told.
+ * name (`this.#map`), or `items[map]`, does with a callback is not told.
  */
 function isMap(callee: unknown): boolean {
 	return (
 		isNode(callee) &&
 		callee.type === 'MemberExpression' &&
+		callee.computed !== true &&
 		isNode(callee.property) &&
 		callee.property.type === 'Identifier' &&
 		(callee.property.name === 'map' || callee.property.name === 'flatMap')
@@ -205,6 +386,26 @@ function holdsElement(value: unknown): boolean {
 /** Some parsers keep the parentheses around an expression as a node (`(() => <b />)()`) */
 function unwrap(node: unknown): unknown {
 	return isNode(node) && node.type === 'ParenthesizedExpression' ? unwrap(node.expression) : node;
+}
+
+/** An expression without the parentheses around it, and without what only TypeScript, or `?.`, has a node for */
+function unwrapAll(node: unknown): unknown {
+	if (!isNode(node)) {
+		return node;
+	}
+	switch (node.type) {
+		case 'ChainExpression':
+		case 'ParenthesizedExpression':
+		case 'TSAsExpression':
+		case 'TSNonNullExpression':
+		case 'TSSatisfiesExpression':
+		case 'TSTypeAssertion': {
+			return unwrapAll(node.expression);
+		}
+		default: {
+			return node;
+		}
+	}
 }
 
 function isNode(value: unknown): value is ESTreeNode {

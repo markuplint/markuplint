@@ -163,9 +163,10 @@ report({
 - `querySelector()`、`querySelectorAll()`、`getElementById()`は、呼び出し元のノードが属するツリーの中だけを検索します。`closest()`とセレクタも、そのツリーの境界を越えません。
 - すべてのツリーを対象にするときは、`deepQuerySelectorAll()`か、すべてのノードを走査する`walkOn()`を使います。
 - `el.getRootNode()`は要素が属するツリーを返します。`el.treeParentElement`は、そのツリーでの親要素です。
-- `children`、兄弟要素、`querySelectorAll()`は、DOMの順に並びます。`walkOn()`と`document.nodeList`は、ソースコードの順です。HTMLのパーサーが要素を移動すると、この2つは異なります。たとえば、`<table>`の直下に書いた`<div>`は、表の前に置かれます。`document.nodesInTreeOrder`は、`nodeList`のノードをDOMの順に並べたものです。
+- `children`、兄弟要素、`querySelectorAll()`は、DOMの順に並びます。`walkOn()`と`document.nodeList`は、ソースコードの順です。HTMLのパーサーが要素を移動すると、この2つは異なります。たとえば、`<table>`の直下に書いた`<div>`は、表の前に置かれます。JSXで変数や関数の要素をレンダリングする場合も異なります。`const a = <b />; return <p>{a}</p>`の`<b>`は、ソースコードでは`<p>`より前にあります。`document.nodesInTreeOrder`は、`nodeList`のノードをDOMの順に並べたものです。
 - `el.content`は`<template>`要素の内容です。`el.shadowRoot`は、`shadowrootmode="open"`で要素に付与された宣言的シャドウルートです。
 - `parentNode`と`parentElement`は、ツリーの境界を越えます。`<template>`の中の最初の要素では、`<template>`要素を返します。
+- フレームワークが別の場所にレンダリングする内容は、文書のツリーに属します。Alpine.jsの`<template x-teleport>`の内容が該当し、その`<template>`の`el.content`は`null`です。レンダリング先の親は不明なため、内容の最上位にある要素の`el.treeParentElement`は`null`になり、内容に含まれるすべての要素の`el.isRenderedElsewhere`は`true`になります。祖先を必要とするルールでは、このような要素を報告しないでください。JSXの`createPortal()`の第1引数も同じです。その最上位では、`parentNode`と`parentElement`も`null`になります。
 
 ## メッセージの多言語化
 

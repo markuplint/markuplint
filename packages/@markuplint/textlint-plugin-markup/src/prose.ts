@@ -137,14 +137,16 @@ export function readProse(document: MarkupDocument): readonly ProseBlock[] {
 		const branches = branchesOf(block).values();
 		let branch = branches.next();
 		// What a block renders all of, where it is, goes on in the text around it (`{<b />}` of JSX, `{#key}` of Svelte)
-		const isInFlow = block.rendersChildNodes === 'always' && !block.blockBehavior;
+		const isInFlow = block.rendersChildNodes === 'always' && !block.blockBehavior && !block.rendersElsewhere;
+		// What is around the block says nothing of what is rendered in another place (`createPortal()` of React)
+		const placeOfNodes = block.rendersElsewhere ? { ...TOP_LEVEL } : place;
 		const readBranchesBefore = (offset: number) => {
 			while (!branch.done && branch.value[0]!.startOffset < offset) {
 				const nodes = branch.value;
 				if (isInFlow) {
 					readNodes(nodes, place);
 				} else {
-					readApart(place, () => readNodes(nodes, place));
+					readApart(place, () => readNodes(nodes, placeOfNodes));
 				}
 				branch = branches.next();
 			}

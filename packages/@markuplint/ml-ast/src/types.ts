@@ -415,9 +415,16 @@ export interface MLASTPreprocessorSpecificBlock extends MLASTAbstractNode {
 	 *   `{[<b />, <i />]}` of JSX). A loop renders all of them in each of its turns.
 	 * - `'together'`: all of them or none (`{ok && [<b />, <i />]}` of JSX), or all of them where other code asks for the
 	 *   block, any number of times (`{#snippet}` of Svelte, a mixin of Pug).
+	 * - `'one'`: at most one of them (`{v}` of JSX, where the function has given `v` one of two elements before).
 	 * - `undefined`: the parser does not say. The block may render one without another (`{ok ? <b /> : <i />}` of JSX).
 	 */
-	readonly rendersChildNodes?: 'always' | 'together';
+	readonly rendersChildNodes?: 'always' | 'together' | 'one';
+	/**
+	 * Whether its {@link MLASTPreprocessorSpecificBlock.childNodes} are rendered in the document, but not where the block
+	 * is, in a place that the markup does not tell (`createPortal(<div />, document.body)` of React). Nothing around the
+	 * block is known to be around them, and the block itself renders nothing there.
+	 */
+	readonly rendersElsewhere?: boolean;
 	/**
 	 * The slot of the component that this block is written in, to which what the block renders is passed: the one that
 	 * the block names (`{#snippet footer()}` and `<svelte:fragment slot="footer">` of Svelte), or that the elements in it
@@ -813,9 +820,10 @@ export interface MLASTDocument {
 	/** The full original source code */
 	readonly raw: string;
 	/**
-	 * Depth-first flattened list of all AST nodes in the order they appear in the
+	 * Flattened list of all AST nodes in the order they appear in the
 	 * source, not in that of the DOM (see `movedBeforeUuid` of a node) — nodes also appear in their parent's
-	 * `childNodes`. UUID cross-references (`parentNodeUuid`, `pairNodeUuid`)
+	 * `childNodes`. A node can come before the one that it is in: an element that is rendered where a variable is
+	 * (`const a = <b />; return <p>{a}</p>` of JSX). UUID cross-references (`parentNodeUuid`, `pairNodeUuid`)
 	 * are resolved against this list, so every node referenced by UUID must
 	 * be present in it.
 	 */

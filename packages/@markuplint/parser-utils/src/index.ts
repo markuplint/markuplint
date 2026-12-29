@@ -21,3 +21,4 @@ export * from './rendered-text.js';
 export * from './renders-child-nodes.js';
 export * from './script-parser.js';
 export type * from './types.js';
+export * from './unknown-element.js';

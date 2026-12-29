@@ -20,7 +20,7 @@ function createNode() {
 }
 
 function createMapper(node: MLNode<any, any>) {
-	return new RuleMapper({ nodeList: [node] } as unknown as MLDocument<any, any>);
+	return new RuleMapper({ nodeList: [node], nodesInTreeOrder: [node] } as unknown as MLDocument<any, any>);
 }
 
 describe('RuleMapper#set debug logging', () => {

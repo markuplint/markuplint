@@ -4,7 +4,9 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { keepAsRead, keepIfSettled, readAsRendered } from '../helper/as-written.js';
 import { getPretenderDeclaredElements, withPretenderDeclaredElements } from '../helper/declared-elements.js';
+import { isUnknownWrapper } from '../helper/slot-content.js';
 import { getDOMValue } from '../helper/tree-scope.js';
+import type { WalkReach } from '../helper/walkers.js';
 import { walkTree, walkWrittenTree } from '../helper/walkers.js';
 import { getChildren } from '../manipulations/get-children.js';
 
@@ -119,6 +121,9 @@ export abstract class MLParentNode<
 	 * Selects the descendants in the tree order, within the tree of this node: not the elements in
 	 * the content of an HTML `template` element, which belong to a tree of their own.
 	 *
+	 * What the framework renders in another place (`MLNode#isRenderedElsewhere`) is selected from the root of the tree, and
+	 * not from an element that it is written in, as it is in the document and not in the element.
+	 *
 	 * What the output has no element for (a fragment, the `slot` of Vue) is no element of the tree, so `*` does not select
 	 * it. A selector that names it does, as a combinator finds it by its name (`combinator.ts` of `@markuplint/selector`).
 	 *
@@ -128,7 +133,7 @@ export abstract class MLParentNode<
 	querySelectorAll(selectors: string): NodeListOf<MLElement<T, O>> {
 		return keepAsRead(this.#selectedElements, selectors, this.ownerMLDocument, () => {
 			const isTemplate = this.is(this.ELEMENT_NODE) && this.isHTMLTemplateElement;
-			return toNodeList(isTemplate ? [] : this.#select(selectors, false));
+			return toNodeList(isTemplate ? [] : this.#select(selectors, this.#reach));
 		});
 	}
 
@@ -148,16 +153,16 @@ export abstract class MLParentNode<
 	 */
 	deepQuerySelectorAll(selectors: string): readonly MLElement<T, O>[] {
 		return keepAsRead(this.#deepSelectedElements, selectors, this.ownerMLDocument, () =>
-			Object.freeze(this.#select(selectors, true)),
+			Object.freeze(this.#select(selectors, 'every-tree')),
 		);
 	}
 
-	#select(selectors: string, across: boolean): MLElement<T, O>[] {
+	#select(selectors: string, reach: WalkReach): MLElement<T, O>[] {
 		const elements: MLElement<T, O>[] = [];
 		walkWrittenTree(
 			this.getPureChildNodes(),
 			(node, flattened) => {
-				if (!node.is(node.ELEMENT_NODE)) {
+				if (!node.is(node.ELEMENT_NODE) || isUnknownWrapper(node)) {
 					return;
 				}
 				const isFound = flattened
@@ -167,7 +172,7 @@ export abstract class MLParentNode<
 					elements.push(node);
 				}
 			},
-			across,
+			reach,
 		);
 		return elements;
 	}
@@ -262,16 +267,25 @@ export abstract class MLParentNode<
 			return Object.freeze([]);
 		}
 		const nodeList: N[] = [];
-		walkTree([...this.childNodes], node => {
-			if (filter) {
-				const filtered = filter(node);
-				if (filtered) {
-					nodeList.push(filtered);
+		walkTree(
+			[...this.childNodes],
+			node => {
+				if (filter) {
+					const filtered = filter(node);
+					if (filtered) {
+						nodeList.push(filtered);
+					}
+					return;
 				}
-				return;
-			}
-			return node;
-		});
+				return node;
+			},
+			this.#reach,
+		);
 		return Object.freeze(nodeList);
+	}
+
+	/** How far a walk for the descendants of this node goes */
+	get #reach(): WalkReach {
+		return this.is(this.ELEMENT_NODE) ? 'element' : 'tree';
 	}
 }

@@ -423,14 +423,17 @@ dependencies = [
 name = "markuplint-jsx-parser"
 version = "0.0.0"
 dependencies = [
+ "markuplint-js-analysis",
  "markuplint-utf16",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",
  "oxc_diagnostics",
  "oxc_parser",
+ "oxc_semantic",
  "oxc_span",
  "oxc_syntax",
+ "rustc-hash",
  "serde_json",
 ]
 

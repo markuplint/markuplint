@@ -37,6 +37,10 @@ describe('a query for what the output has no element for', () => {
 		['jsx', '<div><Pass><b /></Pass></div>', 'Pass', ['Pass']],
 		['astro', '<X><Fragment slot="a"><b /></Fragment><slot /></X>', '[slot], slot', ['Fragment', 'slot']],
 		['html', '<div><slot name="a"><b></b></slot></div>', '*', ['div', 'slot', 'b']],
+		// What code may render around what it is given is no element that is written
+		['jsx', '<div>{wrap(<b />)}</div>', '*', ['div', 'b']],
+		['jsx', '<div>{wrap(<b />)}</div>', 'div *', ['b']],
+		['jsx', '<div>{wrap(<b />)}<i /></div>', 'div > *', ['i']],
 	] as const)('finds it when the selector names it: %s: %s: %s', async (language, code, selector, names) => {
 		const document = await load(language, code);
 		expect([...document.querySelectorAll(selector)].map(el => el.rawName)).toStrictEqual(names);

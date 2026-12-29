@@ -407,6 +407,9 @@ function relateSiblings<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	other: MLNode<T, O>,
 ): 'alternatives' | 'together' | undefined {
+	if (parent.is(parent.MARKUPLINT_PREPROCESSOR_BLOCK) && parent.rendersChildNodes === 'one') {
+		return 'alternatives';
+	}
 	// Most nodes are neither, and the parent may have many children: they are read only for two that may be
 	const mayBeValues = isUnreadExpression(parent) && !parent.rendersChildNodes;
 	if (!mayBeValues && !(getBehaviorType(one) && getBehaviorType(other))) {
@@ -460,7 +463,7 @@ export function isUnreadExpression<T extends RuleConfigValue, O extends PlainDat
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<T, O>,
 ): node is MLBlock<T, O> {
-	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && isExpression(node.raw);
+	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && (isExpression(node.raw) || !!node.rendersElsewhere);
 }
 
 /**
@@ -613,7 +616,8 @@ function getCodeAroundNodes(
 const NODE = '\0';
 
 /**
- * What is written in an expression whose code the parser does not read, in groups of what it gives together: `[a]` and
+ * What is written in an expression whose code the parser does not read, or in a block of which the parser says that it
+ * renders one of its nodes (`MLBlock#rendersChildNodes`), in groups of what it gives together: `[a]` and
  * `[b, c]` of `{x ? <a /> : [<b />, <c />]}`. It is one group when the expression has one value, and there is none for a
  * block that has nothing in it (`{@render a()}`).
  *
@@ -626,6 +630,9 @@ export function getValuesOfExpression<T extends RuleConfigValue, O extends Plain
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	block: MLBlock<T, O>,
 ): MLChildNode<T, O>[][] {
+	if (block.rendersChildNodes === 'one') {
+		return [...block.getPureChildNodes()].map(node => [node]);
+	}
 	const groups: MLChildNode<T, O>[][] = [];
 	let previous: MLChildNode<T, O> | null = null;
 	for (const node of block.getPureChildNodes()) {
@@ -639,11 +646,22 @@ export function getValuesOfExpression<T extends RuleConfigValue, O extends Plain
 	return groups;
 }
 
-function getEndOffsetWithCloseTag(
+/**
+ * Where the source of a node ends, with its end tag. An element that is not written has no source of its own, but what is in
+ * it does (an unknown one around `<p />` of `{wrap(<p />)}`).
+ *
+ * @param node - A node
+ * @returns The offset
+ */
+export function getEndOffsetWithCloseTag(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<any, any>,
 ): number {
-	return (node.is(node.ELEMENT_NODE) && node.closeTag?.endOffset) || node.endOffset;
+	if (!node.is(node.ELEMENT_NODE)) {
+		return node.endOffset;
+	}
+	const last = node.isOmitted && !node.closeTag ? [...node.getPureChildNodes()].at(-1) : undefined;
+	return last ? getEndOffsetWithCloseTag(last) : (node.closeTag?.endOffset ?? node.endOffset);
 }
 
 /**

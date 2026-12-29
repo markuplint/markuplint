@@ -1,6 +1,6 @@
 import type { ChildNode, Element } from '@markuplint/ml-core';
 
-import { createRule, isConditionInExpression, readValuesOfExpression } from '@markuplint/ml-core';
+import { createRule, getNodesInPlace, isConditionInExpression, readValuesOfExpression } from '@markuplint/ml-core';
 import {
 	getAlternativeContentModels,
 	getContentModel,
@@ -198,5 +198,5 @@ function childrenRenderBlank(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: ChildNode<boolean, Options>,
 ): boolean {
-	return [...node.getPureChildNodes()].every(child => rendersBlank(child));
+	return getNodesInPlace(node).every(child => rendersBlank(child));
 }

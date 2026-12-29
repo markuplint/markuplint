@@ -19,9 +19,11 @@ import {
 	ParserError,
 	Parser,
 	AttrState,
+	createUnknownElement,
 	getNamespace,
 	mayCallFunctionOfTemplate,
 	parseLiteralExpression,
+	readBraceStatements,
 	renameAsHTMLParser,
 } from '@markuplint/parser-utils';
 import { decodeEntities, readTextOfForeignElement } from '@markuplint/shared';
@@ -116,6 +118,43 @@ function rendersChildNodes(
 			return undefined;
 		}
 	}
+}
+
+/**
+ * Whether what is in a block is rendered in another place than the one of the block: where the mixin or the function that it
+ * defines is called, or where the file that it includes has its `yield`.
+ *
+ * @param node - A node of Pug
+ * @see https://pugjs.org/language/mixins.html
+ * @see https://github.com/pugjs/pug/tree/master/packages/pug-linker
+ */
+function rendersElsewhere(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ASTNode,
+): boolean {
+	switch (node.type) {
+		case 'Include':
+		case 'Mixin': {
+			return true;
+		}
+		case 'Code': {
+			// Pug puts the block of a code in braces after the code, also when the code has its own: `- a(() => {`
+			return readBraceStatements(`${node.val}{`, 'js').some(event => event.kind === 'open' && event.givesContent);
+		}
+		default: {
+			return false;
+		}
+	}
+}
+
+/** Whether the nodes have a part of a document that is in no other element */
+function isDocument(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	nodes: readonly ASTNode[],
+): boolean {
+	return nodes.some(
+		node => node.type === 'Doctype' || (node.type === 'Tag' && /^(?:html|head|body)$/i.test(node.name)),
+	);
 }
 
 /**
@@ -276,7 +315,16 @@ class PugParser extends Parser<ASTNode, State> {
 					tokenIncludesFile = this.sliceFragment(originNode.offset, fileEndOffset);
 				}
 
-				return this.visitPsBlock(
+				const children =
+					'block' in originNode && originNode.block
+						? originNode.block.nodes
+						: 'nodes' in originNode
+							? originNode.nodes
+							: [];
+				const isGiven =
+					rendersElsewhere(originNode) && !getTextOnlyElement(parentNode) && !isDocument(children);
+
+				const blocks = this.visitPsBlock(
 					{
 						...tokenIncludesFile,
 						depth,
@@ -287,15 +335,39 @@ class PugParser extends Parser<ASTNode, State> {
 						...(rendersNoOtherElement(originNode) ? { rendersUnknownElement: false } : {}),
 						...readTextOfCode(originNode, tokenIncludesFile.raw),
 					},
-					'block' in originNode && originNode.block
-						? originNode.block.nodes
-						: 'nodes' in originNode
-							? originNode.nodes
-							: [],
+					isGiven ? [] : children,
 					getBlockBehavior(originNode),
 				);
+				return isGiven ? [...blocks, ...this.#visitGivenContent(children, blocks[0])] : blocks;
 			}
 		}
+	}
+
+	/**
+	 * Puts what a block renders in another place in an element that is not known (`createUnknownElement`), so that it is not
+	 * read as the content of the element around the block.
+	 *
+	 * @param nodes - The nodes in the block
+	 * @param block - The block
+	 * @returns What belongs to the ancestors of the block
+	 */
+	#visitGivenContent(
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		nodes: readonly ASTNode[],
+		block: MLASTNodeTreeItem | undefined,
+	): readonly MLASTNodeTreeItem[] {
+		const [first] = nodes;
+		if (!first || block?.type !== 'psblock') {
+			return [];
+		}
+		const element = createUnknownElement(this.createToken(this.sliceFragment(first.offset, first.offset)), {
+			depth: block.depth + 1,
+			namespace: getNamespace(null, block),
+			parentNodeUuid: block.uuid,
+		});
+		const siblings = this.visitChildren(nodes, element);
+		this.appendChild(block, element);
+		return siblings;
 	}
 
 	/**

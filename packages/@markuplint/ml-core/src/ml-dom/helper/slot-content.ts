@@ -6,6 +6,7 @@ import type { KnownChildren, PretenderSlotContent } from '../node/types.js';
 import type { OriginalNode, PlainData, PretenderContent, RuleConfigValue, Slot } from '@markuplint/ml-config';
 
 import { isVoidElement } from '@markuplint/ml-spec';
+import { UNKNOWN_ELEMENT_NAME } from '@markuplint/parser-utils';
 
 import { rendersSomething } from './child-nodes.js';
 import { getGivenNodes, getNodesOfSameSlot } from './given-slot.js';
@@ -14,12 +15,6 @@ import { getGivenNodes, getNodesOfSameSlot } from './given-slot.js';
  * The definition of an element that a component renders inside the one that it stands for.
  */
 export type DeclaredElement = Extract<PretenderContent, { readonly element: string }> & Pick<Slot, 'namespace'>;
-
-/**
- * The name of a virtual element that stands for those that a component renders around something and that its pretender
- * does not tell. It is the name of no element, so that no selector finds it by its name.
- */
-export const UNKNOWN_ELEMENT = '#unknown';
 
 /**
  * What {@link createSlotContent} makes the virtual nodes with. Only `MLElement` can: a virtual element is made of the
@@ -42,7 +37,7 @@ type DeclaredNodeFactory<T extends RuleConfigValue, O extends PlainData> = {
 		knownChildren: KnownChildren | undefined,
 	) => MLElement<T, O>;
 	/**
-	 * Makes an element that stands for those that are not told ({@link UNKNOWN_ELEMENT}).
+	 * Makes an element that stands for those that are not told ({@link UNKNOWN_ELEMENT_NAME}).
 	 *
 	 * @param id - What tells the node from the others that the component declares
 	 * @param parent - The element that it is rendered in
@@ -106,7 +101,7 @@ type Place<T extends RuleConfigValue, O extends PlainData> = {
  * something that is not known is beside the place of them.
  *
  * Each of these is in a virtual element of its own, which stands for the elements around it that are not told
- * ({@link UNKNOWN_ELEMENT}), in the innermost element that has every place that it may be at. So the elements around are
+ * ({@link UNKNOWN_ELEMENT_NAME}), in the innermost element that has every place that it may be at. So the elements around are
  * known to be above it, and nothing is said of the one that it is right in.
  *
  * @template T - The rule configuration value type
@@ -329,7 +324,8 @@ export function getUnknownWrapper<T extends RuleConfigValue, O extends PlainData
 
 /**
  * Whether a node is a virtual element that stands for those that a component renders around what is given to it, as its
- * pretender does not tell which ones they are (`PretenderSlotContent#unknownWrappers`).
+ * pretender does not tell which ones they are (`PretenderSlotContent#unknownWrappers`), or one that a parser puts around
+ * what is given to code (`createUnknownElement` of `@markuplint/parser-utils`).
  *
  * It is no element of the output. A reader takes it as it takes a component that no pretender resolves
  * (`MLElement#isUnresolvedComponent`), which it is one of.
@@ -343,7 +339,7 @@ export function isUnknownWrapper<T extends RuleConfigValue, O extends PlainData>
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<T, O>,
 ): boolean {
-	return node.is(node.ELEMENT_NODE) && node.localName === UNKNOWN_ELEMENT;
+	return node.is(node.ELEMENT_NODE) && node.localName === UNKNOWN_ELEMENT_NAME;
 }
 
 /**

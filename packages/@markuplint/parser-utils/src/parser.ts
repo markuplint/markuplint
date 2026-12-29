@@ -67,6 +67,7 @@ import { PositionFinder } from './position-finder.js';
 import { readErrorPosition } from './read-error-position.js';
 import { shiftPositions } from './shift-leading-bom.js';
 import { sortNodes } from './sort-nodes.js';
+import { wrapGivenContent } from './wrap-given-content.js';
 import { getChildNamespace, getEncoding, getNamespace } from './get-namespace.js';
 import { decodeEntities, hasText, isFatalError, UnexpectedCallError } from '@markuplint/shared';
 
@@ -558,7 +559,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			this.#setRawCode(blocks.replaced);
 			this.#tagNames = blocks.tagNames ?? null;
 			this.#blocks = new BlockIndex(blocks.stack);
-			const { statements, tagsOfStatements, undecidedBlocks } = findFlatStatements(
+			const { statements, tagsOfStatements, undecidedBlocks, given } = findFlatStatements(
 				blocks.source,
 				blocks.stack.map(({ type, index, startTag, taggedCode, endTag }) => ({
 					startOffset: index,
@@ -647,6 +648,10 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 				}
 				nodeList = [fmNode, ...newNodeList];
 			}
+
+			// The steps before it, those of a subclass included, read the tree that the source has
+			timer.push('wrapGivenContent');
+			nodeList = wrapGivenContent(nodeList, given, token => this.createToken(token));
 
 			timer.push('removeCircularRefs');
 			// Remove circular object references (parentNodeUuid/pairNodeUuid are already set)

@@ -1100,3 +1100,22 @@ describe('the fragment that a text is of', () => {
 		expect(textsByFragment(readJSX(source))).toStrictEqual(texts);
 	});
 });
+
+describe('what a framework renders in another place', () => {
+	test.each([
+		['<p>前<template x-teleport="body">中</template>後</p>', [partial('前'), partial('中'), partial('後')]],
+		['<p>前</p><template x-teleport="body"><p>中</p></template><p>後</p>', [whole('前'), whole('中'), whole('後')]],
+	])('alpine: %s: is read apart from what is around it', async (source, blocks) => {
+		expect(textOf(await readWithSpec('alpine', source))).toStrictEqual(blocks);
+	});
+
+	test('jsx: is read apart, as something that no heading is around', () => {
+		const blocks = readJSX('<h2>前{createPortal(<b>中</b>, document.body)}後</h2>');
+		expect(textOf(blocks)).toStrictEqual([partial('前'), partial('中'), partial('後')]);
+		expect(factOf(blocks, 'headingLevel')).toStrictEqual([
+			['前', 2],
+			['中', undefined],
+			['後', 2],
+		]);
+	});
+});

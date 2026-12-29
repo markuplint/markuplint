@@ -1,7 +1,7 @@
 import type { MLASTPreprocessorSpecificBlock } from '@markuplint/ml-ast';
 import type { ParseTemplateResult } from 'astro-eslint-parser';
 
-import { rendersChildNodes, rendersOnlyElements } from '@markuplint/parser-utils';
+import { findGivenElements, rendersChildNodes, rendersOnlyElements } from '@markuplint/parser-utils';
 
 /**
  * The root `astro-eslint-parser` produces for a template. It has the comments of JavaScript of the whole source, which
@@ -48,6 +48,8 @@ export type Node =
 				readonly isImageOfHTML?: true;
 				readonly children: readonly Node[];
 			})
+	/** What stands for the elements that code may render around what it is given (`{wrap(<b />)}`), which are not known */
+	| (Range & { readonly type: 'unknown'; readonly children: readonly Node[] })
 	| (Range &
 			SlotTarget & {
 				readonly type: 'expression';
@@ -194,6 +196,8 @@ export function expressionOf(node: Node): unknown {
  * Empty gaps produce no `text`: an expression that ends with an element
  * (`{a && <b />}`) has no `text` for its closing part, which is the brace alone.
  *
+ * What is given to code that may render something around it is in a node of its own (`unknown`), one for each JSX node.
+ *
  * The nodes of an expression that starts with an element are read by the compiler as those of a template: what is between
  * and after them is a text that it writes to the page (`{<b /> x}` writes `x`, and a comment of JavaScript there as it
  * is). That text is not code.
@@ -206,11 +210,17 @@ function expressionChildren(
 		return [];
 	}
 
+	const given = findGivenElements(container.expression);
 	const children: Node[] = [];
 	// Skip the opening `{`
 	let cursor = container.start + 1;
 	for (const jsx of jsxNodes) {
-		for (const node of convert(jsx)) {
+		const converted = convert(jsx);
+		const nodes: readonly Node[] =
+			given.has(jsx) && converted.some(({ type }) => type === 'element')
+				? [{ type: 'unknown', start: converted[0]!.start, end: converted.at(-1)!.end, children: converted }]
+				: converted;
+		for (const node of nodes) {
 			if (node.start > cursor) {
 				children.push({ type: 'text', start: cursor, end: node.start });
 			}

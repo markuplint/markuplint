@@ -274,7 +274,9 @@ function orUnknownTop<R extends Outcome>(
 		top = parent;
 	}
 	const root = top.getRootNode?.();
-	return root?.isFragment || root?.isTemplateContent ? { match: null, unknown: true } : found;
+	return root?.isFragment || root?.isTemplateContent || top.isRenderedElsewhere
+		? { match: null, unknown: true }
+		: found;
 }
 
 /** The element that a `:has()` is about, with the siblings after it */
@@ -815,7 +817,7 @@ function isTopLevelIn(
 	scope: SelectorNode,
 ): boolean {
 	if (el.getRootNode) {
-		return el.getRootNode() === scope;
+		return !el.isRenderedElsewhere && el.getRootNode() === scope;
 	}
 	const children = 'children' in scope ? [...(scope.children as Iterable<SelectorNode>)] : [];
 	const childNodes = 'childNodes' in scope ? [...(scope.childNodes as Iterable<SelectorNode>)] : [];

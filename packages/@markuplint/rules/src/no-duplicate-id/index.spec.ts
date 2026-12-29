@@ -700,3 +700,31 @@ test.each([
 		expect(violations.map(({ col }) => col)).toStrictEqual(columns);
 	},
 );
+
+test.each<[string, number[]]>([
+	['<template x-teleport.append="#m"><p id="a">a</p></template><p id="a">b</p>', [63]],
+	['<template x-teleport.prepend="#m"><p id="a">a</p></template><p id="a">b</p>', [64]],
+	['<ul><template x-teleport="#m"><li id="a">a</li></template></ul><p id="a">b</p>', [67]],
+	['<template x-ref="t"><template x-teleport="#m"><p id="a">a</p></template></template><p id="a">b</p>', []],
+])('[no-duplicate-id-049] the id in what `x-teleport` renders is one of the page: %s', async (code, columns) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		parser: { '.*': '@markuplint/alpine-parser' },
+		specs: { '.*': '@markuplint/alpine-spec' },
+	});
+	expect(violations.map(({ col }) => col)).toStrictEqual(columns);
+});
+
+test.each<[string, number[]]>([
+	['const f = () => { const a = <b id="a">b</b>; return <><i id="a">c</i>{a}</>; };', [32]],
+	['const f = () => { const a = <b id="a">b</b>; return <>{a}<i id="a">c</i></>; };', [61]],
+	['const a = () => <b id="a">b</b>; const f = () => <><i id="a">c</i>{a()}</>;', [20]],
+	['const f = () => <><b id="a">b</b>{createPortal(<i id="a">c</i>, d)}</>;', [51]],
+	// One of them, and not both
+	['const f = b => { let a; if (b) a = <b id="a">b</b>; else a = <i id="a">c</i>; return <p>{a}</p>; };', []],
+	['const f = b => <p>{createPortal(b ? <b id="a">b</b> : <i id="a">c</i>, d)}</p>;', []],
+	// Whether they are in one page is not known
+	['const f = () => { const a = <b id="a">b</b>; return c(a); }; const g = () => <i id="a">c</i>;', []],
+])('[no-duplicate-id-050] JSX: an id is one of the page where its element is rendered: %s', async (code, columns) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations.map(({ col }) => col)).toStrictEqual(columns);
+});

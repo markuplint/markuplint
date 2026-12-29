@@ -426,4 +426,14 @@ describe('duplicateKey', () => {
 		expect(resolveDirective('x-if', compiled)?.rendersTemplateContent).toBe(true);
 		expect(resolveDirective('x-ref', compiled)).not.toHaveProperty('rendersTemplateContent');
 	});
+
+	test('a pattern tells that the attribute renders the content of a `template` in another place only when it declares it', () => {
+		const compiled = compileDirectivePatterns([
+			{ pattern: '^x-teleport$', isDirective: true, rendersTemplateContentElsewhere: true },
+			{ pattern: '^x-if$', isDirective: true, rendersTemplateContent: true },
+		]);
+		expect(resolveDirective('x-teleport', compiled)?.rendersTemplateContentElsewhere).toBe(true);
+		expect(resolveDirective('x-teleport', compiled)).not.toHaveProperty('rendersTemplateContent');
+		expect(resolveDirective('x-if', compiled)).not.toHaveProperty('rendersTemplateContentElsewhere');
+	});
 });

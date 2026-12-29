@@ -1,7 +1,7 @@
 import type { ChildNode, Document, Element, FlatBranch } from '@markuplint/ml-core';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
-import { getFlatBranchesIn, isConditionalBlock, mayRepeat, rendersOneOf } from '@markuplint/ml-core';
+import { getFlatBranchesIn, getNodesInPlace, isConditionalBlock, mayRepeat, rendersOneOf } from '@markuplint/ml-core';
 
 /**
  * In how many ways the children are read at most. The conditionals of a parent multiply (`n` blocks of `{#if}` without an
@@ -203,7 +203,7 @@ export function getPureNodesOfBranches<T extends RuleConfigValue, O extends Plai
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	parent: ChildNode<T, O>,
 ): ChildNode<T, O>[] {
-	return [...parent.getPureChildNodes()].flatMap(node =>
+	return getNodesInPlace(parent).flatMap(node =>
 		standsForBranch(node) || standsForContent(node) ? getPureNodesOfBranches(node) : [node],
 	);
 }
@@ -224,7 +224,7 @@ export function getNodesOfLoops<T extends RuleConfigValue, O extends PlainData>(
 	parent: ChildNode<T, O>,
 	isInLoop = false,
 ): ChildNode<T, O>[] {
-	return [...parent.getPureChildNodes()].flatMap(node => {
+	return getNodesInPlace(parent).flatMap(node => {
 		if (
 			node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) ||
 			node.isFragment ||

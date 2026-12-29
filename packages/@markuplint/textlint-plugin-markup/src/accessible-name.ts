@@ -3,7 +3,7 @@ import type { MarkupElement, MarkupNode } from './markup.js';
 import type { RenderedText } from './white-space.js';
 import type { ARIAVersion } from '@markuplint/ml-spec';
 
-import { getComputedRole, getFlatBranchesIn } from '@markuplint/ml-core';
+import { getComputedRole, getFlatBranchesIn, getNodesInPlace } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION, isHiddenByMarkup, labelledbyMayReferToUnknownId } from '@markuplint/ml-spec';
 import { splitOnAsciiWhitespace } from '@markuplint/shared';
 
@@ -380,9 +380,7 @@ function holdsExpressionInNameOfSome(nodes: readonly MarkupNode[]): boolean {
 		if (node.is(node.ELEMENT_NODE)) {
 			return holdsExpressionInName(node);
 		}
-		return (
-			node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && holdsExpressionInNameOfSome([...node.getPureChildNodes()])
-		);
+		return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && holdsExpressionInNameOfSome(getNodesInPlace(node));
 	});
 }
 
@@ -408,7 +406,7 @@ function readSvgText(element: MarkupElement, localName: 'desc' | 'title'): reado
 		// What the code in braces renders is read when all of it is told, as in the content of an element
 		if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
 			const pieces = node.renderedText;
-			const holdsNodes = [...node.getPureChildNodes()].some(child => !child.is(child.COMMENT_NODE));
+			const holdsNodes = getNodesInPlace(node).some(child => !child.is(child.COMMENT_NODE));
 			if (holdsNodes || !pieces?.every(piece => piece !== null)) {
 				return null;
 			}
@@ -461,7 +459,7 @@ function showsWords(node: MarkupNode): boolean {
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
 		return (
 			node.renderedText?.some(piece => piece === null || hasWord(piece.text)) !== false ||
-			[...node.getPureChildNodes()].some(child => showsWords(child))
+			getNodesInPlace(node).some(child => showsWords(child))
 		);
 	}
 	return false;

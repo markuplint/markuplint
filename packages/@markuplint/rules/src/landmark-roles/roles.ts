@@ -70,7 +70,12 @@ export function computeLandmarkRoles<O extends PlainData>(
 	 * > - section
 	 */
 	const headers = select('header').filter(header => {
-		return !header.closest('article, aside, main, nav, section') && !hasElement(roles.banner, header);
+		// One that is rendered in another place than the one where it is written may be in such an element there
+		return (
+			!header.isRenderedElsewhere &&
+			!header.closest('article, aside, main, nav, section') &&
+			!hasElement(roles.banner, header)
+		);
 	});
 	roles.banner.push(...headers);
 
@@ -87,7 +92,11 @@ export function computeLandmarkRoles<O extends PlainData>(
 	 * > - section
 	 */
 	const footers = select('footer').filter(footer => {
-		return !footer.closest('article, aside, main, nav, section') && !hasElement(roles.contentinfo, footer);
+		return (
+			!footer.isRenderedElsewhere &&
+			!footer.closest('article, aside, main, nav, section') &&
+			!hasElement(roles.contentinfo, footer)
+		);
 	});
 	roles.contentinfo.push(...footers);
 

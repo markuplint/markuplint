@@ -32,7 +32,27 @@ const BEFORE_EXPRESSION: ReadonlySet<string> = new Set([
 
 /** The methods that call the block given to them for each of the items */
 const LOOP_METHOD =
-	/^(?:(?:reverse_|find_)?each(?:_(?:with_index|with_object|slice|cons|pair|key|value|entry|char))?|times|upto|downto|step|map|flat_map|collect|loop)$/;
+	/^(?:(?:reverse_|find_)?each(?:_(?:with_index|with_object|index|slice|cons|pair|key|value|entry|char|byte|line|child))?|with_index|with_object|times|upto|downto|step|map|flat_map|filter_map|collect|cycle|find_in_batches|in_batches|loop)$/;
+
+/**
+ * The methods that render the block given to them where the call is, with no element around it: `yield`, or `capture` and
+ * nothing more, in the source of Rails. `link_to_if` and the like do it where they make no link.
+ *
+ * Not `content_for`, `provide` and `capture`, which keep what the block renders for another place.
+ *
+ * @see https://api.rubyonrails.org/classes/ActionView/Helpers/CacheHelper.html
+ * @see https://api.rubyonrails.org/classes/ActionView/Helpers/FormHelper.html#method-i-fields_for
+ * @see https://api.rubyonrails.org/classes/ActionView/Helpers/UrlHelper.html#method-i-link_to_if
+ * @see https://api.rubyonrails.org/classes/ActiveSupport/Benchmarkable.html
+ * @see https://api.rubyonrails.org/classes/Array.html#method-i-in_groups_of
+ * @see https://api.rubyonrails.org/classes/Object.html#method-i-with_options
+ * @see https://docs.ruby-lang.org/en/master/Kernel.html#method-i-tap
+ */
+const IN_PLACE_METHOD =
+	/^(?:benchmark|cache(?:_if|_unless)?|fields(?:_for)?|in_groups(?:_of)?|link_to_(?:if|unless(?:_current)?)|tap|then|with_options)$/;
+
+/** A call that has a receiver: `.each`, `&.each`, `::each` */
+const MEMBER = /^(?:&?\.|::)/;
 
 /**
  * Reads what a code of Ruby in an ERB template does to the statements that go on after the code, from the keywords that
@@ -86,7 +106,7 @@ export function readStatements(code: string): readonly StatementEvent[] {
 		}
 		if (kind === 'mark') {
 			if (text in CLOSE_OF) {
-				open({ kind: 'open', name: text, ...(text === '{' ? readBlock(index) : null) });
+				open({ kind: 'open', name: text, ...(text === '{' && isBlockAt(index) ? readBlock(index) : null) });
 			} else if (text in OPEN_OF) {
 				close(OPEN_OF[text]!);
 			}
@@ -160,8 +180,10 @@ export function readStatements(code: string): readonly StatementEvent[] {
 				break;
 			}
 			case 'def': {
-				// It has no `end` when it is written with a `=`
-				events.push({ kind: 'unknown' });
+				if (!isEndlessMethod(index)) {
+					// What is in it is rendered where the method is called
+					open({ kind: 'open', name: 'end', givesContent: true });
+				}
 				break;
 			}
 		}
@@ -172,8 +194,63 @@ export function readStatements(code: string): readonly StatementEvent[] {
 	}
 	return events;
 
-	/** The loop that the block after a call is the body of: `xs.each do |x|`, `xs.each { |x|` */
-	function readBlock(index: number): { readonly type: 'each'; readonly expression: string } | null {
+	/**
+	 * What the method does with the block that starts at the token: it is the body of a loop (`xs.each do |x|`), is rendered
+	 * in place, or is given to code that is not known (`content_tag(:li) do`).
+	 */
+	function readBlock(
+		index: number,
+	): { readonly type: 'each'; readonly expression: string } | { readonly givesContent: true } | null {
+		let first = index;
+		while (first > 0 && tokens[first - 1]!.kind !== 'newline') {
+			first--;
+		}
+		const method = (tokens[index]!.text === 'do' && findCommand(first, index)) || findCallBefore(index);
+		const name = method?.text.replace(/^\W+/, '') ?? '';
+		if (method && LOOP_METHOD.test(name)) {
+			return {
+				type: 'each',
+				expression: code.slice(tokens[first]!.start, method.start).trim(),
+			};
+		}
+		return IN_PLACE_METHOD.test(name) ? null : { givesContent: true };
+	}
+
+	/**
+	 * Whether the method that a `def` defines is an expression after a `=`, and has no `end`: `def a(b) = b`
+	 *
+	 * @see https://docs.ruby-lang.org/en/master/syntax/methods_rdoc.html
+	 */
+	function isEndlessMethod(index: number): boolean {
+		let next = index + 2;
+		while (tokens[next]?.kind === 'value' && MEMBER.test(tokens[next]!.text)) {
+			next++;
+		}
+		if (tokens[next]?.text === '(') {
+			let depth = 0;
+			for (; next < tokens.length; next++) {
+				const { kind, text } = tokens[next]!;
+				if (kind === 'mark' && text in CLOSE_OF) {
+					depth++;
+				} else if (kind === 'mark' && text in OPEN_OF && --depth === 0) {
+					next++;
+					break;
+				}
+			}
+		}
+		const mark = tokens[next];
+		// `def a=(b)` defines what sets `a`, and has an `end`
+		return mark?.text === '=' && code[mark.start + 1] !== '(';
+	}
+
+	/** Whether a `{` starts a block of a method or a lambda, and not a hash (`a = {`) */
+	function isBlockAt(index: number): boolean {
+		const before = tokens[index - 1];
+		return isOperand(before) || (before?.text === '>' && tokens[index - 2]?.text === '-');
+	}
+
+	/** The method that is called right before the token, with its arguments in parentheses or with none */
+	function findCallBefore(index: number): RubyToken | null {
 		let last = index - 1;
 		if (tokens[last]?.kind === 'mark' && tokens[last]!.text === ')') {
 			let depth = 0;
@@ -189,17 +266,58 @@ export function readStatements(code: string): readonly StatementEvent[] {
 		}
 		const method = tokens[last];
 		// A name has the mark that it is after: `.each`
-		if (!method || method.kind === 'mark' || !LOOP_METHOD.test(method.text.replace(/^\W+/, ''))) {
-			return null;
+		return method && method.kind !== 'mark' ? method : null;
+	}
+
+	/**
+	 * The method that is called with arguments that are not in parentheses, whose block a `do` starts, whatever is called in
+	 * the arguments: `link_to` of `link_to a, b.c do`. It is the first one of the innermost brackets that the `do` is in.
+	 */
+	function findCommand(first: number, index: number): RubyToken | null {
+		const found: (RubyToken | null)[] = [null];
+		for (let i = first; i < index; i++) {
+			const token = tokens[i]!;
+			if (token.kind === 'mark' && token.text in CLOSE_OF) {
+				found.push(null);
+			} else if (token.kind === 'mark' && token.text in OPEN_OF) {
+				found.pop();
+			} else if (token.kind === 'word' && BEFORE_EXPRESSION.has(token.text)) {
+				found[found.length - 1] = null;
+			} else if (
+				(token.kind === 'word' || (token.kind === 'value' && MEMBER.test(token.text))) &&
+				isArgument(token, tokens[i + 1]!)
+			) {
+				found[found.length - 1] ??= token;
+			}
 		}
-		let first = last;
-		while (first > 0 && tokens[first - 1]!.kind !== 'newline') {
-			first--;
+		return found.at(-1) ?? null;
+	}
+
+	/** Whether the token starts an argument of the method before it, which has no parentheses */
+	function isArgument(method: RubyToken, { kind, text, start }: RubyToken): boolean {
+		if (start === method.start + method.text.length) {
+			return false;
 		}
-		return {
-			type: 'each',
-			expression: code.slice(tokens[first]!.start, method.start).trim(),
-		};
+		switch (kind) {
+			case 'word': {
+				return !BEFORE_EXPRESSION.has(text);
+			}
+			case 'value': {
+				return !MEMBER.test(text);
+			}
+			case 'mark': {
+				// `a [b]`, `a b: c`, `a -b` as against `a - b` and `a && b`
+				return (
+					text === '[' ||
+					text === '(' ||
+					/^\w/.test(text) ||
+					/^(?:[-*:]|&(?!&)|\*\*)\S/.test(code.slice(start, start + 3))
+				);
+			}
+			default: {
+				return false;
+			}
+		}
 	}
 }
 

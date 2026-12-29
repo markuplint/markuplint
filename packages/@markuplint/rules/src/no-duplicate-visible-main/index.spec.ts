@@ -341,3 +341,23 @@ test.each([
 		expect(violations.map(({ col }) => col)).toStrictEqual(columns);
 	},
 );
+
+test.each<[string, number[]]>([
+	['<main>a</main><template x-teleport="body"><main>b</main></template>', [43]],
+	['<main>a</main><template x-teleport.append="body"><main>b</main></template>', [50]],
+])('[no-duplicate-visible-main-025] the main in what `x-teleport` renders is counted: %s', async (code, columns) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		parser: { '.*': '@markuplint/alpine-parser' },
+		specs: { '.*': '@markuplint/alpine-spec' },
+	});
+	expect(violations.map(({ col }) => col)).toStrictEqual(columns);
+});
+
+test.each<[string, number[]]>([
+	['const f = () => { const a = <main>b</main>; return <><main>a</main>{a}</>; };', [29]],
+	['const f = () => { const a = <main>b</main>; return <>{a}<main>a</main></>; };', [57]],
+	['const f = b => { const a = b ? <main>b</main> : <main>c</main>; return <div>{a}</div>; };', []],
+])('[no-duplicate-visible-main-026] JSX: the main that a variable gives is counted: %s', async (code, columns) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations.map(({ col }) => col)).toStrictEqual(columns);
+});

@@ -17,6 +17,8 @@ description: ポップオーバートリガーと対応するターゲットが�
 - `popovertarget`属性
 - [Invoker Commands API](https://open-ui.org/components/invokers.explainer/)（ポップオーバー関連の`command`値（`toggle-popover`、`show-popover`、`hide-popover`）を持つ`commandfor`属性）
 
+フレームワークが別の場所にレンダリングするポップオーバー（Alpine.jsの`<template x-teleport>`の内容、JSXの`createPortal()`の第1引数など）は、その内容の外にあるトリガーとの間に何があるかがわからないため、検査しません。
+
 コンポーネント自身がレンダリングするポップオーバー（[プリテンダー](/docs/guides/beyond-html#pretenders)が`contents`またはスロットのラッパー要素として宣言したもの）は検査しません。ターゲットを、トリガーの後ろに書かれたノードの中から検索するためです。詳しくは[コンポーネントと条件分岐の扱い](/docs/guides/beyond-html#what-the-rules-read)を参照してください。
 
 ❌ 間違ったコード例

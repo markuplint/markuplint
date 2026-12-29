@@ -1034,3 +1034,41 @@ describe('the order of the tree', () => {
 		expect(await raws(`<h1>a</h1><table>${cell}<%- x %><p>b</p></table>`, 'ejs')).toStrictEqual(['<h3>']);
 	});
 });
+
+test.each<[string, string[]]>([
+	['<h1>a</h1><template x-teleport="body"><h3>b</h3></template>', []],
+	['<h1>a</h1><template x-teleport="body"><h2>b</h2></template><h3>c</h3>', ['<h3>']],
+	['<template x-teleport="body"><div><h1>a</h1><h3>b</h3></div></template>', ['<h3>']],
+	// What is above the two is not known, and is the same for both
+	['<template x-teleport="body"><h1>a</h1><h3>b</h3></template>', ['<h3>']],
+])(
+	'[no-skipped-heading-level-066] a heading that `x-teleport` renders is not after the one that it is written after: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/alpine-parser' },
+			specs: { '.*': '@markuplint/alpine-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);
+
+test.each<[string, string[]]>([
+	['const f = () => { const a = <h3>b</h3>; return <><h1>a</h1>{a}</>; };', ['<h3>']],
+	['const f = () => { const a = <h3>b</h3>; return <><h1>a</h1><h2>c</h2>{a}</>; };', []],
+	['const f = () => { const a = <h2>b</h2>; return <><h1>a</h1>{a}<h3>c</h3></>; };', []],
+	['const f = () => <><h1>a</h1>{createPortal(<h3>b</h3>, c)}</>;', []],
+])('[no-skipped-heading-level-067] JSX: a heading comes where it is rendered: %s', async (code, raws) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+});
+
+test.each([
+	'const A = () => <div><h1>a</h1>{h()}<table>{rows}</table></div>; function h() { return <h3>c</h3>; }',
+	'function h() { return <h3>c</h3>; } const A = () => <div><h1>a</h1>{h()}<table>{rows}</table></div>;',
+])(
+	'[no-skipped-heading-level-068] JSX: the code in a table is not before what is rendered before it: %s',
+	async code => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(['<h3>']);
+	},
+);

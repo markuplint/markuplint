@@ -84,29 +84,37 @@ const spec: ExtendedSpec = {
 		/**
 		 * Static directives: x-data, x-init,
 		 * x-modelable, x-effect, x-ref, x-id
-		 *
-		 * `x-teleport.prepend` and `x-teleport.append` put the content before or after the element that their value selects.
-		 * They do not have `rendersTemplateContent`, as it would take the content for what is rendered where the
-		 * `<template>` is written.
-		 *
-		 * @see https://github.com/alpinejs/alpine/blob/main/packages/alpinejs/src/directives/x-teleport.js
 		 */
 		{
-			pattern: '^x-(?:data|init|modelable|effect|ref|id|teleport\\.(?:prepend|append))$',
+			pattern: '^x-(?:data|init|modelable|effect|ref|id)$',
 			isDirective: true,
 		},
 		/**
-		 * The directives of a `<template>` whose content Alpine.js renders: a copy of it after the `<template>`
-		 * (`x-if`, `x-for`), or in the element that the value of `x-teleport` selects.
+		 * The directives of a `<template>` whose content Alpine.js renders where the `<template>` is: a copy of it after
+		 * the `<template>`.
 		 *
 		 * @see https://alpinejs.dev/directives/if
 		 * @see https://alpinejs.dev/directives/for
-		 * @see https://alpinejs.dev/directives/teleport
 		 */
 		{
-			pattern: '^x-(?:for|if|teleport)$',
+			pattern: '^x-(?:for|if)$',
 			isDirective: true,
 			rendersTemplateContent: true,
+		},
+		/**
+		 * `x-teleport` puts a copy of the content of a `<template>` in the element that its value selects, and before or
+		 * after that element with `.prepend` or `.append`.
+		 *
+		 * Each directive of a `<template>` runs on its own and makes its own copy, so one that has `x-if` or `x-for` as
+		 * well renders the content after itself too. That copy is the one that is checked, as what is around it is known.
+		 *
+		 * @see https://alpinejs.dev/directives/teleport
+		 * @see https://github.com/alpinejs/alpine/blob/main/packages/alpinejs/src/directives/x-teleport.js
+		 */
+		{
+			pattern: '^x-teleport(?:\\.(?:prepend|append))?$',
+			isDirective: true,
+			rendersTemplateContentElsewhere: true,
 		},
 		/**
 		 * `x-show` shows and hides the element with the `display` property.

@@ -68,6 +68,11 @@ export type DirectiveResolution = {
 	 */
 	readonly rendersTemplateContent?: true;
 	/**
+	 * Whether the matched pattern says that the attribute renders the content of a `<template>` in another place
+	 * ({@link DirectivePattern.rendersTemplateContentElsewhere}).
+	 */
+	readonly rendersTemplateContentElsewhere?: true;
+	/**
 	 * Present only when the matched pattern declares it.
 	 */
 	readonly expressionLanguage?: ExpressionLanguage;
@@ -165,6 +170,7 @@ export function resolveDirective(
 			...(pattern.isTextContent ? { isTextContent: true as const } : {}),
 			...(pattern.togglesDisplay ? { togglesDisplay: true as const } : {}),
 			...(pattern.rendersTemplateContent ? { rendersTemplateContent: true as const } : {}),
+			...(pattern.rendersTemplateContentElsewhere ? { rendersTemplateContentElsewhere: true as const } : {}),
 			valueType: pattern.valueType,
 			isDuplicatable,
 			...(pattern.expressionLanguage ? { expressionLanguage: pattern.expressionLanguage } : {}),

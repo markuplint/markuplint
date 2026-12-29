@@ -15,6 +15,8 @@ import {
 	AttrState,
 	Parser,
 	ParserError,
+	UNKNOWN_ELEMENT_NAME,
+	createUnknownElement,
 	getNamespace,
 	inferFragmentNamespace,
 	readRenderedText,
@@ -161,9 +163,9 @@ class AstroParser extends Parser<Node> {
 					start >= offset &&
 					end <= endOffset &&
 					// The text between the elements of the code is not one of them
-					!expression.children.some(
-						child => child.type === 'element' && child.start <= start && end <= child.end,
-					),
+					!expression.children
+						.flatMap(child => (child.type === 'unknown' ? child.children : [child]))
+						.some(child => child.type === 'element' && child.start <= start && end <= child.end),
 			)
 			.flatMap(({ start, end }) =>
 				this.visitComment(
@@ -248,6 +250,20 @@ class AstroParser extends Parser<Node> {
 							...(originNode.isBundled ? { namespace: getNamespace(null, parentNode) } : {}),
 						},
 					},
+				);
+			}
+			case 'unknown': {
+				const place = this.sliceFragment(offset, offset);
+				const element = createUnknownElement(this.createToken(place), {
+					depth,
+					namespace: getNamespace(null, parentNode),
+					parentNodeUuid: parentNode?.uuid ?? null,
+				});
+				// It has no tag to read
+				return super.visitElement(
+					{ ...place, depth, parentNode, nodeName: element.nodeName },
+					originNode.children,
+					{ overwriteProps: element },
 				);
 			}
 			case 'expression': {
@@ -684,10 +700,12 @@ function getSlotTarget(
 	{ slotTarget }: Extract<Node, { readonly type: 'element' | 'expression' }>,
 	parentNode: MLASTParentNode | null,
 ): Pick<MLASTElement, 'slotTarget'> {
+	// The compiler reads the element in the expression, whatever its code does with it
+	const holder = parentNode?.nodeName === UNKNOWN_ELEMENT_NAME ? parentNode.parentNode : parentNode;
 	const isInComponent =
-		parentNode?.type === 'psblock'
-			? parentNode.slotTarget !== undefined
-			: parentNode?.elementType === 'authored' && !parentNode.isFragment;
+		holder?.type === 'psblock'
+			? holder.slotTarget !== undefined
+			: holder?.elementType === 'authored' && !holder.isFragment;
 	return isInComponent && slotTarget !== undefined ? { slotTarget } : {};
 }
 
