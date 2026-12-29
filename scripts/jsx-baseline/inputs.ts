@@ -3,7 +3,7 @@
  *
  * - The snippets (`fixtures/snippets/*.json`, lists of code) are for the parser. `syntax` has the syntax that TypeScript
  *   and JavaScript allow or refuse around JSX, `positions` one `<x-a/>` in each place of the grammar that an expression
- *   can be in, those where the parser finds none included, and `boundaries` the characters, names, attributes and texts
+ *   can be in, and `boundaries` the characters, names, attributes and texts
  *   that a position or a decoded value goes wrong on.
  * - `components` (`fixtures/components`) is a project whose components a scanner has to follow through variables,
  *   branches, props, wrappers and modules, and a page (`page.tsx`) that is wrong only when it is known what they render.
