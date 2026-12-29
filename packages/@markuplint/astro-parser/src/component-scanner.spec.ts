@@ -4,6 +4,15 @@ import { componentScanner } from './component-scanner.js';
 
 describe('componentScanner (Astro)', () => {
 	describe('scanComponent', () => {
+		test('decodes the character references of the values, as the language does', () => {
+			const attrsOf = (source: string) => componentScanner.scanComponent(source)!.attrs;
+			expect(attrsOf('<p title="&#116;rue &amp; b" lang="&notit" />')).toStrictEqual([
+				{ name: 'title', value: 'true & b' },
+				{ name: 'lang', value: '&notit' },
+			]);
+			expect(attrsOf('<Item title="a &amp; b" />')).toStrictEqual([{ name: 'title', value: 'a &amp; b' }]);
+		});
+
 		test('extracts root element and attrs from a simple component', () => {
 			const source = `---
 ---

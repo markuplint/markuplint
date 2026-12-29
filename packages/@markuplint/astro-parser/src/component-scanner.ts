@@ -8,7 +8,7 @@ import type {
 } from '@markuplint/ml-ast';
 
 import type { NamespaceSubject, TemplateLanguage, TemplateNode } from '@markuplint/parser-utils';
-import { getEncoding, getNamespaceBelow, hasNamedRoot, readTemplate } from '@markuplint/parser-utils';
+import { decodeValueOf, getEncoding, getNamespaceBelow, hasNamedRoot, readTemplate } from '@markuplint/parser-utils';
 import { keepsWhiteSpaceOfAstro, readText } from '@markuplint/shared';
 
 import { parser } from './parser.js';
@@ -177,7 +177,7 @@ function extractAttrs(el: MLASTElement): ComponentScanAttr[] {
 		} else if (value === '') {
 			addAttr(attrs, { name: attr.nodeName });
 		} else {
-			addAttr(attrs, { name: attr.nodeName, value });
+			addAttr(attrs, { name: attr.nodeName, value: decodeValueOf(value, el, parser) });
 		}
 	}
 	return attrs;
