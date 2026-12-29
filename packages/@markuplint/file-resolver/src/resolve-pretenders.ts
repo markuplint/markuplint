@@ -139,6 +139,10 @@ export type PretenderResolver = {
 export type PretenderDiskRecord = {
 	/** @returns Whether the caches hold, as far as it is known */
 	isCurrent(): boolean;
+	/** Whether the caches have been cleared since */
+	readonly isClosed?: boolean;
+	/** How many files and directories {@link isCurrent} asks the disk for */
+	readonly size?: number;
 	/** @param filePath - The absolute path of a file or a directory that is about to be read */
 	recordRead(filePath: string): void;
 	/**
@@ -461,9 +465,49 @@ export function hasResolvableCollision(pretenders: readonly Pretender[]): boolea
  *   before the record, which the range of the peer dependency allows
  */
 export async function invalidatePretenderResolutionCaches(): Promise<PretenderDiskRecord | undefined> {
-	let clearPretenderCaches: typeof Pretenders.clearPretenderCaches;
+	const pretenders = await loadForCaches();
+	return pretenders?.clearPretenderCaches();
+}
+
+/**
+ * Gives the caches of `@markuplint/pretenders` to one more host: as they are when the disk is still as it was when they were
+ * made, and cleared as {@link invalidatePretenderResolutionCaches} does when not.
+ *
+ * @returns The record of the caches. `undefined` for the same reasons as there
+ */
+export async function sharePretenderResolutionCaches(): Promise<PretenderDiskRecord | undefined> {
+	const pretenders = await loadForCaches();
+	const record = pretenders?.getPretenderDiskRecord?.();
+	return record?.isCurrent() ? record : pretenders?.clearPretenderCaches();
+}
+
+/**
+ * Takes in that a file has been written, for the caches of `@markuplint/pretenders`.
+ *
+ * @param filePath - The absolute path of the file
+ * @returns Whether a pretender that has been resolved can be another one now
+ */
+export async function notePretenderFileWritten(filePath: string): Promise<boolean> {
+	const pretenders = await loadForCaches();
+	if (!pretenders?.notePretenderFileWritten) {
+		pretenders?.clearPretenderCaches();
+		return true;
+	}
+	return pretenders.notePretenderFileWritten(filePath);
+}
+
+/**
+ * The functions for the caches. Those that came later are not in each version that the range of the peer dependency
+ * allows.
+ */
+type CacheFunctions = Pick<typeof Pretenders, 'clearPretenderCaches'> &
+	Partial<Pick<typeof Pretenders, 'getPretenderDiskRecord' | 'notePretenderFileWritten'>>;
+
+async function loadForCaches(): Promise<CacheFunctions | undefined> {
 	try {
-		({ clearPretenderCaches } = await import('@markuplint/pretenders'));
+		const { clearPretenderCaches, getPretenderDiskRecord, notePretenderFileWritten } =
+			await import('@markuplint/pretenders');
+		return { clearPretenderCaches, getPretenderDiskRecord, notePretenderFileWritten };
 	} catch (error: unknown) {
 		// Clearing is best-effort, and what needs the package fails on its own with the reason when it is
 		// loaded, so a package that fails to load is logged and left to that. Tier-1-shaped errors are not
@@ -473,5 +517,4 @@ export async function invalidatePretenderResolutionCaches(): Promise<PretenderDi
 		}
 		return undefined;
 	}
-	return clearPretenderCaches();
 }
