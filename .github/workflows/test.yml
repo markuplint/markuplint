@@ -12,7 +12,7 @@ name: Test
 # The VS Code extension (`vscode`) is tested on Linux and Windows in the merge queue when any package
 # changes, and on a pull request only when the extension itself does.
 #
-# Everything else (macOS, the specs on Windows, Node.js 24, isolated-env, Bun, Deno) is in
+# Everything else (macOS, the specs on Windows, Node.js 24, isolated-env, consumer, Bun, Deno) is in
 # `nightly.yml`, which runs once a day on `dev` and opens an Issue when it fails. Only the native
 # code by itself runs on the other platforms before a change that touches it is on `dev`: in the
 # merge queue, all but the run on macOS on arm64 (`js-native.yml`, below). A pull request has it on
@@ -470,7 +470,7 @@ jobs:
                   # A run shows nothing of what it left out, and a green push reads as "tested", so the
                   # summary says it. The list is that of `nightly.yml`: keep them together.
                   if [ "$EVENT_NAME" = pull_request ]; then
-                      echo 'The specs this change cannot reach, other OSes, Node.js 24, isolated-env, Bun and Deno run in the nightly tests on dev, not on a pull request. On a pull request into dev, the Docker image is built only when the image itself changes: the merge queue also builds it for a change to what is installed and built in it, and the nightly tests build it every night. The VS Code extension is tested only when it or the language server changes: the merge queue tests it for a change to any package. The native code, when the change touches it, runs here on Linux x64 and as WebAssembly: the merge queue has the other platforms, and the push to dev the run on macOS on arm64.' >> "$GITHUB_STEP_SUMMARY"
+                      echo 'The specs this change cannot reach, other OSes, Node.js 24, isolated-env, consumer, Bun and Deno run in the nightly tests on dev, not on a pull request. On a pull request into dev, the Docker image is built only when the image itself changes: the merge queue also builds it for a change to what is installed and built in it, and the nightly tests build it every night. The VS Code extension is tested only when it or the language server changes: the merge queue tests it for a change to any package. The native code, when the change touches it, runs here on Linux x64 and as WebAssembly: the merge queue has the other platforms, and the push to dev the run on macOS on arm64.' >> "$GITHUB_STEP_SUMMARY"
                   elif [ "$EVENT_NAME" = merge_group ]; then
                       echo 'The whole suite ran on Linux and Node.js 26. The nightly tests on dev run the rest. The Docker image is built here only when the change touches it or what is installed and built in it: the nightly tests build it every night. The native code, when the change touches it, does not run here on macOS on arm64: the push to dev has that.' >> "$GITHUB_STEP_SUMMARY"
                   elif [ "$EVENT_NAME" = push ]; then

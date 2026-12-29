@@ -2702,7 +2702,6 @@ __metadata:
     "@markuplint/vue-parser": "npm:5.11.0"
     glob: "npm:^15.0.9"
     meow: "npm:^14.1.0"
-    typescript: "npm:~6.0.3"
   peerDependencies:
     "@markuplint/astro-parser": ^5.4.0
     "@markuplint/js-native-wasm32": ^5.11.0
@@ -2835,6 +2834,7 @@ __metadata:
     "@markuplint/parser-utils": "npm:5.11.0"
     "@typescript-eslint/types": "npm:8.77.0"
     "@typescript-eslint/typescript-estree": "npm:8.77.0"
+    typescript: "npm:~6.0.3"
   languageName: unknown
   linkType: soft
 

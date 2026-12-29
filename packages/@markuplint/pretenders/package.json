@@ -36,8 +36,7 @@
 		"@markuplint/parser-utils": "5.11.0",
 		"@markuplint/shared": "5.9.0",
 		"glob": "^15.0.9",
-		"meow": "^14.1.0",
-		"typescript": "~6.0.3"
+		"meow": "^14.1.0"
 	},
 	"devDependencies": {
 		"@markuplint/astro-parser": "5.11.0",

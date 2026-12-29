@@ -1,12 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { isBuiltin } from 'node:module';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire, isBuiltin } from 'node:module';
 import path from 'node:path';
 
 import { globSync } from 'glob';
 import ts from 'typescript';
 import { describe, expect, test } from 'vitest';
 
-import { readWorkspaceManifests } from './workspace-manifests.js';
+import { isInternal, readWorkspaceManifests } from './workspace-manifests.js';
 
 /**
  * Guards that every published package declares the packages that its code loads and its types import.
@@ -14,7 +14,7 @@ import { readWorkspaceManifests } from './workspace-manifests.js';
  * One that is not declared is found only where the layout of `node_modules` happens to have it in reach: with npm, and
  * with pnpm by its hoisting. Yarn with `nodeLinker: pnp` or `nodeLinker: pnpm` finds only what the package, or the
  * project itself, declares. Neither the workspace nor the sandboxes of `test/isolated-env` show it, as every package is
- * in reach there.
+ * in reach there. `scripts/consumer/` does for the packages that its projects have, a night after the merge.
  *
  * A package of this repository is often loaded by a name that no `import` has (`import(name)`, or a function that takes
  * the name), which a linter does not see. So each string of the code that is the name of one, with or without a path
@@ -25,8 +25,10 @@ import { readWorkspaceManifests } from './workspace-manifests.js';
  * A type that is not found is an error (TS2307) in a project that checks types without `skipLibCheck`. The types of a
  * package that has none of its own are in the one of `@types`.
  *
- * Not seen: a package of others that is loaded by a name in a string (`require.resolve('foo')`), and a peer that a
- * dependency asks for and the package does not pass on.
+ * A peer that a dependency of others requires is the same case one step further: no installer but npm and pnpm brings it
+ * unless the package declares it, as a dependency or as a peer of its own.
+ *
+ * Not seen: a package of others that is loaded by a name in a string (`require.resolve('foo')`).
  *
  * The specs read built output, so `yarn build` must have run. It leaves the output of a source that is gone, which
  * counts here as well: delete it.
@@ -50,6 +52,12 @@ const NAMED_ONLY: Readonly<Record<string, readonly string[]>> = {
 	'@markuplint/file-resolver': ['@markuplint/rule-*'],
 	// It tells an error about the package from the others
 	'@markuplint/language-server': ['@markuplint/pretenders'],
+};
+
+/** The peers that a dependency of others requires and that a package does without. */
+const UNUSED_PEERS: Readonly<Record<string, readonly string[]>> = {
+	// `vue-eslint-parser` loads it only for the rules of a plugin that hook into the template, which markuplint has not
+	'@markuplint/vue-parser': ['eslint'],
 };
 
 /** The package that a specifier is of, or nothing for a file and for a module of the runtime. */
@@ -145,6 +153,41 @@ const published = manifests
 			...Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies, ...pkg.peerDependencies }),
 		]),
 	}));
+
+/** The peers that the dependencies of a package require, each once, those of the packages of this repository left out. */
+function requiredPeersOf({ name, dependencies, optionalDependencies }: (typeof manifests)[number]): readonly string[] {
+	const require = createRequire(path.join(packagesDir, name, 'package.json'));
+	const peers = Object.keys({ ...dependencies, ...optionalDependencies })
+		.filter(dependency => !isInternal(dependency))
+		.flatMap(dependency => {
+			// Not by its `package.json`, which `exports` can hide
+			const directory = (require.resolve.paths(dependency) ?? [])
+				.map(modules => path.join(modules, dependency))
+				.find(candidate => existsSync(candidate));
+			if (directory === undefined) {
+				throw new Error(`${dependency} is not installed`);
+			}
+			const { peerDependencies = {}, peerDependenciesMeta = {} } = JSON.parse(
+				readFileSync(path.join(directory, 'package.json'), 'utf8'),
+			) as Pick<(typeof manifests)[number], 'peerDependencies' | 'peerDependenciesMeta'>;
+			return Object.keys(peerDependencies).filter(peer => peerDependenciesMeta[peer]?.optional !== true);
+		});
+	return [...new Set(peers)].toSorted();
+}
+
+describe('the peers that the dependencies of a published package require', () => {
+	const required = manifests
+		.filter(pkg => pkg.private !== true)
+		.map(pkg => ({
+			name: pkg.name,
+			missing: requiredPeersOf(pkg).filter(peer => !pkg.dependencies?.[peer] && !pkg.peerDependencies?.[peer]),
+		}));
+
+	test.each(required)('$name declares them', ({ name, missing }) => {
+		// The exceptions are compared as well: one that is no longer needed has to go
+		expect(missing).toStrictEqual(UNUSED_PEERS[name] ?? []);
+	});
+});
 
 describe('the packages that a published package loads', () => {
 	test('are found in an import, in a string, and in the start of a template', () => {
