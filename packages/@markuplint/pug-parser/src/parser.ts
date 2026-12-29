@@ -22,6 +22,7 @@ import {
 	getNamespace,
 	mayCallFunctionOfTemplate,
 	parseLiteralExpression,
+	renameAsHTMLParser,
 } from '@markuplint/parser-utils';
 import { decodeEntities, readTextOfForeignElement } from '@markuplint/shared';
 
@@ -513,19 +514,32 @@ class PugParser extends Parser<ASTNode, State> {
 		flatBlocks: ReadonlySet<ASTNode>,
 	): readonly MLASTNodeTreeItem[] {
 		const placed: MLASTNodeTreeItem[] = [];
+		/** The node that is in the place of each one, by its `uuid`: what a node that the HTML parser moves is before */
+		const placedOf = new Map<string, string>();
+		const place = ({ node }: MappedNode, placedNodes: readonly MLASTNodeTreeItem[]) => {
+			const target = 'movedBeforeUuid' in node && node.movedBeforeUuid && placedOf.get(node.movedBeforeUuid);
+			for (const placedNode of placedNodes) {
+				Object.assign(placedNode, target ? { movedBeforeUuid: target } : {});
+			}
+			if (placedNodes[0]) {
+				placedOf.set(node.uuid, placedNodes[0].uuid);
+			}
+			placed.push(...placedNodes);
+		};
 		for (let i = 0; i < nodes.length; i++) {
-			const { node, part, html, startsInCDATASection, children } = nodes[i]!;
+			const mapped = nodes[i]!;
+			const { node, part, html, startsInCDATASection, children } = mapped;
 			if (part?.kind === 'end-tag' || part?.kind === 'hole-end') {
 				continue;
 			}
 			const originNode = part?.node;
 			if (originNode) {
 				if (!this.state.splitHtml.expanded.has(originNode)) {
-					placed.push(...this.nodeize(originNode, parentNode, depth));
+					place(mapped, this.nodeize(originNode, parentNode, depth));
 					continue;
 				}
 				const pugNodes = this.nodeize(withoutChildren(originNode), parentNode, depth);
-				placed.push(...pugNodes);
+				place(mapped, pugNodes);
 				if (flatBlocks.has(originNode)) {
 					Object.assign(pugNodes[0]!, { blockBehavior: null, rendersNothing: true, renderedText: [] });
 					continue;
@@ -549,14 +563,14 @@ class PugParser extends Parser<ASTNode, State> {
 			if (node.type === 'text') {
 				const { raw, offset, line, col } = node;
 				const token = { raw, offset, line, col, depth, parentNode };
-				placed.push(...this.#visitTextOf(html, token, startsInCDATASection));
+				place(mapped, this.#visitTextOf(html, token, startsInCDATASection));
 				continue;
 			}
 			Object.assign(node, { depth, parentNode, parentNodeUuid: parentNode?.uuid ?? null });
 			if ('childNodes' in node) {
 				Object.assign(node, { childNodes: [] });
 			}
-			placed.push(node);
+			place(mapped, [node]);
 			this.#placeChildren(node, children, flatBlocks);
 		}
 		return placed;
@@ -646,6 +660,7 @@ class PugParser extends Parser<ASTNode, State> {
 		};
 
 		const siblings = this.visitChildren(childNodes, startTag);
+		renameAsHTMLParser(startTag);
 
 		return [startTag, ...siblings];
 	}

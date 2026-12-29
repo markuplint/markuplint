@@ -1,10 +1,10 @@
-import type { ChildNode, ContentModelResult, Element, Options, Specs, TagRule } from './types.js';
+import type { ChildNode, ContentModelResult, Element, Mode, Options, Specs, TagRule } from './types.js';
 import type { ContentModel, PermittedContentPattern } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
 import { isUnknownWrapper } from '@markuplint/ml-core';
 
-import { createModel, hasUserTagRule, resolveAlternativeContentModels } from './content-model.js';
+import { findTagRule, hasSpec, resolveAlternativeContentModels, resolveContentModel } from './content-model.js';
 import { expandChildren, getContentOwner, getSlotContent } from './slot-content.js';
 import { getDisallowedNodes, isChoice, isModel, isTransparent, normalizeModel, toModelSelector } from './utils.js';
 
@@ -28,6 +28,8 @@ type Condition = {
  *
  * What the component renders by itself is not reported here: that is judged in the file of the component.
  *
+ * Each of these elements is judged by the content model of the specification, and by the tag rule for its name.
+ *
  * @param el - The element whose children are validated: a component, or an element that a component that stands for a
  *   fragment is written in
  * @param rules - The user's tag rules
@@ -41,10 +43,12 @@ export function validateAroundGiven(
 	options: Options,
 ): ContentModelResult[] {
 	const results: ContentModelResult[] = [];
-	for (const [child, parent] of getChildrenAroundGiven(el, options)) {
-		const disallowed = findDisallowed(parent, child, rules);
+	for (const [child, parent, mode] of [...getChildrenAroundGiven(el, options)].flatMap(([child, parent]) =>
+		getModes(parent, rules).map(mode => [child, parent, mode] as const),
+	)) {
+		const disallowed = findDisallowed(parent, child, rules, mode);
 		// The component renders the others by itself
-		const ignoresComponents = options.ignoreHasMutableChildren && !hasUserTagRule(parent, rules, 'pretended');
+		const ignoresComponents = options.ignoreHasMutableChildren && mode === 'pretended';
 		const not = disallowed?.nodes.find(
 			node =>
 				node !== child &&
@@ -62,6 +66,15 @@ export function validateAroundGiven(
 		});
 	}
 	return results;
+}
+
+/** What an element is judged by: the specification, when it has the element, and the tag rule for the name of it */
+function getModes(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	rules: readonly TagRule[],
+): readonly Mode[] {
+	return [...(hasSpec(el) ? ['pretended' as const] : []), ...(findTagRule(el, rules) ? ['tag-rule' as const] : [])];
 }
 
 /**
@@ -125,10 +138,12 @@ function findDisallowed(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	child: Element,
 	rules: readonly TagRule[],
+	mode: Mode,
 ): (Condition & { readonly nodes: readonly ChildNode[] }) | null {
-	const { model, specs } = createModel(parent, rules, 'pretended');
-	const [first, ...others] = [model, ...resolveAlternativeContentModels(parent, rules, specs, 'pretended')].map(
-		contents => findDisallowedBy(contents, child, specs),
+	const model = resolveContentModel(parent, rules, mode);
+	const { specs } = parent.ownerMLDocument;
+	const [first, ...others] = [model, ...resolveAlternativeContentModels(parent, rules, mode)].map(contents =>
+		findDisallowedBy(contents, child, specs),
 	);
 	if (!first || others.includes(null)) {
 		return null;

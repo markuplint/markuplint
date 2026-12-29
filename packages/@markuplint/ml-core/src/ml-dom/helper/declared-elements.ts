@@ -63,7 +63,7 @@ export function isPretenderDeclaredElement<T extends RuleConfigValue, O extends 
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
- * @param elements - Elements in the order of the markup
+ * @param elements - Elements in tree order
  * @returns The elements of the markup, and the declared elements of each pretender among them
  */
 export function withPretenderDeclaredElements<T extends RuleConfigValue, O extends PlainData>(

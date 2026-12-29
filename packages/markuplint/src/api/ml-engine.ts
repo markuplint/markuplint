@@ -18,10 +18,15 @@ import {
 } from '@markuplint/file-resolver';
 import path from 'node:path';
 
-import { applyRuleAliasesToConfig, mergeConfig } from '@markuplint/ml-config';
+import {
+	applyRuleAliasesToConfig,
+	mergeConfig,
+	mergeSeverity,
+	omitInvalidSeverityOptions,
+} from '@markuplint/ml-config';
 import { CONFIG_ERROR_RULE_ID, MLCore, convertRuleset } from '@markuplint/ml-core';
 import { ruleAliasTable } from '@markuplint/rules';
-import { ConfigLoadError, InvalidRegexLiteralError, isFatalError } from '@markuplint/shared';
+import { ConfigLoadError, ConfigParserError, InvalidRegexLiteralError, isFatalError } from '@markuplint/shared';
 import { Emitter } from 'strict-event-emitter';
 
 import { log as coreLog, verbosely } from '../debug.js';
@@ -675,7 +680,7 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 	 * rejecting {@link exec} and ending a run that has other files to lint.
 	 *
 	 * The other `errs` (a rule or a plugin that is not found, an invalid
-	 * selector, a circular `extends`) leave the rest of the config usable, so
+	 * selector or severity, a circular `extends`) leave the rest of the config usable, so
 	 * they stay `config-error` warnings that `MLCore.verify()` reports.
 	 */
 	async #provide(cache = true): Promise<MLFabric | null> {
@@ -734,10 +739,8 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 			return null;
 		}
 
-		const severity = {
-			...configSet.config.severity,
-			...this.#options?.severity,
-		};
+		const severityOptions = omitInvalidSeverityOptions(this.#options?.severity);
+		const severity = mergeSeverity(configSet.config.severity, severityOptions.options) ?? {};
 
 		let pretenders: readonly Pretender[];
 		try {
@@ -797,7 +800,13 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 			rules,
 			locale,
 			ruleCommonSettings,
-			configErrors: configSet.errs,
+			// A new array: that of the config set is in the cache of the provider, which other files read
+			configErrors: [
+				...configSet.errs,
+				...severityOptions.invalid.map(
+					({ message, raw }) => new ConfigParserError(message, { filePath: 'the options', raw }),
+				),
+			],
 			ruleDeprecations: configSet.ruleDeprecations,
 		};
 	}
@@ -844,6 +853,7 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 					mergeConfig(this.#options.defaultConfig),
 					undefined,
 					this.#options.defaultConfig,
+					'the option "defaultConfig"',
 				);
 			configLog('defaultConfigKey: %s', defaultConfigKey ?? 'N/A');
 			this.emit('log', 'defaultConfigKey', defaultConfigKey ?? 'N/A');
@@ -865,7 +875,12 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 
 			const configKey =
 				this.#options?.config &&
-				this.#configProvider.set(mergeConfig(this.#options.config), undefined, this.#options.config);
+				this.#configProvider.set(
+					mergeConfig(this.#options.config),
+					undefined,
+					this.#options.config,
+					'the option "config"',
+				);
 			configLog('option.config: %s', configKey ?? 'N/A');
 			this.emit('log', 'option.config', configKey ?? 'N/A');
 

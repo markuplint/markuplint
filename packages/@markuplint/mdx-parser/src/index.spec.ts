@@ -314,6 +314,17 @@ describe('MDXParser', () => {
 			expect(attrs[0]!.raw).toBe('{...props}');
 		});
 
+		test('ends at the brace that closes it, whatever is on the next line', () => {
+			const doc = parse('<Component {...a}\n  onClick={b}\n  {...{ c: <i/> }}\n  title="}"/>');
+			const startTag = doc.nodeList.find((n): n is MLASTElement => n?.type === 'starttag');
+			expect(startTag?.attributes.map(attr => [attr.type, attr.raw, attr.line, attr.col])).toStrictEqual([
+				['spread', '{...a}', 1, 12],
+				['attr', 'onClick={b}', 2, 3],
+				['spread', '{...{ c: <i/> }}', 3, 3],
+				['attr', 'title="}"', 4, 3],
+			]);
+		});
+
 		test('debug map for spread attribute element', () => {
 			const doc = parse('<Component {...props} />');
 			const maps = nodeListToDebugMaps(doc.nodeList);

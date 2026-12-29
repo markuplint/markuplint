@@ -31,7 +31,7 @@ export function syncWalk<T extends RuleConfigValue, O extends PlainData = undefi
  * Within one tree means it does not go into the children of an HTML `template` element, which
  * are a tree of their own (see `tree-scope.ts`), and it does not report a `template` element that is
  * in no tree (a declarative shadow root is attached to its parent, or whether it is cannot be told).
- * With `across`, it goes into every tree and reports every node, in the order of the markup.
+ * With `across`, it goes into every tree and reports every node, a tree in the place of the element that holds it.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type

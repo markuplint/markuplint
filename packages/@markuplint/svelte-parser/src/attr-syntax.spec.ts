@@ -169,6 +169,21 @@ describe('a value with the types of TypeScript', () => {
 	});
 });
 
+describe('an attribute ends at the brace that closes it', () => {
+	test.each([
+		[['{...a}', 'onclick={b}'], '\n  '],
+		[['{...a}', 'id="d"', 'onclick={b}'], '\n  '],
+		[['{...{ a: { b } }}', '{...c}', 'title="}"'], '\r\n'],
+		[['{...a}', 'in', '{...b}'], ' '],
+		[['{...a}', '{...b}', 'c={d}'], ''],
+		[['b={f({ a: c! })}', '{...{ a: d! }}', 'e={x! / 2}', 'g={y! / 2}'], ' '],
+		[['b={<T>(c: T) => ({ d: c })}', 'e={/}/}'], ' '],
+	])('%j', (attrs, space) => {
+		const found = attrsOf(`<script lang="ts"></script><x-a ${attrs.join(space)}/>`);
+		expect(found.map(attr => attr.raw)).toStrictEqual(attrs);
+	});
+});
+
 describe('the text that an expression renders', () => {
 	const textsOf = (code: string, script = '') =>
 		parser

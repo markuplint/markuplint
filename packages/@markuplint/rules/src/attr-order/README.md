@@ -60,6 +60,8 @@ Attributes matching the list are placed first in the specified order. Unmatched 
 | `data`   | Custom data attributes (`data-*`)                                                                                       |
 | `spread` | Spread attributes (JSX `{...props}`)                                                                                    |
 
+A directive belongs to the group of the name that it resolves to: `@click` of Vue and `data-hx-on:click` of htmx belong to `event`. If the configuration has no `event` group, `data-hx-on:click` belongs to `data`.
+
 ### Pattern matching
 
 ```json
@@ -68,7 +70,7 @@ Attributes matching the list are placed first in the specified order. Unmatched 
 }
 ```
 
-A pattern is matched against the attribute name as written in the source. A plain string is treated as a regular expression without flags, so it is case-sensitive: `^id$` matches `id` but not `ID`.
+A pattern is matched against the attribute name as written in the source. An attribute that a framework writes in another way (`@click` of Vue, `className` of React) is matched by its name in the DOM (`onclick`, `class`) first. Only when no entry matches that name is it matched by the name as written. A plain string is treated as a regular expression without flags, so it is case-sensitive: `^id$` matches `id` but not `ID`.
 
 To ignore case, write the pattern in the form of a regular expression literal, `/pattern/flags`: `"/^id$/i"` matches both `id` and `ID`. The flags are `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y`, and they work the same way as in the other settings that accept this form.
 
@@ -82,7 +84,7 @@ A string that starts with a slash but isn't in this form is treated as a plain s
 
 ### Attribute name case
 
-Attribute names are compared in the same way as the DOM compares them: `ID` and `id` on an HTML element are the same attribute, so `<div class ID>` is already in alphabetical order (`class` before `id`). This applies to the alphabetical order, the predefined groups, `name` entries, and `order` arrays within a group. Names that refer to the same attribute keep their source order, and a fix keeps the spelling of each name. Some syntaxes set attributes through the DOM API without lowercasing the names (an `<svg>` in JSX, for example). On those elements, names are compared exactly as written. `pattern` entries are an exception, as described above.
+Attribute names are compared in the same way as the DOM compares them: `ID` and `id` on an HTML element are the same attribute, so `<div class ID>` is already in alphabetical order (`class` before `id`). This applies to the alphabetical order, the predefined groups, `name` entries, and `order` arrays within a group. A `name` entry and an `order` array also accept a directive as written (`@click`). Names that refer to the same attribute keep their source order, and a fix keeps the spelling of each name. Some syntaxes set attributes through the DOM API without lowercasing the names (an `<svg>` in JSX, for example). On those elements, names are compared exactly as written. `pattern` entries are an exception, as described above.
 
 ### Group-internal sort order
 

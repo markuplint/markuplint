@@ -7,6 +7,12 @@ function scanAttrs(attrs: string) {
 }
 
 describe('componentScanner (Svelte): dynamic attributes', () => {
+	test('an attribute on the line after a spread', () => {
+		expect(scanAttrs('{...rest}\n  title={text}')).toStrictEqual([
+			{ name: 'title', dynamic: true, expression: 'text' },
+		]);
+	});
+
 	test('an expression value and the shorthand are dynamic attributes of their own name', () => {
 		expect(scanAttrs('type={kind} {disabled} onclick={go}')).toStrictEqual([
 			// { name: 'type', dynamic: true }, // without `expression`

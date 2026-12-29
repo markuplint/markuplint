@@ -3,7 +3,15 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import { IMAGE_PATHS, matches, splitPaths, touchedGates, touchesImage } from './changes.ts';
+import {
+	EXTENSION_PATHS,
+	IMAGE_PATHS,
+	matches,
+	splitPaths,
+	touchedGates,
+	touchesExtension,
+	touchesImage,
+} from './changes.ts';
 
 describe('splitPaths', () => {
 	test('reads the paths of `git diff -z`, which are as they are in the tree', () => {
@@ -102,6 +110,50 @@ describe('touchesImage', () => {
 	});
 });
 
+describe('touchesExtension', () => {
+	test.each([
+		// The extension itself: tested before the queue too
+		{ file: 'vscode/src/extension.ts', beforeQueue: true, otherwise: true },
+		{ file: 'vscode/package.json', beforeQueue: true, otherwise: true },
+		{ file: 'packages/@markuplint/language-server/src/server.ts', beforeQueue: true, otherwise: true },
+		{ file: '.github/workflows/test-vscode.yml', beforeQueue: true, otherwise: true },
+		{ file: '.github/actions/setup-yarn/action.yml', beforeQueue: true, otherwise: true },
+		// What the language server loads
+		{ file: 'packages/markuplint/src/index.ts', beforeQueue: false, otherwise: true },
+		{ file: 'packages/@markuplint/html-spec/index.json', beforeQueue: false, otherwise: true },
+		{ file: 'packages/@markuplint/ml-core/package.json', beforeQueue: false, otherwise: true },
+		// The tests that run in VS Code, unlike the specs of the packages
+		{ file: 'vscode/test/extension.spec.ts', beforeQueue: true, otherwise: true },
+		// Documents, and the specs of the packages
+		{ file: 'packages/@markuplint/html-spec/CLAUDE.md', beforeQueue: false, otherwise: false },
+		{ file: 'packages/@markuplint/rules/src/a/index.spec.ts', beforeQueue: false, otherwise: false },
+		{ file: 'packages/@markuplint/html-spec/test/structure.spec.mjs', beforeQueue: false, otherwise: false },
+		{ file: 'packages/@markuplint/language-server/src/server.spec.ts', beforeQueue: false, otherwise: false },
+		{ file: 'vscode/README.md', beforeQueue: false, otherwise: false },
+		// Neither: other files, and names that only contain one of the above
+		{ file: 'x/vscode/src/extension.ts', beforeQueue: false, otherwise: false },
+		{ file: '.vscode/settings.json', beforeQueue: false, otherwise: false },
+		{ file: '.github/workflows/test.yml', beforeQueue: false, otherwise: false },
+		{ file: 'website/a.ts', beforeQueue: false, otherwise: false },
+	])('$file: $beforeQueue before the queue, $otherwise otherwise', ({ file, beforeQueue, otherwise }) => {
+		expect(touchesExtension([file], { beforeQueue: true })).toBe(beforeQueue);
+		expect(touchesExtension([file], { beforeQueue: false })).toBe(otherwise);
+	});
+
+	test('every path of the lists is one of the repository, so that a renamed file does not leave its list', () => {
+		const files = splitPaths(
+			execFileSync('git', ['ls-files', '-z'], { cwd: join(import.meta.dirname, '../..'), encoding: 'utf8' }),
+		);
+		const entries: readonly string[] = [...EXTENSION_PATHS.itself, ...EXTENSION_PATHS.loaded];
+		expect(entries.filter(entry => !files.some(file => matches(file, entry)))).toStrictEqual([]);
+	});
+
+	test('one file is enough, and no file is none', () => {
+		expect(touchesExtension(['packages/a/README.md', 'vscode/src/a.ts'], { beforeQueue: true })).toBe(true);
+		expect(touchesExtension([], { beforeQueue: false })).toBe(false);
+	});
+});
+
 describe('index.ts', () => {
 	const run = (input: string, ...args: readonly string[]) =>
 		execFileSync(
@@ -110,20 +162,31 @@ describe('index.ts', () => {
 			{ encoding: 'utf8', input },
 		);
 
-	test('prints a line for each workflow and for the image, as `$GITHUB_OUTPUT` takes them', () => {
+	test('prints a line for each workflow, for the image and for the extension, as `$GITHUB_OUTPUT` takes them', () => {
 		expect(run('package.json\0crates/\u00E9.rs\0')).toBe(
-			'rust=true\ncargo_deny=true\njs_native=true\ndocker=true\n',
+			'rust=true\ncargo_deny=true\njs_native=true\ndocker=true\nvscode=false\n',
 		);
-		expect(run('website/a.ts\0deny.toml\0')).toBe('rust=false\ncargo_deny=true\njs_native=false\ndocker=false\n');
-		expect(run('')).toBe('rust=false\ncargo_deny=false\njs_native=false\ndocker=false\n');
+		expect(run('website/a.ts\0deny.toml\0')).toBe(
+			'rust=false\ncargo_deny=true\njs_native=false\ndocker=false\nvscode=false\n',
+		);
+		expect(run('packages/markuplint/src/index.ts\0')).toBe(
+			'rust=false\ncargo_deny=false\njs_native=false\ndocker=false\nvscode=true\n',
+		);
+		expect(run('')).toBe('rust=false\ncargo_deny=false\njs_native=false\ndocker=false\nvscode=false\n');
 	});
 
-	test('leaves only the image to the queue, and not a Rust workflow', () => {
+	test('leaves only the image and the extension to the queue, and not a Rust workflow', () => {
 		expect(run('crates/Cargo.lock\0', '--before-queue')).toBe(
-			'rust=true\ncargo_deny=true\njs_native=true\ndocker=false\n',
+			'rust=true\ncargo_deny=true\njs_native=true\ndocker=false\nvscode=false\n',
 		);
 		expect(run('Dockerfile\0', '--before-queue')).toBe(
-			'rust=false\ncargo_deny=false\njs_native=false\ndocker=true\n',
+			'rust=false\ncargo_deny=false\njs_native=false\ndocker=true\nvscode=false\n',
+		);
+		expect(run('packages/markuplint/src/index.ts\0', '--before-queue')).toBe(
+			'rust=false\ncargo_deny=false\njs_native=false\ndocker=false\nvscode=false\n',
+		);
+		expect(run('vscode/src/extension.ts\0', '--before-queue')).toBe(
+			'rust=false\ncargo_deny=false\njs_native=false\ndocker=false\nvscode=true\n',
 		);
 	});
 });

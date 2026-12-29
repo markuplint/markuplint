@@ -46,7 +46,21 @@ function fromParse5(node: Parse5Node, depth: number, out: string[]) {
 	return out;
 }
 
-function fromMarkuplint(children: readonly MLASTNodeTreeItem[], depth: number, out: string[]) {
+/** The nodes in the order of the tree: one that has `movedBeforeUuid` is before the sibling that it names */
+function inTreeOrder(nodes: readonly MLASTNodeTreeItem[]) {
+	const place = (node: MLASTNodeTreeItem): readonly MLASTNodeTreeItem[] => [
+		...nodes.filter(other => other.movedBeforeUuid === node.uuid).flatMap(place),
+		node,
+	];
+	return nodes.filter(node => node.movedBeforeUuid === undefined).flatMap(place);
+}
+
+function fromMarkuplint(
+	children: readonly MLASTNodeTreeItem[],
+	depth: number,
+	out: string[],
+	order: (nodes: readonly MLASTNodeTreeItem[]) => readonly MLASTNodeTreeItem[] = nodes => nodes,
+) {
 	let text: string | null = null;
 	const flush = () => {
 		if (text !== null) {
@@ -54,7 +68,7 @@ function fromMarkuplint(children: readonly MLASTNodeTreeItem[], depth: number, o
 			text = null;
 		}
 	};
-	for (const child of children) {
+	for (const child of order(children)) {
 		if (child.type === 'text') {
 			text = (text ?? '') + child.raw;
 			continue;
@@ -64,7 +78,7 @@ function fromMarkuplint(children: readonly MLASTNodeTreeItem[], depth: number, o
 		}
 		flush();
 		out.push(`${'  '.repeat(depth)}${child.nodeName.toLowerCase()} ${SHORT[child.namespace] ?? child.namespace}`);
-		fromMarkuplint(child.childNodes, depth + 1, out);
+		fromMarkuplint(child.childNodes, depth + 1, out, order);
 	}
 	flush();
 	return out;
@@ -77,6 +91,15 @@ const treeOfMarkuplint = (code: string) =>
 		parser.parse(code).nodeList.filter(node => !node.parentNodeUuid),
 		0,
 		[],
+	);
+
+/** With the nodes that are moved in the place that the tree has them */
+const orderedTreeOfMarkuplint = (code: string) =>
+	fromMarkuplint(
+		parser.parse(code).nodeList.filter(node => !node.parentNodeUuid),
+		0,
+		[],
+		inTreeOrder,
 	);
 
 /**
@@ -116,9 +139,36 @@ const INPUTS = [
 	'<!doctype html><body><p>a<b class="c</p></body>',
 ];
 
+/**
+ * Inputs whose elements, or whose text, are in another order in the tree than in the source: what is not allowed in a
+ * table is put before it (foster parenting), and the adoption agency algorithm moves what is misnested, without a table
+ * as well. Then the elements that have no source and are made twice at one place, and `image`, which is an `img`.
+ */
+const MOVED = [
+	'<!doctype html><body><table><div>x</div></table></body>',
+	'<!doctype html><body><p>a</p><table><tr><td>b</td></tr>c<i>d</i>e</table>f</body>',
+	'<!doctype html><body><table>a<tbody>b<tr>c<td>d</td></tr></tbody></table></body>',
+	'<!doctype html><body><table><tr><td><table><p>a</p><tr></tr></table></td></tr><p>b</p></table></body>',
+	'<!doctype html><body><table><tr><div>a</div><td>b',
+	'<!doctype html><body><table><b>x<tr><td>y</td></tr></table></body>',
+	'<!doctype html><body><div><table><b><i><p>x</b>y</i>z</table>w</div></body>',
+	'<!doctype html><body><div><b><i><p>x</b>y</i>z</div></body>',
+	'<!doctype html><body><a href="x"><table><a href="y">z</a><tr></tr></table></a></body>',
+	'<!doctype html><body><template><table><div>x</div><tr></tr></table></template></body>',
+	'<!doctype html><body><table><colgroup> x</table></body>',
+	'<!doctype html><body><div></p></p></div></body>',
+	'<!doctype html><body><p>a</br></br>b</p></body>',
+	'<!doctype html><body><p><image src="a"><IMAGE src="b"></image></p></body>',
+	'<!doctype html><body><svg><image/><foreignObject><image></foreignObject></svg></body>',
+];
+
 describe('the tree is the one that parse5 builds', () => {
 	test.each(INPUTS)('%s', code => {
 		expect(treeOfMarkuplint(code)).toStrictEqual(treeOfParse5(code));
+	});
+
+	test.each([...INPUTS, ...MOVED])('with what is moved: %s', code => {
+		expect(orderedTreeOfMarkuplint(code)).toStrictEqual(treeOfParse5(code));
 	});
 });
 
@@ -281,5 +331,78 @@ describe('the end tags', () => {
 			'endtag </i> 34',
 			'endtag </body> 38',
 		]);
+	});
+});
+
+describe('a node that is moved', () => {
+	const read = (code: string) => {
+		const { nodeList } = parser.parse(code);
+		const nameOf = (uuid: string | undefined) => nodeList.find(node => node.uuid === uuid)?.raw;
+		return nodeList
+			.filter(node => node.movedBeforeUuid !== undefined)
+			.map(node => [node.raw, nameOf(node.movedBeforeUuid)]);
+	};
+
+	test('names the sibling that it is before, and the lists stay in the order of the source', () => {
+		const code = '<table><div>x</div>y<tr><td>z</td></tr></table>';
+		expect(read(code)).toStrictEqual([
+			['<div>', '<table>'],
+			['y', '<table>'],
+		]);
+		expect(
+			parser
+				.parse(code)
+				.nodeList.filter(node => node.type !== 'endtag')
+				.map(node => node.raw),
+		).toStrictEqual(['<table>', '', '<div>', 'x', 'y', '<tr>', '<td>', 'z']);
+	});
+
+	test('one names another one that is moved', () => {
+		expect(read('<div><table><b><i><p>x</b>y</i>z</table>w</div>')).toStrictEqual([
+			['<b>', '<table>'],
+			['<p>', '<table>'],
+			['', '<p>'],
+		]);
+	});
+
+	test.each([
+		'<table><tr><td>x</td></tr></table>',
+		'<table> <!-- a --> <tr></tr></table>',
+		'<table><input type="hidden"><tr></tr></table>',
+		'<p>a<b>b</b>c</p>d',
+		'<html><head></head><body><p>a</p></body></html>',
+	])('nothing is moved: %s', code => {
+		expect(read(code)).toStrictEqual([]);
+	});
+
+	test('many are moved', () => {
+		const code = `<table>${'<i>a</i>b'.repeat(10_000)}</table>`;
+		expect(read(code)).toHaveLength(20_000);
+	});
+});
+
+describe('the `image` element', () => {
+	const read = (code: string) =>
+		parser
+			.parse(code)
+			.nodeList.filter(node => node.type === 'starttag')
+			.filter(node => /^<im/i.test(node.raw))
+			.map(({ nodeName, renamedFrom }) => [nodeName, renamedFrom]);
+
+	test.each([
+		['<image>', [['img', 'image']]],
+		['<IMAGE src="a">', [['img', 'IMAGE']]],
+		['<template><image></template>', [['img', 'image']]],
+		['<svg><foreignObject><image></foreignObject></svg>', [['img', 'image']]],
+		['<svg><image></image></svg>', [['image', undefined]]],
+		[
+			'<img><IMG>',
+			[
+				['img', undefined],
+				['IMG', undefined],
+			],
+		],
+	])('%s', (code, expected) => {
+		expect(read(code)).toStrictEqual(expected);
 	});
 });

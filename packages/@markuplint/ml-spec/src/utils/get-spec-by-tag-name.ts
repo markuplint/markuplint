@@ -3,9 +3,8 @@ import type { ElementSpec } from '../types/index.js';
 import { getSpecName } from './get-spec-name.js';
 
 /**
- * The results, for each list of specs it was searched in. A list is not told what another has:
- * `permitted-contents` searches the specs of the document plus the `tag` rules of its option, which
- * a lookup made in the specs of the document alone must not hide (nor the other way round). A list
+ * The results, for each list of specs it was searched in. A list is not told what another has: the
+ * specs differ by document (`@markuplint/vue-spec` extends those of a Vue file). A list
  * that nothing refers to any more takes its results with it.
  */
 const caches = new WeakMap<readonly unknown[], Map<string, any>>();

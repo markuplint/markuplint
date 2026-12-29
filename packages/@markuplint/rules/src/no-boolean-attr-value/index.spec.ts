@@ -334,3 +334,9 @@ test.each([
 	const { fixedCode } = await mlRuleTest(rule, code, undefined, true);
 	expect(fixedCode).toBe(fixed);
 });
+
+test('[no-boolean-attr-value-031] an attribute of htmx that takes "true" is not a boolean attribute', async () => {
+	const code = '<div id="a" hx-boost="true" hx-validate="true" hx-preserve="true" hx-disable="true"></div>';
+	const { violations } = await mlRuleTest(rule, code, { specs: { '.*': '@markuplint/htmx-spec' } });
+	expect(violations).toStrictEqual([]);
+});

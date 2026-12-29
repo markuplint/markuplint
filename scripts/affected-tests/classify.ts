@@ -106,8 +106,8 @@ const FULL_TRIGGERS: readonly RegExp[] = [
 	/^packages\/@markuplint-test\//,
 	// Spec data and messages that nearly every rule spec reads at run time, by name.
 	/^packages\/@markuplint\/html-spec\/index\.(?:js|json|d\.ts)$/,
-	// The source of that data: `html-spec/CLAUDE.md` asks for the whole suite before a commit that
-	// touches it, as the data reaches the rule specs.
+	// The source of that data: `html-spec/CLAUDE.md` asks for the whole suite before a push of a
+	// change to it, as the data reaches the rule specs.
 	/^packages\/@markuplint\/html-spec\/src\//,
 	/^packages\/@markuplint\/i18n\/(?:locales\/|\$schema\.json$)/,
 ];

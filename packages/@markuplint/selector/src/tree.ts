@@ -1,6 +1,6 @@
 /**
  * How the engine goes from an element to the elements around it. Each function reads what the host says of the tree of
- * the element (`SelectorElement#treeParentElement`, `treeChildren`, `treeSiblings`), and the property of the DOM for a
+ * the element (`SelectorElement#treeParentElement`, `treeChildren`, `getElementsBeside`), and the property of the DOM for a
  * host that has no tree of its own to tell. What a combinator finds along them is for `combinator.ts` to say.
  *
  * @module
@@ -26,67 +26,68 @@ export function getParentElement(
 
 /**
  * @param el - An element
- * @returns The child elements in the tree of the element
+ * @returns The child elements in the tree of the element, with what is written among them and the output does not have
+ *   ({@link isAway})
  */
 export function getChildElements(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 ): readonly SelectorElement[] {
-	return [...(el.treeChildren ?? el.childElementsOfEveryBranch ?? el.children)];
+	return [...(el.placeChildren ?? el.treeChildren ?? el.children)];
 }
 
 /**
- * The siblings of an element in its tree, those of every branch of a condition included. What the output does not have
- * (a `<template v-if>`, a `<template>` that a declarative shadow root is attached to) still has the siblings of its place
- * in the markup.
+ * @param el - An element
+ * @returns Whether the output does not have the element, so that it is found only by its name
+ */
+export function isAway(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): boolean {
+	return !!el.isRenderedAway || !!el.isInNoTree;
+}
+
+/**
+ * The elements on one side of an element in its place, those of every branch of a condition included. What the output does
+ * not have ({@link isAway}) is among them, and has the elements of its place in the markup itself.
  *
  * @param el - An element
- * @param side - Which of the siblings
- * @yields The siblings, the nearest first
+ * @param side - The side
+ * @returns The elements, the nearest first
  */
-export function* getSiblingElements(
+export function getElementsBeside(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+	side: Side,
+): Iterable<SelectorElement> {
+	return el.getElementsBeside?.(side) ?? walkSiblings(el, side);
+}
+
+function* walkSiblings(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 	side: Side,
 ): Generator<SelectorElement, undefined> {
 	if (!el.treeSiblings) {
-		const next = side === 'before' ? 'previousElementSibling' : 'nextElementSibling';
-		for (let sibling = el[next]; sibling; sibling = sibling[next]) {
-			yield sibling;
-		}
+		yield* walkElements(el, side);
 		return;
 	}
 	for (const sibling of walk(el.treeSiblings, el, side)) {
-		if (isElement(sibling) && !sibling.isRenderedAway) {
+		if (isElement(sibling)) {
 			yield sibling;
 		}
 	}
 }
 
-/**
- * Whether an element is one of those that {@link getSiblingElements} gives before another one. A `:has(~ …)` asks it of
- * every two elements of a list, so the host may tell it (`SelectorElement#isAfterInTree`).
- *
- * @param other - The element that may be before
- * @param el - An element
- * @returns `true` if it is before
- */
-export function isSiblingBefore(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	other: SelectorElement,
+function* walkElements(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
-): boolean {
-	const isAfter = el.isAfterInTree?.(other);
-	if (isAfter !== undefined) {
-		return isAfter && !other.isRenderedAway;
+	side: Side,
+): Generator<SelectorElement, undefined> {
+	const next = side === 'before' ? 'previousElementSibling' : 'nextElementSibling';
+	for (let sibling = el[next]; sibling; sibling = sibling[next]) {
+		yield sibling;
 	}
-	for (const sibling of getSiblingElements(el, 'before')) {
-		if (sibling === other) {
-			return true;
-		}
-	}
-	return false;
 }
 
 /**
@@ -149,10 +150,7 @@ export function* getWrittenSiblingElements(
 		yield* walk(siblings, el, side);
 		return;
 	}
-	const next = side === 'before' ? 'previousElementSibling' : 'nextElementSibling';
-	for (let sibling = el[next]; sibling; sibling = sibling[next]) {
-		yield sibling;
-	}
+	yield* walkElements(el, side);
 }
 
 function* walk<N extends SelectorNode>(

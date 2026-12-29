@@ -78,6 +78,7 @@ const QUERIES: Readonly<Record<string, readonly string[]>> = {
 	getAccessibleNameSource: [ARIA_RECOMMENDED_VERSION],
 	getAccessibleNameVisits: [ARIA_RECOMMENDED_VERSION],
 	getElementById: ['a'],
+	getElementsBeside: ['before'],
 	getHostLanguageLabelSource: [ARIA_RECOMMENDED_VERSION],
 	getReferencedElement: ['a'],
 	getReferencedTextAlternative: [ARIA_RECOMMENDED_VERSION],
@@ -285,7 +286,7 @@ describe('an answer is the same whatever was asked before', () => {
 		expect(elements.map(el => el.localName)).toStrictEqual(['x-next', 'ol', 'li', 'b', 'i']);
 	});
 
-	test('a pretender asks what is next to an element, before a loop there is rendered away', async () => {
+	test('a pretender asks what is next to an element, before a loop there pretends', async () => {
 		const asking: readonly Pretender[] = [
 			{ selector: 'Next:has(~ b + Last)', as: 'b' },
 			{ selector: 'template ~ Last', as: 'li' },
@@ -293,7 +294,7 @@ describe('an answer is the same whatever was asked before', () => {
 		// The siblings of what a component is not told to render are those that are written there
 		const code = '<template><Drop><Next/><Item v-for="a in b"/><Last/></Drop></template>';
 		const { elements } = (await load('vue', code, asking))();
-		expect(elements.map(el => el.localName)).toStrictEqual(['div', 'Next', 'template', 'Last']);
+		expect(elements.map(el => el.localName)).toStrictEqual(['div', 'Next', 'template', 'li']);
 	});
 
 	test.each([
@@ -484,17 +485,20 @@ describe('siblings are one list, as long as the output has the elements that are
 			const create = await load(language, code, fragments);
 			const { elements } = create();
 			const pairs = elements.flatMap(el => elements.map(other => [el, other] as const));
-			const isAfterInSiblings = (el: (typeof elements)[number], other: (typeof elements)[number]) => {
-				const siblings = el.treeSiblings;
-				const place = siblings?.indexOf(other) ?? -1;
-				return siblings && place !== -1 && place < siblings.indexOf(el);
-			};
+			const isThere = (el: unknown) =>
+				elements.some(other => other === el && !other.isRenderedAway && !other.isInNoTree);
 			const areAlike = () => {
+				const withSiblings = elements.flatMap(el => (el.treeSiblings ? [[el, el.treeSiblings] as const] : []));
+				expect(withSiblings).not.toHaveLength(0);
+				for (const [el, siblings] of withSiblings) {
+					const before = siblings.slice(0, siblings.indexOf(el)).filter(isThere);
+					expect([...el.getElementsBeside('before')].filter(isThere)).toStrictEqual(before.toReversed());
+				}
 				for (const [el, other] of pairs) {
-					expect([el.raw, other.raw, el.isAfterInTree(other)]).toStrictEqual([
+					expect([el.raw, other.raw, [...el.getElementsBeside('after')].includes(other)]).toStrictEqual([
 						el.raw,
 						other.raw,
-						isAfterInSiblings(el, other),
+						[...other.getElementsBeside('before')].includes(el),
 					]);
 				}
 			};
@@ -503,7 +507,6 @@ describe('siblings are one list, as long as the output has the elements that are
 				one.readAsWritten(areAlike);
 				one.readAsWritten(() => other.readAsWritten(areAlike));
 			}
-			expect.hasAssertions();
 		},
 	);
 
@@ -531,32 +534,36 @@ describe('siblings are one list, as long as the output has the elements that are
 		}
 	});
 
-	test('a loop that renders no element is among the children only as it is written', async () => {
+	test('a component that stands for a `template` is among the children in a loop, however it is read', async () => {
 		const code = '<template><ul><li id="a"/><Item v-for="x in y"><li id="b"/></Item><x-item/></ul></template>';
 		const { elements } = (await load('vue', code))();
 		const [list, loop, other] = ['ul', 'Item', 'x-item'].map(name => elements.find(el => el.rawName === name));
 		const children = () => [...list!.children].map(node => node.raw);
-		const asRendered = ['<li id="a"/>', '<li id="b"/>', '<x-item/>'];
-		const asWritten = ['<li id="a"/>', '<Item v-for="x in y">', '<x-item/>'];
-		expect(children()).toStrictEqual(asRendered);
-		expect(loop!.readAsWritten(children)).toStrictEqual(asWritten);
-		expect(other!.readAsWritten(children)).toStrictEqual(asRendered);
-		expect(loop!.readAsWritten(() => other!.readAsWritten(children))).toStrictEqual(asWritten);
+		const expected = ['<li id="a"/>', '<Item v-for="x in y">', '<x-item/>'];
+		const inEachWay = [
+			children(),
+			loop!.readAsWritten(children),
+			other!.readAsWritten(children),
+			loop!.readAsWritten(() => other!.readAsWritten(children)),
+		];
+		expect(inEachWay).toStrictEqual(inEachWay.map(() => expected));
 	});
 
 	test.each(['v-for="x in y"', 'v-if="x"'])(
-		'a component that a directive renders away is among the siblings only as it is written: %s',
+		'a component that stands for a `template` is among the siblings, whatever directive it has: %s',
 		async directive => {
 			const code = `<template><ul><li id="a"/><Item ${directive}><li id="b"/></Item><x-item/></ul></template>`;
 			const { elements } = (await load('vue', code))();
 			const [item, other] = ['Item', 'x-item'].map(name => elements.find(el => el.rawName === name)!);
 			const siblings = () => other!.treeSiblings!.map(node => node.raw);
-			const asRendered = ['<li id="a"/>', '<li id="b"/>', '<x-item/>'];
-			const asWritten = ['<li id="a"/>', `<Item ${directive}>`, '<x-item/>'];
-			expect(siblings()).toStrictEqual(asRendered);
-			expect(item!.readAsWritten(siblings)).toStrictEqual(asWritten);
-			expect(other!.readAsWritten(siblings)).toStrictEqual(asRendered);
-			expect(item!.readAsWritten(() => other!.readAsWritten(siblings))).toStrictEqual(asWritten);
+			const expected = ['<li id="a"/>', `<Item ${directive}>`, '<x-item/>'];
+			const inEachWay = [
+				siblings(),
+				item!.readAsWritten(siblings),
+				other!.readAsWritten(siblings),
+				item!.readAsWritten(() => other!.readAsWritten(siblings)),
+			];
+			expect(inEachWay).toStrictEqual(inEachWay.map(() => expected));
 		},
 	);
 });

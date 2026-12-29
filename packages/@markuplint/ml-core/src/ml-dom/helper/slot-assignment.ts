@@ -275,7 +275,7 @@ function compute<T extends RuleConfigValue, O extends PlainData>(
 	}
 	const assigned = new Map<MLNode<T, O>, MLElement<T, O> | null>();
 	for (const node of slottables) {
-		const name = node.is(node.ELEMENT_NODE) ? getSlotName(node, 'slot') : '';
+		const name = node.is(node.ELEMENT_NODE) ? getSlotOfSlottable(node) : '';
 		if (name === null) {
 			return null;
 		}
@@ -286,6 +286,22 @@ function compute<T extends RuleConfigValue, O extends PlainData>(
 		}
 	}
 	return { slots, assigned };
+}
+
+/**
+ * The name of the slot that an element asks for. A custom element is in the light DOM with the attributes that are written
+ * on it, whatever its pretender passes on. A component is rendered away, so only what the pretender says of it is known. So is
+ * a name with a hyphen in a language that may resolve it to a component (Vue).
+ *
+ * The tree here is the one that the browser has. `getSlotAttributeOf` of `given-slot.ts` asks for which slot the author passes
+ * a node, which the attribute on a component tells as well.
+ */
+function getSlotOfSlottable<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): string | null {
+	const read = () => getSlotName(el, 'slot');
+	return keepsLightChildren(el) ? el.readAsWritten(read) : read();
 }
 
 /**

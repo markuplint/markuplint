@@ -5,7 +5,7 @@ import { computeAccessibleName } from './accname/compute.js';
 import { isHiddenFromName } from './accname/is-hidden-from-name.js';
 import { EMBEDDED_CONTROL_ROLES, escapeCSS, findAncestorLabels } from './accname/helpers.js';
 import { isNativeEmbeddedControl } from '../../const/index.js';
-import { memoizeAnswer } from '../../utils/answer-memo.js';
+import { answerForAnyName, memoizeAnswer } from '../../utils/answer-memo.js';
 import { getComputedRole } from './get-computed-role.js';
 import { isExposedAsPresentational } from './is-presentational.js';
 import { hasClosedText, isClosedLayer } from '../dom/is-closed-by-markup.js';
@@ -18,8 +18,9 @@ import { isInvisibleByStyle } from '../dom/inline-style.js';
  * with the DOM environment. It creates a DOM-based `AccnameResolver` and delegates to
  * `computeAccessibleName`.
  *
- * **Reentrance**: a condition of the ARIA spec may ask for the name of the element whose name is being
- * computed (`getAccname` → `getComputedRole` → `getARIA` → `matches(':aria(has name)')` → `getAccname`).
+ * **Reentrance**: a role is asked for without the names first (`answerForAnyName`). When it depends on them, a
+ * condition of the ARIA spec may ask for the name of the element whose name is being computed
+ * (`getAccname` → `getComputedRole` → `getARIA` → `matches(':aria(has name)')` → `getAccname`).
  * That question gets no name, and what was computed from it is not kept (`memoizeAnswer`). The name itself
  * is not kept either: the element may be one of a live DOM.
  *
@@ -86,8 +87,9 @@ function createDomResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		allowsNameFromContent(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			const role = getComputedRole(specs, target as Element, version);
-			return !!role.role?.accessibleNameFromContent;
+			return answerForAnyName(
+				() => !!getComputedRole(specs, target as Element, version).role?.accessibleNameFromContent,
+			);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		hidesText(target: AccnameElement): boolean {
@@ -130,17 +132,18 @@ function createDomResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isEmbeddedControl(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			const role = getComputedRole(specs, target as Element, version);
-			if (role.role?.name && EMBEDDED_CONTROL_ROLES.has(role.role.name)) {
-				return true;
-			}
-			// Native HTML embedded controls without explicit role
-			return isNativeEmbeddedControl(target);
+			return answerForAnyName(() => {
+				const { role } = getComputedRole(specs, target as Element, version);
+				// A native control counts whatever its role is
+				return (!!role?.name && EMBEDDED_CONTROL_ROLES.has(role.name)) || isNativeEmbeddedControl(target);
+			});
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isExposedAsPresentational(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			return isExposedAsPresentational(getComputedRole(specs, target as Element, version));
+			return answerForAnyName(() =>
+				isExposedAsPresentational(getComputedRole(specs, target as Element, version)),
+			);
 		},
 	};
 }

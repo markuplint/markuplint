@@ -676,3 +676,27 @@ test('[no-duplicate-id-046] an id that a callback of `map` returns is one of the
 		},
 	]);
 });
+
+test('[no-duplicate-id-047] the later one in the tree is reported, which a cell is when the other is moved out of the table', async () => {
+	const { violations } = await mlRuleTest(rule, '<table><tr><td><b id="a">1</b></td></tr><p id="a">2</p></table>');
+	expect(violations.map(({ col, raw }) => ({ col, raw }))).toStrictEqual([{ col: 19, raw: 'id="a"' }]);
+});
+
+test.each([
+	['alpine-parser', 'alpine-spec', '<template x-ref="t"><p id="a"></p></template><p id="a"></p>', []],
+	['alpine-parser', 'alpine-spec', '<template x-data="{}"><p id="a"></p></template><p id="a"></p>', []],
+	['alpine-parser', 'alpine-spec', '<template x-if="t"><p id="a"></p></template><p id="a"></p>', [48]],
+	['alpine-parser', 'alpine-spec', '<template x-teleport="body"><p id="a"></p></template><p id="a"></p>', [57]],
+	['svelte-parser', 'svelte-spec', '<template on:click={f}><p id="a"></p></template><p id="a"></p>', []],
+	['html-parser', 'htmx-spec', '<template hx-on:click="f()"><p id="a"></p></template><p id="a"></p>', []],
+	['astro-parser', null, '<template is:raw><p id="a"></p></template><p id="a"></p>', []],
+] as const)(
+	'[no-duplicate-id-048] an id in a template is one of the page only if a directive renders the content (%s, %s): %s',
+	async (parser, spec, code, columns) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': `@markuplint/${parser}` },
+			...(spec ? { specs: { '.*': `@markuplint/${spec}` } } : {}),
+		});
+		expect(violations.map(({ col }) => col)).toStrictEqual(columns);
+	},
+);

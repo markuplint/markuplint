@@ -215,3 +215,25 @@ test.each([
 		reports.map(([col, raw]) => ({ severity: 'warning', line: 1, col, message: 'Missing the end tag', raw })),
 	);
 });
+
+test.each(['br', 'input', 'div'])(
+	'[require-end-tag-013] a component without its end tag is reported, though it stands for a `%s`',
+	async as => {
+		const { violations } = await mlRuleTest(rule, '<div><x-a>a</div>', {
+			pretenders: { data: [{ selector: 'x-a', as }] },
+		});
+		expect(violations).toStrictEqual([
+			{ severity: 'warning', line: 1, col: 6, message: 'Missing the end tag', raw: '<x-a>' },
+		]);
+	},
+);
+
+test('[require-end-tag-014] what a tag of a template language has in it is in the `svg` that it renders', async () => {
+	const lint = async (code: string, selector: string) =>
+		(await mlRuleTest(rule, code, { pretenders: { data: [{ selector, as: 'svg' }] } })).violations;
+	const missing = { severity: 'warning', line: 1, message: 'Missing the end tag', raw: '<path />' };
+	expect(await lint('<my:icon><path /></my:icon>', 'my\\:icon')).toStrictEqual([]);
+	expect(await lint('<my:icon><path /></my:icon>', 'other')).toStrictEqual([{ ...missing, col: 10 }]);
+	// A custom element is in the page with what is written in it
+	expect(await lint('<x-icon><path /></x-icon>', 'x-icon')).toStrictEqual([{ ...missing, col: 9 }]);
+});

@@ -15,9 +15,9 @@ import { hasUnknownFragment, withoutMovedToHead } from '../rendered-children.js'
 import { acceptsText } from './matches-selector.js';
 
 /**
- * Returns the slot-content description of a pretended component, which exists
- * only in `'pretended'` mode: the `'origin'` mode evaluates user tag rules keyed
- * on the component name against the children as written at the usage site.
+ * Returns the slot-content description of a pretended component. There is none
+ * in `'origin'` mode, which evaluates user tag rules keyed on the component name
+ * against the children as written at the usage site.
  *
  * The helpers in this file are generic over the rule's value and options types
  * because `require-owned-elements` shares them, so that both rules read a
@@ -30,7 +30,7 @@ export function getSlotContent<T extends RuleConfigValue, O extends PlainData>(
 	el: Element<T, O>,
 	mode: Mode,
 ): PretenderSlotContent<Element<T, O>, T, O> | null {
-	if (mode !== 'pretended') {
+	if (mode === 'origin') {
 		return null;
 	}
 	const context = el.pretenderContext;
@@ -71,7 +71,7 @@ export function expandChildren<T extends RuleConfigValue, O extends PlainData>(
 	if (contentIsReplacedByAttr(el)) {
 		return [];
 	}
-	return withoutMovedToHead(el, mode === 'pretended' ? wrapGivenChildren(el, given) : given);
+	return withoutMovedToHead(el, mode === 'origin' ? given : wrapGivenChildren(el, given));
 }
 
 /**
@@ -84,7 +84,7 @@ export function isContentMutable<T extends RuleConfigValue, O extends PlainData>
 	el: Element<T, O>,
 	mode: Mode,
 ): boolean {
-	return !!getSlotContent(el, mode)?.mutable || (mode === 'pretended' && hasUnknownFragment(el.childNodes));
+	return !!getSlotContent(el, mode)?.mutable || (mode !== 'origin' && hasUnknownFragment(el.childNodes));
 }
 
 /**

@@ -293,3 +293,28 @@ test('[no-event-handler-attr-025] a prop of a component that its `as` attribute 
 	expect((await mlRuleTest(rule, '<p onclick="x()">t</p>', config)).violations.length).toBe(1);
 	expect((await mlRuleTest(rule, '<Box onclick="x()" as="p">t</Box>', config)).violations).toStrictEqual([]);
 });
+
+test('[no-event-handler-attr-026] does not report the hx-on of htmx with the data- prefix', async () => {
+	const { violations } = await mlRuleTest(rule, '<div data-hx-on:click="fn()" data-hx-on-focus="fn()"></div>', {
+		specs: { '.*': '@markuplint/htmx-spec' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test.each(['jsx', 'mdx', 'svelte', 'astro'])(
+	'[no-event-handler-attr-027] reports the attribute on the line after a spread: %s',
+	async language => {
+		const { violations } = await mlRuleTest(rule, '<img {...a}\n  onclick={b}/>', {
+			parser: { '.*': `@markuplint/${language}-parser` },
+		});
+		expect(violations).toStrictEqual([
+			{
+				severity: 'warning',
+				line: 2,
+				col: 3,
+				raw: 'onclick={b}',
+				message: 'The "onclick" attribute is disallowed',
+			},
+		]);
+	},
+);
