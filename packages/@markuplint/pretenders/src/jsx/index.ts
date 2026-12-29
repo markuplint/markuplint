@@ -54,6 +54,7 @@ const {
 	isJsxSpreadAttribute,
 	isTaggedTemplateExpression,
 	isVariableDeclaration,
+	isVariableStatement,
 	JsxEmit,
 } = ts;
 
@@ -473,16 +474,18 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>(
 );
 
 /**
- * Whether the JSDoc of the declaration carries `@pretends null`.
+ * Whether the JSDoc of the declaration carries `@pretends null`. The comment before `const A = …` is that of the statement,
+ * and says it of the first variable.
  */
 function optsOut(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	dec: Node,
 ) {
-	if (!('jsDoc' in dec) || !dec.jsDoc) {
-		return false;
-	}
-	const pretendsTag = (dec.jsDoc as JSDoc[])
+	const list = isVariableDeclaration(dec) ? dec.parent : undefined;
+	const statement = list?.parent;
+	const isFirst = statement && isVariableStatement(statement) && statement.declarationList.declarations[0] === dec;
+	const pretendsTag = [dec, ...(isFirst ? [statement] : [])]
+		.flatMap(node => ('jsDoc' in node ? ((node.jsDoc as JSDoc[] | undefined) ?? []) : []))
 		.flatMap(doc => doc.tags ?? [])
 		.find(doc => doc.tagName.text.toLowerCase() === 'pretends');
 	return pretendsTag?.comment === 'null';

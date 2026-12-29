@@ -394,6 +394,23 @@ describe('jsxScanner', () => {
 		});
 	});
 
+	describe('a component that opts out', () => {
+		test.each([
+			['a constant', '/** @pretends null */\nconst A = () => <a />;'],
+			['a constant that is exported', '/** @pretends null */\nexport const A = () => <a />;'],
+			['the first of several constants', '/** @pretends null */\nconst A = () => <a />, B = () => <b />;', ['B']],
+			['a constant beside another one', 'const B = () => <b />, /** @pretends null */ A = () => <a />;', ['B']],
+			['a function', '/** @pretends null */\nexport function A() { return <a />; }'],
+			['a default export', '/** @pretends null */\nexport default () => <a />;'],
+			['an element instead of `null`', '/** @pretends {a} */\nconst A = () => <a />;', ['A']],
+			['nothing, before another statement', '/** @pretends null */\nf();\nconst A = () => <a />;', ['A']],
+		])('is none: %s', async (_, source, selectors: readonly string[] = []) => {
+			const filePath = path.resolve(testDir, '001.tsx');
+			const pretenders = await jsxScanner([filePath], { sources: new Map([[normalizePath(filePath), source]]) });
+			expect(pretenders.map(({ selector }) => selector)).toStrictEqual(selectors);
+		});
+	});
+
 	describe('a component that renders no children', () => {
 		test('an element without attributes keeps `slots: null` instead of collapsing to its name', async () => {
 			const filePath = path.resolve(testDir, '001.tsx');
