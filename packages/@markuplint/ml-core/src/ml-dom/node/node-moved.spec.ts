@@ -111,6 +111,16 @@ describe('a node that the HTML parser moves', () => {
 		expect(document.nodesInTreeOrder.slice(0, 2).map(node => node.raw)).toStrictEqual(['<div>', '<p>']);
 	});
 
+	test('`nodesInTreeOrder` has an element where it is rendered, when it is written before that', async () => {
+		const document = createTestDocument('const a = <b><u/></b>; const c = <p><i/>{a}</p>;', {
+			parser: await import('@markuplint/jsx-parser'),
+		});
+		const names = (nodes: typeof document.nodeList) =>
+			nodes.filter(node => node.is(node.ELEMENT_NODE)).map(node => node.nodeName.toLowerCase());
+		expect(names(document.nodeList)).toStrictEqual(['b', 'u', 'p', 'i']);
+		expect(names(document.nodesInTreeOrder)).toStrictEqual(['p', 'i', 'b', 'u']);
+	});
+
 	test('`nodesInTreeOrder` is `nodeList` when nothing is moved', () => {
 		const document = createTestDocument('<table><tr><td>z</td></tr></table>');
 		expect(document.nodesInTreeOrder).toBe(document.nodeList);
@@ -271,4 +281,30 @@ describe('the `image` element', () => {
 		expect(el.at(-1)!.localName).toBe(localName);
 		expect(el.at(-1)!.rawName).toBe(rawName);
 	});
+});
+
+test.each([
+	// What is rendered in a paragraph is written before it, or after it
+	['const A = () => { const b = <b />; return <p><i />{b}<s /></p>; };', ['p', 'i', 'b', 's']],
+	['const A = () => <p><i />{b()}<s /></p>; function b() { return <b><u /></b>; }', ['p', 'i', 'b', 'u', 's']],
+	['const A = () => <p><i />{b()}</p>; const c = <s />; function b() { return <b />; }', ['p', 'i', 'b', 's']],
+])('the elements of JSX are in the order that they are rendered in: %s', async (code, expected) => {
+	const { parser } = await import('@markuplint/jsx-parser');
+	const { nodesInTreeOrder } = createTestDocument(code, { parser });
+	const elements = nodesInTreeOrder.filter(node => node.is(node.ELEMENT_NODE));
+	expect(elements.map(({ rawName }) => rawName)).toStrictEqual(expected);
+});
+
+test.each([
+	['written in the component', 'const g = () => <Box>{<Item />}</Box>'],
+	['of a variable before the component', 'const g = () => { const w = <Item />; return <Box>{w}</Box> }'],
+])('a component is selected by what the one around it stands for: %s', async (_, code) => {
+	const document = createTestDocument(code, {
+		parser: await import('@markuplint/jsx-parser'),
+		pretenders: [
+			{ selector: 'Box', as: 'ul' },
+			{ selector: 'ul > Item', as: 'li' },
+		],
+	});
+	expect(document.querySelectorAll('li')).toHaveLength(1);
 });

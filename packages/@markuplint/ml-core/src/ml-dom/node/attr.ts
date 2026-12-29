@@ -115,7 +115,12 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 					!child.is(child.COMMENT_NODE) &&
 					// JSX has no text of white space that has a line break
 					!(child.is(child.TEXT_NODE) && child.raw.includes('\n') && child.raw.trim() === '') &&
-					!(child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.textContent === ''),
+					!(
+						child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) &&
+						child.textContent === '' &&
+						// A child all the same, though it is rendered in another place
+						!child.rendersElsewhere
+					),
 			)
 		);
 	}
@@ -141,6 +146,13 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * `DirectivePattern#rendersTemplateContent`). It says nothing of the attribute on another element.
 	 */
 	readonly rendersTemplateContent?: true;
+
+	/**
+	 * Whether this attribute makes the framework render the content of a `<template>` that has it in another place
+	 * (`x-teleport`: `DirectivePattern#rendersTemplateContentElsewhere`). It says nothing of the attribute on another
+	 * element; `MLElement#rendersContentElsewhere` does.
+	 */
+	readonly rendersTemplateContentElsewhere?: true;
 
 	/**
 	 * Whether this attribute is not a repeat of an attribute of the same name on the same element (`:class`
@@ -283,6 +295,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 				this.isTextContent = resolution.isTextContent;
 				this.togglesDisplay = resolution.togglesDisplay;
 				this.rendersTemplateContent = resolution.rendersTemplateContent;
+				this.rendersTemplateContentElsewhere = resolution.rendersTemplateContentElsewhere;
 				this.isDuplicatable = resolution.isDuplicatable ?? this._astToken.isDuplicatable;
 				if (resolution.valueType) {
 					this.#valueType = resolution.valueType;

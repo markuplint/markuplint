@@ -6,7 +6,7 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 import { isShadowRoot } from '@markuplint/ml-spec';
 
 import { keepAsRead } from './as-written.js';
-import { getChildNodesWithText } from './child-nodes.js';
+import { getChildNodesWithText, getNodesInPlace } from './child-nodes.js';
 import { getFlatBranchesIn } from './flat-branches.js';
 import { getSlotName } from './given-slot.js';
 import { placeGivenChildren } from './rendered-children.js';
@@ -180,7 +180,7 @@ function collectSlottables<T extends RuleConfigValue, O extends PlainData>(
 				continue;
 			}
 			// A block that is not read may be a marker of a language whose blocks the syntax tree does not nest
-			if (child.isUnread || !collectSlottables(child.getPureChildNodes(), nodes, declaring)) {
+			if (child.isUnread || !collectSlottables(getNodesInPlace(child), nodes, declaring)) {
 				return false;
 			}
 			continue;

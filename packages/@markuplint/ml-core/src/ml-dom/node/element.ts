@@ -31,7 +31,12 @@ import type { AccnameResult, AccnameSource, AccnameVisit, ARIAVersion, MatchStat
 
 import { getLabelableState, getSpecByTagName, labelledbyMayReferToUnknownId, memoizeAnswer } from '@markuplint/ml-spec';
 import { pretenderNamespaceToURI } from '@markuplint/ml-config';
-import { ConfigParserError, getChildNamespace, inferFragmentNamespace } from '@markuplint/parser-utils';
+import {
+	ConfigParserError,
+	getChildNamespace,
+	inferFragmentNamespace,
+	UNKNOWN_ELEMENT_NAME,
+} from '@markuplint/parser-utils';
 import type { SelectorMatches } from '@markuplint/selector';
 import {
 	InvalidSelectorError,
@@ -56,7 +61,7 @@ import { literalToExpression } from '../helper/literal-values.js';
 import type { PretenderFinder } from '../helper/pretender-finder.js';
 import type { DeclaredElement } from '../helper/slot-content.js';
 import { elementsAsWritten, isSettled, keepIfSettled, readAsRendered } from '../helper/as-written.js';
-import { getChildNodesWithText } from '../helper/child-nodes.js';
+import { getChildNodesWithText, getNodesInPlace } from '../helper/child-nodes.js';
 import { getReferencedElement } from '../helper/id-reference.js';
 import { markPretendedAttr } from '../helper/pretended-attrs.js';
 import {
@@ -67,20 +72,15 @@ import {
 } from '../helper/slot-assignment.js';
 import { isConditionInExpression } from '../helper/conditional-block.js';
 import { getElementsBeside, getPlaceChildren, getTreeChildren, getTreeSiblings } from '../helper/rendered-children.js';
-import { readValuesOfExpression } from '../helper/values-of-expression.js';
-import {
-	createSlotContent,
-	getSlotWrapper,
-	isRenderedByComponent,
-	isUnknownWrapper,
-	UNKNOWN_ELEMENT,
-} from '../helper/slot-content.js';
+import { readValuesOfExpression, rendersNodesAlone } from '../helper/values-of-expression.js';
+import { createSlotContent, getSlotWrapper, isRenderedByComponent, isUnknownWrapper } from '../helper/slot-content.js';
 import {
 	getDeclarativeShadowRootAttachment,
 	getDeclarativeShadowRootMode,
 	getShadowRootTemplate,
 	isHTMLTemplateElement,
 	isRenderedAwayElement,
+	rendersContentElsewhere,
 	keepsLightChildren,
 } from '../helper/tree-scope.js';
 import { referencedTextMayBeUnknown } from '../helper/unknown-content.js';
@@ -3784,6 +3784,24 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	#isHTMLTemplateElement: boolean | undefined;
 
 	/**
+	 * Whether this element is an HTML `template` element whose content a directive renders in another place (`x-teleport`
+	 * of Alpine.js: `MLAttr#rendersTemplateContentElsewhere`). What is written in it is in the tree of the document, and
+	 * the elements that it is in are not known (`MLNode#isRenderedElsewhere`). The element itself is as any other `template`
+	 * element: it shows nothing, and has nothing in it.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 */
+	get rendersContentElsewhere(): boolean {
+		return keepIfSettled(
+			this.ownerMLDocument,
+			this.#rendersContentElsewhere,
+			() => rendersContentElsewhere(this),
+			isElsewhere => (this.#rendersContentElsewhere = isElsewhere),
+		);
+	}
+	#rendersContentElsewhere: boolean | undefined;
+
+	/**
 	 * Whether this element is in no tree: an HTML `template` element that a declarative shadow root is
 	 * attached to, or that may have one (see {@link DeclarativeShadowRootAttachment}). The parser inserts
 	 * such an element into no tree, so it has no parent in a tree, is its own root, and is found by no
@@ -3825,13 +3843,14 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * The content of an HTML `template` element: a document fragment that is a tree of its own, holding
 	 * the same nodes as the children of the element. When a declarative shadow root is attached to the
 	 * parent of the `template`, it is the shadow root. `null` for an element that is not an HTML
-	 * `template` element.
+	 * `template` element, and for one that {@link MLElement.rendersContentElsewhere}: its nodes are in the document, and a
+	 * node is in one tree.
 	 *
 	 * @implements DOM API: `HTMLTemplateElement`
 	 * @see https://html.spec.whatwg.org/multipage/scripting.html#dom-template-content
 	 */
 	get content(): MLDocumentFragment<T, O> | null {
-		if (!this.isHTMLTemplateElement) {
+		if (!this.isHTMLTemplateElement || this.rendersContentElsewhere) {
 			return null;
 		}
 		// Which of the two it is may differ while an element is read as it is written, but each is always the same object, as
@@ -4884,6 +4903,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 		readsChildrenOf: (el: MLElement<T, O>) => boolean = () => true,
 	): boolean {
 		return (
+			!this.rendersContentElsewhere &&
 			readsChildrenOf(this) &&
 			hasMutableNodes(this.getPureChildNodes(), attr, isMutableSlot, isMutableCode, readsChildrenOf)
 		);
@@ -5011,7 +5031,10 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	isEmpty() {
 		for (const childNode of getChildNodesWithText(this)) {
 			// An expression of JSX or Astro is judged by the text that it writes
-			if (childNode.is(childNode.MARKUPLINT_PREPROCESSOR_BLOCK) && childNode.isFragment) {
+			if (
+				childNode.is(childNode.MARKUPLINT_PREPROCESSOR_BLOCK) &&
+				(childNode.isFragment || childNode.rendersElsewhere)
+			) {
 				if (hasText(childNode.textContent)) {
 					return false;
 				}
@@ -5766,7 +5789,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				uuid,
 				parentNodeUuid,
 				raw: '',
-				nodeName: UNKNOWN_ELEMENT,
+				nodeName: UNKNOWN_ELEMENT_NAME,
 				namespace: (sharedWrapper ?? renderedIn).#getChildNamespace(null),
 				elementType: 'authored',
 				attributes: [],
@@ -6230,7 +6253,7 @@ function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
 			const isUnread = child.isUnread && child.textContent === null && !rendersOnlyItsNodes(child);
 			if (
 				(isUnread && isMutableCode(child)) ||
-				hasMutableNodes(child.getPureChildNodes(), attr, isMutableSlot, isMutableCode, readsChildrenOf)
+				hasMutableNodes(getNodesInPlace(child), attr, isMutableSlot, isMutableCode, readsChildrenOf)
 			) {
 				return true;
 			}
@@ -6256,14 +6279,14 @@ function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
 	return false;
 }
 
-/** Whether an expression renders what is written in it or nothing: `{a && <i />}`, `{a ? <i /> : null}` */
+/** Whether an expression renders what is written in it or nothing: `{<i />}`, `{a && <i />}`, `{a ? <i /> : null}` */
 function rendersOnlyItsNodes(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	code: MLBlock<any, any>,
 ): boolean {
 	return isConditionInExpression(code)
 		? [...code.getPureChildNodes()].length > 0
-		: !!readValuesOfExpression(code)?.every(({ text }) => text.trim() === '');
+		: rendersNodesAlone(code) || !!readValuesOfExpression(code)?.every(({ text }) => text.trim() === '');
 }
 
 /**

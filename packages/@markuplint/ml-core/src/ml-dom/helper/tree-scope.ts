@@ -1,4 +1,5 @@
 import type { MLAttr } from '../node/attr.js';
+import type { MLBlock } from '../node/block.js';
 import type { MLElement } from '../node/element.js';
 import type { MLNode } from '../node/node.js';
 import type { MLShadowRoot } from '../node/shadow-root.js';
@@ -22,6 +23,11 @@ import { isPotentialCustomElementName } from '@markuplint/parser-utils';
  * in it, so they go on to the `template` element. The algorithms of `@markuplint/ml-spec` walk up
  * with `getTreeParentElement` / `getComposedParentElement`, which read `treeParentElement`, so the
  * boundary made here is the boundary they stop at.
+ *
+ * What a framework renders in another place (`x-teleport` of Alpine.js, `createPortal()` of React) is in the tree of the
+ * document, so `getRootNode()` and the queries of the document find it, but what is around the place where it is written
+ * is not around it. So it is kept apart in the same way ({@link getElsewhereHolder}): its `treeParentElement` is `null`, and
+ * what goes down from an element does not go into it.
  *
  * @see https://dom.spec.whatwg.org/#concept-tree
  * @see https://html.spec.whatwg.org/multipage/dom.html#the-id-attribute
@@ -87,7 +93,7 @@ export function isTransparent<T extends RuleConfigValue, O extends PlainData>(
 	node: MLNode<T, O>,
 ): boolean {
 	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
-		return true;
+		return node.isTransparent;
 	}
 	if (node.isFragment) {
 		return true;
@@ -169,6 +175,59 @@ export function isHTMLTemplateElement<T extends RuleConfigValue, O extends Plain
 }
 
 /**
+ * Whether the element is an HTML `template` element whose content a directive renders in another place (`x-teleport` of
+ * Alpine.js: `MLAttr#rendersTemplateContentElsewhere`). It stays a `template` element that shows nothing
+ * ({@link isHTMLTemplateElement}). As in {@link hasDirectiveTemplate}, it is about the tag, and not about a `template` that
+ * the HTML parser consumes, or may consume.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - An element
+ * @returns `true` if the children of the element are in the document, in a place that the markup does not tell
+ */
+export function rendersContentElsewhere<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+): boolean {
+	return (
+		el.writtenTag.localName === 'template' &&
+		[...el.attributes].some(attr => attr.rendersTemplateContentElsewhere) &&
+		isHTMLTemplateElement(el) &&
+		decideAttachment(el) === 'not-attached'
+	);
+}
+
+/**
+ * The nearest node above that renders what is written in it in another place of the tree: a `template` element
+ * ({@link rendersContentElsewhere}) or a block (`MLBlock#rendersElsewhere`). The parent and the ancestors of the nodes at the
+ * top of it are not known.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A node
+ * @returns The node, or `null` when there is none in the tree of the node
+ */
+export function getElsewhereHolder<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+): MLElement<T, O> | MLBlock<T, O> | null {
+	// The document is its own `syntacticalParentNode`
+	for (
+		let parent = node.is(node.DOCUMENT_NODE) ? null : node.syntacticalParentNode;
+		parent && !parent.is(parent.DOCUMENT_NODE);
+		parent = parent.syntacticalParentNode
+	) {
+		if (parent.is(parent.MARKUPLINT_PREPROCESSOR_BLOCK) && parent.rendersElsewhere) {
+			return parent;
+		}
+		if (parent.is(parent.ELEMENT_NODE) && parent.isHTMLTemplateElement) {
+			return parent.rendersContentElsewhere ? parent : null;
+		}
+	}
+	return null;
+}
+
+/**
  * The state of the `shadowrootmode` attribute of an HTML `template` element.
  *
  * @param template - A `template` element
@@ -229,6 +288,9 @@ export function getShadowHost<T extends RuleConfigValue, O extends PlainData>(
 	let node = template.syntacticalParentNode;
 	while (node) {
 		if (node.is(node.DOCUMENT_NODE) || node.is(node.DOCUMENT_FRAGMENT_NODE)) {
+			return null;
+		}
+		if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.rendersElsewhere) {
 			return null;
 		}
 		if (!isTransparent(node) && node.is(node.ELEMENT_NODE)) {

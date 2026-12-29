@@ -1,3 +1,4 @@
+import type { MLChildNode } from './child-node.js';
 import type { MLDocument } from './document.js';
 import type { MLElement } from './element.js';
 import type { MarkuplintPreprocessorBlockType } from './types.js';
@@ -7,6 +8,7 @@ import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 import { getAssignedSlot, getFlatTreeSlot } from '../helper/slot-assignment.js';
 import { after, before, remove, replaceWith } from '../manipulations/child-node-methods.js';
 
+import { toNodeList } from './node-list.js';
 import { MLNode } from './node.js';
 
 /**
@@ -15,9 +17,10 @@ import { MLNode } from './node.js';
  * loops (`each`), and other preprocessor directives that are not part of standard HTML.
  *
  * Serves as the bridge between template syntax and HTML content model
- * validation. `isTransparent` is always true, so `parentNode` walks through
- * every preprocessor block and an element inside a block keeps the element
- * that contains the block as its parent.
+ * validation. `isTransparent` is true, so `parentNode` walks through
+ * the preprocessor block and an element inside a block keeps the element
+ * that contains the block as its parent. The one exception is a block whose
+ * content is rendered in another place (`rendersElsewhere`).
  *
  * `childNodes` does not follow that. Only fragments and blocks whose
  * `blockBehavior.type` is `each` or `end` are flattened into the parent.
@@ -39,14 +42,37 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	readonly blockBehavior: MLASTBlockBehavior | null;
 
 	/**
-	 * Whether `parentNode` walks through this block. Always true, so an
+	 * Whether `parentNode` walks through this block, so that an
 	 * element inside the block keeps the element that contains the block as
-	 * its parent. This flag does not decide `childNodes` flattening: only
+	 * its parent. It is false for a block that {@link MLBlock.rendersElsewhere}
+	 * alone, where what is in the block has no parent that is known.
+	 * This flag does not decide `childNodes` flattening: only
 	 * fragments and blocks whose `blockBehavior.type` is `each` or `end` are
 	 * flattened, and a conditional block stays so its branches can be told
 	 * apart.
 	 */
 	readonly isTransparent: boolean;
+
+	/**
+	 * Whether what is written in the block is rendered in the document, but in a place that the markup does not tell
+	 * (`createPortal(<div />, document.body)` of React). See `MLASTPreprocessorSpecificBlock#rendersElsewhere`.
+	 *
+	 * Where it is written, the block is code that renders nothing: {@link MLBlock.childNodes} is empty, it has no
+	 * {@link MLBlock.blockBehavior}, and it is no fragment. What is written in it is `getPureChildNodes()`, whose nodes are
+	 * in the tree of the document and at the top of it (`MLNode#isRenderedElsewhere`).
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLBlock`
+	 */
+	readonly rendersElsewhere: boolean;
+
+	/**
+	 * See `MLNode#childNodes`. It is empty for a block that {@link MLBlock.rendersElsewhere}.
+	 *
+	 * @implements DOM API: `Node`
+	 */
+	override get childNodes(): NodeListOf<MLChildNode<T, O>> {
+		return this.rendersElsewhere ? toNodeList([]) : super.childNodes;
+	}
 
 	/**
 	 * The text that the block renders, as far as its code tells: nothing, a text, or parts of one with a `null` for
@@ -60,13 +86,20 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 
 	/**
 	 * The text that the code writes where it is (`{"OK"}` of JSX), which is empty for code that writes nothing. `null`
-	 * when not all of it is told ({@link MLBlock.renderedText}), and for a block that holds nodes, whose texts are theirs.
+	 * when not all of it is told ({@link MLBlock.renderedText}), and for a block that holds nodes, whose texts are theirs. A
+	 * block that {@link MLBlock.rendersElsewhere} is no such node: nothing of it is here.
 	 *
 	 * @implements DOM API: `Node`
 	 */
 	get textContent(): string | null {
 		const pieces = this.renderedText;
-		const holdsNodes = [...this.getPureChildNodes()].some(child => !child.is(child.COMMENT_NODE));
+		const holdsNodes =
+			!this.rendersElsewhere &&
+			[...this.getPureChildNodes()].some(
+				child =>
+					!child.is(child.COMMENT_NODE) &&
+					!(child.is(child.MARKUPLINT_PREPROCESSOR_BLOCK) && child.rendersElsewhere),
+			);
 		return holdsNodes || !pieces?.every(piece => piece !== null) ? null : pieces.map(({ text }) => text).join('');
 	}
 
@@ -118,8 +151,8 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 	/**
 	 * Whether it is known that the block renders nothing and has no part in what is around it: a comment of the
 	 * template language (its parser names it `…-comment`), an expression that has nothing but comments, the front matter,
-	 * the end of a block that {@link MLBlock.isUnread} names, or a tag of a statement whose branches are read by their place
-	 * in the source (`<% } else { %>`, `MLASTDocument#flatStatements`).
+	 * the end of a block that {@link MLBlock.isUnread} names, a tag of a statement whose branches are read by their place
+	 * in the source (`<% } else { %>`, `MLASTDocument#flatStatements`), or a block that {@link MLBlock.rendersElsewhere}.
 	 */
 	get rendersNothing(): boolean {
 		return this.#rendersNothing && !this.#isInCutElement;
@@ -168,17 +201,19 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		document: MLDocument<T, O>,
 	) {
-		super(astNode, document, astNode.isFragment);
-		// `parentNode` walks through every block. `childNodes` flattens only
-		// `each` and `end`; see the class comment.
-		this.isTransparent = true;
-		this.blockBehavior = astNode.blockBehavior;
-		this.#renderedText = astNode.renderedText;
-		this.#rendersUnknownElement = astNode.rendersUnknownElement;
+		// What a fragment, a branch or a loop holds is rendered in its place
+		super(astNode, document, astNode.isFragment && !astNode.rendersElsewhere);
+		this.rendersElsewhere = !!astNode.rendersElsewhere;
+		// `childNodes` flattens only `each` and `end`; see the class comment.
+		this.isTransparent = !this.rendersElsewhere;
+		this.blockBehavior = this.rendersElsewhere ? null : astNode.blockBehavior;
+		this.#renderedText = this.rendersElsewhere ? [] : astNode.renderedText;
+		this.#rendersUnknownElement = this.rendersElsewhere ? false : astNode.rendersUnknownElement;
 		this.rendersChildNodes = astNode.rendersChildNodes;
 		this.slotTarget = astNode.slotTarget;
 		this.isDefinition = ['#ps:snippet', '#ps:/snippet'].includes(astNode.nodeName);
 		this.#rendersNothing =
+			this.rendersElsewhere ||
 			!!astNode.rendersNothing ||
 			['#ps:front-matter', '#ps:/key'].includes(astNode.nodeName) ||
 			astNode.nodeName.endsWith('-comment') ||

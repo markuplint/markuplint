@@ -13,17 +13,19 @@ import {
 	expandConditionalBlocks,
 	getBehaviorType,
 	getParentInRender,
+	getValuesOfExpression,
 	isConditionalBlock,
 	isConditionInExpression,
 	isTemplateRenderedAway,
 	relateInTree,
 } from './conditional-block.js';
 import { getFlatBranches, groupByFlatStatement, rendersOneOf } from './flat-branches.js';
+import type { ValueOfExpression } from './values-of-expression.js';
 import { readValuesOfExpression } from './values-of-expression.js';
 import { getGivenNodes, getNodesOfSameSlot, passesItsContent } from './given-slot.js';
 import { areInOneMarkupPiece, getMarkupPiece } from './markup-piece.js';
 import { getSlotWrapper, getUnknownWrapper, isRenderedByComponent, isUnknownWrapper } from './slot-content.js';
-import { isRenderedAwayElement, keepsLightChildren } from './tree-scope.js';
+import { getElsewhereHolder, isRenderedAwayElement, keepsLightChildren } from './tree-scope.js';
 import type { SiblingEntry } from './tree-siblings.js';
 import { standsForFragment, TreeSiblings } from './tree-siblings.js';
 
@@ -277,7 +279,8 @@ function toChoiceOfValues<T extends RuleConfigValue, O extends PlainData>(
 	place: PlaceOfParts<T, O>,
 ): RenderedChoice<T, O> {
 	const inExpression = { ...place, expression };
-	const values = readValuesOfExpression(expression);
+	const values =
+		readValuesOfExpression(expression) ?? (expression.rendersChildNodes === 'one' ? toValues(expression) : null);
 	if (!values) {
 		return { branches: [groupBranches(nodes, inExpression)], isExhaustive: false };
 	}
@@ -296,6 +299,14 @@ function toChoiceOfValues<T extends RuleConfigValue, O extends PlainData>(
 					),
 		);
 	return { branches, isExhaustive: branches.length === values.length };
+}
+
+/** The values of a block of which the parser says that it renders one of its nodes at most: each of them, or nothing */
+function toValues<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	block: MLBlock<T, O>,
+): readonly ValueOfExpression<T, O>[] {
+	return [...getValuesOfExpression(block).map(nodes => ({ nodes, text: '' })), { nodes: [], text: '' }];
 }
 
 type BranchesOfChoice<T extends RuleConfigValue, O extends PlainData> = {
@@ -343,7 +354,10 @@ function isChoiceOfValues<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<T, O>,
 ): node is MLBlock<T, O> {
-	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && readValuesOfExpression(node) !== null;
+	return (
+		node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) &&
+		(node.rendersChildNodes === 'one' || readValuesOfExpression(node) !== null)
+	);
 }
 
 /**
@@ -434,7 +448,8 @@ function readChildren<T extends RuleConfigValue, O extends PlainData>(
  * code, or a `slot` that the language renders away.
  *
  * At the top of a tree they are the nodes at the top: of the document, of the content of a `template` element, or of the
- * piece of markup in a file that is code (`getMarkupPiece`).
+ * piece of markup in a file that is code (`getMarkupPiece`). What is rendered in another place (`getElsewhereHolder`) is
+ * beside what is written next to it there, and not beside those.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -558,7 +573,7 @@ function findSiblings<T extends RuleConfigValue, O extends PlainData>(
 		}
 		node = holder;
 	}
-	return readTree(getMarkupPiece(node), 'top');
+	return readTree(getElsewhereHolder(node) ?? getMarkupPiece(node), 'top');
 }
 
 /**
@@ -727,7 +742,10 @@ function readChildNodes<T extends RuleConfigValue, O extends PlainData>(
 	if (reading === 'rendered' && node.is(node.ELEMENT_NODE)) {
 		return readWrittenChildren(node);
 	}
-	return reading === 'top' && !node.is(node.DOCUMENT_NODE)
+	const isElsewhere =
+		(node.is(node.ELEMENT_NODE) && node.rendersContentElsewhere) ||
+		(node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.rendersElsewhere);
+	return reading === 'top' && !node.is(node.DOCUMENT_NODE) && !isElsewhere
 		? [...node.ownerMLDocument.getPureChildNodes()].filter(other => areInOneMarkupPiece(node, other))
 		: [...node.getPureChildNodes()];
 }

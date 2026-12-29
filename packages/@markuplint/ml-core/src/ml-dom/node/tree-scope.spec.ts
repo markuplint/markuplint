@@ -564,14 +564,20 @@ describe('a `template` with a directive is an HTML `template` element unless the
 		['alpine', '<template shadowrootmode="open" x-if="a"><p id="a"></p></template>'],
 		// Alpine.js renders nothing of what is in the content of another
 		['alpine', '<template x-ref="t"><template x-if="a"><p id="a"></p></template></template>'],
-		// It is not told to be rendered where it is written
-		['alpine', '<div><template x-teleport.append="#b"><p id="a"></p></template></div>'],
 	])('%s: %s: it is', async (language, code) => {
 		const doc = await load(language, code);
 		const template = must(elementsOf(doc).find(el => el.localName === 'template'));
 		expect(template.isHTMLTemplateElement).toBe(true);
 		expect(template.isRenderedAway).toBe(false);
 		expect(isInDocument(doc)).toBe(false);
+	});
+
+	test('it is, though its content is in the document, when that is rendered in another place', async () => {
+		const doc = await load('alpine', '<div><template x-teleport.append="#b"><p id="a"></p></template></div>');
+		const template = must(elementsOf(doc).find(el => el.localName === 'template'));
+		expect(template.isHTMLTemplateElement).toBe(true);
+		expect(template.isRenderedAway).toBe(false);
+		expect(isInDocument(doc)).toBe(true);
 	});
 
 	test.each([
