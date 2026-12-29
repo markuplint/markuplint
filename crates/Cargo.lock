@@ -414,9 +414,13 @@ version = "0.0.0"
 dependencies = [
  "markuplint-component-scanner",
  "markuplint-jsx-parser",
+ "markuplint-module-index",
+ "markuplint-module-resolver",
+ "markuplint-template-code",
  "napi",
  "napi-build",
  "napi-derive",
+ "serde_json",
 ]
 
 [[package]]
@@ -435,6 +439,51 @@ dependencies = [
  "oxc_syntax",
  "rustc-hash",
  "serde_json",
+]
+
+[[package]]
+name = "markuplint-module-index"
+version = "0.0.0"
+dependencies = [
+ "markuplint-js-analysis",
+ "markuplint-jsx-parser",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_parser",
+ "oxc_semantic",
+ "oxc_span",
+ "oxc_str",
+ "oxc_syntax",
+ "rustc-hash",
+]
+
+[[package]]
+name = "markuplint-module-resolver"
+version = "0.0.0"
+dependencies = [
+ "markuplint-js-analysis",
+ "markuplint-jsx-parser",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_parser",
+ "oxc_span",
+ "rustc-hash",
+]
+
+[[package]]
+name = "markuplint-template-code"
+version = "0.0.0"
+dependencies = [
+ "markuplint-js-analysis",
+ "markuplint-jsx-parser",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_ast_visit",
+ "oxc_parser",
+ "oxc_span",
+ "oxc_str",
+ "oxc_syntax",
+ "rustc-hash",
 ]
 
 [[package]]

@@ -8,7 +8,10 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 mod addon;
+mod code;
 mod component_wire;
+mod files;
+mod resolution;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 mod wire;
