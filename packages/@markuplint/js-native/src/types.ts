@@ -75,6 +75,20 @@ export type ExportedName =
 			readonly viaImport?: true;
 	  };
 
+/**
+ * A component that a module registers for all the templates of an app of Vue (`app.component('Item', Item)`), or that it
+ * declares for the type checker (`interface GlobalComponents`). What can be read is said in
+ * `crates/markuplint-module-index/src/globals.rs`.
+ */
+export interface GlobalComponent {
+	/** As it is registered. A template can write it in other ways */
+	readonly name: string;
+	/** The module that the component is imported from. Without it, what the component is is not known */
+	readonly source?: string;
+	/** The export of that module, `*` for the whole of it. It is there when `source` is */
+	readonly importedName?: string;
+}
+
 /** What a JavaScript or TypeScript module imports and exports. */
 export interface Module {
 	/** Whether it has a syntax error. The rest is then that of the statements without one */
@@ -87,6 +101,17 @@ export interface Module {
 	};
 	/** The `components` of the Options API of Vue: what the template names each by, and the binding that has it */
 	readonly registrations: readonly { readonly key: string; readonly name: string }[];
+	/** What the options of a component of Vue name, wherever they are written: in the default export, in `defineOptions` */
+	readonly options: {
+		/** The names of the component itself */
+		readonly names: readonly string[];
+		/** The keys of `components`, whatever is registered under them, and those of its mixins in the file */
+		readonly components: readonly string[];
+		/** Whether the component has some whose keys are not in the source, such as those of an object that is spread in it */
+		readonly hasMoreComponents: boolean;
+	};
+	/** The components that it makes known to all the templates of an app of Vue */
+	readonly globals: readonly GlobalComponent[];
 	/** Whatever it names as a module, types included, in the order of the source */
 	readonly specifiers: readonly string[];
 }

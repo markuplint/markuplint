@@ -207,6 +207,8 @@ describe('a module', () => {
 				starReExportSources: ['./c'],
 			},
 			registrations: [{ key: 'X', name: 'A' }],
+			options: { names: [], components: ['X'], hasMoreComponents: false },
+			globals: [],
 			specifiers: ['./a', './c', './d'],
 		});
 	});
@@ -218,6 +220,25 @@ describe('a module', () => {
 		const required = "require('./a')";
 		expect(readModule(required, 'js').specifiers).toStrictEqual(['./a']);
 		expect(readModule(required, 'ts').specifiers).toStrictEqual([]);
+	});
+
+	test('has what the options of a component name', () => {
+		const source = "export default { props: {}, components: { A: {}, ...more }, name: 'B' }";
+		expect(readModule(source, 'ts').options).toStrictEqual({
+			names: ['B'],
+			components: ['A'],
+			hasMoreComponents: true,
+		});
+	});
+
+	test('has the components that it registers for all the templates', () => {
+		const calls = "import A from './a'; app.component('Y', A).component('Z', a);";
+		expect(readModule(calls, 'ts').globals).toStrictEqual([
+			{ name: 'Y', source: './a', importedName: 'default' },
+			{ name: 'Z' },
+		]);
+		const types = "interface GlobalComponents { Y: typeof import('./a')['b'] }";
+		expect(readModule(types, 'ts').globals).toStrictEqual([{ name: 'Y', source: './a', importedName: 'b' }]);
 	});
 
 	test('can have half of a surrogate pair and quotes in its texts', () => {
