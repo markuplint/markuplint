@@ -46,7 +46,7 @@ In a monorepo where each package has its own `.markuplintrc`, you may need to se
 
 The extension also looks for the `markuplint` package itself in the working directory and its parent directories. Parsers, specs, and plugins installed next to that package (for example `@markuplint/jsx-parser`) are loaded from there.
 
-If the package is not found, the extension uses its bundled version. The bundled version cannot load parsers installed in your workspace, and it does not include `@markuplint/pretenders` or the parsers for Vue, Svelte, Astro, JSX and MDX. To use those languages, `pretenders.scan` or `pretenders.auto`, install `markuplint` and the packages they need in the working directory. The extension tells you what is missing.
+If the package is not found, the extension uses its bundled version. The bundled version cannot load parsers installed in your workspace, and it does not include `@markuplint/pretenders` or the parsers for Vue, Svelte, Astro, JSX and MDX. To use those languages, `pretenders.scan`, `pretenders.auto` or `pretenders.globalComponents`, install `markuplint` and the packages they need in the working directory. The extension tells you what is missing.
 
 After you install `markuplint` or a parser in a working directory, run **Markuplint: Restart Language Server**. The extension caches which packages it found, and which it did not, until the server restarts.
 
