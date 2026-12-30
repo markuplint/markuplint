@@ -44,9 +44,9 @@ To fix these problems automatically when you save a file, add the following to y
 
 In a monorepo where each package has its own `.markuplintrc`, you may need to set `markuplint.workingDirectories` so that Markuplint finds the configuration files in the right directory.
 
-The extension also looks for the `markuplint` package itself in the working directory and its parent directories. Parsers, specs, and plugins installed next to that package (for example `@markuplint/jsx-parser`) are loaded from there.
+The extension also looks for the `markuplint` package itself in the working directory and its parent directories. Parsers, specs, and plugins (for example `@markuplint/jsx-parser`) are looked for from the directory of the configuration file, and then from that package.
 
-If the package is not found, the extension uses its bundled version. The bundled version cannot load parsers installed in your workspace, and it does not include `@markuplint/pretenders` or the parsers for Vue, Svelte, Astro, JSX and MDX. To use those languages, `pretenders.scan`, `pretenders.auto` or `pretenders.globalComponents`, install `markuplint` and the packages they need in the working directory. The extension tells you what is missing.
+If the package is not found, the extension uses its bundled version. The bundled version does not include `@markuplint/pretenders` or the parsers for Vue, Svelte, Astro, JSX and MDX. It can load a parser of its own major version that your configuration file reaches, but not `@markuplint/pretenders`. To use those languages, `pretenders.scan`, `pretenders.auto` or `pretenders.globalComponents`, we recommend that you install `markuplint` and the packages they need in the working directory. The extension tells you what is missing.
 
 After you install `markuplint` or a parser in a working directory, run **Markuplint: Restart Language Server**. The extension caches which packages it found, and which it did not, until the server restarts.
 
