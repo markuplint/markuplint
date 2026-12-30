@@ -8,7 +8,7 @@ $ markuplint target.html target2.html
 $ markuplint "**/*.html"
 ```
 
-Pass the target HTML files as arguments. Glob patterns are also accepted.
+Pass the target HTML files as arguments. Glob patterns are also accepted. The path of an existing file is always that file, even when it has characters of a pattern, as in `app/[id]/page.html`. In a pattern, write `[[]` for each `[` of a name: `"app/[[]id]/*.html"`.
 
 Pass `-` to read the source from standard input. It works whether or not the output is piped. You can't combine it with file paths, `--search`, `--fix`, `--suppress`, `--suppress-rule` or `--prune-suppressions`, because there is no file to write the fixed source to or to record suppressions for. Markuplint waits for the end of the input (Ctrl-D in a terminal). Empty input is linted as an empty source. To lint a file named `-`, write `./-`.
 
