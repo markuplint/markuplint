@@ -3,7 +3,8 @@ import type { ImportBinding } from './types.js';
 import { sourceFileOf } from '../source-file.js';
 
 /**
- * Reads the import bindings of a script block, as those of a file of JavaScript are read. `import.meta` has none, nor has a
+ * Reads the import bindings of a script block, as those of a file of JavaScript are read, with the variables that hold what is
+ * imported or required (`SourceFile#bindingsOfTemplate`). `import.meta` has none, nor has a
  * source-phase import, which binds no export, nor a dynamic import of anything but a string. A template literal without
  * substitutions is a string too.
  *
@@ -15,5 +16,5 @@ import { sourceFileOf } from '../source-file.js';
  * @returns The bindings
  */
 export function parseImports(source: string, hasJsx = false): readonly ImportBinding[] {
-	return sourceFileOf(hasJsx ? 'script.tsx' : 'script.ts', source).module.bindings;
+	return sourceFileOf(hasJsx ? 'script.tsx' : 'script.ts', source).bindingsOfTemplate;
 }

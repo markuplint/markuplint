@@ -7,6 +7,7 @@
 //!
 //! A dynamic `import()` has no name of its own, but the way in which a component is loaded gives it one, and that is what
 //! most of this crate is about ([`names`]).
+mod declared;
 mod exports;
 mod globals;
 mod jsdoc;
@@ -16,6 +17,7 @@ mod meaning;
 mod module;
 mod names;
 mod options;
+mod origin;
 mod recovery;
 mod registrations;
 mod specifiers;
@@ -24,6 +26,7 @@ mod text;
 
 pub use json::to_json;
 pub use module::{
-    Binding, BindingType, ExportEntry, ExportTable, Global, ImportedFrom, Language, Module, Options, Registration, read,
+    Binding, BindingType, Component, Declared, ExportEntry, ExportTable, ImportedFrom, Language, Module, Options,
+    Registration, Tag, read,
 };
 pub use text::Text;

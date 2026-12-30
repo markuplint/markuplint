@@ -251,10 +251,10 @@ fn the_markup_that_an_expression_renders_itself() {
 }
 
 #[test]
-fn the_names_that_the_functions_in_the_code_declare() {
+fn the_names_that_the_functions_around_the_markup_declare() {
     for (code, expected) in [
         ("a", ""),
-        ("xs.map(item => item.a)", "item"),
+        ("xs.map(item => item.a)", ""),
         (
             "xs.map(({ a, b: c, d: { e } = f, ...g }, [h, , i]) => □)",
             "a c e g h i",
@@ -262,14 +262,23 @@ fn the_names_that_the_functions_in_the_code_declare() {
         ("xs.map((a = b, ...c) => □)", "a c"),
         (
             "xs.map(a => { const b = a; let [c] = b; for (const d of c) {} try {} catch (e) {} })",
+            "",
+        ),
+        (
+            "xs.map(a => { const b = a; let [c] = b; for (const d of c) {} try {} catch (e) {} return □ })",
             "a b c d e",
         ),
-        ("xs.map(function a(b) { function c(d) {} class e {} })", "b d"),
+        ("xs.filter(a => a.b).map(c => d.some(e => e) && □)", "c"),
+        ("a => b => { c(d => d); return □ }", "a b"),
+        ("xs.map(function a(b) { function c(d) {} class e {} })", ""),
+        ("xs.map(function a(b) { function c(d) {} return □ })", "b"),
+        ("a(function (this: b, c: (d: e) => f, g: { [h: string]: i }) {})", ""),
         (
-            "a(function (this: b, c: (d: e) => f, g: { [h: string]: i }) {})",
+            "a(function (this: b, c: (d: e) => f, g: { [h: string]: i }) { return □ })",
             "this c d g h",
         ),
-        ("{ a: b, c(d) {} }", "d"),
+        ("{ a: b, c(d) {} }", ""),
+        ("{ a: b, c(d) { return □ } }", "d"),
     ] {
         assert_eq!(declared(code), expected, "{code}");
     }

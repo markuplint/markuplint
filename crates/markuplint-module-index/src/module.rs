@@ -11,6 +11,7 @@ use oxc_span::SourceType;
 use oxc_str::JSStr;
 
 use crate::{
+    declared::{declared, tags},
     exports::export_table,
     globals::globals,
     names::Names,
@@ -43,7 +44,12 @@ pub struct Module {
     pub exports: ExportTable,
     pub registrations: Vec<Registration>,
     pub options: Options,
-    pub globals: Vec<Global>,
+    /// What it gives a name to itself.
+    pub declared: Vec<Declared>,
+    /// What the tags of JSX are that are not what the module has under their names at its top.
+    pub tags: Vec<Tag>,
+    /// The components that all the templates of an app of Vue can have by their names.
+    pub globals: Vec<Component>,
     /// The modules that the file names, in the order of the source, as often as it names them.
     pub specifiers: Vec<Text>,
 }
@@ -117,20 +123,38 @@ pub struct Registration {
 pub struct Options {
     /// The names of the component itself.
     pub names: Vec<Text>,
-    /// The keys of `components`, whatever is registered under them.
-    pub components: Vec<Text>,
+    /// What is registered in `components`, by its keys.
+    pub components: Vec<Component>,
     /// Whether the component has some whose keys are not in the source, such as those of an object that is spread in it.
     pub has_more_components: bool,
 }
 
-/// A component that all the templates of an app of Vue can have by its name.
+/// A name of a component, and what is known of the component.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Global {
-    /// As it is registered. A template can write it in other ways.
+pub struct Component {
+    /// As it is declared or registered. A template of Vue can write it in other ways.
     pub name: Text,
     /// The module that the component is imported from, and its export, `*` for the whole module. `None` when it is not known
     /// what the component is.
     pub from: Option<(Text, Text)>,
+}
+
+/// A name that a module gives to something itself at its top.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Declared {
+    pub component: Component,
+    /// Whether something that is not in the module can set it to something else than the import that is known: it is a `let` or
+    /// a `var`, which the template of a component can set, and in Svelte 4 what uses the component (`export let Icon`).
+    pub is_writable: bool,
+}
+
+/// A name that tags of JSX have in a part of the module that gives it to something else than the top does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Tag {
+    pub component: Component,
+    /// Whether a tag can be something else than the component that a scan of the module finds under the name, of which there is
+    /// one at most: a parameter has the name too, or a variable of another function.
+    pub is_hidden: bool,
 }
 
 /// Reads a module.
@@ -181,12 +205,15 @@ fn read_here(source: &str, language: Language) -> Module {
     imports.sort_unstable_by_key(|it| it.span.start);
 
     let names = Names::new(&semantic, &imports);
-    let registrations = registrations(&semantic, &imports);
+    let (options, registrations) = options(&semantic, &names, registrations(&semantic, &imports));
+    let bindings = bindings(&program.body, &imports, &names);
     Module {
         is_broken,
-        bindings: bindings(&program.body, &imports, &names),
+        declared: declared(&semantic, &names, &bindings),
+        tags: tags(&semantic, &names, &bindings),
+        bindings,
         exports: export_table(&program.body, &names),
-        options: options(&semantic, &names, &registrations),
+        options,
         registrations,
         globals: globals(&semantic, &names),
         specifiers: specifiers(&semantic, language),

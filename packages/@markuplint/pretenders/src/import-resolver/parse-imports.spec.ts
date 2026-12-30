@@ -311,6 +311,8 @@ describe('parseImports', () => {
 				['A', './A'],
 				['B', './B.vue'],
 				['C', './C'],
+				['l', 'react'],
+				['d', 'next/dynamic'],
 			]);
 		});
 

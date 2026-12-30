@@ -81,6 +81,8 @@ export interface ComponentScanSlotWrapper {
 export interface ComponentScanScriptSource {
 	readonly content: string;
 	readonly offset: number;
+	/** The content of the script of the module, when `content` is that of the instance */
+	readonly module?: string;
 }
 
 function extractComponentInfo(
@@ -469,10 +471,8 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 			return;
 		},
 		getScope(node) {
-			const own = node.type === 'psblock' && node.blockBehavior ? BLOCK_NAMES.exec(node.raw)?.[1] : undefined;
-			const constants = node.childNodes.map(child =>
-				child.nodeName === '#ps:ConstTag' ? CONSTANT_NAMES.exec(child.raw)?.[1] : undefined,
-			);
+			const own = node.type === 'psblock' ? getBlockNames(node) : undefined;
+			const constants = node.childNodes.map(child => getConstantNames(child));
 			return [own, ...constants].filter(Boolean).join(' ') || undefined;
 		},
 		trimsTexts: true,
@@ -492,7 +492,71 @@ const CALLED_NAME = /^([$\p{ID_Continue}\u200C\u200D]+)\s*(?:\?\.\s*)?\(/u;
 const SNIPPET = /^\{\s*#snippet\s+([$\p{ID_Continue}\u200C\u200D]+)\s*(?:<[^(]*>\s*)?\(([\s\S]*)\)\s*\}/u;
 /** What a block names: each item (`{#each items as item, i}`), or what a promise gives (`{#await p then v}`, `{:catch e}`) */
 const BLOCK_NAMES = /^\{\s*(?:#each\b[\s\S]*\sas|(?:#await\b[\s\S]*\s|:)(?:then|catch))\s([\s\S]*)\}$/;
-const CONSTANT_NAMES = /^\{\s*@const\s([^=]*)=/;
+const CONSTANT = /^\{\s*(?:@const|const|let)\s([\s\S]*)\}$/;
+
+function getBlockNames(node: MLASTPreprocessorSpecificBlock): string | undefined {
+	return node.blockBehavior ? BLOCK_NAMES.exec(node.raw)?.[1] : undefined;
+}
+
+function getConstants(node: MLASTChildNode): string | undefined {
+	return node.nodeName === '#ps:ConstTag' || node.nodeName === '#ps:DeclarationTag'
+		? CONSTANT.exec(node.raw)?.[1]
+		: undefined;
+}
+
+function getConstantNames(node: MLASTChildNode): string | undefined {
+	return takeUntil(getConstants(node) ?? '', /=(?!>)/y) || undefined;
+}
+
+/** The code before the first place that a (sticky) pattern matches and that is in no brackets, or all of it. */
+function takeUntil(code: string, end: RegExp): string {
+	let depth = 0;
+	for (let i = 0; i < code.length; i++) {
+		end.lastIndex = i;
+		if (depth === 0 && end.test(code)) {
+			return code.slice(0, i);
+		}
+		depth += '([{'.includes(code[i]!) ? 1 : ')]}'.includes(code[i]!) ? -1 : 0;
+	}
+	return code;
+}
+
+/**
+ * A function around that part of the template which declares, by its parameters or in it, what the template does for it: the
+ * pieces of its code around the markup. It has the shape of the type of the same name of
+ * `@markuplint/pretenders`, which this package cannot import (the scanner is loaded by it dynamically); keep the two the same.
+ */
+export interface ComponentScanTemplateScope {
+	readonly code: readonly string[];
+}
+
+/**
+ * The names of the blocks, of the constants, of the parameters of the snippets, and of what a slot gives (`let:item`), which
+ * Svelte 5 has as well for a component of Svelte 4 (https://svelte.dev/docs/svelte/legacy-slots#Passing-data-to-slotted-content).
+ */
+function extractScopes({ nodeList }: MLASTDocument): ComponentScanTemplateScope[] {
+	return nodeList.flatMap(node => {
+		if (node.type === 'psblock') {
+			// The key of an `#each` comes after the names: `item, index (item.id)`
+			const ofBlock = takeUntil(getBlockNames(node) ?? '', /\(/y);
+			const constants = getConstants(node);
+			return [
+				...[ofBlock, getSnippetHead(node.raw)?.parameters].flatMap(names => (names ? [toScope(names)] : [])),
+				...(constants ? [{ code: [`() => { let ${constants}; return `, ' }'] }] : []),
+			];
+		}
+		return node.type === 'starttag'
+			? node.attributes.flatMap(attr => {
+					const [, name] = (attr.type === 'attr' && /^let:(.+)$/.exec(attr.nodeName)) || [];
+					return name && attr.type === 'attr' ? [toScope(attr.value.raw || name)] : [];
+				})
+			: [];
+	});
+}
+
+const toScope = (parameters: string): ComponentScanTemplateScope => ({
+	code: [`(${parameters}) => `, ''],
+});
 
 function withParameters(parameters: string | undefined, contents: readonly TemplateNode[]): readonly TemplateNode[] {
 	return parameters && contents.length > 0 ? [{ scope: parameters, contents }] : contents;
@@ -520,40 +584,37 @@ function getSnippetHead(raw: string): { readonly name: string; readonly paramete
 	return name === undefined || parameters === undefined ? undefined : { name, parameters };
 }
 
+/** A comment, or a script with its start tag (attributes can have a `>`: `generics="T extends List<string>"`) and content. */
+const SCRIPT =
+	/<!--[\s\S]*?(?:-->|$)|<script(?=[\s>])((?:[^>"']|"[^"]*(?:"|$)|'[^']*(?:'|$))*)(?:$|>([\s\S]*?)(?:$|<\/script\s*>))/gi;
+
+/** `module` of Svelte 5, and `context="module"` of Svelte 4 (https://svelte.dev/docs/svelte/svelte-files#script-module). */
+const IS_MODULE = /(?:^|\s)(?:module(?=\s|=|$)|context\s*=\s*["']?module(?=["'\s]|$))/i;
+
 /**
- * Prefers the instance script over `<script context="module">`.
+ * Extracts the script of the instance, with that of the module beside it, or the latter alone when there is no other.
  */
 function extractSvelteScript(source: string): ComponentScanScriptSource | null {
-	const re = /<script(?:\s[^>]*)?>/gi;
-	let match: RegExpExecArray | null;
+	let instance: ComponentScanScriptSource | null = null;
 	let moduleBlock: ComponentScanScriptSource | null = null;
-
-	while ((match = re.exec(source)) !== null) {
-		const startTag = match[0];
-		const isModule = /\bcontext\s*=\s*["']module["']/i.test(startTag);
-		const contentStart = match.index + startTag.length;
-
-		const endTagRe = /<\/script\s*>/i;
-		const remaining = source.slice(contentStart);
-		const endMatch = endTagRe.exec(remaining);
-		if (!endMatch) {
+	for (const match of source.matchAll(SCRIPT)) {
+		const [whole, attributes, content] = match;
+		if (attributes === undefined || content === undefined || !/<\/script\s*>$/i.test(whole)) {
 			continue;
 		}
-
-		const block: ComponentScanScriptSource = {
-			content: remaining.slice(0, endMatch.index),
-			offset: contentStart,
-		};
-
-		if (!isModule) {
-			return block;
+		const block = { content, offset: match.index + '<script>'.length + attributes.length };
+		// The values of the other attributes are not looked at (`lang="ts"`, `generics="module"`)
+		if (IS_MODULE.test(attributes.replaceAll(/\b(\w+)\s*=\s*(?:"[^"]*"|'[^']*')/g, keepContext))) {
+			moduleBlock ??= block;
+		} else {
+			instance ??= block;
 		}
-
-		moduleBlock ??= block;
 	}
-
-	return moduleBlock;
+	return instance && moduleBlock ? { ...instance, module: moduleBlock.content } : (instance ?? moduleBlock);
 }
+
+/** Drops the values of the attributes but `context`, so that `generics="module"` is not taken for the attribute `module`. */
+const keepContext = (attribute: string, name: string) => (name.toLowerCase() === 'context' ? attribute : name + '=');
 
 /**
  * An expression of the template that is read as script, with the pattern that binds its result:
@@ -636,6 +697,18 @@ function extractAwaitBlocks(source: string): ComponentScanTemplateImport[] {
 	return found.toSorted(([a], [b]) => a - b).map(([, block]) => block);
 }
 
+/** Parses a source, or gives `null` for one that is not valid. */
+function parse(sourceCode: string): MLASTDocument | null {
+	try {
+		return parser.parse(sourceCode);
+	} catch (error: unknown) {
+		if (error instanceof SyntaxError || (error instanceof Error && error.constructor.name === 'ParserError')) {
+			return null;
+		}
+		throw error;
+	}
+}
+
 /**
  * Component scanner for Svelte component files.
  *
@@ -645,14 +718,9 @@ function extractAwaitBlocks(source: string): ComponentScanTemplateImport[] {
  */
 export const componentScanner = {
 	scanComponent(sourceCode: string): ComponentScanResult | null {
-		let doc: MLASTDocument;
-		try {
-			doc = parser.parse(sourceCode);
-		} catch (error: unknown) {
-			if (error instanceof SyntaxError || (error instanceof Error && error.constructor.name === 'ParserError')) {
-				return null;
-			}
-			throw error;
+		const doc = parse(sourceCode);
+		if (!doc) {
+			return null;
 		}
 
 		const roots = readTemplate(doc, createLanguage(doc));
@@ -673,5 +741,10 @@ export const componentScanner = {
 
 	extractTemplateImports(sourceCode: string): ComponentScanTemplateImport[] {
 		return extractAwaitBlocks(sourceCode);
+	},
+
+	extractTemplateScopes(sourceCode: string): ComponentScanTemplateScope[] {
+		const doc = parse(sourceCode);
+		return doc ? extractScopes(doc) : [];
 	},
 };

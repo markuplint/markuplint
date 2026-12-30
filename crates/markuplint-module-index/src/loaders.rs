@@ -80,6 +80,10 @@ impl<'a, 's> Loaders<'a, 's> {
         self.meanings.get(symbol_of(self.scoping, reference))
     }
 
+    pub fn meaning_of_symbol(&self, symbol: SymbolId) -> Option<Meaning<'a>> {
+        self.meanings.get(Some(symbol)).map(|(_, meaning)| meaning)
+    }
+
     /// How often something is assigned to a variable. What it is declared with does not count.
     pub fn writes(&self, symbol: SymbolId) -> usize {
         *(self.writes.borrow_mut().entry(symbol)).or_insert_with(|| {

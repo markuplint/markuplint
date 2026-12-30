@@ -17,11 +17,13 @@ use oxc_ast::{
 };
 use oxc_semantic::Semantic;
 use oxc_str::JSStr;
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::{
-    module::{Options, Registration},
+    module::{Component, Options, Registration},
     names::Names,
+    origin::{Origin, Origins},
+    registrations::Registrations,
     syntax::{Value, has_key, key_of, value_of},
     text::Text,
 };
@@ -29,11 +31,17 @@ use crate::{
 /// Reads the options.
 ///
 /// `registered` are the components that are looked for without knowing where the options are, for a file whose options are not
-/// found, as those of a file with a syntax error can be.
-pub fn options<'a>(semantic: &Semantic<'a>, names: &Names<'a, '_>, registered: &[Registration]) -> Options {
+/// found, as those of a file with a syntax error can be. They come back without those that the component has another one for.
+pub fn options<'a>(
+    semantic: &Semantic<'a>,
+    names: &Names<'a, '_>,
+    registered: Registrations,
+) -> (Options, Vec<Registration>) {
     let mut reader = Reader {
         names,
+        origins: Origins { semantic, names },
         found: Options::default(),
+        components: vec![],
         has_object: false,
         open: vec![],
         seen: FxHashSet::default(),
@@ -68,11 +76,51 @@ pub fn options<'a>(semantic: &Semantic<'a>, names: &Names<'a, '_>, registered: &
             reader.read();
         }
     }
-    let mut found = reader.found;
-    if found.components.is_empty() && !found.has_more_components {
-        found.components.extend(registered.iter().map(|it| it.key.clone()));
+    let Reader {
+        mut found, components, ..
+    } = reader;
+    let Registrations { registry, mut all } = registered;
+    if components.is_empty() && !found.has_more_components {
+        found.components.extend(all.iter().map(|it| Component {
+            name: it.key.clone(),
+            from: None,
+        }));
+        return (found, all);
     }
-    found
+    for (component, registry_of) in merged(components) {
+        if registry_of != Some(registry) {
+            all.retain(|it| it.key != component.name);
+        }
+        found.components.push(component);
+    }
+    (found, all)
+}
+
+/// Merges the components, of which the component takes its own before those of what is merged with it. What it takes of two at
+/// one of these levels is not looked for, so that is not known unless they are the same. The other value is the registry that
+/// the one is of which is taken.
+fn merged(components: Vec<Registered>) -> Vec<(Component, Option<u32>)> {
+    let mut found: Vec<Registered> = vec![];
+    let mut indexes: FxHashMap<Text, usize> = FxHashMap::default();
+    for it in components {
+        let Some(index) = indexes.get(&it.component.name) else {
+            indexes.insert(it.component.name.clone(), found.len());
+            found.push(it);
+            continue;
+        };
+        let known = &mut found[*index];
+        if known.is_merged && !it.is_merged {
+            *known = it;
+        } else if known.is_merged == it.is_merged && known.registry != it.registry {
+            known.registry = None;
+            known.component.from = known
+                .component
+                .from
+                .take()
+                .filter(|from| it.component.from.as_ref() == Some(from));
+        }
+    }
+    found.into_iter().map(|it| (it.component, it.registry)).collect()
 }
 
 /// What an expression is to the component.
@@ -86,11 +134,24 @@ enum Role {
     Mixin,
     /// Its components, by their names.
     Components,
+    /// Those of such another component.
+    MergedComponents,
+}
+
+/// A component that is registered.
+struct Registered {
+    component: Component,
+    /// Whether it is another component that registers it, whose options are merged with those of the component.
+    is_merged: bool,
+    /// Where the object ends that it is registered in, `None` when there are more than one of them.
+    registry: Option<u32>,
 }
 
 struct Reader<'a, 'n, 's> {
     names: &'n Names<'a, 's>,
+    origins: Origins<'a, 'n>,
     found: Options,
+    components: Vec<Registered>,
     /// Whether the options are found.
     has_object: bool,
     open: Vec<(&'a Expression<'a>, Role)>,
@@ -122,7 +183,8 @@ impl<'a> Reader<'a, '_, '_> {
         }
     }
 
-    fn of_value(&mut self, mut value: &'a Expression<'a>, role: Role) {
+    /// What a variable has, or the expression itself.
+    fn held_by(&self, mut value: &'a Expression<'a>) -> &'a Expression<'a> {
         let mut path = FxHashSet::default();
         while let Value::Identifier(name) = value_of(value) {
             match self.names.initializer_of(name, &mut path) {
@@ -130,13 +192,17 @@ impl<'a> Reader<'a, '_, '_> {
                 None => break,
             }
         }
+        value
+    }
+
+    fn of_value(&mut self, value: &'a Expression<'a>, role: Role) {
+        let value = self.held_by(value);
         match value_of(value) {
             Value::Object(it) => {
                 if self.seen.insert((it.span.end, role)) {
-                    if role == Role::Components {
-                        self.of_components(it);
-                    } else {
-                        self.of_options(it, role);
+                    match role {
+                        Role::Components | Role::MergedComponents => self.of_components(it, role),
+                        Role::Own | Role::Included | Role::Mixin => self.of_options(it, role),
                     }
                 }
             }
@@ -168,7 +234,12 @@ impl<'a> Reader<'a, '_, '_> {
                     if has_key(&it.key, "name") && role != Role::Mixin {
                         self.found.names.extend(self.names.text_of(&it.value).map(Text::from));
                     } else if has_key(&it.key, "components") {
-                        self.open.push((&it.value, Role::Components));
+                        let role = if role == Role::Mixin {
+                            Role::MergedComponents
+                        } else {
+                            Role::Components
+                        };
+                        self.open.push((&it.value, role));
                     } else if has_key(&it.key, "mixins") || has_key(&it.key, "extends") {
                         self.open.push((&it.value, Role::Mixin));
                     }
@@ -182,20 +253,51 @@ impl<'a> Reader<'a, '_, '_> {
         }
     }
 
-    fn of_components(&mut self, registry: &'a ObjectExpression<'a>) {
-        for property in &registry.properties {
-            let key = match property {
-                ObjectPropertyKind::ObjectProperty(it) => key_of(&it.key),
-                ObjectPropertyKind::MethodProperty(it) => key_of(&it.key),
+    /// Of two with one name, the later one is the component, what is spread in the object included.
+    fn of_components(&mut self, registry: &'a ObjectExpression<'a>, role: Role) {
+        let mut found: Vec<Registered> = vec![];
+        let mut indexes: FxHashMap<Text, usize> = FxHashMap::default();
+        let mut open = vec![(registry.span.end, registry.properties.iter())];
+        while let Some((end, properties)) = open.last_mut() {
+            let end = *end;
+            let Some(property) = properties.next() else {
+                open.pop();
+                continue;
+            };
+            let (key, origin) = match property {
+                ObjectPropertyKind::ObjectProperty(it) => (key_of(&it.key), self.origins.of_registered(&it.value)),
+                ObjectPropertyKind::MethodProperty(it) => (key_of(&it.key), None),
                 ObjectPropertyKind::SpreadProperty(it) => {
-                    self.open.push((&it.argument, Role::Components));
+                    match value_of(self.held_by(&it.argument)) {
+                        Value::Object(it) if self.seen.insert((it.span.end, role)) => {
+                            open.push((it.span.end, it.properties.iter()));
+                        }
+                        Value::Object(_) => {}
+                        _ => self.found.has_more_components = true,
+                    }
                     continue;
                 }
             };
-            match key {
-                Some(key) => self.found.components.push(key.into()),
-                None => self.found.has_more_components = true,
+            let Some(key) = key else {
+                self.found.has_more_components = true;
+                continue;
+            };
+            let name = Text::from(key);
+            let component = Registered {
+                component: Component {
+                    name: name.clone(),
+                    from: origin.and_then(Origin::component).map(Into::into),
+                },
+                is_merged: role == Role::MergedComponents,
+                registry: Some(end),
+            };
+            if let Some(index) = indexes.get(&name) {
+                found[*index] = component;
+            } else {
+                indexes.insert(name, found.len());
+                found.push(component);
             }
         }
+        self.components.extend(found);
     }
 }

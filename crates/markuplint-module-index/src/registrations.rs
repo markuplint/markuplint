@@ -11,9 +11,15 @@ use crate::{
     syntax::{has_key, key_of},
 };
 
+pub struct Registrations {
+    /// Where the object ends that has them.
+    pub registry: u32,
+    pub all: Vec<Registration>,
+}
+
 /// The components of the first `components: { … }` in the source. Vue resolves a tag to one by its key, and by none of the
 /// names that an import gives, so a value that is neither a name nor loads a module gives nothing.
-pub fn registrations<'a>(semantic: &Semantic<'a>, imports: &[&'a ImportExpression<'a>]) -> Vec<Registration> {
+pub fn registrations<'a>(semantic: &Semantic<'a>, imports: &[&'a ImportExpression<'a>]) -> Registrations {
     let registry = (semantic.nodes().iter())
         .filter_map(|node| match node.kind() {
             AstKind::ObjectProperty(it) if !it.shorthand && has_key(&it.key, "components") => match &it.value {
@@ -24,7 +30,10 @@ pub fn registrations<'a>(semantic: &Semantic<'a>, imports: &[&'a ImportExpressio
         })
         .min_by_key(|(start, _)| *start);
     let Some((_, registry)) = registry else {
-        return vec![];
+        return Registrations {
+            registry: 0,
+            all: vec![],
+        };
     };
     let mut registrations = vec![];
     for property in &registry.properties {
@@ -50,5 +59,8 @@ pub fn registrations<'a>(semantic: &Semantic<'a>, imports: &[&'a ImportExpressio
             }
         }
     }
-    registrations
+    Registrations {
+        registry: registry.span.end,
+        all: registrations,
+    }
 }

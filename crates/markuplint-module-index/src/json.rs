@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 
 use crate::{
-    module::{Binding, BindingType, ExportEntry, Global, ImportedFrom, Module, Registration},
+    module::{Binding, BindingType, Component, Declared, ExportEntry, ImportedFrom, Module, Registration, Tag},
     text::Text,
 };
 
@@ -34,15 +34,19 @@ pub fn to_json(module: &Module) -> String {
     json += r#","options":{"names":"#;
     list(&mut json, &module.options.names, string);
     json += r#","components":"#;
-    list(&mut json, &module.options.components, string);
+    list(&mut json, &module.options.components, component);
     json += r#","hasMoreComponents":"#;
     json += if module.options.has_more_components {
         "true}"
     } else {
         "false}"
     };
+    json += r#","declared":"#;
+    list(&mut json, &module.declared, declared);
+    json += r#","tags":"#;
+    list(&mut json, &module.tags, tag);
     json += r#","globals":"#;
-    list(&mut json, &module.globals, global);
+    list(&mut json, &module.globals, component);
     json += r#","specifiers":"#;
     list(&mut json, &module.specifiers, string);
     json.push('}');
@@ -110,7 +114,24 @@ fn registration(json: &mut String, it: &Registration) {
     json.push('}');
 }
 
-fn global(json: &mut String, it: &Global) {
+fn declared(json: &mut String, it: &Declared) {
+    marked(json, &it.component, it.is_writable, r#","isWritable":true"#);
+}
+
+fn tag(json: &mut String, it: &Tag) {
+    marked(json, &it.component, it.is_hidden, r#","isHidden":true"#);
+}
+
+fn marked(json: &mut String, it: &Component, is_so: bool, mark: &str) {
+    component(json, it);
+    if is_so {
+        json.pop();
+        *json += mark;
+        json.push('}');
+    }
+}
+
+fn component(json: &mut String, it: &Component) {
     *json += r#"{"name":"#;
     string(json, &it.name);
     if let Some((source, imported_name)) = &it.from {

@@ -456,7 +456,8 @@ function appendScanned(data: Pretender[], scanned: readonly Pretender[]): void {
  * Resolves, for the specific file about to be linted, which of the
  * file-backed `pretenders` it actually refers to — a selector shared by
  * several of them, and a name it imports from a package (a lone entry
- * included, as it may be a package's component that shares the name) — by
+ * included, as it may be a package's component that shares the name) or
+ * declares itself — by
  * deferring to `@markuplint/pretenders`' `disambiguatePretenders`. Without a
  * file-backed entry there is nothing to resolve, which keeps that common case
  * free of the dynamic import; `disambiguatePretenders` itself skips the

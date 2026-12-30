@@ -59,7 +59,7 @@ export function findRendered(code: readonly string[]): TemplateExpression['rende
 }
 
 /**
- * The names that the functions in the code declare for what is in them (`item` of `items.map(item => …)`).
+ * The names that the functions around the markup in the code declare for it (`item` of `items.map(item => …)`).
  *
  * @param code - The code before, between and after the pieces of markup
  * @returns The names

@@ -118,6 +118,26 @@ import Component from './Component.svelte';
 			expect(result!.content).toContain("import Component from './Component.svelte'");
 		});
 
+		test.each([
+			'<script module>let a</script><script>let b</script>',
+			'<script>let b</script><script module>let a</script>',
+			`<script context="module" lang='ts'>let a</script><script lang="ts">let b</script>`,
+			'<script lang="ts" module>let a</script><script lang="ts" generics="module extends A<B>">let b</script>',
+			'<script context=module>let a</script><script>let b</script>',
+			'<!-- <script>let c</script> --><script module>let a</script><script>let b</script>',
+		])('tells the script of the module from that of the instance: %s', source => {
+			const result = componentScanner.extractScriptSource(source);
+			expect(result).toStrictEqual({ content: 'let b', offset: source.indexOf('let b'), module: 'let a' });
+		});
+
+		test('returns the script of the module alone as the script, and none that has no end', () => {
+			expect(componentScanner.extractScriptSource('<script module>let a</script>')).toStrictEqual({
+				content: 'let a',
+				offset: 15,
+			});
+			expect(componentScanner.extractScriptSource('<script module>let a')).toBeNull();
+		});
+
 		test('falls back to module script when no instance script', () => {
 			const source = `<script context="module">
 export const meta = { title: 'Page' };
@@ -132,6 +152,29 @@ export const meta = { title: 'Page' };
 			const source = '<div>no script</div>';
 			const result = componentScanner.extractScriptSource(source);
 			expect(result).toBeNull();
+		});
+	});
+
+	describe('extractTemplateScopes', () => {
+		test.each([
+			['{#each list as { Icon }, i}<Icon />{/each}', ['({ Icon }, i) => ']],
+			['{#each list as { a: Icon, b = (c) }, i (Icon.id)}<Icon />{/each}', ['({ a: Icon, b = (c) }, i ) => ']],
+			['{#each list as Icon}<Icon />{:else}<p />{/each}', ['(Icon) => ']],
+			['{#await load() then { Icon }}<Icon />{:catch e}{e}{/await}', ['({ Icon }) => ', '(e) => ']],
+			['{#await load()}<p />{:then Icon}<Icon />{/await}', ['(Icon) => ']],
+			['{#if a}{@const Icon = icons[a]}<Icon />{/if}', ['() => { let Icon = icons[a]; return ']],
+			['{#if a}{@const { x = 1, Icon } = a}<Icon />{/if}', ['() => { let { x = 1, Icon } = a; return ']],
+			['{#if a}{@const f = Icon => Icon}<Icon />{/if}', ['() => { let f = Icon => Icon; return ']],
+			['<List let:item let:icon={Icon} />', ['(item) => ', '(Icon) => ']],
+			['<b>{#snippet row({ Icon }, n)}<Icon />{/snippet}</b>', ['({ Icon }, n) => ']],
+		])('returns the names that the template declares, as those of a function: %s', (source, functions) => {
+			const found = componentScanner.extractTemplateScopes(source);
+			expect(found).toStrictEqual(functions.map(code => ({ code: [code, code.startsWith('() ') ? ' }' : ''] })));
+		});
+
+		test('returns none for what declares no name, or is not valid', () => {
+			expect(componentScanner.extractTemplateScopes('{#if a}<Icon />{:else}{b}{/if}{@html c}')).toStrictEqual([]);
+			expect(componentScanner.extractTemplateScopes('{#each list as Icon}')).toStrictEqual([]);
 		});
 	});
 

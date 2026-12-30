@@ -1405,6 +1405,8 @@ Specify the file that declares the component, as `<path>:<line>:<column>`. You c
 
 Markuplint matches pretenders to elements only by [`selector`](#selector). When several entries have the same selector, it keeps the one whose `filePath` is the file that the linted file imports under that name, or that is registered under it in [`globalComponents`](#pretenders/global-components). Entries without `filePath` can't be told apart this way.
 
+An entry with `filePath` does not apply to a name that the linted file declares itself, such as `const Icon = …` (see [`scan`](#pretenders/scan)). To make an entry apply to every element that its selector matches, leave out `filePath`.
+
 A scan (`scan` or `auto`) sets this field for you. For how a relative path that you write is resolved, see [Resolving specified paths](#resolving-specified-paths).
 
 To match an entry that has a `filePath` to the file that the linted file imports, you need `@markuplint/pretenders`, which `markuplint` does not install. This applies to entries that you write, entries from a scan, and entries in the data of `files` and `imports` (which `npx @markuplint/pretenders` generates). Install the package as described in [`scan`](#pretenders/scan). Without it, Markuplint fails with a message that says so.
@@ -1442,6 +1444,16 @@ React class components are scanned too, if the class meets both of these conditi
 The class pretends to be the element that its `render` returns. `this.props.x` and `const { x } = this.props` are its props, except `children`, which is always the content.
 
 The base class is recognized only by its name. Markuplint does not check which module `Component` is imported from. A class that extends any other name (a base class in your project, `Preact.Component`, `import { Component as C }`) is not scanned.
+
+In a linted file, a tag is the scanned component that the file imports under that name. If the file does not say what the name is, the name of the component alone decides.
+
+If the file declares the name itself, as with `const Icon = …`, a prop (in Vue, of `<script setup>`), or `components: { Icon: … }` in Vue, the tag is not a component of another file that only has the same name. Instead, it is one of these:
+
+- The component of the same JSX/TSX file, if that is scanned.
+- The component that the value leads to. Markuplint follows a value such as `ui.Icon` or `require('./Icon.vue').default`, and in the `components` of Vue also `() => import('./Icon.vue')`.
+- Unknown, for any other value. No pretender applies to the tag.
+
+If the names in `components` can't be read, as with `components: { ...all }`, the name of the component alone decides.
 
 ```json class=config
 {
@@ -1584,6 +1596,8 @@ A component loaded with `import()` is matched to the file it comes from, as if t
 - From a `.then` callback, such as `let Item; import('./Item').then(m => { Item = m.default })`. The assignment must be the only statement of the callback, or the expression of an arrow function. `Item = m` assigns the whole module as a namespace.
 - In a Svelte template, from an `{#await}` block. `{#await import('./Item.svelte') then { default: Item }}` is the same as `const { default: Item } = await import('./Item.svelte')`, and `then m` is the same as `const m = await import('./Item.svelte')`, which holds the whole module.
 
+Without a loader, a variable that holds a member of an import or what `require()` returns is matched as well: `const Item = ui.Item`, `const Item = require('./Item.vue').default`. In the `components` of Vue, so is a function that loads the component: `components: { Item: () => import('./Item.vue') }`.
+
 A variable that a `.then` callback assigns to must meet all of these conditions:
 
 - It has no initializer, or its initializer is `null`, `undefined`, `$state()`, or `$state.raw()`. The last two can have no argument, `null`, or `undefined`.
@@ -1592,7 +1606,7 @@ A variable that a `.then` callback assigns to must meet all of these conditions:
 
 These do not give a component a name:
 
-- A call that is not one of the loaders, such as `useMemo(() => import('./Item'), [])` or a helper in your project (`lazyWithRetry`). To match the component by name, use one of the loaders or an awaited `import()`.
+- A call that is neither one of the loaders nor `require()`, such as `useMemo(() => import('./Item'), [])` or a helper in your project (`lazyWithRetry`). To match the component by name, use one of the loaders or an awaited `import()`.
 - An import in a type position (`typeof import('./Item')`). It loads nothing and is not followed.
 
 When a file exports a loader call (`export default lazy(() => import('./b/Item'))`, `export const Slow = lazy(...)`), the export is resolved to the component in the loaded module, whatever name another file imports it under.

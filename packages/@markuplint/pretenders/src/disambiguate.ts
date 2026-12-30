@@ -17,9 +17,13 @@
  * declaration in the same module). In Svelte and Astro a tag is never the
  * file's own filename-derived name without an import (`<svelte:self>` /
  * `<Astro.self>` are the self forms), so that own-file candidate is dropped.
- * It leaves the list untouched whenever that can't be confirmed, with one
- * exception: a name confirmed to come from a package (installed or not,
- * directly or through a re-export) is none of the project's components, so
+ * It leaves the list untouched whenever that can't be confirmed, with two
+ * exceptions. A name that the file declares itself (`ownershipIn` of
+ * {@link ./own-components.js}) is no component of another file that only has the
+ * same name, so when what it is cannot be told, every candidate is dropped whose
+ * path is absolute: one with a relative path can be the file's own. A name
+ * confirmed to come from a package (installed or not, directly or through a
+ * re-export) is none of the project's components, so
  * every candidate of that name is dropped, even a lone one. Left in,
  * `MLElement.pretending()` would take the first for the package's component.
  *
@@ -29,6 +33,7 @@
 
 import type { Declaration } from './dependency-mapper.js';
 import type { ImportBinding } from './import-resolver/types.js';
+import type { OwnedNames, Ownership } from './own-components.js';
 import type { GlobalComponentBinding, GlobalComponents } from './types.js';
 import type { Pretender } from '@markuplint/ml-config';
 
@@ -55,6 +60,8 @@ import {
 	resolveSelectorImport,
 } from './import-resolver/index.js';
 import { normalizePath } from './import-resolver/resolve-module-file.js';
+import { ownershipIn } from './own-components.js';
+import { isTemplateFile } from './scannable.js';
 
 /**
  * A JavaScript identifier, kebab-case included: the name in the selector of a scanned component, the name
@@ -101,8 +108,9 @@ export interface DisambiguateOptions {
  *   use as-is. Entries without a `filePath`, or whose `selector` isn't a
  *   plain identifier, are never touched.
  * @param options - The file being linted, used to resolve which same-selector
- *   candidate it actually refers to. A name it imports from a package drops
- *   every candidate of that name, a lone one included.
+ *   candidate it actually refers to. A name it imports from a package, or
+ *   declares itself without a value that leads to one, drops every candidate of
+ *   that name, a lone one included.
  * @returns The disambiguated pretender list, or `pretenders` itself (same
  *   reference) when there was nothing to resolve or nothing could be confirmed.
  */
@@ -120,7 +128,9 @@ export async function disambiguatePretenders(
 	const importResult = await analyzeImports(options.filePath, options.sourceCode);
 	const bindings = importResult?.bindings ?? [];
 	const { filePath, sourceCode: source, dependencies } = options;
-	const globals = await globalsNamedIn({ filePath, source, bindings, dependencies }, options.globalComponents);
+	const file = { filePath, source, bindings, dependencies };
+	const globals = await globalsNamedIn(file, options.globalComponents);
+	let owned: OwnedNames | undefined;
 
 	const losers = new Set<Pretender>();
 
@@ -137,7 +147,15 @@ export async function disambiguatePretenders(
 		if (candidates.length === 0) {
 			continue;
 		}
-		const winner = resolveWinner(candidates, options, bindings, globals);
+		const name = unescapeSelectorIdent(candidates[0]!.selector);
+		// The file has a tag of each of these, and none that the selector matches is its own (`globalsNamedIn`).
+		const global = resolveSelectorImport(name, globals, filePath);
+		let ownership: Ownership | undefined;
+		if (!global) {
+			owned ??= await ownershipIn(file);
+			ownership = owned.ofSelector(name);
+		}
+		const winner = resolveWinner(candidates, options, bindings, global, ownership);
 		if (!winner) {
 			continue;
 		}
@@ -236,7 +254,8 @@ function groupCandidates(
  * a same-file candidate (Vue filename self-reference; a JSX declaration in
  * the lint target). Import wins over same-file where both could apply (Vue),
  * and so does a component that is registered for the whole app, which comes
- * after an import.
+ * after an import. A name that the file declares itself is none of the
+ * candidates of other files, unless its value leads to an import.
  * Returns `FROM_PACKAGE` when the name is confirmed to come from a package,
  * directly or through a re-export: the caller drops the whole group, since
  * none of the candidates is what the file renders, and `{ exclude }` of the
@@ -252,28 +271,36 @@ function resolveWinner(
 	candidates: readonly Pretender[],
 	{ filePath, sourceCode, dependencies, cwd }: DisambiguateOptions,
 	bindings: readonly ImportBinding[],
-	globals: readonly GlobalComponentBinding[],
+	global: GlobalComponentBinding | undefined,
+	ownership: Ownership | undefined,
 ): Pretender | typeof FROM_PACKAGE | { readonly exclude: readonly Pretender[] } | null {
-	// A binding that a tag cannot refer to in the language of the file is not looked at (`isComponentBinding`).
-	const name = unescapeSelectorIdent(candidates[0]!.selector);
-	// The file has a tag of each of these, and none that the selector matches is its own (`globalsNamedIn`).
-	const global = resolveSelectorImport(name, globals, filePath);
 	if (global?.isAmbiguous) {
 		return { exclude: candidates };
 	}
-	const binding =
-		global ??
-		resolveSelectorImport(
-			name,
-			bindings.filter(b => isComponentBinding(b, filePath)),
-			filePath,
-		);
+	const local = candidates.find(c => matchesFile(c.filePath!, filePath));
+	const isOwn = ownership?.kind === 'declared' || ownership?.kind === 'followed';
+	if (isOwn && local && !ownership.isHidden && !isTemplateFile(filePath)) {
+		// The scan describes the declared component itself, which tells more than what its value leads to
+		return local;
+	}
+	if (ownership?.kind === 'declared' || (ownership?.kind === 'self' && !local)) {
+		// What the file has of that name itself is none of the candidates. The component of a template file is the file, so
+		// once its script gives the name to something else, a tag with the name is not the file
+		return { exclude: candidates.filter(c => path.isAbsolute(pathOf(c.filePath!))) };
+	}
+	const name = unescapeSelectorIdent(candidates[0]!.selector);
+	// A binding that a tag cannot refer to in the language of the file is not looked at (`isComponentBinding`), nor a
+	// variable that no tag of the file is.
+	const usable = bindings.filter(b => isComponentBinding(b, filePath));
+	const values = usable.filter(b => b.isValue);
+	const imports = usable.filter(b => !b.isValue);
+	const ofValue = ownership?.kind === 'followed' ? resolveSelectorImport(name, values, filePath) : undefined;
+	const binding = global ?? ofValue ?? resolveSelectorImport(name, imports, filePath);
 	// A dynamic binding found by name is one that `lazy(() => import('./X'))` assigned the name to,
 	// or that `const { X } = await import('./X')` declared, so it
 	// resolves like the static import of the export it names; one without a name is `'*'` and
 	// found by none.
 	if (!binding || binding.type === 'namespace') {
-		const local = candidates.find(c => matchesFile(c.filePath!, filePath));
 		if (local && ownFileMayBindSelector(filePath)) {
 			return local;
 		}
@@ -401,9 +428,7 @@ function pickDeclared(candidates: readonly Pretender[], chain: readonly Declarat
  * the file renders, so nothing is ruled out then: `null`, as when nothing could be confirmed.
  */
 function fromPackage(candidates: readonly Pretender[], cwd: string | undefined): typeof FROM_PACKAGE | null {
-	const declaredInPackage = candidates.some(c =>
-		isPackageFile(parsePretenderFilePath(c.filePath!)?.path ?? c.filePath!, cwd),
-	);
+	const declaredInPackage = candidates.some(c => isPackageFile(pathOf(c.filePath!), cwd));
 	return declaredInPackage ? null : FROM_PACKAGE;
 }
 
@@ -437,6 +462,10 @@ function ownFileMayBindSelector(filePath: string): boolean {
 }
 
 function matchesFile(pretenderFilePath: string, targetAbsPath: string): boolean {
-	const pathPart = parsePretenderFilePath(pretenderFilePath)?.path ?? pretenderFilePath;
-	return normalizePath(pathPart) === normalizePath(targetAbsPath);
+	return normalizePath(pathOf(pretenderFilePath)) === normalizePath(targetAbsPath);
+}
+
+/** The path in the `filePath` of a pretender, without the line and the column. */
+function pathOf(pretenderFilePath: string): string {
+	return parsePretenderFilePath(pretenderFilePath)?.path ?? pretenderFilePath;
 }

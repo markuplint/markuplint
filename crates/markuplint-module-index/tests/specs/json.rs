@@ -8,7 +8,7 @@ fn json(source: &str) -> String {
 fn an_empty_module() {
     assert_eq!(
         json(""),
-        r#"{"isBroken":false,"bindings":[],"exports":{"byName":[],"starReExportSources":[]},"registrations":[],"options":{"names":[],"components":[],"hasMoreComponents":false},"globals":[],"specifiers":[]}"#
+        r#"{"isBroken":false,"bindings":[],"exports":{"byName":[],"starReExportSources":[]},"registrations":[],"options":{"names":[],"components":[],"hasMoreComponents":false},"declared":[],"tags":[],"globals":[],"specifiers":[]}"#
     );
 }
 
@@ -19,7 +19,8 @@ export { c as d } from './b';
 export * from './c';
 export const E = lazy(() => import('./e'));
 export default { components: { 'x-y': A } };
-export { A as F };";
+export { A as F };
+const G = 1, H = require('./h');";
     let expected = [
         r#"{"isBroken":false,"bindings":["#,
         r#"{"localName":"A","importedName":"default","source":"./a","type":"default"},"#,
@@ -32,7 +33,9 @@ export { A as F };";
         r#"["F",{"kind":"re-export","source":"./a","importedName":"default","viaImport":true}]"#,
         r#"],"starReExportSources":["./c"]},"#,
         r#""registrations":[{"key":"x-y","name":"A"}],"#,
-        r#""options":{"names":[],"components":["x-y"],"hasMoreComponents":false},"#,
+        r#""options":{"names":[],"components":[{"name":"x-y","source":"./a","importedName":"default"}],"hasMoreComponents":false},"#,
+        r#""declared":[{"name":"G"},{"name":"H","source":"./h","importedName":"default"}],"#,
+        r#""tags":[],"#,
         r#""globals":[],"#,
         r#""specifiers":["./a","./b","./c","./e"]}"#,
     ];
@@ -47,9 +50,16 @@ fn a_component_for_all_the_templates() {
 }
 
 #[test]
+fn what_is_known_of_a_name() {
+    let json = json("import A from './a'; let B = A; const f = ({ C }) => <C />, D = 1, g = ({ D }) => <D />;");
+    let declared = r#""declared":[{"name":"B","source":"./a","importedName":"default","isWritable":true},{"name":"f"},{"name":"D"},{"name":"g"}],"tags":[{"name":"C"},{"name":"D","isHidden":true}],"#;
+    assert!(json.contains(declared), "{json}");
+}
+
+#[test]
 fn the_options_of_a_component() {
     let json = json("export default { name: 'A', components: { B: {}, ...more } };");
-    let options = r#""options":{"names":["A"],"components":["B"],"hasMoreComponents":true},"#;
+    let options = r#""options":{"names":["A"],"components":[{"name":"B"}],"hasMoreComponents":true},"#;
     assert!(json.contains(options), "{json}");
 }
 

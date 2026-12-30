@@ -207,7 +207,13 @@ describe('a module', () => {
 				starReExportSources: ['./c'],
 			},
 			registrations: [{ key: 'X', name: 'A' }],
-			options: { names: [], components: ['X'], hasMoreComponents: false },
+			options: {
+				names: [],
+				components: [{ name: 'X', source: './a', importedName: 'default' }],
+				hasMoreComponents: false,
+			},
+			declared: [],
+			tags: [],
 			globals: [],
 			specifiers: ['./a', './c', './d'],
 		});
@@ -226,9 +232,20 @@ describe('a module', () => {
 		const source = "export default { props: {}, components: { A: {}, ...more }, name: 'B' }";
 		expect(readModule(source, 'ts').options).toStrictEqual({
 			names: ['B'],
-			components: ['A'],
+			components: [{ name: 'A' }],
 			hasMoreComponents: true,
 		});
+	});
+
+	test('has the names that it gives to something itself, and where that comes from', () => {
+		const source = "import A from './a'; const B = A; const C = ({ B }) => <B />; type D = 1; let F = A;";
+		const { declared, tags } = readModule(source, 'tsx');
+		expect(declared).toStrictEqual([
+			{ name: 'B', source: './a', importedName: 'default' },
+			{ name: 'C' },
+			{ name: 'F', source: './a', importedName: 'default', isWritable: true },
+		]);
+		expect(tags).toStrictEqual([{ name: 'B', isHidden: true }]);
 	});
 
 	test('has the components that it registers for all the templates', () => {

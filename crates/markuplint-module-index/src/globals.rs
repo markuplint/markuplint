@@ -13,8 +13,8 @@
 use oxc_ast::{
     AstKind,
     ast::{
-        CallExpression, Expression, IdentifierReference, TSImportTypeQualifier, TSInterfaceDeclaration, TSLiteral,
-        TSSignature, TSType, TSTypeName, TSTypeQueryExprName,
+        CallExpression, TSImportTypeQualifier, TSInterfaceDeclaration, TSLiteral, TSSignature, TSType, TSTypeName,
+        TSTypeQueryExprName,
     },
 };
 use oxc_semantic::Semantic;
@@ -23,39 +23,14 @@ use oxc_str::{Ident, JSStr};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::{
-    meaning::symbol_of,
-    module::Global,
+    module::Component,
     names::Names,
-    syntax::{Value, export_name, first_argument, key_of, string_of, value_of},
+    origin::{Origin, Origins},
+    syntax::{Value, key_of, value_of},
 };
 
-/// The whole of a module, as `import * as` binds it.
-const WHOLE: &str = "*";
-
-/// An export of a module.
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Origin<'a> {
-    source: JSStr<'a>,
-    /// [`WHOLE`] for the module.
-    imported: JSStr<'a>,
-}
-
-impl<'a> Origin<'a> {
-    fn whole(source: JSStr<'a>) -> Self {
-        Self {
-            source,
-            imported: WHOLE.into(),
-        }
-    }
-
-    /// An export of what this is, which only a module has.
-    fn member(self, name: JSStr<'a>) -> Option<Self> {
-        (self.imported == WHOLE).then_some(Self { imported: name, ..self })
-    }
-}
-
 /// The registrations of a module, in the order of the source.
-pub fn globals<'a>(semantic: &Semantic<'a>, names: &Names<'a, '_>) -> Vec<Global> {
+pub fn globals<'a>(semantic: &Semantic<'a>, names: &Names<'a, '_>) -> Vec<Component> {
     let mut interfaces: FxHashMap<_, Vec<_>> = FxHashMap::default();
     for node in semantic.nodes().iter() {
         if let AstKind::TSInterfaceDeclaration(it) = node.kind() {
@@ -63,8 +38,8 @@ pub fn globals<'a>(semantic: &Semantic<'a>, names: &Names<'a, '_>) -> Vec<Global
         }
     }
     let reader = Reader {
-        semantic,
         names,
+        origins: Origins { semantic, names },
         interfaces,
     };
     let mut found = vec![];
@@ -76,9 +51,9 @@ pub fn globals<'a>(semantic: &Semantic<'a>, names: &Names<'a, '_>) -> Vec<Global
     reader.declared(&mut found);
     found.sort_by_key(|(start, ..)| *start);
     (found.into_iter())
-        .map(|(_, name, origin)| Global {
+        .map(|(_, name, origin)| Component {
             name: name.into(),
-            from: origin.map(|it| (it.source.into(), it.imported.into())),
+            from: origin.map(Into::into),
         })
         .collect()
 }
@@ -86,8 +61,8 @@ pub fn globals<'a>(semantic: &Semantic<'a>, names: &Names<'a, '_>) -> Vec<Global
 type Found<'a> = (u32, JSStr<'a>, Option<Origin<'a>>);
 
 struct Reader<'a, 's> {
-    semantic: &'s Semantic<'a>,
     names: &'s Names<'a, 's>,
+    origins: Origins<'a, 's>,
     /// An interface can be declared in several parts.
     interfaces: FxHashMap<Ident<'a>, Vec<&'a TSInterfaceDeclaration<'a>>>,
 }
@@ -102,69 +77,9 @@ impl<'a> Reader<'a, '_> {
             return None;
         }
         let name = self.names.text_of(name.as_expression()?)?;
-        let origin = component.as_expression().and_then(|it| self.origin_of(it));
+        let origin = component.as_expression().and_then(|it| self.origins.of_registered(it));
         // The start of a call in a chain is that of the chain
         Some((call.arguments.first()?.span().start, name, origin))
-    }
-
-    fn origin_of(&self, component: &'a Expression<'a>) -> Option<Origin<'a>> {
-        let mut path = FxHashSet::default();
-        // The names that are read of what `current` is, the last one first
-        let mut members = vec![];
-        let mut current = component;
-        let origin = loop {
-            if members.is_empty()
-                && let Some(loaded) = self.names.loaded_by(current)
-            {
-                break Origin {
-                    source: loaded.source,
-                    imported: loaded.imported,
-                };
-            }
-            match value_of(current) {
-                Value::Member(object, name) => {
-                    members.push(name);
-                    current = object;
-                }
-                Value::Identifier(name) => match self.imported_as(name) {
-                    Some(origin) => break origin,
-                    None => current = self.names.initializer_of(name, &mut path)?,
-                },
-                Value::Import(it) => break Origin::whole(string_of(&it.source)?),
-                Value::Call(call) => {
-                    let is_require = matches!(&call.callee, Expression::Identifier(it) if it.name == "require");
-                    break Origin::whole(is_require.then(|| first_argument(call).and_then(string_of))??);
-                }
-                // In Vue 2, a function that loads the component is one that is loaded when it is needed
-                // (https://v2.vuejs.org/v2/guide/components-dynamic-async.html#Async-Components)
-                Value::Function(function) if members.is_empty() => {
-                    let (source, imported) = Names::loaded_from(function.only_returns()?)?;
-                    break Origin { source, imported };
-                }
-                _ => return None,
-            }
-        };
-        (members.into_iter().rev()).try_fold(origin, |origin, name| origin.member(name.into()))
-    }
-
-    /// The export that an import binds to a name.
-    fn imported_as(&self, name: &IdentifierReference<'a>) -> Option<Origin<'a>> {
-        let symbol = symbol_of(self.semantic.scoping(), name)?;
-        let nodes = self.semantic.nodes();
-        let node = self.semantic.scoping().symbol_declaration(symbol);
-        let imported = match nodes.kind(node) {
-            AstKind::ImportSpecifier(it) => export_name(&it.imported),
-            AstKind::ImportDefaultSpecifier(_) => "default".into(),
-            AstKind::ImportNamespaceSpecifier(_) => WHOLE.into(),
-            _ => return None,
-        };
-        let AstKind::ImportDeclaration(it) = nodes.parent_kind(node) else {
-            return None;
-        };
-        (it.phase.is_none()).then_some(Origin {
-            source: it.source.value,
-            imported,
-        })
     }
 
     /// The members of `GlobalComponents`, with those of the interfaces that it extends. Nuxt has them in one of its own.
@@ -212,9 +127,11 @@ impl<'a> Reader<'a, '_> {
                         Some(TSImportTypeQualifier::QualifiedName(_)) => None,
                     }
                 }
-                TSTypeQueryExprName::IdentifierReference(name) => self.imported_as(name),
+                TSTypeQueryExprName::IdentifierReference(name) => self.origins.imported_as(name),
                 TSTypeQueryExprName::QualifiedName(it) => match &it.left {
-                    TSTypeName::IdentifierReference(name) => self.imported_as(name)?.member(it.right.name.into()),
+                    TSTypeName::IdentifierReference(name) => {
+                        self.origins.imported_as(name)?.member(it.right.name.into())
+                    }
                     _ => None,
                 },
                 TSTypeQueryExprName::ThisExpression(_) => None,

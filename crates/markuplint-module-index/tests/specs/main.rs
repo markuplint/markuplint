@@ -1,6 +1,7 @@
 //! The cases of the specs of `packages/@markuplint/pretenders`, each with the whole of what a module gives.
 
 mod bindings;
+mod declared;
 mod dynamic_import_name;
 mod export_table;
 mod globals;
@@ -13,7 +14,7 @@ mod script_imports;
 mod specifiers;
 mod syntax;
 
-use markuplint_module_index::{Binding, BindingType, ExportEntry, Language, Module, read};
+use markuplint_module_index::{Binding, BindingType, Component, ExportEntry, Language, Module, read};
 
 /// What a case is about, its source and what is expected of it.
 type Case<'a> = (&'a str, &'a str, &'a [&'a str]);
@@ -83,22 +84,46 @@ fn check_registrations(language: Language, cases: &[Case<'_>]) {
 
 /// Checks the components that a module gives to all the templates: `<name>: <export> of <module>`, and `<name>: ?`.
 fn check_globals(language: Language, cases: &[Case<'_>]) {
+    check(language, cases, |it| it.globals.iter().map(component).collect());
+}
+
+/// Checks the names that a module gives to something itself, as [`check_globals`] has them.
+fn check_declared(language: Language, cases: &[Case<'_>]) {
     check(language, cases, |it| {
-        let globals = it.globals.iter();
-        globals
-            .map(|it| match &it.from {
-                Some((source, imported_name)) => format!("{}: {imported_name} of {source}", it.name),
-                None => format!("{}: ?", it.name),
-            })
+        (it.declared.iter())
+            .map(|it| component(&it.component) + if it.is_writable { " (writable)" } else { "" })
             .collect()
     });
+}
+
+/// Checks what the tags of JSX are that are not what the top has, as [`check_declared`] has it.
+fn check_tags(language: Language, cases: &[Case<'_>]) {
+    check(language, cases, |it| {
+        (it.tags.iter())
+            .map(|it| component(&it.component) + if it.is_hidden { " (hidden)" } else { "" })
+            .collect()
+    });
+}
+
+/// Checks what the option `components` registers, as [`check_globals`] has it.
+fn check_registered(language: Language, cases: &[Case<'_>]) {
+    check(language, cases, |it| {
+        it.options.components.iter().map(component).collect()
+    });
+}
+
+fn component(it: &Component) -> String {
+    match &it.from {
+        Some((source, imported_name)) => format!("{}: {imported_name} of {source}", it.name),
+        None => format!("{}: ?", it.name),
+    }
 }
 
 /// Checks what a component names by itself: `<name>` of its own, `components.<key>`, and `components.?`.
 fn check_options(language: Language, cases: &[Case<'_>]) {
     check(language, cases, |it| {
         let it = &it.options;
-        let components = it.components.iter().map(|key| format!("components.{key}"));
+        let components = it.components.iter().map(|it| format!("components.{}", it.name));
         (it.names.iter().map(ToString::to_string))
             .chain(components)
             .chain(it.has_more_components.then(|| "components.?".to_owned()))

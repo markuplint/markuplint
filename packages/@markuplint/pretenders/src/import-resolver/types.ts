@@ -33,11 +33,17 @@ export interface ImportBinding {
 	/** The module specifier string (e.g., `./components/Button.vue`, `@/lib/utils`) */
 	readonly source: string;
 	/**
+	 * Whether the name is that of a variable, or of a component of the Options API of Vue, whose value is what the module gives
+	 * (`const X = ui.X`), and not that of an import.
+	 */
+	readonly isValue?: true;
+	/**
 	 * The type of import binding:
 	 * - `'default'` — `import X from '...'`
 	 * - `'named'` — `import { X } from '...'`
 	 * - `'namespace'` — `import * as X from '...'`, or `const X = await import('...')`
-	 * - `'dynamic'` — `import('...')` with a string literal specifier
+	 * - `'dynamic'` — `import('...')` with a string literal specifier, or a variable or a component of the Options API of
+	 *   Vue that is one of the others by its value (`const X = require('...')`, `const X = ui.X`)
 	 */
 	readonly type: 'default' | 'named' | 'namespace' | 'dynamic';
 }
