@@ -751,7 +751,7 @@ export interface PretenderScanOptions {
 	 * the files read to resolve an imported component (barrels and the
 	 * files they re-export from); and the `tsconfig.json` or `jsconfig.json`
 	 * the imports were resolved with, with the projects it references and
-	 * the configs that these `extends`.
+	 * the configs that these `extends`, and the nearest Vite config.
 	 *
 	 * Not recorded — a change to these is picked up only by a later full
 	 * resolution of the config:
@@ -760,7 +760,7 @@ export interface PretenderScanOptions {
 	 *   (`package.json` `exports` included), also a `.ts` / `.tsx` source of an
 	 *   installed package, which a plain `scan()` reads.
 	 * - Files that do not exist yet: a candidate of an import specifier, a
-	 *   nearer `tsconfig.json`, a new file matching a `scan` glob. A file that
+	 *   nearer `tsconfig.json` or Vite config, a new file matching a `scan` glob. A file that
 	 *   was removed and comes back is one of them: once the result no longer
 	 *   reads it, it is no longer reported.
 	 *
