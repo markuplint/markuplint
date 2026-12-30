@@ -5,6 +5,7 @@ import type { ParserConfig } from '@markuplint/ml-config';
 import path from 'node:path';
 
 import { generalImport } from './general-import.js';
+import { nameOfModule } from './resolve-module.js';
 import { toRegexp } from './utils.js';
 
 const parsers = new Map<string, MLParser>();
@@ -65,7 +66,7 @@ async function importParser(parserModName: string): Promise<MLParser> {
 	const parserMod = await generalImport<MLParserModule>(parserModName);
 
 	if (!parserMod) {
-		throw new Error(`Parser module "${parserModName}" is not found.`);
+		throw new Error(`Parser module "${nameOfModule(parserModName) ?? parserModName}" is not found.`);
 	}
 
 	return parserMod.parser;

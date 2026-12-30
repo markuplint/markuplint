@@ -1,13 +1,12 @@
 import type { MLFile } from './ml-file.js';
 
-import { statSync } from 'node:fs';
 import path from 'node:path';
 
 import { glob } from 'glob';
 import { minimatch } from 'minimatch';
 
 import { normalizeForGlob } from '../path-utils.js';
-import { fileExists } from '../utils.js';
+import { isFile } from '../utils.js';
 import { getFile } from './get-file.js';
 
 /**
@@ -32,7 +31,7 @@ export async function getFiles(filePathOrGlob: string, ignoreGlob?: string): Pro
 async function find(filePathOrGlob: string): Promise<readonly string[]> {
 	const slashed = normalizeForGlob(filePathOrGlob);
 	for (const filePath of [filePathOrGlob, slashed]) {
-		if (fileExists(filePath) && statSync(filePath, { throwIfNoEntry: false })?.isFile()) {
+		if (isFile(filePath)) {
 			// As `glob` gives it, for `ignoreGlob`: `../<the working directory>/node_modules/a.html` is `node_modules/a.html`
 			return [path.isAbsolute(filePath) ? path.normalize(filePath) : path.relative('', filePath)];
 		}

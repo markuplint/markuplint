@@ -79,7 +79,7 @@
 				},
 				"markuplint.workingDirectories": {
 					"type": "array",
-					"markdownDescription": "The working directories from which Markuplint looks for configuration files. Set this in a **monorepo** where each package has its own `.markuplintrc`. The `markuplint` package, and the parsers installed with it, are also looked up from the working directory.\n\nExamples:\n- `[\"./client\", \"./server\"]`: explicit directories\n- `[{ \"pattern\": \"./packages/*/\" }]`: a glob pattern\n- `[{ \"mode\": \"auto\" }]`: the closest directory that contains `package.json` or a configuration file such as `.markuplintrc`",
+					"markdownDescription": "The working directories from which Markuplint looks for configuration files. Set this in a **monorepo** where each package has its own `.markuplintrc`. The `markuplint` package is also looked up from the working directory. Parsers are looked for from the directory of the configuration file, and then from that package.\n\nExamples:\n- `[\"./client\", \"./server\"]`: explicit directories\n- `[{ \"pattern\": \"./packages/*/\" }]`: a glob pattern\n- `[{ \"mode\": \"auto\" }]`: the closest directory that contains `package.json` or a configuration file such as `.markuplintrc`",
 					"items": {
 						"anyOf": [
 							{

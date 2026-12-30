@@ -6,6 +6,8 @@ export interface Case {
 	/** The files by their paths in the project */
 	readonly files: Readonly<Record<string, string>>;
 	readonly config: Readonly<Record<string, unknown>>;
+	/** Whether the project is a workspace of a monorepo, which is then what depends on the packages, and not the root */
+	readonly isWorkspace?: true;
 	/** The pages that are linted */
 	readonly pages: readonly string[];
 	/** The violations, as the file, the rule and the line */
@@ -161,8 +163,8 @@ function caseOfTemplates(name: string, templates: typeof TEMPLATES, specs: reado
 }
 
 /**
- * The projects: HTML with nothing but markuplint, each language with components by itself and all of them in one, and the
- * other languages.
+ * The projects: HTML with nothing but markuplint, each language with components by itself and all of them in one, the
+ * other languages, and a workspace of a monorepo.
  *
  * Each page has a violation that is there only when the presets, the rules, the parser and the scan of the components are,
  * and nothing else that is one: without the specification of a language, there would be more.
@@ -181,4 +183,12 @@ export const CASES: readonly Case[] = [
 	withMdx(caseOf('all', LANGUAGES)),
 	caseOfTemplates('templates', TEMPLATES, ['@markuplint/alpine-spec']),
 	caseOfTemplates('literal', [LITERAL], []),
+	{
+		...caseOfTemplates(
+			'monorepo',
+			TEMPLATES.filter(({ parser }) => parser === 'pug' || parser === 'alpine'),
+			['@markuplint/alpine-spec'],
+		),
+		isWorkspace: true,
+	},
 ];

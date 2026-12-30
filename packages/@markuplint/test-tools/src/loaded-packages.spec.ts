@@ -48,8 +48,8 @@ const NAMED_ONLY: Readonly<Record<string, readonly string[]>> = {
 		'@markuplint/svelte-spec',
 		'@markuplint/vue-spec',
 	],
-	// The packages of rules that the configuration names, which the project installs
-	'@markuplint/file-resolver': ['@markuplint/rule-*'],
+	// The packages of rules that the configuration names, which the project installs, and the scope of those whose version is compared
+	'@markuplint/file-resolver': ['@markuplint/*', '@markuplint/rule-*'],
 	// It tells an error about the package from the others
 	'@markuplint/language-server': ['@markuplint/pretenders'],
 };

@@ -71,6 +71,23 @@ describe('the project of a user', () => {
 		expect(() => projectFiles(html, 'npm', tarballs, { ...yarn, config: '' })).toThrow('no age in days');
 	});
 
+	test('a workspace of a monorepo has what the user installs, and the root has none of it', () => {
+		const monorepo = CASES.find(({ isWorkspace }) => isWorkspace)!;
+		const packed = Object.fromEntries(monorepo.packages.map(name => [name, `file:/t/${name}.tgz`]));
+		for (const installer of INSTALLERS) {
+			const files = projectFiles(monorepo, installer, packed, yarn);
+			const manifest = JSON.parse(files['package.json']!) as Record<string, unknown>;
+			expect(manifest['workspaces']).toStrictEqual(['packages/app']);
+			expect(manifest).not.toHaveProperty('dependencies');
+			expect(JSON.parse(files['packages/app/package.json']!)).toMatchObject({ dependencies: packed });
+			expect(files).toHaveProperty(['packages/app/scan.json']);
+			expect(files).not.toHaveProperty(['scan.json']);
+		}
+		expect(projectFiles(monorepo, 'pnpm', packed, yarn)['pnpm-workspace.yaml']).toContain(
+			'\npackages:\n  - packages/app\n',
+		);
+	});
+
 	test('a package that is not packed is an error, as it would come from the registry', () => {
 		expect(() => projectFiles(html, 'npm', {}, yarn)).toThrow('markuplint is not packed');
 	});

@@ -13,6 +13,7 @@ import { glob } from 'glob';
 import { log } from './debug.js';
 import { generalImport } from './general-import.js';
 import { toGlob } from './path-utils.js';
+import { locateModule } from './resolve-module.js';
 
 type PretendersConfig = OptimizedConfig['pretenders'];
 
@@ -289,9 +290,10 @@ async function resolveTargetIndependentPretenders(
 			if (!pretenderFile?.data) {
 				continue;
 			}
-			// `file` is already absolute (resolved by the config provider), so its
-			// own directory is the correct base for the entries it carries.
-			data.push(...rebasePretenderFilePaths(pretenderFile.data, path.dirname(file)));
+			// The directory of the file is the base of the entries it carries. The config provider
+			// leaves the name of a package that Markuplint itself reaches.
+			const filePath = path.isAbsolute(file) ? file : (locateModule(file) ?? file);
+			data.push(...rebasePretenderFilePaths(pretenderFile.data, path.dirname(filePath)));
 		}
 	}
 
@@ -304,10 +306,8 @@ async function resolveTargetIndependentPretenders(
 			if (!pretenderFile?.data) {
 				continue;
 			}
-			// The on-disk location of an npm package's pretenders data isn't
-			// recoverable from `generalImport`'s return value, so these entries'
-			// filePath is left as-is — disambiguation simply can't confirm them
-			// (see the module JSDoc for the fallback policy this implies).
+			// The `filePath` of these entries is left as the package has it: it is about the sources
+			// that the package was made from, which need not be in it, so no import leads there.
 			data.push(...pretenderFile.data);
 		}
 	}

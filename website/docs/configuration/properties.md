@@ -57,16 +57,26 @@ In `extends`, `plugins`, `parser`, and `specs`, you can also specify an npm pack
 
 A value that starts with a `.` or `..` segment, or that is an absolute path, is always resolved as a path and never as a package.
 The same is true of a value with the `!` prefix, which excludes whatever it matches.
-Markuplint first tries to load any other value as a package.
+Markuplint first tries to load any other value as a package, except in `excludeFiles`.
 If that fails, for example because the package doesn't exist, **it resolves the string as a path**.
 Relative paths are resolved from the directory that contains the configuration file.
 In a glob pattern, the name of that directory is not a part of the pattern, even when it is `[site]` or `{a,b}`.
 
+Markuplint looks for a package from the directory of the configuration file, and then from where Markuplint is installed. In a monorepo, a configuration file in a workspace can therefore name the packages that the workspace depends on. A package of Markuplint (`@markuplint/…`) that has another major version than Markuplint itself is not used.
+
 The same applies to these properties inside [`overrides`](#overrides),
 to `files` in [`pretenders`](#pretenders), [`files` in its `scan`](#pretenders/scan) and its [`globalComponents`](#pretenders/global-components),
 and to `filePath` in each entry of [`pretenders.data`](#pretenders/data).
-These paths are resolved from the directory of the configuration file that declares them, even when another configuration `extends` that file.
-A configuration passed through the API without a file (the `config` and `defaultConfig` options) has no such directory, so its paths are resolved from the working directory.
+The packages in `imports` of `pretenders` are looked for in the same way.
+These paths are resolved from the directory of the configuration file that declares them, even when another configuration `extends` that file by its path.
+A configuration passed through the API without a file (the `config` and `defaultConfig` options) has no such directory, so its packages and paths are looked for from the working directory.
+
+A configuration that you load as a package, or that a plugin provides, uses two directories:
+
+- The packages and files that it names, such as `./parser.js` in `parser`, and `filePath` in `pretenders.data` are looked for from the directory of its own file.
+- Its glob patterns (`excludeFiles`, the keys of `overrides`, and `scan` and `globalComponents` of `pretenders`) are about your project, so they are resolved from the working directory. That is the directory where you run the command: in a monorepo, `./dist/**` is a different directory at the root and in a workspace.
+
+In `excludeFiles` of a configuration passed through the API or provided by a plugin, a pattern without a slash, such as `dist`, matches in every directory. Write `./dist` for the one in the working directory.
 
 ## Property details {#details-each-property}
 
@@ -311,7 +321,7 @@ You can also specify an array or a string, but this syntax is **deprecated**.
 
 Use this property to skip specific files or directories, such as generated files and third-party code.
 
-Specify **relative or absolute paths**. A relative path is resolved from the configuration file. You can also use glob patterns, and negate an entry with `!`. Later entries take precedence. The patterns follow the [specification of `.gitignore`](https://git-scm.com/docs/gitignore) and are resolved with [node-ignore](https://github.com/kaelzhang/node-ignore).
+Specify **relative or absolute paths**. A relative path is resolved from the directory of the configuration file (see [Resolving specified paths](#resolving-specified-paths) for the exceptions). You can also use glob patterns, and negate an entry with `!`. Later entries take precedence. The patterns follow the [specification of `.gitignore`](https://git-scm.com/docs/gitignore) and are resolved with [node-ignore](https://github.com/kaelzhang/node-ignore).
 
 ```json class=config
 {
@@ -1477,7 +1487,7 @@ If the names in `components` can't be read, as with `components: { ...all }`, th
 ##### `scan[].files`
 
 Specify a glob pattern (or an array of glob patterns) for the component files to scan. Required.
-A relative pattern is resolved from the directory of the configuration file.
+A relative pattern is resolved from the directory of the configuration file (see [Resolving specified paths](#resolving-specified-paths) for the exceptions).
 
 The JS/TS files that the matched JS/TS files import are scanned too: by a relative path, by the name of a workspace package, or by a [path alias](#pretenders/path-aliases).
 
@@ -1678,7 +1688,7 @@ createApp(App)
   .mount('#app');
 ```
 
-Specify a path or a glob pattern, or an array of them. A relative path is resolved from the directory of the configuration file. When configs are merged through `extends`, the files of both are used. If no file matches a path, Markuplint does not report it and finds no global components there.
+Specify a path or a glob pattern, or an array of them. A relative path is resolved from the directory of the configuration file (see [Resolving specified paths](#resolving-specified-paths) for the exceptions). When configs are merged through `extends`, the files of both are used. If no file matches a path, Markuplint does not report it and finds no global components there.
 
 Only JavaScript and TypeScript files are read (`.js`, `.ts`, `.jsx`, `.tsx`, `.d.ts`, and so on). A registration in a `.vue` file is not found.
 
@@ -1733,6 +1743,8 @@ interface Config {
     | Pretender[]
     | {
         data?: Pretender[];
+        files?: string[]; // @experimental
+        imports?: string[]; // @experimental
         scan?: PretenderScanConfig[]; // @experimental
         auto?: boolean | { depth?: number }; // @experimental
         globalComponents?: string | string[]; // @experimental

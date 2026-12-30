@@ -1,6 +1,7 @@
 import type { MLFile } from './ml-file/index.js';
 import type { ConfigSet } from './types.js';
 import type { Config, OptimizedConfig, OptimizedOverrideConfig, Pretender } from '@markuplint/ml-config';
+import type { Plugin } from '@markuplint/ml-core';
 import type { Nullable } from '@markuplint/shared';
 
 import path from 'node:path';
@@ -14,6 +15,7 @@ import {
 	ConfigLoadError,
 	isFatalError,
 } from '@markuplint/shared';
+import { braceExpand } from 'minimatch';
 
 import { clearAutoLoadRulesCache } from './auto-load-rules.js';
 import { load as loadConfig, search, clearExplorerCache, configLoadErrorFiles } from './cosmiconfig.js';
@@ -24,7 +26,8 @@ import { isPluginModuleName } from './is-plugin-module-name.js';
 import { isPresetModuleName } from './is-preset-module-name.js';
 import { moduleExists } from './module-exists.js';
 import { relPathToNameOrAbsPath } from './path-to-abs-or-name.js';
-import { resolveConfigPattern, resolveGlob, toSlash } from './path-utils.js';
+import { isRelativePath, resolveConfigPattern, resolveGlob, toSlash } from './path-utils.js';
+import { findModule, findPackageDirectory, locateModule } from './resolve-module.js';
 import { resolveNameOrAbsPath } from './resolve-name-or-abs-path.js';
 import { cacheClear, resolvePlugins } from './resolve-plugins.js';
 import { fileExists, uuid } from './utils.js';
@@ -32,6 +35,31 @@ import { fileExists, uuid } from './utils.js';
 const cpLog = log.extend('config-provider');
 
 const KEY_SEPARATOR = '__ML_CONFIG_MERGE__';
+
+/**
+ * What the key of a configuration has after its file, or after the name of a configuration of a plugin, when that alone does not
+ * tell it. A configuration of a package is another one than the same file extended by its path, as the patterns of the former are about the
+ * project that uses it: a file for each would depend on which is resolved first. No path has this character.
+ */
+const KEY_MARK = '\0';
+
+/** What the name of a package has led to, which is loaded as a module is */
+const MODULE = `${KEY_MARK}module`;
+
+/** What a configuration of a package extends by its path */
+const PACKAGED = `${KEY_MARK}packaged`;
+
+/** The file of a key, or the name of a module or of a configuration of a plugin. */
+function fileOf(key: string): string {
+	return key.split(KEY_MARK, 1)[0]!;
+}
+
+/** A configuration that has no file. */
+interface GivenConfig {
+	readonly config: OptimizedConfig;
+	/** The directory of the plugin that it comes from, or `null` for one given through the API */
+	readonly dir: string | null;
+}
 
 /**
  * What a configuration, or the value of one of its `overrides`, holds that a selector matches. `Config`
@@ -59,7 +87,6 @@ function isPretenderList(pretenders: SelectorHolder['pretenders']): pretenders i
  */
 export class ConfigProvider {
 	#cache = new Map<string, ConfigSet>();
-	#held = new Set<string>();
 	#store = new Map<string, Config | ConfigLoadError>();
 	/**
 	 * Stabilizes {@link set}'s auto-generated key for an inline config object
@@ -74,6 +101,10 @@ export class ConfigProvider {
 	#autoKeys = new WeakMap<object, string>();
 	/** What an error calls each configuration that has no file, by the key that {@link set} generated */
 	#inlineNames = new Map<string, string>();
+	/** The configurations without a file as they were given. `#store` has them with their paths resolved, once they are used */
+	#given = new Map<string, GivenConfig>();
+	/** What tells the configurations of two plugins of one name, as two workspaces can have two versions of it */
+	#pluginIds = new WeakMap<Plugin, string>();
 
 	/**
 	 * Serializes {@link runExclusive} calls on this instance.
@@ -82,7 +113,7 @@ export class ConfigProvider {
 
 	/**
 	 * Clears every cached and stored config entry: the base-config cache
-	 * (`#cache`), the loaded/registered config store (`#store`), `set()`'s
+	 * (`#cache`), the loaded/registered configs (`#store`, `#given`), `set()`'s
 	 * identity→key stabilization (`#autoKeys`), `resolve-plugins.ts`'s own
 	 * module-level plugin-resolution cache, `auto-load-rules.ts`'s rule
 	 * cache, and the shared `cosmiconfig` explorer's own search/load caches
@@ -112,6 +143,7 @@ export class ConfigProvider {
 		this.#cache.clear();
 		this.#autoKeys = new WeakMap();
 		this.#inlineNames.clear();
+		this.#given.clear();
 		cacheClear();
 		clearAutoLoadRulesCache();
 		clearExplorerCache();
@@ -173,7 +205,8 @@ export class ConfigProvider {
 		referrer: string,
 		depth?: number,
 	): Promise<{ stack: Set<string>; errs: Error[] }> {
-		return await this.#recursiveLoad(key, cache, referrer, new Set(), new Set());
+		const { stack, errs } = await this.#recursiveLoad(key, cache, referrer, new Set(), new Set(), new Map());
+		return { stack: new Set([...stack].map(fileOf)), errs };
 	}
 
 	/**
@@ -187,6 +220,8 @@ export class ConfigProvider {
 	 * reported once. Without it the walk repeats once per path, which grows exponentially with
 	 * stacked diamonds, and reports the same error once per path. State lives in the arguments,
 	 * not on the instance, so concurrent calls do not see each other.
+	 *
+	 * `held` has the configurations of plugins (`plugin:name/config`) that were met, each with its key once the plugins are loaded.
 	 */
 	async #recursiveLoad(
 		key: string,
@@ -194,14 +229,24 @@ export class ConfigProvider {
 		referrer: string,
 		ancestors: Set<string>,
 		visited: Set<string>,
+		held: Map<string, string | null>,
 	): Promise<{ stack: Set<string>; errs: Error[] }> {
 		const stack = new Set<string>();
 		const errs: Error[] = [];
 
+		if (isPluginModuleName(key) && !this.#given.has(key)) {
+			const heldKey = held.get(key);
+			if (heldKey == null) {
+				held.set(key, null);
+				return { stack, errs };
+			}
+			key = heldKey;
+		}
+
 		if (ancestors.has(key)) {
 			return {
 				stack,
-				errs: [new CircularReferenceError(`Circular reference detected: ${key}`)],
+				errs: [new CircularReferenceError(`Circular reference detected: ${fileOf(key)}`)],
 			};
 		}
 
@@ -210,15 +255,7 @@ export class ConfigProvider {
 		}
 		visited.add(key);
 
-		let config = this.#store.get(key);
-
-		if (!config) {
-			config = await this.#load(key, cache, referrer);
-		}
-
-		if (!config) {
-			return { stack, errs: [] };
-		}
+		const config = await this.#load(key, cache, referrer);
 
 		if (config instanceof ConfigLoadError) {
 			// The files whose change can fix the error are recorded as well as `key`, as they can be
@@ -240,7 +277,7 @@ export class ConfigProvider {
 			ancestors.add(key);
 			try {
 				for (const depKey of depKeys) {
-					const keys = await this.#recursiveLoad(depKey, cache, key, ancestors, visited);
+					const keys = await this.#recursiveLoad(depKey, cache, key, ancestors, visited, held);
 					for (const loadedKey of keys.stack) {
 						stack.add(loadedKey);
 					}
@@ -280,16 +317,13 @@ export class ConfigProvider {
 	 * @param targetFile - The file being linted
 	 * @param names - Config file paths or module names to merge. A key of a configuration already
 	 * stored (by {@link set} or {@link search}) is taken as it is; any other name is resolved as a
-	 * value of `extends` is, from the working directory: a module name stays, a path becomes
-	 * absolute
+	 * value of `extends` is, from the working directory: as a module first, and then as a path
 	 * @param cache - Whether to reuse already-loaded/cached entries
 	 * @returns The fully resolved configuration set including plugins and errors
 	 */
 	async resolve(targetFile: Readonly<MLFile>, names: readonly Nullable<string>[], cache = true): Promise<ConfigSet> {
 		const keys = await Promise.all(
-			names
-				.filter(nonNullableFilter)
-				.map(name => (this.#store.has(name) ? name : resolveNameOrAbsPath(process.cwd(), name))),
+			names.filter(nonNullableFilter).map(name => this.#resolveExtended(null, name, false)),
 		);
 		const key = keys.join(KEY_SEPARATOR);
 
@@ -308,7 +342,8 @@ export class ConfigProvider {
 	 * plugin-provided `extends`. Safe to cache under a `names`-only key.
 	 */
 	async #resolveBase(keys: readonly string[], cache: boolean, referrer: string): Promise<ConfigSet> {
-		let configSet = await this.#mergeConfigs(keys, cache, referrer);
+		const held = new Map<string, string | null>();
+		let configSet = await this.#mergeConfigs(keys, cache, referrer, held);
 
 		const filePath = [...configSet.files].toReversed()[0];
 		if (!filePath) {
@@ -316,38 +351,52 @@ export class ConfigProvider {
 				filePath: referrer,
 			});
 		}
-		const { plugins, errors: pluginErrors } = await resolvePlugins(configSet.config.plugins);
-
-		if (this.#held.size > 0) {
-			const extendHelds = [...this.#held.values()];
-			for (const held of extendHelds) {
-				const [, prefix, namespace, name] = held.match(/^([a-z]+:)([^/]+)(?:\/(.+))?$/) ?? [];
-
-				switch (prefix) {
-					case 'plugin:': {
-						const plugin = plugins.find(plugin => plugin.name === namespace);
-						const config = plugin?.configs?.[name ?? ''];
-						if (config) {
-							this.set(mergeConfig(config), held);
-						}
-						break;
-					}
-				}
-			}
-
-			configSet = await this.#mergeConfigs([...keys, ...extendHelds], cache, referrer);
-
-			this.#held.clear();
+		let resolved = await resolvePlugins(configSet.config.plugins);
+		// A configuration of a plugin can name another plugin, and extend another configuration of one
+		while (this.#findHeld(held, resolved)) {
+			configSet = await this.#mergeConfigs(keys, cache, referrer, held);
+			resolved = await resolvePlugins(configSet.config.plugins);
 		}
 
 		// After the plugins' configurations are merged in: that merge makes a new `errs`, which would lose
 		// these.
-		configSet.errs.push(...pluginErrors);
+		configSet.errs.push(...resolved.errors);
 
 		return {
 			...configSet,
-			plugins,
+			plugins: resolved.plugins,
 		};
+	}
+
+	/**
+	 * Gives a key to each configuration of a plugin that has none yet and that one of the plugins has.
+	 *
+	 * @param held - As that of {@link #recursiveLoad}, which it changes
+	 * @param resolved - The plugins that are loaded so far
+	 * @returns Whether it has found one
+	 */
+	#findHeld(
+		held: Map<string, string | null>,
+		{ plugins, sources }: Awaited<ReturnType<typeof resolvePlugins>>,
+	): boolean {
+		let hasFound = false;
+		for (const [name, heldKey] of held) {
+			const [, namespace, configName] = /^plugin:([^/]+)(?:\/(.+))?$/.exec(name) ?? [];
+			const plugin = plugins.find(plugin => plugin.name === namespace);
+			const config = plugin?.configs?.[configName ?? ''];
+			if (heldKey !== null || !plugin || !config) {
+				continue;
+			}
+			const id = this.#pluginIds.get(plugin) ?? uuid();
+			this.#pluginIds.set(plugin, id);
+			const key = `${name}${KEY_MARK}${id}`;
+			if (!this.#given.has(key)) {
+				this.#given.set(key, { config: mergeConfig(config), dir: directoryOfModule(sources.get(plugin)!) });
+			}
+			held.set(name, key);
+			hasFound = true;
+		}
+		return hasFound;
 	}
 
 	/**
@@ -452,7 +501,8 @@ export class ConfigProvider {
 	}
 
 	/**
-	 * Stores a pre-built configuration in the provider's internal store.
+	 * Stores a pre-built configuration in the provider's internal store. What {@link resolve} gives has its paths, and the values
+	 * of its `extends` that are no key of another one, resolved from the working directory.
 	 *
 	 * @param config - The optimized configuration to store
 	 * @param key - An optional key to store the config under; auto-generated if omitted
@@ -476,7 +526,7 @@ export class ConfigProvider {
 	 */
 	set(config: OptimizedConfig, key?: string, identity?: object, name = 'a configuration without a file') {
 		if (key != null) {
-			this.#store.set(key, slashPatterns(config));
+			this.#give(key, config);
 			return key;
 		}
 
@@ -487,10 +537,15 @@ export class ConfigProvider {
 		}
 
 		const newKey = uuid();
-		this.#store.set(newKey, slashPatterns(config));
+		this.#give(newKey, config);
 		this.#autoKeys.set(identityKey, newKey);
 		this.#inlineNames.set(newKey, name);
 		return newKey;
+	}
+
+	#give(key: string, config: OptimizedConfig) {
+		this.#given.set(key, { config, dir: null });
+		this.#store.delete(key);
 	}
 
 	/**
@@ -498,50 +553,58 @@ export class ConfigProvider {
 	 * without a file is a number that says nothing to the user.
 	 */
 	#nameOf(key: string) {
-		return this.#inlineNames.get(key) ?? key;
+		return this.#inlineNames.get(key) ?? fileOf(key);
 	}
 
-	async #load(filePath: string, cache: boolean, referrer: string) {
-		const entity = this.#store.get(filePath);
-		if (entity) {
-			return entity;
+	async #load(key: string, cache: boolean, referrer: string) {
+		const stored = this.#store.get(key);
+		if (stored) {
+			return stored;
 		}
+
+		const given = this.#given.get(key);
+		if (given) {
+			const { config, dir } = given;
+			const resolved = await this.#resolvePaths(config, dir, PATTERNS_OF_NO_FILE, dir !== null);
+			// `set` may have replaced it during the `await`
+			if (this.#given.get(key) === given) {
+				this.#store.set(key, resolved);
+			}
+			return resolved;
+		}
+
+		const filePath = fileOf(key);
 
 		if (isPresetModuleName(filePath)) {
 			const [, name] = filePath.match(/^markuplint:(.+)$/i) ?? [];
 			const config = await getPreset(name ?? filePath, this.#nameOf(referrer));
-			const pathResolvedConfig = await this.#pathResolve(config, filePath);
+			const pathResolvedConfig = await this.#pathResolve(config, key);
 
-			this.#store.set(filePath, pathResolvedConfig);
+			this.#store.set(key, pathResolvedConfig);
 			return pathResolvedConfig;
-		}
-
-		if (isPluginModuleName(filePath)) {
-			this.#held.add(filePath);
-			return;
 		}
 
 		if (!(await moduleExists(filePath)) && !path.isAbsolute(filePath)) {
 			throw new TypeError(`${filePath} is not an absolute path`);
 		}
 
-		const config = await load(filePath, cache, this.#nameOf(referrer));
+		const config = await load(filePath, cache, this.#nameOf(referrer), key.endsWith(MODULE));
 
 		if (config instanceof ConfigLoadError) {
 			return config;
 		}
 
-		const pathResolvedConfig = await this.#pathResolve(config, filePath);
+		const pathResolvedConfig = await this.#pathResolve(config, key);
 
-		this.#store.set(filePath, pathResolvedConfig);
+		this.#store.set(key, pathResolvedConfig);
 		return pathResolvedConfig;
 	}
 
-	async #mergeConfigs(keys: readonly string[], cache: boolean, referrer: string) {
+	async #mergeConfigs(keys: readonly string[], cache: boolean, referrer: string, held: Map<string, string | null>) {
 		const resolvedKeys = new Set<string>();
 		const errs: Error[] = [];
 		for (const key of keys) {
-			const keySet = await this.recursiveLoad(key, cache, referrer);
+			const keySet = await this.#recursiveLoad(key, cache, referrer, new Set(), new Set(), held);
 			for (const k of keySet.stack) {
 				resolvedKeys.add(k);
 			}
@@ -549,7 +612,8 @@ export class ConfigProvider {
 		}
 		let resultConfig: OptimizedConfig = {};
 		for (const name of resolvedKeys) {
-			const config = this.#store.get(name);
+			// One that `set` has replaced since is not in the store yet
+			const config = this.#given.has(name) ? await this.#load(name, cache, referrer) : this.#store.get(name);
 			if (!config) {
 				continue;
 			}
@@ -563,9 +627,11 @@ export class ConfigProvider {
 			const filePath = this.#nameOf(name);
 			errs.push(...this.#validateConfig(config, filePath));
 			const { config: valid, invalid } = omitInvalidSeverity(config, glob =>
-				// `#pathResolve` has made it absolute
-				path.isAbsolute(name) && path.isAbsolute(glob)
-					? path.relative(resolveConfigPattern(path.dirname(name), '.'), glob).replaceAll(path.sep, '/')
+				// `#resolvePaths` has made it absolute, unless it is about any directory
+				path.isAbsolute(glob)
+					? path
+							.relative(resolveConfigPattern(this.#directoryOfPatterns(name), '.'), glob)
+							.replaceAll(path.sep, '/')
 					: glob,
 			);
 			errs.push(...invalid.map(({ message, raw }) => new ConfigParserError(message, { filePath, raw })));
@@ -573,31 +639,78 @@ export class ConfigProvider {
 		}
 		return {
 			config: resultConfig,
-			files: resolvedKeys,
+			files: new Set([...resolvedKeys].map(fileOf)),
 			errs,
 		};
 	}
 
-	async #pathResolve(config: Config, filePath: string): Promise<OptimizedConfig> {
-		const optimizedConfig = mergeConfig(config);
-		const dir = path.dirname(filePath);
+	/**
+	 * Makes a key of a value of `extends`.
+	 *
+	 * @param dir - The directory of the configuration that has the value, or `null` for the working directory, where the value can be
+	 *   the key of a configuration that {@link set} has stored
+	 * @param value - The name of a module, or a path
+	 * @param isPackaged - Whether that configuration is one of a package
+	 */
+	async #resolveExtended(dir: string | null, value: string, isPackaged: boolean): Promise<string> {
+		if (dir === null && this.#given.has(value)) {
+			return value;
+		}
+		const from = dir ?? process.cwd();
+		const found = isPresetModuleName(value) || isPluginModuleName(value) ? null : findModule(value, from);
+		if (found !== null) {
+			return `${found}${MODULE}`;
+		}
+		const resolved = await resolveNameOrAbsPath(from, value);
+		return isPackaged && path.isAbsolute(resolved) ? `${resolved}${PACKAGED}` : resolved;
+	}
+
+	/**
+	 * The directory that the patterns of a configuration are about: that of its file, or the working directory for one of a
+	 * package, as they are about the project that uses it (`./dist/**`), and for one without a file.
+	 */
+	#directoryOfPatterns(key: string): string {
+		return path.isAbsolute(key) && fileOf(key) === key && !this.#given.has(key) ? path.dirname(key) : process.cwd();
+	}
+
+	async #pathResolve(config: Config, key: string): Promise<OptimizedConfig> {
+		const filePath = fileOf(key);
+		return await this.#resolvePaths(
+			mergeConfig(config),
+			directoryOfModule(filePath),
+			patternsFrom(this.#directoryOfPatterns(key)),
+			!path.isAbsolute(filePath) || filePath !== key,
+		);
+	}
+
+	/**
+	 * @param config - The configuration
+	 * @param dir - As that of {@link resolveConfigPaths}
+	 * @param patterns - What makes its patterns absolute
+	 * @param isPackaged - Whether what it extends is a configuration of a package as well
+	 */
+	async #resolvePaths(
+		config: OptimizedConfig,
+		dir: string | null,
+		patterns: PatternResolver,
+		isPackaged: boolean,
+	): Promise<OptimizedConfig> {
 		return {
-			...(await resolveConfigPaths(dir, optimizedConfig)),
-			extends: await relPathToNameOrAbsPath(dir, optimizedConfig.extends),
+			...(await resolveConfigPaths(dir, patterns, config)),
+			...(config.extends && {
+				extends: await Promise.all(config.extends.map(value => this.#resolveExtended(dir, value, isPackaged))),
+			}),
 			// Each value is a configuration of its own, whose paths are relative to the same directory
-			overrides: optimizedConfig.overrides
-				? Object.fromEntries(
-						await Promise.all(
-							Object.entries(optimizedConfig.overrides).map(
-								async ([glob, value]) =>
-									[
-										await resolveNameOrAbsPath(dir, glob, resolveConfigPattern),
-										await resolveConfigPaths(dir, value),
-									] as const,
-							),
+			...(config.overrides && {
+				overrides: Object.fromEntries(
+					await Promise.all(
+						Object.entries(config.overrides).map(
+							async ([glob, value]) =>
+								[patterns.override(glob), await resolveConfigPaths(dir, patterns, value)] as const,
 						),
-					)
-				: undefined,
+					),
+				),
+			}),
 		};
 	}
 
@@ -657,8 +770,62 @@ export class ConfigProvider {
 	}
 }
 
+/** What makes the patterns of a configuration absolute. */
+interface PatternResolver {
+	readonly dir: string;
+	readonly exclusion: (pattern: string) => string;
+	readonly override: (pattern: string) => string;
+}
+
+function patternsFrom(dir: string): PatternResolver {
+	const resolve = (pattern: string) => resolvePattern(dir, pattern);
+	return { dir, exclusion: resolve, override: resolve };
+}
+
 /**
- * Resolves the paths a configuration holds against `dir`, the directory of the file that
+ * The patterns of a configuration without a file, which are about the working directory. As in `.gitignore`, a pattern of
+ * `excludeFiles` without a slash (`dist`) is about every directory, and so is one of either property that starts with `**`.
+ */
+const PATTERNS_OF_NO_FILE: PatternResolver = {
+	get dir() {
+		return process.cwd();
+	},
+	exclusion: pattern =>
+		resolvePattern(process.cwd(), pattern, slashed => !/\/(?!$)/.test(slashed) || isAnywhere(slashed)),
+	override: pattern => {
+		const bang = pattern.startsWith('!') ? '!' : '';
+		const alternatives = braceExpand(toSlash(pattern.slice(bang.length)));
+		// `{**\/*.vue,**\/*.svelte}` is about every directory as well
+		if (alternatives.length === 1 || !alternatives.some(isAnywhere)) {
+			return resolvePattern(process.cwd(), pattern, isAnywhere);
+		}
+		return `${bang}{${alternatives.map(one => (isAnywhere(one) ? one : resolveAlternative(one))).join(',')}}`;
+	},
+};
+
+function isAnywhere(pattern: string): boolean {
+	return /^\*\*(?:\/|$)/.test(pattern);
+}
+
+/**
+ * Resolves an alternative of a brace group from the working directory. No escape of a comma is left in a group on every platform, so a
+ * character of the directory that is one of a pattern is any character.
+ */
+function resolveAlternative(pattern: string): string {
+	const dir = toSlash(process.cwd()).replaceAll(/[()*,?[\\\]{}]/g, '?');
+	return (path.isAbsolute(pattern) ? pattern : path.posix.join(dir, pattern)).replace(/^[a-z]:/i, '');
+}
+
+/** @param isKept - Whether a pattern, which has slashes and no `!` prefix, is not about `dir` alone */
+function resolvePattern(dir: string, pattern: string, isKept?: (slashed: string) => boolean): string {
+	const bang = pattern.startsWith('!') ? '!' : '';
+	const rest = pattern.slice(bang.length);
+	const slashed = toSlash(rest);
+	return bang + (!isRelativePath(slashed) && isKept?.(slashed) ? slashed : resolveConfigPattern(dir, rest));
+}
+
+/**
+ * Resolves the paths a configuration holds against the directory of the file that
  * declares it. Once configurations from different directories are merged (`extends`), the
  * directory a relative path belongs to is no longer known, so this runs for the top level and
  * for the value of every `overrides` entry while it still is.
@@ -674,71 +841,74 @@ export class ConfigProvider {
  * the same reason.
  *
  * @template T - The configuration type: the top level, or the value of an `overrides` entry
- * @param dir - The directory of the configuration file that declares `config`
+ * @param dir - The directory that the modules and the files that `config` names are looked for from. It is the working directory
+ *   for `null`, where a `filePath` of a pretender stays as it is written: an error shows it, and what reads it resolves it
+ * @param patterns - What makes the patterns of `config` absolute, which can be about another directory
  * @param config - The configuration whose paths are resolved
  * @returns The configuration with the paths resolved
  */
-async function resolveConfigPaths<T extends OptimizedOverrideConfig>(dir: string, config: T): Promise<T> {
+async function resolveConfigPaths<T extends OptimizedOverrideConfig>(
+	dir: string | null,
+	patterns: PatternResolver,
+	config: T,
+): Promise<T> {
+	const from = dir ?? process.cwd();
 	return {
 		...config,
-		...(config.plugins && { plugins: await relPathToNameOrAbsPath(dir, config.plugins, ['name']) }),
-		...(config.parser && { parser: await relPathToNameOrAbsPath(dir, config.parser) }),
-		...(config.specs && { specs: await relPathToNameOrAbsPath(dir, config.specs) }),
-		...(config.excludeFiles && {
-			excludeFiles: await Promise.all(
-				config.excludeFiles.map(pattern => resolveNameOrAbsPath(dir, pattern, resolveConfigPattern)),
-			),
-		}),
+		...(config.plugins && { plugins: await relPathToNameOrAbsPath(from, config.plugins, ['name']) }),
+		...(config.parser && { parser: await relPathToNameOrAbsPath(from, config.parser) }),
+		...(config.specs && { specs: await relPathToNameOrAbsPath(from, config.specs) }),
+		...(config.excludeFiles && { excludeFiles: config.excludeFiles.map(patterns.exclusion) }),
 		...(config.pretenders && {
 			pretenders: {
 				...config.pretenders,
 				...(config.pretenders.files && {
-					files: await relPathToNameOrAbsPath(dir, config.pretenders.files),
+					files: await relPathToNameOrAbsPath(from, config.pretenders.files),
+				}),
+				...(config.pretenders.imports && {
+					imports: config.pretenders.imports.map(name => findPackageDirectory(name, from) ?? name),
 				}),
 				...(config.pretenders.scan && {
 					scan: config.pretenders.scan.map(entry => ({
 						...entry,
 						files:
 							typeof entry.files === 'string'
-								? resolveGlob(dir, entry.files)
-								: entry.files.map(f => resolveGlob(dir, f)),
+								? resolveGlob(patterns.dir, entry.files)
+								: entry.files.map(f => resolveGlob(patterns.dir, f)),
 					})),
 				}),
 				...(config.pretenders.globalComponents && {
-					globalComponents: [config.pretenders.globalComponents].flat().map(f => resolveGlob(dir, f)),
+					globalComponents: [config.pretenders.globalComponents]
+						.flat()
+						.map(f => resolveGlob(patterns.dir, f)),
 				}),
-				...(config.pretenders.data && {
-					data: config.pretenders.data.map(pretender =>
-						rebaseHandWrittenPretenderFilePath(pretender, relPath => path.resolve(dir, relPath)),
-					),
-				}),
+				...(dir !== null &&
+					config.pretenders.data && {
+						data: config.pretenders.data.map(pretender =>
+							rebaseHandWrittenPretenderFilePath(pretender, relPath => path.resolve(dir, relPath)),
+						),
+					}),
 			},
 		}),
 	};
 }
 
 /**
- * Gives the patterns of a configuration without a file slashes as separators, as `resolveConfigPattern` does for those of a
- * file: in what is matched, a backslash can be an escape.
+ * @param nameOrPath - The file of a module, or the name of one that is in reach from here
+ * @returns The directory of the file, or the working directory for what has none, such as a preset
  */
-function slashPatterns(config: OptimizedConfig): OptimizedConfig {
-	const { excludeFiles, overrides } = config;
-	return {
-		...config,
-		...(excludeFiles && { excludeFiles: excludeFiles.map(toSlash) }),
-		...(overrides && {
-			overrides: Object.fromEntries(
-				Object.entries(overrides).map(([glob, value]) => [
-					toSlash(glob),
-					{ ...value, ...(value.excludeFiles && { excludeFiles: value.excludeFiles.map(toSlash) }) },
-				]),
-			),
-		}),
-	};
+function directoryOfModule(nameOrPath: string): string {
+	const file = path.isAbsolute(nameOrPath) ? nameOrPath : locateModule(nameOrPath);
+	return file === null ? process.cwd() : path.dirname(file);
 }
 
-async function load(filePath: string, cache: boolean, referrer: string): Promise<Config | ConfigLoadError> {
-	if (!fileExists(filePath) && (await moduleExists(filePath))) {
+async function load(
+	filePath: string,
+	cache: boolean,
+	referrer: string,
+	isModule: boolean,
+): Promise<Config | ConfigLoadError> {
+	if (isModule || (!fileExists(filePath) && (await moduleExists(filePath)))) {
 		const config =
 			(await generalImport<Config>(filePath)) ?? new ConfigLoadError('Module is not found', filePath, referrer);
 		return config;

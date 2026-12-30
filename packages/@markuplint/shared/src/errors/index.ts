@@ -45,6 +45,9 @@
  * a `TypeError`, re-throwing any other failure as it is),
  * the module probe (`module-exists.ts` there, whose `catch` turns to `require.resolve()` after
  * `import()` fails),
+ * the search for a package from a configuration (`resolve-module.ts` there, whose `catch` wraps the
+ * resolution alone and takes a report with a code for a miss, as a name that is no specifier is
+ * reported with a `TypeError`),
  * configuration file loading (`cosmiconfig.ts` in `@markuplint/file-resolver`),
  * the import of the component scanner of a parser (`getScanner` in `scanner-loader.ts` of
  * `@markuplint/pretenders`, whose `catch` wraps that `import()` alone and skips the language with a
