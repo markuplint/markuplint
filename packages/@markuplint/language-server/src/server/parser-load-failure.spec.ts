@@ -77,7 +77,7 @@ describe('describeParserLoadFailure', () => {
 
 	test('explains the bundled fallback and points to the working directory', () => {
 		expect(describeParserLoadFailure(error, bundled)).toBe(
-			'The markuplint bundled with the language server (v5.0.0) cannot load parsers installed in your workspace. Install markuplint and @markuplint/jsx-parser in /repo/applications/app, then restart the language server so that it can use the local installation.',
+			'The markuplint bundled with the language server (v5.0.0) does not include @markuplint/jsx-parser, and found none of a compatible version from the directory of your configuration. Install markuplint and @markuplint/jsx-parser in /repo/applications/app, then restart the language server so that it can use the local installation.',
 		);
 	});
 

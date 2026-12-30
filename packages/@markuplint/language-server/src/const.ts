@@ -34,9 +34,10 @@ export const PARSER_NOT_FOUND_ERROR =
 	'Parser not found. You probably need to install {0*} for documents of language {1*}, then restart the language server.';
 
 /**
- * Error message shown when the bundled markuplint cannot load a parser that lives in the user's workspace.
- * The bundled `@markuplint/file-resolver` imports parsers relative to itself, so a parser installed only in
- * the working directory is unreachable until markuplint itself is installed there.
+ * Error message shown when the bundled markuplint finds no parser of the name in the configuration.
+ * `@markuplint/file-resolver` looks for it from the directory of the configuration, and then from itself, and passes over a package of
+ * Markuplint of another major version. It tells to install markuplint as well, as that works for a configuration above the working
+ * directory too: a markuplint of the working directory looks for the parser there.
  * The module cache is only cleared by a server restart, hence the restart instruction.
  * Displayed as a popup via `errorToPopup`. `{0}` is the bundled version, `{1*}` the parser package name,
  * `{2*}` the working directory.
@@ -44,7 +45,7 @@ export const PARSER_NOT_FOUND_ERROR =
  * @see https://github.com/markuplint/markuplint/issues/4048
  */
 export const BUNDLED_PARSER_LOAD_ERROR =
-	'The markuplint bundled with the language server (v{0}) cannot load parsers installed in your workspace. Install markuplint and {1*} in {2*}, then restart the language server so that it can use the local installation.';
+	'The markuplint bundled with the language server (v{0}) does not include {1*}, and found none of a compatible version from the directory of your configuration. Install markuplint and {1*} in {2*}, then restart the language server so that it can use the local installation.';
 
 /**
  * Variant of {@link BUNDLED_PARSER_LOAD_ERROR} for when the local markuplint exists but was skipped

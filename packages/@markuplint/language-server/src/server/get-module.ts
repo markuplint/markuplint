@@ -177,11 +177,11 @@ export type ModuleResolver = (workspace: string) => Promise<Module>;
 /**
  * Create a resolver that loads the markuplint module per working directory and caches it.
  *
- * Resolution must follow the working directory rather than the workspace root: the modules a
- * config refers to (`parser` / `specs` / `plugins`) are imported by `@markuplint/file-resolver`
- * relative to the loaded markuplint installation, so a parser installed only in a sub-package
- * is reachable only when markuplint itself is loaded from that sub-package. Falling back to the
- * bundled copy there leaves the parser unreachable and the document silently undiagnosed.
+ * Resolution must follow the working directory rather than the workspace root: a sub-package can have
+ * its own version of markuplint, and `@markuplint/file-resolver` looks for the modules a config refers to
+ * (`parser` / `specs` / `plugins`) from the directory of the config and then from the loaded markuplint, so
+ * with a config at the root, a parser installed only in a sub-package is found only by a markuplint of that
+ * sub-package.
  *
  * `onFirstResolve` fires once per distinct directory — the place for one-shot notices such as
  * the bundled-fallback warning — whereas callers may report per-document status freely.
