@@ -496,6 +496,7 @@ They are part of the name as written: `[v-model]` does not match `v-model.trim`.
 A condition on the value depends on what the value is:
 
 - Code [cannot be determined](#selectors-that-the-markup-does-not-decide): neither `[title="a"]` nor `:not([title="a"])` matches `<p :title="t">`. A string literal is compared as its value, so `[title="a"]` matches `<p :title="'a'">`.
+- A string that has expressions in it is compared by the rest of the string in Svelte: `.btn` and `[class^="btn"]` match `<p class="btn {size}">`, and `[class^="a"]` does not. A condition that depends on the expression cannot be determined: neither `.large` nor `:not(.large)` matches. The regular expression of a `regexSelector` matches if it is found in the rest of the string whatever the expression gives: `/^btn/` matches, and `/^btn$/` cannot be determined. In template engines such as EJS, no condition on the value (`class="btn <%= size %>"`) can be determined.
 - Classes in `class:list` of Astro or `class:name` of Svelte cannot be determined even if they are literals: `[class]` matches, but neither `.a` nor `:not(.a)` does.
 - The values of some directives, such as `hx-get` and `x-show`, are compared as written: `[hx-get="/a"]` matches `<p hx-get="/a">`.
 

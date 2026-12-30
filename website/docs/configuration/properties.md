@@ -680,6 +680,7 @@ Specify **regular expressions** that match the target. Required unless you use [
 
 The fields `nodeName`, `attrName`, and `attrValue` each take a regular expression. All of them are optional.
 If you specify more than one, the target must match all of them.
+A value that is known only when it is rendered (`class={c}`) does not match `attrValue` (see [Selectors](/docs/guides/selectors#selectors-that-the-markup-does-not-decide)).
 
 Enclose a regular expression in slashes. Otherwise, the value is treated as a plain string. You can add the flags `d`, `g`, `i`, `m`, `s`, `u`, `v`, and `y` (`/^data-/i`). Where matching ignores case, as for attribute names in HTML, `i` is added to your flags.
 

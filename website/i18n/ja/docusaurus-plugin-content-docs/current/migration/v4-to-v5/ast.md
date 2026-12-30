@@ -18,6 +18,6 @@ title: 'AST'
 | 親ノード・対になるノードの参照 | `parentNode` / `pairNode`（オブジェクトの参照）          | `parentNodeUuid` / `pairNodeUuid`（文字列）。`MLASTDocument.nodeList`から検索する                                                                                     |
 | 引用符なしの属性値の終端       | `/`も終端になる                                          | 空白と`>`だけが終端になる。`/`は値の一部（[HTML LS: attribute value (unquoted) state](<https://momdo.github.io/html/parsing.html#attribute-value-(unquoted)-state>)） |
 
-`endOfUnquotedValueChars`（parser-utilsの`attrTokenizer()` / `visitAttr()`のオプション）のデフォルト値に、`/`が含まれなくなりました。デフォルト値を使う同梱のパーサー（`html-parser`、`vue-parser`、`ejs-parser`、`astro-parser`、`mdx-parser`、`jsx-parser`、`svelte-parser`）は、引用符なしの属性値の中の`/`を値の一部として扱います。たとえば`<img src=path/to/file.png>`の値は、最初の`/`で途切れなくなりました。
+`endOfUnquotedValueChars`（parser-utilsの`attrTokenizer()` / `visitAttr()`のオプション）のデフォルト値に、`/`が含まれなくなりました。デフォルト値を使う同梱のパーサー（`html-parser`、`vue-parser`、`ejs-parser`、`astro-parser`、`mdx-parser`、`jsx-parser`、`svelte-parser`）は、引用符なしの属性値の中の`/`を値の一部として扱います。たとえば`<img src=path/to/file.png>`の値は、最初の`/`で途切れなくなりました。`svelte-parser`では、Svelteのコンパイラーと同じく`/>`で値が終わります。`<img src=a/>`の値は`a`です。
 
 `pug-parser`は独自に`endOfUnquotedValueChars: []`を渡しているため、影響を受けません。カスタムパーサーやカスタムルールで`attrTokenizer()` / `visitAttr()`を呼び出し、`/`が値の終端になることを前提にしている場合は、`endOfUnquotedValueChars`を明示的に渡してください。
