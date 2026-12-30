@@ -24,6 +24,38 @@ describe('expressions', () => {
 			'{x ? <b /> : <i>a</i>}',
 			[{ code: ['x ? ', ' : ', ''], nodes: [[{ element: 'b' }], [{ element: 'i', contents: [{ text: 'a' }] }]] }],
 		],
+		[
+			'elements that are given to code',
+			'{wrap(<b>c</b>, <i />)}',
+			[
+				{
+					code: ['wrap(', ', ', ')'],
+					nodes: [
+						[
+							{
+								element: '#unknown',
+								isComponent: true,
+								contents: [{ element: 'b', contents: [{ text: 'c' }] }],
+							},
+						],
+						[{ element: '#unknown', isComponent: true, contents: [{ element: 'i' }] }],
+					],
+				},
+			],
+		],
+		[
+			'the default of a parameter',
+			'{xs.map(({ a = <b /> }) => <i />)}',
+			[
+				{
+					code: ['xs.map(({ a = ', ' }) => ', ')'],
+					nodes: [
+						[{ element: '#unknown', isComponent: true, contents: [{ element: 'b' }] }],
+						[{ element: 'i' }],
+					],
+				},
+			],
+		],
 		['a loop', '{xs.map(x => <b />)}', [{ code: ['xs.map(x => ', ')'], nodes: [[{ element: 'b' }]] }]],
 		[
 			'a loop with a void element',
