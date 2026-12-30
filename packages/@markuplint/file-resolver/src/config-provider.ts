@@ -698,6 +698,9 @@ async function resolveConfigPaths<T extends OptimizedOverrideConfig>(dir: string
 								: entry.files.map(f => resolveGlob(dir, f)),
 					})),
 				}),
+				...(config.pretenders.globalComponents && {
+					globalComponents: [config.pretenders.globalComponents].flat().map(f => resolveGlob(dir, f)),
+				}),
 				...(config.pretenders.data && {
 					data: config.pretenders.data.map(pretender =>
 						rebaseHandWrittenPretenderFilePath(pretender, relPath => path.resolve(dir, relPath)),

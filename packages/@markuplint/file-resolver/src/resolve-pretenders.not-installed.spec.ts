@@ -37,6 +37,9 @@ vi.mock('@markuplint/pretenders', () => {
 		get autoScan() {
 			throw notFound();
 		},
+		get readGlobalComponents() {
+			throw notFound();
+		},
 		get disambiguatePretenders() {
 			throw notFound();
 		},
@@ -65,6 +68,16 @@ describe('resolution that needs @markuplint/pretenders when it is not installed'
 			cause: { code: 'ERR_MODULE_NOT_FOUND' },
 		});
 		await expect(resolvePretenders({ auto: true }, context)).rejects.toThrow(INSTALL);
+	});
+
+	test('globalComponents fails with how to install it, naming the option', async () => {
+		const config = { globalComponents: './nothing/main.ts' };
+
+		await expect(resolvePretenders(config)).rejects.toMatchObject({
+			message: expect.stringContaining('"pretenders.globalComponents"'),
+			cause: { code: 'ERR_MODULE_NOT_FOUND' },
+		});
+		await expect(resolvePretenders(config)).rejects.toThrow(INSTALL);
 	});
 
 	test('disambiguation of a pretender that has a filePath fails with how to install it', async () => {

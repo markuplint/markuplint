@@ -364,3 +364,40 @@ test('files that are resolved at the same time are given their own', async () =>
 	);
 	expect(results).toStrictEqual([[['T', 'p']], [['T', 'b']], [['T', 'p']], [['T', 'b']]]);
 });
+
+describe('the components that are registered for a whole app', () => {
+	const pageOfVue = '<template><Item /></template>';
+	const row = (element: string) => `<template><${element}><slot /></${element}></template>`;
+
+	beforeEach(async () => {
+		await write({
+			'main.ts': "import Item from './A.vue'; app.component('Item', Item);",
+			'A.vue': row('li'),
+			'B.vue': row('p'),
+		});
+		await wait();
+	});
+
+	test('are read again when the file that registers them or that of one has changed', async () => {
+		const store = createPretenderStore();
+		const config = { globalComponents: at('main.ts') };
+		expect(await elementsOf(store, config, 'Page.vue', pageOfVue)).toStrictEqual([['Item', 'li']]);
+		await write({ 'A.vue': row('dd') });
+		await wait();
+		expect(await elementsOf(store, config, 'Page.vue', pageOfVue)).toStrictEqual([['Item', 'dd']]);
+		await write({ 'main.ts': "import Item from './B.vue'; app.component('Item', Item);" });
+		await wait();
+		expect(await elementsOf(store, config, 'Page.vue', pageOfVue)).toStrictEqual([['Item', 'p']]);
+	});
+
+	test('are read again when a file comes that a pattern stands for', async () => {
+		const store = createPretenderStore();
+		const config = { globalComponents: at('*.ts') };
+		expect(await elementsOf(store, config, 'Page.vue', '<template><More /></template>')).toStrictEqual([]);
+		await write({ 'more.ts': "app.component('More', () => import('./B.vue'));" });
+		await wait();
+		expect(await elementsOf(store, config, 'Page.vue', '<template><More /></template>')).toStrictEqual([
+			['More', 'p'],
+		]);
+	});
+});

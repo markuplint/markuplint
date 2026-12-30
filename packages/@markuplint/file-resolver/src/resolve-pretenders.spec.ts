@@ -479,6 +479,80 @@ describe('auto (on-demand import-graph resolution)', () => {
 	});
 });
 
+describe('globalComponents (the components that are registered for a whole app of Vue)', () => {
+	let tmpDir: string;
+
+	const write = (name: string, content: string) => writeFile(path.join(tmpDir, name), content);
+	const page = (template: string, script = '') => ({
+		filePath: path.join(tmpDir, 'Page.vue'),
+		sourceCode: `<template>${template}</template><script setup>${script}</script>`,
+	});
+	const found = async (config: Parameters<typeof resolvePretenders>[0], context?: ReturnType<typeof page>) => {
+		const pretenders = await resolvePretenders(config, context);
+		return pretenders.flatMap(({ selector, as }) =>
+			selector === 'Page' ? [] : [[selector, typeof as === 'object' && 'element' in as ? as.element : as]],
+		);
+	};
+
+	beforeEach(async () => {
+		tmpDir = await mkdtemp(path.join(os.tmpdir(), 'file-resolver-pretenders-global-'));
+		await mkdir(path.join(tmpDir, 'other'));
+		await write('Item.vue', '<template><li><slot /></li></template>');
+		await write('other/Item.vue', '<template><p><slot /></p></template>');
+		await write('main.ts', "import Item from './Item.vue'; app.component('Item', Item);");
+	});
+
+	afterEach(async () => {
+		await rm(tmpDir, { recursive: true, force: true });
+	});
+
+	test('gives those that the file has, with auto, with scan and with neither', async () => {
+		const globalComponents = path.join(tmpDir, 'main.ts');
+		const scan = [{ files: path.join(tmpDir, '**/*.vue') }];
+		const context = page('<Item/>');
+		expect(await found({ globalComponents }, context)).toStrictEqual([['Item', 'li']]);
+		expect(await found({ globalComponents, auto: true }, context)).toStrictEqual([['Item', 'li']]);
+		expect(await found({ globalComponents, scan }, context)).toStrictEqual([['Item', 'li']]);
+		expect(await found({ globalComponents, scan, auto: true }, context)).toStrictEqual([['Item', 'li']]);
+	});
+
+	test('takes a pattern and a list, and nothing when no file is there', async () => {
+		await write('more.d.ts', "interface GlobalComponents { More: typeof import('./other/Item.vue')['default'] }");
+		const context = page('<Item/><More/>');
+		const all = [
+			['Item', 'li'],
+			['More', 'p'],
+		];
+		expect(await found({ globalComponents: path.join(tmpDir, '*.ts') }, context)).toStrictEqual(all);
+		const list = [path.join(tmpDir, 'main.ts'), path.join(tmpDir, 'more.d.ts')];
+		expect(await found({ globalComponents: list }, context)).toStrictEqual(all);
+		expect(await found({ globalComponents: path.join(tmpDir, 'none.ts') }, context)).toStrictEqual([]);
+		expect(await found({ globalComponents: [] }, context)).toStrictEqual([]);
+	});
+
+	test('gives nothing without a file, and nothing that the file imports by itself', async () => {
+		const globalComponents = path.join(tmpDir, 'main.ts');
+		expect(await found({ globalComponents })).toStrictEqual([]);
+		const importing = page('<Item/>', "import Item from './other/Item.vue'");
+		expect(await found({ globalComponents }, importing)).toStrictEqual([]);
+		expect(await found({ globalComponents, auto: true }, importing)).toStrictEqual([['Item', 'p']]);
+	});
+
+	test('comes after what is written by hand', async () => {
+		const globalComponents = path.join(tmpDir, 'main.ts');
+		const pretenders = await found({ globalComponents, data: [{ selector: 'Item', as: 'td' }] }, page('<Item/>'));
+		expect(pretenders[0]).toStrictEqual(['Item', 'td']);
+	});
+
+	test('reports the file that registers them and the files of the components', async () => {
+		const dependencies = new Set<string>();
+		const globalComponents = path.join(tmpDir, 'main.ts');
+		await resolvePretenders({ globalComponents }, page('<Item/>'), { dependencies });
+		const names = [...dependencies].map(file => file.split('/').at(-1));
+		expect(names.toSorted()).toStrictEqual(['Item.vue', 'main.ts']);
+	});
+});
+
 describe('invalidatePretenderResolutionCaches (long-running processes)', () => {
 	let tmpDir: string;
 
