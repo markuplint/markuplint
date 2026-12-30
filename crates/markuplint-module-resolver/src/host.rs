@@ -3,14 +3,15 @@ use std::rc::Rc;
 
 use rustc_hash::FxHashMap;
 
+use crate::aliases::Pattern;
 use crate::json::{self, Object};
 use crate::paths;
 
 /// What the resolver asks of a file system. Every path is absolute and has `/` between the names, on Windows too.
 ///
 /// Nothing is asked twice until [`crate::Resolver::clear`], so that a host can record each question with its answer. The
-/// exceptions are [`is_case_sensitive`](FileSystem::is_case_sensitive), and [`is_file`](FileSystem::is_file) of an importer
-/// that was not there.
+/// exceptions are [`is_case_sensitive`](FileSystem::is_case_sensitive), [`is_file`](FileSystem::is_file) of an importer that
+/// was not there, and [`replace`](FileSystem::replace), which is not about the file system.
 ///
 /// There is no way to give back a failure: for the resolver, what cannot be looked at is not there. A host that must not lose a
 /// failure keeps it, looks for it after each call of the resolver, and clears the resolver then.
@@ -32,6 +33,11 @@ pub trait FileSystem {
     fn find_by_pnp(&self, _package: &str, _directory: &str) -> PnpPackage {
         PnpPackage::NotGoverned
     }
+
+    /// `text.replace(new RegExp(pattern, flags), replacement)` of JavaScript, or nothing when the text does not match, or
+    /// when the pattern is not a valid regular expression. The host does this, because this crate has no engine for the regular
+    /// expressions of JavaScript.
+    fn replace(&self, pattern: &str, flags: &str, text: &str, replacement: &str) -> Option<String>;
 }
 
 /// What Yarn Plug'n'Play says of a package.
@@ -139,6 +145,15 @@ impl<'a> Host<'a> {
                 Rc::new(json::read_package(&text))
             })
         })
+    }
+
+    pub fn replace(&self, find: &Pattern, text: &str, replacement: &str) -> Option<String> {
+        self.files.replace(&find.source, &find.flags, text, replacement)
+    }
+
+    /// The text of a file that is kept by what is made of it, and not here.
+    pub fn text(&self, path: &str) -> Option<String> {
+        self.files.read_file(path)
     }
 
     /// A config file, or nothing when it cannot be read or has an error of the syntax.

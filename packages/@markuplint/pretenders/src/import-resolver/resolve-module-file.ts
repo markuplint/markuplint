@@ -5,14 +5,15 @@
  * file path. The native code does it (the crate `markuplint-module-resolver`), as the
  * TypeScript compiler does: relative specifiers, extension inference, `baseUrl`/`paths`
  * aliases, and `node_modules` all behave as they do for `tsc`, and the crate says
- * what it adds for the files that TypeScript does not know (`.vue`, `.svelte`, `.astro`).
+ * what it adds: the files that TypeScript does not know (`.vue`, `.svelte`, `.astro`),
+ * and the `resolve.alias` of a Vite config, which it reads and does not run.
  *
  * The disk is asked here, so that what the result depends on is recorded. The native code keeps
  * the answers until {@link clearModuleResolutionCaches}.
  *
  * Known limitation: path mappings are trusted like `tsc` — a mapping that
- * resolves outside the project is followed. Bundler-only aliases (e.g. Vite
- * `resolve.alias` without `paths`) are not read.
+ * resolves outside the project is followed. An alias of another bundler, or one that
+ * only a run of the Vite config tells, is not known.
  */
 
 import type { FileSystem } from '@markuplint/js-native';
@@ -31,10 +32,10 @@ let fileSystem: FileSystem | undefined;
  * expires on its own, so a long-running host (a watch-mode lint run, an
  * editor extension) that keeps calling `resolveModuleFile()` across file
  * edits must call this whenever it re-resolves without cache (e.g. after a
- * file change) — otherwise an edited `tsconfig.json` (a new `paths` alias)
- * or a newly created file that makes a previously-unresolvable specifier
+ * file change) — otherwise an edited `tsconfig.json` or Vite config (a new
+ * alias) or a newly created file that makes a previously-unresolvable specifier
  * resolvable keeps using the stale parsed config / resolution result for
- * the rest of the process's lifetime. An edit to a `tsconfig.json` is one a
+ * the rest of the process's lifetime. An edit to one of these configs is one a
  * host can learn of from the `dependencies` of `resolveModuleFile()`; the
  * creation of a file is not (it is not there to be reported yet), so a host
  * that watches only the reported files sees it with its next full
@@ -84,9 +85,9 @@ export function recordDependency(dependencies: Set<string> | undefined, filePath
  * @param importerAbsPath - Absolute path of the file containing the import
  * @param specifier - The module specifier text (e.g. `./Button`, `@/components/Button`)
  * @param dependencies - A sink for the governing project config (tsconfig or
- *                       jsconfig), what it `extends`, and referenced configs
- *                       consulted for solution-style projects (see
- *                       `PretenderScanOptions#dependencies`)
+ *                       jsconfig), what it `extends`, referenced configs
+ *                       consulted for solution-style projects, and the nearest
+ *                       Vite config (see `PretenderScanOptions#dependencies`)
  * @returns The normalized (`/`-delimited) absolute path of the resolved file,
  *          or `null` when resolution fails (e.g. a bare npm specifier with no
  *          matching package, or a relative specifier with no matching file).
@@ -112,8 +113,9 @@ export function resolveModuleFile(
  * taken for a package. The name must be lower case, as npm requires of a new package: a
  * capitalized bare specifier is more likely a bundler alias than a legacy package.
  *
- * A bare alias that only a bundler knows (Vite's `resolve.alias`) is not told from a package: it
- * is taken for one, as `tsc` reports such an import as unresolved too.
+ * A specifier with an alias of the Vite config is judged by what the alias leads to. A bare alias
+ * that is not known (that of another bundler) is not told from a package: it is taken for one, as
+ * `tsc` reports such an import as unresolved too.
  *
  * @param importerAbsPath - Absolute path of the file containing the import
  * @param specifier - The module specifier text

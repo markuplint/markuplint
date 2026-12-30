@@ -148,6 +148,41 @@ To change the number of imports that are followed (8 by default), pass an object
 }
 ```
 
+#### Path aliases
+
+An import is resolved with the `paths` and `baseUrl` of the TypeScript project of the importing file, and with the `resolve.alias` of the nearest Vite config (`vite.config.js`, `.mjs`, `.ts`, `.cjs`, `.mts` or `.cts`). When both have an alias for the import, the config in the nearer directory is used first, or the Vite config when both are in the same directory. The other one is used if no file is found. The value of an alias, or the path of an import, that starts with `/` is looked for in the `root` of the Vite project first.
+
+The Vite config is read, but not run. An alias is known when the file itself says what it is:
+
+```ts
+import path from 'node:path';
+import { fileURLToPath, URL } from 'node:url';
+import { defineConfig } from 'vite';
+
+const resolve = (dir: string) => path.resolve(__dirname, dir);
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '~': path.resolve(__dirname, 'src'),
+      ui: resolve('src/ui'),
+      '#': '/src',
+    },
+  },
+});
+```
+
+A list (`[{ find: /^@\//, replacement: '/src/' }]`), a function that returns the config, and `mergeConfig()` with configs in the same file work too. Markuplint can't follow an alias in these cases, and reports no error. If only the value is unknown, the import isn't resolved to an installed package of the same name either.
+
+- Its value comes from another file, an environment variable or the options of a function.
+- Its value is made in a way that is not followed, such as with `.map()` or `.replace()`.
+- Its value differs between the configs that the file can return.
+- The alias object is modified after it is created.
+- A plugin adds it, or it has a `customResolver`.
+
+Declare such an alias in `paths` in `tsconfig.json` or `jsconfig.json`. Do the same for the aliases of other bundlers, and for those in a `vitest.config.*` file, in the config of a framework (such as `astro.config.*` or `nuxt.config.*`) or in a Vite config with another name, which are not read.
+
 #### Packages
 
 A name imported from a package is not looked up among the components of the project, whether or not the package is installed. An import that cannot be resolved is treated as a package when all of these are true:
@@ -155,18 +190,20 @@ A name imported from a package is not looked up among the components of the proj
 - Its specifier has the form of a package name (lower case, so not `@/x` or `~/x`).
 - No `paths` pattern in the TypeScript project of the importing file matches it.
 - That project has no `baseUrl`.
+- No [alias of the Vite config](#path-aliases) matches it, or the value of the alias is the name of a package. The conditions above are then about that name, whatever the form of the specifier.
 
 The TypeScript project of a file is the nearest `tsconfig.json` or `jsconfig.json`. If a directory has both, it is the `tsconfig.json`. If that file only has `references` to other projects, it is the referenced project whose `include` or `files` contain the importing file.
 
-An alias that only a bundler knows (`resolve.alias` in Vite) therefore looks like a package. Declare it in `paths` in `tsconfig.json` or `jsconfig.json`.
+An alias whose name Markuplint cannot read, such as one of another bundler or one that a plugin adds, therefore looks like a package if it has the form of a package name. Declare it in `paths`.
 
 #### Watch mode and editors
 
-In watch mode and in editors, the component files used by `auto` and `scan` are watched along with the config file. When you edit one, the files that use it are linted again. When you add, remove or change an import in the linted file, the change is applied the next time that file is linted.
+In watch mode and in editors, the component files used by `auto` and `scan` are watched along with the config file. So are the `tsconfig.json` (or `jsconfig.json`) and the Vite config that say where their imports lead. When you edit one, the files that use it are linted again. When you add, remove or change an import in the linted file, the change is applied the next time that file is linted.
 
 The following are not watched, so changes to them are applied only when the config changes:
 
 - a component file that does not exist yet, including a new match of a `scan` glob and a file that was removed and comes back
+- a `tsconfig.json`, `jsconfig.json` or Vite config that does not exist yet, and would be nearer than the one in use
 - files under `node_modules`
 - the files of `files` and `imports`
 
@@ -398,7 +435,7 @@ A name that the file imports from a package (installed or not, directly or throu
 
 Within a file, a component is the one that the name refers to there. If a file declares a variable with the name (`const Icon = icons[kind]`) and it is not a component that the scanner can analyze, a component of another file with the same name is not used for it.
 
-Programs that keep running and resolve pretenders again after files are edited (watch mode, editor extensions) must call [`clearPretenderCaches()`](#clearpretendercaches) after each edit. Otherwise changes such as a renamed export or a new `paths` alias in the tsconfig have no effect until the process ends.
+Programs that keep running and resolve pretenders again after files are edited (watch mode, editor extensions) must call [`clearPretenderCaches()`](#clearpretendercaches) after each edit. Otherwise changes such as a renamed export or a new alias in the `tsconfig.json` or the Vite config have no effect until the process ends.
 
 ## API
 
@@ -568,13 +605,13 @@ const resolved = await disambiguatePretenders(pretenders, {
 
 #### Parameters
 
-| Parameter              | Type                   | Description                                                                                                                        |
-| ---------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `pretenders`           | `readonly Pretender[]` | The resolved list of pretenders                                                                                                    |
-| `options.filePath`     | `string`               | Absolute path of the file being linted                                                                                             |
-| `options.sourceCode`   | `string`               | Full source text of the file being linted                                                                                          |
-| `options.dependencies` | `Set<string>`          | A set to which the `tsconfig.json` and `jsconfig.json` files used to resolve imports are added (see [Dependencies](#dependencies)) |
-| `options.cwd`          | `string`               | The project root. Set it when the project itself is under a `node_modules` directory                                               |
+| Parameter              | Type                   | Description                                                                                           |
+| ---------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| `pretenders`           | `readonly Pretender[]` | The resolved list of pretenders                                                                       |
+| `options.filePath`     | `string`               | Absolute path of the file being linted                                                                |
+| `options.sourceCode`   | `string`               | Full source text of the file being linted                                                             |
+| `options.dependencies` | `Set<string>`          | A set to which the config files used to resolve imports are added (see [Dependencies](#dependencies)) |
+| `options.cwd`          | `string`               | The project root. Set it when the project itself is under a `node_modules` directory                  |
 
 #### Returns
 
@@ -612,18 +649,19 @@ Files in `node_modules` are not followed, and circular imports are handled. In a
 `scan`, `autoScan` and `disambiguatePretenders` have an optional `dependencies` set. They add to it the absolute paths of the files that their result depends on, normalized with `/`. A program with a watch mode can watch these files to know when to resolve the pretenders again. The set gets:
 
 - the files passed to the scan
-- the JS/TS files that they import, and those that these import: by a relative path, by the name of a workspace package (a package that is linked into `node_modules` is recorded by its real path), or by an alias of the `paths` in a `tsconfig.json` or `jsconfig.json`
+- the JS/TS files that they import, and those that these import: by a relative path, by the name of a workspace package (a package that is linked into `node_modules` is recorded by its real path), or by an [alias](#path-aliases)
 - the files used to resolve an imported component (barrel files and the files that they re-export from)
 - the `tsconfig.json` or `jsconfig.json` used to resolve the imports, the projects that it references, and the configs that these `extends`
+- the nearest Vite config
 
 It does not get:
 
 - declaration files and anything under `node_modules`. This includes the `.ts` and `.tsx` source of an installed package, which a plain `scan()` scans and `autoScan` does not
-- files that do not exist yet (a candidate for an import, a nearer `tsconfig.json`, a new match of a glob)
+- files that do not exist yet (a candidate for an import, a nearer `tsconfig.json` or Vite config, a new match of a glob)
 
 ### `clearPretenderCaches()`
 
-Clears the caches used to resolve imports and exports (module resolution, export tables, parsed files, `autoScan` results). These caches never expire. A program that keeps running and resolves pretenders again after files are edited (watch mode, an editor extension) must call this after each edit to a file in the `dependencies`. Otherwise changes such as a renamed export or a new `paths` alias in the tsconfig have no effect until the process ends.
+Clears the caches used to resolve imports and exports (module resolution, export tables, parsed files, `autoScan` results). These caches never expire. A program that keeps running and resolves pretenders again after files are edited (watch mode, an editor extension) must call this after each edit to a file in the `dependencies`. Otherwise changes such as a renamed export or a new alias in the `tsconfig.json` or the Vite config have no effect until the process ends.
 
 ```ts
 import { clearPretenderCaches } from '@markuplint/pretenders';

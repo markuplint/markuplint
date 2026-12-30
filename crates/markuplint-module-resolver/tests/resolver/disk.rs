@@ -8,6 +8,10 @@ use markuplint_module_resolver::{FileSystem, Resolver};
 struct Disk;
 
 impl FileSystem for Disk {
+    fn replace(&self, _: &str, _: &str, _: &str, _: &str) -> Option<String> {
+        None
+    }
+
     fn is_file(&self, path: &str) -> bool {
         fs::metadata(path).is_ok_and(|file| file.is_file())
     }

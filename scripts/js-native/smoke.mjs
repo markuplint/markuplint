@@ -94,6 +94,15 @@ const files = {
 assert.equal(resolveModule('/a/c.tsx', './b', files).file, '/a/b.tsx');
 clearResolver();
 
+// The config is read there, and its regular expression runs here
+const withAlias = {
+	...files,
+	isFile: file => files.isFile(file) || file === '/a/vite.config.ts',
+	readFile: () => String.raw`export default { resolve: { alias: [{ find: /^~(?=\/)/, replacement: '/a' }] } }`,
+};
+assert.equal(resolveModule('/a/c.tsx', '~/b', withAlias).file, '/a/b.tsx');
+clearResolver();
+
 const { message, offset } = read('"\u{1F600}"; <a');
 assert.equal(typeof message, 'string');
 assert.equal(offset, 8);

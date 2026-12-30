@@ -75,6 +75,9 @@
  * runtime, which C library it runs on, or the loading of one package, native or of WebAssembly, with its download on
  * WebContainer: what is thrown for a file that cannot be loaded is the choice of the runtime, and becomes the reason in a
  * `NativeCodeError` when no other package loads),
+ * a regular expression of a Vite config (`replace` in `index.ts` of `@markuplint/js-native`, whose `catch` wraps the one
+ * `new RegExp` call on the `find` of an alias alone, takes its `SyntaxError` for "the alias does not match", and re-throws any other
+ * error),
  * and the spec citation monitor (`fetch.ts`, `collect.ts` and `csstree.ts` under
  * `scripts/spec-citations`, whose `catch` wraps the runtime's `fetch`,
  * `new URL` or `decodeURIComponent` call, or the read of a definition of css-tree, alone), where Tier-1-shaped errors

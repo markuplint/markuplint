@@ -321,6 +321,43 @@ describe('the resolution of a module', () => {
 	});
 
 	test.each([
+		[String.raw`/^@\//`, '/a/b/', '@/c'],
+		['/^~/', '/a/b/', '~c'],
+		['/~([^/])/', '/a/b/$1', '~c'],
+		[String.raw`/^#(?<dir>\w+)\/(.*)$/`, '/a/$<dir>/$2', '#b/c'],
+		['/^UI$/i', '/a/b/c', 'ui'],
+		[String.raw`/^@(?=\/)/`, '/a/b', '@/c'],
+		['/x$/', 'c', './b/x'],
+		['/^@$/', '$$', '@', '/a/node_modules/$/index.ts'],
+	])('runs the regular expression of an alias of Vite: %s', (find, replacement, specifier, file = '/a/b/c.tsx') => {
+		clearResolver();
+		const alias = `[{ find: ${find}, replacement: '${replacement}' }]`;
+		const files = filesOf({
+			'/a/vite.config.ts': `export default { resolve: { alias: ${alias} } }`,
+			'/a/b/c.tsx': '',
+			'/a/node_modules/$/index.ts': '',
+			'/a/p.tsx': '',
+		});
+		expect(resolveModule('/a/p.tsx', specifier, files)).toStrictEqual({
+			file,
+			configs: ['/a/vite.config.ts'],
+		});
+	});
+
+	test('passes over an alias whose regular expression is not valid', () => {
+		clearResolver();
+		const alias = "[{ find: /^@(/, replacement: '/a/x' }, { find: '@', replacement: '/a/b' }]";
+		const files = filesOf({
+			'/a/vite.config.ts': `export default { resolve: { alias: ${alias} } }`,
+			'/a/b/c.tsx': '',
+		});
+		expect(resolveModule('/a/p.tsx', '@/c', files)).toStrictEqual({
+			file: '/a/b/c.tsx',
+			configs: ['/a/vite.config.ts'],
+		});
+	});
+
+	test.each([
 		[true, null],
 		[false, '/a/b/C.tsx'],
 	])('compares the names of files as the file system does, which is case-sensitive: %s', (isCaseSensitive, file) => {

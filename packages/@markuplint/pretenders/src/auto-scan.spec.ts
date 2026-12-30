@@ -33,6 +33,32 @@ describe('autoScan', () => {
 		expect(result.find(p => p.selector === 'Child')).toMatchObject({ as: { element: 'button', slots: null } });
 	});
 
+	test('an entry resolves a component by an alias that only the Vite config has', async () => {
+		await mkdir(path.join(tmpDir, 'src', 'components'), { recursive: true });
+		await writeFile(
+			path.join(tmpDir, 'vite.config.js'),
+			[
+				"import { fileURLToPath, URL } from 'node:url';",
+				"import { defineConfig } from 'vite';",
+				"import vue from '@vitejs/plugin-vue';",
+				'export default defineConfig({',
+				'  plugins: [vue()],',
+				"  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },",
+				'});',
+			].join('\n'),
+		);
+		await writeFile(
+			path.join(tmpDir, 'src', 'components', 'Btn.vue'),
+			'<template><button><slot /></button></template>',
+		);
+		const entrySource =
+			"<script setup>\nimport Btn from '@/components/Btn.vue';\n</script>\n<template><Btn><div>a</div></Btn></template>";
+
+		const result = await autoScan(path.join(tmpDir, 'src', 'App.vue'), entrySource);
+
+		expect(result.find(p => p.selector === 'Btn')).toMatchObject({ as: { element: 'button', slots: true } });
+	});
+
 	test('a .tsx entry resolves a component it loads with `lazy(() => import(...))`', async () => {
 		const entryPath = path.join(tmpDir, 'entry.tsx');
 		await writeFile(

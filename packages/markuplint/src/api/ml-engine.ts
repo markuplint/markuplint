@@ -450,8 +450,9 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 
 	/**
 	 * Enables or disables watch mode. When enabled, the engine watches the
-	 * files its result depends on — config files, and the component files
-	 * `pretenders.scan` and `pretenders.auto` read — and re-lints automatically
+	 * files its result depends on — config files, the component files
+	 * `pretenders.scan` and `pretenders.auto` read, and the `tsconfig.json` and
+	 * Vite config that say where their imports lead — and re-lints automatically
 	 * when one changes, is created, or is removed. Changes that arrive together
 	 * are one re-lint, and the lint target itself is not watched: it may be
 	 * watched and managed by a language server or text editor, which tells the
@@ -459,7 +460,8 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 	 *
 	 * Not watched, so a change to them is picked up only by the next
 	 * config-triggered re-lint: files that do not exist yet (a component that
-	 * has not been created, a `scan` glob's new match), `node_modules`,
+	 * has not been created, a `scan` glob's new match, a nearer
+	 * `tsconfig.json` or Vite config), `node_modules`,
 	 * `pretenders.files` and `pretenders.imports`. See
 	 * `PretenderScanOptions#dependencies` in `@markuplint/ml-config`.
 	 *
@@ -1022,8 +1024,8 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 		if (!cache) {
 			// A cache-busting re-resolve (e.g. watch mode after a file change) must also
 			// invalidate `@markuplint/pretenders`' own module-level resolution caches —
-			// otherwise a renamed export or a newly valid tsconfig `paths` alias keeps
-			// resolving as it did before the change for the rest of the process's lifetime.
+			// otherwise a renamed export or a newly valid alias (tsconfig `paths`, Vite
+			// `resolve.alias`) keeps resolving as it did before the change for the rest of the process's lifetime.
 			await invalidatePretenderResolutionCaches();
 		}
 		// One resolver per config resolution: this is the only place the

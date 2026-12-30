@@ -176,5 +176,8 @@ export interface Binding {
 	readonly clearResolver: () => void;
 }
 
-/** Answers a question about a path. */
-export type Ask = (question: number, path: string) => string | null;
+/**
+ * Answers a question: `Question` in `crates/markuplint-js-bindings/src/files.rs`. `asked` is the path that it is about, and for
+ * some questions a text with more in it.
+ */
+export type Ask = (question: number, asked: string) => string | null;
