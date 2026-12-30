@@ -324,6 +324,8 @@ test('[no-empty-palpable-content-022] an element that a component renders on a c
 test.each([
 	['jsx', '<p>{a.map(b => <> </>)}</p>', true],
 	['astro', '<p>{a.map(b => <> </>)}</p>', true],
+	['astro', '<p>{a.map(({ b = <i>c</i> }) => <> </>)}</p>', true],
+	['astro', '<p>{a.map(({ b = <i>c</i> }) => <>{b}</>)}</p>', false],
 	['astro', '<p>{a.map(b => (b ? <> </> : c))}</p>', false],
 ])(
 	'[no-empty-palpable-content-023] a loop that renders white space alone is no content (%s: %s)',

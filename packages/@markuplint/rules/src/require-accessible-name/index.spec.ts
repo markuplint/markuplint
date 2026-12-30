@@ -1898,13 +1898,13 @@ describe('a branch of a conditional block', () => {
 		).toStrictEqual([REQUIRE_NAME]);
 	});
 
-	test('[require-accessible-name-125] a filter of Astro is a branch that gives the name', async () => {
+	test('[require-accessible-name-125] what a filter of Astro gives is not told by what its callback returns', async () => {
 		expect(
 			(await mlRuleTest(rule, '<div role="button">{xs.filter(x => <span>Save</span>)}</div>', astro)).violations,
 		).toStrictEqual([]);
 		expect(
 			(await mlRuleTest(rule, '<div role="button">{xs.filter(x => <span></span>)}</div>', astro)).violations,
-		).toStrictEqual([REQUIRE_NAME]);
+		).toStrictEqual([]);
 	});
 
 	test('[require-accessible-name-126] the first of the candidates is not the only one that gives the name (Svelte)', async () => {
@@ -3537,4 +3537,41 @@ test('[require-accessible-name-240] Svelte: a value with an expression in it cou
 			code,
 		).toStrictEqual(raws);
 	}
+});
+
+test.each<[string, string[]]>([
+	['<button>{a.map(({ b = <i>c</i> }) => <b></b>)}</button>', ['<button>']],
+	['<button>{a.map(b => { const d = <i>c</i>; return <img alt="" />; })}</button>', ['<button>']],
+	['<button>{a.map(({ b = <i>c</i> }) => <b>{b}</b>)}</button>', []],
+	['<button>{(() => { const b = <i>c</i>; return b; })()}</button>', []],
+	['<button>{d(<i>c</i>)}</button>', []],
+])(
+	'[require-accessible-name-241] Astro: an element that another part of the expression renders is none of the element around it: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/astro-parser' } });
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);
+
+test.each<[string, string[]]>([
+	['<button>{a.map(b => (b.c ? <i /> : b.d))}</button>', []],
+	['<button>{a.map(b => <i />).concat(d)}</button>', []],
+	['<button>{a.map(b => b.d || <i />)}</button>', []],
+	['<button>{a.map(b => (b.c ? <i /> : <b />))}</button>', ['<button>']],
+	['<button>{a.map(async b => <i />)}</button>', ['<button>']],
+	['<button>{a.filter(b => b.c).map(b => <i />)}</button>', ['<button>']],
+])('[require-accessible-name-242] Astro: a loop that may render a text gives a name: %s', async (code, raws) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/astro-parser' } });
+	expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+});
+
+test.each<[string, string[]]>([
+	['<button>{a.map(({ b = <i>c</i> }) => <b>{b}</b>)}</button>', []],
+	['<button>{a.map(b => (b.c ? <i /> : b.d))}</button>', []],
+	['<button>{b && <i />}</button>', ['<button>']],
+])('[require-accessible-name-243] JSX: an element in the code of a loop: %s', async (code, raws) => {
+	const { violations } = await mlRuleTest(rule, `const A = ${code};`, {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
 });

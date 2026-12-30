@@ -378,3 +378,15 @@ describe('content that code or a slot may render', () => {
 		},
 	);
 });
+
+test.each<[string, string[]]>([
+	['<label>{a.map(({ b = <input /> }) => <b>{b}</b>)}</label>', []],
+	['<label>{a.map(({ b = <i /> }) => <></>)}</label>', ['<label>']],
+	['<label>{(() => { const b = <input />; return b; })()}</label>', []],
+])(
+	'[label-has-control-029] Astro: an element that another part of the expression renders is none of the element around it: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/astro-parser' } });
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);

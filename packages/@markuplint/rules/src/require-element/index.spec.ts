@@ -722,3 +722,37 @@ describe('what may be the required element, in the whole document or in an eleme
 		expect(inElement.violations).toStrictEqual([]);
 	});
 });
+
+test.each<[string, string[]]>([
+	['<head>{a.map(({ b = <i /> }) => <title>{b}</title>)}</head>', ['<head>']],
+	['<head>{(() => { const b = <i />; return <title>{b}</title>; })()}</head>', ['<head>']],
+	['<head>{(() => { const b = <meta />; return <title>{b}</title>; })()}</head>', ['<head>']],
+	['<head>{(() => { const b = <meta />; return b; })()}</head>', []],
+	['<head>{(() => { const b = <i />; return c(<title>{b}</title>); })()}</head>', []],
+	['<head>{c(<i />)}</head>', []],
+])(
+	'[require-element-045] Astro: an element that another part of the expression renders is none of the element around it: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/astro-parser' },
+			nodeRule: [{ selector: 'head', rule: ['meta'] }],
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);
+
+test.each<[string, number]>([
+	['{a.map(({ b = <i>c</i> }) => <title>d</title>)}', 1],
+	['<div>{(() => { const b = <i />; return <p>c</p>; })()}</div>', 1],
+	['<div>{(() => { const b = <meta />; return <p>{b}</p>; })()}</div>', 0],
+	['<div>{c(<i />)}</div>', 0],
+])(
+	'[require-element-046] Astro: an element that another part of the expression renders is nothing unknown in the document: %s',
+	async (code, count) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/astro-parser' },
+			rule: ['meta'],
+		});
+		expect(violations).toHaveLength(count);
+	},
+);

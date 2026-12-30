@@ -8247,6 +8247,37 @@ describe('Markup that is given to code is not judged as a child of the element a
 	])('[permitted-contents-546] %s: is judged where it is known to be: %s', async (parser, code, raw) => {
 		expect(await raws(parser, code)).toStrictEqual([raw]);
 	});
+
+	test.each([
+		'<ul>{items.map(({ icon = <p>a</p> }) => <li>{icon}</li>)}</ul>',
+		'<ul>{items.map(item => { const icon = <p>a</p>; return <li>{icon}</li>; })}</ul>',
+		'<ul>{items.map(item => { let icon; if (item) { icon = <p>a</p>; } return <li>{icon}</li>; })}</ul>',
+		'<ul>{(() => { const icon = <p>a</p>; return <li>{icon}</li>; })()}</ul>',
+		'<ul>{() => { const icon = <p>a</p>; return <li>{icon}</li>; }}</ul>',
+		'<ul>{[<p>a</p>].map(icon => <li>{icon}</li>)}</ul>',
+		'<dl>{items.map(({ icon = <b>a</b> }) => [<dt>{icon}</dt>, <dd>b</dd>])}</dl>',
+	])('[permitted-contents-548] astro: is not judged where the expression does not render it: %s', async code => {
+		expect(await raws('astro', code)).toStrictEqual([]);
+	});
+
+	test.each([
+		// What the expression renders is judged as before
+		['<ul>{items.map(({ icon = <p>a</p> }) => <div>{icon}</div>)}</ul>', ['<div>']],
+		['<ul>{items.map(item => { const icon = <p>a</p>; return <div>{icon}</div>; })}</ul>', ['<div>']],
+		['<ul>{items.map(({ row = <p>a</p> }) => row)}</ul>', ['<p>']],
+		['<ul>{items.map(item => { const row = <p>a</p>; return row; })}</ul>', ['<p>']],
+		['<ul>{items.map(item => { let row; if (item) { row = <p>a</p>; } return row; })}</ul>', ['<p>']],
+		['<ul>{items.map(item => { if (item) { return <p>a</p>; } return <li>b</li>; })}</ul>', ['<p>']],
+		['<ul>{() => { return <p>a</p>; }}</ul>', ['<p>']],
+		// Whatever is around it is in the element that has the expression
+		['<button>{items.map(({ icon = <input> }) => <b>{icon}</b>)}</button>', ['<input>']],
+		['<button>{items.map(item => { const icon = <input>; return <b>{icon}</b>; })}</button>', ['<input>']],
+		// It is not the child that the element has to have
+		['<details>{(() => { const c = <summary>a</summary>; return <p>{c}</p>; })()}</details>', ['<details>']],
+		['<dl>{items.map(({ icon = <i>a</i> }) => <dt>{icon}</dt>)}</dl>', ['<dl>']],
+	])('[permitted-contents-549] astro: is judged as far as it is known where it is: %s', async (code, expected) => {
+		expect(await raws('astro', code)).toStrictEqual(expected);
+	});
 });
 
 describe('What an expression of JSX renders', () => {

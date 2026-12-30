@@ -1,4 +1,4 @@
-import { createRule } from '@markuplint/ml-core';
+import { createRule, isRenderedByAnotherPart } from '@markuplint/ml-core';
 
 import { contentIsGivenByAttr, mayRenderUnknownElement, someDescendantMayMatch } from '../helpers.js';
 import { getUnmovedChildrenOfEveryBranch, tellsRenderedChildren } from '../rendered-children.js';
@@ -30,6 +30,7 @@ export default createRule<string[], Options>({
 			(document.nodeList.some(
 				n =>
 					n.is(n.ELEMENT_NODE) &&
+					!isRenderedByAnotherPart(n) &&
 					(n.hasMutableChildren(false, undefined, mayRenderUnknownElement) || n.isUnresolvedComponent()),
 			) ||
 				document

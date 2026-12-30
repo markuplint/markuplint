@@ -616,3 +616,33 @@ test.each<[string, string[]]>([
 		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
 	},
 );
+
+test.each<[string, string[]]>([
+	[
+		'<button popovertarget="x">a</button>{(() => { const b = <i>c</i>; return <div popover id="x">{b}</div>; })()}',
+		[],
+	],
+	['<button popovertarget="x">a</button>{a.map(({ b = <i>c</i> }) => <div popover id="x">{b}</div>)}', []],
+	[
+		'{(() => { const b = <button popovertarget="x">a</button>; return <p><i>c</i>{b}<b popover id="x">d</b></p>; })()}',
+		[],
+	],
+	[
+		'<button popovertarget="x">a</button>{(() => { const b = <i>c</i>; return <b>{b}</b>; })()}<div popover id="x">d</div>',
+		['c'],
+	],
+	[
+		'<button popovertarget="x">a</button>{(() => { const b = <i>c</i>; return <p>d<b popover id="x">{b}</b></p>; })()}',
+		['d'],
+	],
+	[
+		'{(() => { const b = <p><button popovertarget="x">a</button>c<b popover id="x">d</b></p>; return <div>{b}</div>; })()}',
+		['c'],
+	],
+])(
+	'[require-adjacent-popover-037] Astro: the place of an element that another part of the expression renders is not known in it: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/astro-parser' } });
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);

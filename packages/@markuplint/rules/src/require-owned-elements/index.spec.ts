@@ -1890,3 +1890,17 @@ test.each<[string, string[]]>([
 	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
 	expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
 });
+
+test.each<[string, string[]]>([
+	['<ul>{a.map(({ b = <i /> }) => <p>{b}</p>)}</ul>', ['<ul>']],
+	['<ul>{a.map(b => { const c = <li />; return <p>{c}</p>; })}</ul>', ['<ul>']],
+	['<ul>{a.map(({ b = <i /> }) => <li>{b}</li>)}</ul>', []],
+	['<ul>{a.map(b => { const c = <li />; return c; })}</ul>', []],
+	['<ul>{a.map(({ b = <i /> }) => <C>{b}</C>)}</ul>', []],
+])(
+	'[require-owned-elements-139] Astro: an element that another part of the expression renders is none of the element around it: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/astro-parser' } });
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);

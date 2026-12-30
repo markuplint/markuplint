@@ -1046,3 +1046,15 @@ describe('content that is known in part', () => {
 		},
 	);
 });
+
+test.each<[string, string[]]>([
+	['<table><tr>{a.map(({ b = <i /> }) => <p>{b}</p>)}</tr></table>', ['<tr>']],
+	['<table><tr>{a.map(({ b = <i /> }) => <td>{b}</td>)}</tr></table>', []],
+	['<table><tr>{b(<i />)}</tr></table>', []],
+])(
+	'[no-empty-table-track-046] Astro: an element that another part of the expression renders is none of the element around it: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/astro-parser' } });
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);
