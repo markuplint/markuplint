@@ -113,6 +113,12 @@ impl Files {
 }
 
 impl FileSystem for Files {
+    /// Of a pattern, it knows only one that is a text at the start, with its `/` escaped.
+    fn replace(&self, pattern: &str, _: &str, text: &str, replacement: &str) -> Option<String> {
+        let start = pattern.strip_prefix('^')?.replace(r"\/", "/");
+        Some(format!("{replacement}{}", text.strip_prefix(&start)?))
+    }
+
     fn is_file(&self, path: &str) -> bool {
         self.ask("is_file", path);
         self.texts.borrow().contains_key(&self.key(&self.real(path)))

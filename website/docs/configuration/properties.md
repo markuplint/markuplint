@@ -1464,7 +1464,7 @@ The base class is recognized only by its name. Markuplint does not check which m
 Specify a glob pattern (or an array of glob patterns) for the component files to scan. Required.
 A relative pattern is resolved from the directory of the configuration file.
 
-The JS/TS files that the matched JS/TS files import are scanned too: by a relative path, by the name of a workspace package, or by an alias of `paths` in `tsconfig.json` or `jsconfig.json`.
+The JS/TS files that the matched JS/TS files import are scanned too: by a relative path, by the name of a workspace package, or by a [path alias](#pretenders/path-aliases).
 
 ##### `scan[].ignoreComponentNames`
 
@@ -1525,10 +1525,29 @@ To change the limit, specify an object with `depth`. `0` covers only the linted 
 
 `scan` scans a configured set of files once. `auto` runs for each linted file and covers only the components that the file imports, directly or indirectly, so components with the same name in unrelated files never conflict. Note the following:
 
-- In watch mode or an editor, Markuplint watches the component files that `auto` and `scan` load, along with the config file. When you edit one, the files that use it are linted again.
-- Some files are not watched, so a change to them is picked up only when the config changes. These are component files that don't exist yet (including new matches of a `scan` glob, and removed files that come back), files under `node_modules`, and the files of `files` and `imports`.
+- In watch mode or an editor, Markuplint watches the component files that `auto` and `scan` load, along with the config file. It also watches the `tsconfig.json` (or `jsconfig.json`) and the Vite config that say where their imports lead. When you edit one, the files that use it are linted again.
+- Some files are not watched, so a change to them is picked up only when the config changes. These are component files that don't exist yet (including new matches of a `scan` glob, and removed files that come back), a nearer `tsconfig.json`, `jsconfig.json`, or Vite config that doesn't exist yet, files under `node_modules`, and the files of `files` and `imports`.
 - When you add, remove, or change an import in the linted file itself, the change takes effect the next time that file is linted.
 - You can specify `auto` only in the **object form** of `pretenders`, not in the array form.
+
+##### Path aliases {#pretenders/path-aliases}
+
+`auto` and `scan` follow imports through these aliases. Markuplint also uses them to find the component that an import means when a pretender has a `filePath`.
+
+- `paths` and `baseUrl` in the nearest `tsconfig.json` or `jsconfig.json`
+- `resolve.alias` in the nearest Vite config (`vite.config.js`, `.mjs`, `.ts`, `.cjs`, `.mts`, or `.cts`)
+
+If both have an alias for the import, Markuplint uses the config in the nearer directory first, or the Vite config if both are in the same directory. If that leads to no file, it uses the other one. If the value of an alias, or the path of an import, starts with `/`, Markuplint looks in the `root` of the Vite project first.
+
+Markuplint reads the Vite config but does not run it. An alias works if the config file itself says what it is, for example `fileURLToPath(new URL('./src', import.meta.url))`, `path.resolve(__dirname, 'src')`, or `'/src'`. Markuplint can't follow an alias in these cases, and reports no error. If only the value is unknown, the import isn't resolved to an installed package of the same name either.
+
+- Its value comes from another file, an environment variable, or the options of a function.
+- Its value is made in a way that Markuplint doesn't follow, such as with `.map()` or `.replace()`.
+- Its value differs between the configs that the file can return.
+- The alias object is modified after it is created.
+- A plugin adds it, or it has a `customResolver`.
+
+Declare such an alias in `paths` in `tsconfig.json` or `jsconfig.json` too. Do the same for the aliases of other bundlers, and for those in a `vitest.config.*` file, in the config of a framework (such as `astro.config.*` or `nuxt.config.*`), or in a Vite config with another name, which Markuplint does not read.
 
 ##### Component names {#pretenders/auto-names}
 

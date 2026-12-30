@@ -210,9 +210,12 @@ describe('one run', () => {
 		expect(readsOf(read, 'ui/A.tsx')).toBe(1);
 	});
 
-	test('sees a project config that it has written', async () => {
+	test.each([
+		['tsconfig.json', (dir: string) => JSON.stringify({ compilerOptions: { paths: { '@/*': [`./${dir}/*`] } } })],
+		['vite.config.ts', (dir: string) => `export default { resolve: { alias: { '@': '/${dir}' } } };`],
+	])('sees a project config that it has written: %s', async (name, configOf) => {
 		await write({
-			'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['./ui/*'] } } }),
+			[name]: configOf('ui'),
 			'ui/A.tsx': component('A', 'p'),
 			'other/A.tsx': component('A', 'b'),
 		});
@@ -220,8 +223,8 @@ describe('one run', () => {
 		const store = createPretenderStore({ isOneRun: true });
 		const source = 'import { A } from "@/A"; export const Page = () => <A />;';
 		expect(await elementsOf(store, config, '1.tsx', source)).toContainEqual(['A', 'p']);
-		await write({ 'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['./other/*'] } } }) });
-		store.noteWritten(at('tsconfig.json'));
+		await write({ [name]: configOf('other') });
+		store.noteWritten(at(name));
 		expect(await elementsOf(store, config, '2.tsx', source)).toContainEqual(['A', 'b']);
 	});
 

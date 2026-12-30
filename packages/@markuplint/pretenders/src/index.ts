@@ -51,13 +51,13 @@
  * ## Caching
  *
  * - {@link clearPretenderCaches} — Clears the module-level caches that back import/export
- *   resolution (module resolution, tsconfig parsing, export tables, what was found in
+ *   resolution (module resolution, tsconfig and Vite config parsing, export tables, what was found in
  *   the source files, auto-scan results) and what was settled about the parsers: one that
  *   was not installed is looked for again, as the parsers are the user's to install while
  *   the host runs. A long-running host (watch mode, an editor
  *   extension) that re-resolves pretenders across file edits must call this after each
  *   edit. Some of these caches do notice a file's content changing on their own, but the
- *   ones keyed by path alone — module resolution, tsconfig parsing, disk-backed export
+ *   ones keyed by path alone — module resolution, tsconfig and Vite config parsing, disk-backed export
  *   tables, and auto-scan results (keyed on the ENTRY file only, so an edit to a
  *   dependency is invisible to them) — do not, and keep resolving as they did before the
  *   change for the rest of the process's lifetime. Which cache covers which case is an
@@ -133,7 +133,8 @@ export function getPretenderDiskRecord(): DiskRecord {
 
 /**
  * Takes in that the host has written a file: what the module-level caches have of its content is cleared. Where the imports
- * lead is kept, as long as the file is none that decides it (`package.json`, `tsconfig.json`).
+ * lead is kept, unless the file can decide it: any `.json` file, or a Vite config. The names of the latter are
+ * those of `NAMES` in `crates/markuplint-module-resolver/src/vite.rs`.
  *
  * @param filePath - The absolute path of the file, which was there before
  * @returns Whether it was read for the pretenders, so that those the host keeps can be other ones now
@@ -142,7 +143,7 @@ export function notePretenderFileWritten(filePath: string): boolean {
 	if (!recordWrite(filePath)) {
 		return false;
 	}
-	if (/\.json$/i.test(filePath)) {
+	if (/\.json$|[/\\]vite\.config\.[cm]?[jt]s$/i.test(filePath)) {
 		clearPretenderCaches();
 	} else {
 		clearExportTableCache();
