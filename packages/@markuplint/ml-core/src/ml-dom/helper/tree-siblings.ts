@@ -21,8 +21,10 @@ export type SiblingEntry<T extends RuleConfigValue, O extends PlainData> = {
 	 *   (`MLElement#isInNoTree`)
 	 * - `beside`: an element that is only written beside the nodes: a fragment, a `<template v-if>`, a light child of a
 	 *   custom element that its component renders in another place
+	 * - `apart`: an element that stands for what another part of an expression renders (`isRenderedByAnotherPart`). It is one
+	 *   of the nodes for a reader that goes down the tree to what is in it, and a sibling of none
 	 */
-	readonly kind: 'node' | 'component' | 'template' | 'beside';
+	readonly kind: 'node' | 'component' | 'template' | 'beside' | 'apart';
 	/** What is in its place, or is rendered after it as a part of it (the fallback content of a `slot`) */
 	readonly inner: readonly SiblingEntry<T, O>[];
 };
@@ -42,12 +44,16 @@ export class TreeSiblings<T extends RuleConfigValue, O extends PlainData> {
 	/** The nodes, each before what is in its place */
 	readonly #nodes: MLChildNode<T, O>[] = [];
 	/** Those that are not always there */
-	readonly #kinds = new Map<MLChildNode<T, O>, 'component' | 'template' | 'beside'>();
+	readonly #kinds = new Map<MLChildNode<T, O>, Exclude<SiblingEntry<T, O>['kind'], 'node'>>();
 	/** For each one that has something in its place, the place after the last one of it */
 	readonly #ends = new Map<MLChildNode<T, O>, number>();
 	#hasTemplate = false;
 	/** The nodes that are there while no element is read in a way that changes it */
 	#usual: readonly MLChildNode<T, O>[] | null = null;
+	#hasApart = false;
+	/** What {@link getSiblings} gave last, and for which nodes */
+	#siblings: { readonly of: readonly MLChildNode<T, O>[]; readonly nodes: readonly MLChildNode<T, O>[] } | null =
+		null;
 	#places: ReadonlyMap<MLChildNode<T, O>, number> | null = null;
 
 	/**
@@ -78,6 +84,18 @@ export class TreeSiblings<T extends RuleConfigValue, O extends PlainData> {
 		return this.#usual;
 	}
 
+	/** @returns The nodes of {@link getNodes} that are beside each other */
+	getSiblings(): readonly MLChildNode<T, O>[] {
+		const nodes = this.getNodes();
+		if (!this.#hasApart) {
+			return nodes;
+		}
+		if (this.#siblings?.of !== nodes) {
+			this.#siblings = { of: nodes, nodes: nodes.filter(node => this.#kinds.get(node) !== 'apart') };
+		}
+		return this.#siblings.nodes;
+	}
+
 	/**
 	 * @returns The elements that are there at the moment, with those that are rendered away (`MLElement#isRenderedAway`),
 	 *   each before what is in its place
@@ -104,10 +122,11 @@ export class TreeSiblings<T extends RuleConfigValue, O extends PlainData> {
 		side: 'before' | 'after',
 	): Generator<MLElement<T, O>, undefined> {
 		const place = this.#getPlaces().get(el);
-		if (place === undefined) {
+		if (place === undefined || this.#kinds.get(el) === 'apart') {
 			return;
 		}
-		const isThere = this.#ignoreWhatIsInComponents();
+		const isInPlace = this.#ignoreWhatIsInComponents();
+		const isThere = (i: number) => isInPlace(i) && this.#kinds.get(this.#nodes[i]!) !== 'apart';
 		if (side === 'after') {
 			for (let i = this.#ends.get(el) ?? place + 1; i < this.#nodes.length; i++) {
 				const node = this.#nodes[i]!;
@@ -142,6 +161,7 @@ export class TreeSiblings<T extends RuleConfigValue, O extends PlainData> {
 				this.#kinds.set(node, kind);
 			}
 			this.#hasTemplate ||= kind === 'template';
+			this.#hasApart ||= kind === 'apart';
 			if (inner.length > 0 || kind === 'component') {
 				this.#add(inner);
 				this.#ends.set(node, this.#nodes.length);

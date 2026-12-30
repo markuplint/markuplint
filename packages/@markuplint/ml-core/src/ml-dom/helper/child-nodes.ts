@@ -2,7 +2,37 @@ import type { MLChildNode } from '../node/child-node.js';
 import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { UNKNOWN_ELEMENT_NAME } from '@markuplint/parser-utils';
+
 import { isRenderedAwayElement } from './tree-scope.js';
+
+/**
+ * Whether a node stands for the elements that another part of an expression renders around what is in it, so that nothing of
+ * it is where the expression is: `<b />` of Astro's `{a.map(({ b = <b /> }) => <li>{b}</li>)}` is in the `li`. No part of the
+ * expression may render it at all, which is not told apart.
+ *
+ * It is one that a parser puts around an element that may not be rendered in place (`createUnknownElement` of
+ * `@markuplint/parser-utils`), in an expression that is known to render no element but those that are written in it
+ * (`MLBlock#rendersUnknownElement`). What goes up from the element in it reads it, as the elements around the expression are
+ * around the element as well. What goes down for what is rendered leaves it out, and so does what reads the siblings of an
+ * element: it would tell of an element that is not known there, where the expression tells all of them. What looks for an
+ * element that is anywhere in another one goes through it (`MLElement#treeChildren`, for `ul:has(b)`).
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A child node
+ * @returns `true` if the node renders nothing where it is
+ */
+export function isRenderedByAnotherPart<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLChildNode<T, O>,
+): boolean {
+	if (!node.is(node.ELEMENT_NODE) || node.localName !== UNKNOWN_ELEMENT_NAME) {
+		return false;
+	}
+	const parent = node.syntacticalParentNode;
+	return !!parent?.is(parent.MARKUPLINT_PREPROCESSOR_BLOCK) && parent.rendersUnknownElement === false;
+}
 
 /**
  * Whether `MLNode#childNodes` lists what a node holds in the place of the node: a fragment, the body of a loop, and a
@@ -40,7 +70,8 @@ export function toChildNodes<T extends RuleConfigValue, O extends PlainData>(
 
 /**
  * The child nodes of a node as they are written, but for a block that renders them in another place
- * (`MLBlock#rendersElsewhere`), which has none. What goes down from an element for what is rendered in it reads these.
+ * (`MLBlock#rendersElsewhere`), which has none, and for what another part of an expression renders
+ * ({@link isRenderedByAnotherPart}). What goes down from an element for what is rendered in it reads these.
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -51,7 +82,9 @@ export function getNodesInPlace<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	node: MLNode<T, O>,
 ): readonly MLChildNode<T, O>[] {
-	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.rendersElsewhere ? [] : [...node.getPureChildNodes()];
+	return node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK) && node.rendersElsewhere
+		? []
+		: [...node.getPureChildNodes()].filter(child => !isRenderedByAnotherPart(child));
 }
 
 /**
@@ -101,7 +134,8 @@ export function writesToldText<T extends RuleConfigValue, O extends PlainData>(
  * - A `slot` that the language renders away (Vue, Astro), which renders the nodes that it holds when it is given none
  *
  * What takes the lack of a child for one of the element reads these nodes: `childNodes` of `<tr>{cells}</tr>` is empty,
- * as the one of `<tr></tr>` is.
+ * as the one of `<tr></tr>` is. What another part of an expression renders is not among them
+ * ({@link isRenderedByAnotherPart}).
  *
  * @template T - The rule configuration value type
  * @template O - The rule options type
@@ -129,7 +163,7 @@ export function flattenChildNodes<T extends RuleConfigValue, O extends PlainData
 ): MLChildNode<T, O>[] {
 	return [...nodes].flatMap(child => {
 		if (!isFlattened(child)) {
-			return [child];
+			return isRenderedByAnotherPart(child) ? [] : [child];
 		}
 		const inner = getChildNodesWithUnknownOutput(child);
 		return mayRenderMoreThan(child, inner) ? [child, ...inner] : inner;

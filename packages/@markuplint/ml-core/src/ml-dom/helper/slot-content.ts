@@ -325,7 +325,8 @@ export function getUnknownWrapper<T extends RuleConfigValue, O extends PlainData
 /**
  * Whether a node is a virtual element that stands for those that a component renders around what is given to it, as its
  * pretender does not tell which ones they are (`PretenderSlotContent#unknownWrappers`), or one that a parser puts around
- * what is given to code (`createUnknownElement` of `@markuplint/parser-utils`).
+ * an element of an expression that is not known to be rendered in its place (`createUnknownElement` of
+ * `@markuplint/parser-utils`). Of the latter, `isRenderedByAnotherPart` tells those that render nothing where they are.
  *
  * It is no element of the output. A reader takes it as it takes a component that no pretender resolves
  * (`MLElement#isUnresolvedComponent`), which it is one of.

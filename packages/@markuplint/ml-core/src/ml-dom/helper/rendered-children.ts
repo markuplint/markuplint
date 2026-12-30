@@ -8,7 +8,12 @@ import type { MLASTBlockBehaviorType } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { isAsWritten, keepAsRead, readAsRendered } from './as-written.js';
-import { getChildNodesWithUnknownOutput, isFlattened, mayRenderMoreThan } from './child-nodes.js';
+import {
+	getChildNodesWithUnknownOutput,
+	isFlattened,
+	isRenderedByAnotherPart,
+	mayRenderMoreThan,
+} from './child-nodes.js';
 import {
 	expandConditionalBlocks,
 	getBehaviorType,
@@ -461,7 +466,7 @@ export function getTreeSiblings<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: MLElement<T, O>,
 ): readonly MLChildNode<T, O>[] | undefined {
-	const siblings = el.isRenderedAway ? [] : findSiblings(el).getNodes();
+	const siblings = el.isRenderedAway ? [] : findSiblings(el).getSiblings();
 	return siblings.includes(el) ? siblings : undefined;
 }
 
@@ -677,6 +682,9 @@ function toEntries<T extends RuleConfigValue, O extends PlainData>(
 		}
 		if (standsForFragment(node)) {
 			return [{ node, kind: 'component', inner: readFragment(node) }];
+		}
+		if (isRenderedByAnotherPart(node)) {
+			return [{ node, kind: 'apart', inner: [] }];
 		}
 		const kind =
 			isElement && node.localName === 'template' && node.hasAttribute('shadowrootmode') ? 'template' : 'node';

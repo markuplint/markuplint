@@ -30,7 +30,7 @@ import {
 
 import { log } from '../../debug.js';
 
-import { getChildNodesWithText } from './child-nodes.js';
+import { getChildNodesWithText, isRenderedByAnotherPart } from './child-nodes.js';
 import { expandConditionalBlocks, mayBeAbsentWith, mayBeRenderedTogether } from './conditional-block.js';
 import { getFlatBranches } from './flat-branches.js';
 import { getReferencedElement } from './id-reference.js';
@@ -273,7 +273,9 @@ export function getRenderedChildNodes<T extends RuleConfigValue, O extends Plain
 	el: MLElement<T, O>,
 	options?: RenderedChildNodesOptions,
 ): Iterable<MLChildNode<T, O>> {
-	const childrenOf = options?.keepsToldBlocks ? getChildNodesWithText : childNodesOf;
+	const readChildren = options?.keepsToldBlocks ? getChildNodesWithText : childNodesOf;
+	const childrenOf: ChildrenOf<T, O> = node =>
+		[...readChildren(node)].filter(child => !isRenderedByAnotherPart(child));
 	const nodes = getRenderedChildNodesAsWritten(el, childrenOf);
 	return options?.everyBranch ? expandConditionalBlocks(nodes, childrenOf) : nodes;
 }

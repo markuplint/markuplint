@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import { createTestDocument } from '../../test/index.js';
 
-import { getChildNodesWithUnknownOutput } from './child-nodes.js';
+import { getChildNodesWithUnknownOutput, isRenderedByAnotherPart } from './child-nodes.js';
 
 const parsers = {
 	html: async () => (await import('@markuplint/html-parser')).parser,
@@ -67,5 +67,37 @@ describe('getChildNodesWithUnknownOutput', () => {
 		['erb', '<ul><%= a %><li></li></ul>', ['<%= a %>', '<li>']],
 	])('is `childNodes` where that lists all that is rendered: %s: %s', async (language, code, expected) => {
 		expect(await read(language, code)).toStrictEqual({ all: expected, childNodes: expected });
+	});
+});
+
+describe('isRenderedByAnotherPart', () => {
+	test.each<[string, readonly string[], readonly boolean[]]>([
+		['<ul>{a.map(({ b = <b /> }) => <li>{b}</li>)}</ul>', ['<li>'], [true]],
+		['<ul>{(() => { const b = <b />; return <li>{b}</li>; })()}</ul>', ['<li>', '; })()}'], [true]],
+		// What is known to render nothing else is asked for: `wrap` may render the element
+		['<ul>{wrap(<b />)}</ul>', ['', ')}'], [false]],
+		// One that an author writes
+		['<ul><unknown><b /></unknown></ul>', ['<unknown>'], [false]],
+	])('%s', async (code, rendered, expected) => {
+		const doc = createTestDocument(code, { parser: await parsers.astro() });
+		const el = doc.querySelector('ul')!;
+		expect(getChildNodesWithUnknownOutput(el).map(node => node.raw)).toStrictEqual(rendered);
+		const wrappers = doc.nodeList.filter(node => node.is(node.ELEMENT_NODE) && node.localName.endsWith('unknown'));
+		expect(wrappers.map(node => node.is(node.ELEMENT_NODE) && isRenderedByAnotherPart(node))).toStrictEqual(
+			expected,
+		);
+	});
+
+	test('an element in it is found from the one around the expression, and is a sibling of none', async () => {
+		const doc = createTestDocument('<ul>{a.map(({ b = <p /> }) => <li>{b}</li>)}<li /></ul>', {
+			parser: await parsers.astro(),
+		});
+		const [first, last] = doc.querySelectorAll('li');
+		expect(doc.querySelector('ul:has(p)')).not.toBeNull();
+		expect(first!.matches('li:first-child')).toBe(true);
+		expect(first!.matches('* + li, * ~ li, li:not(:first-child)')).toBe(false);
+		expect(last!.matches('li + li')).toBe(true);
+		expect(last!.matches('li:first-child')).toBe(false);
+		expect(doc.querySelectorAll(':has(+ li)')).toHaveLength(1);
 	});
 });

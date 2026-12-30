@@ -3742,8 +3742,7 @@ export class MLDocument<T extends RuleConfigValue, O extends PlainData = undefin
 	 * the walker callback for each one: the reports of a rule come in the order that a reader meets them.
 	 * Supports walking Element, Text, Comment, Attr, and ElementCloseTag node types.
 	 *
-	 * An element that stands for those that code renders around what it is given (`isUnknownWrapper`) is not met: a rule
-	 * has nothing to say of it.
+	 * An element that stands for those that are not told (`isUnknownWrapper`) is not met: a rule has nothing to say of it.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLDocument`
 	 * @param type - The node type to walk over
@@ -4235,8 +4234,7 @@ function getRuleNames(
 /**
  * The nodes, each followed by those that are rendered in its place when it is not itself in the output: what is written
  * in a block (`{#if}`), a fragment, or a `template` with `v-if`. They are children of the element that has the block as
- * much as the block is. So is what is given to code, which stands for the element that is not known around it
- * (`isUnknownWrapper`).
+ * much as the block is. So is what is in an element that stands for those that are not told around it (`isUnknownWrapper`).
  */
 function getRenderedChildren<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
