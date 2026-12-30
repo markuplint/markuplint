@@ -9,6 +9,8 @@ import {
 	regexParser,
 	asciiLowerCase,
 	splitOnAsciiWhitespace,
+	getKnownTokens,
+	mayBeSameText,
 	trimAsciiWhitespace,
 	hasText,
 	isValidInteger,
@@ -644,4 +646,43 @@ describe('normalizeNewlines', () => {
 		expect(pieces.map(({ text }) => text)).toStrictEqual(texts);
 		expect(pieces.map(({ start, end }) => [start, end])).toStrictEqual(ranges);
 	});
+});
+
+test.each([
+	[['a b-', ' d', ''], ['a']],
+	[
+		['a ', ' b'],
+		['a', 'b'],
+	],
+	[['a', 'b'], []],
+	[['', ''], []],
+	[['', '\ta\n', ''], ['a']],
+	[['a\u00A0b ', ''], ['a\u00A0b']],
+	[['a b'], ['a', 'b']],
+	[[], []],
+])('getKnownTokens: %j', (knownTexts, expected) => {
+	expect(getKnownTokens(knownTexts)).toStrictEqual(expected);
+});
+
+test.each([
+	[['a'], ['a'], true],
+	[['a'], ['b'], false],
+	[['a-1'], ['a-', ''], true],
+	[['a-'], ['a-', ''], true],
+	[['a'], ['a-', ''], false],
+	[['x'], ['a-', ''], false],
+	// No character is of two texts
+	[['aba'], ['ab', 'ba'], false],
+	[['a/1/c/2'], ['a/', '/c/', ''], true],
+	[['a/1/d/2'], ['a/', '/c/', ''], false],
+	[['a1cb'], ['a', 'cb', 'b'], false],
+	[['-'], ['', 'a', ''], false],
+	[['a-', ''], ['a-', ''], true],
+	[['a-', ''], ['', '-b'], true],
+	[['a-', ''], ['a-b-', ''], true],
+	[['a-', ''], ['b-', ''], false],
+	[['', '-a'], ['', '-b'], false],
+])('mayBeSameText: %j and %j', (a, b, expected) => {
+	expect(mayBeSameText(a, b)).toBe(expected);
+	expect(mayBeSameText(b, a)).toBe(expected);
 });
