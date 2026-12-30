@@ -3,7 +3,7 @@
  *
  * One file watcher for the whole process, which every watching `MLEngine`
  * subscribes to for the files it depends on: its config files and, since #4065,
- * the files `pretenders.scan` / `pretenders.auto` read.
+ * the files `pretenders.scan` / `pretenders.auto` / `pretenders.globalComponents` read.
  *
  * Why not one `FSWatcher` per engine: chokidar keeps the `fs.watch` handle of a
  * path in a module-level map, so every watcher of a process that watches the

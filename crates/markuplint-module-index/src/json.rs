@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 
 use crate::{
-    module::{Binding, BindingType, ExportEntry, ImportedFrom, Module, Registration},
+    module::{Binding, BindingType, ExportEntry, Global, ImportedFrom, Module, Registration},
     text::Text,
 };
 
@@ -31,6 +31,18 @@ pub fn to_json(module: &Module) -> String {
     list(&mut json, &module.exports.star_re_export_sources, string);
     json += r#"},"registrations":"#;
     list(&mut json, &module.registrations, registration);
+    json += r#","options":{"names":"#;
+    list(&mut json, &module.options.names, string);
+    json += r#","components":"#;
+    list(&mut json, &module.options.components, string);
+    json += r#","hasMoreComponents":"#;
+    json += if module.options.has_more_components {
+        "true}"
+    } else {
+        "false}"
+    };
+    json += r#","globals":"#;
+    list(&mut json, &module.globals, global);
     json += r#","specifiers":"#;
     list(&mut json, &module.specifiers, string);
     json.push('}');
@@ -95,6 +107,18 @@ fn registration(json: &mut String, it: &Registration) {
     string(json, &it.key);
     *json += r#","name":"#;
     string(json, &it.name);
+    json.push('}');
+}
+
+fn global(json: &mut String, it: &Global) {
+    *json += r#"{"name":"#;
+    string(json, &it.name);
+    if let Some((source, imported_name)) = &it.from {
+        *json += r#","source":"#;
+        string(json, source);
+        *json += r#","importedName":"#;
+        string(json, imported_name);
+    }
     json.push('}');
 }
 

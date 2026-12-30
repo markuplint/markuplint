@@ -121,6 +121,12 @@ import { ref } from 'vue';
 			expect(result!.scriptSource!.offset).toBeGreaterThan(0);
 		});
 
+		test('omits scriptSource when <script setup> is empty, as the compiler does', () => {
+			const source = '<template><p/></template><script setup> \n </script>';
+			expect(componentScanner.extractScriptSource(source)).toBeNull();
+			expect(componentScanner.scanComponent(source)?.scriptSource).toBeUndefined();
+		});
+
 		test('omits scriptSource when no <script setup> exists', () => {
 			const source = `<template>
 	<div>content</div>

@@ -1,5 +1,6 @@
 import type { OptimizedConfig, Pretender, PretenderAutoOptions, PretenderFileData } from '@markuplint/ml-config';
 import type * as Pretenders from '@markuplint/pretenders';
+import type { GlobalComponents } from '@markuplint/pretenders';
 import type { GlobOptions } from 'glob';
 
 import fs from 'node:fs';
@@ -11,11 +12,13 @@ import { glob } from 'glob';
 
 import { log } from './debug.js';
 import { generalImport } from './general-import.js';
-import { normalizeForGlob } from './path-utils.js';
+import { toGlob } from './path-utils.js';
 
 type PretendersConfig = OptimizedConfig['pretenders'];
 
 const PRETENDERS_PACKAGE = '@markuplint/pretenders';
+
+const GLOBAL_COMPONENTS_OPTION = 'The "pretenders.globalComponents" option';
 
 /**
  * `@markuplint/pretenders` is an optional peer of this package (`peerDependenciesMeta`): installing markuplint
@@ -27,18 +30,22 @@ const PRETENDERS_PACKAGE = '@markuplint/pretenders';
  * needs being missing is a fault of the installation, and is thrown as it is (see `missingPackageOf` in
  * `@markuplint/shared`).
  *
+ * The range of the peer dependency allows a version from before the export, which has a message of its own.
+ *
  * @param name - The export to load
  * @param needs - What needs it, as the start of the sentence of the error: an option of the configuration
  * @returns The export
- * @throws An `Error` that says how to install the package, with the error of the import as its `cause`
+ * @throws An `Error` that says how to install the package, with the error of the import as its `cause`, or that says to
+ *   update it
  */
 async function importFromPretenders<K extends keyof typeof Pretenders>(
 	name: K,
 	needs: string,
 ): Promise<(typeof Pretenders)[K]> {
+	let exported: (typeof Pretenders)[K] | undefined;
 	try {
 		const mod = await import('@markuplint/pretenders');
-		return mod[name];
+		exported = mod[name];
 	} catch (error: unknown) {
 		if (isFatalError(error) || missingPackageOf(error) !== PRETENDERS_PACKAGE) {
 			throw error;
@@ -48,6 +55,12 @@ async function importFromPretenders<K extends keyof typeof Pretenders>(
 			{ cause: error },
 		);
 	}
+	if (!exported) {
+		throw new Error(
+			`${needs} needs a newer version of ${PRETENDERS_PACKAGE} than the one that is installed. Update it to the version of markuplint (for example, npm install --save-dev ${PRETENDERS_PACKAGE}).`,
+		);
+	}
+	return exported;
 }
 
 /**
@@ -83,7 +96,7 @@ export type ResolvePretendersOptions = {
 	 * A sink the resolution adds to: the normalized (`/`-delimited) absolute
 	 * paths of the files whose content its result depends on, which a
 	 * watch-mode host watches to learn when to resolve again (#4065). It covers
-	 * what `config.scan` and `config.auto` read, and — for
+	 * what `config.scan`, `config.auto` and `config.globalComponents` read, and — for
 	 * {@link disambiguatePretendersForFile} — the `tsconfig.json`
 	 * and the Vite config the target's imports were resolved with. The lint
 	 * target itself is not excluded; the caller already holds it.
@@ -101,8 +114,10 @@ export type ResolvePretendersOptions = {
  *
  * The sections of `config.pretenders` split by what their result depends on.
  * `files`, `imports`, `data`, and `scan` depend on the config and the
- * filesystem only; `auto` depends on the target's own source as well — the
- * import graph it walks starts from the target's import statements. (So does
+ * filesystem only, and so does which components `globalComponents` registers;
+ * `auto` depends on the target's own source as well — the
+ * import graph it walks starts from the target's import statements — and so
+ * does which of the registered components the target has. (So does
  * the selector disambiguation the caller runs on the result.) A resolver
  * reads the first group once, on the first `resolve()`, and reads the target
  * on every `resolve()`, so a host that re-resolves after each edit of the
@@ -119,14 +134,15 @@ export type ResolvePretendersOptions = {
 export type PretenderResolver = {
 	/**
 	 * @param context - The lint target's path/source, required only for
-	 *   `config.auto`; without it `auto` is skipped, as in {@link resolvePretenders}
+	 *   `config.auto` and `config.globalComponents`; without it both are skipped, as in {@link resolvePretenders}
 	 * @param options - Where to report the files the result depends on. The
 	 *   retained target-independent entries report theirs on every call, not
 	 *   only on the call that read them.
 	 * @returns All resolved pretender definitions — a new array on every call,
 	 *   so the retained target-independent entries are never exposed to mutation
-	 * @throws An `Error` that says how to install `@markuplint/pretenders` when `config.scan`
-	 *   or `config.auto` needs it and it is not installed, with the error of the import as its `cause`
+	 * @throws An `Error` that says how to install `@markuplint/pretenders` when `config.scan`,
+	 *   `config.auto` or `config.globalComponents` needs it and it is not installed, with the error of the import as its
+	 *   `cause`
 	 */
 	resolve(context?: ResolvePretendersContext, options?: ResolvePretendersOptions): Promise<Pretender[]>;
 };
@@ -157,6 +173,8 @@ export type PretenderDiskRecord = {
  */
 type TargetIndependentResult = {
 	readonly pretenders: readonly Pretender[];
+	/** What `config.globalComponents` registers. Which of them the target has depends on the target. */
+	readonly globalComponents: GlobalComponents | undefined;
 	readonly dependencies: ReadonlySet<string>;
 };
 
@@ -191,11 +209,25 @@ export function createPretenderResolver(config: PretendersConfig, record?: Prete
 				options?.dependencies?.add(dependency);
 			}
 
-			if (config.auto && context) {
-				await appendAutoPretenders(data, context, config.auto, options?.dependencies);
+			if (!context) {
+				return data;
 			}
-
-			return data;
+			const { globalComponents } = retained;
+			if (config.auto) {
+				await appendAutoPretenders(data, context, config.auto, globalComponents, options?.dependencies);
+			} else if (globalComponents) {
+				const scanGlobalComponents = await importFromPretenders(
+					'scanGlobalComponents',
+					GLOBAL_COMPONENTS_OPTION,
+				);
+				const { filePath, sourceCode } = context;
+				appendScanned(data, await scanGlobalComponents(filePath, sourceCode, globalComponents, options));
+			}
+			// Here, and not left to the caller: the registrations, which say what a tag without an import refers to, are
+			// known here alone. For what is chosen, the caller's own `disambiguatePretendersForFile` changes nothing
+			return globalComponents
+				? [...(await disambiguate(context.filePath, context.sourceCode, data, options, globalComponents))]
+				: data;
 		},
 	};
 }
@@ -216,19 +248,21 @@ export function createPretenderResolver(config: PretendersConfig, record?: Prete
  * 5. `config.auto` — on-demand scan of `context`'s own import graph, up to
  *    `config.auto.depth` hops when the object form gives one (requires
  *    `context`; a no-op without it, e.g. when the caller has no lint target yet)
+ * 6. `config.globalComponents` — the components registered for the whole app that
+ *    `context`, a Vue file, has in its template (requires `context` too)
  *
  * Equivalent to one `resolve()` of a fresh {@link createPretenderResolver};
  * a host that resolves the same config repeatedly for one target keeps the
  * resolver instead.
  *
  * @param config - The pretenders configuration section from the optimized config
- * @param context - The lint target's path/source, required only for `config.auto`
+ * @param context - The lint target's path/source, required only for `config.auto` and `config.globalComponents`
  * @param options - Where to report the files the result depends on
  * @returns An array of all resolved pretender definitions
- * @throws An `Error` that says how to install `@markuplint/pretenders` when `config.scan` or
- *   `config.auto` needs it and it is not installed (an optional peer of this package), with the
- *   error of the import as its `cause`. A module that an installed `@markuplint/pretenders`
- *   needs being missing is thrown as it is.
+ * @throws An `Error` that says how to install `@markuplint/pretenders` when `config.scan`,
+ *   `config.auto` or `config.globalComponents` needs it and it is not installed (an optional peer of this
+ *   package), with the error of the import as its `cause`. A module that an installed
+ *   `@markuplint/pretenders` needs being missing is thrown as it is.
  */
 export function resolvePretenders(
 	config: PretendersConfig,
@@ -239,7 +273,7 @@ export function resolvePretenders(
 }
 
 /**
- * Steps 1–4 of {@link resolvePretenders}: the sections whose result does not
+ * Steps 1–4 of {@link resolvePretenders}, and the registrations for step 6: what does not
  * depend on the lint target.
  */
 async function resolveTargetIndependentPretenders(
@@ -289,22 +323,23 @@ async function resolveTargetIndependentPretenders(
 		);
 	}
 
+	let globalComponents: GlobalComponents | undefined;
+	if (config.globalComponents && config.globalComponents.length > 0) {
+		const readGlobalComponents = await importFromPretenders('readGlobalComponents', GLOBAL_COMPONENTS_OPTION);
+		const files = await searchFiles(config.globalComponents, record);
+		// The same base as that of the scanned pretenders (see `rebasePretenderFilePaths`)
+		globalComponents = readGlobalComponents(files, { cwd: process.cwd(), dependencies });
+	}
+
 	if (config.scan) {
 		const scan = await importFromPretenders('scan', 'The "pretenders.scan" option');
 		for (const entry of config.scan) {
-			const patterns = typeof entry.files === 'string' ? [entry.files] : [...entry.files];
-			// The patterns are absolute paths of the platform (`#pathResolve`), which Windows writes
-			// with backslashes, and a glob reads one as an escape unless it is a slash. Only there:
-			// elsewhere a backslash is the escape a pattern may mean (`\[id\]`, a directory of brackets).
-			const options = { fs: searchInOrder(record) };
-			const globResults = await Promise.all(
-				patterns.map(p => glob(process.platform === 'win32' ? normalizeForGlob(p) : p, options)),
-			);
-			const resolved = globResults.flat().map(f => path.resolve(f));
+			const resolved = await searchFiles(entry.files, record);
 			if (resolved.length > 0) {
 				const scanned = await scan(resolved, {
 					ignoreComponentNames: entry.ignoreComponentNames ? [...entry.ignoreComponentNames] : undefined,
 					dependencies,
+					globalComponents,
 				});
 				// `scan()` (with no `cwd` option) reports filePath relative to `process.cwd()`.
 				data.push(...rebasePretenderFilePaths(scanned, process.cwd()));
@@ -312,7 +347,21 @@ async function resolveTargetIndependentPretenders(
 		}
 	}
 
-	return { pretenders: data, dependencies };
+	return { pretenders: data, globalComponents, dependencies };
+}
+
+/**
+ * Gives the absolute paths of the files that a path or a glob pattern of the configuration stands for, in the order of the
+ * patterns.
+ */
+async function searchFiles(
+	files: string | readonly string[],
+	record: PretenderDiskRecord | undefined,
+): Promise<string[]> {
+	const patterns = typeof files === 'string' ? [files] : files;
+	const options = { fs: searchInOrder(record) };
+	const results = await Promise.all(patterns.map(p => glob(toGlob(p), options)));
+	return results.flat().map(f => path.resolve(f));
 }
 
 /**
@@ -354,20 +403,29 @@ function inOrder(entries: readonly fs.Dirent[]): fs.Dirent[] {
 }
 
 /**
- * Step 5 of {@link resolvePretenders}: appends what `config.auto` finds in
- * `context`'s import graph to `data`, the target-independent entries.
+ * Step 5 of {@link resolvePretenders}, with step 6 in the same scan: appends what
+ * `config.auto` finds in `context`'s import graph to `data`, the target-independent entries.
  */
 async function appendAutoPretenders(
 	data: Pretender[],
 	context: ResolvePretendersContext,
 	auto: true | PretenderAutoOptions,
+	globalComponents: GlobalComponents | undefined,
 	dependencies: Set<string> | undefined,
 ): Promise<void> {
 	const autoScan = await importFromPretenders('autoScan', 'The "pretenders.auto" option');
 	const scanned = await autoScan(context.filePath, context.sourceCode, {
 		depth: auto === true ? undefined : auto.depth,
 		dependencies,
+		globalComponents,
 	});
+	appendScanned(data, scanned);
+}
+
+/**
+ * Appends to `data` what has been scanned for the lint target alone.
+ */
+function appendScanned(data: Pretender[], scanned: readonly Pretender[]): void {
 	// `autoScan()` reports filePath relative to `process.cwd()`, same as `scan()`.
 	const rebased = rebasePretenderFilePaths(scanned, process.cwd());
 	// `scan` and `auto` can both walk into the same file (e.g. a component
@@ -413,11 +471,21 @@ async function appendAutoPretenders(
  * @throws An `Error` that says how to install `@markuplint/pretenders` when an entry has a
  *   `filePath` and it is not installed, with the error of the import as its `cause`
  */
-export async function disambiguatePretendersForFile(
+export function disambiguatePretendersForFile(
 	filePath: string,
 	sourceCode: string,
 	pretenders: readonly Pretender[],
 	options?: ResolvePretendersOptions,
+): Promise<readonly Pretender[]> {
+	return disambiguate(filePath, sourceCode, pretenders, options);
+}
+
+async function disambiguate(
+	filePath: string,
+	sourceCode: string,
+	pretenders: readonly Pretender[],
+	options: ResolvePretendersOptions | undefined,
+	globalComponents?: GlobalComponents,
 ): Promise<readonly Pretender[]> {
 	if (!pretenders.some(pretender => pretender.filePath)) {
 		return pretenders;
@@ -433,6 +501,7 @@ export async function disambiguatePretendersForFile(
 		sourceCode,
 		dependencies: options?.dependencies,
 		cwd: process.cwd(),
+		globalComponents,
 	});
 }
 

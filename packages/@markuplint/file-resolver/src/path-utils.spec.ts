@@ -1,6 +1,14 @@
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 
-import { toSlash, fromFileURL, toFileURL, normalizeForIgnore, normalizeForGlob } from './path-utils.js';
+import {
+	toSlash,
+	fromFileURL,
+	toFileURL,
+	normalizeForIgnore,
+	normalizeForGlob,
+	resolveGlob,
+	toGlob,
+} from './path-utils.js';
 
 test('toSlash: converts backslashes to forward slashes', () => {
 	expect(toSlash('C:\\Users\\foo\\file.html')).toBe('C:/Users/foo/file.html');
@@ -210,4 +218,46 @@ test('toFileURL: leaves UNC paths as-is for the caller to handle (known limitati
 	// UNC path handling is tracked as a follow-up (see PR description for #3795).
 	// Assert the current behavior so any future change is explicit.
 	expect(toFileURL('\\\\server\\share\\foo.mjs')).toBe('\\\\server\\share\\foo.mjs');
+});
+
+describe('resolveGlob and toGlob', () => {
+	test('a directory with nothing that a pattern would read', () => {
+		expect(resolveGlob('/app', './ui/*.vue', 'linux')).toBe('/app/ui/*.vue');
+		expect(resolveGlob(String.raw`C:\app`, './ui/*.vue', 'win32')).toBe(String.raw`C:\app\ui\*.vue`);
+		expect(toGlob(String.raw`C:\app\ui\*.vue`, 'win32')).toBe('C:/app/ui/*.vue');
+	});
+
+	test('a pattern with both separators is read as one', () => {
+		for (const [dir, pattern] of [
+			[String.raw`C:\app`, String.raw`./ui\*.vue`],
+			[String.raw`C:\app`, String.raw`C:/app\ui/*.vue`],
+			['C:/app', String.raw`ui\*.vue`],
+		] as const) {
+			expect(toGlob(resolveGlob(dir, pattern, 'win32'), 'win32'), pattern).toBe('C:/app/ui/*.vue');
+		}
+	});
+
+	test('a directory whose name looks like a pattern', () => {
+		expect(resolveGlob('/app/[site]/(a)/{b,c}', './*.vue', 'linux')).toBe(
+			String.raw`/app/\[site\]/\(a\)/\{b,c\}/*.vue`,
+		);
+		expect(resolveGlob('/app/[site]', '../ui/*.vue', 'linux')).toBe('/app/ui/*.vue');
+		expect(resolveGlob(String.raw`C:\app\[site]`, String.raw`.\ui\*.vue`, 'win32')).toBe(
+			String.raw`C:/app/\[site\]/ui/*.vue`,
+		);
+		expect(resolveGlob(String.raw`\\host\share\[site]`, 'main.ts', 'win32')).toBe(
+			String.raw`//host/share/\[site\]/main.ts`,
+		);
+	});
+
+	test('an absolute pattern is not of the directory', () => {
+		expect(resolveGlob('/app/[site]', '/ui/[ab].vue', 'linux')).toBe('/ui/[ab].vue');
+		expect(resolveGlob(String.raw`C:\app\[site]`, 'D:/ui/*.vue', 'win32')).toBe(String.raw`D:\ui\*.vue`);
+	});
+
+	test('the escapes of a pattern stay', () => {
+		expect(toGlob(String.raw`/app/\[site\]/*.vue`, 'linux')).toBe(String.raw`/app/\[site\]/*.vue`);
+		expect(toGlob(String.raw`C:/app/\[site\]/*.vue`, 'win32')).toBe(String.raw`C:/app/\[site\]/*.vue`);
+		expect(toGlob(String.raw`//host/share/\[site\]/*.vue`, 'win32')).toBe(String.raw`//host/share/\[site\]/*.vue`);
+	});
 });

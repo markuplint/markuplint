@@ -24,6 +24,7 @@ import { isPluginModuleName } from './is-plugin-module-name.js';
 import { isPresetModuleName } from './is-preset-module-name.js';
 import { moduleExists } from './module-exists.js';
 import { relPathToNameOrAbsPath } from './path-to-abs-or-name.js';
+import { resolveGlob } from './path-utils.js';
 import { resolveNameOrAbsPath } from './resolve-name-or-abs-path.js';
 import { cacheClear, resolvePlugins } from './resolve-plugins.js';
 import { fileExists, uuid } from './utils.js';
@@ -693,9 +694,12 @@ async function resolveConfigPaths<T extends OptimizedOverrideConfig>(dir: string
 						...entry,
 						files:
 							typeof entry.files === 'string'
-								? path.resolve(dir, entry.files)
-								: entry.files.map(f => path.resolve(dir, f)),
+								? resolveGlob(dir, entry.files)
+								: entry.files.map(f => resolveGlob(dir, f)),
 					})),
+				}),
+				...(config.pretenders.globalComponents && {
+					globalComponents: [config.pretenders.globalComponents].flat().map(f => resolveGlob(dir, f)),
 				}),
 				...(config.pretenders.data && {
 					data: config.pretenders.data.map(pretender =>

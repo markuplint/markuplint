@@ -894,6 +894,23 @@ describe('Pretenders', () => {
 		});
 	});
 
+	test('the files of globalComponents are concatenated, in both of their forms', () => {
+		expect(
+			mergeConfig(
+				{ pretenders: { globalComponents: './a.ts' } },
+				{ pretenders: { globalComponents: ['./b.ts', './c.ts'] } },
+			),
+		).toStrictEqual({ pretenders: { globalComponents: ['./a.ts', './b.ts', './c.ts'] } });
+	});
+
+	test('globalComponents from one side only', () => {
+		const expected = { pretenders: { auto: true, globalComponents: ['./a.ts'] } };
+		const globals = { pretenders: { globalComponents: './a.ts' } };
+		const auto = { pretenders: { auto: true } };
+		expect(mergeConfig(globals, auto)).toStrictEqual(expected);
+		expect(mergeConfig(auto, globals)).toStrictEqual(expected);
+	});
+
 	test('auto: right side wins', () => {
 		expect(
 			mergeConfig(

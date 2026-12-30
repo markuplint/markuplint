@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { escape } from 'glob';
+
 /** Identity function on POSIX. */
 export function toSlash(filePath: string): string {
 	return filePath.replaceAll('\\', '/');
@@ -85,6 +87,40 @@ export function normalizeForIgnore(filePath: string, relative = false): string {
 /** Glob libraries require forward slashes. */
 export function normalizeForGlob(filePath: string): string {
 	return toSlash(filePath);
+}
+
+/**
+ * Resolves a glob pattern from a directory, whose own name is not a part of the pattern: in `/app/[site]`, `./*.vue` is not
+ * about `/app/s`.
+ *
+ * Where the name has nothing that a pattern would read, the result is a plain `path.resolve`. Otherwise it has escapes, and is
+ * written with slashes on Windows too, as {@link toGlob} expects.
+ *
+ * @param dir - An absolute path
+ * @param pattern - A path or a glob pattern. An absolute one is not of the directory
+ * @param platform - For the tests of Windows on the other platforms
+ */
+export function resolveGlob(dir: string, pattern: string, platform: NodeJS.Platform = process.platform): string {
+	const windows = platform === 'win32';
+	const { isAbsolute, resolve } = windows ? path.win32 : path.posix;
+	const base = windows ? toSlash(dir) : dir;
+	const escaped = escape(base, { magicalBraces: true });
+	if (escaped === base || isAbsolute(pattern)) {
+		return resolve(dir, pattern);
+	}
+	const resolved = path.posix.join(escaped, windows ? toSlash(pattern) : pattern);
+	// `join` makes one slash of the two that a path of a network has first
+	return windows && base.startsWith('//') ? `/${resolved}` : resolved;
+}
+
+/**
+ * Makes a pattern for `glob` of what {@link resolveGlob} returns, or of a path of the platform.
+ *
+ * Windows writes a path with backslashes, and a glob reads one as an escape. What has a slash at its root has been written as a
+ * pattern, and its backslashes are escapes. On the other platforms a backslash always is one (`\[id\]`, a directory of brackets).
+ */
+export function toGlob(pattern: string, platform: NodeJS.Platform = process.platform): string {
+	return platform === 'win32' && !/^(?:[a-z]:)?\//i.test(pattern) ? normalizeForGlob(pattern) : pattern;
 }
 
 /**

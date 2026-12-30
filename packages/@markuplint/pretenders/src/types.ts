@@ -48,6 +48,32 @@ export interface PretenderScanEntry {
 	readonly filePath: string;
 	/** The import bindings of the entry file, as `analyzeImports` reports them. */
 	readonly bindings: readonly ImportBinding[];
+	/** The components of the app that it can have a tag of (see `GlobalComponents`). */
+	readonly globals?: readonly GlobalComponentBinding[];
+}
+
+/**
+ * A component that every template of an app of Vue can have by its name, as a binding of that name: `localName` is the name it
+ * is registered under. The template imports nothing, so `source` is that of the file that registers it.
+ */
+export interface GlobalComponentBinding extends ImportBinding {
+	/** Absolute path of the file that registers the component, which `source` is resolved from. */
+	readonly importer: string;
+	/** Absolute path of the file that has the component; `null` for one of an installed package. */
+	readonly componentFile: string | null;
+	/**
+	 * Whether the name is registered for more than one component. Which one of them a tag is is not known then, and `source` is
+	 * only that of one of them.
+	 */
+	readonly isAmbiguous?: true;
+}
+
+/**
+ * The components that are registered for all the templates of an app of Vue, as `readGlobalComponents` finds them.
+ */
+export interface GlobalComponents {
+	/** Each by its name in PascalCase, so that a name is there once however it is written. */
+	readonly byName: ReadonlyMap<string, GlobalComponentBinding>;
 }
 
 /**

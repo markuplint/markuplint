@@ -413,6 +413,19 @@ You can use `scan` together with manual `data` definitions, for example when the
 
 See [`pretenders.scan`](/docs/configuration/properties#pretenders/scan) for the full configuration reference.
 
+#### Global components in Vue
+
+A template can use a component that is registered with `app.component()`, or that a tool such as Nuxt or unplugin-vue-components imports automatically, without importing it. Specify the file that registers or declares the components in [`pretenders.globalComponents`](/docs/configuration/properties#pretenders/global-components):
+
+```json class=config
+{
+  "pretenders": {
+    "auto": true,
+    "globalComponents": "./src/main.ts"
+  }
+}
+```
+
 ### The `as` attribute
 
 If a component has the `as` attribute, it is evaluated as the element specified by this attribute.

@@ -1,0 +1,6 @@
+{
+	"extends": ["./sub/global-components.json"],
+	"pretenders": {
+		"globalComponents": ["./components.d.ts", "./plugins/*.ts"]
+	}
+}

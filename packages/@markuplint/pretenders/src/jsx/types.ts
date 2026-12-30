@@ -22,6 +22,11 @@ export interface PretenderScanJSXOptions extends PretenderScanOptions {
 	 * Only `autoScan` has one.
 	 */
 	entry?: PretenderScanEntry;
+	/**
+	 * Files that are read only for what a component of the app renders. No pretender is given for what they declare,
+	 * as nothing imports it, but for the names that {@link entry} has for it.
+	 */
+	filesForGlobals?: readonly string[];
 	/** Patterns matching component names to treat as transparent fragments (children are scanned instead) */
 	asFragment?: readonly (Readonly<RegExp> | string)[];
 	/** Patterns matching tagged template expressions for CSS-in-JS libraries (e.g., styled.button) */

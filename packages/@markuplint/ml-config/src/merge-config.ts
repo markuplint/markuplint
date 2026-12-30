@@ -169,16 +169,21 @@ function mergePretenders(
 	}
 
 	// files/imports: override (right-side wins)
-	// data/scan: append (concatenate)
+	// data/scan/globalComponents: append (concatenate)
 	const details: PretenderDetails = {
 		files: bDetails.files ?? aDetails.files,
 		imports: bDetails.imports ?? aDetails.imports,
 		data: concatArray(aDetails.data, bDetails.data),
 		scan: concatArray(aDetails.scan, bDetails.scan),
 		auto: bDetails.auto ?? aDetails.auto,
+		globalComponents: concatArray(toList(aDetails.globalComponents), toList(bDetails.globalComponents)),
 	};
 	deleteUndefProp(details);
 	return details;
+}
+
+function toList(value: string | readonly string[] | undefined): readonly string[] | undefined {
+	return typeof value === 'string' ? [value] : value;
 }
 
 function toPretenderDetails(pretenders: readonly Pretender[] | PretenderDetails): PretenderDetails {

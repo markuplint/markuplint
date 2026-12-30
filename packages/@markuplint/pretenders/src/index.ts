@@ -48,6 +48,14 @@
  *   `files`/`scan` glob patterns, up to a configurable number of import hops. Backs the
  *   `pretenders: { auto: true }` config option.
  *
+ * ## Components of an app of Vue
+ *
+ * - {@link readGlobalComponents} — Reads which components are registered for the whole app, from the files that do so
+ *   (`app.component('Item', Item)`) or that declare them to the type checker (`interface GlobalComponents`). A template has
+ *   them without an import. {@link scan}, {@link autoScan} and {@link disambiguatePretenders} take the result
+ * - {@link scanGlobalComponents} — Resolves the pretenders of those that a single lint target has, and no others. Backs the
+ *   `pretenders: { globalComponents: './src/main.ts' }` config option
+ *
  * ## Caching
  *
  * - {@link clearPretenderCaches} — Clears the module-level caches that back import/export
@@ -93,12 +101,14 @@ import { clearScannerLoaderCaches } from './scanner-loader.js';
 import { clearSourceFiles } from './source-file.js';
 
 export type { AutoScanOptions } from './auto-scan.js';
-export { autoScan } from './auto-scan.js';
+export { autoScan, scanGlobalComponents } from './auto-scan.js';
 export type { DiskRecord } from './disk-record.js';
 export type { DisambiguateOptions } from './disambiguate.js';
 export { disambiguatePretenders } from './disambiguate.js';
 export { jsxScanner } from './jsx/index.js';
 export { templateScanner } from './template/index.js';
+export type { ReadGlobalComponentsOptions } from './read-global-components.js';
+export { readGlobalComponents } from './read-global-components.js';
 export { scan } from './scan.js';
 export type { ScanOptions } from './scan.js';
 export { analyzeImports, resolveComponentImport, resolveBarrelExport } from './import-resolver/index.js';

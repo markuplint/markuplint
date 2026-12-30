@@ -58,6 +58,17 @@ import { ref } from 'vue'
 		expect(result).toBeNull();
 	});
 
+	test('gives the file of a block that has no content of its own', () => {
+		const setup = '<script setup>const a = 1</script>';
+		expect(extractVueScript(`<script lang="ts" src="./setup.ts"></script>${setup}`)).toStrictEqual({
+			content: '',
+			offset: 35,
+			src: './setup.ts',
+		});
+		expect(extractVueScript(`<script src='./page.js' />${setup}`)).toMatchObject({ content: '', src: './page.js' });
+		expect(extractVueScript('<script data-src="./page.js">a</script>')).toMatchObject({ content: 'a' });
+	});
+
 	test('returns null when no script tag exists', () => {
 		const source = '<template><div>hello</div></template>';
 		const result = extractVueScript(source);

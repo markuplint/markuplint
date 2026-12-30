@@ -1,151 +1,17 @@
-import type { Framework, ScriptProps } from './analyze-script.js';
 import type { PretenderScanTemplateOptions } from './types.js';
-import type { ComponentScanResult, ComponentScanner } from '../component-scanner.js';
-import type { ScannedIdentity } from '../compose-identity.js';
-import type { ImportBinding } from '../import-resolver/types.js';
-import type { SourceFile } from '../source-file.js';
 
 import path from 'node:path';
 
-import { isTrivialContents } from '../contents.js';
+import { rootTagOf } from '../compose-identity.js';
 import { createScanner } from '../create-scanner.js';
-import { analyzeImports, integrationPointsOf, isJsxLang } from '../import-resolver/index.js';
+import { globalComponentOf } from '../global-components.js';
 import { normalizePath, recordDependency } from '../import-resolver/resolve-module-file.js';
 import { PretenderDirector } from '../pretender-director.js';
 import { getScanner, loadComponentNameRule } from '../scanner-loader.js';
 import { readSourceFile, sourceFileOf } from '../source-file.js';
 
-import { analyzeScript, createTemplatePropResolver } from './analyze-script.js';
 import { componentNameOfFile, toPascalCase } from './derive-name.js';
-import { describeTemplate } from './read-template.js';
-import { deriveSlotInfo, toAttrs } from './slot-info.js';
-
-const FRAMEWORKS: Readonly<Record<string, Framework>> = {
-	'.vue': 'vue',
-	'.svelte': 'svelte',
-	'.astro': 'astro',
-};
-
-const VUE_DISABLES_FALLTHROUGH = /\binheritAttrs\s*:\s*false\b/;
-// `defineProps` of `<script setup>`, and `props:` of the Options API
-const VUE_DECLARES_PROPS = /\bdefineProps\b|\bprops\s*:/;
-
-/**
- * The source of a Vue SFC without its `<template>`, so that the text of the template
- * (`props:` in a sentence) is not taken for the script.
- */
-function scriptsOf(sourceCode: string) {
-	return sourceCode.replace(/<template[\s\S]*<\/template>/i, '');
-}
-
-/**
- * Whether the attributes written at the usage site reach the root element, for a scanner that does not report `roots`.
- *
- * - Vue falls them through to the root of a template that has one root, unless the
- *   component says `inheritAttrs: false` (any `inheritAttrs: false` in the file counts, so
- *   a component that may disable it is not taken to inherit). A prop the component declares
- *   is not an attribute (`<Alert type="error">` does not give its `div` a `type`), so a
- *   component that declares props is not taken to inherit: it would validate the props as
- *   attributes of the root.
- *   `v-bind="$attrs"` on the root hands the attributes over whatever the component says.
- * - Svelte and Astro: when the root spreads the props (`{...$$restProps}`, `{...rest}`
- *   of a destructuring, `{...Astro.props}`).
- */
-function isInheritingAttrs(
-	framework: Framework,
-	scan: Pick<ComponentScanResult, 'spreads' | 'hasSiblingRoots'>,
-	props: ScriptProps,
-	sourceCode: string,
-): boolean {
-	const spreads = scan.spreads ?? [];
-	if (framework === 'vue') {
-		const scripts = scriptsOf(sourceCode);
-		return (
-			spreads.includes('$attrs') ||
-			(!scan.hasSiblingRoots && !VUE_DISABLES_FALLTHROUGH.test(scripts) && !VUE_DECLARES_PROPS.test(scripts))
-		);
-	}
-	return spreads.some(spread => props.rests.has(spread));
-}
-
-function readScript(framework: Framework, { scriptSource }: ComponentScanResult, sourceCode: string): ScriptProps {
-	const props = analyzeScript(framework, scriptSource?.content, isJsxLang(scriptSource?.lang));
-	// Those that the script declares in a way that is not read
-	const isUnread = props.declared?.length === 0 && VUE_DECLARES_PROPS.test(scriptsOf(sourceCode));
-	return isUnread ? { ...props, declared: null } : props;
-}
-
-/**
- * Describes a component by what a scanner tells that does not report `roots`: the first root of the template, and what is
- * around the slots.
- */
-function describeRoot(
-	framework: Framework,
-	scan: ComponentScanResult,
-	props: ScriptProps,
-	sourceCode: string,
-): ScannedIdentity | undefined {
-	if (!scan.rootElement) {
-		return undefined;
-	}
-	const resolveProp = createTemplatePropResolver(framework, props);
-	const attrs = toAttrs(scan.attrs, resolveProp);
-	const { slots, contents } = deriveSlotInfo(scan, resolveProp);
-	// Never just the element name: a bare name reads as an element that renders
-	// the children written at the usage site, so it would lose `slots: null`.
-	return {
-		element: scan.rootElement,
-		...(attrs.length > 0 ? { attrs } : {}),
-		slots,
-		...(isTrivialContents(contents) ? {} : { contents }),
-		...(isInheritingAttrs(framework, scan, props, sourceCode) ? { inheritAttrs: true } : {}),
-	};
-}
-
-/** What a file of a template says of its component, whatever it is scanned for. */
-type TemplateComponent = {
-	readonly identity: ScannedIdentity;
-	readonly line: number;
-	readonly col: number;
-	readonly bindings: readonly ImportBinding[];
-};
-
-/** Kept as long as the file is, which is as long as its text is the same and the parsers are not loaded again. */
-const components = new WeakMap<SourceFile, Promise<TemplateComponent | null>>();
-
-function componentOf(file: SourceFile, framework: Framework, scanner: ComponentScanner) {
-	let component = components.get(file);
-	if (!component) {
-		component = readComponent(file, framework, scanner);
-		components.set(file, component);
-	}
-	return component;
-}
-
-async function readComponent(
-	{ filePath, text }: SourceFile,
-	framework: Framework,
-	scanner: ComponentScanner,
-): Promise<TemplateComponent | null> {
-	const scan = scanner.scanComponent(text);
-	if (!scan) {
-		return null;
-	}
-	const props = readScript(framework, scan, text);
-	const identity = scan.roots
-		? describeTemplate(scan.roots, {
-				framework,
-				props,
-				fallsThrough: framework === 'vue' && !VUE_DISABLES_FALLTHROUGH.test(scriptsOf(text)),
-				integrationPoints: integrationPointsOf(filePath),
-			})
-		: describeRoot(framework, scan, props, text);
-	if (!identity) {
-		return null;
-	}
-	const imports = await analyzeImports(filePath, text);
-	return { identity, line: scan.line ?? 1, col: scan.col ?? 1, bindings: imports?.bindings ?? [] };
-}
+import { templateComponentOf } from './template-component.js';
 
 /**
  * Template scanner for Vue, Svelte, and Astro component files.
@@ -173,21 +39,22 @@ export const templateScanner = createScanner<PretenderScanTemplateOptions>(async
 
 	// How a tag of a Vue template is resolved to a component depends on the Vue parser (`isNativeTag`), which
 	// has to be loaded before the dependency mapper runs, whichever file it reads first.
-	if (files.some(filePath => path.extname(filePath).toLowerCase() === '.vue')) {
+	const filesForGlobals = new Set(options?.filesForGlobals);
+	const allFiles = [...files, ...filesForGlobals];
+	if (allFiles.some(filePath => path.extname(filePath).toLowerCase() === '.vue')) {
 		await loadComponentNameRule('.vue');
 	}
 
-	for (const filePath of files) {
+	for (const filePath of allFiles) {
+		const isForGlobals = filesForGlobals.has(filePath);
+		// Without a name (`Item.client.vue`), it is still what another file imports or registers under one
 		const componentName = componentNameOfFile(filePath);
 
-		if (componentName == null || ignoreComponentNames.has(componentName)) {
+		if (!isForGlobals && componentName != null && ignoreComponentNames.has(componentName)) {
 			continue;
 		}
 
-		const ext = path.extname(filePath).toLowerCase();
-		const framework = FRAMEWORKS[ext];
-		const scanner = framework ? await getScanner(ext) : null;
-		if (!framework || !scanner) {
+		if (!(await getScanner(path.extname(filePath).toLowerCase()))) {
 			continue;
 		}
 
@@ -205,7 +72,7 @@ export const templateScanner = createScanner<PretenderScanTemplateOptions>(async
 						);
 					})
 				: sourceFileOf(filePath, text);
-		const component = file && (await componentOf(file, framework, scanner));
+		const component = file && (await templateComponentOf(file));
 		if (!component) {
 			continue;
 		}
@@ -214,6 +81,17 @@ export const templateScanner = createScanner<PretenderScanTemplateOptions>(async
 		const relFilePath = normalizePath(path.relative(cwd, filePath));
 		director.add(componentName, identity, relFilePath, line, col, relFilePath);
 		director.addImports(relFilePath, bindings);
+		const global = await globalComponentOf(
+			rootTagOf(identity),
+			{ filePath, source: file.text, bindings, dependencies: options?.dependencies },
+			options?.globalComponents,
+		);
+		if (global) {
+			director.addGlobal(relFilePath, global);
+		}
+		if (isForGlobals) {
+			director.addFileForGlobals(relFilePath);
+		}
 	}
 
 	return director.getPretenders(cwd, options?.sources, options?.dependencies, options?.entry);

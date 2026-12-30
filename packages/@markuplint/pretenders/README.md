@@ -31,7 +31,7 @@ To scan Vue, Svelte or Astro files, also install the parser package for that lan
 
 The JSX scanner needs no parser. The parser of a language also decides which names are component names in it (and, for Vue, which tags are native). To resolve components in JSX and MDX with `pretenders.auto`, install `@markuplint/jsx-parser` and `@markuplint/mdx-parser`. If the parser of a language is not installed, the rule that most languages share is used.
 
-markuplint needs this package for the `pretenders.scan` and `pretenders.auto` options, and for a pretender that has a `filePath`. That includes a pretender written by hand, one from a scan, and one in the data of `pretenders.files` and `pretenders.imports` (the CLI below writes `filePath`). If the package is missing, markuplint fails with an error that says how to install it.
+markuplint needs this package for the `pretenders.scan`, `pretenders.auto` and `pretenders.globalComponents` options, and for a pretender that has a `filePath`. That includes a pretender written by hand, one from a scan, and one in the data of `pretenders.files` and `pretenders.imports` (the CLI below writes `filePath`). If the package is missing, markuplint fails with an error that says how to install it.
 
 ### Platforms
 
@@ -196,13 +196,29 @@ The TypeScript project of a file is the nearest `tsconfig.json` or `jsconfig.jso
 
 An alias whose name Markuplint cannot read, such as one of another bundler or one that a plugin adds, therefore looks like a package if it has the form of a package name. Declare it in `paths`.
 
+#### Global components of Vue
+
+A component that is registered for the whole app (`app.component('Item', Item)`) is available in every Vue template without an import, so nothing in the linted file leads to it. Give the file that registers the components, or the file in which a tool declares them to the type checker (`interface GlobalComponents`), to the `globalComponents` field. It works with `auto`, with `scan`, and without either:
+
+```jsonc
+// .markuplintrc
+{
+  "pretenders": {
+    "auto": true,
+    "globalComponents": "./src/main.ts", // or "./components.d.ts", or an array
+  },
+}
+```
+
+The files are read and not run. See [the documentation of the option](https://markuplint.dev/docs/configuration/properties#pretenders/global-components) for what can be read.
+
 #### Watch mode and editors
 
-In watch mode and in editors, the component files used by `auto` and `scan` are watched along with the config file. So are the `tsconfig.json` (or `jsconfig.json`) and the Vite config that say where their imports lead. When you edit one, the files that use it are linted again. When you add, remove or change an import in the linted file, the change is applied the next time that file is linted.
+In watch mode and in editors, the files used by `auto`, `scan` and `globalComponents` are watched along with the config file. So are the `tsconfig.json` (or `jsconfig.json`) and the Vite config that say where their imports lead. When you edit one, the files that use it are linted again. When you add, remove or change an import in the linted file, the change is applied the next time that file is linted.
 
 The following are not watched, so changes to them are applied only when the config changes:
 
-- a component file that does not exist yet, including a new match of a `scan` glob and a file that was removed and comes back
+- a component file or a file of `globalComponents` that does not exist yet, including a new match of a glob and a file that was removed and comes back
 - a `tsconfig.json`, `jsconfig.json` or Vite config that does not exist yet, and would be nearer than the one in use
 - files under `node_modules`
 - the files of `files` and `imports`
@@ -326,7 +342,7 @@ The template scanner uses the `component-scanner` export of each parser package 
 
 An attribute whose value is an expression, such as `:type` in Vue or `type={kind}` in Svelte and Astro, is recorded with its own name as `{ "expression": "code" }`, with the code as it is written. If the code is not available (`data-id="id-{kind}"`), it is `{ "dynamic": true }`. Event handlers and other directives are not recorded as attributes.
 
-A template component is named after its file, in PascalCase. `button-group.vue` is `ButtonGroup`, and an `index` file gets the name of its directory. If the file name can't be made into a JavaScript identifier (`[id].vue`, `+page.svelte`, `Button.client.vue`), the file gets no pretender.
+A template component is named after its file, in PascalCase. `button-group.vue` is `ButtonGroup`, and an `index` file gets the name of its directory. If the file name can't be made into a JavaScript identifier (`[id].vue`, `+page.svelte`, `Button.client.vue`), the component has no name. It gets a pretender only under the name that another file imports it by (`auto`) or registers it by (`globalComponents`).
 
 In a Vue template, the name of an attribute is matched with a prop in camelCase. The prop `myLabel` gets its value from either `my-label` or `myLabel`, and a prop declared as `'my-label'` is the same prop. The same applies to an attribute that a Vue component writes on the component that it renders.
 
@@ -373,8 +389,8 @@ The element that directly wraps a slot, and what the component renders next to i
 
 The import resolver extracts the import bindings of a component file, which connect the components used in it to the files that define them. It supports:
 
-- Vue `<script setup>` (via `@markuplint/vue-parser/component-scanner`)
-- Vue Options API `<script>` (fallback when no `<script setup>`; only imports registered in `components: { ... }` are returned)
+- Vue `<script setup>` (via `@markuplint/vue-parser/component-scanner`), and the normal `<script>` next to it
+- Vue Options API `<script>` (when there is no `<script setup>`; only imports registered in `components: { ... }` are returned)
 - Svelte `<script>` (via `@markuplint/svelte-parser/component-scanner`; the instance script is used before the module script)
 - Astro frontmatter (via `@markuplint/astro-parser/component-scanner`)
 - MDX top-level ESM (built-in)
@@ -629,34 +645,54 @@ const pretenders = await autoScan('/absolute/path/to/Page.tsx', sourceCode);
 
 #### Parameters
 
-| Parameter              | Type          | Description                                                                                                                                                    |
-| ---------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entryAbsPath`         | `string`      | Absolute path of the file being linted                                                                                                                         |
-| `sourceCode`           | `string`      | The entry file's current text (may be unsaved editor content)                                                                                                  |
-| `options.depth`        | `number`      | How many imports in a row are followed from the entry file; `0` scans only that file (default `8`)                                                             |
-| `options.dependencies` | `Set<string>` | A set to which the files that the result depends on are added, including the entry file and also when the result is cached (see [Dependencies](#dependencies)) |
+| Parameter                  | Type               | Description                                                                                                                                                                                                                                                                                                    |
+| -------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entryAbsPath`             | `string`           | Absolute path of the file being linted                                                                                                                                                                                                                                                                         |
+| `sourceCode`               | `string`           | The entry file's current text (may be unsaved editor content)                                                                                                                                                                                                                                                  |
+| `options.depth`            | `number`           | How many imports in a row are followed from the entry file; `0` scans only that file (default `8`)                                                                                                                                                                                                             |
+| `options.dependencies`     | `Set<string>`      | A set to which the files that the result depends on are added, including the entry file and also when the result is cached (see [Dependencies](#dependencies))                                                                                                                                                 |
+| `options.globalComponents` | `GlobalComponents` | The global components of a Vue app (see [`readGlobalComponents`](#readglobalcomponentsfiles-options)). `scan` and `disambiguatePretenders` have this option too. `scan` has no linted file, so it uses them only to find what the scanned components render, and gives no pretender under the registered names |
 
 #### Returns
 
 `Promise<Pretender[]>`: the pretenders for the entry file and the files that it imports.
 
-The result of the last entry file is cached. It is used again when the path, `sourceCode` and `options.depth` are the same. The modification time is not used, because unsaved content in an editor has none.
+The result of the last entry file is cached. It is used again when the path, `sourceCode`, `options.depth` and `options.globalComponents` are the same. The modification time is not used, because unsaved content in an editor has none.
 
 Files in `node_modules` are not followed, and circular imports are handled. In a JS/TS file, and in the top-level ESM of an MDX entry file, re-exports (`export ... from`, except type-only ones) are followed like imports, so the files that a barrel file re-exports from are also found. The depth limit applies to every file type. In JSX/TSX files too, no import is followed beyond the collected files.
 
+### `readGlobalComponents(files, options)`
+
+Reads which components are registered for a whole Vue app. Pass the result to `scan`, `autoScan` and `disambiguatePretenders` as `options.globalComponents`. These functions implement the `pretenders.globalComponents` option together with `scanGlobalComponents`.
+
+```ts
+import { autoScan, readGlobalComponents, scanGlobalComponents } from '@markuplint/pretenders';
+
+const globalComponents = readGlobalComponents(['/absolute/path/to/main.ts']);
+
+// With the components that the file imports
+const pretenders = await autoScan('/absolute/path/to/Page.vue', sourceCode, { globalComponents });
+
+// Only the global components
+const globals = await scanGlobalComponents('/absolute/path/to/Page.vue', sourceCode, globalComponents);
+```
+
+`options.dependencies` of both functions is described in [Dependencies](#dependencies). `options.cwd` of `readGlobalComponents` is the project root (default: the working directory).
+
 ### Dependencies
 
-`scan`, `autoScan` and `disambiguatePretenders` have an optional `dependencies` set. They add to it the absolute paths of the files that their result depends on, normalized with `/`. A program with a watch mode can watch these files to know when to resolve the pretenders again. The set gets:
+`scan`, `autoScan`, `disambiguatePretenders`, `readGlobalComponents` and `scanGlobalComponents` have an optional `dependencies` set. They add to it the absolute paths of the files that their result depends on, normalized with `/`. A program with a watch mode can watch these files to know when to resolve the pretenders again. The set gets:
 
 - the files passed to the scan
 - the JS/TS files that they import, and those that these import: by a relative path, by the name of a workspace package (a package that is linked into `node_modules` is recorded by its real path), or by an [alias](#path-aliases)
 - the files used to resolve an imported component (barrel files and the files that they re-export from)
+- the files passed to `readGlobalComponents`, and the files of the global components that the scanned files use
 - the `tsconfig.json` or `jsconfig.json` used to resolve the imports, the projects that it references, and the configs that these `extends`
 - the nearest Vite config
 
 It does not get:
 
-- declaration files and anything under `node_modules`. This includes the `.ts` and `.tsx` source of an installed package, which a plain `scan()` scans and `autoScan` does not
+- declaration files, except those passed to `readGlobalComponents`, and anything under `node_modules`. This includes the `.ts` and `.tsx` source of an installed package, which a plain `scan()` scans and `autoScan` does not
 - files that do not exist yet (a candidate for an import, a nearer `tsconfig.json` or Vite config, a new match of a glob)
 
 ### `clearPretenderCaches()`

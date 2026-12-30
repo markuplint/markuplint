@@ -60,7 +60,7 @@
 
 `.`または`..`のセグメントで始まる相対パスと絶対パスは、常にパスとして解決されます。パッケージとしてのインポートは試行されません。一致するものを除外する`!`で始まる値も同様です。それ以外の値は、まずパッケージとしてインポートされます。パッケージが存在しないなどの理由で失敗した場合は、**文字列が単なるパスとして解決されます**。相対パスは、設定ファイルのあるディレクトリが基準となります。
 
-[`overrides`](#overrides)の中で指定したこれらのプロパティも同じように解決されます。[`pretenders`](#pretenders)の`files`と[`scan`の`files`](#pretenders/scan)、[`pretenders.data`](#pretenders/data)の各要素の`filePath`も同様です。基準となるのは、それらを書いた設定ファイルのあるディレクトリです。ほかの設定ファイルが`extends`で読み込む場合も変わりません。ファイルを持たない設定（APIの`config`オプションと`defaultConfig`オプション）では、作業ディレクトリが基準となります。
+[`overrides`](#overrides)の中で指定したこれらのプロパティも同じように解決されます。[`pretenders`](#pretenders)の`files`・[`scan`の`files`](#pretenders/scan)・[`globalComponents`](#pretenders/global-components)と、[`pretenders.data`](#pretenders/data)の各要素の`filePath`も同様です。基準となるのは、それらを書いた設定ファイルのあるディレクトリです。ほかの設定ファイルが`extends`で読み込む場合も変わりません。ファイルを持たない設定（APIの`config`オプションと`defaultConfig`オプション）では、作業ディレクトリが基準となります。
 
 ## 各プロパティの詳細
 
@@ -1383,7 +1383,7 @@ JSX・MDX・Svelteでは、コンポーネントの子要素もpropsの一つな
 
 コンポーネントを宣言しているファイルを`<path>:<line>:<column>`の形式で指定します。手で書く場合は`:<line>:<column>`を省略できます。省略可能です。
 
-プリテンダーと要素は、[`selector`](#selector)だけで対応づけられます。同じセレクタのエントリが複数ある場合は、`filePath`を使って1つに絞り込みます。使われるのは、検査対象のファイルがその名前でインポートしているファイルを`filePath`に指定したエントリです。`filePath`のないエントリは、この方法では区別できません。
+プリテンダーと要素は、[`selector`](#selector)だけで対応づけられます。同じセレクタのエントリが複数ある場合は、`filePath`を使って1つに絞り込みます。使われるのは、検査対象のファイルがその名前でインポートしているファイルか、[`globalComponents`](#pretenders/global-components)でその名前に登録されているファイルを`filePath`に指定したエントリです。`filePath`のないエントリは、この方法では区別できません。
 
 スキャン（`scan`、`auto`）では、この値が自動で設定されます。手で書く相対パスの基準は、[パスの解決](#resolving-specified-paths)を参照してください。
 
@@ -1414,7 +1414,7 @@ npm install -D @markuplint/pretenders
 
 コンポーネント自体に名前がない場合は、ファイル名をPascalCaseにした名前になります。たとえば、`button-group.tsx`は`ButtonGroup`です。`index`ファイルではディレクトリ名を使います（`Card/index.tsx`は`Card`）。対象は、Vue・Svelte・Astroのファイルと、JSX/TSXの名前のないデフォルトエクスポートです（`export default () => …`、`export default function () {…}`、`export default memo(() => …)`）。
 
-ファイル名がJavaScriptの識別子にならない場合（`[id].vue`、`+page.svelte`、`404.tsx`、`Button.client.vue`）は、名前が付かず、プリテンダーも生成されません。
+ファイル名がJavaScriptの識別子にならない場合（`[id].vue`、`+page.svelte`、`404.tsx`、`Button.client.vue`）は、名前が付きません。プリテンダーが生成されるのは、ほかのファイルが付けた名前がある場合だけです。[`auto`](#pretenders/auto-names)ではインポートの名前、[`globalComponents`](#pretenders/global-components)では登録した名前を使います。
 
 Reactのクラスコンポーネントも、次の両方を満たせばスキャンの対象です。
 
@@ -1507,8 +1507,8 @@ Reactのクラスコンポーネントも、次の両方を満たせばスキャ
 
 `scan`は、設定したファイルを一度だけスキャンします。`auto`は検査対象のファイルごとに実行され、そのファイルが直接または間接的にインポートしているコンポーネントだけを対象とします。そのため、無関係なファイルにある同名のコンポーネントは衝突しません。次の点に注意してください。
 
-- ウォッチモードやエディタでは、`auto`と`scan`が読み込んだコンポーネントファイルも、設定ファイルと一緒に監視されます。インポート先を決める`tsconfig.json`（または`jsconfig.json`）とViteの設定ファイルも監視されます。どれかを編集すると、それを使っているファイルが再検査されます。
-- 監視されないファイルの変更は、設定を変更するまで反映されません。該当するのは、まだ存在しないコンポーネントファイル（`scan`のglobに新しく一致するファイルと、削除後に復元されるファイルを含みます）、まだ存在しない、より近い`tsconfig.json`・`jsconfig.json`・Viteの設定ファイル、`node_modules`のファイル、`files`と`imports`のファイルです。
+- ウォッチモードやエディタでは、`auto`・`scan`・`globalComponents`が読み込んだファイルも、設定ファイルと一緒に監視されます。インポート先を決める`tsconfig.json`（または`jsconfig.json`）とViteの設定ファイルも監視されます。どれかを編集すると、それを使っているファイルが再検査されます。
+- 監視されないファイルの変更は、設定を変更するまで反映されません。該当するのは、まだ存在しないコンポーネントファイルと`globalComponents`のファイル（globに新しく一致するファイルと、削除後に復元されるファイルを含みます）、まだ存在しない、より近い`tsconfig.json`・`jsconfig.json`・Viteの設定ファイル、`node_modules`のファイル、`files`と`imports`のファイルです。
 - 検査対象のファイル自身でインポートを追加・削除・変更した場合は、次にそのファイルを検査するときに反映されます。
 - `auto`は、`pretenders`の**オブジェクト形式**でだけ指定できます。配列形式では指定できません。
 
@@ -1608,7 +1608,87 @@ MDXファイルのESMは、TSXとして解析されます。ファイルに構�
 
 ##### 優先順位 {#pretenders/auto-precedence}
 
-同じセレクタに対しては、`files`・`imports`・`data`・`scan`のプリテンダーが先に解決されるため、`auto`よりも優先されます。
+同じセレクタに対しては、`files`・`imports`・`data`・`scan`のプリテンダーが先に解決されるため、`auto`よりも優先されます。[`globalComponents`](#pretenders/global-components)のプリテンダーは最後です。
+
+[`filePath`](#pretenders/file-path)のあるエントリ（スキャンで生成されたものと、`filePath`を手で書いたもの）は、この順番では決まりません。検査対象のファイルがその名前でインポートしているファイルか、`globalComponents`でその名前に登録されているファイルのエントリを使います。
+
+#### `globalComponents`（オブジェクト形式） {#pretenders/global-components}
+
+:::caution[実験的機能]
+このプロパティは**実験的**であり、将来のリリースで変更される可能性があります。
+:::
+
+Vueで[グローバルに登録](https://ja.vuejs.org/guide/components/registration.html#global-registration)したコンポーネントは、アプリのどのテンプレートでも、インポートせずに使えます。検査対象のファイルには手がかりがないため、`auto`では見つかりません。`globalComponents`フィールドに、コンポーネントを登録しているファイルを指定してください。
+
+```json class=config
+{
+  "pretenders": {
+    "auto": true,
+    "globalComponents": "./src/main.ts"
+  }
+}
+```
+
+```ts title="src/main.ts"
+import { createApp, defineAsyncComponent } from 'vue';
+import App from './App.vue';
+import Item from './components/Item.vue';
+
+createApp(App)
+  .component('Item', Item)
+  .component(
+    'BaseDialog',
+    defineAsyncComponent(() => import('./components/BaseDialog.vue')),
+  )
+  .mount('#app');
+```
+
+パスかglobパターン、またはその配列を指定します。相対パスは、設定ファイルのあるディレクトリが基準となります。`extends`で設定をマージする場合は、両方の設定のファイルを使います。パスに一致するファイルがない場合、グローバルコンポーネントは見つかりませんが、エラーや警告は出ません。
+
+読み取るのは、JavaScriptとTypeScriptのファイル（`.js`・`.ts`・`.jsx`・`.tsx`・`.d.ts`など）だけです。`.vue`ファイルの中の登録は読み取りません。
+
+`globalComponents`は、`auto`や`scan`と一緒でも、単独でも使えます。[`scan`](#pretenders/scan)と同じく`@markuplint/pretenders`が必要です。`@markuplint/vue-parser`も必要です。対象は`.vue`ファイルだけです。
+
+##### ツールが自動でインポートするコンポーネント {#pretenders/global-components-types}
+
+コンポーネントを自動でインポートするツールには、型チェックのための宣言ファイルを出力するものがあります。その場合は、宣言ファイルを指定してください。
+
+| ツール                                                                         | ファイル                                                       |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| [unplugin-vue-components](https://github.com/unplugin/unplugin-vue-components) | `./components.d.ts`                                            |
+| [Nuxt](https://nuxt.com/docs/4.x/directory-structure/app/components)           | `./.nuxt/types/components.d.ts`または`./.nuxt/components.d.ts` |
+
+ファイルの中の`GlobalComponents`インターフェイスを読み取ります。Nuxtでは、どちらのファイルにこのインターフェイスがあるかがバージョンで異なります。配列で両方を指定してもかまいません。
+
+ファイルをコミットしていない場合は、`nuxt prepare`などで生成してからMarkuplintを実行してください。ファイルがない場合、コンポーネントは見つかりませんが、エラーや警告は出ません。
+
+##### 読み取れる書き方 {#pretenders/global-components-limits}
+
+Markuplintはファイルを読み取るだけで、実行はしません。次の登録を読み取ります。
+
+- 名前とコンポーネントを渡す`component`の呼び出し（`app.component('Item', Item)`、`Vue.component('item', Item)`など）。名前は、文字列か、文字列を保持する定数です。
+- インポートしたコンポーネントと、`defineAsyncComponent(() => import('./Item.vue'))`・`() => import('./Item.vue')`・`require('./Item.vue')`で読み込むコンポーネント。それを保持する定数でもかまいません。
+- `GlobalComponents`インターフェイスのメンバーのうち、型が`typeof import('./Item.vue')['default']`のように書かれているもの。
+
+次の登録は無視します。
+
+- 名前やコンポーネントが、実行するまで決まらないもの。`import.meta.glob()`の結果を使うループなどが該当します。
+- 呼び出しの中に直接書いたコンポーネント（`app.component('Item', { template: '…' })`）。
+- `defineAsyncComponent`以外の関数を通したコンポーネント（`app.component('Item', markRaw(Item))`）。
+
+同じ名前で異なる2つのコンポーネントを登録している場合は、どちらなのか判別できないため、不明なコンポーネントとして扱います。
+
+指定したファイルに書かれた登録だけを使います。別のファイルのプラグインが登録している場合は、そのファイルを指定してください。
+
+##### タグとコンポーネントの対応 {#pretenders/global-components-names}
+
+Vueと同じく、検査対象のファイル自身がインポートまたは登録した同名のコンポーネントが優先されます。`<script setup>`の`const Item = …`のように、自分で宣言したものも同じです。登録しているコンポーネントを読み取れない場合（`components: { ...all }`や、`{ ...base }`のように別ファイルのオプションを含む場合）、そのファイルではグローバルコンポーネントを使いません。
+
+ミックスインや`extends`のコンポーネントが登録するコンポーネントは、同じファイルに書かれている場合だけ読み取ります。インポートしたミックスインがグローバルコンポーネントと同じ名前のコンポーネントを登録していると、Markuplintはそのタグをグローバルコンポーネントとみなします。
+
+`BaseItem`という名前で登録したコンポーネントは、`<BaseItem>`とも`<base-item>`とも書けます。`base-item`という名前で登録したコンポーネントは、`<base-item>`とだけ書けます。
+
+パッケージのコンポーネントをグローバルに登録している場合、プロジェクトにある同名のコンポーネントは使われません。
 
 #### インターフェイス {#pretenders/interface}
 
@@ -1620,6 +1700,7 @@ interface Config {
         data?: Pretender[];
         scan?: PretenderScanConfig[]; // @experimental
         auto?: boolean | { depth?: number }; // @experimental
+        globalComponents?: string | string[]; // @experimental
       };
 }
 

@@ -1010,6 +1010,23 @@ describe('Relative paths are resolved from the directory of the configuration fi
 		]);
 	});
 
+	test('the files of globalComponents, in both of their forms and in a configuration that another one extends', async () => {
+		const page = getFile(path.resolve(subDir, 'page.vue'));
+		const base = path.resolve(subDir, 'global-components.json');
+		const child = path.resolve(testDir, 'global-components.json');
+		const provider = new ConfigProvider();
+		const configSet = await provider.resolve(page, [base]);
+		expect(configSet.config.pretenders).toStrictEqual({ globalComponents: [path.resolve(subDir, 'main.ts')] });
+		const extended = await provider.resolve(page, [child]);
+		expect(extended.config.pretenders).toStrictEqual({
+			globalComponents: [
+				path.resolve(subDir, 'main.ts'),
+				path.resolve(testDir, 'components.d.ts'),
+				path.resolve(testDir, 'plugins/*.ts'),
+			],
+		});
+	});
+
 	test('every path in the value of an override, while a module name is kept', async () => {
 		const file = getFile(path.resolve(subDir, 'target.html'));
 		const configSet = await new ConfigProvider().resolve(file, [path.resolve(testDir, 'child.json')]);

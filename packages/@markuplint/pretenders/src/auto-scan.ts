@@ -26,37 +26,15 @@
  * fixed set of files has no entry, and gives only the declared names.
  */
 
+import type { GlobalComponents } from './types.js';
 import type { Pretender } from '@markuplint/ml-config';
 
-import path from 'node:path';
-
-import { analyzeImports, collectReferencedModules } from './import-resolver/index.js';
+import { analyzeImports, collectReferencedModules, isVueFile } from './import-resolver/index.js';
 import { normalizePath, recordDependency, resolveModuleFile } from './import-resolver/resolve-module-file.js';
+import { globalsNamedIn } from './global-components.js';
+import { DEFAULT_DEPTH, isPackagePath, isScannable } from './scannable.js';
 import { scan } from './scan.js';
 import { readSourceFile } from './source-file.js';
-
-const SCANNABLE_EXTENSIONS = new Set([
-	'.js',
-	'.jsx',
-	'.ts',
-	'.tsx',
-	'.mjs',
-	'.cjs',
-	'.mts',
-	'.cts',
-	'.vue',
-	'.svelte',
-	'.astro',
-]);
-
-// Bounds runaway traversal (a deep or wrongly resolved chain) rather than
-// expressing a real limit on legitimate component nesting; the value itself
-// was picked without a measured basis, which is why `pretenders.auto` lets
-// a config override it. The limit holds for every file type because the
-// final `scan()` is told not to follow imports (`followImports: false`):
-// otherwise jsxScanner would pull in whatever the collected files import, past
-// this depth.
-const DEFAULT_DEPTH = 8;
 
 /**
  * Options of {@link autoScan}.
@@ -73,6 +51,12 @@ export interface AutoScanOptions {
 	readonly depth?: number;
 
 	/**
+	 * The components that are registered for the whole app, by `readGlobalComponents`. A Vue file has those that it
+	 * names, whatever `depth` is: none of them is behind an import of the entry.
+	 */
+	readonly globalComponents?: GlobalComponents;
+
+	/**
 	 * A sink for the files the result depends on (see
 	 * `PretenderScanOptions#dependencies`), the entry file included — the
 	 * caller already holds it and skips it. A cached result reports the files
@@ -86,6 +70,7 @@ type Result = {
 	readonly entryKey: string;
 	readonly sourceCode: string;
 	readonly depth: number;
+	readonly globalComponents: GlobalComponents | undefined;
 	readonly pretenders: Pretender[];
 	readonly dependencies: ReadonlySet<string>;
 };
@@ -122,6 +107,7 @@ export async function autoScan(
 ): Promise<Pretender[]> {
 	const entryKey = normalizePath(entryAbsPath);
 	const maxDepth = options?.depth ?? DEFAULT_DEPTH;
+	const globalComponents = options?.globalComponents;
 
 	// The paths in the result are of it
 	const cwd = process.cwd();
@@ -130,7 +116,8 @@ export async function autoScan(
 		latest?.cwd === cwd &&
 		latest.entryKey === entryKey &&
 		latest.sourceCode === sourceCode &&
-		latest.depth === maxDepth
+		latest.depth === maxDepth &&
+		latest.globalComponents === globalComponents
 	) {
 		for (const dependency of latest.dependencies) {
 			options?.dependencies?.add(dependency);
@@ -169,12 +156,12 @@ export async function autoScan(
 				}
 
 				const key = normalizePath(resolved);
-				if (visited.has(key) || key.includes('/node_modules/')) {
+				if (visited.has(key) || isPackagePath(key)) {
 					continue;
 				}
 				visited.add(key);
 
-				if (isDeclarationFile(resolved) || !isScannable(resolved)) {
+				if (!isScannable(resolved)) {
 					continue;
 				}
 
@@ -202,25 +189,60 @@ export async function autoScan(
 	// The names the entry gives its imports: a scan of the collected files cannot know them,
 	// and a component is looked up by them at lint time (see `PretenderScanEntry`).
 	const analysis = await analyzeImports(entryAbsPath, sourceCode);
-	const entry = analysis ? { filePath: entryAbsPath, bindings: analysis.bindings } : undefined;
+	const entry = analysis && {
+		filePath: entryAbsPath,
+		bindings: analysis.bindings,
+		globals: await globalsNamedIn(
+			{ filePath: entryAbsPath, source: sourceCode, bindings: analysis.bindings, dependencies },
+			globalComponents,
+		),
+	};
 
 	// `followImports: false`: this walk already decided which files belong, so
 	// the scanner must not add more of them (see `DEFAULT_DEPTH`).
-	const pretenders = await scan(collected, { sources, followImports: false, dependencies, entry });
-	latest = { cwd, entryKey, sourceCode, depth: maxDepth, pretenders, dependencies };
+	const pretenders = await scan(collected, {
+		sources,
+		followImports: false,
+		dependencies,
+		entry: entry ?? undefined,
+		globalComponents,
+	});
+	latest = { cwd, entryKey, sourceCode, depth: maxDepth, globalComponents, pretenders, dependencies };
 	for (const dependency of dependencies) {
 		options?.dependencies?.add(dependency);
 	}
 	return pretenders;
 }
 
-function isScannable(filePath: string): boolean {
-	return SCANNABLE_EXTENSIONS.has(path.extname(filePath).toLowerCase());
-}
-
-const DECLARATION_SUFFIXES = ['.d.ts', '.d.mts', '.d.cts'];
-
-function isDeclarationFile(filePath: string): boolean {
-	const lower = filePath.toLowerCase();
-	return DECLARATION_SUFFIXES.some(suffix => lower.endsWith(suffix));
+/**
+ * Gives the pretenders of the components of an app that a Vue file has in its template, by the names they are registered
+ * under. It is {@link autoScan} without the components that the file imports, for a configuration that does not ask for those.
+ *
+ * @param entryAbsPath - Absolute path of the file currently being linted
+ * @param sourceCode - The entry file's current text (may be unsaved editor content)
+ * @param globalComponents - The components, by `readGlobalComponents`
+ * @param options - Where to report the files the result depends on
+ * @returns The pretenders; none for a file that is not of Vue
+ */
+export async function scanGlobalComponents(
+	entryAbsPath: string,
+	sourceCode: string,
+	globalComponents: GlobalComponents,
+	options?: Pick<AutoScanOptions, 'dependencies'>,
+): Promise<Pretender[]> {
+	if (!isVueFile(entryAbsPath)) {
+		return [];
+	}
+	const analysis = await analyzeImports(entryAbsPath, sourceCode);
+	const bindings = analysis?.bindings ?? [];
+	const globals = await globalsNamedIn(
+		{ filePath: entryAbsPath, source: sourceCode, bindings, dependencies: options?.dependencies },
+		globalComponents,
+	);
+	return scan([], {
+		sources: new Map([[normalizePath(entryAbsPath), sourceCode]]),
+		dependencies: options?.dependencies,
+		entry: { filePath: entryAbsPath, bindings, globals },
+		globalComponents,
+	});
 }

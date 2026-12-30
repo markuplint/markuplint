@@ -210,9 +210,28 @@ export default { components: { Card } }
 <template><Button /><Card /></template>`;
 			const result = await analyzeImports('App.vue', source);
 			expect(result).not.toBeNull();
-			// Should use <script setup> bindings, not Options API
-			expect(result!.bindings).toHaveLength(1);
-			expect(result!.bindings[0]).toMatchObject({ localName: 'Button' });
+			// The template has the imports of both blocks. Those of <script setup> come first
+			expect(result!.bindings.map(({ localName }) => localName)).toStrictEqual(['Button', 'Card']);
+		});
+
+		test('reads the imports of the <script> next to <script setup>, and the names they are registered under', async () => {
+			const source = `<script lang="ts">
+import type { Props } from './types'
+import Item from './Item.vue'
+import { Row } from './rows'
+export default { components: { Item, 'the-row': Row } }
+</script>
+<script setup lang="ts">
+defineProps<Props>()
+</script>
+
+<template><Item /><the-row /></template>`;
+			const { bindings } = (await analyzeImports('App.vue', source))!;
+			expect(bindings.map(({ localName, registeredAs }) => [localName, registeredAs])).toStrictEqual([
+				['Item', undefined],
+				['Row', undefined],
+				['Row', 'the-row'],
+			]);
 		});
 
 		test('extracts from <script setup lang="ts">', async () => {

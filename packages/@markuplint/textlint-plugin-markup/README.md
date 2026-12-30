@@ -35,7 +35,7 @@ It requires Node.js 24 or later, and textlint 16.2.1 or a later 16.x. Depending 
 - `@markuplint/jsx-parser`, for `.jsx` and `.tsx`
 - `@markuplint/vue-parser`, `@markuplint/svelte-parser` and `@markuplint/astro-parser`, for the files of those languages
 - `@markuplint/vue-spec`, for `.vue`
-- `@markuplint/pretenders`, if your markuplint configuration has `pretenders.scan`, `pretenders.auto` or a pretender with a `filePath`. For components that are not JSX, also install [the parser for their files](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/pretenders#readme)
+- `@markuplint/pretenders`, if your markuplint configuration has `pretenders.scan`, `pretenders.auto`, `pretenders.globalComponents` or a pretender with a `filePath`. For components that are not JSX, also install [the parser for their files](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/pretenders#readme)
 - Any other package named in your markuplint configuration, such as `@markuplint/react-spec`
 
 You don't need `markuplint` itself. The plugin uses its configuration but does not run its rules.

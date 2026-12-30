@@ -12,7 +12,9 @@ use oxc_str::JSStr;
 
 use crate::{
     exports::export_table,
+    globals::globals,
     names::Names,
+    options::options,
     recovery::{Outcome, without_errors},
     registrations::registrations,
     specifiers::specifiers,
@@ -40,6 +42,8 @@ pub struct Module {
     pub bindings: Vec<Binding>,
     pub exports: ExportTable,
     pub registrations: Vec<Registration>,
+    pub options: Options,
+    pub globals: Vec<Global>,
     /// The modules that the file names, in the order of the source, as often as it names them.
     pub specifiers: Vec<Text>,
 }
@@ -108,6 +112,27 @@ pub struct Registration {
     pub name: Text,
 }
 
+/// What a component of Vue gives a name to by its options.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Options {
+    /// The names of the component itself.
+    pub names: Vec<Text>,
+    /// The keys of `components`, whatever is registered under them.
+    pub components: Vec<Text>,
+    /// Whether the component has some whose keys are not in the source, such as those of an object that is spread in it.
+    pub has_more_components: bool,
+}
+
+/// A component that all the templates of an app of Vue can have by its name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Global {
+    /// As it is registered. A template can write it in other ways.
+    pub name: Text,
+    /// The module that the component is imported from, and its export, `*` for the whole module. `None` when it is not known
+    /// what the component is.
+    pub from: Option<(Text, Text)>,
+}
+
 /// Reads a module.
 #[must_use]
 pub fn read(source: &[u16], language: Language) -> Module {
@@ -156,11 +181,14 @@ fn read_here(source: &str, language: Language) -> Module {
     imports.sort_unstable_by_key(|it| it.span.start);
 
     let names = Names::new(&semantic, &imports);
+    let registrations = registrations(&semantic, &imports);
     Module {
         is_broken,
         bindings: bindings(&program.body, &imports, &names),
         exports: export_table(&program.body, &names),
-        registrations: registrations(&semantic, &imports),
+        options: options(&semantic, &names, &registrations),
+        registrations,
+        globals: globals(&semantic, &names),
         specifiers: specifiers(&semantic, language),
     }
 }
