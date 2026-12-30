@@ -195,11 +195,16 @@ export type ParseErrorSeverity = Severity | 'off' | boolean;
  */
 export type PretenderDetails = {
 	/**
+	 * JSON files of pretenders: paths, or files of packages.
+	 *
 	 * @experimental
 	 */
 	readonly files?: readonly string[];
 
 	/**
+	 * Packages that have pretenders, in the `pretenders` field of their `package.json` or in a `pretenders.json` beside it. They are
+	 * looked for as a package of `extends` is.
+	 *
 	 * @experimental
 	 */
 	readonly imports?: readonly string[];
@@ -337,8 +342,8 @@ export type Pretender = {
 	 * An entry written by hand may leave out `:<line>:<column>`. It takes a relative `<path>`
 	 * from the directory of the configuration file that declares it, whether that file is the
 	 * one loaded or one it `extends`, and also in the value of an `overrides` entry. In a
-	 * configuration with no file behind it (`MLEngine`'s `config` / `defaultConfig` option, one
-	 * a plugin provides), it is read from the working directory. An entry of an npm package
+	 * configuration with no file behind it (`MLEngine`'s `config` / `defaultConfig` option), it is read
+	 * from the working directory, and in one that a plugin provides, from the directory of the plugin. An entry of an npm package
 	 * listed in `pretenders.imports` is not rebased.
 	 *
 	 * An entry that has it is matched to the file that the linted file imports by
