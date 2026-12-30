@@ -23,7 +23,7 @@ import {
 	withoutAnchor,
 } from './combinator.js';
 import { isElement, isNonDocumentTypeChildNode, isPureHTMLElement } from './is.js';
-import { regexSelectorMatches } from './regex-selector-matches.js';
+import { regexSelectorMatches, regexSelectorMatchesKnownTexts } from './regex-selector-matches.js';
 import { createSelector } from './create-selector.js';
 
 /**
@@ -334,12 +334,15 @@ function uncombinedRegexSelect(el: SelectorNode, selector: RegexSelectorWithoutC
 					return null;
 				}
 
-				if (selector.attrValue && attr.dynamicValue) {
+				const matchedAttrValue =
+					selector.attrValue && attr.dynamicValue
+						? regexSelectorMatchesKnownTexts(selector.attrValue, attr.knownTexts ?? [], isPure)
+						: regexSelectorMatches(selector.attrValue, attr.value, isPure);
+
+				if (selector.attrValue && attr.dynamicValue && !matchedAttrValue) {
 					dynamicValueNamed = true;
 					return null;
 				}
-
-				const matchedAttrValue = regexSelectorMatches(selector.attrValue, attr.value, isPure);
 
 				if (selector.attrValue && !matchedAttrValue) {
 					return null;

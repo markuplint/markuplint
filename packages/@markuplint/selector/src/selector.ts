@@ -10,7 +10,7 @@ import type { Likelihood, Names, Naming, Reached, Results, Step } from './combin
 import type { ReadonlyDeep } from 'type-fest';
 
 import { getPossibleHeadingLevels } from '@markuplint/ml-spec';
-import { asciiLowerCase, splitOnAsciiWhitespace, vuePropKey } from '@markuplint/shared';
+import { asciiLowerCase, getKnownTokens, mayBeSameText, splitOnAsciiWhitespace, vuePropKey } from '@markuplint/shared';
 import debug from 'debug';
 import parser from 'postcss-selector-parser';
 
@@ -1114,8 +1114,9 @@ class SelectorTarget {
  * - An attribute that the markup tells decides: its value is compared as it is written, and a condition on its
  *   presence holds for a value that is known only when it is rendered (`type={t}`), as the attribute is there.
  * - The value of such an attribute is not what the selector would compare (`SelectorAttr#dynamicValue`): a condition
- *   on the value is unknown, and so is one that holds or fails for the attribute that the markup tells when code may
- *   set or override the attribute (`SelectorElement#attributeMayBeSetByCode`).
+ *   on the value is unknown, unless the part of the value that is known decides it (`SelectorAttr#knownTexts`).
+ * - A condition that holds or fails for the attribute that the markup tells is unknown too when code may set or
+ *   override the attribute (`SelectorElement#attributeMayBeSetByCode`).
  *
  * @param attr - The attribute selector
  * @param el - The element
@@ -1137,11 +1138,12 @@ function attrMatch(
 			// The attribute is there, whatever its value is
 			return true;
 		}
-		if (attrOfEl.dynamicValue) {
+		const matches = attrOfEl.dynamicValue
+			? dynamicAttrValueMatch(attr, attrOfEl, el)
+			: attrValueMatch(attr, attrOfEl, el);
+		if (matches === 'unknown') {
 			dynamic = true;
-			continue;
-		}
-		if (attrValueMatch(attr, attrOfEl, el)) {
+		} else if (matches) {
 			return el.attributeMayBeSetByCode?.(attr.attribute) ? 'unknown' : true;
 		}
 	}
@@ -1396,6 +1398,70 @@ function attrValueMatch(
 }
 
 /**
+ * As {@link attrValueMatch}, for a value that is known only when it is rendered: the part of it that is known decides, or
+ * nothing does.
+ *
+ * @param attr - The attribute selector
+ * @param attrOfEl - The attribute, whose value is not known
+ * @param el - The element that has it
+ * @returns `true` if the value is the one that the selector gives whatever it is rendered to, `false` if it is not,
+ *   `'unknown'` if the markup does not decide
+ */
+function dynamicAttrValueMatch(
+	attr: ReadonlyDeep<parser.Attribute>,
+	attrOfEl: SelectorAttr,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: SelectorElement,
+): boolean | 'unknown' {
+	const texts = attrOfEl.knownTexts;
+	if (!texts) {
+		return 'unknown';
+	}
+	const fold = ignoresValueCase(attr, attrOfEl, el) ? asciiLowerCase : (text: string) => text;
+	return knownTextsMatch(attr.operator, fold(attr.value ?? ''), texts.map(fold));
+}
+
+/**
+ * Whether a value of which only some texts are known is the one that a selector gives.
+ *
+ * @param operator - The operator of the attribute selector
+ * @param value - The value of the selector
+ * @param texts - The texts before, between and after the parts that are not known
+ * @returns `true` if it is whatever these parts are, `false` if it is not, `'unknown'` if they decide
+ */
+function knownTextsMatch(operator: string | undefined, value: string, texts: readonly string[]): boolean | 'unknown' {
+	const first = texts[0] ?? '';
+	const last = texts.at(-1) ?? '';
+	const startsWith = (prefix: string) => first.startsWith(prefix) || (prefix.startsWith(first) && 'unknown');
+	switch (operator) {
+		case '=': {
+			return mayBeSameText([value], texts) && 'unknown';
+		}
+		case '~=': {
+			if (splitOnAsciiWhitespace(value)[0] !== value) {
+				return false;
+			}
+			return getKnownTokens(texts).includes(value) || 'unknown';
+		}
+		case '|=': {
+			return startsWith(`${value}-`);
+		}
+		case '^=': {
+			return value !== '' && startsWith(value);
+		}
+		case '$=': {
+			return value !== '' && (last.endsWith(value) || (value.endsWith(last) && 'unknown'));
+		}
+		case '*=': {
+			return value !== '' && (texts.some(text => text.includes(value)) || 'unknown');
+		}
+		default: {
+			return 'unknown';
+		}
+	}
+}
+
+/**
  * The attributes of HTML whose values a selector compares without regard to case.
  *
  * > Attribute selectors on an HTML element in an HTML document must treat the values of attributes with the following
@@ -1474,7 +1540,8 @@ function ignoresValueCase(
 
 /**
  * Whether the element has the id that a selector names. A value that is known only when it is rendered
- * (`id={i}`), or code that may set the attribute, makes it unknown.
+ * (`id={i}`), or code that may set the attribute, makes it unknown, unless the part of the value that is known is not in
+ * the id (`id="a-{i}"` is not `b`).
  *
  * @param value - The id of the selector
  * @param el - The element
@@ -1485,8 +1552,13 @@ function idState(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
 ): boolean | 'unknown' {
-	if (hasDynamicAttr(el, 'id')) {
-		return 'unknown';
+	for (const attrOfEl of el.attributes) {
+		if (!attrOfEl.dynamicValue || attrOfEl.absent || attrOfEl.overridden || !isNamed(attrOfEl, el, 'id')) {
+			continue;
+		}
+		if (!attrOfEl.knownTexts || knownTextsMatch('=', value, attrOfEl.knownTexts)) {
+			return 'unknown';
+		}
 	}
 	if (el.attributeMayBeSetByCode?.('id')) {
 		return 'unknown';
@@ -1496,8 +1568,8 @@ function idState(
 
 /**
  * Whether the element has the class that a selector names, as {@link idState} does for an id. A class is a token of
- * the value, so one that is written in an attribute whose value is known holds whatever another attribute of
- * the list (`:class`) is.
+ * the value, so one that is written in an attribute holds whatever another attribute of the list (`:class`) is, or the
+ * part of the same value that is not known (`class="a {b}"`).
  *
  * @param value - The class of the selector
  * @param el - The element
@@ -1515,10 +1587,13 @@ function classState(
 		if (attrOfEl.absent || attrOfEl.overridden || !isNamed(attrOfEl, el, 'class')) {
 			continue;
 		}
-		if (attrOfEl.dynamicValue) {
-			dynamic = true;
-		} else if (splitOnAsciiWhitespace(attrOfEl.value).includes(value)) {
+		const classes = attrOfEl.dynamicValue
+			? getKnownTokens(attrOfEl.knownTexts ?? [])
+			: splitOnAsciiWhitespace(attrOfEl.value);
+		if (classes.includes(value)) {
 			written = true;
+		} else if (attrOfEl.dynamicValue) {
+			dynamic = true;
 		}
 	}
 	if (written) {
@@ -1528,19 +1603,6 @@ function classState(
 		return 'unknown';
 	}
 	return contains;
-}
-
-function hasDynamicAttr(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: SelectorElement,
-	name: string,
-): boolean {
-	for (const attrOfEl of el.attributes) {
-		if (attrOfEl.dynamicValue && !attrOfEl.absent && !attrOfEl.overridden && isNamed(attrOfEl, el, name)) {
-			return true;
-		}
-	}
-	return false;
 }
 
 function isNamed(

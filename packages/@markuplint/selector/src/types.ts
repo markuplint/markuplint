@@ -47,6 +47,12 @@ export interface SelectorAttr {
 	 */
 	readonly dynamicValue?: boolean;
 	/**
+	 * The texts that a value of which only a part is known ({@link SelectorAttr#dynamicValue}) has before, between and
+	 * after the parts that are not (`a-{b}` has `a-` and an empty one), so that a condition that they decide holds or
+	 * fails. Absent means that nothing of the value is known.
+	 */
+	readonly knownTexts?: readonly string[];
+	/**
 	 * Whether the attribute is a directive of the framework (`v-if`, `v-else`), which the output does not have. A selector
 	 * that names one is about what is written: `[v-if] + [v-else]` matches the second of two elements that are never
 	 * rendered together. Absent means that it is not.
