@@ -617,3 +617,53 @@ describe('a value of code that the JavaScript parser cannot read to the end', ()
 		expect([attrValue, leftover]).toStrictEqual(['1 2', ' c']);
 	});
 });
+
+describe('a language that has expressions in values', () => {
+	const read = (raw: string, hasExpressions: boolean) => {
+		const { quoteStart, attrValue, quoteEnd, leftover } = attrTokenizer(
+			raw,
+			[
+				{ start: '"', end: '"', type: 'string' },
+				{ start: '{', end: '}', type: 'script' },
+			],
+			undefined,
+			undefined,
+			undefined,
+			hasExpressions,
+		);
+		return [quoteStart, attrValue, quoteEnd, leftover];
+	};
+
+	test.each([
+		['a="b{c ? "d" : "e"}" f', ['"', 'b{c ? "d" : "e"}', '"', ' f'], ['"', 'b{c ? ', '"', 'd" : "e"}" f']],
+		['a=b{c > d}>', ['', 'b{c > d}', '', '>'], ['', 'b{c', '', ' > d}>']],
+		['a={b}{c} d', ['', '{b}{c}', '', ' d'], ['{', 'b', '}', '{c} d']],
+		['a={b}/>', ['{', 'b', '}', '/>'], ['{', 'b', '}', '/>']],
+		['a=b/>', ['', 'b', '', '/>'], ['', 'b/', '', '>']],
+		['a=/>', ['', '/', '', '>'], ['', '/', '', '>']],
+		['a={b}"c"', ['{', 'b', '}', '"c"'], ['{', 'b', '}', '"c"']],
+		['a="𠮷{"𠮷"}" b', ['"', '𠮷{"𠮷"}', '"', ' b'], ['"', '𠮷{', '"', '𠮷"}" b']],
+	])('%s', (raw, withExpressions, without) => {
+		expect(read(raw, true)).toStrictEqual(withExpressions);
+		expect(read(raw, false)).toStrictEqual(without);
+	});
+
+	test('a value of many braces that nothing closes takes no time that grows with the square of its length', () => {
+		const braces = '{'.repeat(20_000);
+		expect(read(`a="${braces}" b`, true)).toStrictEqual(['"', braces, '"', ' b']);
+	});
+
+	test('a brace that nothing closes is a character', () => {
+		expect(read('a="{" b', true)).toStrictEqual(['"', '{', '"', ' b']);
+	});
+
+	test.each([' ', '\u00A0', '\n', '"', "'", '<', '=', '>', '`', '/>'])(
+		'%j ends a value without quotes, after a text and after any expression',
+		end => {
+			expect(read(`a=b${end}c`, true)).toStrictEqual(['', 'b', '', `${end}c`]);
+			expect(read(`a={b}${end}c`, true)).toStrictEqual(['{', 'b', '}', `${end}c`]);
+			expect(read(`a={b}{c}${end}d`, true)).toStrictEqual(['', '{b}{c}', '', `${end}d`]);
+			expect(read(`a={b}c${end}d`, true)).toStrictEqual(['', '{b}c', '', `${end}d`]);
+		},
+	);
+});

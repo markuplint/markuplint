@@ -1444,6 +1444,12 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			readonly noQuoteValueType?: ValueType;
 			readonly endOfUnquotedValueChars?: readonly string[];
 			readonly startState?: AttrState;
+			/**
+			 * Whether `{…}` in a value that is a string is an expression, in which no character ends the value, as in Svelte.
+			 * `expressionRanges` of the attribute tells where they are. A value without quotes then also ends at `/>`, `"`,
+			 * `'`, `<`, `=` and a backtick, and goes on after an expression (`a={b}c`). Without it, a brace in such a value is a character, as in most languages.
+			 */
+			readonly hasExpressions?: boolean;
 		},
 	): MLASTAttr & { __rightText?: string } {
 		timer.push('visitAttr');
@@ -1452,7 +1458,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		const quoteSet = options?.quoteSet;
 		const startState = options?.startState ?? AttrState.BeforeName;
 		const noQuoteValueType = options?.noQuoteValueType;
-		const endOfUnquotedValueChars = options?.endOfUnquotedValueChars;
+		const endOfUnquotedValueChars = options?.endOfUnquotedValueChars ?? [...this.#spaceChars, '>'];
 
 		let curOffset = token.offset;
 		let curLine = token.line;
@@ -1460,7 +1466,15 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 
 		let tokens: ReturnType<typeof attrTokenizer>;
 		try {
-			tokens = attrTokenizer(raw, quoteSet, startState, noQuoteValueType, endOfUnquotedValueChars);
+			tokens = attrTokenizer(
+				raw,
+				quoteSet,
+				startState,
+				noQuoteValueType,
+				endOfUnquotedValueChars,
+				options?.hasExpressions,
+				this.#spaceChars,
+			);
 		} catch (error) {
 			if (error instanceof SyntaxError) {
 				throw new ParserError(error.message, token);
@@ -1516,6 +1530,7 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 			startQuote,
 			value,
 			endQuote,
+			...(tokens.expressionRanges ? { expressionRanges: tokens.expressionRanges } : {}),
 			isDuplicatable: false,
 		};
 
@@ -2356,6 +2371,19 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 		Object.assign(tag, { namespace });
 	}
 
+	/**
+	 * @param text - A part of a tag
+	 * @returns The first character that is not white space of the language, if there is one
+	 */
+	#firstNonSpace(text: string): string | undefined {
+		for (const char of text) {
+			if (!this.#spaceChars.includes(char)) {
+				return char;
+			}
+		}
+		return undefined;
+	}
+
 	#getEndLocation(token: Token) {
 		return {
 			offset: token.offset + token.raw.length,
@@ -2603,8 +2631,14 @@ export abstract class Parser<Node extends {} = {}, State extends unknown = null>
 					chars.unshift(char);
 					let leftover = chars.rest();
 
-					while (leftover.trim()) {
-						if (leftover.trim().startsWith('/') || leftover.trim().startsWith('>')) {
+					// The same characters as those that `TagState.AfterAttrs` skips: with others (`trim()` removes U+00A0),
+					// each of the two states would give the same text back to the other without end
+					for (;;) {
+						const start = this.#firstNonSpace(leftover);
+						if (start === undefined) {
+							break;
+						}
+						if (start === '/' || start === '>') {
 							chars.replaceRest(leftover);
 							state = TagState.AfterAttrs;
 							break stateSwitch;
