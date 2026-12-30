@@ -3,8 +3,10 @@
 mod bindings;
 mod dynamic_import_name;
 mod export_table;
+mod globals;
 mod json;
 mod limits;
+mod options;
 mod recovery;
 mod registrations;
 mod script_imports;
@@ -76,6 +78,31 @@ fn check_registrations(language: Language, cases: &[Case<'_>]) {
     check(language, cases, |it| {
         let registrations = it.registrations.iter();
         registrations.map(|it| format!("{}: {}", it.key, it.name)).collect()
+    });
+}
+
+/// Checks the components that a module gives to all the templates: `<name>: <export> of <module>`, and `<name>: ?`.
+fn check_globals(language: Language, cases: &[Case<'_>]) {
+    check(language, cases, |it| {
+        let globals = it.globals.iter();
+        globals
+            .map(|it| match &it.from {
+                Some((source, imported_name)) => format!("{}: {imported_name} of {source}", it.name),
+                None => format!("{}: ?", it.name),
+            })
+            .collect()
+    });
+}
+
+/// Checks what a component names by itself: `<name>` of its own, `components.<key>`, and `components.?`.
+fn check_options(language: Language, cases: &[Case<'_>]) {
+    check(language, cases, |it| {
+        let it = &it.options;
+        let components = it.components.iter().map(|key| format!("components.{key}"));
+        (it.names.iter().map(ToString::to_string))
+            .chain(components)
+            .chain(it.has_more_components.then(|| "components.?".to_owned()))
+            .collect()
     });
 }
 

@@ -8,7 +8,7 @@ fn json(source: &str) -> String {
 fn an_empty_module() {
     assert_eq!(
         json(""),
-        r#"{"isBroken":false,"bindings":[],"exports":{"byName":[],"starReExportSources":[]},"registrations":[],"specifiers":[]}"#
+        r#"{"isBroken":false,"bindings":[],"exports":{"byName":[],"starReExportSources":[]},"registrations":[],"options":{"names":[],"components":[],"hasMoreComponents":false},"globals":[],"specifiers":[]}"#
     );
 }
 
@@ -32,9 +32,25 @@ export { A as F };";
         r#"["F",{"kind":"re-export","source":"./a","importedName":"default","viaImport":true}]"#,
         r#"],"starReExportSources":["./c"]},"#,
         r#""registrations":[{"key":"x-y","name":"A"}],"#,
+        r#""options":{"names":[],"components":["x-y"],"hasMoreComponents":false},"#,
+        r#""globals":[],"#,
         r#""specifiers":["./a","./b","./c","./e"]}"#,
     ];
     assert_eq!(json(source), expected.concat());
+}
+
+#[test]
+fn a_component_for_all_the_templates() {
+    let json = json("import A from './a'; app.component('G', A).component('H', a);");
+    let globals = r#""globals":[{"name":"G","source":"./a","importedName":"default"},{"name":"H"}],"#;
+    assert!(json.contains(globals), "{json}");
+}
+
+#[test]
+fn the_options_of_a_component() {
+    let json = json("export default { name: 'A', components: { B: {}, ...more } };");
+    let options = r#""options":{"names":["A"],"components":["B"],"hasMoreComponents":true},"#;
+    assert!(json.contains(options), "{json}");
 }
 
 #[test]

@@ -20,7 +20,7 @@ use oxc_ast::{
         ImportExpression, Statement, VariableDeclarationKind, VariableDeclarator,
     },
 };
-use oxc_semantic::{NodeId, Semantic};
+use oxc_semantic::{NodeId, Semantic, SymbolId};
 use oxc_str::{Ident, JSStr};
 use oxc_syntax::operator::AssignmentOperator;
 use rustc_hash::FxHashSet;
@@ -39,6 +39,10 @@ use crate::{
 /// When several functions have one name, each call that takes the name takes all of them here, so that there can be as many
 /// names as the square of the length of the source. No file that is written for a purpose comes near this.
 const MOST_NAMES: usize = 1 << 16;
+
+/// How many variables that are initialized with one another are followed. Each value starts anew, so that without an end
+/// the time would grow with the square of their number.
+const MOST_VARIABLES: usize = 100;
 
 /// A name of a dynamic import.
 #[derive(Clone, Copy)]
@@ -100,6 +104,41 @@ impl<'a, 's> Names<'a, 's> {
         self.read_into(loaded, then.map(|(_, then)| then)).into_iter().collect()
     }
 
+    /// A string, or a constant that is one.
+    pub fn text_of(&self, expression: &'a Expression<'a>) -> Option<JSStr<'a>> {
+        let mut path = FxHashSet::default();
+        let mut current = expression;
+        loop {
+            if let Some(text) = string_of(current.get_inner_expression()) {
+                return Some(text);
+            }
+            let Value::Identifier(name) = value_of(current) else {
+                return None;
+            };
+            current = self.initializer_of(name, &mut path)?;
+        }
+    }
+
+    /// What a variable holds, if it always is that.
+    pub fn initializer_of(
+        &self,
+        name: &IdentifierReference<'a>,
+        path: &mut FxHashSet<SymbolId>,
+    ) -> Option<&'a Expression<'a>> {
+        let loaders = &self.loaders;
+        match loaders.meaning_of(name)? {
+            (symbol, Meaning::Variable(it))
+                if it.taken == Taken::All
+                    && loaders.writes(symbol) == 0
+                    && path.len() < MOST_VARIABLES
+                    && path.insert(symbol) =>
+            {
+                it.initializer
+            }
+            _ => None,
+        }
+    }
+
     /// The module that an expression loads (see [`Loaders::loaded_by`]).
     pub fn loaded_by(&self, expression: &'a Expression<'a>) -> Option<Loaded<'a>> {
         self.loaders.loaded_by(expression, || {
@@ -125,6 +164,22 @@ impl<'a, 's> Names<'a, 's> {
             }
             all
         })
+    }
+
+    /// The module and its export that a function loads by what it returns, `import('./a')` with a `.then` or without, when
+    /// something takes the function that is told by other means than those of [`Loaders`].
+    pub fn loaded_from(returned: &'a Expression<'a>) -> Option<(JSStr<'a>, JSStr<'a>)> {
+        match value_of(returned) {
+            Value::Import(it) => Some((string_of(&it.source)?, "default".into())),
+            Value::Call(then) => match value_of(&then.callee) {
+                Value::Member(object, method) if method == "then" => match value_of(object) {
+                    Value::Import(it) => Some((string_of(&it.source)?, read_by_then(then, true)?)),
+                    _ => None,
+                },
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     fn taking(&self, import: &'a ImportExpression<'a>) -> Option<Taking<'a>> {
