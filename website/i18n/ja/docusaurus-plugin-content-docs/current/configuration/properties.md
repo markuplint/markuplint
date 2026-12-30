@@ -1385,6 +1385,8 @@ JSX・MDX・Svelteでは、コンポーネントの子要素もpropsの一つな
 
 プリテンダーと要素は、[`selector`](#selector)だけで対応づけられます。同じセレクタのエントリが複数ある場合は、`filePath`を使って1つに絞り込みます。使われるのは、検査対象のファイルがその名前でインポートしているファイルか、[`globalComponents`](#pretenders/global-components)でその名前に登録されているファイルを`filePath`に指定したエントリです。`filePath`のないエントリは、この方法では区別できません。
 
+`const Icon = …`のように、検査対象のファイル自身が宣言している名前には、`filePath`のあるエントリは適用されません（[`scan`](#pretenders/scan)を参照してください）。セレクタに一致するすべての要素に適用するには、`filePath`を省略してください。
+
 スキャン（`scan`、`auto`）では、この値が自動で設定されます。手で書く相対パスの基準は、[パスの解決](#resolving-specified-paths)を参照してください。
 
 `filePath`のあるエントリを、検査対象のファイルがインポートしているファイルと照合するには、`@markuplint/pretenders`が必要です。手で書いたエントリも、スキャンで生成されたエントリも、`files`や`imports`のデータ（`npx @markuplint/pretenders`が出力するデータ）のエントリも同じです。`markuplint`をインストールしても、このパッケージはインストールされません。[`scan`](#pretenders/scan)の手順でインストールしてください。インストールしていない場合、Markuplintはその旨のメッセージを出力して失敗します。
@@ -1424,6 +1426,16 @@ Reactのクラスコンポーネントも、次の両方を満たせばスキャ
 このクラスは、`render`が返す要素のプリテンダーになります。`this.props.x`と`const { x } = this.props`は、propsとして扱われます。ただし、`children`は常にコンテンツとして扱われ、propにはなりません。
 
 基底クラスは名前だけで判定されます。`Component`のインポート元は確認されません。それ以外の名前を継承するクラス（プロジェクト独自の基底クラス、`Preact.Component`、`import { Component as C }`）は、スキャンの対象外です。
+
+検査対象のファイルの中のタグは、そのファイルが同じ名前でインポートしているコンポーネントとして扱われます。その名前が何なのかがファイルからわからない場合は、コンポーネントの名前だけで判定されます。
+
+`const Icon = …`やprops（Vueでは`<script setup>`のprops）、Vueの`components: { Icon: … }`のように、ファイル自身がその名前を宣言している場合、同じ名前というだけの別ファイルのコンポーネントとしては扱われません。代わりに、次のいずれかになります。
+
+- 同じJSX/TSXファイルのコンポーネントがスキャンされていれば、そのコンポーネント。
+- 値をたどって行き着くコンポーネント。`ui.Icon`や`require('./Icon.vue').default`のような値をたどります。Vueの`components`では、`() => import('./Icon.vue')`もたどります。
+- それ以外の値の場合は、不明。そのタグにプリテンダーは適用されません。
+
+`components: { ...all }`のように`components`の名前を読み取れない場合は、コンポーネントの名前だけで判定されます。
 
 ```json class=config
 {
@@ -1566,6 +1578,8 @@ Viteの設定ファイルは読み取るだけで、実行はしません。`fil
 - `.then`のコールバックで代入する（`let Item; import('./Item').then(m => { Item = m.default })`）。代入は、コールバックのただ1つの文か、アロー関数の式でなければなりません。`Item = m`は、モジュール全体を名前空間として代入します。
 - Svelteのテンプレートの`{#await}`ブロックで受け取る。`{#await import('./Item.svelte') then { default: Item }}`と`const { default: Item } = await import('./Item.svelte')`は同じです。`then m`は`const m = await import('./Item.svelte')`と同じで、モジュール全体を受け取ります。
 
+ローダーを使わず、インポートのメンバーや`require()`の結果を変数に代入した場合も対応づけられます（`const Item = ui.Item`、`const Item = require('./Item.vue').default`）。Vueの`components`では、コンポーネントを読み込む関数も同じです（`components: { Item: () => import('./Item.vue') }`）。
+
 `.then`のコールバックで代入する変数は、次の条件をすべて満たす必要があります。
 
 - 初期値がないか、初期値が`null`・`undefined`・`$state()`・`$state.raw()`のいずれかである。`$state()`と`$state.raw()`の引数は、なし・`null`・`undefined`のいずれかに限ります。
@@ -1574,7 +1588,7 @@ Viteの設定ファイルは読み取るだけで、実行はしません。`fil
 
 次のものからは、コンポーネントの名前は付きません。
 
-- ローダー以外の呼び出し。`useMemo(() => import('./Item'), [])`や、プロジェクト独自のヘルパー（`lazyWithRetry`など）が該当します。名前で対応づけるには、上記のローダーか、`await`した`import()`を使ってください。
+- ローダーでも`require()`でもない呼び出し。`useMemo(() => import('./Item'), [])`や、プロジェクト独自のヘルパー（`lazyWithRetry`など）が該当します。名前で対応づけるには、上記のローダーか、`await`した`import()`を使ってください。
 - 型の位置のインポート（`typeof import('./Item')`）。何も読み込まないため、たどりません。
 
 ファイルがローダーの呼び出しをエクスポートしている場合は、読み込み先のモジュールのコンポーネントに解決されます（`export default lazy(() => import('./b/Item'))`、`export const Slow = lazy(...)`）。別のファイルがどの名前でインポートしても同じです。
