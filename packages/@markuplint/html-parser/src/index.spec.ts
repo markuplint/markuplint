@@ -1595,3 +1595,16 @@ test.each([
 		endTag?.uuid,
 	]);
 });
+
+test.each(['\u00A0', '\u000B', '\u3000', '\uFEFF'])(
+	'%j after an attribute is no white space of HTML: it is the name of another attribute',
+	char => {
+		for (const code of [`<br a="b"${char}>`, `<br a="b"${char}/>`, `<br a="b" ${char} >`]) {
+			const [br] = parse(code).nodeList;
+			expect(
+				br?.type === 'starttag' && br.attributes.map(attr => attr.type === 'attr' && attr.name.raw),
+				code,
+			).toStrictEqual(['a', char]);
+		}
+	},
+);
