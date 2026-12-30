@@ -413,9 +413,9 @@ function getAttrValue(el: MLASTElement, matches: (name: string) => boolean): str
 }
 
 function extractVueScriptSetup(source: string): ComponentScanScriptSource | null {
-	const re = /<script\s[^>]*?\bsetup\b[^>]*>/i;
-	const match = re.exec(source);
-	if (!match) {
+	// The start tags are looked for one after another, up to one without an end, which goes on to the end of the file
+	const match = [...source.matchAll(/<script\s[^>]*(?:>|$)/gi)].find(([tag]) => /\bsetup\b/i.test(tag));
+	if (!match?.[0].endsWith('>')) {
 		return null;
 	}
 
@@ -425,7 +425,8 @@ function extractVueScriptSetup(source: string): ComponentScanScriptSource | null
 	const endTagRe = /<\/script\s*>/i;
 	const remaining = source.slice(contentStart);
 	const endMatch = endTagRe.exec(remaining);
-	if (!endMatch) {
+	// An empty block is none to the compiler (`parse` of `@vue/compiler-sfc`), so the file has no setup
+	if (!endMatch || remaining.slice(0, endMatch.index).trim() === '') {
 		return null;
 	}
 
