@@ -12746,7 +12746,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:11.0.13, minimatch@npm:^11.0.1, minimatch@npm:^11.0.2, minimatch@npm:^11.0.8, minimatch@npm:^11.0.9, minimatch@npm:~11.0.10":
+"minimatch@npm:11.0.13":
   version: 11.0.13
   resolution: "minimatch@npm:11.0.13"
   dependencies:
@@ -12784,7 +12784,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.22":
+"minimatch@npm:^11.0.1, minimatch@npm:^11.0.2, minimatch@npm:^11.0.22, minimatch@npm:^11.0.8, minimatch@npm:^11.0.9, minimatch@npm:~11.0.10":
   version: 11.0.22
   resolution: "minimatch@npm:11.0.22"
   dependencies:
