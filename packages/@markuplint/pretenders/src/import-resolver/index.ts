@@ -12,7 +12,7 @@
  *
  * - Vue `<script setup>` (via `@markuplint/vue-parser/component-scanner`), and the `<script>` next to it
  * - Vue Options API `components` property (without `<script setup>`; built-in extraction of the block)
- * - Svelte `<script>` tags (via `@markuplint/svelte-parser/component-scanner`), and the
+ * - Svelte `<script>` tags, that of the module included (via `@markuplint/svelte-parser/component-scanner`), and the
  *   `{#await import('./C.svelte') then { default: C }}` blocks of the template (its scanner's
  *   `extractTemplateImports`), read as the `const { default: C } = await import('./C.svelte')`
  *   they stand for
@@ -178,7 +178,8 @@ export async function analyzeImports(filePath: string, source: string): Promise<
 
 	// MDX's ESM may hold JSX (`export const meta = <X />`), so it is read as TSX.
 	const bindings = parseImports(scriptSource.content, framework === 'mdx');
-	return { bindings: [...bindings, ...templateBindings] };
+	const ofModule = scriptSource.module === undefined ? [] : parseImports(scriptSource.module);
+	return { bindings: [...bindings, ...ofModule, ...templateBindings] };
 }
 
 /**

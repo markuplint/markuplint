@@ -123,6 +123,11 @@ export interface ComponentScanScriptSource {
 	 * the import analysis reads as TSX.
 	 */
 	readonly lang?: string;
+	/**
+	 * The content of another script whose names the template sees as well, where the language has one
+	 * (`<script module>` of Svelte). What it exports is no prop, so it is not a part of `content`.
+	 */
+	readonly module?: string;
 }
 
 /**

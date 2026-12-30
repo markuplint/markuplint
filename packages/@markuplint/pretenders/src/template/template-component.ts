@@ -63,10 +63,23 @@ function isInheritingAttrs(
 }
 
 function readScript(framework: Framework, { scriptSource }: ComponentScanResult, sourceCode: string): ScriptProps {
-	const props = analyzeScript(framework, scriptSource?.content, isJsxLang(scriptSource?.lang));
+	const own = analyzeScript(framework, scriptSource?.content, isJsxLang(scriptSource?.lang));
+	const props =
+		scriptSource?.module === undefined ? own : withNamesOf(own, analyzeScript(framework, scriptSource.module));
 	// Those that the script declares in a way that is not read
 	const isUnread = props.declared?.length === 0 && VUE_DECLARES_PROPS.test(scriptsOf(sourceCode));
 	return isUnread ? { ...props, declared: null } : props;
+}
+
+/** Adds the names of the script of the module, which are none of props whatever it exports. Those of the instance hide them. */
+function withNamesOf(props: ScriptProps, ofModule: ScriptProps): ScriptProps {
+	const isHidden = (name: string) => props.names.has(name) || props.others.has(name);
+	const others = [...ofModule.others, ...ofModule.names.keys()].filter(name => !isHidden(name));
+	return {
+		...props,
+		others: new Set([...props.others, ...others]),
+		imported: new Set([...props.imported, ...others.filter(name => ofModule.imported.has(name))]),
+	};
 }
 
 /**
