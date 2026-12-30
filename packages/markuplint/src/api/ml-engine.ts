@@ -83,7 +83,8 @@ type MLEngineOptions = {
 	 */
 	readonly configProvider?: ConfigProvider;
 	/**
-	 * What reads the components of `pretenders.scan` and `pretenders.auto`, instead of a reader of this engine alone.
+	 * What reads the components of `pretenders.scan`, `pretenders.auto` and `pretenders.globalComponents`,
+	 * instead of a reader of this engine alone.
 	 *
 	 * For a caller that makes an engine for each of many files, as with {@link configProvider}: given one store
 	 * (`createPretenderStore()` of `@markuplint/file-resolver`), the components are read for the first file, and again
@@ -375,7 +376,8 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 	 * configuration.
 	 *
 	 * The pretenders that depend on the source — `pretenders.auto`, which walks
-	 * the file's own imports, and the disambiguation of same-selector entries,
+	 * the file's own imports, `pretenders.globalComponents`, of which the file has
+	 * those that its tags name, and the disambiguation of same-selector entries,
 	 * which reads them too — are re-resolved from the new code; the ones that
 	 * depend on the config and the filesystem only are kept from the latest
 	 * config resolution (see #4064 and {@link PretenderResolver}).
@@ -450,8 +452,8 @@ export class MLEngine extends Emitter<MLEngineEventMap> {
 
 	/**
 	 * Enables or disables watch mode. When enabled, the engine watches the
-	 * files its result depends on — config files, the component files
-	 * `pretenders.scan` and `pretenders.auto` read, and the `tsconfig.json` and
+	 * files its result depends on — config files, the files `pretenders.scan`,
+	 * `pretenders.auto` and `pretenders.globalComponents` read, and the `tsconfig.json` and
 	 * Vite config that say where their imports lead — and re-lints automatically
 	 * when one changes, is created, or is removed. Changes that arrive together
 	 * are one re-lint, and the lint target itself is not watched: it may be
