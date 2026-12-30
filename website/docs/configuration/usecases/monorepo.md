@@ -22,6 +22,8 @@ Put a shared configuration at the root of the repository, and override it in the
 }
 ```
 
+Install the packages that a configuration file names, such as `@markuplint/jsx-parser`, where that file is: at the root for the configuration above, or in the workspace that has its own `.markuplintrc`. With pnpm and Yarn, a package that only a workspace depends on may not be found from the root (see [Resolving specified paths](/docs/configuration/properties#resolving-specified-paths)).
+
 ### Package-level override (optional)
 
 A package that needs different rules can have its own `.markuplintrc`. Markuplint uses only the **closest** configuration file, so the configuration of the package replaces the one at the root:

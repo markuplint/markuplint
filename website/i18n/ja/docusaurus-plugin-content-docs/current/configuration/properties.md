@@ -58,9 +58,18 @@
 
 <!-- textlint-enable  ja-technical-writing/max-comma -->
 
-`.`または`..`のセグメントで始まる相対パスと絶対パスは、常にパスとして解決されます。パッケージとしてのインポートは試行されません。一致するものを除外する`!`で始まる値も同様です。それ以外の値は、まずパッケージとしてインポートされます。パッケージが存在しないなどの理由で失敗した場合は、**文字列が単なるパスとして解決されます**。相対パスは、設定ファイルのあるディレクトリが基準となります。globパターンでは、そのディレクトリの名前は`[site]`や`{a,b}`であってもパターンとして扱われません。
+`.`または`..`のセグメントで始まる相対パスと絶対パスは、常にパスとして解決されます。パッケージとしてのインポートは試行されません。一致するものを除外する`!`で始まる値も同様です。それ以外の値は、`excludeFiles`を除いて、まずパッケージとしてインポートされます。パッケージが存在しないなどの理由で失敗した場合は、**文字列が単なるパスとして解決されます**。相対パスは、設定ファイルのあるディレクトリが基準となります。globパターンでは、そのディレクトリの名前は`[site]`や`{a,b}`であってもパターンとして扱われません。
 
-[`overrides`](#overrides)の中で指定したこれらのプロパティも同じように解決されます。[`pretenders`](#pretenders)の`files`・[`scan`の`files`](#pretenders/scan)・[`globalComponents`](#pretenders/global-components)と、[`pretenders.data`](#pretenders/data)の各要素の`filePath`も同様です。基準となるのは、それらを書いた設定ファイルのあるディレクトリです。ほかの設定ファイルが`extends`で読み込む場合も変わりません。ファイルを持たない設定（APIの`config`オプションと`defaultConfig`オプション）では、作業ディレクトリが基準となります。
+パッケージは、設定ファイルのあるディレクトリから探し、なければMarkuplintがインストールされている場所から探します。そのため、モノレポのワークスペースにある設定ファイルでは、そのワークスペースが依存しているパッケージを指定できます。Markuplintのパッケージ（`@markuplint/…`）のうち、Markuplint本体とメジャーバージョンが違うものは使われません。
+
+[`overrides`](#overrides)の中で指定したこれらのプロパティも同じように解決されます。[`pretenders`](#pretenders)の`files`・[`scan`の`files`](#pretenders/scan)・[`globalComponents`](#pretenders/global-components)と、[`pretenders.data`](#pretenders/data)の各要素の`filePath`も同様です。`pretenders`の`imports`に指定したパッケージも、同じ順で探します。基準となるのは、それらを書いた設定ファイルのあるディレクトリです。ほかの設定ファイルが`extends`にパスを書いて読み込む場合も変わりません。ファイルを持たない設定（APIの`config`オプションと`defaultConfig`オプション）では、パッケージもパスも作業ディレクトリが基準となります。
+
+パッケージとして読み込む設定と、プラグインが提供する設定では、基準が2つに分かれます。
+
+- 設定が指定するパッケージとファイル（`parser`の`./parser.js`など）と、`pretenders.data`の`filePath`は、その設定のファイルがあるディレクトリが基準となります。
+- globパターン（`excludeFiles`、`overrides`のキー、`pretenders`の`scan`と`globalComponents`）は、利用するプロジェクトのファイルを指すものなので、作業ディレクトリが基準となります。作業ディレクトリとは、コマンドを実行したディレクトリです。モノレポでは、`./dist/**`の指すディレクトリが、ルートで実行したときとワークスペースで実行したときで変わります。
+
+APIに渡す設定とプラグインが提供する設定の`excludeFiles`では、`dist`のようにスラッシュのないパターンは、どのディレクトリにあっても一致します。作業ディレクトリの直下だけを指定するときは、`./dist`と書きます。
 
 ## 各プロパティの詳細
 
@@ -298,7 +307,7 @@ interface Config {
 
 自動生成されたファイルやサードパーティのコードなど、特定のファイルやディレクトリを検査から除外するときに使います。
 
-**相対パスか絶対パス**を指定します。相対パスは設定ファイルが基準となります。glob形式も使えます。`!`を付けると否定になります。後から指定したものが優先されます。パターンは[`.gitignore`の仕様](https://git-scm.com/docs/gitignore)に従い、[node-ignore](https://github.com/kaelzhang/node-ignore)で解決されます。
+**相対パスか絶対パス**を指定します。相対パスは、設定ファイルのあるディレクトリが基準となります（例外は[パスの解決](#resolving-specified-paths)を参照）。glob形式も使えます。`!`を付けると否定になります。後から指定したものが優先されます。パターンは[`.gitignore`の仕様](https://git-scm.com/docs/gitignore)に従い、[node-ignore](https://github.com/kaelzhang/node-ignore)で解決されます。
 
 ```json class=config
 {
@@ -1458,7 +1467,7 @@ Reactのクラスコンポーネントも、次の両方を満たせばスキャ
 ##### `scan[].files`
 
 スキャンするコンポーネントファイルのglobパターン（またはその配列）を指定します。必須です。
-相対パスのパターンは、設定ファイルのあるディレクトリが基準となります。
+相対パスのパターンは、設定ファイルのあるディレクトリが基準となります（例外は[パスの解決](#resolving-specified-paths)を参照）。
 
 一致したJS/TSファイルがインポートするJS/TSファイルもスキャンします。相対パス、ワークスペースのパッケージ名、[パスのエイリアス](#pretenders/path-aliases)によるインポートが対象です。
 
@@ -1659,7 +1668,7 @@ createApp(App)
   .mount('#app');
 ```
 
-パスかglobパターン、またはその配列を指定します。相対パスは、設定ファイルのあるディレクトリが基準となります。`extends`で設定をマージする場合は、両方の設定のファイルを使います。パスに一致するファイルがない場合、グローバルコンポーネントは見つかりませんが、エラーや警告は出ません。
+パスかglobパターン、またはその配列を指定します。相対パスは、設定ファイルのあるディレクトリが基準となります（例外は[パスの解決](#resolving-specified-paths)を参照）。`extends`で設定をマージする場合は、両方の設定のファイルを使います。パスに一致するファイルがない場合、グローバルコンポーネントは見つかりませんが、エラーや警告は出ません。
 
 読み取るのは、JavaScriptとTypeScriptのファイル（`.js`・`.ts`・`.jsx`・`.tsx`・`.d.ts`など）だけです。`.vue`ファイルの中の登録は読み取りません。
 
@@ -1714,6 +1723,8 @@ interface Config {
     | Pretender[]
     | {
         data?: Pretender[];
+        files?: string[]; // @experimental
+        imports?: string[]; // @experimental
         scan?: PretenderScanConfig[]; // @experimental
         auto?: boolean | { depth?: number }; // @experimental
         globalComponents?: string | string[]; // @experimental
