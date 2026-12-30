@@ -63,9 +63,9 @@ const components = createPretenderStore();
  * textlint does not.
  *
  * A process that lives long (an editor) sees a change to a configuration written in JSON, as it is read again each time,
- * and to the components that `pretenders.auto` and `pretenders.scan` find, as they are read again when one of them has
- * changed ({@link createPretenderStore}). It does not see one to what is loaded with `import()`: a configuration that is
- * a module, the files of `pretenders.files` and of `specs`, a parser.
+ * and to the components that `pretenders.auto`, `pretenders.scan` and `pretenders.globalComponents` find, as they are read
+ * again when one of them has changed ({@link createPretenderStore}). It does not see one to what is loaded with
+ * `import()`: a configuration that is a module, the files of `pretenders.files` and of `specs`, a parser.
  *
  * @param source - The content of the file, which tells which component a name is
  * @param filePath - The path of the file, which need not exist
