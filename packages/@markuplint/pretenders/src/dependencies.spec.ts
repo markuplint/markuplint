@@ -274,6 +274,18 @@ describe('dependencies sink', () => {
 			expect([...dependencies].toSorted()).toStrictEqual([abs('tsconfig.base.json'), abs('tsconfig.json')]);
 		});
 
+		test('records the nearest Vite config', async () => {
+			const importer = await write('src/page.tsx', '');
+			await write('src/a.tsx', '');
+			await write('tsconfig.json', '{}');
+			await write('vite.config.ts', 'export default {};');
+			const dependencies = new Set<string>();
+
+			resolveModuleFile(importer, './a', dependencies);
+
+			expect([...dependencies].toSorted()).toStrictEqual([abs('tsconfig.json'), abs('vite.config.ts')]);
+		});
+
 		test('does not record a config under node_modules', async () => {
 			const importer = await write('src/page.tsx', '');
 			await write('src/a.tsx', '');

@@ -84,9 +84,9 @@ export type ResolvePretendersOptions = {
 	 * paths of the files whose content its result depends on, which a
 	 * watch-mode host watches to learn when to resolve again (#4065). It covers
 	 * what `config.scan` and `config.auto` read, and — for
-	 * {@link disambiguatePretendersForFile} — the `tsconfig.json` the target's
-	 * imports were resolved with. The lint target itself is not excluded; the
-	 * caller already holds it.
+	 * {@link disambiguatePretendersForFile} — the `tsconfig.json`
+	 * and the Vite config the target's imports were resolved with. The lint
+	 * target itself is not excluded; the caller already holds it.
 	 *
 	 * Not covered, because a change to them is not picked up even by resolving
 	 * again: `config.files` and `config.imports` (`generalImport` keeps what it
@@ -464,8 +464,8 @@ export function hasResolvableCollision(pretenders: readonly Pretender[]): boolea
  * Clears `@markuplint/pretenders`' module-level import/export resolution
  * caches. Call this whenever a lint host re-resolves config without cache
  * (e.g. watch mode after a file change) — otherwise a renamed export or a
- * newly valid tsconfig `paths` alias keeps resolving as it did before the
- * change for the rest of the process's lifetime. A no-op (not an error) when
+ * newly valid alias (tsconfig `paths`, Vite `resolve.alias`) keeps resolving
+ * as it did before the change for the rest of the process's lifetime. A no-op (not an error) when
  * `@markuplint/pretenders` isn't installed, since nothing has populated its
  * caches in that case either, and when it is installed but fails to load, which
  * is logged under the `ml-fr` debug namespace: what needs it fails on its own, with the reason.

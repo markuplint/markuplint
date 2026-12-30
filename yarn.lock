@@ -4424,9 +4424,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@renovatebot/base-image@npm:14.18.4":
-  version: 14.18.4
-  resolution: "@renovatebot/base-image@npm:14.18.4"
+"@renovatebot/base-image@npm:14.18.6":
+  version: 14.18.6
+  resolution: "@renovatebot/base-image@npm:14.18.6"
   dependencies:
     "@containerbase/base": "npm:15.1.54"
   peerDependencies:
@@ -4434,7 +4434,7 @@ __metadata:
   peerDependenciesMeta:
     zod:
       optional: true
-  checksum: 10c0/265459d7dabd632f83824dd789193d768e9299e8c9c883e4cff897081e1252288e1f56d7dd94173b2497b2f8b2a83439634e365e21a35c2170f9d60cc8c3da0c
+  checksum: 10c0/d1cb486bbab73689ddbe6a9da37da5d4d7e3d038649078cc8252ca8cac88474291e8f09ea0e01802198867b860badcaeb02ad9e98a970859d0e9dc03b758920c
   languageName: node
   linkType: hard
 
@@ -11641,7 +11641,7 @@ __metadata:
     npm-run-all2: "npm:9.1.0"
     oxfmt: "npm:0.84.0"
     oxlint: "npm:1.99.0"
-    renovate: "npm:45.49.1"
+    renovate: "npm:45.49.4"
     semver: "npm:7.8.6"
     textlint: "npm:16.2.1"
     textlint-filter-rule-comments: "npm:1.3.0"
@@ -14863,9 +14863,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"renovate@npm:45.49.1":
-  version: 45.49.1
-  resolution: "renovate@npm:45.49.1"
+"renovate@npm:45.49.4":
+  version: 45.49.4
+  resolution: "renovate@npm:45.49.4"
   dependencies:
     "@aws-sdk/client-codecommit": "npm:3.1176.0"
     "@aws-sdk/client-ec2": "npm:3.1176.0"
@@ -14898,7 +14898,7 @@ __metadata:
     "@pnpm/parse-overrides": "npm:1001.0.4"
     "@qnighy/marshal": "npm:0.1.3"
     "@redis/client": "npm:6.4.0"
-    "@renovatebot/base-image": "npm:14.18.4"
+    "@renovatebot/base-image": "npm:14.18.6"
     "@renovatebot/detect-tools": "npm:5.0.0"
     "@renovatebot/good-enough-parser": "npm:4.0.3"
     "@renovatebot/osv-offline": "npm:4.5.13"
@@ -14973,7 +14973,7 @@ __metadata:
     remark-gfm: "npm:4.0.1"
     remark-github: "npm:12.0.0"
     safe-stable-stringify: "npm:2.5.0"
-    sax: "npm:1.6.1"
+    sax: "npm:1.6.2"
     semver: "npm:7.8.6"
     semver-stable: "npm:3.0.0"
     semver-utils: "npm:1.1.4"
@@ -14982,7 +14982,7 @@ __metadata:
     slugify: "npm:1.6.9"
     source-map-support: "npm:0.5.21"
     strip-json-comments: "npm:5.1.0"
-    tar: "npm:8.1.8"
+    tar: "npm:8.1.9"
     toml-eslint-parser: "npm:1.0.3"
     upath: "npm:3.0.8"
     url-join: "npm:6.0.1"
@@ -14999,7 +14999,7 @@ __metadata:
   bin:
     renovate: dist/renovate.js
     renovate-config-validator: dist/config-validator.js
-  checksum: 10c0/b5a3447ee878ff5abe356634a8fc3f92f84fe3ed2c7018768199822bf62fb9a776bba71aed177c7ff770046c52a20a67000141f6edd1b20632f68c18ac3a5107
+  checksum: 10c0/0a35cc182a3d0aac58d2d53bf135055551f97e3b565e3db94e4801543a7f3df065562ffdde5eec8f5a2ca5408742b6e56f6fc3800f2c6c232c38c9fe2f396419
   languageName: node
   linkType: hard
 
@@ -15382,14 +15382,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"sax@npm:1.6.1":
-  version: 1.6.1
-  resolution: "sax@npm:1.6.1"
-  checksum: 10c0/c91a71043d60da50fdf1e2cee936fc7ad4c9376afb8d1022aef5655f279433640859ec06b3b49abfcbe578fc7da2828cc1661e45aaedf835f5393496193437fa
-  languageName: node
-  linkType: hard
-
-"sax@npm:>=0.6.0, sax@npm:^1.6.0":
+"sax@npm:1.6.2, sax@npm:>=0.6.0, sax@npm:^1.6.0":
   version: 1.6.2
   resolution: "sax@npm:1.6.2"
   checksum: 10c0/3115882632c3fad7250173e59d6cad286ba31c57a3020d5938c0923539bb9c7156f3e4ee95a8186ad62ef78a897c4304435bb54ed15461b9c6c6154076b24d81
@@ -16116,10 +16109,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:8.1.8":
-  version: 8.1.8
-  resolution: "tar@npm:8.1.8"
-  checksum: 10c0/e32426b6256d49d1247b6c0c9b641252d475281a4cbde9e9addba5049c18336747b7bbf2a30a17672f7247557584f8ba2599b14463aa9eaaab402930a1a038d5
+"tar@npm:8.1.9, tar@npm:^8.0.2":
+  version: 8.1.9
+  resolution: "tar@npm:8.1.9"
+  checksum: 10c0/93e9b51c1bf6ad6ab62b230a5684b173b018f5f89f17d2bc9859871145b0e1e2bc41a326be3e71777e91de490fe95507e70876cd18bfa983e622852312e193f3
   languageName: node
   linkType: hard
 
@@ -16133,13 +16126,6 @@ __metadata:
     minizlib: "npm:^3.1.0"
     yallist: "npm:^5.0.0"
   checksum: 10c0/6e9b955e6af05fdabf0400cd166f45795c7595657906a9afb1a86fe94a491936e1a7c1d068ec9ab8145db0fea66f0294db0a23f2e0183124d110df450f154275
-  languageName: node
-  linkType: hard
-
-"tar@npm:^8.0.2":
-  version: 8.1.9
-  resolution: "tar@npm:8.1.9"
-  checksum: 10c0/93e9b51c1bf6ad6ab62b230a5684b173b018f5f89f17d2bc9859871145b0e1e2bc41a326be3e71777e91de490fe95507e70876cd18bfa983e622852312e193f3
   languageName: node
   linkType: hard
 

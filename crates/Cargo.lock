@@ -466,7 +466,9 @@ dependencies = [
  "oxc_allocator",
  "oxc_ast",
  "oxc_parser",
+ "oxc_semantic",
  "oxc_span",
+ "oxc_str",
  "rustc-hash",
 ]
 

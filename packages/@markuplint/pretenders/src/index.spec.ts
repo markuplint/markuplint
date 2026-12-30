@@ -5,7 +5,14 @@ import path from 'node:path';
 import { waitForNextTimeStamp } from '@markuplint/test-tools/disk-clock';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 
-import { autoScan, clearPretenderCaches, disambiguatePretenders, jsxScanner, scan } from './index.js';
+import {
+	autoScan,
+	clearPretenderCaches,
+	disambiguatePretenders,
+	notePretenderFileWritten,
+	jsxScanner,
+	scan,
+} from './index.js';
 
 describe('clearPretenderCaches (long-running processes)', () => {
 	let tmpDir: string;
@@ -73,6 +80,7 @@ describe('the record that clearPretenderCaches gives (a host that cannot watch t
 	};
 
 	const aliases = JSON.stringify({ compilerOptions: { paths: { '@/*': ['./src/*'] } } });
+	const viteAlias = "export default { resolve: { alias: { '@': '/src' } } };";
 	const solution = {
 		'tsconfig.json': JSON.stringify({ files: [], references: [{ path: './tsconfig.app.json' }] }),
 		'tsconfig.app.json': JSON.stringify({
@@ -102,6 +110,7 @@ describe('the record that clearPretenderCaches gives (a host that cannot watch t
 			['the module that an import did not find is made', false, { 'later/D.tsx': component('D', 'p') }],
 			['a module that comes before the imported one is made', false, { 'parts/C.ts': component('C', 'p') }],
 			['the project config is made', false, { 'ui/tsconfig.json': aliases }],
+			['the Vite config is made', false, { 'ui/vite.config.ts': viteAlias }],
 			['another file is made next to the components', true, { 'ui/a.css': '', 'later/a.css': '' }],
 		])('%s', async (_, isCurrent, change) => {
 			const record = await start({
@@ -133,6 +142,7 @@ describe('the record that clearPretenderCaches gives (a host that cannot watch t
 			['the module that an import did not find is made', false, { 'src/later/D.tsx': component('D', 'p') }],
 			['the project config changes', false, { 'tsconfig.json': '{}' }],
 			['a nearer project config is made', false, { 'src/tsconfig.json': '{}' }],
+			['a Vite config is made', false, { 'vite.config.js': viteAlias }],
 			['the file itself is saved, whose text the caller has', true, { 'src/Page.tsx': source }],
 		])('%s', async (_, isCurrent, change) => {
 			const record = await start({
@@ -189,6 +199,26 @@ describe('the record that clearPretenderCaches gives (a host that cannot watch t
 		expect(record.isCurrent()).toBe(true);
 		await write(change);
 		expect(record.isCurrent()).toBe(false);
+	});
+
+	test.each([
+		['tsconfig.json', '{}', aliases],
+		['vite.config.cjs', 'module.exports = {};', viteAlias.replace('export default', 'module.exports =')],
+		...['js', 'mjs', 'ts', 'mts', 'cts'].map(
+			extension => [`vite.config.${extension}`, 'export default {};', viteAlias] as const,
+		),
+	] as const)('the host writes %s, which says where an import leads', async (name, before, after) => {
+		await start({
+			[name]: before,
+			'src/Page.tsx': '',
+			'src/A.tsx': component('A', 'button'),
+		});
+		const read = () =>
+			autoScan(path.join(tmpDir, 'src/Page.tsx'), 'import { A } from "@/A"; export const Page = () => <A />;');
+		expect(await read()).toStrictEqual([expect.objectContaining({ selector: 'Page' })]);
+		await write({ [name]: after });
+		expect(notePretenderFileWritten(path.join(tmpDir, name))).toBe(true);
+		expect(await read()).toContainEqual(expect.objectContaining({ selector: 'A' }));
 	});
 
 	test('it ends with the next clear', () => {

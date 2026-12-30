@@ -702,9 +702,12 @@ describe('dependencies (the files a resolution depends on, for watch mode — #4
 		expect([...dependencies]).toStrictEqual([abs('Scanned.tsx')]);
 	});
 
-	test('disambiguatePretendersForFile() reports the tsconfig it resolved the target imports with', async () => {
+	test.each([
+		['tsconfig.json', '{}'],
+		['vite.config.ts', 'export default {};'],
+	])('disambiguatePretendersForFile() reports the %s it resolved the target imports with', async (name, text) => {
 		const targetPath = path.join(tmpDir, 'Page.tsx');
-		await writeFile(path.join(tmpDir, 'tsconfig.json'), '{}');
+		await writeFile(path.join(tmpDir, name), text);
 		await mkdir(path.join(tmpDir, 'a'));
 		await mkdir(path.join(tmpDir, 'b'));
 		await writeFile(path.join(tmpDir, 'a', 'Item.tsx'), 'export const Item = () => <button />;');
@@ -721,6 +724,6 @@ describe('dependencies (the files a resolution depends on, for watch mode — #4
 			{ dependencies },
 		);
 
-		expect([...dependencies]).toStrictEqual([abs('tsconfig.json')]);
+		expect([...dependencies]).toStrictEqual([abs(name)]);
 	});
 });

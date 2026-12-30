@@ -156,6 +156,9 @@ function askerOf(files: FileSystem): Ask {
 			case 3: {
 				return files.realPath(path);
 			}
+			case 5: {
+				return replace(...(JSON.parse(path) as [string, string, string, string]));
+			}
 			default: {
 				const end = path.lastIndexOf('\n');
 				const found = files.findPackage(path.slice(end + 1), path.slice(0, end));
@@ -166,7 +169,24 @@ function askerOf(files: FileSystem): Ask {
 }
 
 /**
- * Finds the file that an import names, as the TypeScript compiler does.
+ * What a regular expression of a config makes of a text, or `null` when the text does not match, or when the
+ * pattern is not a valid regular expression.
+ */
+function replace(pattern: string, flags: string, text: string, replacement: string): string | null {
+	let regExp;
+	try {
+		regExp = new RegExp(pattern, flags);
+	} catch (error) {
+		if (!(error instanceof SyntaxError)) {
+			throw error;
+		}
+		return null;
+	}
+	return regExp.test(text) ? text.replace(regExp, replacement) : null;
+}
+
+/**
+ * Finds the file that an import names, as the TypeScript compiler does. The aliases of a Vite config are followed too.
  *
  * What the file system says is kept until {@link clearResolver}, so it is asked once for each thing.
  *
