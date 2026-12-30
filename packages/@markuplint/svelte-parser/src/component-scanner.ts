@@ -471,10 +471,8 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 			return;
 		},
 		getScope(node) {
-			const own = node.type === 'psblock' && node.blockBehavior ? BLOCK_NAMES.exec(node.raw)?.[1] : undefined;
-			const constants = node.childNodes.map(child =>
-				child.nodeName === '#ps:ConstTag' ? CONSTANT_NAMES.exec(child.raw)?.[1] : undefined,
-			);
+			const own = node.type === 'psblock' ? getBlockNames(node) : undefined;
+			const constants = node.childNodes.map(child => getConstantNames(child));
 			return [own, ...constants].filter(Boolean).join(' ') || undefined;
 		},
 		trimsTexts: true,
@@ -494,7 +492,71 @@ const CALLED_NAME = /^([$\p{ID_Continue}\u200C\u200D]+)\s*(?:\?\.\s*)?\(/u;
 const SNIPPET = /^\{\s*#snippet\s+([$\p{ID_Continue}\u200C\u200D]+)\s*(?:<[^(]*>\s*)?\(([\s\S]*)\)\s*\}/u;
 /** What a block names: each item (`{#each items as item, i}`), or what a promise gives (`{#await p then v}`, `{:catch e}`) */
 const BLOCK_NAMES = /^\{\s*(?:#each\b[\s\S]*\sas|(?:#await\b[\s\S]*\s|:)(?:then|catch))\s([\s\S]*)\}$/;
-const CONSTANT_NAMES = /^\{\s*@const\s([^=]*)=/;
+const CONSTANT = /^\{\s*(?:@const|const|let)\s([\s\S]*)\}$/;
+
+function getBlockNames(node: MLASTPreprocessorSpecificBlock): string | undefined {
+	return node.blockBehavior ? BLOCK_NAMES.exec(node.raw)?.[1] : undefined;
+}
+
+function getConstants(node: MLASTChildNode): string | undefined {
+	return node.nodeName === '#ps:ConstTag' || node.nodeName === '#ps:DeclarationTag'
+		? CONSTANT.exec(node.raw)?.[1]
+		: undefined;
+}
+
+function getConstantNames(node: MLASTChildNode): string | undefined {
+	return takeUntil(getConstants(node) ?? '', /=(?!>)/y) || undefined;
+}
+
+/** The code before the first place that a (sticky) pattern matches and that is in no brackets, or all of it. */
+function takeUntil(code: string, end: RegExp): string {
+	let depth = 0;
+	for (let i = 0; i < code.length; i++) {
+		end.lastIndex = i;
+		if (depth === 0 && end.test(code)) {
+			return code.slice(0, i);
+		}
+		depth += '([{'.includes(code[i]!) ? 1 : ')]}'.includes(code[i]!) ? -1 : 0;
+	}
+	return code;
+}
+
+/**
+ * A function around that part of the template which declares, by its parameters or in it, what the template does for it: the
+ * pieces of its code around the markup. It has the shape of the type of the same name of
+ * `@markuplint/pretenders`, which this package cannot import (the scanner is loaded by it dynamically); keep the two the same.
+ */
+export interface ComponentScanTemplateScope {
+	readonly code: readonly string[];
+}
+
+/**
+ * The names of the blocks, of the constants, of the parameters of the snippets, and of what a slot gives (`let:item`), which
+ * Svelte 5 has as well for a component of Svelte 4 (https://svelte.dev/docs/svelte/legacy-slots#Passing-data-to-slotted-content).
+ */
+function extractScopes({ nodeList }: MLASTDocument): ComponentScanTemplateScope[] {
+	return nodeList.flatMap(node => {
+		if (node.type === 'psblock') {
+			// The key of an `#each` comes after the names: `item, index (item.id)`
+			const ofBlock = takeUntil(getBlockNames(node) ?? '', /\(/y);
+			const constants = getConstants(node);
+			return [
+				...[ofBlock, getSnippetHead(node.raw)?.parameters].flatMap(names => (names ? [toScope(names)] : [])),
+				...(constants ? [{ code: [`() => { let ${constants}; return `, ' }'] }] : []),
+			];
+		}
+		return node.type === 'starttag'
+			? node.attributes.flatMap(attr => {
+					const [, name] = (attr.type === 'attr' && /^let:(.+)$/.exec(attr.nodeName)) || [];
+					return name && attr.type === 'attr' ? [toScope(attr.value.raw || name)] : [];
+				})
+			: [];
+	});
+}
+
+const toScope = (parameters: string): ComponentScanTemplateScope => ({
+	code: [`(${parameters}) => `, ''],
+});
 
 function withParameters(parameters: string | undefined, contents: readonly TemplateNode[]): readonly TemplateNode[] {
 	return parameters && contents.length > 0 ? [{ scope: parameters, contents }] : contents;
@@ -635,6 +697,18 @@ function extractAwaitBlocks(source: string): ComponentScanTemplateImport[] {
 	return found.toSorted(([a], [b]) => a - b).map(([, block]) => block);
 }
 
+/** Parses a source, or gives `null` for one that is not valid. */
+function parse(sourceCode: string): MLASTDocument | null {
+	try {
+		return parser.parse(sourceCode);
+	} catch (error: unknown) {
+		if (error instanceof SyntaxError || (error instanceof Error && error.constructor.name === 'ParserError')) {
+			return null;
+		}
+		throw error;
+	}
+}
+
 /**
  * Component scanner for Svelte component files.
  *
@@ -644,14 +718,9 @@ function extractAwaitBlocks(source: string): ComponentScanTemplateImport[] {
  */
 export const componentScanner = {
 	scanComponent(sourceCode: string): ComponentScanResult | null {
-		let doc: MLASTDocument;
-		try {
-			doc = parser.parse(sourceCode);
-		} catch (error: unknown) {
-			if (error instanceof SyntaxError || (error instanceof Error && error.constructor.name === 'ParserError')) {
-				return null;
-			}
-			throw error;
+		const doc = parse(sourceCode);
+		if (!doc) {
+			return null;
 		}
 
 		const roots = readTemplate(doc, createLanguage(doc));
@@ -672,5 +741,10 @@ export const componentScanner = {
 
 	extractTemplateImports(sourceCode: string): ComponentScanTemplateImport[] {
 		return extractAwaitBlocks(sourceCode);
+	},
+
+	extractTemplateScopes(sourceCode: string): ComponentScanTemplateScope[] {
+		const doc = parse(sourceCode);
+		return doc ? extractScopes(doc) : [];
 	},
 };

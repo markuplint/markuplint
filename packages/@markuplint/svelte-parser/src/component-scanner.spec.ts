@@ -155,6 +155,29 @@ export const meta = { title: 'Page' };
 		});
 	});
 
+	describe('extractTemplateScopes', () => {
+		test.each([
+			['{#each list as { Icon }, i}<Icon />{/each}', ['({ Icon }, i) => ']],
+			['{#each list as { a: Icon, b = (c) }, i (Icon.id)}<Icon />{/each}', ['({ a: Icon, b = (c) }, i ) => ']],
+			['{#each list as Icon}<Icon />{:else}<p />{/each}', ['(Icon) => ']],
+			['{#await load() then { Icon }}<Icon />{:catch e}{e}{/await}', ['({ Icon }) => ', '(e) => ']],
+			['{#await load()}<p />{:then Icon}<Icon />{/await}', ['(Icon) => ']],
+			['{#if a}{@const Icon = icons[a]}<Icon />{/if}', ['() => { let Icon = icons[a]; return ']],
+			['{#if a}{@const { x = 1, Icon } = a}<Icon />{/if}', ['() => { let { x = 1, Icon } = a; return ']],
+			['{#if a}{@const f = Icon => Icon}<Icon />{/if}', ['() => { let f = Icon => Icon; return ']],
+			['<List let:item let:icon={Icon} />', ['(item) => ', '(Icon) => ']],
+			['<b>{#snippet row({ Icon }, n)}<Icon />{/snippet}</b>', ['({ Icon }, n) => ']],
+		])('returns the names that the template declares, as those of a function: %s', (source, functions) => {
+			const found = componentScanner.extractTemplateScopes(source);
+			expect(found).toStrictEqual(functions.map(code => ({ code: [code, code.startsWith('() ') ? ' }' : ''] })));
+		});
+
+		test('returns none for what declares no name, or is not valid', () => {
+			expect(componentScanner.extractTemplateScopes('{#if a}<Icon />{:else}{b}{/if}{@html c}')).toStrictEqual([]);
+			expect(componentScanner.extractTemplateScopes('{#each list as Icon}')).toStrictEqual([]);
+		});
+	});
+
 	describe('extractTemplateImports', () => {
 		test('returns the expression and the pattern of `then` of an `#await` block', () => {
 			const source = "{#await import('./C.svelte') then { default: C }}<C />{/await}";
