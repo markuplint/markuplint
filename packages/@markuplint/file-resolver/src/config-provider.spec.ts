@@ -7,7 +7,7 @@ import { ConfigParserError } from '@markuplint/parser-utils';
 import { ConfigLoadError } from '@markuplint/shared';
 
 import { jsonc } from 'jsonc';
-import { afterEach, beforeEach, describe, test, expect, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, test, expect, vi } from 'vitest';
 
 import { autoLoadRules } from './auto-load-rules.js';
 import { ConfigProvider } from './config-provider.js';
@@ -1054,6 +1054,64 @@ describe('Relative paths are resolved from the directory of the configuration fi
 				data: [{ selector: 'Over', as: 'li', filePath: `${path.resolve(subDir, 'Over.tsx')}:3:4` }],
 			},
 		});
+	});
+});
+
+describe('A configuration in a directory whose name has characters of a pattern', () => {
+	let root: string;
+
+	beforeAll(async () => {
+		root = await mkdtemp(path.join(os.tmpdir(), 'markuplint-config-provider-'));
+	});
+
+	afterAll(async () => {
+		await rm(root, { recursive: true });
+	});
+
+	test.each(['plain', '[site]', 'a {b,c}', '(group)'])('%s', async name => {
+		const dir = path.join(root, name);
+		await mkdir(dir);
+		const resolve = async (config: object, target: string) => {
+			const configFile = path.join(dir, 'config.json');
+			await writeFile(configFile, JSON.stringify(config));
+			const file = getFile(path.join(dir, 'src', target));
+			const configSet = await new ConfigProvider().resolve(file, [configFile], false);
+			return {
+				rules: configSet.config.rules,
+				ignored: file.ignored(configSet.config.excludeFiles ?? []),
+				errs: configSet.errs.map(error => error.message),
+			};
+		};
+
+		for (const [all, one] of [
+			['./src/*.html', './src/a.*'],
+			[String.raw`.\src\*.html`, String.raw`.\src\a.*`],
+		] as const) {
+			const exclusion = { excludeFiles: [all, `!${one}`] };
+			expect((await resolve(exclusion, 'a.html')).ignored).toBe(false);
+			expect((await resolve(exclusion, 'b.html')).ignored).toBe(true);
+
+			const override = { rules: { base: true }, overrides: { [one]: { rules: { override: true } } } };
+			expect((await resolve(override, 'a.html')).rules).toStrictEqual({ override: true });
+			expect((await resolve(override, 'b.html')).rules).toStrictEqual({ base: true });
+		}
+
+		const invalid = await resolve({ overrides: { './src/*.html': { severity: { parseError: 'x' } } } }, 'a.html');
+		expect(invalid.errs).toHaveLength(1);
+		expect(invalid.errs[0]).toContain('overrides["src/*.html"]');
+	});
+
+	test('a backslash in a configuration without a file is a separator', async () => {
+		const provider = new ConfigProvider();
+		const file = getFile(path.join(root, 'src', 'a.html'));
+		const key = provider.set({
+			excludeFiles: [String.raw`**\src\*.html`],
+			overrides: { [String.raw`**\src\*.html`]: { rules: { override: true } } },
+			overrideMode: 'merge',
+		});
+		const { config } = await provider.resolve(file, [key]);
+		expect(config.rules).toStrictEqual({ override: true });
+		expect(file.ignored(config.excludeFiles ?? [])).toBe(true);
 	});
 });
 

@@ -7,7 +7,7 @@ import path from 'node:path';
 import ignore from 'ignore';
 import { minimatch } from 'minimatch';
 
-import { normalizeForIgnore } from '../path-utils.js';
+import { normalizeForIgnore, toMatchPattern } from '../path-utils.js';
 
 export class MLFile {
 	#basename: string;
@@ -70,6 +70,14 @@ export class MLFile {
 	}
 
 	/**
+	 * The path that a pattern is matched with: without the drive letter, and with slashes as separators. A backslash is a
+	 * separator on Windows alone. Elsewhere it is a character of a name, which the pattern has as an escaped one.
+	 */
+	get #matchPath() {
+		return process.platform === 'win32' ? this.nPath : this.path;
+	}
+
+	/**
 	 * Whether the file's directory exists. Only ENOENT counts as missing; any other `stat` failure
 	 * throws. Kept as part of the public `MLFile` type, though nothing in this repository calls it.
 	 */
@@ -87,12 +95,14 @@ export class MLFile {
 		return '';
 	}
 
+	/**
+	 * @param globPath - Patterns in the style of `.gitignore`, as `resolveConfigPattern` gives them
+	 */
 	ignored(globPath: string | readonly string[]) {
 		globPath = typeof globPath === 'string' ? [globPath] : globPath;
-		const normalizedPaths = globPath.map(p => normalizeForIgnore(p, true));
 		// @ts-ignore
-		const ig = ignore().add(normalizedPaths);
-		const ignored = ig.ignores(normalizeForIgnore(this.path, true));
+		const ig = ignore().add(globPath.map(p => toMatchPattern(p, true)));
+		const ignored = ig.ignores(this.#matchPath.replace(/^\/+/, ''));
 		return ignored;
 	}
 
@@ -112,8 +122,11 @@ export class MLFile {
 		return !!stat && stat.isFile();
 	}
 
+	/**
+	 * @param globPath - A glob pattern, as `resolveConfigPattern` gives it
+	 */
 	matches(globPath: string) {
-		return minimatch(normalizeForIgnore(this.path), normalizeForIgnore(globPath));
+		return minimatch(this.#matchPath, toMatchPattern(globPath));
 	}
 
 	setCode(code: string) {

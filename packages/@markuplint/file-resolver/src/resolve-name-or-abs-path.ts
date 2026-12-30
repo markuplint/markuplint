@@ -21,9 +21,15 @@ import { isRelativePath } from './path-utils.js';
  *
  * @param dir - The directory of the configuration file that declares the value
  * @param pathOrModName - The value, possibly with the `!` prefix of an exclusion
+ * @param resolve - What makes the path absolute: `resolveConfigPattern` for a value that is a glob pattern, so that the name of `dir` is
+ *   not a part of the pattern
  * @returns The module name as it is, or the absolute path, with the `!` prefix kept
  */
-export async function resolveNameOrAbsPath(dir: string, pathOrModName: string) {
+export async function resolveNameOrAbsPath(
+	dir: string,
+	pathOrModName: string,
+	resolve: (dir: string, pathOrPattern: string) => string = path.resolve,
+) {
 	const bangAndPath = /^(!)(.*)/.exec(pathOrModName) ?? [];
 	const bang = bangAndPath[1] ?? '';
 	const pathname = bangAndPath[2] ?? pathOrModName;
@@ -33,5 +39,5 @@ export async function resolveNameOrAbsPath(dir: string, pathOrModName: string) {
 		return pathOrModName;
 	}
 
-	return bang + path.resolve(dir, pathname);
+	return bang + resolve(dir, pathname);
 }

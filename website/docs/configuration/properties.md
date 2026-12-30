@@ -60,6 +60,7 @@ The same is true of a value with the `!` prefix, which excludes whatever it matc
 Markuplint first tries to load any other value as a package.
 If that fails, for example because the package doesn't exist, **it resolves the string as a path**.
 Relative paths are resolved from the directory that contains the configuration file.
+In a glob pattern, the name of that directory is not a part of the pattern, even when it is `[site]` or `{a,b}`.
 
 The same applies to these properties inside [`overrides`](#overrides),
 to `files` in [`pretenders`](#pretenders), [`files` in its `scan`](#pretenders/scan) and its [`globalComponents`](#pretenders/global-components),
@@ -317,6 +318,8 @@ Specify **relative or absolute paths**. A relative path is resolved from the con
   "excludeFiles": ["./ignore.html", "./ignore/*.html", "!./ignore/no-ignore.html"]
 }
 ```
+
+`[` starts a set of characters in a pattern. To name a directory such as `[id]`, write `[[]` for each `[`: `./app/[[]id]/*.html`, or `./app/[[][[]...slug]]/*.html` for `[[...slug]]`. A backslash is a separator on every platform, not an escape.
 
 #### Interface {#excludefiles/interface}
 
@@ -1833,6 +1836,8 @@ Use this property when different directories or files need different rules, such
 
 Each key is a **glob pattern**, and its settings override the configuration of the files that match.
 The patterns are evaluated by [minimatch](https://www.npmjs.com/package/minimatch).
+A directory whose name has a `[` is written as in [`excludeFiles`](#excludefiles): `./app/[[]id]/**/*`.
+`{b,c}` means `b` or `c` here, unlike in `excludeFiles`. For a directory with that name, write `?`, which is any character, for the `{`: `./app/?b,c}/**/*`.
 
 ```json class=config
 {

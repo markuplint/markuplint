@@ -24,7 +24,7 @@ import { isPluginModuleName } from './is-plugin-module-name.js';
 import { isPresetModuleName } from './is-preset-module-name.js';
 import { moduleExists } from './module-exists.js';
 import { relPathToNameOrAbsPath } from './path-to-abs-or-name.js';
-import { resolveGlob } from './path-utils.js';
+import { resolveConfigPattern, resolveGlob, toSlash } from './path-utils.js';
 import { resolveNameOrAbsPath } from './resolve-name-or-abs-path.js';
 import { cacheClear, resolvePlugins } from './resolve-plugins.js';
 import { fileExists, uuid } from './utils.js';
@@ -476,7 +476,7 @@ export class ConfigProvider {
 	 */
 	set(config: OptimizedConfig, key?: string, identity?: object, name = 'a configuration without a file') {
 		if (key != null) {
-			this.#store.set(key, config);
+			this.#store.set(key, slashPatterns(config));
 			return key;
 		}
 
@@ -487,7 +487,7 @@ export class ConfigProvider {
 		}
 
 		const newKey = uuid();
-		this.#store.set(newKey, config);
+		this.#store.set(newKey, slashPatterns(config));
 		this.#autoKeys.set(identityKey, newKey);
 		this.#inlineNames.set(newKey, name);
 		return newKey;
@@ -565,7 +565,7 @@ export class ConfigProvider {
 			const { config: valid, invalid } = omitInvalidSeverity(config, glob =>
 				// `#pathResolve` has made it absolute
 				path.isAbsolute(name) && path.isAbsolute(glob)
-					? path.relative(path.dirname(name), glob).replaceAll(path.sep, '/')
+					? path.relative(resolveConfigPattern(path.dirname(name), '.'), glob).replaceAll(path.sep, '/')
 					: glob,
 			);
 			errs.push(...invalid.map(({ message, raw }) => new ConfigParserError(message, { filePath, raw })));
@@ -581,17 +581,19 @@ export class ConfigProvider {
 	async #pathResolve(config: Config, filePath: string): Promise<OptimizedConfig> {
 		const optimizedConfig = mergeConfig(config);
 		const dir = path.dirname(filePath);
-		// Only the keys of `overrides` (the globs) are resolved here; each value is a
-		// configuration of its own, whose paths are relative to the same directory.
-		const overrides = await relPathToNameOrAbsPath(dir, optimizedConfig.overrides, undefined, true);
 		return {
 			...(await resolveConfigPaths(dir, optimizedConfig)),
 			extends: await relPathToNameOrAbsPath(dir, optimizedConfig.extends),
-			overrides: overrides
+			// Each value is a configuration of its own, whose paths are relative to the same directory
+			overrides: optimizedConfig.overrides
 				? Object.fromEntries(
 						await Promise.all(
-							Object.entries(overrides).map(
-								async ([glob, value]) => [glob, await resolveConfigPaths(dir, value)] as const,
+							Object.entries(optimizedConfig.overrides).map(
+								async ([glob, value]) =>
+									[
+										await resolveNameOrAbsPath(dir, glob, resolveConfigPattern),
+										await resolveConfigPaths(dir, value),
+									] as const,
 							),
 						),
 					)
@@ -682,7 +684,11 @@ async function resolveConfigPaths<T extends OptimizedOverrideConfig>(dir: string
 		...(config.plugins && { plugins: await relPathToNameOrAbsPath(dir, config.plugins, ['name']) }),
 		...(config.parser && { parser: await relPathToNameOrAbsPath(dir, config.parser) }),
 		...(config.specs && { specs: await relPathToNameOrAbsPath(dir, config.specs) }),
-		...(config.excludeFiles && { excludeFiles: await relPathToNameOrAbsPath(dir, config.excludeFiles) }),
+		...(config.excludeFiles && {
+			excludeFiles: await Promise.all(
+				config.excludeFiles.map(pattern => resolveNameOrAbsPath(dir, pattern, resolveConfigPattern)),
+			),
+		}),
 		...(config.pretenders && {
 			pretenders: {
 				...config.pretenders,
@@ -707,6 +713,26 @@ async function resolveConfigPaths<T extends OptimizedOverrideConfig>(dir: string
 					),
 				}),
 			},
+		}),
+	};
+}
+
+/**
+ * Gives the patterns of a configuration without a file slashes as separators, as `resolveConfigPattern` does for those of a
+ * file: in what is matched, a backslash can be an escape.
+ */
+function slashPatterns(config: OptimizedConfig): OptimizedConfig {
+	const { excludeFiles, overrides } = config;
+	return {
+		...config,
+		...(excludeFiles && { excludeFiles: excludeFiles.map(toSlash) }),
+		...(overrides && {
+			overrides: Object.fromEntries(
+				Object.entries(overrides).map(([glob, value]) => [
+					toSlash(glob),
+					{ ...value, ...(value.excludeFiles && { excludeFiles: value.excludeFiles.map(toSlash) }) },
+				]),
+			),
 		}),
 	};
 }
