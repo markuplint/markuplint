@@ -326,7 +326,8 @@ export type Pretender = {
 	 * `MLElement.pretending()` matches by `selector` alone. Before that, the lint of a file
 	 * runs `disambiguatePretenders` of `@markuplint/pretenders`, which keeps the entry whose
 	 * `filePath` / `localName` agree with the file's binding of that name (and drops a
-	 * Svelte/Astro file's own filename-derived entry when it has no such binding). An entry
+	 * Svelte/Astro file's own filename-derived entry when it has no such binding, and every entry
+	 * for a name that the file declares itself, as in `const Icon = icons[kind]`). An entry
 	 * without `filePath` can never be told apart that way and stays matched by `selector` only.
 	 *
 	 * `@markuplint/pretenders` scanners emit `<path>` relative to the JSON file this entry
