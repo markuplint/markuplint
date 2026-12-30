@@ -4,6 +4,8 @@ import type { MLElement } from '../node/element.js';
 import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
+import { mayBeSameText } from '@markuplint/shared';
+
 import { keepAsRead } from './as-written.js';
 import { getMarkupPiece } from './markup-piece.js';
 import { compareInTreeOrder } from './tree-order.js';
@@ -36,6 +38,7 @@ type Lookup = ReadonlyMap<string, ReadonlyMap<MLNode<any, any>, readonly MLEleme
 /** A form looks up an id for every control and every label that it has, and the tree does not change while it is linted */
 const elementsOfTree = new WeakMap<Tree, Lookup>();
 const labelsOfTree = new WeakMap<Tree, Lookup>();
+const textsOfLabelsOfTree = new WeakMap<Tree, readonly (readonly [MLElement<any, any>, readonly string[]])[]>();
 
 /**
  * The element that an id refers to when it is written on an element (see the module comment).
@@ -121,6 +124,37 @@ export function getLabelsForId<T extends RuleConfigValue, O extends PlainData>(
 			? labels.filter(label => label.isRenderedWith(el) !== 'never')
 			: [],
 	);
+}
+
+/**
+ * The labels whose `for` may be the id of an element, of which only some texts are known (`MLAttr#knownTexts`): `a-1` and
+ * `a-{c}` for `a-{b}`. A `for` of which nothing is known may be any id, so it is not one of them.
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param el - The element that has the id
+ * @param texts - The texts of the id
+ * @returns The labels of the tree in tree order
+ */
+export function getLabelsForIdOfTexts<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+	texts: readonly string[],
+): readonly MLElement<T, O>[] {
+	const tree = getTree(el);
+	if (!tree) {
+		return [];
+	}
+	return keepAsRead(textsOfLabelsOfTree, tree, tree.ownerMLDocument, () =>
+		[...tree.elementsInTreeOrder()].flatMap(label => {
+			const attr = label.matches('label[for]') ? label.getAttributeNode('for') : null;
+			const id = getDOMValue(attr);
+			const textsOfFor = attr?.knownTexts ?? (id ? [id] : null);
+			return textsOfFor ? [[label, textsOfFor] as const] : [];
+		}),
+	)
+		.filter(([label, textsOfFor]) => mayBeSameText(textsOfFor, texts) && label.isRenderedWith(el) !== 'never')
+		.map(([label]) => label);
 }
 
 function getTree(

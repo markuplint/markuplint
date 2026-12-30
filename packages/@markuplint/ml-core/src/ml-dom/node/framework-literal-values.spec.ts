@@ -194,8 +194,8 @@ describeCases('svelte', [
 	// A single expression in quotes is the expression
 	['<button disabled="{false}"></button>', 'disabled', null],
 	['<div title="{true}"></div>', 'title', 'true'],
-	// A string with an expression in it is a string
-	['<a href="page/{p}"></a>', 'href', 'page/{p}'],
+	// A string with an expression in it is known only when it is rendered
+	['<a href="page/{p}"></a>', 'href', UNKNOWN],
 	// A value that is not an attribute value
 	['<div class={{ a, b }}></div>', 'class', UNKNOWN],
 	['<div class={["a", "b"]}></div>', 'class', UNKNOWN],

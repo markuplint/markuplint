@@ -16,6 +16,7 @@ import type {
 	MLASTElementCloseTag,
 	MLASTSpreadAttr,
 	NamespaceURI,
+	MLASTExpressionRange,
 } from '@markuplint/ml-ast';
 import type {
 	OriginalNode,
@@ -4676,7 +4677,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @param isIrrelevant - Tells the attributes that do not count, for a caller that asks about a part of the element that
 	 * they do not decide
-	 * @returns True if any attribute is dynamic, conditional, or lacks a name node (spread)
+	 * @returns True if any attribute is dynamic, conditional, or lacks a name node (spread). One whose value is a text with
+	 *   expressions in it counts only where the value tells what the element is or its name (`role`, `title`).
 	 */
 	hasMutableAttributes(isIrrelevant?: (attr: MLAttr<T, O>) => boolean) {
 		if (this.#isMadeOfAsAttribute) {
@@ -4694,7 +4696,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				return true;
 			}
 			// An attribute that is known not to be output does not change
-			if (attr.isDynamicValue && !attr.isAbsent) {
+			if (attr.isDynamicValue && !attr.isAbsent && !(attr.knownTexts && isOutputAsText(attr))) {
 				return true;
 			}
 		}
@@ -5608,6 +5610,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			let _value = '';
 			// The code that the attribute is written as, when it is known
 			let expression: string | undefined;
+			let expressionRanges: MLASTExpressionRange[] | undefined;
 			if (typeof value === 'string') {
 				_value = value;
 			} else if (value != null && 'expression' in value) {
@@ -5640,6 +5643,17 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 					// The key of a literal is the code that it is written as (`true`, `"x"`, `0`), except for a number that
 					// is not finite (`Infinity` is a name, which is not a literal)
 					expression = literalToExpression(origin.literal);
+				} else if (origin?.knownTexts) {
+					// The texts are decoded already, so the offsets of the expressions are not those of the source
+					const [first = '', ...rest] = origin.knownTexts;
+					_value = first;
+					expressionRanges = rest.map((text, j) => {
+						const { start, end } = origin.expressionRanges![j]!;
+						const code = origin.valueNode!.raw.slice(start, end);
+						const range = { start: _value.length, end: _value.length + code.length };
+						_value += code + text;
+						return range;
+					});
 				} else if (origin?.isDynamicValue) {
 					isDynamic = true;
 				} else {
@@ -5687,6 +5701,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 					},
 					isDuplicatable: true,
 					...(isDynamic || isExpression ? { isDynamicValue: true } : {}),
+					...(expressionRanges ? { expressionRanges } : {}),
 					parentNode: null,
 					nextNode: null,
 					prevNode: null,
@@ -6229,6 +6244,39 @@ function tellsNoProperty<T extends RuleConfigValue, O extends PlainData>(
 		NAMES_OF_NO_PROPERTY.has(name) ||
 		name in (attr.ownerMLDocument.specs.def['#globalAttrs']['#GlobalEventAttrs'] ?? {})
 	);
+}
+
+/** The attributes, with `aria-*`, whose values tell what the element is, holds or is named */
+const NAMES_THAT_TELL_THE_ELEMENT: ReadonlySet<string> = new Set([
+	'alt',
+	'contenteditable',
+	'hidden',
+	'is',
+	'label',
+	'list',
+	'multiple',
+	'placeholder',
+	'role',
+	'scope',
+	'shadowrootmode',
+	'size',
+	'slot',
+	'tabindex',
+	'title',
+	'type',
+	'value',
+]);
+
+/**
+ * Whether an attribute that is known to be in the output (its value is a text with expressions in it) tells nothing else of
+ * the element, whatever the value is: `id="a-{b}"`, `href="/{a}"`.
+ */
+function isOutputAsText(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: MLAttr<any, any>,
+): boolean {
+	const name = asciiLowerCase(attr.name);
+	return !name.startsWith('aria-') && !NAMES_THAT_TELL_THE_ELEMENT.has(name);
 }
 
 /**
