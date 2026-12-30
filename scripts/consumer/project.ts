@@ -1,5 +1,7 @@
 import type { Case } from './cases.ts';
 
+import path from 'node:path';
+
 import { pnpmOverrides } from '../isolated-env/overrides.ts';
 
 /** How the packages are installed: by npm, by pnpm, and by Yarn with each of its linkers that is strict. */
@@ -27,6 +29,19 @@ const LOCK_FILES = {
 	'yarn-pnp': 'yarn.lock',
 	'yarn-pnpm': 'yarn.lock',
 } as const satisfies Record<Installer, string>;
+
+/** Where the project is when it is a workspace. */
+const WORKSPACE = 'packages/app';
+
+/**
+ * Where a project is in what is installed.
+ *
+ * @param given - The project
+ * @returns The path from the root, which is empty when the project is that
+ */
+export function directoryOf(given: Case): string {
+	return given.isWorkspace ? WORKSPACE : '';
+}
 
 /**
  * The file that says what an installer has installed.
@@ -57,9 +72,7 @@ export function projectFiles(
 	yarn: { readonly packageManager: string; readonly config: string },
 ): Readonly<Record<string, string>> {
 	const isYarn = installer === 'yarn-pnp' || installer === 'yarn-pnpm';
-	const manifest = {
-		name: `consumer-${given.name}`,
-		private: true,
+	const dependencies = {
 		dependencies: Object.fromEntries(
 			given.packages.map(name => {
 				const tarball = tarballs[name];
@@ -69,6 +82,11 @@ export function projectFiles(
 				return [name, tarball];
 			}),
 		),
+	};
+	const manifest = {
+		name: `consumer-${given.name}`,
+		private: true,
+		...(given.isWorkspace ? { workspaces: [WORKSPACE] } : dependencies),
 		...(installer === 'npm' && { overrides: tarballs }),
 		...(isYarn && { packageManager: yarn.packageManager, resolutions: tarballs }),
 	};
@@ -76,19 +94,31 @@ export function projectFiles(
 	if (age === undefined) {
 		throw new Error('The configuration of Yarn has no age in days that a version has to have');
 	}
-	return {
+	const files = {
 		...given.files,
-		'package.json': JSON.stringify(manifest, null, '\t'),
+		...(given.isWorkspace && {
+			'package.json': JSON.stringify({ name: 'app', private: true, ...dependencies }, null, '\t'),
+		}),
 		'scan.json': JSON.stringify({
 			...given.config,
 			...(given.components && { pretenders: { scan: [{ files: `./${given.components.files}` }] } }),
 		}),
 		'auto.json': JSON.stringify({ ...given.config, ...(given.components && { pretenders: { auto: true } }) }),
+	};
+	return {
+		...Object.fromEntries(
+			Object.entries(files).map(([name, text]) => [path.posix.join(directoryOf(given), name), text]),
+		),
+		'package.json': JSON.stringify(manifest, null, '\t'),
 		// There is no lock file to hold the packages of others, so what guards this repository has to guard here as well: no
 		// script of a package runs, which pnpm has by default, and a version of the last days is not taken
 		...(installer === 'npm' && { '.npmrc': `ignore-scripts=true\nmin-release-age=${age}\n` }),
 		...(installer === 'pnpm' && {
-			'pnpm-workspace.yaml': `minimumReleaseAge: ${Number(age) * 24 * 60}\n${pnpmOverrides(tarballs)}`,
+			'pnpm-workspace.yaml': [
+				`minimumReleaseAge: ${Number(age) * 24 * 60}`,
+				...(given.isWorkspace ? ['packages:', `  - ${WORKSPACE}`] : []),
+				pnpmOverrides(tarballs),
+			].join('\n'),
 		}),
 		...(isYarn && {
 			// Without a lock file of its own, Yarn takes the project for a part of one above it

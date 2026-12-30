@@ -6,10 +6,11 @@
  * `test/isolated-env/` list every package of this repository that they reach, which has the same effect. Here a project
  * lists only what a user writes (`cases.ts`), and is outside of the repository. So a package that is loaded and not declared
  * is not found by the linkers of Yarn that are strict. npm and pnpm put every package in reach of the others: they are here
- * for what they install. No installer may bring the compiler of TypeScript, which the lock file tells.
+ * for what they install. In the project of a monorepo, a workspace alone depends on the packages, so that Yarn has them neither in reach of
+ * the root nor of Markuplint, which has to look for them from the configuration. No installer may bring the compiler of TypeScript, which the lock file tells.
  *
  * Not seen: a package that the project lists itself and another one loads without declaring it, as an optional peer. It is
- * in reach by the defaults of both linkers, and markuplint finds the parsers of a project in that way.
+ * in reach by the defaults of both linkers.
  * `@markuplint/textlint-plugin-markup`, `@markuplint/language-server` and
  * `@markuplint/create-rule` are in no project. `loaded-packages.spec.ts` of `@markuplint/test-tools` reads what every
  * package declares.
@@ -35,7 +36,15 @@ import path from 'node:path';
 import { readWorkspaceManifests } from '../../packages/@markuplint/test-tools/src/workspace-manifests.ts';
 
 import { CASES } from './cases.ts';
-import { INSTALLERS, lockFileOf, packagesFor, projectFiles, publishedIn, typescriptIn } from './project.ts';
+import {
+	directoryOf,
+	INSTALLERS,
+	lockFileOf,
+	packagesFor,
+	projectFiles,
+	publishedIn,
+	typescriptIn,
+} from './project.ts';
 import { compare, componentsIn, violationsIn } from './results.ts';
 
 /** What runs a command of an installed package. `npx` looks for it in the registry when it is not installed, unless told */
@@ -99,20 +108,21 @@ function pack(to: string): Readonly<Record<string, string>> {
 
 /** Installs a project and runs markuplint in it, and gives what is not as it is to be. */
 function run(given: Case, installer: Installer, tarballs: Readonly<Record<string, string>>): readonly string[] {
-	const project = path.join(directory, given.name);
+	const installed = path.join(directory, given.name);
+	const project = path.join(installed, directoryOf(given));
 	const manifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as { packageManager: string };
 	const files = projectFiles(given, installer, tarballs, {
 		packageManager: manifest.packageManager,
 		config: readFileSync(path.join(root, '.yarnrc.yml'), 'utf8'),
 	});
 	for (const [name, text] of Object.entries(files)) {
-		const file = path.join(project, name);
+		const file = path.join(installed, name);
 		mkdirSync(path.dirname(file), { recursive: true });
 		writeFileSync(file, text);
 	}
 
 	const manager = installer === 'npm' ? 'npm' : RUNNERS[installer][0];
-	const install = spawnSync(manager, ['install'], { cwd: project, encoding: 'utf8' });
+	const install = spawnSync(manager, ['install'], { cwd: installed, encoding: 'utf8' });
 	if (install.error) {
 		throw install.error;
 	}
@@ -120,7 +130,7 @@ function run(given: Case, installer: Installer, tarballs: Readonly<Record<string
 		return [`The installation failed:\n${install.stdout}${install.stderr}`];
 	}
 
-	const lockFile = readFileSync(path.join(project, lockFileOf(installer)), 'utf8');
+	const lockFile = readFileSync(path.join(installed, lockFileOf(installer)), 'utf8');
 	const problems = publishedIn(lockFile).map(name => `${name} is the published one, and not the packed one`);
 	problems.push(...typescriptIn(lockFile).map(name => `${name} is installed`));
 	for (const config of ['scan.json', 'auto.json']) {
