@@ -7,7 +7,7 @@ import type { SourceFile } from '../source-file.js';
 import path from 'node:path';
 
 import { isTrivialContents } from '../contents.js';
-import { analyzeImports, integrationPointsOf, isJsxLang } from '../import-resolver/index.js';
+import { analyzeImports, integrationPointsOf, isJsxLang, namesOfScript } from '../import-resolver/index.js';
 import { getScanner } from '../scanner-loader.js';
 
 import { analyzeScript, createTemplatePropResolver } from './analyze-script.js';
@@ -64,21 +64,27 @@ function isInheritingAttrs(
 
 function readScript(framework: Framework, { scriptSource }: ComponentScanResult, sourceCode: string): ScriptProps {
 	const own = analyzeScript(framework, scriptSource?.content, isJsxLang(scriptSource?.lang));
-	const props =
-		scriptSource?.module === undefined ? own : withNamesOf(own, analyzeScript(framework, scriptSource.module));
+	const ofModule = scriptSource?.module === undefined ? undefined : analyzeScript(framework, scriptSource.module);
+	const props = framework === 'svelte' && scriptSource ? withNamesOf(own, scriptSource.content, ofModule) : own;
 	// Those that the script declares in a way that is not read
 	const isUnread = props.declared?.length === 0 && VUE_DECLARES_PROPS.test(scriptsOf(sourceCode));
 	return isUnread ? { ...props, declared: null } : props;
 }
 
-/** Adds the names of the script of the module, which are none of props whatever it exports. Those of the instance hide them. */
-function withNamesOf(props: ScriptProps, ofModule: ScriptProps): ScriptProps {
-	const isHidden = (name: string) => props.names.has(name) || props.others.has(name);
-	const others = [...ofModule.others, ...ofModule.names.keys()].filter(name => !isHidden(name));
+/**
+ * Adds the names that a script of Svelte has beside its variables: those of its reactive statements (`$: Icon = icons[name]`),
+ * and those of the script of the module, which are none of props whatever it exports. The latter are hidden by the others.
+ */
+function withNamesOf(props: ScriptProps, script: string, ofModule: ScriptProps | undefined): ScriptProps {
+	const names = [...namesOfScript(script)].filter(name => !props.names.has(name));
+	const own = new Set([...props.others, ...names]);
+	const others = [...(ofModule?.others ?? []), ...(ofModule?.names.keys() ?? [])].filter(
+		name => !own.has(name) && !props.names.has(name),
+	);
 	return {
 		...props,
-		others: new Set([...props.others, ...others]),
-		imported: new Set([...props.imported, ...others.filter(name => ofModule.imported.has(name))]),
+		others: new Set([...own, ...others]),
+		imported: new Set([...props.imported, ...others.filter(name => ofModule?.imported.has(name))]),
 	};
 }
 

@@ -69,7 +69,7 @@ import {
 	getScanner,
 	loadComponentNameRule,
 } from '../scanner-loader.js';
-import { sourceFileOf } from '../source-file.js';
+import { sourceFileOf, toBinding } from '../source-file.js';
 
 import { extractVueScript, extractMdxEsm } from './extract-script-source.js';
 import { parseImports } from './parse-imports.js';
@@ -160,7 +160,7 @@ export async function analyzeImports(filePath: string, source: string): Promise<
 	await loadComponentNameRule(path.extname(filePath).toLowerCase());
 
 	if (framework === 'jsx') {
-		return { bindings: sourceFileOf(filePath, source).module.bindings };
+		return { bindings: sourceFileOf(filePath, source).bindings };
 	}
 
 	if (framework === 'vue') {
@@ -178,8 +178,23 @@ export async function analyzeImports(filePath: string, source: string): Promise<
 
 	// MDX's ESM may hold JSX (`export const meta = <X />`), so it is read as TSX.
 	const bindings = parseImports(scriptSource.content, framework === 'mdx');
-	const ofModule = scriptSource.module === undefined ? [] : parseImports(scriptSource.module);
+	const own = namesOfScript(scriptSource.content);
+	const ofModule =
+		scriptSource.module === undefined
+			? []
+			: parseImports(scriptSource.module).filter(binding => !own.has(binding.localName));
 	return { bindings: [...bindings, ...ofModule, ...templateBindings] };
+}
+
+/**
+ * The names at the top of a script, which hide those of the script of the module (`<script module>` of Svelte).
+ *
+ * @param source - The script
+ * @returns The names of its imports, and of what it declares
+ */
+export function namesOfScript(source: string): ReadonlySet<string> {
+	const { bindings, declared } = sourceFileOf('script.ts', source).module;
+	return new Set([...bindings.map(it => it.localName), ...declared.map(it => it.name)]);
 }
 
 /**
@@ -189,8 +204,12 @@ export async function analyzeImports(filePath: string, source: string): Promise<
  * come out of the one rule that reads them there, and one at a time, so that
  * two blocks that bind the same name do not declare it twice. The statement sits in an `async` function
  * so that `await` is one wherever the expression starts.
+ *
+ * @param filePath - The path of the file, of which the extension tells the language
+ * @param source - The text of the file
+ * @returns The bindings, in the order of the source
  */
-async function analyzeTemplateImports(filePath: string, source: string): Promise<readonly ImportBinding[]> {
+export async function analyzeTemplateImports(filePath: string, source: string): Promise<readonly ImportBinding[]> {
 	const scanner = await getScanner(path.extname(filePath).toLowerCase());
 	const blocks = scanner?.extractTemplateImports?.(source) ?? [];
 	return blocks.flatMap(({ expression, value }) => {
@@ -223,7 +242,7 @@ export async function collectReferencedModules(filePath: string, source: string)
 		}
 		case 'jsx': {
 			const file = sourceFileOf(filePath, source);
-			return distinct([...file.module.bindings.map(b => b.source), ...getReExportSources(file.exports)]);
+			return distinct([...file.bindings.map(b => b.source), ...getReExportSources(file.exports)]);
 		}
 		case 'mdx': {
 			// The same extraction and import parsing as `analyzeImports`, done here so
@@ -250,7 +269,7 @@ function distinct(specifiers: readonly string[]): string[] {
 
 /**
  * The imports that the template of a Vue file has. With `<script setup>`, these are all of it and of the `<script>` next to
- * it, whose top level it shares, and without it, those that the `components` option registers.
+ * it, whose top level it shares. The `components` option registers more of them, or all of them without `<script setup>`.
  *
  * @param setup - The imports of `<script setup>`, or `null` when the file has none
  * @param script - The other block
@@ -265,7 +284,7 @@ function vueBindings(
 		return setup ?? [];
 	}
 	const imported = parseScript(script);
-	const { registrations, isBroken } = sourceFileOf(
+	const { registrations, isBroken, options } = sourceFileOf(
 		isJsxLang(script.lang) ? 'script.tsx' : 'script.ts',
 		script.content,
 	).module;
@@ -282,10 +301,13 @@ function vueBindings(
 			.filter(({ name }) => name === binding.localName)
 			.map(({ key }) => (key === binding.localName ? binding : { ...binding, registeredAs: key })),
 	);
+	// Registered without a variable (`Item: () => import('./Item.vue')`), or by one that has no binding
+	const names = new Set(registered.map(binding => registeredName(binding)));
+	const others = options.components.flatMap(it => (names.has(it.name) ? [] : (toBinding(it) ?? [])));
 	if (setup) {
-		return [...setup, ...imported, ...registered.filter(binding => binding.registeredAs !== undefined)];
+		return [...setup, ...imported, ...registered.filter(binding => binding.registeredAs !== undefined), ...others];
 	}
-	return isUnread ? imported : registered;
+	return isUnread ? imported : [...registered, ...others];
 }
 
 /**

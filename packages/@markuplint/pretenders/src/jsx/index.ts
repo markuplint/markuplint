@@ -143,7 +143,7 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>((files, options
 	const others = moduleFiles(filesForGlobals, { followImports: false, sources, dependencies });
 	for (const file of [...scanned, ...others.filter(file => !isScanned.has(file))]) {
 		const relFilePath = normalizePath(path.relative(cwd, file.filePath));
-		director.addImports(relFilePath, file.module.bindings);
+		director.addImports(relFilePath, file.bindings);
 		if (!isScanned.has(file)) {
 			director.addFileForGlobals(relFilePath);
 		}

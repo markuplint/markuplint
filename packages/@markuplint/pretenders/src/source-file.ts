@@ -13,7 +13,15 @@
  */
 
 import type { ExportTable } from './export-table.js';
-import type { ComponentNodes, Module, ModuleLanguage } from '@markuplint/js-native';
+import type { ImportBinding } from './import-resolver/types.js';
+import type {
+	ComponentNodes,
+	DeclaredName,
+	Module,
+	ModuleLanguage,
+	NamedComponent,
+	TagName,
+} from '@markuplint/js-native';
 
 import fs from 'node:fs';
 
@@ -37,6 +45,7 @@ export class SourceFile {
 	readonly #scans: (ComponentNodes | undefined)[] = [];
 	#module: Module | undefined;
 	#exports: ExportTable | undefined;
+	#bindings: readonly ImportBinding[] | undefined;
 
 	/**
 	 * @param filePath - Its path, whose extension tells the language
@@ -51,6 +60,31 @@ export class SourceFile {
 	get module(): Module {
 		this.#module ??= readModule(this.text, languageOf(this.filePath));
 		return this.#module;
+	}
+
+	/**
+	 * The names that its tags of JSX have and that lead to another module: those of its imports, and of the variables that hold
+	 * what one gives (`const Item = ui.Item`, `const Item = require('./item').Item`).
+	 */
+	get bindings(): readonly ImportBinding[] {
+		this.#bindings ??= [...this.module.bindings, ...this.names.flatMap(it => toBinding(it) ?? [])];
+		return this.#bindings;
+	}
+
+	/** The names that it gives to something itself, each as the tags of JSX have it. */
+	get names(): readonly (DeclaredName | TagName)[] {
+		const { declared, tags } = this.module;
+		const inner = new Set(tags.map(it => it.name));
+		return [...tags, ...declared.filter(it => !inner.has(it.name))];
+	}
+
+	/**
+	 * Those of {@link bindings} that a template sees of the file as its script. A variable that it, or what uses the component,
+	 * can set to something else is not one of them (`let Item = ui.Item`).
+	 */
+	get bindingsOfTemplate(): readonly ImportBinding[] {
+		const { bindings, declared } = this.module;
+		return [...bindings, ...declared.flatMap(it => (it.isWritable ? [] : (toBinding(it) ?? [])))];
 	}
 
 	/** What it exports. */
@@ -73,6 +107,18 @@ export class SourceFile {
 			withCalls,
 		));
 	}
+}
+
+/**
+ * Reads a component that is known to come from another module as an import of it.
+ *
+ * @param component - The component
+ * @returns The binding, `null` when it is not known where the component comes from
+ */
+export function toBinding({ name, source, importedName }: NamedComponent): ImportBinding | null {
+	return source === undefined || importedName === undefined
+		? null
+		: { localName: name, importedName, source, type: 'dynamic', isValue: true };
 }
 
 const files = new Map<string, SourceFile>();

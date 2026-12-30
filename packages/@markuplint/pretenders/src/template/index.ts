@@ -1,11 +1,14 @@
 import type { PretenderScanTemplateOptions } from './types.js';
+import type { TemplateFile } from '../own-components.js';
 
 import path from 'node:path';
 
 import { rootTagOf } from '../compose-identity.js';
 import { createScanner } from '../create-scanner.js';
 import { globalComponentOf } from '../global-components.js';
+import { isVueFile, resolveComponentImport, vueSetupNames } from '../import-resolver/index.js';
 import { normalizePath, recordDependency } from '../import-resolver/resolve-module-file.js';
+import { ownershipIn } from '../own-components.js';
 import { PretenderDirector } from '../pretender-director.js';
 import { getScanner, loadComponentNameRule } from '../scanner-loader.js';
 import { readSourceFile, sourceFileOf } from '../source-file.js';
@@ -79,13 +82,19 @@ export const templateScanner = createScanner<PretenderScanTemplateOptions>(async
 
 		const { identity, line, col, bindings } = component;
 		const relFilePath = normalizePath(path.relative(cwd, filePath));
-		director.add(componentName, identity, relFilePath, line, col, relFilePath);
-		director.addImports(relFilePath, bindings);
-		const global = await globalComponentOf(
-			rootTagOf(identity),
-			{ filePath, source: file.text, bindings, dependencies: options?.dependencies },
-			options?.globalComponents,
+		const tag = rootTagOf(identity);
+		const source = { filePath, source: file.text, bindings, dependencies: options?.dependencies };
+		const isOwn = await isOwnRoot(tag, source);
+		director.add(
+			componentName,
+			isOwn ? { ...identity, declaredAt: null } : identity,
+			relFilePath,
+			line,
+			col,
+			relFilePath,
 		);
+		director.addImports(relFilePath, isOwn ? bindings.filter(it => it.localName !== tag) : bindings);
+		const global = await globalComponentOf(tag, source, options?.globalComponents);
 		if (global) {
 			director.addGlobal(relFilePath, global);
 		}
@@ -96,3 +105,20 @@ export const templateScanner = createScanner<PretenderScanTemplateOptions>(async
 
 	return director.getPretenders(cwd, options?.sources, options?.dependencies, options?.entry);
 });
+
+/**
+ * Whether the root of a template is a component that the file has itself and that leads to no import, so that no component of
+ * another file is it which only has the same name.
+ *
+ * In the languages but Vue, `describeTemplate` tells what the file declares. It is asked for here only when a variable of the
+ * script leads to an import, which a name that the template declares hides.
+ */
+async function isOwnRoot(tag: string, file: TemplateFile): Promise<boolean> {
+	const binding = resolveComponentImport(tag, file.bindings, file.filePath);
+	if (isVueFile(file.filePath) ? binding || vueSetupNames(tag).length === 0 : binding?.type !== 'dynamic') {
+		return false;
+	}
+	const owned = await ownershipIn(file);
+	const kind = owned.ofTag(tag)?.kind;
+	return kind === 'declared' || kind === 'self';
+}

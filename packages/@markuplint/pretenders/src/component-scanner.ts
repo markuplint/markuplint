@@ -167,6 +167,25 @@ export interface ComponentScanner {
 	 * @returns The expressions in source order; none for a source that is not valid
 	 */
 	extractTemplateImports?(sourceCode: string): readonly ComponentScanTemplateImport[];
+
+	/**
+	 * Extracts the code by which the template itself declares names for what is in a part of it
+	 * (`{#each items as { Icon }}`, `{items.map(({ Icon }) => <Icon />)}`). A component with such a name is not one of
+	 * another file, and the script does not tell it. Optional: only for a language that has it (Svelte, Astro).
+	 *
+	 * @param sourceCode - The full source text of the component file
+	 * @returns The code of each part; none for a source that is not valid
+	 */
+	extractTemplateScopes?(sourceCode: string): readonly ComponentScanTemplateScope[];
+}
+
+/**
+ * An expression whose functions declare names for a part of a template, as the pieces of its code around the markup in it (as
+ * `code` of a `TemplateNode`). What a language writes otherwise is given as such a function: `(Icon) => 0` for
+ * `{#each icons as Icon}`.
+ */
+export interface ComponentScanTemplateScope {
+	readonly code: readonly string[];
 }
 
 /**

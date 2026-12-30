@@ -226,9 +226,9 @@ describe('disambiguatePretenders', () => {
 			expect(await lint(code)).toStrictEqual(['span']);
 		});
 
-		test('leaves the list as it is when a call that is not a component loader takes the import', async () => {
+		test('leaves none when a call that is not a component loader takes the import', async () => {
 			const code = "const Item = useMemo(() => import('./d'), []);\nexport const C = () => <Item />;";
-			expect(await lint(code)).toStrictEqual(['button', 'li', 'span']);
+			expect(await lint(code)).toStrictEqual([]);
 		});
 
 		test('leaves the list as it is when the import is not assigned to a name', async () => {

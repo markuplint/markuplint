@@ -15,7 +15,7 @@
 
 import type { ImportBinding } from './import-resolver/types.js';
 import type { SourceFile } from './source-file.js';
-import type { VueFile } from './own-components.js';
+import type { OwnedNames, TemplateFile } from './own-components.js';
 import type { GlobalComponentBinding, GlobalComponents, PretenderScanEntry } from './types.js';
 
 import path from 'node:path';
@@ -27,19 +27,10 @@ import { resolveDeclaration, resolveModule } from './dependency-mapper.js';
 import { isComponentBinding, isVueFile, resolveComponentImport } from './import-resolver/index.js';
 import { normalizePath, recordDependency } from './import-resolver/resolve-module-file.js';
 import { loadComponentNameRule } from './scanner-loader.js';
-import { ownComponentsOf } from './own-components.js';
+import { ownershipIn, vueTagsOf } from './own-components.js';
 import { DEFAULT_DEPTH, isPackagePath, isScannable, isTemplateFile } from './scannable.js';
 import { readSourceFile, sourceFileOf } from './source-file.js';
 import { templateComponentOf } from './template/template-component.js';
-
-/**
- * What is no tag of the template of a Vue file: a comment, and a script or a style, which can have a `<` too. One that has no
- * end goes on to the end of the file, so that none is looked for again from each of them.
- */
-const RE_NOT_TEMPLATE =
-	/<!--[\s\S]*?(?:-->|$)|<(script|style)(?=[\s>/])(?:[^>"']|"[^"]*(?:"|$)|'[^']*(?:'|$))*(?:$|(?<=\/)>|>[\s\S]*?(?:<\/\1\s*>|$))/gi;
-
-const RE_START_TAG = /<([a-z][^\s/>]*)/gi;
 
 /**
  * Gives the components of the app that a file has a tag of.
@@ -53,23 +44,22 @@ const RE_START_TAG = /<([a-z][^\s/>]*)/gi;
  * @returns The components; none for a file that is not of Vue
  */
 export async function globalsNamedIn(
-	file: VueFile,
+	file: TemplateFile,
 	globals: GlobalComponents | undefined,
 ): Promise<readonly GlobalComponentBinding[]> {
 	if (!globals || globals.byName.size === 0 || !isVueFile(file.filePath)) {
 		return [];
 	}
-	const template = file.source.replaceAll(RE_NOT_TEMPLATE, '');
 	const found = new Set<GlobalComponentBinding>();
 	const own: string[] = [];
-	let isOwn: ((tag: string) => boolean) | undefined;
-	for (const tag of new Set([...template.matchAll(RE_START_TAG)].map(([, tag]) => tag!))) {
+	let owned: OwnedNames | undefined;
+	for (const tag of vueTagsOf(file.source)) {
 		const global = globals.byName.get(pascalize(tag));
 		if (!global) {
 			continue;
 		}
-		isOwn ??= await ownComponentsOf(file);
-		if (resolveComponentImport(tag, file.bindings, file.filePath) || isOwn(tag)) {
+		owned ??= await ownershipIn(file);
+		if (resolveComponentImport(tag, file.bindings, file.filePath) || owned.ofTag(tag)) {
 			own.push(tag);
 		} else if (resolvesToVueComponent(tag, global.localName)) {
 			found.add(global);
@@ -88,17 +78,20 @@ export async function globalsNamedIn(
  */
 export async function globalComponentOf(
 	tag: string,
-	file: VueFile,
+	file: TemplateFile,
 	globals: GlobalComponents | undefined,
 ): Promise<GlobalComponentBinding | undefined> {
 	const global = globals?.byName.get(pascalize(tag));
-	const isGlobal =
-		global &&
-		isVueFile(file.filePath) &&
-		resolvesToVueComponent(tag, global.localName) &&
-		!resolveComponentImport(tag, file.bindings, file.filePath) &&
-		!(await ownComponentsOf(file))(tag);
-	return isGlobal ? global : undefined;
+	if (
+		!global ||
+		!isVueFile(file.filePath) ||
+		!resolvesToVueComponent(tag, global.localName) ||
+		resolveComponentImport(tag, file.bindings, file.filePath)
+	) {
+		return;
+	}
+	const owned = await ownershipIn(file);
+	return owned.ofTag(tag) ? undefined : global;
 }
 
 /** How the files are read. */
@@ -210,7 +203,7 @@ export async function filesOfGlobals(
 		}
 		// Which binding is a component is told by the parser of the language
 		await loadComponentNameRule(path.extname(next.filePath).toLowerCase());
-		for (const binding of file.module.bindings) {
+		for (const binding of file.bindings) {
 			if (isComponentBinding(binding, next.filePath)) {
 				addImported(binding, next.filePath, next.left - 1);
 			}

@@ -101,13 +101,16 @@ A component loaded with a dynamic import is resolved by the name of the variable
 - The result of `lazy()`, `defineAsyncComponent()`, `dynamic()`, `loadable()` or `Loadable()` is assigned to a variable or to a key of `components` in Vue. The call may be inside another call, such as `memo(lazy(...))`.
 - An awaited `import()` is assigned to a variable (`const { Item } = await import('./Item')`).
 - A `.then` callback assigns an export of the module to a variable (`let Item; import('./Item').then(m => { Item = m.default })`). `Item = m` makes the variable a namespace of the whole module.
+- In Vue, a key of `components` has a function that loads the component (`components: { Item: () => import('./Item.vue') }`).
 
-The last form is supported only when all of these are true:
+The `.then` form is supported only when all of these are true:
 
 - The assignment is the only statement of the callback, or the expression of its arrow function.
 - The variable has no value until then: it has no initializer, or its initializer is `null`, `undefined`, or `$state()` or `$state.raw()` with no argument or with one of those two.
 - The variable is not exported (`export let Item`, `export { Item }`, `export default Item`).
 - Nothing else assigns to the variable. Only the script is checked, so an assignment made by the template, such as `bind:this={Item}`, is not detected.
+
+A variable that holds what an import or `require()` gives is resolved as well: `const Item = ui.Item`, `const Item = require('./Item').Item`.
 
 A call to any other function, such as `useMemo(() => import('./Item'), [])` or your own helper (`lazyWithRetry`), is not resolved by name. Use one of the loaders above or an awaited import instead. An import in a type position (`typeof import('./Item')`) loads nothing and is not followed.
 
@@ -390,13 +393,13 @@ The element that directly wraps a slot, and what the component renders next to i
 The import resolver extracts the import bindings of a component file, which connect the components used in it to the files that define them. It supports:
 
 - Vue `<script setup>` (via `@markuplint/vue-parser/component-scanner`), and the normal `<script>` next to it
-- Vue Options API `<script>` (when there is no `<script setup>`; only imports registered in `components: { ... }` are returned)
-- Svelte `<script>` (via `@markuplint/svelte-parser/component-scanner`; the instance script is used before the module script)
+- Vue Options API `<script>` (when there is no `<script setup>`; only what is registered in `components: { ... }` is returned: imports, `() => import('./Item.vue')`, `require('./Item.vue')`, and members such as `ui.Item`)
+- Svelte `<script>` (via `@markuplint/svelte-parser/component-scanner`; both the instance script and the module script are read, and a name of the instance hides that of the module)
 - Astro frontmatter (via `@markuplint/astro-parser/component-scanner`)
 - MDX top-level ESM (built-in)
 - JS/TS/JSX/TSX (`.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.mts`, `.cts`)
 
-A dynamic import with a string literal specifier (`import('./path')`) is a binding with `type: 'dynamic'`. A template literal without substitutions is such a string too. Other template literals and variables are excluded.
+A dynamic import with a string literal specifier (`import('./path')`) is a binding with `type: 'dynamic'`. So is a variable whose value leads to an import or a `require()` (`const Item = ui.Item`). A template literal without substitutions is such a string too. Other template literals and variables are excluded.
 
 A dynamic import gets the name that it is assigned to if its loader function is passed to a loader. Loaders are recognized by name: `lazy` (also `React.lazy`), `defineAsyncComponent`, `dynamic` (Next.js), and `loadable` and `Loadable` (react-loadable). Other names for a loader are recognized too:
 
@@ -440,7 +443,7 @@ When several scanned files declare components with the same name (e.g., two unre
 
 `disambiguatePretenders` does this. markuplint calls it automatically when it resolves the config, so you don't usually call it yourself. It keeps the entry whose `filePath` and `localName` match the import of that name in the linted file:
 
-- An import takes precedence over a component in the same file.
+- An import takes precedence over a component in the same file. A name that a function or a block declares takes precedence over both.
 - In Vue, a component may refer to itself by its file name if there is no import. Svelte and Astro do not treat the file name as a reference to the file itself.
 - The re-exports of an imported barrel file (`export { X } from`, `export * from`) are followed to the file that declares the component.
 - A component loaded with `lazy(() => import('./b/Item'))` is matched to `b/Item`, as with a static `import`. This also works if one file exports the loader call (`export default lazy(() => import('./b/Item'))`, `export const Slow = lazy(...)`) and another file imports it by any name. The export table has the module that the call loads, and it is followed like a re-export.
@@ -449,7 +452,24 @@ A default export in JSX/TSX without a name is named after its file, so one file 
 
 A name that the file imports from a package (installed or not, directly or through a re-export) is not a component of the project. All scanned components with that name are dropped for that file, even if there is only one. Otherwise a `Button` imported from a package would be linted as the project's own `Button`. To define a pretender for a component from a package, write the entry in the config by hand. An entry without a `filePath` is never changed.
 
-Within a file, a component is the one that the name refers to there. If a file declares a variable with the name (`const Icon = icons[kind]`) and it is not a component that the scanner can analyze, a component of another file with the same name is not used for it.
+Within a file, a component is the one that the name refers to there. If a file declares the name itself, a component of another file that only has the same name is not used for it. This applies to the files that are scanned and to the linted file. What declares a name:
+
+- In JSX/TSX, a variable, a function, a class or a parameter that the tag refers to
+- In MDX, a variable, a function or a class in an `export` statement. The expressions in the text are not read
+- In Vue, a variable or a prop of `<script setup>`, and a component registered in the `components` option
+- In Svelte and Astro, a variable or a prop of the script, and a name that the template declares (`{#each icons as Icon}`, `{icons.map(Icon => <Icon />)}`)
+
+What a tag with such a name is depends on the value:
+
+- A component of the same JSX/TSX file that the scanner can analyze is used for the tags of that file.
+- If the value leads to an import, the tag is that component. `const Icon = ui.Icon` and `const Icon = require('./Icon.vue').default` are followed, and so is a function that loads the component in the `components` option (`components: { Icon: () => import('./Icon.vue') }`).
+- Otherwise, markuplint doesn't know what the tag renders and no pretender is used. Examples are `const Icon = icons[kind]`, a call (`withTheme(Base)`, `memo(Base)`, `shallowRef(Base)`, `$derived(Base)`), and in Vue, Svelte and Astro a variable that the template or the user of the component can set (`let Icon = Base`, `export let Icon = Base`).
+
+If the names of the registered components can't be read (`components: { ...all }`), the name of the tag alone decides, as for a name that the file does not declare.
+
+A pretender applies to all the tags of a file with its name. If a parameter or an `{#each}` declares the name for a part of the file, no pretender is used for the tags outside that part either, even if the file imports the name.
+
+An entry with a `filePath` that you write by hand is treated like a scanned one. To use it for a name that a file declares itself, leave out the `filePath`.
 
 Programs that keep running and resolve pretenders again after files are edited (watch mode, editor extensions) must call [`clearPretenderCaches()`](#clearpretendercaches) after each edit. Otherwise changes such as a renamed export or a new alias in the `tsconfig.json` or the Vite config have no effect until the process ends.
 
@@ -608,7 +628,7 @@ if (binding) {
 
 ### `disambiguatePretenders(pretenders, options)`
 
-Takes a list of pretenders and the linted file. If several entries have the same selector, it keeps the one that the file refers to (see [Components with the same name](#components-with-the-same-name)). Entries without a `filePath`, or whose `selector` isn't a plain identifier, are never changed. markuplint calls this automatically when it resolves the config.
+Takes a list of pretenders and the linted file. If several entries have the same selector, it keeps the one that the file refers to. It drops all the entries, even a single one, for a name that the file imports from a package or declares itself (see [Components with the same name](#components-with-the-same-name)). Entries without a `filePath`, or whose `selector` isn't a plain identifier, are never changed. markuplint calls this automatically when it resolves the config.
 
 ```ts
 import { disambiguatePretenders } from '@markuplint/pretenders';
@@ -621,13 +641,13 @@ const resolved = await disambiguatePretenders(pretenders, {
 
 #### Parameters
 
-| Parameter              | Type                   | Description                                                                                           |
-| ---------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| `pretenders`           | `readonly Pretender[]` | The resolved list of pretenders                                                                       |
-| `options.filePath`     | `string`               | Absolute path of the file being linted                                                                |
-| `options.sourceCode`   | `string`               | Full source text of the file being linted                                                             |
-| `options.dependencies` | `Set<string>`          | A set to which the config files used to resolve imports are added (see [Dependencies](#dependencies)) |
-| `options.cwd`          | `string`               | The project root. Set it when the project itself is under a `node_modules` directory                  |
+| Parameter              | Type                   | Description                                                                                                                                                   |
+| ---------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pretenders`           | `readonly Pretender[]` | The resolved list of pretenders. The path in each `filePath` must be absolute. An entry with a relative path is not dropped for a name that the file declares |
+| `options.filePath`     | `string`               | Absolute path of the file being linted                                                                                                                        |
+| `options.sourceCode`   | `string`               | Full source text of the file being linted                                                                                                                     |
+| `options.dependencies` | `Set<string>`          | A set to which the config files used to resolve imports are added (see [Dependencies](#dependencies))                                                         |
+| `options.cwd`          | `string`               | The project root. Set it when the project itself is under a `node_modules` directory                                                                          |
 
 #### Returns
 
