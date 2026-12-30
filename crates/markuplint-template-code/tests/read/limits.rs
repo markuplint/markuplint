@@ -55,7 +55,9 @@ fn code_that_is_long() {
         assert!(read.nodes.len() <= 2 * long + 3, "{part}");
     }
     let calls = expression(&format!("□{}", ".map(x => a)".repeat(DEPTH)));
-    assert_eq!(calls.declared.len(), DEPTH);
+    assert_eq!(calls.declared.len(), 0);
+    let functions = expression(&format!("{}□", "x => ".repeat(DEPTH)));
+    assert_eq!(functions.declared.len(), DEPTH);
     assert_eq!(calls.nodes.len(), 2);
 }
 

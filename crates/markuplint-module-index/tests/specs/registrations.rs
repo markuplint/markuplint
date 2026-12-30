@@ -186,3 +186,29 @@ export default { components: { Button }, nested: { components: { Y } } }",
         &["Button: Button"],
     ),
 ];
+
+#[test]
+fn a_registration_that_the_component_has_another_one_for_is_none() {
+    check_registrations(
+        Language::TypeScript,
+        &[
+            (
+                "Its own is before that of a mixin",
+                "const mixin = { components: { A: B, C: B } }
+export default { mixins: [mixin], components: { A: D } }",
+                &["C: B"],
+            ),
+            (
+                "A later one of what is spread",
+                "export default { components: { A: B, C: B, ...{ A: D } } }",
+                &["C: B"],
+            ),
+            (
+                "It is after what is spread",
+                "const base = { A: B }
+export default { components: { ...base, A: D } }",
+                &["A: D"],
+            ),
+        ],
+    );
+}

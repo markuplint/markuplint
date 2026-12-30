@@ -27,7 +27,7 @@ use rustc_hash::FxHashSet;
 
 use crate::{
     loaders::{Loaded, Loaders},
-    meaning::{Meaning, Taken},
+    meaning::{Meaning, Taken, Variable},
     syntax::{
         Body, Callable, Value, first_argument, has_key, identifier_of, key_of, only_default, statements, string_of,
         value_of,
@@ -125,16 +125,21 @@ impl<'a, 's> Names<'a, 's> {
         name: &IdentifierReference<'a>,
         path: &mut FxHashSet<SymbolId>,
     ) -> Option<&'a Expression<'a>> {
-        let loaders = &self.loaders;
-        match loaders.meaning_of(name)? {
-            (symbol, Meaning::Variable(it))
-                if it.taken == Taken::All
-                    && loaders.writes(symbol) == 0
-                    && path.len() < MOST_VARIABLES
-                    && path.insert(symbol) =>
-            {
-                it.initializer
-            }
+        let variable = self.variable_of(name, path)?;
+        (variable.taken == Taken::All).then_some(variable.initializer)?
+    }
+
+    /// The variable of a name, if it always is what it is declared with.
+    pub fn variable_of(&self, name: &IdentifierReference<'a>, path: &mut FxHashSet<SymbolId>) -> Option<Variable<'a>> {
+        let (symbol, _) = self.loaders.meaning_of(name)?;
+        let variable = self.held_by(symbol)?;
+        (path.len() < MOST_VARIABLES && path.insert(symbol)).then_some(variable)
+    }
+
+    /// The variable of a symbol, if it always is what it is declared with.
+    pub fn held_by(&self, symbol: SymbolId) -> Option<Variable<'a>> {
+        match self.loaders.meaning_of_symbol(symbol)? {
+            Meaning::Variable(it) if self.loaders.writes(symbol) == 0 => Some(it),
             _ => None,
         }
     }

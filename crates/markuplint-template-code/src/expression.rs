@@ -4,13 +4,13 @@
 //! the other.
 
 use oxc_ast::ast::{
-    Argument, ArrayExpressionElement, BinaryExpression, BindingIdentifier, BindingPattern, CallExpression,
-    Expression as Code, IdentifierName, IdentifierReference, LabelIdentifier, TSIndexSignatureName, TSThisParameter,
-    TemplateLiteral,
+    Argument, ArrayExpressionElement, ArrowFunctionExpression, BinaryExpression, BindingIdentifier, BindingPattern,
+    CallExpression, Expression as Code, Function, IdentifierName, IdentifierReference, LabelIdentifier,
+    TSIndexSignatureName, TSThisParameter, TemplateLiteral,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::Span;
-use oxc_syntax::{identifier::is_identifier_part, number::ToJsString, operator::BinaryOperator};
+use oxc_syntax::{identifier::is_identifier_part, number::ToJsString, operator::BinaryOperator, scope::ScopeFlags};
 use rustc_hash::FxHashMap;
 
 use crate::code::{Alternatives, AnyFunction, Bare, Framework, Joined, units};
@@ -54,7 +54,7 @@ pub struct Expression {
     pub nodes: Vec<Node>,
     /// In the order of the code.
     pub rendered: Vec<Rendered>,
-    /// The names that the functions in the code declare for what is in them (`item` of `items.map(item => …)`). For code
+    /// The names that the functions around the markup in the code declare for it (`item` of `items.map(item => …)`). For code
     /// that cannot be read, which does not tell them, it is every name in it.
     pub declared: Vec<String>,
 }
@@ -153,7 +153,7 @@ fn names_in(joined: &Joined) -> Vec<String> {
     names
 }
 
-/// Finds the names that the code declares, and those that stand for markup. A name in a comment or a string stands for none.
+/// Finds the names that the code declares around markup, and those that stand for markup. A name in a comment or a string stands for none.
 struct Names<'j> {
     joined: &'j Joined,
     /// The places of the markup, with where they are, in the order of the code.
@@ -165,6 +165,15 @@ impl Names<'_> {
     fn name(&mut self, span: Span) {
         if let Some(index) = markup_at(self.joined, span) {
             self.markups.push((span.start, index));
+        }
+    }
+
+    /// Reads a function, whose names are none of the markup's when it has none in it.
+    fn function(&mut self, read: impl FnOnce(&mut Self)) {
+        let (markups, declared) = (self.markups.len(), self.declared.len());
+        read(self);
+        if self.markups.len() == markups {
+            self.declared.truncate(declared);
         }
     }
 }
@@ -184,6 +193,14 @@ impl<'a> Visit<'a> for Names<'_> {
 
     fn visit_label_identifier(&mut self, it: &LabelIdentifier<'a>) {
         self.name(it.span);
+    }
+
+    fn visit_function(&mut self, it: &Function<'a>, flags: ScopeFlags) {
+        self.function(|names| walk::walk_function(names, it, flags));
+    }
+
+    fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
+        self.function(|names| walk::walk_arrow_function_expression(names, it));
     }
 
     fn visit_binding_pattern(&mut self, it: &BindingPattern<'a>) {

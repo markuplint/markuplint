@@ -32,11 +32,23 @@ pub struct Variable<'a> {
     pub name: Ident<'a>,
     pub initializer: Option<&'a Expression<'a>>,
     pub taken: Taken,
+    pub part: Part<'a>,
     /// `export let Item`, which is a prop of a component of Svelte.
     pub is_exported: bool,
+    /// Whether nothing can set it to something else.
+    pub is_const: bool,
 }
 
-/// Which part of its initializer a variable is.
+/// What a variable has of its initializer.
+#[derive(Clone, Copy)]
+pub enum Part<'a> {
+    Whole,
+    Property(JSStr<'a>),
+    /// A property with a default value, which the variable has when there is no such property.
+    Unsure,
+}
+
+/// Which part of its initializer a variable is, as far as it matters for a loader.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Taken {
     All,
@@ -145,35 +157,38 @@ impl<'a> Meanings<'a> {
             if is_of_loop {
                 self.names(&declarator.id, rank);
             } else {
-                self.variable(declarator, rank, is_exported);
+                self.variable(declarator, rank, is_exported, it.kind.is_const());
             }
         }
     }
 
-    fn variable(&mut self, it: &'a VariableDeclarator<'a>, rank: Rank, is_exported: bool) {
-        let with = |name, taken| {
+    fn variable(&mut self, it: &'a VariableDeclarator<'a>, rank: Rank, is_exported: bool, is_const: bool) {
+        let with = |name, taken, part| {
             Meaning::Variable(Variable {
                 name,
                 initializer: it.init.as_ref(),
                 taken,
+                part,
                 is_exported,
+                is_const,
             })
         };
         let pattern = match &it.id {
             BindingPattern::BindingIdentifier(id) => {
-                return self.declare(id.symbol_id.get(), rank, with(id.name, Taken::All));
+                return self.declare(id.symbol_id.get(), rank, with(id.name, Taken::All, Part::Whole));
             }
             BindingPattern::ObjectPattern(pattern) => pattern,
             pattern => return self.names(pattern, rank),
         };
         for property in &pattern.properties {
-            let name = match &property.value {
-                BindingPattern::AssignmentPattern(it) => &it.left,
-                pattern => pattern,
+            let (name, has_default) = match &property.value {
+                BindingPattern::AssignmentPattern(it) => (&it.left, true),
+                pattern => (pattern, false),
             };
             match (name, key_of(&property.key)) {
                 (BindingPattern::BindingIdentifier(id), Some(key)) => {
-                    self.declare(id.symbol_id.get(), rank, with(id.name, taken(key)));
+                    let part = if has_default { Part::Unsure } else { Part::Property(key) };
+                    self.declare(id.symbol_id.get(), rank, with(id.name, taken(key), part));
                 }
                 _ => self.names(name, rank),
             }

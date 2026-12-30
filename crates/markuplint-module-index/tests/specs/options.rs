@@ -1,4 +1,4 @@
-use crate::{Case, check_options};
+use crate::{Case, check_options, check_registered};
 use markuplint_module_index::Language;
 
 #[test]
@@ -131,5 +131,87 @@ export default { mixins: [form, ...all, make()], extends: form, components: { It
         "Where the options are is not known",
         "const it = make(); it.options = { components: { Item: Item } }; export default it",
         &["components.?"],
+    ),
+];
+
+#[test]
+fn what_is_registered_is_followed_to_its_import() {
+    check_registered(Language::TypeScript, REGISTERED);
+}
+
+const REGISTERED: &[Case<'_>] = &[
+    (
+        "It is imported",
+        "import A from './A.vue'
+import * as ui from './ui'
+import { B as Other } from './b'
+export default { components: { A, b: Other, C: ui.C, D: ui } }",
+        &["A: default of ./A.vue", "b: B of ./b", "C: C of ./ui", "D: ?"],
+    ),
+    (
+        "It is loaded when it is needed",
+        "const C = () => import('./C.vue')
+export default { components: {
+A: () => import('./A.vue'),
+B: defineAsyncComponent(() => import('./ui').then(m => m.B)),
+C,
+D() { return import('./D.vue') },
+E: resolve => require(['./E.vue'], resolve),
+F: () => ({ component: import('./F.vue') }),
+} }",
+        &[
+            "A: default of ./A.vue",
+            "B: B of ./ui",
+            "C: default of ./C.vue",
+            "D: ?",
+            "E: ?",
+            "F: ?",
+        ],
+    ),
+    (
+        "It is required",
+        "const A = require('./A.vue').default
+export default { components: { A, B: require('./B.vue'), C: require('./ui').C, D: require(path) } }",
+        &["A: default of ./A.vue", "B: default of ./B.vue", "C: C of ./ui", "D: ?"],
+    ),
+    (
+        "It is written in the file, or is what a function returns",
+        "import Base from './Base.vue'
+export default { components: { A: { template: '<p/>' }, B: wrap(Base), C: isOn ? Base : null } }",
+        &["A: ?", "B: ?", "C: ?"],
+    ),
+    (
+        "It is in what is spread, and in a mixin",
+        "import A from './A.vue'
+const mixin = { components: { A } }
+export default { components: { ...{ B: A } }, mixins: [mixin] }",
+        &["A: default of ./A.vue", "B: default of ./A.vue"],
+    ),
+    (
+        "The component has another one than a mixin, wherever they are written",
+        "import A from './A.vue'
+const mixin = { components: { A: {}, B: A, C: A } }
+export default { mixins: [mixin], components: { A, B: {} }, extends: mixin }",
+        &["A: default of ./A.vue", "B: ?", "C: default of ./A.vue"],
+    ),
+    (
+        "The last one with the name in the object is the component",
+        "import A from './A.vue'
+const base = { A, B: {}, C: A }
+export default { components: { A: {}, ...base, B: A, ...{ C: {} } } }",
+        &["A: default of ./A.vue", "B: default of ./A.vue", "C: ?"],
+    ),
+    (
+        "Two mixins have one name for two things, or for one",
+        "import A from './A.vue'
+const a = { components: { A, B: A } }, b = { components: { A, B: {} } }
+export default { mixins: [a, b] }",
+        &["A: default of ./A.vue", "B: ?"],
+    ),
+    (
+        "A registry that is spread in itself",
+        "const a = { A: {}, ...a }
+export default { components: a }",
+        &["A: ?"],
     ),
 ];
