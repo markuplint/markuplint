@@ -6,7 +6,8 @@ import { resolve } from 'import-meta-resolve';
 
 import { log } from './debug.js';
 import { importModule } from './import-module.js';
-import { fromFileURL, isRelativePath, toFileURL } from './path-utils.js';
+import { fromFileURL, toFileURL } from './path-utils.js';
+import { locatePackage, splitSpecifier } from './resolve-module.js';
 
 const gLog = log.extend('general-import');
 const gLogSuccess = gLog.extend('success');
@@ -105,20 +106,13 @@ export async function generalImport<T>(name: string): Promise<T | null> {
  * - The package cannot be found at all
  */
 function resolvePackageSubpath(name: string): string | null {
-	if (path.isAbsolute(name) || isRelativePath(name)) {
+	const given = splitSpecifier(name);
+	if (!given?.subpath) {
 		return null;
 	}
+	const { packageName, subpath } = given;
 
-	const packageName = name.startsWith('@') ? name.split('/').slice(0, 2).join('/') : name.split('/')[0];
-	if (!packageName) {
-		return null;
-	}
-	const subpath = name.slice(packageName.length + 1);
-	if (!subpath) {
-		return null;
-	}
-
-	const pkgDir = resolvePackageDir(packageName);
+	const pkgDir = locatePackage(packageName);
 	if (!pkgDir) {
 		return null;
 	}
@@ -141,46 +135,4 @@ function resolvePackageSubpath(name: string): string | null {
 		}
 		return null;
 	}
-}
-
-function resolvePackageDir(packageName: string): string | null {
-	// Try CJS require.resolve first — it can often resolve package.json
-	// even when the ESM exports map doesn't include it
-	try {
-		return path.dirname(require.resolve(`${packageName}/package.json`));
-	} catch (error) {
-		if (isFatalError(error)) {
-			throw error;
-		}
-		// Fall through
-	}
-
-	// Fall back to import-meta-resolve to find the main entry, then walk up
-	try {
-		const mainUrl = resolve(packageName, import.meta.url);
-		const mainPath = mainUrl.startsWith('file:') ? fromFileURL(mainUrl) : mainUrl;
-		let dir = path.dirname(mainPath);
-		for (let i = 0; i < 10; i++) {
-			try {
-				require(path.join(dir, 'package.json'));
-				return dir;
-			} catch (innerError) {
-				if (isFatalError(innerError)) {
-					throw innerError;
-				}
-				const parent = path.dirname(dir);
-				if (parent === dir) {
-					break; // Reached filesystem root
-				}
-				dir = parent;
-			}
-		}
-	} catch (error) {
-		if (isFatalError(error)) {
-			throw error;
-		}
-		// Package not found at all
-	}
-
-	return null;
 }
