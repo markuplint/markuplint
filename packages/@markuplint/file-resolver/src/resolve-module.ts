@@ -1,8 +1,8 @@
+import { realpathSync } from 'node:fs';
 import module, { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { isFatalError } from '@markuplint/shared';
 import { resolve } from 'import-meta-resolve';
 
 import { log } from './debug.js';
@@ -28,6 +28,7 @@ interface PnpApi {
 		issuer: string,
 		options: { readonly conditions: ReadonlySet<string> },
 	): string | null;
+	resolveToUnqualified(request: string, issuer: string): string | null;
 }
 
 /**
@@ -111,16 +112,11 @@ export function locateModule(name: string, parent = SELF): string | null {
  * @returns The directory of the package, or `null` when it is not found
  */
 export function locatePackage(packageName: string, parent = SELF): string | null {
-	const require = createRequire(parent);
-	// CommonJS finds the file of a package without an entry as well
-	try {
-		return path.dirname(require.resolve(`${packageName}/package.json`));
-	} catch (error) {
-		if (isFatalError(error)) {
-			throw error;
-		}
-		// Its `exports` do not have it: go up from its entry
+	const installed = locateInstalled(packageName, parent);
+	if (installed !== null) {
+		return installed;
 	}
+	// The name of the package that has the file is resolved by its `exports`
 	const entry = resolveFrom(packageName, parent);
 	let dir = entry && path.dirname(entry);
 	while (dir) {
@@ -131,6 +127,22 @@ export function locatePackage(packageName: string, parent = SELF): string | null
 		dir = above === dir ? null : above;
 	}
 	return null;
+}
+
+/**
+ * The directories to look in are those of `require.resolve`, but not its result: where no `node_modules` is above the file, that of
+ * Bun gives the package in its global cache, or downloads it (https://bun.com/docs/runtime/auto-install).
+ */
+function locateInstalled(packageName: string, parent: string): string | null {
+	const pnp = findPnp(parent);
+	if (pnp) {
+		return orNotFound(packageName, parent, () => pnp.resolveToUnqualified(packageName, parent));
+	}
+	const directories = createRequire(parent).resolve.paths(`${packageName}/package.json`) ?? [];
+	const directory = directories
+		.map(nodeModules => path.join(nodeModules, packageName))
+		.find(dir => isFile(path.join(dir, 'package.json')));
+	return directory ? realpathSync(directory) : null;
 }
 
 /**
@@ -146,21 +158,30 @@ export function splitSpecifier(name: string): { readonly packageName: string; re
 	return { packageName, subpath: segments.join('/') };
 }
 
+/** Resolves a specifier to a path, which need not exist. */
+function resolveFrom(name: string, parent: string): string | null {
+	const pnp = findPnp(parent);
+	const found = orNotFound(name, parent, () =>
+		pnp
+			? pnp.resolveRequest(name, parent, { conditions: new Set(['node', 'import', 'default']) })
+			: fromURL(resolve(name, urlOf(parent))),
+	);
+	// A module of the runtime has no file
+	return found && path.isAbsolute(found) ? path.normalize(found) : null;
+}
+
+/** The packages of Plug'n'Play are in archives and not in `node_modules`, and `import-meta-resolve` knows only the latter. */
+function findPnp(parent: string): PnpApi | null {
+	return (module as { findPnpApi?: (path: string) => PnpApi | null }).findPnpApi?.(parent) ?? null;
+}
+
 /**
- * Resolves a specifier to a path, which need not exist.
- *
  * The `catch` is not guarded by `isFatalError()`: a name that is no specifier (`a%2Fb`) is reported with a `TypeError`. An error
  * without a `code` does not come from a resolver, and is thrown.
  */
-function resolveFrom(name: string, parent: string): string | null {
+function orNotFound(name: string, parent: string, find: () => string | null): string | null {
 	try {
-		// The packages of Plug'n'Play are in archives and not in `node_modules`, and `import-meta-resolve` knows only the latter
-		const pnp = (module as { findPnpApi?: (path: string) => PnpApi | null }).findPnpApi?.(parent);
-		const found = pnp
-			? pnp.resolveRequest(name, parent, { conditions: new Set(['node', 'import', 'default']) })
-			: fromURL(resolve(name, urlOf(parent)));
-		// A module of the runtime has no file
-		return found && path.isAbsolute(found) ? path.normalize(found) : null;
+		return find();
 	} catch (error) {
 		if (error instanceof Error && 'code' in error) {
 			rLog('Not found "%s" from "%s": %s', name, parent, error.message);

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { ConfigProvider } from './config-provider.js';
 import { getFile } from './ml-file/index.js';
-import { findModule, findPackageDirectory, locateModule, nameOfModule } from './resolve-module.js';
+import { findModule, findPackageDirectory, locateModule, locatePackage, nameOfModule } from './resolve-module.js';
 import { resolveNameOrAbsPath } from './resolve-name-or-abs-path.js';
 import { resolveParser } from './resolve-parser.js';
 import { resolvePlugins } from './resolve-plugins.js';
@@ -170,6 +170,13 @@ describe('findModule', () => {
 		await write(path.join(modules, 'no-entry', 'package.json'), { name: 'no-entry', exports: './nothing.js' });
 		expect(findModule('no-entry', app)).toBeNull();
 		expect(findPackageDirectory('no-entry', app)).toBe(path.join(modules, 'no-entry'));
+	});
+
+	// The resolver of Bun takes a package from its global cache there
+	test('nothing is found from a directory that is below no `node_modules`', () => {
+		const parent = path.resolve('/project', 'index.js');
+		expect(locatePackage('@markuplint/config-presets', parent)).toBeNull();
+		expect(locateModule('@markuplint/config-presets/preset.recommended.json', parent)).toBeNull();
 	});
 
 	test('a name of `imports` of the project, and the project by its own name', async () => {
