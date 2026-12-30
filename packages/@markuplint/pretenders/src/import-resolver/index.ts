@@ -10,8 +10,8 @@
  *
  * ## Supported frameworks
  *
- * - Vue `<script setup>` (via `@markuplint/vue-parser/component-scanner`)
- * - Vue Options API `components` property (fallback; built-in extraction of the block)
+ * - Vue `<script setup>` (via `@markuplint/vue-parser/component-scanner`), and the `<script>` next to it
+ * - Vue Options API `components` property (without `<script setup>`; built-in extraction of the block)
  * - Svelte `<script>` tags (via `@markuplint/svelte-parser/component-scanner`), and the
  *   `{#await import('./C.svelte') then { default: C }}` blocks of the template (its scanner's
  *   `extractTemplateImports`), read as the `const { default: C } = await import('./C.svelte')`
@@ -53,6 +53,7 @@
  */
 
 import type { ComponentScanScriptSource } from '../component-scanner.js';
+import type { ScriptSourceBlock } from './extract-script-source.js';
 import type { ImportBinding, ImportAnalysisResult } from './types.js';
 import type { IntegrationPoints } from '@markuplint/ml-ast';
 
@@ -162,15 +163,9 @@ export async function analyzeImports(filePath: string, source: string): Promise<
 		return { bindings: sourceFileOf(filePath, source).module.bindings };
 	}
 
-	// Vue Options API requires special handling: extract regular <script>,
-	// parse imports, then filter to only those registered in `components: { ... }`
 	if (framework === 'vue') {
-		const scriptSource = await extractScriptSource(filePath, source, framework);
-		if (!scriptSource) {
-			return analyzeVueOptionsApi(source);
-		}
-		const bindings = parseScript(scriptSource);
-		return { bindings };
+		const setup = await extractScriptSource(filePath, source, framework);
+		return { bindings: vueBindings(setup && parseScript(setup), extractVueScript(source)) };
 	}
 
 	const scriptSource = await extractScriptSource(filePath, source, framework);
@@ -252,33 +247,44 @@ function distinct(specifiers: readonly string[]): string[] {
 	return [...new Set(specifiers)];
 }
 
-function analyzeVueOptionsApi(source: string): ImportAnalysisResult {
-	const scriptBlock = extractVueScript(source);
-	if (!scriptBlock) {
-		return { bindings: [] };
+/**
+ * The imports that the template of a Vue file has. With `<script setup>`, these are all of it and of the `<script>` next to
+ * it, whose top level it shares, and without it, those that the `components` option registers.
+ *
+ * @param setup - The imports of `<script setup>`, or `null` when the file has none
+ * @param script - The other block
+ * @returns The imports, first those that come first for a tag
+ * @see https://vuejs.org/api/sfc-script-setup.html#usage-alongside-normal-script
+ */
+function vueBindings(
+	setup: readonly ImportBinding[] | null,
+	script: ScriptSourceBlock | null,
+): readonly ImportBinding[] {
+	if (!script) {
+		return setup ?? [];
 	}
-
-	const allBindings = parseScript(scriptBlock);
+	const imported = parseScript(script);
 	const { registrations, isBroken } = sourceFileOf(
-		isJsxLang(scriptBlock.lang) ? 'script.tsx' : 'script.ts',
-		scriptBlock.content,
+		isJsxLang(script.lang) ? 'script.tsx' : 'script.ts',
+		script.content,
 	).module;
 
-	if (registrations.length === 0) {
-		// The option can be in the statement with the syntax error. Most of what a component imports from files of
-		// components is registered, so none is left out while it is edited
-		return { bindings: isBroken ? allBindings : [] };
-	}
+	// The option can be in the statement with the syntax error. Most of what a component imports from files of
+	// components is registered, so none is left out while it is edited
+	const isUnread = registrations.length === 0 && isBroken;
 
 	// The binding of an import that is registered, in the order of the imports. A template names it
 	// by the key it is registered under (`registeredAs`), which is not the name of the binding for
 	// `Btn: MyButton` or `'foo-bar': Foo`.
-	const bindings = allBindings.flatMap(binding =>
+	const registered = imported.flatMap(binding =>
 		registrations
 			.filter(({ name }) => name === binding.localName)
 			.map(({ key }) => (key === binding.localName ? binding : { ...binding, registeredAs: key })),
 	);
-	return { bindings };
+	if (setup) {
+		return [...setup, ...imported, ...registered.filter(binding => binding.registeredAs !== undefined)];
+	}
+	return isUnread ? imported : registered;
 }
 
 /**
@@ -386,11 +392,11 @@ export function isComponentBinding(binding: ImportBinding, filePath: string): bo
  * @param filePath - The file the template is in, if the language should decide the lookup
  * @returns The matching import binding, or `undefined` if no match is found
  */
-export function resolveComponentImport(
+export function resolveComponentImport<Binding extends ImportBinding>(
 	componentName: string,
-	bindings: readonly ImportBinding[],
+	bindings: readonly Binding[],
 	filePath?: string,
-): ImportBinding | undefined {
+): Binding | undefined {
 	if (isVueFile(filePath)) {
 		for (const name of vueSetupNames(componentName)) {
 			const found = bindings.find(b => registeredName(b) === name);
@@ -429,11 +435,11 @@ export function resolveComponentImport(
  * @param filePath - The file the bindings are in
  * @returns The matching import binding, or `undefined` if no match is found
  */
-export function resolveSelectorImport(
+export function resolveSelectorImport<Binding extends ImportBinding>(
 	selector: string,
-	bindings: readonly ImportBinding[],
+	bindings: readonly Binding[],
 	filePath: string,
-): ImportBinding | undefined {
+): Binding | undefined {
 	if (!isVueFile(filePath)) {
 		return resolveComponentImport(selector, bindings);
 	}

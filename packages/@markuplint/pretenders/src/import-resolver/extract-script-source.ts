@@ -19,31 +19,43 @@ export interface ScriptSourceBlock {
 	readonly offset: number;
 	/** The `lang` attribute of the start tag as written, when it has one */
 	readonly lang?: string;
+	/** The `src` attribute of the start tag: the file that has the script, in place of the content, which is then empty */
+	readonly src?: string;
 }
 
 /**
  * Matches only a regular `<script>` block, never `<script setup>`.
  */
 export function extractVueScript(source: string): ScriptSourceBlock | null {
-	const re = /<script(?:\s[^>]*)?>/gi;
+	// A start tag or a block without an end has no other after it, so none is looked for
+	const re = /<script(?:\s[^>]*)?(?:>|$)/gi;
 	let match: RegExpExecArray | null;
 
 	while ((match = re.exec(source)) !== null) {
 		const startTag = match[0];
 
+		if (!startTag.endsWith('>')) {
+			return null;
+		}
+
 		// Skip <script setup> blocks
-		if (/\bsetup\b/i.test(startTag)) {
+		if (attributeOf(startTag, 'setup') !== undefined) {
 			continue;
 		}
 
 		const contentStart = match.index + startTag.length;
+		const src = attributeOf(startTag, 'src');
+		if (src) {
+			// It may have no end tag (`<script src="./item.js" />`)
+			return { content: '', offset: contentStart, src };
+		}
 		const remaining = source.slice(contentStart);
 		const endMatch = /<\/script\s*>/i.exec(remaining);
 		if (!endMatch) {
-			continue;
+			return null;
 		}
 
-		const lang = langOf(startTag);
+		const lang = attributeOf(startTag, 'lang');
 
 		return {
 			content: remaining.slice(0, endMatch.index),
@@ -56,16 +68,16 @@ export function extractVueScript(source: string): ScriptSourceBlock | null {
 }
 
 /**
- * The value of the `lang` attribute of a start tag. The attributes are read one by one, so that
+ * The value of an attribute of a start tag, empty when it has none. The attributes are read one by one, so that
  * ` lang='tsx'` inside the quoted value of another attribute is not one. (`@markuplint/vue-parser`
- * reads the `<script setup>` block the same way; this package reads the other one.)
+ * reads the `lang` of the `<script setup>` block the same way; this package reads the other one.)
  */
-function langOf(startTag: string): string | undefined {
+function attributeOf(startTag: string, attribute: string): string | undefined {
 	for (const [, name, double, single, bare] of startTag.matchAll(
 		/\s([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g,
 	)) {
-		if (name?.toLowerCase() === 'lang') {
-			return double ?? single ?? bare;
+		if (name?.toLowerCase() === attribute) {
+			return double ?? single ?? bare ?? '';
 		}
 	}
 	return undefined;

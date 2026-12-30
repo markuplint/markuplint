@@ -373,8 +373,8 @@ The element that directly wraps a slot, and what the component renders next to i
 
 The import resolver extracts the import bindings of a component file, which connect the components used in it to the files that define them. It supports:
 
-- Vue `<script setup>` (via `@markuplint/vue-parser/component-scanner`)
-- Vue Options API `<script>` (fallback when no `<script setup>`; only imports registered in `components: { ... }` are returned)
+- Vue `<script setup>` (via `@markuplint/vue-parser/component-scanner`), and the normal `<script>` next to it
+- Vue Options API `<script>` (when there is no `<script setup>`; only imports registered in `components: { ... }` are returned)
 - Svelte `<script>` (via `@markuplint/svelte-parser/component-scanner`; the instance script is used before the module script)
 - Astro frontmatter (via `@markuplint/astro-parser/component-scanner`)
 - MDX top-level ESM (built-in)
