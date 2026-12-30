@@ -67,6 +67,16 @@ const FRAGMENTS: ReadonlySet<string> = new Set(['#ps:SlotElement', '#ps:SvelteFr
 const RENDERS_WHAT_IS_NOT_WRITTEN: ReadonlySet<string> = new Set(['HtmlTag', 'RenderTag', 'SlotElement']);
 
 /**
+ * What the compiler skips between the attributes of a tag: the characters of `\s` in JavaScript, not the white space of HTML.
+ *
+ * @see https://tc39.es/ecma262/#prod-WhiteSpace
+ * @see https://tc39.es/ecma262/#prod-LineTerminator
+ */
+const WHITE_SPACE: readonly string[] = [
+	...'\t\n\v\f\r \u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF',
+];
+
+/**
  * Parser implementation for Svelte component templates.
  * Extends the base Parser to handle Svelte elements, text, comments,
  * expression tags, control flow blocks (`{#if}`, `{#each}`, `{#await}`,
@@ -78,6 +88,7 @@ export class SvelteParser extends Parser<SvelteNode> {
 		super({
 			endTagType: 'xml',
 			commentsInTag: true,
+			spaceChars: WHITE_SPACE,
 			tagNameCaseSensitive: true,
 			// A value in `{…}` is JavaScript
 			attrExpressionLanguage: 'javascript',
@@ -513,6 +524,7 @@ export class SvelteParser extends Parser<SvelteNode> {
 			startState:
 				// is shorthand attribute
 				token.raw.trim().startsWith('{') ? AttrState.BeforeValue : AttrState.BeforeName,
+			hasExpressions: true,
 		});
 
 		if (attr.type === 'spread') {
@@ -557,9 +569,9 @@ export class SvelteParser extends Parser<SvelteNode> {
 		//
 		// @see https://svelte.dev/docs/svelte/basic-markup#Element-attributes
 		//
-		// A value with text around the expression (`page/{p}`) or several expressions is a string. The
-		// tokens stay those of the source (the quotes are the quotes), and the expression is
-		// `potentialValue`.
+		// The tokens stay those of the source (the quotes are the quotes), and the expression is
+		// `potentialValue`. A value with text around the expression (`page/{p}`) or several expressions is a string:
+		// `expressionRanges` tells where they are in it.
 		if (
 			!isDynamicValue &&
 			attr.name.raw !== '' &&
@@ -571,8 +583,10 @@ export class SvelteParser extends Parser<SvelteNode> {
 			potentialValue = attr.value.raw.slice(1, -1);
 		}
 
+		const { expressionRanges, ...rest } = attr;
 		return {
-			...attr,
+			...rest,
+			...(expressionRanges && potentialValue == null ? { expressionRanges } : {}),
 			isDynamicValue,
 			potentialName,
 			...(potentialValue == null ? {} : { potentialValue }),

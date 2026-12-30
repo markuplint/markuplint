@@ -213,3 +213,75 @@ describe('the text that an expression renders', () => {
 		expect(textsOf(code)).toBeUndefined();
 	});
 });
+
+describe('where a value ends, as the compiler of Svelte reads it', () => {
+	test.each([
+		[`alt="{b ? "c" : "d"}"`],
+		[`alt='{b ? 'c' : 'd'}'`],
+		[`class="f {b ? "c" : "d"} {e["f"]}"`],
+		[`class="{fn({ a: "}" })}"`],
+		[`class="{/"}/.test(a)}"`],
+		[`class="{/* " } */ a}"`],
+		[`on:click="{() => go("x")}"`],
+		[`class=f{b ? "c" : "d"}`],
+		['class=f{a > b}'],
+		['class=f{b}g'],
+		['class={a}{b}'],
+		['class={a}g'],
+		['class={a > b}g{c}h'],
+		['class = {a}{b}'],
+		['href={a}/{b}'],
+		['title="}"'],
+		['title=}'],
+	])('%s is one attribute', code => {
+		expect(attrsOf(`<p ${code} id="x">a</p>`).map(attr => attr.raw)).toStrictEqual([code, 'id="x"']);
+	});
+
+	test('a value without quotes that has more than one expression has no quotes', () => {
+		const [attr] = attrsOf('<p class={a}{b}></p>');
+		expect([attr.startQuote.raw, attr.value.raw, attr.endQuote.raw]).toStrictEqual(['', '{a}{b}', '']);
+	});
+
+	test.each([
+		['class="a {b} c{d}"', ['{b}', '{d}']],
+		[`class='{a ? "b" : '}'}c'`, [`{a ? "b" : '}'}`]],
+		['class=a{b}', ['{b}']],
+		['class={a}{b}', ['{a}', '{b}']],
+		['class={a}b', ['{a}']],
+	])('%s tells where its expressions are', (code, expected) => {
+		const [attr] = attrsOf(`<p ${code}></p>`);
+		expect(attr.expressionRanges.map(({ start, end }) => attr.value.raw.slice(start, end))).toStrictEqual(expected);
+		expect(attr.isDynamicValue).toBeUndefined();
+	});
+
+	test.each(['class="a"', 'class={a}', 'class="{a}"', 'class', '{a}'])('%s has no text with expressions', code => {
+		const [attr] = attrsOf(`<p ${code}></p>`);
+		expect(attr.expressionRanges).toBeUndefined();
+	});
+
+	test.each([
+		['{a}{b}', ['{a}', '{b}']],
+		['{a}class="b"', ['{a}', 'class="b"']],
+		['{...a}{...b}', ['{...a}', '{...b}']],
+		['{@attach a}class="b"', ['{@attach a}', 'class="b"']],
+		['class={a} {b}', ['class={a}', '{b}']],
+		['class={a}\ng', ['class={a}', 'g']],
+		['class="{a}\r\n{b}"\r\ng', ['class="{a}\r\n{b}"', 'g']],
+		['class={a}{b}\u00A0g', ['class={a}{b}', 'g']],
+		['class=f\u00A0g', ['class=f', 'g']],
+		['class={a}{b}`', ['class={a}{b}', '`']],
+		['class="a"\u00A0g', ['class="a"', 'g']],
+		['class\u00A0=\u00A0a\u3000g\u00A0', ['class\u00A0=\u00A0a', 'g']],
+	])('%j is two attributes', (code, expected) => {
+		expect(attrsOf(`<p ${code}>a</p>`).map(attr => attr.raw)).toStrictEqual(expected);
+	});
+
+	test.each(['class={a}', 'class={a}g', 'class=f{b}', 'class=f', 'class="{b ? "c" : "d"}"'])(
+		'the solidus of %s/> is that of the tag',
+		code => {
+			const [el] = parser.parse(`<br ${code}/>`).nodeList;
+			expect(el.attributes.map(attr => attr.raw)).toStrictEqual([code]);
+			expect(el.tagCloseChar).toBe('/>');
+		},
+	);
+});
