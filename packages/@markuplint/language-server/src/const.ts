@@ -57,7 +57,8 @@ export const BUNDLED_PARSER_LOAD_COMPAT_ERROR =
 	'The markuplint bundled with the language server (v{0}) cannot load {1*} from {2*} because the markuplint installed there is incompatible with Node.js 22+. Upgrade it to markuplint@4.10.0 or later, then restart the language server.';
 
 /**
- * Error message shown when the configuration needs `@markuplint/pretenders` (`pretenders.scan`, `pretenders.auto`,
+ * Error message shown when the configuration needs `@markuplint/pretenders`
+ * (`pretenders.scan`, `pretenders.auto`, `pretenders.globalComponents`,
  * or a pretender that has a `filePath`) and the markuplint bundled with the language server is the one in use.
  * markuplint does not install `@markuplint/pretenders` and the extension does not bundle it, and the bundled
  * `@markuplint/file-resolver` imports it relative to itself, so installing it in the workspace is not enough
