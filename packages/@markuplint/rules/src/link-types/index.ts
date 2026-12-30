@@ -46,10 +46,6 @@ export default createRule<boolean, Options>({
 				return;
 			}
 
-			if (relAttr.isDynamicValue) {
-				return;
-			}
-
 			// A prop that the component may take for itself is not an attribute that the markup tells (`MLAttr#mayBeConsumed`)
 			if (relAttr.mayBeConsumed) {
 				return;

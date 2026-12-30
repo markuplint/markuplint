@@ -3515,3 +3515,26 @@ test.each<[string, string[]]>([
 		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
 	},
 );
+
+test('[require-accessible-name-240] Svelte: a value with an expression in it counts only where it may give a name', async () => {
+	const options = {
+		parser: { '.*': '@markuplint/svelte-parser' },
+		specs: { '.*': '@markuplint/svelte-spec' },
+	};
+	for (const [code, raws] of [
+		['<button id="a-{b}"></button>', ['<button id="a-{b}">']],
+		['<button><img src="a" id="a-{b}"></button>', ['<button>']],
+		['<a href="/{a}"><span data-a="b{c}"></span></a>', ['<a href="/{a}">']],
+		['<label for="x">a</label><input id="a-{b}">', ['<input id="a-{b}">']],
+		['<button title="{a}b"></button>', []],
+		['<button><img alt="{a}b"></button>', []],
+		['<label for="a-{b}">a</label><input id="a-{b}">', []],
+		['<label for="a-1">a</label><input id="a-{b}">', []],
+	] as const) {
+		const { violations } = await mlRuleTest(rule, code, options);
+		expect(
+			violations.map(({ raw }) => raw),
+			code,
+		).toStrictEqual(raws);
+	}
+});

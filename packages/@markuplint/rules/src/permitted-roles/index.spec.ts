@@ -403,3 +403,22 @@ test('[permitted-roles-030] a role prop that a component whose `as` attribute na
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[permitted-roles-031] Svelte: a token beside an expression is judged, and the expression is not', async () => {
+	const options = {
+		parser: { '.*': '@markuplint/svelte-parser' },
+		specs: { '.*': '@markuplint/svelte-spec' },
+	};
+	for (const [code, raws] of [
+		['<a role="{a} heading" href="a">a</a>', ['heading']],
+		['<meta role="a {b}">', ['a']],
+		['<meta role="a{b}">', []],
+		['<a role="{a} button" href="a">a</a>', []],
+	] as const) {
+		const { violations } = await mlRuleTest(rule, code, options);
+		expect(
+			violations.map(({ raw }) => raw),
+			code,
+		).toStrictEqual(raws);
+	}
+});

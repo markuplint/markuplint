@@ -325,3 +325,18 @@ test.each([
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test.each([
+	["<p class='a {b}'>c</p>", '<p class="a {b}">c</p>'],
+	['<p class=\'a{b ? "c" : "d"}\'>c</p>', '<p class="a{b ? "c" : "d"}">c</p>'],
+	['<p class=a{b}>c</p>', '<p class="a{b}">c</p>'],
+	['<p class={a}{b}>c</p>', '<p class="{a}{b}">c</p>'],
+])(
+	'[attr-value-quotes-022] Svelte: a text with an expression in it is quoted as any text is: %s',
+	async (code, fixed) => {
+		const config = { parser: { '.*': '@markuplint/svelte-parser' } };
+		expect((await mlRuleTest(rule, code, config)).violations).toHaveLength(1);
+		expect((await mlRuleTest(rule, code, config, true)).fixedCode).toBe(fixed);
+		expect((await mlRuleTest(rule, fixed, config)).violations).toStrictEqual([]);
+	},
+);

@@ -93,3 +93,22 @@ test('[no-unknown-role-010] a role that a spread after it may override is not ju
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[no-unknown-role-011] Svelte: a token beside an expression is judged, and the expression is not', async () => {
+	const options = {
+		parser: { '.*': '@markuplint/svelte-parser' },
+		specs: { '.*': '@markuplint/svelte-spec' },
+	};
+	for (const [code, raws] of [
+		['<div role="foo {a}">a</div>', ['foo']],
+		['<div role="{a} foo">a</div>', ['foo']],
+		['<div role="{a} b-{c} button">a</div>', []],
+		['<div role="foo {a}" {...b}>a</div>', []],
+	] as const) {
+		const { violations } = await mlRuleTest(rule, code, options);
+		expect(
+			violations.map(({ raw }) => raw),
+			code,
+		).toStrictEqual(raws);
+	}
+});

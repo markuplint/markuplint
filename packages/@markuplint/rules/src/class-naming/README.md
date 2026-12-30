@@ -27,6 +27,8 @@ Not included in any preset: this rule has no default pattern (`class-naming: tru
 <div class="block"></div>
 ```
 
+In Svelte, the classes that are written beside an expression are checked, and those that an expression is a part of are not: `class="card {x} b-{c}"` is checked for `card` only.
+
 ---
 
 ## Configuration example

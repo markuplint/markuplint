@@ -572,3 +572,19 @@ test.each([
 	});
 	expect(violations).toStrictEqual(expected);
 });
+
+test.each([
+	['<p class="a {b}">c</p>', []],
+	['<p class="B {b}">c</p>', ['B']],
+	['<p class="B-{b} {b} a{b}">c</p>', []],
+	['<p class="\'{b}\'">c</p>', []],
+	['<p class={b}>c</p>', []],
+])('[class-naming-020] Svelte: only the classes that are known are judged: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		parser: { '.*': '@markuplint/svelte-parser' },
+		rule: '/^[a-z]+$/',
+	});
+	expect(violations.map(violation => violation.message)).toStrictEqual(
+		expected.map(name => `The "${name}" class name is unmatched with the below patterns: "/^[a-z]+$/"`),
+	);
+});
