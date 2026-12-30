@@ -5813,3 +5813,28 @@ describe('the values that htmx takes', () => {
 		expect((await mlRuleTest(rule, code, jsx)).violations).toStrictEqual([]);
 	});
 });
+
+test('[no-invalid-attr-value-411] Svelte: a value that has an expression in it is not judged', async () => {
+	const options = { parser: { '.*': '@markuplint/svelte-parser' }, specs: { '.*': '@markuplint/svelte-spec' } };
+	for (const code of [
+		'<a href="/blog/{slug}">a</a>',
+		'<a href="//{host}/a">a</a>',
+		'<a href={base}/{slug}>a</a>',
+		'<img src="/{n}.png" alt="" width="{w}0" height={h}0>',
+		'<button type="{b ? "submit" : "button"}">a</button>',
+		'<p lang="en-{b}">a</p>',
+		'<p lang="\'{b}\'">a</p>',
+		'<p lang="`{b}`">a</p>',
+	]) {
+		expect((await mlRuleTest(rule, code, options)).violations, code).toStrictEqual([]);
+	}
+	expect((await mlRuleTest(rule, '<img src="a.png" alt="" width="a">', options)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 32,
+			message: 'It includes unexpected characters. The "width" attribute expects non-negative integer',
+			raw: 'a',
+		},
+	]);
+});

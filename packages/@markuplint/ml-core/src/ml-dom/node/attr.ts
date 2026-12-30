@@ -1,10 +1,10 @@
 import type { MLElement } from './element.js';
 import type { AttributeNodeType } from './types.js';
 import type { LiteralRenderingContext } from '../helper/literal-values.js';
-import type { ExpressionLanguage, MLASTAttr, MLASTTextPiece } from '@markuplint/ml-ast';
+import type { ExpressionLanguage, MLASTAttr, MLASTExpressionRange, MLASTTextPiece } from '@markuplint/ml-ast';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 import type { MLMLSpec } from '@markuplint/ml-spec';
-import type { DecodedAttrValue } from '@markuplint/shared';
+import type { AttrValueDecoding, DecodedAttrValue } from '@markuplint/shared';
 import type { LiteralExpression } from '@markuplint/parser-utils';
 
 import { compileDirectivePatterns, resolveDirective } from '@markuplint/ml-spec';
@@ -171,6 +171,13 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	readonly isExpressionValue?: true;
 
 	/**
+	 * Where the expressions are in a value that is a text with expressions in it (`a-{b}` of Svelte), as offsets in the
+	 * `raw` of {@link MLAttr.valueNode}. Such a value is not {@link MLAttr.isExpressionValue}, as its quotes and its text are
+	 * those of a string, but what is in these ranges is code: a rule that judges how the text is written passes over them.
+	 */
+	readonly expressionRanges?: readonly MLASTExpressionRange[];
+
+	/**
 	 * The token representing the attribute name, or null for spread attributes.
 	 */
 	readonly nameNode: MLToken | null = null;
@@ -266,6 +273,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 		this.endQuote = new MLToken(this._astToken.endQuote);
 		this.candidate = this._astToken.candidate;
 		this.#potentialValue = this._astToken.potentialValue ?? this.valueNode?.raw ?? '';
+		this.expressionRanges = this._astToken.expressionRanges;
 		this.#isPretended = isPretendedAttr(this._astToken);
 
 		// The language that the value is written in, when the value is code of a language that can be read as a literal
@@ -368,9 +376,10 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	}
 
 	/**
-	 * Whether the value of this attribute is not known: the code is not a literal (`{cond}`), the
-	 * framework renders a literal in a way that is not known (`disabled={""}`), or the attribute is
-	 * not output ({@link MLAttr.isAbsent}), where there is no value to read.
+	 * Whether the value of this attribute is not known: the code is not a literal (`{cond}`), the text has an
+	 * expression in it (`a-{b}`, of which {@link MLAttr.knownTexts} tells what is known), the framework renders a
+	 * literal in a way that is not known (`disabled={""}`), or the attribute is not output ({@link MLAttr.isAbsent}),
+	 * where there is no value to read.
 	 *
 	 * It is not whether the value is written as code (that is {@link MLAttr.isExpressionValue}): a
 	 * literal that is written as code (`aria-busy={true}`) is rendered by the framework to a value
@@ -687,12 +696,16 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * Whether the name of this attribute reaches the DOM through the DOM API (`setAttribute`) and
 	 * not through the HTML parser of the browser: what the parser says of its language
 	 * (`MLDocument#attrNameRoute`), and for a parser that says it of a dynamic attribute only
-	 * (Svelte), whether this one is written as code: how its name is set is a matter of how it is
-	 * written, not of the value that results.
+	 * (Svelte), whether this one is written as code, or has an expression in it: how its name is set is a matter of how
+	 * it is written, not of the value that results.
 	 */
 	get isSetThroughDOMAPI(): boolean {
 		const route = this.ownerElement.ownerMLDocument.attrNameRoute;
-		return route === 'dom-api' || (route === 'dom-api-when-dynamic' && this.isExpressionValue === true);
+		return (
+			route === 'dom-api' ||
+			(route === 'dom-api-when-dynamic' &&
+				(this.isExpressionValue === true || this.expressionRanges !== undefined))
+		);
 	}
 
 	/**
@@ -715,6 +728,28 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 */
 	get dynamicValue(): boolean {
 		return this.isDynamicValue === true;
+	}
+
+	/**
+	 * The texts before, between and after the expressions of a value that is a text with expressions in it
+	 * ({@link MLAttr.expressionRanges}), as the DOM has them: `a-{b}` has `a-` and an empty one. Absent means that the
+	 * value is known, or that nothing of it is. A directive has none, as its value is only a part of what the attribute
+	 * has (`style:width="{w}px"`).
+	 *
+	 * @implements `SelectorAttr#knownTexts` of `@markuplint/selector`
+	 */
+	get knownTexts(): readonly string[] | undefined {
+		if (!this.expressionRanges || this.isExpressionValue || this.isDirective) {
+			return undefined;
+		}
+		const raw = this.valueNode?.raw ?? '';
+		const decoding = this.#decoding();
+		const starts = [0, ...this.expressionRanges.map(range => range.end)];
+		const ends = [...this.expressionRanges.map(range => range.start), raw.length];
+		return starts.map((start, i) => {
+			const text = raw.slice(start, ends[i]);
+			return decoding ? decodeAttrValue(text, decoding).value : text;
+		});
 	}
 
 	/**
@@ -887,7 +922,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 * @implements `@markuplint/ml-core` API: `MLAttr`
 	 */
 	get tokenList(): MLDomTokenList | null {
-		return this.isDynamicValue ? null : new MLDomTokenList(this.value, [this]);
+		return this.isDynamicValue && !this.knownTexts ? null : new MLDomTokenList(this.value, [this]);
 	}
 
 	/**
@@ -958,7 +993,7 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 		if (!literal) {
 			rendering = {
 				value: this.#decode()?.value ?? this.#potentialValue,
-				dynamic: this.isExpressionValue === true,
+				dynamic: this.isExpressionValue === true || this.expressionRanges !== undefined,
 				absent: false,
 				resolved: false,
 			};
@@ -1030,6 +1065,19 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 		if (this.#decoded !== undefined) {
 			return this.#decoded;
 		}
+		const decoding = this.#decoding();
+		const decoded = decoding ? decodeAttrValue(this.valueNode?.raw ?? '', decoding) : null;
+		// Before the owner element is complete, its type (which decides the decoding) is not final
+		if (this.ownerElement.elementType !== undefined) {
+			this.#decoded = decoded;
+		}
+		return decoded;
+	}
+
+	/**
+	 * @returns How the language decodes the character references of the value, or null when it does not decode it
+	 */
+	#decoding(): AttrValueDecoding | null {
 		const token = this._astToken;
 		// The value of an attribute that a pretender makes is a string already: the value of the attribute of the usage
 		// (`fromAttr`), which is decoded, or a string of the configuration, which is no markup
@@ -1041,20 +1089,13 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			!this.isExpressionValue &&
 			!this.isDirective &&
 			this.valueNode != null;
+		if (!decodable) {
+			return null;
+		}
 		const el = this.ownerElement;
 		const document = el.ownerMLDocument;
 		const isComponent = el.elementType === 'authored' || el.elementType === 'web-component';
-		const decoded = decodable
-			? decodeAttrValue(
-					this.valueNode?.raw ?? '',
-					isComponent ? document.componentAttrValueDecoding : document.attrValueDecoding,
-				)
-			: null;
-		// Before the owner element is complete, its type (which decides the decoding) is not final
-		if (el.elementType !== undefined) {
-			this.#decoded = decoded;
-		}
-		return decoded;
+		return isComponent ? document.componentAttrValueDecoding : document.attrValueDecoding;
 	}
 
 	/**

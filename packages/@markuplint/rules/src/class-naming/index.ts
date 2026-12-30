@@ -1,5 +1,5 @@
 import { createRule } from '@markuplint/ml-core';
-import { splitOnAsciiWhitespace, toNoEmptyStringArrayFromStringOrArray } from '@markuplint/shared';
+import { getKnownTokens, splitOnAsciiWhitespace, toNoEmptyStringArrayFromStringOrArray } from '@markuplint/shared';
 
 import { match } from '../helpers.js';
 
@@ -25,11 +25,11 @@ export default createRule<Value>({
 			}
 			const attrs = el.getAttributeToken('class');
 			for (const attr of attrs) {
-				if (attr.isDynamicValue) {
-					continue;
-				}
 				const classAttr = attr.valueNode;
-				const classList = splitOnAsciiWhitespace(attr.value);
+				// Of a value that is known only when it is rendered, the classes that are written beside the expressions
+				const classList = attr.isDynamicValue
+					? getKnownTokens(attr.knownTexts ?? [])
+					: splitOnAsciiWhitespace(attr.value);
 				for (const className of classList) {
 					if (!classPatterns.some(pattern => match(className, pattern))) {
 						report({

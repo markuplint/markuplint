@@ -60,7 +60,7 @@ An argument that the pseudo-class does not accept throws `InvalidSelectorError` 
 
 These pseudo-classes and `:heading` match an element by what it is in the rendered page (see [Components and templates](#components-and-templates)).
 
-`:display-size()` uses the value of `size` as it is written. If the host marks `size` as known only when it is rendered (`SelectorAttr#dynamicValue`), or if code may set `size` or `multiple` (`SelectorElement#attributeMayBeSetByCode`), the result is unknown: the pseudo-class returns an unmatched result with `unknown: true`.
+`:display-size()` uses the value of `size` as it is written. If the host marks `size` as known only when it is rendered (`SelectorAttr#dynamicValue`), or if code may set `size` or `multiple` (`SelectorElement#attributeMayBeSetByCode`), the result is unknown: the pseudo-class returns an unmatched result with `unknown: true`. A host that knows a part of such a value gives it as `SelectorAttr#knownTexts`, which the conditions on a class, an ID and an attribute read.
 
 ## Regex selector
 

@@ -2120,3 +2120,16 @@ test.each([
 		]);
 	},
 );
+
+test('[no-unknown-attr-121] Svelte: a value goes on to the end of its expressions', async () => {
+	const options = { parser: { '.*': '@markuplint/svelte-parser' }, specs: { '.*': '@markuplint/svelte-spec' } };
+	for (const code of [
+		'<img alt="{b ? "c" : "d"}">',
+		"<p class='f {b ? 'c' : 'd'}'>a</p>",
+		'<p class=f{b ? "c" : "d"}>a</p>',
+		'<p class={a}{b}>a</p>',
+		'<p class={a}g>a</p>',
+	]) {
+		expect((await mlRuleTest(rule, code, options)).violations, code).toStrictEqual([]);
+	}
+});

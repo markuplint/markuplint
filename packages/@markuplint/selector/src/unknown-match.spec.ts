@@ -23,6 +23,7 @@ type Attribute = {
 	readonly name: string;
 	readonly value?: string;
 	readonly dynamicValue?: boolean;
+	readonly knownTexts?: readonly string[];
 	readonly absent?: boolean;
 	readonly overridden?: boolean;
 };
@@ -333,5 +334,141 @@ describe('a regex selector', () => {
 		).toStrictEqual({
 			matched: false,
 		});
+	});
+});
+
+describe('a regex selector on a value of which a part is known', () => {
+	const match = (attrValue: string, ...knownTexts: readonly string[]) =>
+		matchSelector(
+			element({ attributes: [{ name: 'class', value: knownTexts.join('{x}'), dynamicValue: true, knownTexts }] }),
+			{ attrName: 'class', attrValue },
+		);
+
+	test.each([
+		['/^btn/', ['btn ', '']],
+		['/^btn\\b/', ['btn ', '']],
+		['/btn/', ['a ', ' btn']],
+		['/btn$/', ['a ', ' btn']],
+		['/btn/', ['', ' btn ', '']],
+		['/^b/y', ['btn ', '']],
+		['/^b.*/', ['btn', '']],
+		['/[a-z]*btn/', ['', 'btn']],
+		['/(?<n>btn)/', ['btn ', '']],
+	])('%s matches %j', (pattern, texts) => {
+		expect(match(pattern, ...texts).matched).toBe(true);
+	});
+
+	test.each([
+		// `btns`, `btn` and `a btn` are different to them
+		['/^btn\\b/', ['btn', '']],
+		['/^btn$/', ['btn', '']],
+		['/^btn/', ['', 'btn']],
+		['/\\bbtn/', ['', 'btn']],
+		['/^btn(?!s)/', ['btn', '']],
+		['/(?<!a )btn/', ['', 'btn']],
+		['/^btn[a-z]*$/', ['btn', '']],
+		['/^btn.*$/', ['btn', '']],
+		['/^btn(.*)/', ['btn', '']],
+		['btn', ['btn', '']],
+		['/{x}/', ['btn', '']],
+		['/btn/', ['b', 'tn']],
+		['/btn/y', ['', 'btn', '']],
+		// What it captures is not known
+		['/^btn-(?<n>[a-z]+)/', ['btn-a', '']],
+	])('%s is not decided for %j', (pattern, texts) => {
+		expect(match(pattern, ...texts)).toStrictEqual({ matched: false, unknown: true });
+	});
+
+	test('it gives what is captured', () => {
+		expect(match('/^btn-(?<n>[a-z]+)/', 'btn-a ', '')).toMatchObject({ matched: true, data: { $1: 'a', n: 'a' } });
+	});
+});
+
+describe('a value of which a part is known', () => {
+	const having = (name: string, ...knownTexts: readonly string[]) =>
+		element({ attributes: [{ name, value: knownTexts.join('{x}'), dynamicValue: true, knownTexts }] });
+
+	test.each([
+		// `/a/{x}/b`
+		['[href]', 'matched'],
+		['[href="/a/1/b"]', 'unknown'],
+		['[href="/a//b"]', 'unknown'],
+		['[href="/a/b"]', 'unmatched'],
+		['[href="/c/1/b"]', 'unmatched'],
+		['[href="/a/1/c"]', 'unmatched'],
+		['[href^="/a"]', 'matched'],
+		['[href^="/a/"]', 'matched'],
+		['[href^="/a/1"]', 'unknown'],
+		['[href^="/c"]', 'unmatched'],
+		['[href^=""]', 'unmatched'],
+		[':not([href^="/a"])', 'unmatched'],
+		[':not([href^="/c"])', 'matched'],
+		['[href$="/b"]', 'matched'],
+		['[href$="1/b"]', 'unknown'],
+		['[href$="/c"]', 'unmatched'],
+		['[href$=""]', 'unmatched'],
+		['[href*="a/"]', 'matched'],
+		['[href*="c"]', 'unknown'],
+		['[href*=""]', 'unmatched'],
+		['[href^="/A"]', 'unmatched'],
+		['[href^="/A" i]', 'matched'],
+	])('%s', (selector, expected) => {
+		expect(state(selector, having('href', '/a/', '/b'))).toBe(expected);
+	});
+
+	test.each([
+		// `en-{x}`
+		['[lang|="en"]', 'matched'],
+		['[lang|="en-US"]', 'unknown'],
+		['[lang|="ja"]', 'unmatched'],
+		['[lang|="EN"]', 'matched'],
+		['[lang="ja"]', 'unmatched'],
+	])('%s', (selector, expected) => {
+		expect(state(selector, having('lang', 'en-', ''))).toBe(expected);
+	});
+
+	test.each([
+		// `/a/{x}/b/{y}/c`
+		['[href="/a/1/b/2/c"]', 'unknown'],
+		['[href="/a/1/d/2/c"]', 'unmatched'],
+		[':not([href="/a/1/d/2/c"])', 'matched'],
+		['[href*="/b/"]', 'matched'],
+		['[href^="/a/1/b"]', 'unknown'],
+		['[href$="/b/2/c"]', 'unknown'],
+	])('%s', (selector, expected) => {
+		expect(state(selector, having('href', '/a/', '/b/', '/c'))).toBe(expected);
+	});
+
+	test('a value that starts with the first subtag may be only that', () => {
+		expect(state('[lang|="en"]', having('lang', 'en', ''))).toBe('unknown');
+	});
+
+	test.each([
+		// `a b-{x} c`
+		['.a', 'matched'],
+		['.c', 'matched'],
+		['.b-', 'unknown'],
+		['.d', 'unknown'],
+		[':not(.a)', 'unmatched'],
+		[':not(.d)', 'unknown'],
+		['.a.c', 'matched'],
+		['[class~="a"]', 'matched'],
+		['[class~="b-"]', 'unknown'],
+		['[class~="a c"]', 'unmatched'],
+		['[class~=""]', 'unmatched'],
+	])('%s', (selector, expected) => {
+		expect(state(selector, having('class', 'a b-', ' c'))).toBe(expected);
+	});
+
+	test('an id', () => {
+		expect(state('#a-1', having('id', 'a-', ''))).toBe('unknown');
+		expect(state('#b', having('id', 'a-', ''))).toBe('unmatched');
+		expect(state('#a-', having('id', 'a-', ''))).toBe('unknown');
+	});
+
+	test('code may override what is known', () => {
+		const attributes = [{ name: 'class', value: 'a {x}', dynamicValue: true, knownTexts: ['a ', ''] }];
+		expect(state('.a', element({ attributes, setByCode: ['class'] }))).toBe('unknown');
+		expect(state('[class^="a"]', element({ attributes, setByCode: ['class'] }))).toBe('unknown');
 	});
 });

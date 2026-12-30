@@ -52,6 +52,13 @@ export type ParserOptions = {
 	 * of the line), as in Astro and Svelte. It is no attribute. In HTML each word of it is one.
 	 */
 	readonly commentsInTag?: boolean;
+	/**
+	 * The characters that separate the attributes of a tag, and its name from them. They end a value without quotes as
+	 * well, unless {@link Parser.visitAttr} is told the characters that do. The ASCII white space without it, as in HTML,
+	 * where any other character (U+00A0) starts the name of an attribute.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#before-attribute-name-state
+	 */
 	readonly spaceChars?: readonly string[];
 	readonly rawTextElements?: readonly string[];
 	/**

@@ -408,3 +408,17 @@ test.each(['svg', 'math'])(
 		]);
 	},
 );
+
+test('[no-unescaped-char-028] Svelte: the text beside an expression is judged, and the expression is not', async () => {
+	const located = async (code: string, strict = false) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/svelte-parser' },
+			rule: { options: { strict } },
+		});
+		return violations.map(({ line, col, raw }) => ({ line, col, raw }));
+	};
+	expect(await located('<p title="a < {b}">c</p>')).toStrictEqual([{ line: 1, col: 13, raw: '<' }]);
+	expect(await located('<p title="a {b < c}">c</p>')).toStrictEqual([]);
+	expect(await located('<p title="a {b\n< c} <">c</p>')).toStrictEqual([{ line: 2, col: 6, raw: '<' }]);
+	expect(await located('<p title="a {b && "c"} & d">c</p>', true)).toStrictEqual([{ line: 1, col: 24, raw: '&' }]);
+});

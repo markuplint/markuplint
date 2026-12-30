@@ -65,6 +65,12 @@ export class MLDomTokenList extends Array<string> implements DOMTokenList {
 			if (!token) {
 				break;
 			}
+			// One that is not known is passed over by its place, so a later repeat is not taken for it
+			const place = indexOfToken(this.#origin, token, offset);
+			if (place !== -1 && this.#isNotKnown(place, token.length)) {
+				offset = place + token.length;
+				continue;
+			}
 			const loc = this.#pick(token, offset);
 			// A token that is not located keeps the offset, so a later repeat is not taken for an earlier one
 			if (!loc) {
@@ -140,9 +146,9 @@ export class MLDomTokenList extends Array<string> implements DOMTokenList {
 		}
 
 		// The token as a whole token of the list, not a part of another (`a` in `ab`), from where the previous one ends;
-		// one in an attribute whose value is not known is passed over
+		// one that is not known (in an expression, or in an attribute whose value is one) is passed over
 		let startOffset = indexOfToken(this.#origin, token, _offset);
-		while (startOffset !== -1 && this.#isInDynamicAttr(startOffset)) {
+		while (startOffset !== -1 && this.#isNotKnown(startOffset, token.length)) {
 			startOffset = indexOfToken(this.#origin, token, startOffset + token.length);
 		}
 		if (startOffset === -1) {
@@ -159,7 +165,7 @@ export class MLDomTokenList extends Array<string> implements DOMTokenList {
 			const isInThis = startOffset >= attrStart && searchedIndex <= attrEnd;
 			const local = startOffset - attrStart;
 			attrStart = attrEnd + 1;
-			if (!isInThis || ownerAttr.isDynamicValue) {
+			if (!isInThis) {
 				continue;
 			}
 
@@ -219,15 +225,26 @@ export class MLDomTokenList extends Array<string> implements DOMTokenList {
 	}
 
 	/**
-	 * @param offset - An offset in the joined list
-	 * @returns Whether it is in the part of an attribute whose value is not known
+	 * @param offset - The offset of a token in the joined list
+	 * @param length - The length of the token
+	 * @returns Whether it is in the part of an attribute whose value is not known. In a value of which only the texts are
+	 *   known (`MLAttr#expressionRanges`), it is one that an expression is a part of.
 	 */
-	#isInDynamicAttr(offset: number): boolean {
+	#isNotKnown(offset: number, length: number): boolean {
 		let attrStart = 0;
 		for (const ownerAttr of this.#ownerAttrs) {
 			const attrEnd = attrStart + ownerAttr.value.length;
 			if (offset >= attrStart && offset < attrEnd) {
-				return !!ownerAttr.isDynamicValue;
+				if (!ownerAttr.isDynamicValue || !ownerAttr.knownTexts) {
+					return !!ownerAttr.isDynamicValue;
+				}
+				const located = ownerAttr.locateInValue(offset - attrStart, offset - attrStart + length);
+				if (!located || !ownerAttr.valueNode) {
+					return true;
+				}
+				const start = located.startOffset - ownerAttr.valueNode.startOffset;
+				const end = start + located.raw.length;
+				return !!ownerAttr.expressionRanges?.some(range => range.start < end && start < range.end);
 			}
 			attrStart = attrEnd + 1;
 		}

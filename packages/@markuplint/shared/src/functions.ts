@@ -788,6 +788,55 @@ export function splitOnAsciiWhitespace(value: string): string[] {
 }
 
 /**
+ * The tokens that a list has whatever the parts of it that are not known are: those that white space or an end of the
+ * list separates from each of these parts. Of `a b-{c} d{e}` it is `a`.
+ *
+ * @param knownTexts - The texts before, between and after the parts that are not known (`a b-`, ` d` and an empty one)
+ * @returns The tokens
+ */
+export function getKnownTokens(knownTexts: readonly string[]): string[] {
+	// U+0000 stands for a part that is not known: neither a document of HTML nor a selector has one
+	return splitOnAsciiWhitespace(knownTexts.join('\0')).filter(token => !token.includes('\0'));
+}
+
+/**
+ * Whether two strings may be the same, of which only some texts are known. A string that is known is one text.
+ *
+ * @param a - The texts before, between and after the parts of a string that are not known
+ * @param b - Those of the other
+ * @returns `false` if they differ whatever the parts that are not known are
+ */
+export function mayBeSameText(a: readonly string[], b: readonly string[]): boolean {
+	const [known, texts] = a.length === 1 ? [a[0], b] : [b.length === 1 ? b[0] : undefined, a];
+	const first = texts[0] ?? '';
+	const last = texts.at(-1) ?? '';
+	if (known === undefined) {
+		const [firstOfB = ''] = b;
+		const lastOfB = b.at(-1) ?? '';
+		return (
+			(first.startsWith(firstOfB) || firstOfB.startsWith(first)) &&
+			(last.endsWith(lastOfB) || lastOfB.endsWith(last))
+		);
+	}
+	if (texts.length === 1) {
+		return known === first;
+	}
+	const end = known.length - last.length;
+	let index = first.length;
+	if (index > end || !known.startsWith(first) || !known.endsWith(last)) {
+		return false;
+	}
+	for (const text of texts.slice(1, -1)) {
+		const found = known.indexOf(text, index);
+		if (found === -1 || found + text.length > end) {
+			return false;
+		}
+		index = found + text.length;
+	}
+	return true;
+}
+
+/**
  * ASCII white space: U+0009, U+000A, U+000C, U+000D and U+0020.
  *
  * @see https://infra.spec.whatwg.org/#ascii-whitespace

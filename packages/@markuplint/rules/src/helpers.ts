@@ -672,6 +672,25 @@ export function isAriaAttr<T extends RuleConfigValue, O extends PlainData>(
 }
 
 /**
+ * Whether the element has a token that the markup tells in an attribute whose value is not known: `foo` of
+ * `role="foo {a}"` (`MLAttr#knownTexts`). `MLAttr#tokenList` has only such tokens then.
+ *
+ * @param attr - An attribute that is a list of tokens
+ * @returns `false` if the element may not have the attribute as it is written, too (a prop, a spread after it)
+ */
+export function hasKnownToken<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: Attr<T, O>,
+): boolean {
+	return (
+		!!attr.knownTexts &&
+		!attr.mayBeConsumed &&
+		!attr.ownerElement.attributeMayBeSetByCode(attr.name) &&
+		!!attr.tokenList?.allTokens().length
+	);
+}
+
+/**
  * Whether the role of the element is not known until it is rendered (`isRoleUnknown` of `@markuplint/ml-spec`): a rule
  * that judges what the role supports, deprecates or allows does not judge such an element.
  *

@@ -598,9 +598,21 @@ export interface MLASTHTMLAttr extends MLASTToken {
 	/**
 	 * Whether the value is written as code (e.g. a binding in a framework). It is the source of
 	 * `MLAttr#isExpressionValue`; whether the value is known is up to `MLAttr#isDynamicValue`, which
-	 * reads the code.
+	 * reads the code. A text with expressions in it has {@link MLASTHTMLAttr.expressionRanges} instead.
 	 */
 	readonly isDynamicValue?: true;
+	/**
+	 * Where the expressions are in a value that is a text with expressions in it (`a-{b}` and `{a}{b}` of Svelte), as
+	 * offsets in the `raw` of `value`, in the order of the source. What is outside of them is a text as in any other value.
+	 * It is the source of `MLAttr#knownTexts`.
+	 *
+	 * Such a value is known only when it is rendered, and it is not written as code: the parser does not set
+	 * `isDynamicValue` for it. A value that is one expression has `isDynamicValue` and not this.
+	 *
+	 * Only the parser of Svelte gives it. Those of the template engines (EJS, PHP) do not, on purpose: they set
+	 * `isDynamicValue` for a value with a tag in it, of which nothing is known then.
+	 */
+	readonly expressionRanges?: readonly MLASTExpressionRange[];
 	/** Whether the attribute is a framework directive (e.g. `v-if`, `@click`) */
 	readonly isDirective?: true;
 	/**
@@ -651,6 +663,12 @@ export interface MLASTHTMLAttr extends MLASTToken {
 	 * `DirectivePattern` of a spec resolves the attribute.
 	 */
 	readonly isTextContent?: true;
+}
+
+/** The offsets of an expression in a text: that of its first character (`{`), and the one after its last (`}`) */
+export interface MLASTExpressionRange {
+	readonly start: number;
+	readonly end: number;
 }
 
 /**

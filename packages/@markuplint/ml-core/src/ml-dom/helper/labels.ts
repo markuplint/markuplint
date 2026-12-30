@@ -15,12 +15,14 @@
  * @see https://html.spec.whatwg.org/multipage/forms.html#the-label-element
  */
 
+import type { MLAttr } from '../node/attr.js';
 import type { MLChildNode } from '../node/child-node.js';
 import type { MLElement } from '../node/element.js';
 
 import { getLabelableState } from '@markuplint/ml-spec';
+import { mayBeSameText } from '@markuplint/shared';
 
-import { getLabelsForId, getPrecedingElementsOfId } from './id-reference.js';
+import { getLabelsForId, getLabelsForIdOfTexts, getPrecedingElementsOfId } from './id-reference.js';
 import { getRenderedChildrenOfEveryBranch } from './rendered-children.js';
 import { compareInTreeOrder } from './tree-order.js';
 import { getDOMValue, getReferenceForwardingHosts } from './tree-scope.js';
@@ -78,7 +80,11 @@ function getExplicitLabels(
 ): Map<MLElement<any, any>, boolean> {
 	const labels = new Map<MLElement<any, any>, boolean>();
 	for (const target of [el, ...getReferenceForwardingHosts(el)]) {
-		const id = getDOMValue(target.getAttributeNode('id'));
+		const idAttr = target.getAttributeNode('id');
+		for (const label of idAttr?.knownTexts ? getLabelsForIdOfTexts(target, idAttr.knownTexts) : []) {
+			labels.set(label, false);
+		}
+		const id = getDOMValue(idAttr);
 		const association = id ? getAssociationById(target, id) : 'none';
 		if (!id || association === 'none') {
 			continue;
@@ -124,12 +130,20 @@ function getAssociationWithAncestor(
 ): Association {
 	const forAttr = label.getAttributeNode('for');
 	if (forAttr) {
-		const isUnknown =
-			forAttr.isDynamicValue ||
-			label.attributeMayBeSetByCode('for') ||
-			control.getAttributeNode('id')?.isDynamicValue ||
-			control.mayHaveUnknownAttribute('id');
-		return isUnknown ? 'unknown' : 'none';
+		if (label.attributeMayBeSetByCode('for') || control.mayHaveUnknownAttribute('id')) {
+			return 'unknown';
+		}
+		const idAttr = control.getAttributeNode('id');
+		if (!forAttr.isDynamicValue && !idAttr?.isDynamicValue) {
+			return 'none';
+		}
+		const textsOfFor = getTexts(forAttr);
+		// A `for` that is one expression may be `undefined`, where the control in the `label` is the labeled one
+		if (!textsOfFor) {
+			return 'unknown';
+		}
+		const textsOfId = idAttr && getTexts(idAttr);
+		return textsOfId === undefined || (textsOfId && mayBeSameText(textsOfFor, textsOfId)) ? 'unknown' : 'none';
 	}
 	const walk = walkToControl(label, control);
 	if (walk.end === 'other-control') {
@@ -137,6 +151,14 @@ function getAssociationWithAncestor(
 	}
 	// The walk does not meet a control that the component does not render where it is written
 	return walk.end === 'control' && walk.isKnown && !label.mayHaveUnknownAttribute('for') ? 'known' : 'unknown';
+}
+
+/** The texts that are known of a value: one if it is known, and `undefined` if nothing of it is */
+function getTexts(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: MLAttr<any, any>,
+): readonly string[] | undefined {
+	return attr.isDynamicValue ? attr.knownTexts : [attr.value];
 }
 
 type Walk = {

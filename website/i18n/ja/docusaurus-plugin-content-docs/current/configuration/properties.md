@@ -656,7 +656,7 @@ type NamedRuleGroup = {
 
 対象にマッチする**正規表現**を指定します。[`selector`](#selector)を使わない場合は必須です。
 
-`nodeName`、`attrName`、`attrValue`の各フィールドに正規表現を指定します。どれも省略できます。複数を指定した場合はAND条件になります。
+`nodeName`、`attrName`、`attrValue`の各フィールドに正規表現を指定します。どれも省略できます。複数を指定した場合はAND条件になります。レンダリング時まで決まらない値（`class={c}`）は、`attrValue`に一致しません（[セレクタ](/docs/guides/selectors#selectors-that-the-markup-does-not-decide)を参照）。
 
 正規表現はスラッシュで囲みます。囲まない場合は、単なる文字列として扱われます。フラグは`d`・`g`・`i`・`m`・`s`・`u`・`v`・`y`を指定できます（例: `/^data-/i`）。HTMLの属性名など、大文字と小文字を区別しない照合では、指定したフラグに`i`が追加されます。
 

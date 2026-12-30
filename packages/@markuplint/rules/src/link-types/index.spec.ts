@@ -468,3 +468,20 @@ test('[link-types-047] a link that is rendered in another place is not known to 
 	expect((await lint(`<template x-teleport="head">${link}</template>`)).violations).toStrictEqual([]);
 	expect((await lint(`<template x-if="a">${link}</template>`)).violations).toHaveLength(1);
 });
+
+test('[link-types-048] Svelte: a token beside an expression is judged, and the expression is not', async () => {
+	const options = {
+		parser: { '.*': '@markuplint/svelte-parser' },
+		specs: { '.*': '@markuplint/svelte-spec' },
+	};
+	for (const [code, raws] of [
+		['<a rel="foo {a} b-{c}" href="x">a</a>', ['foo']],
+		['<a rel="{a} next" href="x">a</a>', []],
+	] as const) {
+		const { violations } = await mlRuleTest(rule, code, options);
+		expect(
+			violations.map(({ raw }) => raw),
+			code,
+		).toStrictEqual(raws);
+	}
+});

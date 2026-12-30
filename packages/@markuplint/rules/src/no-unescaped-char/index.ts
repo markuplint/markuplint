@@ -94,7 +94,7 @@ export default createRule<boolean, Option>({
 					scope: node,
 					line: valueNode.startLine,
 					col: valueNode.startCol,
-					raw: valueNode.raw,
+					raw: maskExpressions(valueNode.raw, attr.expressionRanges),
 					message,
 				});
 			}
@@ -123,3 +123,23 @@ export default createRule<boolean, Option>({
 		}
 	},
 });
+
+/**
+ * Hides the expressions of a text, whose characters are those of code, and keeps the offsets and the lines.
+ *
+ * @param raw - The text
+ * @param ranges - Where the expressions are
+ * @returns The text with `*` for each character of an expression that is not a line break
+ */
+function maskExpressions(
+	raw: string,
+	ranges: readonly { readonly start: number; readonly end: number }[] = [],
+): string {
+	let masked = '';
+	let index = 0;
+	for (const { start, end } of ranges) {
+		masked += raw.slice(index, start) + raw.slice(start, end).replaceAll(/[^\n\r]/g, '*');
+		index = end;
+	}
+	return masked + raw.slice(index);
+}

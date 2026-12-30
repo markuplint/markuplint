@@ -74,4 +74,11 @@ describe('componentScanner (Svelte): spreads', () => {
 	test('an interpolation inside a quoted value has no expression', () => {
 		expect(scan('data-id="id-{kind}"')?.attrs).toStrictEqual([{ name: 'data-id', dynamic: true }]);
 	});
+
+	test('an interpolation in a value without quotes has no expression', () => {
+		expect(scan('data-id=id-{kind} data-a={b}{c}')?.attrs).toStrictEqual([
+			{ name: 'data-id', dynamic: true },
+			{ name: 'data-a', dynamic: true },
+		]);
+	});
 });
