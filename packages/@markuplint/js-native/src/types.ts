@@ -75,18 +75,32 @@ export type ExportedName =
 			readonly viaImport?: true;
 	  };
 
-/**
- * A component that a module registers for all the templates of an app of Vue (`app.component('Item', Item)`), or that it
- * declares for the type checker (`interface GlobalComponents`). What can be read is said in
- * `crates/markuplint-module-index/src/globals.rs`.
- */
-export interface GlobalComponent {
-	/** As it is registered. A template can write it in other ways */
+/** A name of a component, and what is known of the component. */
+export interface NamedComponent {
+	/** As it is declared or registered. A template of Vue can write it in other ways */
 	readonly name: string;
 	/** The module that the component is imported from. Without it, what the component is is not known */
 	readonly source?: string;
 	/** The export of that module, `*` for the whole of it. It is there when `source` is */
 	readonly importedName?: string;
+}
+
+/** A name that a module gives to something itself at its top. */
+export interface DeclaredName extends NamedComponent {
+	/**
+	 * Whether something that is not in the module can set it to something else than `source` gives: the template of a
+	 * component, and in Svelte 4 what uses the component (`export let Icon`)
+	 */
+	readonly isWritable?: true;
+}
+
+/** A name that tags of JSX have in a part of the module that gives it to something else than the top does. */
+export interface TagName extends NamedComponent {
+	/**
+	 * Whether a tag can be something else than the component that a scan of the module finds under the name: a parameter has
+	 * the name too, or a variable of another function
+	 */
+	readonly isHidden?: true;
 }
 
 /** What a JavaScript or TypeScript module imports and exports. */
@@ -105,13 +119,24 @@ export interface Module {
 	readonly options: {
 		/** The names of the component itself */
 		readonly names: readonly string[];
-		/** The keys of `components`, whatever is registered under them, and those of its mixins in the file */
-		readonly components: readonly string[];
+		/** What is registered in `components`, by its keys, and in that of its mixins in the file */
+		readonly components: readonly NamedComponent[];
 		/** Whether the component has some whose keys are not in the source, such as those of an object that is spread in it */
 		readonly hasMoreComponents: boolean;
 	};
-	/** The components that it makes known to all the templates of an app of Vue */
-	readonly globals: readonly GlobalComponent[];
+	/**
+	 * The names that it gives to something itself at its top, which are those that a template sees. What can be read of them is
+	 * said in `crates/markuplint-module-index/src/declared.rs`. None is one of {@link Module.bindings}
+	 */
+	readonly declared: readonly DeclaredName[];
+	/** What the tags of JSX are, all or some of those with a name, that are not what the module has under it at its top */
+	readonly tags: readonly TagName[];
+	/**
+	 * The components that it registers for all the templates of an app of Vue (`app.component('Item', Item)`), or that it
+	 * declares for the type checker (`interface GlobalComponents`). What can be read is said in
+	 * `crates/markuplint-module-index/src/globals.rs`
+	 */
+	readonly globals: readonly NamedComponent[];
 	/** Whatever it names as a module, types included, in the order of the source */
 	readonly specifiers: readonly string[];
 }
