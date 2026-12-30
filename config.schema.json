@@ -711,6 +711,21 @@
 							}
 						}
 					]
+				},
+				"globalComponents": {
+					"description": "@experimental The files (paths or glob patterns) that register components for all the templates of a Vue app (`app.component('Item', Item)`), or that declare them to the type checker (`interface GlobalComponents`). Needs `@markuplint/pretenders`, which `markuplint` does not install.",
+					"oneOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "array",
+							"minItems": 1,
+							"items": {
+								"type": "string"
+							}
+						}
+					]
 				}
 			}
 		}

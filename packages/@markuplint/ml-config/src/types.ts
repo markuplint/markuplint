@@ -238,6 +238,22 @@ export type PretenderDetails = {
 	 * @experimental
 	 */
 	readonly auto?: boolean | PretenderAutoOptions;
+
+	/**
+	 * The files, by paths or glob patterns, that register components for all the templates of an app of Vue
+	 * (`app.component('Item', Item)`), or that declare them to the type checker (`interface GlobalComponents`, as
+	 * unplugin-vue-components and Nuxt write it). A `.vue` file has these components without an import, so nothing in it
+	 * leads to them. They are pretenders of each `.vue` file, with `scan` or `auto` or with neither.
+	 *
+	 * The files are modules of JavaScript or TypeScript, which are read and not run: what the source does not say, as in
+	 * a loop over a list, is not known, and neither is a file that is not there reported. When configs
+	 * are merged, the files of both sides are read.
+	 *
+	 * Needs `@markuplint/pretenders`, which `markuplint` does not install, and `@markuplint/vue-parser`.
+	 *
+	 * @experimental
+	 */
+	readonly globalComponents?: string | readonly string[];
 };
 
 /**
@@ -756,13 +772,13 @@ export interface PretenderScanOptions {
 	 * Not recorded — a change to these is picked up only by a later full
 	 * resolution of the config:
 	 *
-	 * - Declaration files, and anything under `node_modules`
+	 * - Declaration files, other than those of `PretenderDetails#globalComponents`, and anything under `node_modules`
 	 *   (`package.json` `exports` included), also a `.ts` / `.tsx` source of an
 	 *   installed package, which a plain `scan()` reads.
 	 * - Files that do not exist yet: a candidate of an import specifier, a
-	 *   nearer `tsconfig.json` or Vite config, a new file matching a `scan` glob. A file that
-	 *   was removed and comes back is one of them: once the result no longer
-	 *   reads it, it is no longer reported.
+	 *   nearer `tsconfig.json` or Vite config, a new file matching a glob of `scan` or
+	 *   `PretenderDetails#globalComponents`. A file that was removed and comes back is one
+	 *   of them: once the result no longer reads it, it is no longer reported.
 	 *
 	 * The scan only adds; the caller owns the set.
 	 */
