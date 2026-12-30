@@ -13,5 +13,7 @@ markuplint-jsx-parser = { path = "../markuplint-jsx-parser" }
 oxc_allocator = "=0.164.0"
 oxc_ast = "=0.164.0"
 oxc_parser = "=0.164.0"
+oxc_semantic = "=0.164.0"
 oxc_span = "=0.164.0"
+oxc_str = "=0.164.0"
 rustc-hash = "2"

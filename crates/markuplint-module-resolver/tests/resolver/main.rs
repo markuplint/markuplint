@@ -7,4 +7,5 @@ mod memory;
 mod module;
 mod package;
 mod specs;
+mod vite;
 mod windows;
