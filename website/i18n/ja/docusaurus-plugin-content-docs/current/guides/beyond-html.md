@@ -416,6 +416,19 @@ const ProfileCard = ({ children }) => {
 
 設定の詳細は[`pretenders.scan`](/docs/configuration/properties#pretenders/scan)を参照してください。
 
+#### Vueのグローバルコンポーネント
+
+`app.component()`で登録したコンポーネントと、ツール（Nuxt、unplugin-vue-componentsなど）が自動でインポートするコンポーネントは、テンプレートでインポートせずに使えます。登録または宣言しているファイルを、[`pretenders.globalComponents`](/docs/configuration/properties#pretenders/global-components)に指定してください。
+
+```json class=config
+{
+  "pretenders": {
+    "auto": true,
+    "globalComponents": "./src/main.ts"
+  }
+}
+```
+
 ### `as`属性について
 
 コンポーネントに`as`属性がある場合、その属性で指定した要素として評価されます。

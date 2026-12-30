@@ -62,7 +62,7 @@ If that fails, for example because the package doesn't exist, **it resolves the 
 Relative paths are resolved from the directory that contains the configuration file.
 
 The same applies to these properties inside [`overrides`](#overrides),
-to `files` in [`pretenders`](#pretenders) and [`files` in its `scan`](#pretenders/scan),
+to `files` in [`pretenders`](#pretenders), [`files` in its `scan`](#pretenders/scan) and its [`globalComponents`](#pretenders/global-components),
 and to `filePath` in each entry of [`pretenders.data`](#pretenders/data).
 These paths are resolved from the directory of the configuration file that declares them, even when another configuration `extends` that file.
 A configuration passed through the API without a file (the `config` and `defaultConfig` options) has no such directory, so its paths are resolved from the working directory.
@@ -1403,7 +1403,7 @@ This property is **experimental** and may change in future releases.
 
 Specify the file that declares the component, as `<path>:<line>:<column>`. You can leave out `:<line>:<column>` when you write it by hand. Optional.
 
-Markuplint matches pretenders to elements only by [`selector`](#selector). When several entries have the same selector, it keeps the one whose `filePath` is the file that the linted file imports under that name. Entries without `filePath` can't be told apart this way.
+Markuplint matches pretenders to elements only by [`selector`](#selector). When several entries have the same selector, it keeps the one whose `filePath` is the file that the linted file imports under that name, or that is registered under it in [`globalComponents`](#pretenders/global-components). Entries without `filePath` can't be told apart this way.
 
 A scan (`scan` or `auto`) sets this field for you. For how a relative path that you write is resolved, see [Resolving specified paths](#resolving-specified-paths).
 
@@ -1432,7 +1432,7 @@ The file extension determines the scanner:
 
 A component is named after its declaration (`export const Button = …`, `function Button() {…}`).
 
-A component without a name of its own is named after its file in PascalCase: `button-group.tsx` is `ButtonGroup`. An `index` file takes the name of its directory (`Card/index.tsx` is `Card`). This applies to Vue, Svelte, and Astro files, and to JSX/TSX default exports without a name (`export default () => …`, `export default function () {…}`, `export default memo(() => …)`). If the file name does not make a JavaScript identifier (`[id].vue`, `+page.svelte`, `404.tsx`, `Button.client.vue`), such a component has no name and gets no pretender.
+A component without a name of its own is named after its file in PascalCase: `button-group.tsx` is `ButtonGroup`. An `index` file takes the name of its directory (`Card/index.tsx` is `Card`). This applies to Vue, Svelte, and Astro files, and to JSX/TSX default exports without a name (`export default () => …`, `export default function () {…}`, `export default memo(() => …)`). If the file name does not make a JavaScript identifier (`[id].vue`, `+page.svelte`, `404.tsx`, `Button.client.vue`), such a component has no name. It gets a pretender only under a name that another file gives it: an import, with [`auto`](#pretenders/auto-names), or a registration, with [`globalComponents`](#pretenders/global-components).
 
 React class components are scanned too, if the class meets both of these conditions:
 
@@ -1525,8 +1525,8 @@ To change the limit, specify an object with `depth`. `0` covers only the linted 
 
 `scan` scans a configured set of files once. `auto` runs for each linted file and covers only the components that the file imports, directly or indirectly, so components with the same name in unrelated files never conflict. Note the following:
 
-- In watch mode or an editor, Markuplint watches the component files that `auto` and `scan` load, along with the config file. It also watches the `tsconfig.json` (or `jsconfig.json`) and the Vite config that say where their imports lead. When you edit one, the files that use it are linted again.
-- Some files are not watched, so a change to them is picked up only when the config changes. These are component files that don't exist yet (including new matches of a `scan` glob, and removed files that come back), a nearer `tsconfig.json`, `jsconfig.json`, or Vite config that doesn't exist yet, files under `node_modules`, and the files of `files` and `imports`.
+- In watch mode or an editor, Markuplint watches the files that `auto`, `scan`, and `globalComponents` load, along with the config file. It also watches the `tsconfig.json` (or `jsconfig.json`) and the Vite config that say where their imports lead. When you edit one, the files that use it are linted again.
+- Some files are not watched, so a change to them is picked up only when the config changes. These are component files and files of `globalComponents` that don't exist yet (including new matches of a glob, and removed files that come back), a nearer `tsconfig.json`, `jsconfig.json`, or Vite config that doesn't exist yet, files under `node_modules`, and the files of `files` and `imports`.
 - When you add, remove, or change an import in the linted file itself, the change takes effect the next time that file is linted.
 - You can specify `auto` only in the **object form** of `pretenders`, not in the array form.
 
@@ -1626,7 +1626,87 @@ Some components can't be resolved, such as one from `node_modules` (`Tabs.Root`)
 
 ##### Precedence {#pretenders/auto-precedence}
 
-For the same selector, the other sources of pretenders (`files`, `imports`, `data`, `scan`) take precedence over `auto`, because they are resolved first.
+For the same selector, the other sources of pretenders (`files`, `imports`, `data`, `scan`) take precedence over `auto`, because they are resolved first. The pretenders from [`globalComponents`](#pretenders/global-components) come last.
+
+This order does not decide between entries that have a [`filePath`](#pretenders/file-path), which are those of a scan and those that you write with one. The entry used is the one for the file that the linted file imports under the name, or that is registered under it in `globalComponents`.
+
+#### `globalComponents` (object form) {#pretenders/global-components}
+
+:::caution[Experimental]
+This property is **experimental** and may change in future releases.
+:::
+
+In Vue, a component that is [registered globally](https://vuejs.org/guide/components/registration.html#global-registration) is available in every template of the app without an import. Nothing in the linted file shows where the component comes from, so `auto` can't find it. In the `globalComponents` field, specify the file that registers the components:
+
+```json class=config
+{
+  "pretenders": {
+    "auto": true,
+    "globalComponents": "./src/main.ts"
+  }
+}
+```
+
+```ts title="src/main.ts"
+import { createApp, defineAsyncComponent } from 'vue';
+import App from './App.vue';
+import Item from './components/Item.vue';
+
+createApp(App)
+  .component('Item', Item)
+  .component(
+    'BaseDialog',
+    defineAsyncComponent(() => import('./components/BaseDialog.vue')),
+  )
+  .mount('#app');
+```
+
+Specify a path or a glob pattern, or an array of them. A relative path is resolved from the directory of the configuration file. When configs are merged through `extends`, the files of both are used. If no file matches a path, Markuplint does not report it and finds no global components there.
+
+Only JavaScript and TypeScript files are read (`.js`, `.ts`, `.jsx`, `.tsx`, `.d.ts`, and so on). A registration in a `.vue` file is not found.
+
+`globalComponents` works with `auto`, with `scan`, and without either of them. Like [`scan`](#pretenders/scan), it needs `@markuplint/pretenders`, and also `@markuplint/vue-parser`. It applies only to `.vue` files.
+
+##### Components that a tool imports {#pretenders/global-components-types}
+
+Some tools import components automatically and write a declaration file for the type checker. Specify that file:
+
+| Tool                                                                           | File                                                         |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| [unplugin-vue-components](https://github.com/unplugin/unplugin-vue-components) | `./components.d.ts`                                          |
+| [Nuxt](https://nuxt.com/docs/4.x/directory-structure/app/components)           | `./.nuxt/types/components.d.ts` or `./.nuxt/components.d.ts` |
+
+Markuplint reads the `GlobalComponents` interface in the file. In Nuxt, which of the two files has the interface depends on the version. You can specify both in an array.
+
+If the file is not committed, generate it before you run Markuplint, for example with `nuxt prepare`. Without the file, the components are not found, but no error or warning is shown.
+
+##### What is read {#pretenders/global-components-limits}
+
+Markuplint reads the files but does not run them. These registrations are found:
+
+- A call of `component` with a name and a component, such as `app.component('Item', Item)` or `Vue.component('item', Item)`. The name is a string, or a constant that holds one.
+- A component that is imported, or loaded with `defineAsyncComponent(() => import('./Item.vue'))`, `() => import('./Item.vue')` or `require('./Item.vue')`. A constant that holds one of them works too.
+- A member of the `GlobalComponents` interface whose type is written like `typeof import('./Item.vue')['default']`.
+
+A registration is ignored in these cases:
+
+- The name or the component is known only when the code runs, as in a loop over `import.meta.glob()`.
+- The component is written in the call itself (`app.component('Item', { template: '…' })`).
+- The component is passed through another function (`app.component('Item', markRaw(Item))`), other than `defineAsyncComponent`.
+
+If the same name is registered for two different components, Markuplint can't tell which one a tag is, and treats it as unknown.
+
+Only the registrations written in the specified files are used. If a plugin in another file registers the components, specify that file.
+
+##### Which component a tag is {#pretenders/global-components-names}
+
+As in Vue, a component that the linted file imports or registers itself comes before a global one with the same name. So does one that it declares itself, such as `const Item = …` in `<script setup>`. If the file registers components that can't be read (`components: { ...all }`, or options that include those of another file, as in `{ ...base }`), no global component is used in it.
+
+Components that a mixin or an `extends` component registers are found only if it is written in the same file. If one that is imported registers a component with the same name as a global one, Markuplint takes the tag for the global one.
+
+A component registered as `BaseItem` can be written as `<BaseItem>` or `<base-item>`. One registered as `base-item` can be written only as `<base-item>`.
+
+If a global component comes from a package, a component of your project with the same name is not used for it.
 
 #### Interface {#pretenders/interface}
 
@@ -1638,6 +1718,7 @@ interface Config {
         data?: Pretender[];
         scan?: PretenderScanConfig[]; // @experimental
         auto?: boolean | { depth?: number }; // @experimental
+        globalComponents?: string | string[]; // @experimental
       };
 }
 

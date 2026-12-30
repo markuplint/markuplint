@@ -124,7 +124,7 @@ markuplint "**/*.html"
 
 ### Markuplintがネイティブコードを読み込めません {#the-jsx-parser-cannot-load-its-native-code}
 
-`@markuplint/jsx-parser`と`@markuplint/tagged-template-literal-parser`はネイティブコードで動作します。`@markuplint/pretenders`も、すべてのスキャン（`pretenders.scan`、`pretenders.auto`、`npx @markuplint/pretenders`）と、`filePath`のあるpretenderの解決でネイティブコードを使います。Vue・Svelte・Astroのプロジェクトでも、これらを使う場合は必要です。ネイティブコードは`@markuplint/js-native-linux-x64-gnu`のように環境ごとのパッケージに分かれていて、パッケージマネージャーが環境に合うものをオプションの依存パッケージとしてインストールします。エラーには、試したパッケージとそれぞれの失敗の理由が表示されます。v5.11まではJavaScriptで書かれていたので、このパッケージはありませんでした。
+`@markuplint/jsx-parser`と`@markuplint/tagged-template-literal-parser`はネイティブコードで動作します。`@markuplint/pretenders`も、すべてのスキャン（`pretenders.scan`、`pretenders.auto`、`pretenders.globalComponents`、`npx @markuplint/pretenders`）と、`filePath`のあるpretenderの解決でネイティブコードを使います。Vue・Svelte・Astroのプロジェクトでも、これらを使う場合は必要です。ネイティブコードは`@markuplint/js-native-linux-x64-gnu`のように環境ごとのパッケージに分かれていて、パッケージマネージャーが環境に合うものをオプションの依存パッケージとしてインストールします。エラーには、試したパッケージとそれぞれの失敗の理由が表示されます。v5.11まではJavaScriptで書かれていたので、このパッケージはありませんでした。
 
 - インストールされていない場合: Markuplintを実行する環境で、オプションの依存パッケージも含めて（`npm install --omit=optional`を使わずに）インストールし直してください。別の環境で作った`node_modules`には含まれていません。コンテナへコピーした`node_modules`や、CIのキャッシュから復元した`node_modules`がこれにあたります。DebianのイメージとAlpineのイメージも、Cライブラリが違うので別の環境です。それでもインストールされないときは、`package-lock.json`が、11.3.0より前のnpmによって別の環境で作られたものかもしれません（[npm/cli#4828](https://github.com/npm/cli/issues/4828)）。`package-lock.json`と`node_modules`を削除して、新しいnpmでインストールし直してください。
 - インストールする環境と実行する環境が違う場合: 実行する環境をパッケージマネージャーに指定してください。npmでは`npm install --os=linux --cpu=x64 --libc=musl`、[pnpm](https://pnpm.io/settings#supportedarchitectures)と[Yarn](https://yarnpkg.com/configuration/yarnrc#supportedArchitectures)では設定の`supportedArchitectures`です。
