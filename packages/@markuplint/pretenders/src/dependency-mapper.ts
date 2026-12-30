@@ -1,6 +1,6 @@
 import type { ScannedIdentity } from './compose-identity.js';
 import type { PretenderDirectorMap } from './pretender-director.js';
-import type { Identifier, Identity, PretenderScanEntry } from './types.js';
+import type { GlobalComponentBinding, Identifier, Identity, PretenderScanEntry } from './types.js';
 import type { ImportBinding } from './import-resolver/types.js';
 import type { Pretender } from '@markuplint/ml-config';
 
@@ -55,6 +55,13 @@ export interface DependencyMapperContext {
 	 * components do not tell: see {@link aliasEntryImports}.
 	 */
 	readonly entry?: PretenderScanEntry;
+	/** The component of the app that is the root of the template of each source file, keyed as {@link importsByFile} is. */
+	readonly globalByFile?: ReadonlyMap<string, GlobalComponentBinding>;
+	/**
+	 * The source files that are read only for what a component of the app renders. What they declare is part of a chain and
+	 * nothing else: it gets no pretender by its own name, and no tag that no import tells about is taken for it.
+	 */
+	readonly filesForGlobals?: ReadonlySet<string>;
 }
 
 /**
@@ -116,7 +123,9 @@ export function declarationChain(declaration: Declaration): readonly Declaration
  * 1. A same-file local declaration (the file the reference itself lives in).
  * 2. The file's recorded import bindings, resolved to the actual declaration file
  *    via {@link resolveModuleFile} and the target file's export table.
- * 3. The legacy name-based index, for backward compatibility when no file context
+ * 3. In a Vue file, a component that is registered for the whole app under the name
+ *    (`globalByFile`), unless the file imports one of that name.
+ * 4. The legacy name-based index, for backward compatibility when no file context
  *    is available (or the reference can't be resolved through it). Not for a name
  *    imported from a package: the import says where it leads, so a component of the
  *    project that happens to have the same name is not what it renders. The chain
@@ -131,8 +140,7 @@ export function declarationChain(declaration: Declaration): readonly Declaration
  * be a package that is not installed (see `isPackageSpecifier`, issue #4264). Known
  * limitation: a bare alias that neither the `tsconfig.json` nor a Vite config tells is taken
  * for such a package. An import that resolves to a declaration without a component
- * (`@pretends null`, a file name that makes no component name, one the scanner cannot
- * describe) ends the chain instead: a component of the same name elsewhere is not what it
+ * (`@pretends null`, one the scanner cannot describe) ends the chain instead: a component of the same name elsewhere is not what it
  * renders. A default export without a component of its own resolves to the one of the
  * binding it wraps (`export default memo(Item)`, see `ExportEntry` of `export-table`).
  *
@@ -156,7 +164,8 @@ export function dependencyMapper(
 	nameIndex?: Readonly<Map<Identifier, string>>,
 	context?: DependencyMapperContext,
 ): Pretender[] {
-	const resolvedNameIndex = nameIndex ?? buildNameIndex(map);
+	const filesForGlobals = context?.filesForGlobals ?? new Set();
+	const resolvedNameIndex = nameIndex ?? buildNameIndex(map, filesForGlobals);
 	const importsByFile = context?.importsByFile;
 	const cwd = context?.cwd ?? process.cwd();
 	const keyOfSameFile = sameFileKeyFinder(map, cwd);
@@ -184,6 +193,7 @@ export function dependencyMapper(
 				key,
 				map,
 				importsByFile,
+				context?.globalByFile,
 				resolvedNameIndex,
 				keyOfSameFile,
 				env,
@@ -223,7 +233,8 @@ export function dependencyMapper(
 		}
 
 		const pretender: Pretender = {
-			selector: escapeSelectorIdent(identifier),
+			// Without a name, it is only copied under one that the entry gives it
+			selector: escapeSelectorIdent(identifier ?? ''),
 			as: toPretended(identity, integrationPointsOf(_sourceFile)),
 			...(filePath ? { filePath } : {}),
 			...(localName == null ? {} : { localName }),
@@ -235,9 +246,12 @@ export function dependencyMapper(
 		linkedByKey.set(key, pretender);
 	}
 
-	const aliases = context?.entry ? aliasEntryImports(context.entry, map, linkedByKey, env) : [];
+	const declared = [...linkedByKey].filter(([key]) => !filesForGlobals.has(map.get(key)?.[3] ?? ''));
+	const given = new Map(declared);
+	const aliases = context?.entry ? aliasEntryImports(context.entry, map, linkedByKey, given, env) : [];
 
-	return [...linkedByKey.values(), ...aliases].toSorted(propSort('selector'));
+	const named = declared.filter(([key]) => map.get(key)?.[0] != null).map(([, pretender]) => pretender);
+	return [...named, ...aliases].toSorted(propSort('selector'));
 }
 
 /**
@@ -278,11 +292,15 @@ export function dependencyMapper(
  * `@markuplint/vue-parser` takes such a tag for a component, and a type selector `myButton` stands
  * for each of them (`@markuplint/selector`'s `typeNameMatches`), so a Vue file's binding is aliased
  * under the name it has, whatever its initial is.
+ *
+ * The same goes for the components that are registered for the whole app, which the entry has without an import: each is
+ * aliased under the name it is registered by, unless the entry has another component of that name.
  */
 function aliasEntryImports(
 	entry: PretenderScanEntry,
 	map: Readonly<PretenderDirectorMap>,
 	linkedByKey: ReadonlyMap<string, Pretender>,
+	given: ReadonlyMap<string, Pretender>,
 	env: ResolveEnv,
 ): Pretender[] {
 	const aliases: Pretender[] = [];
@@ -291,11 +309,13 @@ function aliasEntryImports(
 
 	// `name` is the tag name as written (`UI.Item`); the selector is it escaped (`UI\.Item`), as in CSS `.`
 	// starts a class.
-	const addAlias = (name: string, key: string | typeof FROM_PACKAGE | null) => {
+	const addAlias = (name: string, key: string | typeof FROM_PACKAGE | null, linkedByKey = given) => {
 		const declared = typeof key === 'string' ? map.get(key) : undefined;
 		const linked = typeof key === 'string' ? linkedByKey.get(key) : undefined;
 		const selector = escapeSelectorIdent(name);
-		if (!declared || !linked || declared[0] === name || aliased.has(selector)) {
+		// The pretender of the declaration has the name already
+		const isGiven = typeof key === 'string' && given.has(key) && declared?.[0] === name;
+		if (!declared || !linked || isGiven || aliased.has(selector)) {
 			return;
 		}
 
@@ -322,6 +342,13 @@ function aliasEntryImports(
 			// The name the file's template refers to the component by: the key of the Options API of Vue
 			// that registers it (`Btn` of `Btn: MyButton`, or `'ui.Item'` for `<ui.Item>`), or the name the import gives
 			addAlias(registeredName(binding), key);
+		}
+	}
+
+	for (const binding of entry.globals ?? []) {
+		if (!binding.isAmbiguous) {
+			// `given` lacks a file that is read for these alone
+			addAlias(binding.localName, resolveImportBinding(binding, binding.importer, env, map), linkedByKey);
 		}
 	}
 
@@ -367,6 +394,7 @@ function resolveHop(
 	ownKey: string,
 	map: Readonly<PretenderDirectorMap>,
 	importsByFile: ReadonlyMap<string, readonly ImportBinding[]> | undefined,
+	globalByFile: ReadonlyMap<string, GlobalComponentBinding> | undefined,
 	resolvedNameIndex: Readonly<Map<Identifier, string>>,
 	keyOfSameFile: (key: string) => string | undefined,
 	env: ResolveEnv,
@@ -388,16 +416,17 @@ function resolveHop(
 			return sameFileKey;
 		}
 
-		const resolved = resolveThroughImport(elName, currentFile, imported, env, map);
+		const resolved =
+			resolveThroughImport(elName, currentFile, imported, env, map) ??
+			resolveGlobal(elName, currentFile, globalByFile?.get(currentFile), env, map);
 		if (resolved === FROM_PACKAGE) {
 			// A name that no key stands for: the chain ends here.
 			return elName;
 		}
 		if (resolved != null) {
 			// The key, or the key of the same file spelled otherwise (see `sameFileKeyFinder`).
-			// Else a declaration that has no component (`@pretends null`, a file name that makes
-			// no component name, or one the scanner cannot describe): no other key stands for it,
-			// so the chain ends here.
+			// Else a declaration that has no component (`@pretends null`, or one the scanner cannot
+			// describe): no other key stands for it, so the chain ends here.
 			return map.has(resolved) ? resolved : (keyOfSameFile(resolved) ?? elName);
 		}
 	}
@@ -409,6 +438,24 @@ function resolveHop(
 		return elName;
 	}
 	return byName ?? elName;
+}
+
+/**
+ * Resolves the root of a Vue template that is a component registered for the whole app. The result is what
+ * {@link resolveThroughImport} says of a name that is imported.
+ */
+function resolveGlobal(
+	elName: string,
+	currentFile: string,
+	global: GlobalComponentBinding | undefined,
+	env: ResolveEnv,
+	map: Readonly<PretenderDirectorMap>,
+): string | typeof FROM_PACKAGE | null {
+	if (!global || !resolveComponentImport(elName, [global], currentFile)) {
+		return null;
+	}
+	// One of several components is not one of the project that only has the name, no more than one of a package is
+	return global.isAmbiguous ? FROM_PACKAGE : resolveImportBinding(global, global.importer, env, map);
 }
 
 /**
@@ -1179,10 +1226,16 @@ function getExportTableForFile(fileAbs: string, env: DeclarationEnv): ExportTabl
  * component declared under the name comes before a default export named after its file,
  * which a tag can only name through an import of that default export.
  */
-function buildNameIndex(map: Readonly<PretenderDirectorMap>): Map<Identifier, string> {
+function buildNameIndex(
+	map: Readonly<PretenderDirectorMap>,
+	filesForGlobals: ReadonlySet<string>,
+): Map<Identifier, string> {
 	const index = new Map<Identifier, string>();
 	for (const [key, entry] of map) {
 		const [identifier] = entry;
+		if (identifier == null || filesForGlobals.has(entry[3] ?? '')) {
+			continue;
+		}
 		const indexed = index.get(identifier);
 		if (indexed == null || (map.get(indexed)?.[4] === DEFAULT_LOCAL_NAME && entry[4] !== DEFAULT_LOCAL_NAME)) {
 			index.set(identifier, key);

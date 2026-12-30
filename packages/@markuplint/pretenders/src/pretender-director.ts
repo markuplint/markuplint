@@ -1,11 +1,11 @@
 import type { ImportBinding } from './import-resolver/types.js';
-import type { Identifier, Identity, ImportPath, PretenderScanEntry } from './types.js';
+import type { GlobalComponentBinding, Identifier, Identity, ImportPath, PretenderScanEntry } from './types.js';
 
 import { dependencyMapper } from './dependency-mapper.js';
 
 export type PretenderDirectorMap = Map<
 	string,
-	[identifier: Identifier, identity: Identity, filePath?: string, sourceFile?: string, localName?: string]
+	[identifier: Identifier | null, identity: Identity, filePath?: string, sourceFile?: string, localName?: string]
 >;
 
 /**
@@ -15,13 +15,18 @@ export type PretenderDirectorMap = Map<
 export class PretenderDirector {
 	#map: PretenderDirectorMap = new Map();
 	#importsByFile: Map<string, readonly ImportBinding[]> = new Map();
+	#globalByFile: Map<string, GlobalComponentBinding> = new Map();
+	#filesForGlobals: Set<string> = new Set();
 
 	/**
 	 * When the key (import path or identifier) is already registered, the call
 	 * is silently ignored (first definition wins).
+	 *
+	 * @param identifier - The name of the component; `null` for one that has none of its own, as its file name makes none
+	 *   (see `componentNameOfFile`). It gets a pretender only by the name that another file gives it.
 	 */
 	add(
-		identifier: Identifier,
+		identifier: Identifier | null,
 		identity: Identity,
 		filePath: string,
 		line: number,
@@ -31,7 +36,7 @@ export class PretenderDirector {
 	) {
 		const key = importPath ?? identifier;
 
-		if (this.#map.has(key)) {
+		if (key === null || this.#map.has(key)) {
 			return;
 		}
 
@@ -48,6 +53,21 @@ export class PretenderDirector {
 	}
 
 	/**
+	 * Registers the component of the app that is the root of the template of `filePath` (`globalComponentOf`).
+	 */
+	addGlobal(filePath: string, binding: GlobalComponentBinding) {
+		this.#globalByFile.set(filePath, binding);
+	}
+
+	/**
+	 * Takes a file for one that is read only for what a component of the app renders: no pretender is given
+	 * by the name of what it declares.
+	 */
+	addFileForGlobals(filePath: string) {
+		this.#filesForGlobals.add(filePath);
+	}
+
+	/**
 	 * @param cwd - Base directory that the recorded `sourceFile` paths (and any
 	 *   module resolution triggered while chasing an import) are relative to.
 	 *   Must match the `cwd` the scanner itself used to build those paths.
@@ -57,8 +77,8 @@ export class PretenderDirector {
 	 *   falling back to disk.
 	 * @param dependencies - A sink for the files read while chasing imports
 	 *   (see `PretenderScanOptions#dependencies`)
-	 * @param entry - The file being linted, whose names for its imports are added
-	 *   as pretenders (see {@link PretenderScanEntry})
+	 * @param entry - The file being linted, whose names for its imports, and for the
+	 *   components of the app, are added as pretenders (see {@link PretenderScanEntry})
 	 */
 	getPretenders(
 		cwd?: string,
@@ -72,6 +92,8 @@ export class PretenderDirector {
 			sources,
 			dependencies,
 			entry,
+			globalByFile: this.#globalByFile,
+			filesForGlobals: this.#filesForGlobals,
 		});
 	}
 }

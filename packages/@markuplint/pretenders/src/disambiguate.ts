@@ -29,6 +29,7 @@
 
 import type { Declaration } from './dependency-mapper.js';
 import type { ImportBinding } from './import-resolver/types.js';
+import type { GlobalComponentBinding, GlobalComponents } from './types.js';
 import type { Pretender } from '@markuplint/ml-config';
 
 import path from 'node:path';
@@ -45,6 +46,7 @@ import {
 	unescapeSelectorIdent,
 } from './dependency-mapper.js';
 import { DEFAULT_LOCAL_NAME } from './export-table.js';
+import { globalsNamedIn } from './global-components.js';
 import {
 	analyzeImports,
 	isComponentBinding,
@@ -87,6 +89,11 @@ export interface DisambiguateOptions {
 	 * that itself sits under `node_modules` a star re-export chain is not followed.
 	 */
 	readonly cwd?: string;
+	/**
+	 * The components that are registered for the whole app, by `readGlobalComponents`: what a tag of a Vue file refers to
+	 * when the file has no component of that name itself.
+	 */
+	readonly globalComponents?: GlobalComponents;
 }
 
 /**
@@ -112,6 +119,8 @@ export async function disambiguatePretenders(
 
 	const importResult = await analyzeImports(options.filePath, options.sourceCode);
 	const bindings = importResult?.bindings ?? [];
+	const { filePath, sourceCode: source, dependencies } = options;
+	const globals = await globalsNamedIn({ filePath, source, bindings, dependencies }, options.globalComponents);
 
 	const losers = new Set<Pretender>();
 
@@ -128,7 +137,7 @@ export async function disambiguatePretenders(
 		if (candidates.length === 0) {
 			continue;
 		}
-		const winner = resolveWinner(candidates, options, bindings);
+		const winner = resolveWinner(candidates, options, bindings, globals);
 		if (!winner) {
 			continue;
 		}
@@ -225,7 +234,9 @@ function groupCandidates(
  * module is a barrel that declares none of the candidates, through its
  * re-exports to the declaring file — then, only when the language allows it,
  * a same-file candidate (Vue filename self-reference; a JSX declaration in
- * the lint target). Import wins over same-file where both could apply (Vue).
+ * the lint target). Import wins over same-file where both could apply (Vue),
+ * and so does a component that is registered for the whole app, which comes
+ * after an import.
  * Returns `FROM_PACKAGE` when the name is confirmed to come from a package,
  * directly or through a re-export: the caller drops the whole group, since
  * none of the candidates is what the file renders, and `{ exclude }` of the
@@ -241,13 +252,22 @@ function resolveWinner(
 	candidates: readonly Pretender[],
 	{ filePath, sourceCode, dependencies, cwd }: DisambiguateOptions,
 	bindings: readonly ImportBinding[],
+	globals: readonly GlobalComponentBinding[],
 ): Pretender | typeof FROM_PACKAGE | { readonly exclude: readonly Pretender[] } | null {
 	// A binding that a tag cannot refer to in the language of the file is not looked at (`isComponentBinding`).
-	const binding = resolveSelectorImport(
-		unescapeSelectorIdent(candidates[0]!.selector),
-		bindings.filter(b => isComponentBinding(b, filePath)),
-		filePath,
-	);
+	const name = unescapeSelectorIdent(candidates[0]!.selector);
+	// The file has a tag of each of these, and none that the selector matches is its own (`globalsNamedIn`).
+	const global = resolveSelectorImport(name, globals, filePath);
+	if (global?.isAmbiguous) {
+		return { exclude: candidates };
+	}
+	const binding =
+		global ??
+		resolveSelectorImport(
+			name,
+			bindings.filter(b => isComponentBinding(b, filePath)),
+			filePath,
+		);
 	// A dynamic binding found by name is one that `lazy(() => import('./X'))` assigned the name to,
 	// or that `const { X } = await import('./X')` declared, so it
 	// resolves like the static import of the export it names; one without a name is `'*'` and
@@ -263,7 +283,11 @@ function resolveWinner(
 		return null;
 	}
 
-	const resolvedAbs = resolveModule(filePath, binding.source, { sources: undefined, dependencies, cwd });
+	const resolvedAbs = resolveModule(global?.importer ?? filePath, binding.source, {
+		sources: undefined,
+		dependencies,
+		cwd,
+	});
 	if (!resolvedAbs) {
 		return null;
 	}
@@ -355,8 +379,8 @@ function excludeOwnDefaultExports(
  * without `localName` (a template component, or a list scanned before it was added) is matched
  * by its file, as before.
  *
- * `undefined` when none is: the declaration has no component (`@pretends null`, a file name that
- * makes no component name, or one the scanner cannot describe).
+ * `undefined` when none is: the declaration has no component (`@pretends null`, or one the scanner
+ * cannot describe), or one whose file name makes no component name, which only `autoScan` gives one.
  */
 function pickDeclared(candidates: readonly Pretender[], chain: readonly Declaration[]): Pretender | undefined {
 	for (const declaration of chain) {

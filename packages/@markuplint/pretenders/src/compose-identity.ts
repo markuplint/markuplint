@@ -583,3 +583,11 @@ function serializeValue(value: PretenderAttr['value']) {
 function omit<T extends object, K extends keyof T>(value: T, keys: readonly K[]): Omit<T, K> {
 	return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key as K))) as Omit<T, K>;
 }
+
+/**
+ * @param identity - What a component is
+ * @returns The name of the tag at the root of it, as the source has it
+ */
+export function rootTagOf(identity: ScannedIdentity | string): string {
+	return typeof identity === 'string' ? identity : identity.element;
+}

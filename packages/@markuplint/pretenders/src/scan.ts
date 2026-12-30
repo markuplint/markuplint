@@ -1,9 +1,11 @@
-import type { PretenderScanEntry } from './types.js';
+import type { GlobalComponents, PretenderScanEntry } from './types.js';
 import type { Pretender } from '@markuplint/ml-config';
 
 import path from 'node:path';
 
 import { propSort } from './dependency-mapper.js';
+import { filesOfGlobals } from './global-components.js';
+import { isModuleFile, isTemplateFile } from './scannable.js';
 import { jsxScanner } from './jsx/index.js';
 import { loadComponentNameRule } from './scanner-loader.js';
 import { templateScanner } from './template/index.js';
@@ -44,6 +46,13 @@ export interface ScanOptions {
 	 * fixed set of files has no entry file, so it gives no such names.
 	 */
 	readonly entry?: PretenderScanEntry;
+
+	/**
+	 * The components that are registered for the whole app, by `readGlobalComponents`. A Vue file has them in its
+	 * template without an import. The files that say what they render are read as well, but only a name that is registered
+	 * is given for them, and only with an `entry`: which templates are linted is not known here.
+	 */
+	readonly globalComponents?: GlobalComponents;
 }
 
 /**
@@ -58,8 +67,8 @@ export interface ScanOptions {
  * @returns All discovered pretender mappings, sorted by selector
  */
 export async function scan(files: readonly string[], options?: ScanOptions): Promise<Pretender[]> {
-	const jsxFiles = files.filter(filePath => /\.(?:[cm]?[jt]s|[jt]sx)$/.test(filePath));
-	const templateFiles = files.filter(filePath => /\.(?:vue|svelte|astro)$/.test(filePath));
+	const jsxFiles = files.filter(filePath => isModuleFile(filePath));
+	const templateFiles = files.filter(filePath => isTemplateFile(filePath));
 
 	const ignoreComponentNames = options?.ignoreComponentNames ? [...options.ignoreComponentNames] : undefined;
 	const sources = options?.sources;
@@ -72,12 +81,38 @@ export async function scan(files: readonly string[], options?: ScanOptions): Pro
 		await loadComponentNameRule(path.extname(entry.filePath).toLowerCase());
 	}
 
+	const globalComponents = options?.globalComponents;
+	const filesForGlobals = globalComponents
+		? await filesOfGlobals(files, globalComponents, {
+				cwd: process.cwd(),
+				entry,
+				sources,
+				dependencies,
+			})
+		: [];
+	const jsxFilesForGlobals = filesForGlobals.filter(filePath => isModuleFile(filePath));
+	const templateFilesForGlobals = filesForGlobals.filter(filePath => isTemplateFile(filePath));
+
 	const [jsxPretenders, templatePretenders] = await Promise.all([
-		jsxFiles.length > 0
-			? jsxScanner(jsxFiles, { ignoreComponentNames, sources, followImports, dependencies, entry })
+		jsxFiles.length + jsxFilesForGlobals.length > 0
+			? jsxScanner(jsxFiles, {
+					ignoreComponentNames,
+					sources,
+					followImports,
+					dependencies,
+					entry,
+					filesForGlobals: jsxFilesForGlobals,
+				})
 			: Promise.resolve([]),
-		templateFiles.length > 0
-			? templateScanner(templateFiles, { ignoreComponentNames, sources, dependencies, entry })
+		templateFiles.length + templateFilesForGlobals.length > 0
+			? templateScanner(templateFiles, {
+					ignoreComponentNames,
+					sources,
+					dependencies,
+					entry,
+					globalComponents,
+					filesForGlobals: templateFilesForGlobals,
+				})
 			: Promise.resolve([]),
 	]);
 

@@ -34,10 +34,12 @@ import { readScan } from './read-scan.js';
 // The names that `@markuplint/jsx-parser` takes for a fragment
 const REACT_FRAGMENT = /^(?:React\.)?Fragment$/;
 
-// `sources`, `dependencies` and `entry` have no meaningful default (they are per-call
-// inputs / sinks), so they're excluded from the Required<> defaults and read
+// `sources`, `dependencies`, `entry` and `filesForGlobals` have no meaningful
+// default (they are per-call inputs / sinks), so they're excluded from the Required<> defaults and read
 // straight off `options`. The working directory can change after this is loaded.
-const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'cwd' | 'sources' | 'dependencies' | 'entry'>> = {
+const defaultOptions: Required<
+	Omit<PretenderScanJSXOptions, 'cwd' | 'sources' | 'dependencies' | 'entry' | 'filesForGlobals'>
+> = {
 	asFragment: [/(?:^|\.)provider$/i],
 	ignoreComponentNames: [],
 	taggedStylingComponent: [
@@ -92,7 +94,8 @@ const defaultOptions: Required<Omit<PretenderScanJSXOptions, 'cwd' | 'sources' |
  * A default export without a name of its own (`export default () => ...`,
  * `export default function () {...}`, `export default memo(() => ...)`) can be imported
  * under any name, so it is named after its file as a Vue/Svelte/Astro component is
- * (`componentNameOfFile`), unless the file name makes no component name. Its local
+ * (`componentNameOfFile`). When the file name makes no component name, it has only those that another file
+ * gives it. Its local
  * name is `default` (`Pretender.localName`), which no local binding can be named, so a
  * declaration in the same file whose name is the same as the file stays a component of its own.
  *
@@ -112,6 +115,7 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>((files, options
 		sources,
 		dependencies,
 		entry,
+		filesForGlobals = [],
 	} = options;
 
 	const director = new PretenderDirector();
@@ -134,9 +138,15 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>((files, options
 		return { pattern: compile(wrapper), numberOfArgument: 1 };
 	});
 
-	for (const file of moduleFiles(files, { followImports, sources, dependencies })) {
+	const scanned = moduleFiles(files, { followImports, sources, dependencies });
+	const isScanned = new Set(scanned);
+	const others = moduleFiles(filesForGlobals, { followImports: false, sources, dependencies });
+	for (const file of [...scanned, ...others.filter(file => !isScanned.has(file))]) {
 		const relFilePath = normalizePath(path.relative(cwd, file.filePath));
 		director.addImports(relFilePath, file.module.bindings);
+		if (!isScanned.has(file)) {
+			director.addFileForGlobals(relFilePath);
+		}
 		addComponents(file, relFilePath);
 	}
 
@@ -163,7 +173,7 @@ export const jsxScanner = createScanner<PretenderScanJSXOptions>((files, options
 
 		for (const { name: declaredName, offset, rendered, templateTags, calls } of components) {
 			const name = declaredName ?? componentNameOfFile(file.filePath);
-			if (name == null || ignoreComponentNames.includes(name)) {
+			if (name != null && ignoreComponentNames.includes(name)) {
 				continue;
 			}
 			const localName = declaredName ?? DEFAULT_LOCAL_NAME;
