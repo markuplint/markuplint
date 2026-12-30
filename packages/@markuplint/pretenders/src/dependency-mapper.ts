@@ -45,8 +45,8 @@ export interface DependencyMapperContext {
 	readonly sources?: ReadonlyMap<string, string>;
 	/**
 	 * A sink for the files read while chasing imports — each export table's file,
-	 * and the `tsconfig.json` (with what it `extends`) the imports were resolved
-	 * with. See `PretenderScanOptions#dependencies`.
+	 * and the `tsconfig.json` (with what it `extends`) and the Vite config the imports
+	 * were resolved with. See `PretenderScanOptions#dependencies`.
 	 */
 	readonly dependencies?: Set<string>;
 	/**
@@ -129,7 +129,7 @@ export function declarationChain(declaration: Declaration): readonly Declaration
  * An import that cannot be resolved still falls back to the name index, as a path alias
  * the module resolution does not know may hide a file of the project, unless it can only
  * be a package that is not installed (see `isPackageSpecifier`, issue #4264). Known
- * limitation: a bare alias that only a bundler knows, not the `tsconfig.json`, is taken
+ * limitation: a bare alias that neither the `tsconfig.json` nor a Vite config tells is taken
  * for such a package. An import that resolves to a declaration without a component
  * (`@pretends null`, a file name that makes no component name, one the scanner cannot
  * describe) ends the chain instead: a component of the same name elsewhere is not what it

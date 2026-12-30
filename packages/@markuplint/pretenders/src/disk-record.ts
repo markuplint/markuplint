@@ -8,7 +8,7 @@
  * another tool), would have to clear them before each file, and what is read again then can be the whole project.
  *
  * The files that a scan has read (`dependencies`) do not tell such a host when to clear: a file that is made later is
- * none of them, though it can be the module that an import did not find, or a nearer `tsconfig.json`. So a record has
+ * none of them, though it can be the module that an import did not find, or a nearer `tsconfig.json` or Vite config. So a record has
  * the answers "there is none" as well. As long as the disk gives the same answers, a new read gives the same result.
  *
  * A record lasts from one clear of the caches to the next. So what is asked for a cache is recorded where the disk is

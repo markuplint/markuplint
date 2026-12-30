@@ -399,6 +399,75 @@ describe('Tier 1 (fatal) errors during the relative fallback file search', () =>
 	});
 });
 
+describe('the aliases of a Vite config', () => {
+	let tmpDir: string;
+
+	const write = async (relPath: string, content: string) => {
+		const filePath = path.join(tmpDir, relPath);
+		await mkdir(path.dirname(filePath), { recursive: true });
+		await writeFile(filePath, content);
+		return filePath;
+	};
+	const resolved = (relPath: string) => normalizePath(path.join(tmpDir, relPath));
+
+	beforeEach(async () => {
+		tmpDir = await mkdtemp(path.join(os.tmpdir(), 'resolve-module-file-vite-'));
+		clearModuleResolutionCaches();
+	});
+
+	afterEach(async () => {
+		await rm(tmpDir, { recursive: true, force: true });
+		clearModuleResolutionCaches();
+	});
+
+	const configOf = (alias: string) => `
+		import path from 'node:path';
+		import { fileURLToPath, URL } from 'node:url';
+		import { defineConfig } from 'vite';
+		export default defineConfig({ resolve: { alias: ${alias} } });
+	`;
+
+	test.each([
+		"{ '@': fileURLToPath(new URL('./src', import.meta.url)) }",
+		"{ '@': path.resolve(__dirname, 'src') }",
+		"{ '@': '/src' }",
+		String.raw`[{ find: /^@\/(.*)$/, replacement: path.join(import.meta.dirname, 'src/$1') }]`,
+	])('lead to a component: %s', async alias => {
+		await write('vite.config.ts', configOf(alias));
+		await write('src/Button.vue', '<template><button /></template>');
+		const importer = await write('src/pages/Page.vue', '');
+
+		const dependencies = new Set<string>();
+		expect(resolveModuleFile(importer, '@/Button.vue', dependencies)).toBe(resolved('src/Button.vue'));
+		expect([...dependencies]).toStrictEqual([resolved('vite.config.ts')]);
+	});
+
+	test('are read again after the caches were cleared', async () => {
+		await write('vite.config.ts', configOf('{}'));
+		await write('src/Button.vue', '<template><button /></template>');
+		const importer = await write('src/Page.vue', '');
+		expect(resolveModuleFile(importer, 'ui/Button.vue')).toBeNull();
+		expect(isPackageSpecifier(importer, 'ui/Button.vue')).toBe(true);
+
+		await write('vite.config.ts', configOf("{ ui: path.resolve('src') }"));
+		clearModuleResolutionCaches();
+		expect(resolveModuleFile(importer, 'ui/Button.vue')).toBe(resolved('src/Button.vue'));
+		expect(isPackageSpecifier(importer, 'ui/Button.vue')).toBe(false);
+	});
+
+	test('do not run the config', async () => {
+		const marker = path.join(tmpDir, 'marker');
+		await write(
+			'vite.config.ts',
+			`import fs from 'node:fs';\nfs.writeFileSync(${JSON.stringify(marker)}, '');\n${configOf("{ '@': '/src' }")}`,
+		);
+		await write('src/Button.vue', '');
+		const importer = await write('src/Page.vue', '');
+		expect(resolveModuleFile(importer, '@/Button.vue')).toBe(resolved('src/Button.vue'));
+		expect(fs.existsSync(marker)).toBe(false);
+	});
+});
+
 describe('isPackageSpecifier', () => {
 	let tmpDir: string;
 	let importer: string;
