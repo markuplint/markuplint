@@ -379,11 +379,6 @@ function isKeptAsWritten({ parentNodeUuid }: MLASTText, nodes: ReadonlyMap<strin
 function createLanguage(doc: MLASTDocument): TemplateLanguage {
 	const nodes = new Map(doc.nodeList.map(node => [node.uuid, node]));
 
-	const getEnd = (node: MLASTChildNode): number => {
-		const endTag = node.type === 'starttag' && node.pairNodeUuid ? nodes.get(node.pairNodeUuid) : undefined;
-		return (endTag ?? node).offset + (endTag ?? node).raw.length;
-	};
-
 	return {
 		getAttrs: extractAttrs,
 		getSpreads: extractSpreads,
@@ -407,26 +402,7 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 				// The rest of the expression that is before it
 				return [];
 			}
-			const closing = next?.type === 'psblock' && next.nodeName === EXPRESSION && !next.isFragment ? next : node;
-			const code: string[] = [];
-			// What is written side by side is one value of the expression
-			const values: MLASTChildNode[][] = [];
-			let offset = node.offset + 1;
-			for (const child of node.childNodes) {
-				if (child.type === 'endtag') {
-					continue;
-				}
-				const between = doc.raw.slice(offset, child.offset);
-				const value = values.at(-1);
-				if (value && /^(?:\s|\/\*[\s\S]*?\*\/)*$/.test(between)) {
-					value.push(child);
-				} else {
-					code.push(between);
-					values.push([child]);
-				}
-				offset = getEnd(child);
-			}
-			code.push(doc.raw.slice(offset, getEnd(closing) - 1));
+			const { code, values } = splitExpression(node, next, doc, nodes);
 			// An expression of which one element names a slot is passed to it as a whole
 			const isPassed = typeof node.slotTarget === 'string';
 			return [{ code, nodes: values.map(value => read(value, isPassed)) }];
@@ -435,6 +411,49 @@ function createLanguage(doc: MLASTDocument): TemplateLanguage {
 }
 
 const EXPRESSION = '#ps:MustacheTag';
+
+/**
+ * Splits an expression into the pieces of its code, and the markup between each two of them. What is written side by side is
+ * one value of the expression.
+ *
+ * @param node - The start of the expression, which has the markup
+ * @param next - The node after it, which is the end of the expression if there is markup in it
+ * @param doc - The document that has them
+ * @param nodes - Its nodes, by their identifiers
+ * @returns The pieces of the code, one more than there are values
+ */
+function splitExpression(
+	node: MLASTChildNode & { readonly childNodes: readonly MLASTChildNode[] },
+	next: MLASTChildNode | undefined,
+	doc: MLASTDocument,
+	nodes: ReadonlyMap<string, MLASTNode>,
+): { readonly code: readonly string[]; readonly values: readonly (readonly MLASTChildNode[])[] } {
+	const closing = next?.type === 'psblock' && next.nodeName === EXPRESSION && !next.isFragment ? next : node;
+	const code: string[] = [];
+	const values: MLASTChildNode[][] = [];
+	let offset = node.offset + 1;
+	for (const child of node.childNodes) {
+		if (child.type === 'endtag') {
+			continue;
+		}
+		const between = doc.raw.slice(offset, child.offset);
+		const value = values.at(-1);
+		if (value && /^(?:\s|\/\*[\s\S]*?\*\/)*$/.test(between)) {
+			value.push(child);
+		} else {
+			code.push(between);
+			values.push([child]);
+		}
+		offset = getEnd(child, nodes);
+	}
+	code.push(doc.raw.slice(offset, getEnd(closing, nodes) - 1));
+	return { code, values };
+}
+
+function getEnd(node: MLASTChildNode, nodes: ReadonlyMap<string, MLASTNode>): number {
+	const endTag = node.type === 'starttag' && node.pairNodeUuid ? nodes.get(node.pairNodeUuid) : undefined;
+	return (endTag ?? node).offset + (endTag ?? node).raw.length;
+}
 
 function extractAstroFrontmatter(source: string): ComponentScanScriptSource | null {
 	const re = /^(?:\s*\n)?---\r?\n/;
@@ -458,6 +477,45 @@ function extractAstroFrontmatter(source: string): ComponentScanScriptSource | nu
 }
 
 /**
+ * An expression with markup in it, whose functions declare names for the markup, as the pieces of its code around the markup.
+ * It has the shape of the type of the same name of `@markuplint/pretenders`, which this package cannot import (the scanner is
+ * loaded by it dynamically); keep the two the same.
+ */
+export interface ComponentScanTemplateScope {
+	readonly code: readonly string[];
+}
+
+function extractScopes(doc: MLASTDocument): ComponentScanTemplateScope[] {
+	const nodes = new Map(doc.nodeList.map(node => [node.uuid, node]));
+	const scopes: ComponentScanTemplateScope[] = [];
+	// The next end of an expression among the siblings of a node, by their parent
+	const ends = new Map<string | null, MLASTChildNode>();
+	for (const node of doc.nodeList.toReversed()) {
+		if (node.type !== 'psblock' || node.nodeName !== EXPRESSION) {
+			continue;
+		}
+		if (!node.isFragment) {
+			ends.set(node.parentNodeUuid, node);
+		} else if (node.childNodes.length > 0) {
+			scopes.push({ code: splitExpression(node, ends.get(node.parentNodeUuid), doc, nodes).code });
+		}
+	}
+	return scopes;
+}
+
+/** Parses a source, or gives `null` for one that is not valid. */
+function parse(sourceCode: string): MLASTDocument | null {
+	try {
+		return parser.parse(sourceCode);
+	} catch (error: unknown) {
+		if (error instanceof SyntaxError || (error instanceof Error && error.constructor.name === 'ParserError')) {
+			return null;
+		}
+		throw error;
+	}
+}
+
+/**
  * Component scanner for Astro component files.
  *
  * Parses an Astro component using markuplint's Astro parser, extracts the root
@@ -466,14 +524,9 @@ function extractAstroFrontmatter(source: string): ComponentScanScriptSource | nu
  */
 export const componentScanner = {
 	scanComponent(sourceCode: string): ComponentScanResult | null {
-		let doc: MLASTDocument;
-		try {
-			doc = parser.parse(sourceCode);
-		} catch (error: unknown) {
-			if (error instanceof SyntaxError || (error instanceof Error && error.constructor.name === 'ParserError')) {
-				return null;
-			}
-			throw error;
+		const doc = parse(sourceCode);
+		if (!doc) {
+			return null;
 		}
 
 		const roots = readTemplate(doc, createLanguage(doc));
@@ -490,5 +543,10 @@ export const componentScanner = {
 
 	extractScriptSource(sourceCode: string): ComponentScanScriptSource | null {
 		return extractAstroFrontmatter(sourceCode);
+	},
+
+	extractTemplateScopes(sourceCode: string): ComponentScanTemplateScope[] {
+		const doc = parse(sourceCode);
+		return doc ? extractScopes(doc) : [];
 	},
 };

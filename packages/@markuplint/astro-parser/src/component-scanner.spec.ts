@@ -105,6 +105,28 @@ import Button from './Button.astro';
 		});
 	});
 
+	describe('extractTemplateScopes', () => {
+		test('returns the code around the markup of each expression', () => {
+			const source = '<ul>{list.map(({ Icon }) => <li><Icon /></li>)}</ul>{a ? <b /> : <i />}{text}';
+			expect(componentScanner.extractTemplateScopes(source).map(scope => scope.code)).toStrictEqual([
+				['a ? ', ' : ', ''],
+				['list.map(({ Icon }) => ', ')'],
+			]);
+		});
+
+		test('returns an expression in the markup of another on its own', () => {
+			const source = '{list.map(A => <li>{list.map(B => <B />)}</li>)}';
+			expect(componentScanner.extractTemplateScopes(source).map(scope => scope.code)).toStrictEqual([
+				['list.map(B => ', ')'],
+				['list.map(A => ', ')'],
+			]);
+		});
+
+		test('returns none for a template without one', () => {
+			expect(componentScanner.extractTemplateScopes('---\nconst a = 1;\n---\n<Icon />')).toStrictEqual([]);
+		});
+	});
+
 	describe('extractScriptSource', () => {
 		test('extracts frontmatter content', () => {
 			const source = `---
