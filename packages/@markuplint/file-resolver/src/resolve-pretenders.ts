@@ -11,7 +11,7 @@ import { glob } from 'glob';
 
 import { log } from './debug.js';
 import { generalImport } from './general-import.js';
-import { normalizeForGlob } from './path-utils.js';
+import { toGlob } from './path-utils.js';
 
 type PretendersConfig = OptimizedConfig['pretenders'];
 
@@ -293,13 +293,8 @@ async function resolveTargetIndependentPretenders(
 		const scan = await importFromPretenders('scan', 'The "pretenders.scan" option');
 		for (const entry of config.scan) {
 			const patterns = typeof entry.files === 'string' ? [entry.files] : [...entry.files];
-			// The patterns are absolute paths of the platform (`#pathResolve`), which Windows writes
-			// with backslashes, and a glob reads one as an escape unless it is a slash. Only there:
-			// elsewhere a backslash is the escape a pattern may mean (`\[id\]`, a directory of brackets).
 			const options = { fs: searchInOrder(record) };
-			const globResults = await Promise.all(
-				patterns.map(p => glob(process.platform === 'win32' ? normalizeForGlob(p) : p, options)),
-			);
+			const globResults = await Promise.all(patterns.map(p => glob(toGlob(p), options)));
 			const resolved = globResults.flat().map(f => path.resolve(f));
 			if (resolved.length > 0) {
 				const scanned = await scan(resolved, {
