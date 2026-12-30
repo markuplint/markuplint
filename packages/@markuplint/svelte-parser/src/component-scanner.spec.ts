@@ -118,6 +118,26 @@ import Component from './Component.svelte';
 			expect(result!.content).toContain("import Component from './Component.svelte'");
 		});
 
+		test.each([
+			'<script module>let a</script><script>let b</script>',
+			'<script>let b</script><script module>let a</script>',
+			`<script context="module" lang='ts'>let a</script><script lang="ts">let b</script>`,
+			'<script lang="ts" module>let a</script><script lang="ts" generics="module extends A<B>">let b</script>',
+			'<script context=module>let a</script><script>let b</script>',
+			'<!-- <script>let c</script> --><script module>let a</script><script>let b</script>',
+		])('tells the script of the module from that of the instance: %s', source => {
+			const result = componentScanner.extractScriptSource(source);
+			expect(result).toStrictEqual({ content: 'let b', offset: source.indexOf('let b'), module: 'let a' });
+		});
+
+		test('returns the script of the module alone as the script, and none that has no end', () => {
+			expect(componentScanner.extractScriptSource('<script module>let a</script>')).toStrictEqual({
+				content: 'let a',
+				offset: 15,
+			});
+			expect(componentScanner.extractScriptSource('<script module>let a')).toBeNull();
+		});
+
 		test('falls back to module script when no instance script', () => {
 			const source = `<script context="module">
 export const meta = { title: 'Page' };

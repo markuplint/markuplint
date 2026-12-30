@@ -81,6 +81,8 @@ export interface ComponentScanSlotWrapper {
 export interface ComponentScanScriptSource {
 	readonly content: string;
 	readonly offset: number;
+	/** The content of the script of the module, when `content` is that of the instance */
+	readonly module?: string;
 }
 
 function extractComponentInfo(
@@ -520,40 +522,37 @@ function getSnippetHead(raw: string): { readonly name: string; readonly paramete
 	return name === undefined || parameters === undefined ? undefined : { name, parameters };
 }
 
+/** A comment, or a script with its start tag (attributes can have a `>`: `generics="T extends List<string>"`) and content. */
+const SCRIPT =
+	/<!--[\s\S]*?(?:-->|$)|<script(?=[\s>])((?:[^>"']|"[^"]*(?:"|$)|'[^']*(?:'|$))*)(?:$|>([\s\S]*?)(?:$|<\/script\s*>))/gi;
+
+/** `module` of Svelte 5, and `context="module"` of Svelte 4 (https://svelte.dev/docs/svelte/svelte-files#script-module). */
+const IS_MODULE = /(?:^|\s)(?:module(?=\s|=|$)|context\s*=\s*["']?module(?=["'\s]|$))/i;
+
 /**
- * Prefers the instance script over `<script context="module">`.
+ * Extracts the script of the instance, with that of the module beside it, or the latter alone when there is no other.
  */
 function extractSvelteScript(source: string): ComponentScanScriptSource | null {
-	const re = /<script(?:\s[^>]*)?>/gi;
-	let match: RegExpExecArray | null;
+	let instance: ComponentScanScriptSource | null = null;
 	let moduleBlock: ComponentScanScriptSource | null = null;
-
-	while ((match = re.exec(source)) !== null) {
-		const startTag = match[0];
-		const isModule = /\bcontext\s*=\s*["']module["']/i.test(startTag);
-		const contentStart = match.index + startTag.length;
-
-		const endTagRe = /<\/script\s*>/i;
-		const remaining = source.slice(contentStart);
-		const endMatch = endTagRe.exec(remaining);
-		if (!endMatch) {
+	for (const match of source.matchAll(SCRIPT)) {
+		const [whole, attributes, content] = match;
+		if (attributes === undefined || content === undefined || !/<\/script\s*>$/i.test(whole)) {
 			continue;
 		}
-
-		const block: ComponentScanScriptSource = {
-			content: remaining.slice(0, endMatch.index),
-			offset: contentStart,
-		};
-
-		if (!isModule) {
-			return block;
+		const block = { content, offset: match.index + '<script>'.length + attributes.length };
+		// The values of the other attributes are not looked at (`lang="ts"`, `generics="module"`)
+		if (IS_MODULE.test(attributes.replaceAll(/\b(\w+)\s*=\s*(?:"[^"]*"|'[^']*')/g, keepContext))) {
+			moduleBlock ??= block;
+		} else {
+			instance ??= block;
 		}
-
-		moduleBlock ??= block;
 	}
-
-	return moduleBlock;
+	return instance && moduleBlock ? { ...instance, module: moduleBlock.content } : (instance ?? moduleBlock);
 }
+
+/** Drops the values of the attributes but `context`, so that `generics="module"` is not taken for the attribute `module`. */
+const keepContext = (attribute: string, name: string) => (name.toLowerCase() === 'context' ? attribute : name + '=');
 
 /**
  * An expression of the template that is read as script, with the pattern that binds its result:
