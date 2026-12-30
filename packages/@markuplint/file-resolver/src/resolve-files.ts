@@ -4,10 +4,11 @@ import type { Target } from './types.js';
 import { getAnonymousFile, getFiles } from './ml-file/index.js';
 
 /**
- * Resolves a list of targets (file globs or inline source code objects) into
- * an array of {@link MLFile} instances.
+ * Resolves a list of targets (paths, file globs or inline source code objects) into
+ * an array of {@link MLFile} instances. The path of a file that exists is that file, even when it
+ * has characters of a pattern (`app/[id]/page.html`).
  *
- * @param targetList - An array of file path globs or inline source code targets
+ * @param targetList - An array of paths, file globs or inline source code targets
  * @param ignoreGlob - An optional glob pattern for files to exclude
  * @returns An array of resolved MLFile instances
  */

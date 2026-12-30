@@ -110,7 +110,9 @@ export function resolveGlob(dir: string, pattern: string, platform: NodeJS.Platf
 	}
 	const resolved = path.posix.join(escaped, windows ? toSlash(pattern) : pattern);
 	// `join` makes one slash of the two that a path of a network has first
-	return windows && base.startsWith('//') ? `/${resolved}` : resolved;
+	const rooted = windows && base.startsWith('//') ? `/${resolved}` : resolved;
+	// As `path.resolve` does, which keeps the slash of a root
+	return rooted.replace(/(?<=[^/:])\/+$/, '');
 }
 
 /**
@@ -118,9 +120,54 @@ export function resolveGlob(dir: string, pattern: string, platform: NodeJS.Platf
  *
  * Windows writes a path with backslashes, and a glob reads one as an escape. What has a slash at its root has been written as a
  * pattern, and its backslashes are escapes. On the other platforms a backslash always is one (`\[id\]`, a directory of brackets).
+ * That goes for what the user writes in `pretenders.scan` and `pretenders.globalComponents` too, unlike the patterns of
+ * {@link resolveConfigPattern}.
  */
 export function toGlob(pattern: string, platform: NodeJS.Platform = process.platform): string {
 	return platform === 'win32' && !/^(?:[a-z]:)?\//i.test(pattern) ? normalizeForGlob(pattern) : pattern;
+}
+
+/**
+ * Resolves a pattern of a configuration (`overrides`, `excludeFiles`) from its directory.
+ *
+ * A backslash that the user has written is a separator on every platform, so that a configuration can be shared with Windows.
+ * Those of the result are the escapes of {@link resolveGlob}, or the separators of Windows.
+ *
+ * @param dir - An absolute path
+ * @param pattern - A path or a glob pattern
+ * @param platform - For the tests of Windows on the other platforms
+ * @returns A pattern for {@link toMatchPattern}
+ */
+export function resolveConfigPattern(
+	dir: string,
+	pattern: string,
+	platform: NodeJS.Platform = process.platform,
+): string {
+	// `\#a.html`, an escape of `.gitignore`, is a file in the directory: only Windows has a root without a slash
+	const relative = platform === 'win32' ? pattern : pattern.replace(/^\\+/, './');
+	return resolveGlob(dir, toSlash(relative), platform);
+}
+
+/**
+ * Makes a pattern for the libraries that match a path without a drive letter.
+ *
+ * @param pattern - What {@link resolveConfigPattern} returns, possibly with the `!` prefix of an exclusion
+ * @param relative - Whether the path has no slash at its root either, as the `ignore` library wants it
+ * @param platform - For the tests of Windows on the other platforms
+ * @returns The pattern, with the `!` prefix kept
+ */
+export function toMatchPattern(
+	pattern: string,
+	relative = false,
+	platform: NodeJS.Platform = process.platform,
+): string {
+	const bang = pattern.startsWith('!') ? '!' : '';
+	const glob = toGlob(pattern.slice(bang.length), platform).replace(/^[a-z]:/i, '');
+	if (!relative) {
+		return bang + glob;
+	}
+	// Without the slash, the name of a directory at the root would be an exclusion (`/!a`) or a comment (`/#a`)
+	return bang + glob.replace(/^\/+(?=[!#])/, '\\').replace(/^\/+/, '');
 }
 
 /**

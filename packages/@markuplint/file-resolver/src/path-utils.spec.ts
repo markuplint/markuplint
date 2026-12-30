@@ -8,6 +8,8 @@ import {
 	normalizeForGlob,
 	resolveGlob,
 	toGlob,
+	resolveConfigPattern,
+	toMatchPattern,
 } from './path-utils.js';
 
 test('toSlash: converts backslashes to forward slashes', () => {
@@ -259,5 +261,48 @@ describe('resolveGlob and toGlob', () => {
 		expect(toGlob(String.raw`/app/\[site\]/*.vue`, 'linux')).toBe(String.raw`/app/\[site\]/*.vue`);
 		expect(toGlob(String.raw`C:/app/\[site\]/*.vue`, 'win32')).toBe(String.raw`C:/app/\[site\]/*.vue`);
 		expect(toGlob(String.raw`//host/share/\[site\]/*.vue`, 'win32')).toBe(String.raw`//host/share/\[site\]/*.vue`);
+	});
+});
+
+describe('resolveConfigPattern and toMatchPattern', () => {
+	test('a backslash of the user is a separator, on every platform and in every directory', () => {
+		expect(resolveConfigPattern('/app', String.raw`.\src\*.html`, 'linux')).toBe('/app/src/*.html');
+		expect(resolveConfigPattern('/app', String.raw`/ui\*.html`, 'linux')).toBe('/ui/*.html');
+		expect(resolveConfigPattern('/app/[site]', String.raw`.\src\*.html`, 'linux')).toBe(
+			String.raw`/app/\[site\]/src/*.html`,
+		);
+		expect(
+			toMatchPattern(resolveConfigPattern(String.raw`C:\app`, String.raw`C:/ui\*.html`, 'win32'), false, 'win32'),
+		).toBe('/ui/*.html');
+	});
+
+	test('a backslash at the start is no root but on Windows', () => {
+		expect(resolveConfigPattern('/app', String.raw`\#a.html`, 'linux')).toBe('/app/#a.html');
+		expect(resolveConfigPattern('/app/[site]', String.raw`\!a.html`, 'linux')).toBe(
+			String.raw`/app/\[site\]/!a.html`,
+		);
+		expect(toMatchPattern(resolveConfigPattern('C:\\app', String.raw`\a.html`, 'win32'), false, 'win32')).toBe(
+			'/a.html',
+		);
+	});
+
+	test('a slash at the end is left out in every directory', () => {
+		expect(resolveConfigPattern('/app', './src/**/', 'linux')).toBe('/app/src/**');
+		expect(resolveConfigPattern('/app/[site]', './src/**/', 'linux')).toBe(String.raw`/app/\[site\]/src/**`);
+		expect(resolveConfigPattern('/', '.', 'linux')).toBe('/');
+		expect(resolveConfigPattern('C:\\', '.', 'win32')).toBe('C:\\');
+	});
+
+	test('the drive letter, the slash at the root and the prefix', () => {
+		expect(toMatchPattern(String.raw`!C:\app\src\*.html`, false, 'win32')).toBe('!/app/src/*.html');
+		expect(toMatchPattern(String.raw`!C:\app\src\*.html`, true, 'win32')).toBe('!app/src/*.html');
+		expect(toMatchPattern(String.raw`C:/app/\[site\]/*.html`, true, 'win32')).toBe(String.raw`app/\[site\]/*.html`);
+		expect(toMatchPattern(String.raw`!/app/\[site\]/*.html`, true, 'linux')).toBe(String.raw`!app/\[site\]/*.html`);
+	});
+
+	test('a directory at the root is no exclusion and no comment', () => {
+		expect(toMatchPattern('/!a/*.html', true, 'linux')).toBe(String.raw`\!a/*.html`);
+		expect(toMatchPattern('!/#a/*.html', true, 'linux')).toBe(String.raw`!\#a/*.html`);
+		expect(toMatchPattern('/!a/*.html', false, 'linux')).toBe('/!a/*.html');
 	});
 });
