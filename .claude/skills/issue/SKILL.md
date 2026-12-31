@@ -26,7 +26,7 @@ Follow these steps in order:
 **If NO URL is provided (or input is empty/a keyword):**
 
 1. Ask the user to describe the problem using AskUserQuestion or conversation:
-   - What is happening? (bug, feature request, refactoring, etc.)
+   - What is happening? (bug, not supported yet, feature request, refactoring, etc.)
    - How to reproduce? (for bugs)
    - What is the expected behavior?
    - Which packages or rules are affected? (if known)
@@ -52,7 +52,7 @@ Decide which line the fix belongs to before setting up: the harness cuts a new w
 
 Read through the Issue body and comments carefully, then organize the following:
 
-1. **Summary**: What is happening / what is being requested
+1. **Summary**: What is happening / what is being requested, and whether the kind label is right: a reporter often takes what is not supported yet for a bug, and the other way round. Decide it by "The kind of an issue" of the `create-issue` skill; when it differs from the label, ask the user before changing the label (kind: irreversible)
 2. **Reproduction**: For bugs, reproduction steps and environment
 3. **Related Code**: Identify files, functions, and rules mentioned in the Issue and explore the codebase
 4. **Impact Scope**: Packages and features potentially affected by the fix

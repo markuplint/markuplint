@@ -36,7 +36,7 @@ A `!` or a `BREAKING CHANGE:` footer is never written on the stable line: `lerna
 
 When analyzing a repository or change, assess:
 
-- **Documentation**: setup/run/test covered; rationale and change history recorded for evolving specs; clear pointer to where the latest information lives; docs match the actual code
+- **Documentation**: setup/run/test covered; rationale and change history recorded for evolving specs; clear pointer to where the latest information lives; docs match the actual code; a limit that the diff adds says its kind (rule 10 of the `doc` skill), is in the user-facing documentation when users can meet it, and has the owner's decision behind it (the plan or the PR body) — flag a defect that is written down as a limitation
 - **Maintainability**: comments explain "why" (not just "what"); no undocumented magic numbers or implicit assumptions; adequate error handling (silent failures are an operational hazard); production-ready logging
 - **Testing & QA**: coverage breadth, what CI checks, pre-release checklist
 - **Compatibility & Migration** (versioning and CHANGELOG are automated — focus on what requires human effort):

@@ -163,7 +163,7 @@ v4は構文（well-formedであること）だけを検査していました。v
 
 `sizes=`の`<source-size-value>`に含まれるCSS関数（`clamp(...)`、`min(...)`、`max(...)`、`calc(...)`、`env(...)`）は検査しません。関数の引数はメディア条件ではないためです。
 
-これらの検査は、設定を変えなくても実行されます。個別には無効にできません。問題がある場合は、該当するマークアップと仕様の段落を添えて[Issueを作成](https://github.com/markuplint/markuplint/issues/new/choose)してください。仕様の解釈に誤りがあった場合は、検査を取り消すか、範囲を狭めます。
+これらの検査は、設定を変えなくても実行されます。個別には無効にできません。問題がある場合は、該当するマークアップと仕様の段落を添えて[Issueを作成](https://github.com/markuplint/markuplint/issues/new?template=bug_report.md)してください。仕様の解釈に誤りがあった場合は、検査を取り消すか、範囲を狭めます。
 
 ### 上記以外の追加パターン {#additional-patterns-not-covered-above}
 

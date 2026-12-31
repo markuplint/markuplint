@@ -242,20 +242,20 @@ Versions of textlint before 16.2.1 would replace the file with the extracted tex
 - With `--fix`, textlint runs only the rules that support fixing. It prints the number of remaining problems only when it has fixed something, so it can exit with 1 and print nothing. Run it without `--fix` to see all of the problems.
 - If a file has a syntax error, a run with `--fix` stops, and no file is fixed.
 
-## Known limitations
+## Not supported yet
 
-What is checked:
+- Only `.html`, `.jsx`, `.tsx`, `.vue`, `.svelte` and `.astro` files are supported, and there is no option for other extensions. Of a `.vue` file, only the `<template>` in the file is read: not a custom block (`<i18n>`), a template that `src` names, or a template in Pug (`<template lang="pug">`). None of these is an error ([#5675](https://github.com/markuplint/markuplint/issues/5675)).
+- Rules for images, tables or `hr` report nothing, because there are no nodes for them ([#5676](https://github.com/markuplint/markuplint/issues/5676)).
+- With an Astro before 7, or a project whose `compressHTML` is not `'jsx'`, the page keeps white space that the plugin does not ([#5677](https://github.com/markuplint/markuplint/issues/5677)). A line break between a text and a tag, or between two tags, is a space in such a page and none here, so two English words are read as one. A line break between two Japanese characters is removed in such a page, and is a space here.
 
-- Only `.html`, `.jsx`, `.tsx`, `.vue`, `.svelte` and `.astro` files are supported. There is no option for other extensions.
-- Of a `.vue` file, only the `<template>` in the file is read: not a custom block (`<i18n>`), nor a template that `src` names. A template in Pug (`<template lang="pug">`) is not read either. None of these is an error.
-- With an Astro before 7, or a project whose `compressHTML` is not `'jsx'`, the page keeps white space that the plugin does not. A line break between a text and a tag, or between two tags, is a space in such a page and none here, so two English words are read as one. A line break between two Japanese characters is removed in such a page, and is a space here.
+## What can't be detected
+
 - Style sheets are ignored. An element is treated according to its meaning in HTML, whatever its `display` and `white-space` are.
+
+## Notes
+
 - `excludeFiles` in the markuplint configuration has no effect. List the files in `.textlintignore` instead.
-- Rules for images, tables or `hr` report nothing, because there are no nodes for them.
 - Do not use `textlint --cache`. It does not check a file again when only the markuplint configuration or a component has changed.
-
-What is reported:
-
 - Rules that split the text into sentences, such as `sentence-length`, join a sentence that ends in a link, an `em` or a `strong` with the next one (`<strong>注意。</strong>触らないこと。`), as they do in Markdown (`**注意。** 触らないこと。`).
 - A line number in the message of a rule (`Line 5 sentence length(120) exceeds …`) is a line of the extracted text, not of the file.
 - A syntax error is reported at 1:0, and textlint adds a stack trace and a request to report it to the author of the plugin. The message has the real position and the reason: `The markup cannot be read (2:10): …`.

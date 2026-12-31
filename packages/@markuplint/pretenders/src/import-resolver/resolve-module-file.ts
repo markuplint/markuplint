@@ -11,9 +11,11 @@
  * The disk is asked here, so that what the result depends on is recorded. The native code keeps
  * the answers until {@link clearModuleResolutionCaches}.
  *
- * Known limitation: path mappings are trusted like `tsc` — a mapping that
- * resolves outside the project is followed. An alias of another bundler, or one that
- * only a run of the Vite config tells, is not known.
+ * Path mappings are trusted like `tsc` — a mapping that
+ * resolves outside the project is followed.
+ *
+ * An alias of another bundler, or one that only a run of the Vite
+ * config tells, is not followed.
  */
 
 import type { FileSystem } from '@markuplint/js-native';

@@ -392,10 +392,16 @@ describe('syntax the engine does not support', () => {
 	test.each([
 		['div || span', 'Unsupported column combinator yet.'],
 		['div:hover', 'Unsupported pseudo :hover selector.'],
-		['div:lang(en)', 'Unsupported pseudo :lang(en) selector.'],
+		['div:lang(en)', 'Unsupported pseudo :lang(en) selector yet.'],
 		['div:nth-child(2)', 'Unsupported pseudo :nth-child(2) selector yet.'],
 	])('the message of %s is the one of the engine', (selector, message) => {
 		expect(() => createSelector(selector)).toThrow(message);
+	});
+
+	test.each(['>>>', '/deep/'])('%s, which CSS no longer has, is not said to be unsupported yet', combinator => {
+		const create = () => createSelector(`div ${combinator} span`);
+		expect(create).toThrow(`Unsupported ${combinator} combinator in selector`);
+		expect(create).not.toThrow(/yet/);
 	});
 
 	test('a nesting selector is an invalid selector', () => {

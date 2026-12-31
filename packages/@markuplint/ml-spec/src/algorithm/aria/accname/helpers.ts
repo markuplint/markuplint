@@ -62,7 +62,7 @@ const contentTexts = new WeakMap<AccnameVisited, Map<AccnameElement, ContentText
  * > If traversal of the current node is due to Name From Content descendant node recursion and the current node is an
  * > embedded control, ignore aria-label and skip to rule Embedded Control.
  *
- * **Limitation:** CSS-generated content (`::before`/`::after` with the `content`
+ * Can't be detected: CSS-generated content (`::before`/`::after` with the `content`
  * property) is not included. AccName 1.2 §4.3.2 Step 2G specifies that CSS
  * generated textual content should be part of the accumulated text, but markuplint
  * performs static HTML analysis without CSS processing, so this content is
@@ -344,7 +344,7 @@ function isTextLikeInput(el: AccnameElement): boolean {
  *
  * > If the current node is hidden and is: Not part of an aria-labelledby or aria-describedby traversal, where the node directly referenced by that relation was hidden; nor part of a native host language text alternative element (e.g. label in HTML) or attribute traversal, where the root of that traversal was hidden.
  *
- * Known limitation: whether the node is hidden is asked of the node itself, so one that is only in a hidden or closed
+ * Known bug: whether the node is hidden is asked of the node itself, so one that is only in a hidden or closed
  * element is read as one that is shown, without what is hidden in it.
  *
  * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2 Step 2A

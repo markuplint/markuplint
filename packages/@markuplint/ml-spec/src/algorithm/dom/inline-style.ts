@@ -264,7 +264,7 @@ function getVisibility(
  * {@link UNKNOWN_VALUE} when code comes after it (`display:none;{a}`) or gives the element a style as well
  * (`style="…" :style="a"`), which may undo it.
  *
- * Known limitation: a semicolon in a string or in `url()` is read as the end of a declaration.
+ * Known bug: a semicolon in a string or in `url()` is read as the end of a declaration.
  */
 function getDeclaredValue(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

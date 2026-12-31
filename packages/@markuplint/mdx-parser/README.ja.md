@@ -31,6 +31,10 @@ $ yarn add -D @markuplint/mdx-parser
 
 使っているバージョンのReactが、要素を書いた位置にそのまま出力する場合は、代わりに指定するスペックを[`@markuplint/react-spec`](https://www.npmjs.com/package/@markuplint/react-spec)で確認してください。
 
+## 対応バージョン
+
+MDX v2とv3です。MDX v1の構文は[未対応](https://markuplint.dev/community/support-policy#bugs-and-unsupported)です。
+
 ## 機能
 
 - JSX要素: 自己閉じ（`<Badge />`）とコンテナ（`<Card>...</Card>`）の両方のコンポーネントに対応
@@ -39,7 +43,6 @@ $ yarn add -D @markuplint/mdx-parser
 - ESMのimport/export: `import`文と`export`文をブロックとして認識
 - JSX内のMarkdown: JSXコンテナの中のMarkdownを再帰的に解析
 
-## 既知の制限事項
+## 未対応
 
-- 対応するのはMDX v2とv3のみ（MDX v1の構文には非対応）
-- Markdown構文から生成した属性（`[テキスト](url)`の`href`など）の位置は、属性値の位置ではなく、Markdown構文全体の位置
+- Markdown構文から生成した属性（`[テキスト](url)`の`href`など）は、属性値の位置ではなく、Markdown構文全体の位置で報告（[#5671](https://github.com/markuplint/markuplint/issues/5671)）

@@ -216,7 +216,7 @@ test('toFileURL: does not convert empty strings', () => {
 	expect(toFileURL('')).toBe('');
 });
 
-test('toFileURL: leaves UNC paths as-is for the caller to handle (known limitation)', () => {
+test('toFileURL: leaves UNC paths as-is for the caller to handle (not supported yet)', () => {
 	// UNC path handling is tracked as a follow-up (see PR description for #3795).
 	// Assert the current behavior so any future change is explicit.
 	expect(toFileURL('\\\\server\\share\\foo.mjs')).toBe('\\\\server\\share\\foo.mjs');

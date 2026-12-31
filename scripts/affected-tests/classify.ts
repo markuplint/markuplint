@@ -179,6 +179,12 @@ export const OUTPUT_GUARDS: readonly string[] = [
 export const README_HELP_SPEC = 'packages/markuplint/src/cli/readme-help.spec.ts';
 
 /**
+ * The spec that reads the documents, the skills and the sources of every package for the words that tell a bug from what is
+ * not supported. No import shows any of them. `completeness.spec.ts` checks that it is among the specs that run.
+ */
+export const LIMITATION_WORDING_SPEC = 'packages/@markuplint/test-tools/src/limitation-wording.spec.ts';
+
+/**
  * A spec that starts a process. The process loads built output, which no import links to the spec,
  * so a change to the code that the process runs has to select it by another way. Found by reading
  * the specs, so that a new one is picked up without an edit here. The names are those of the
@@ -381,6 +387,17 @@ export const ROOT_INPUTS: readonly {
 		pattern: /^website\/(?:docs|i18n\/ja\/docusaurus-plugin-content-docs\/current)\/guides\/selectors\.md$/,
 		specs: () => ['packages/@markuplint/selector/src/selectors-guide.spec.ts'],
 	},
+	{
+		// The page whose table says which versions of a syntax are supported, in both languages.
+		pattern: /^website\/(?:docs|i18n\/ja\/docusaurus-plugin-content-docs\/current)\/guides\/beyond-html\.md$/,
+		specs: () => ['packages/@markuplint/test-tools/src/supported-syntaxes.spec.ts'],
+	},
+	{
+		// The documents and the sources whose words for what is not supported are checked.
+		pattern:
+			/^(?:[^/]+\.md|(?:website\/(?:docs|community|i18n\/ja)|\.claude\/skills|\.github\/ISSUE_TEMPLATE|skills)\/.+\.mdx?|packages\/(?:markuplint|@markuplint\/[^/]+)\/(?:(?:README[^/]*|CLAUDE)\.md|src\/.+(?:\.ts|\/README[^/]*\.md)))$/,
+		specs: probe => probe.specs.filter(spec => spec === LIMITATION_WORDING_SPEC),
+	},
 ];
 
 /** Specs under a directory. */
@@ -490,7 +507,7 @@ export function plan(changes: readonly Change[], probe: Probe): Plan {
 			continue;
 		}
 
-		// Package-level documents that no spec reads. The scaffold of `create-rule` and the
+		// Package-level documents that no spec reads but for their wording (`ROOT_INPUTS`). The scaffold of `create-rule` and the
 		// source of the preset README are read, and fall through to the package's own specs.
 		if (
 			(/^(?:CHANGELOG|README(?:\.ja)?|CLAUDE|LICENSE)(?:\.md)?$/.test(rel) ||

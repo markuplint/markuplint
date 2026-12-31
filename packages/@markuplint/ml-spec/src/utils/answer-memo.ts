@@ -24,7 +24,7 @@
  * kept. Nothing changes while a question is answered, so what was computed for it is kept until then: the time would grow
  * exponentially otherwise, as above.
  *
- * Known limitation: the time still doubles with each element whose name decides a role that its own name reads, as nothing
+ * Known bug: the time still doubles with each element whose name decides a role that its own name reads, as nothing
  * can be left out there. An example is a `listbox` in an `article` with many `<aside aria-labelledby>`, each of which is
  * named by the `listbox` and holds an `<input role="option">`: the `input` is an `option` only if the `aside` is `generic`,
  * which it is without a name.

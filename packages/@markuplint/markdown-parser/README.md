@@ -42,6 +42,6 @@ Add the `parser` option to your [configuration](https://markuplint.dev/configura
 | `---`                         | `<hr>`                         |
 | Raw HTML                      | Parsed as HTML                 |
 
-## Known limitations
+## Not supported yet
 
-- Attributes generated from Markdown syntax (e.g., `href` from `[text](url)`) have the source position of the whole Markdown construct, not of the attribute value.
+- Attributes generated from Markdown syntax (e.g., `href` from `[text](url)`) have the source position of the whole Markdown construct, not of the attribute value ([#5671](https://github.com/markuplint/markuplint/issues/5671)).

@@ -14,7 +14,7 @@ Maintain documentation under this repository's documentation policy. **The imple
 # Documentation Policy
 
 1. **Repository markdown must contain no WHAT or HOW that is derivable from code or scripts.** AI agents and contributors read code directly; restating it in markdown creates drift, not value. If a markdown section can be reconstructed by reading the code, delete it.
-2. **WHY and non-derivable constraints live in JSDoc at the closest code.** Spec citations, invariants, intended contracts, and known limitations belong in JSDoc on the symbol they constrain. Architecture-level WHY goes in module-level JSDoc at the owning package's entry point (`src/index.ts`).
+2. **WHY and non-derivable constraints live in JSDoc at the closest code.** Spec citations, invariants, intended contracts, and what the code does not handle (rule 10) belong in JSDoc on the symbol they constrain. Architecture-level WHY goes in module-level JSDoc at the owning package's entry point (`src/index.ts`).
 3. **JSDoc scope depends on visibility:**
    - **Public API symbols** (exported from a published package entry point — lands in `.d.ts` and IDE hover) MAY contain WHAT for end users.
    - **Internal code** JSDoc must not restate WHAT — only WHY, constraints, and non-obvious contracts.
@@ -24,6 +24,16 @@ Maintain documentation under this repository's documentation policy. **The imple
 7. **No plan-relative concepts** in JSDoc, test names, or documentation: Phase/Step numbers, "this PR", "the old implementation", "to be introduced". Write self-contained descriptions of current behavior and intentional absences.
 8. **Repository policy that no code symbol owns** (dependency updates, release lines, CI) **goes beside what enforces it.** The WHY of a Renovate rule is its `description` field in `.github/renovate.json`; the WHY of a workflow step is a comment in the workflow; a policy that several configurations follow is defined once in a script under `scripts/` whose module JSDoc carries it, with a spec that fails when a configuration drifts (`scripts/release-lines/lines.ts` for which branch carries which major in which role). A procedure a maintainer runs is a skill. What users rely on — supported versions, how to report a vulnerability — is user-facing: a page under `website/community/` (en and ja) and `SECURITY.md`, exempt from rule 1 like package READMEs. `CLAUDE.md` holds only the pointer to these.
 9. **No issue or PR numbers in code comments, JSDoc, or `describe` / `test` names.** A number means nothing without opening the tracker; write the reason instead. Existing code carries many such comments — do not imitate them. The exceptions are fixture file names that follow an existing pattern (`issue-4054.spec.ts`), and PR bodies and commit messages.
+10. **Say which kind of limit it is, never "known limitation".** `website/community/support-policy.mdx` defines the kinds, and `packages/@markuplint/test-tools/src/limitation-wording.spec.ts` fails on the vague word.
+
+    | Kind | In a README or on the website | In JSDoc |
+    | --- | --- | --- |
+    | Not supported yet | Under "Not supported yet" (「未対応」), with a link to its `Unsupported` issue | `Not supported yet: …` |
+    | No linter can know it from the source | Under "What can't be detected" (「検出できないこと」), without an issue | `Can't be detected: …` |
+    | A bug | Not written: it is an issue, or it is fixed. The exception is one that waits for the next major version | `Known bug: …`, only where a reader of the code needs it |
+    | Out of the purpose, or a design choice | In the text that describes the feature | A plain sentence, without a label |
+
+    What users can meet is in the user-facing documentation, not in JSDoc alone. Whether something is a limitation is the owner's decision: ask before a defect is written down as one.
 
 # Rules
 

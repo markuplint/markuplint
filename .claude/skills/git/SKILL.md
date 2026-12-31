@@ -81,6 +81,7 @@ When committing changes that span multiple packages, always commit **from leaves
     - `revert`
     - `style`
     - `test`
+  - `fix` is for a bug, and `feat` for what was not supported before (a syntax, a version, a proposal), also when its issue reads like a bug report. The spec data has its own rule (`packages/@markuplint/html-spec/CLAUDE.md`, "Workflow"): an addition is `feat`, though its issue is a `Bug`. The `create-issue` skill ("The kind of an issue") tells them apart
   - Scopes are dynamically generated from Lerna packages (see `.commitlintrc.js`)
     - Package names have `-markuplint` / `markuplint-` prefixes stripped
     - Additional scopes:

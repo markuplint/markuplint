@@ -144,7 +144,7 @@ function asIs(code: string): string {
  * - `<T,>(a: T) => a` and `<T extends A>(a: T) => a` start an element to it. These are how TypeScript writes type parameters
  *   in a file with JSX.
  *
- * Known limitation: in the statements of a function, an object or a function after the colon of `a ? b : {}` is a statement to
+ * In the statements of a function, an object or a function after the colon of `a ? b : {}` is a statement to
  * it. This matters only where it is divided.
  */
 function asJavaScript(code: string): string {

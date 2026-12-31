@@ -46,10 +46,8 @@ import { XHTML_NAMESPACE } from '../../const/dom.js';
  * is an element that is not mapped to the accessibility tree, which the algorithms of this package
  * pass through (`isSlotElement`): its children are the children of what is above it.
  *
- * Known limitation: a walk from the top of the shadow root goes to the host and does not model where
- * the `slot` sits in the shadow root, so the elements of the shadow root that are above the `slot` are
- * not between the host and a light child the `slot` takes. The fallback content of a slot that takes
- * nodes is not rendered either, and a walk from it still goes through the `slot`.
+ * Known bug: the fallback content of a slot that takes nodes is not rendered, and a walk from it still goes
+ * through the `slot`.
  *
  * @see https://dom.spec.whatwg.org/#find-a-slot
  * @see https://dom.spec.whatwg.org/#find-flattened-slotables

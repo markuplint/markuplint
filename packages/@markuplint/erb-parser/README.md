@@ -35,3 +35,7 @@ A block inside an attribute value, quoted or not, makes the value dynamic. A blo
 <div <%= attrs %> class="a"></div>
 ```
 <!-- prettier-ignore-end -->
+
+## Not supported yet
+
+- A line of Ruby code that starts with `%`, which ERB reads when `trim_mode` has `%`, is read as text ([#5674](https://github.com/markuplint/markuplint/issues/5674)). Write `<% … %>` instead.

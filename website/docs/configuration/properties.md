@@ -1587,6 +1587,8 @@ Declare such an alias in `paths` in `tsconfig.json` or `jsconfig.json` too. Do t
 
 A name that starts with a lowercase letter (`import myButton from './Foo'`) gets no pretender, unless it is a namespace. In JSX, MDX, Svelte, and Astro, a tag that starts with a lowercase letter is an HTML element, not a reference to the variable, so a pretender of that name would turn `<myButton>` into the component. Vue resolves a kebab-case tag to a component imported in PascalCase and recommends PascalCase, so lowercase names are not covered in Vue either.
 
+If a part of the file declares the name of a component again, such as the variable of an `{#each}` in Svelte (`{#each list as Item}`) or a parameter of a function, no tag with that name in the file gets a pretender, even outside that part. This is not supported yet ([#5679](https://github.com/markuplint/markuplint/issues/5679)). Use another name for the variable.
+
 A name is resolved through at most 7 chained re-exports (`export { X } from`, `export * from`, `export * as X from`). The file that declares the component is then the 8th file in the chain. Names beyond that are not resolved. This limit is fixed and is separate from `depth`.
 
 ##### Namespace imports {#pretenders/auto-namespaces}

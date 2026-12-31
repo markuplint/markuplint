@@ -30,7 +30,7 @@ export function fromFileURL(fileUrl: string): string {
  * Mirrors `packages/@markuplint/language-server/src/server/get-module.ts`'s `toImportSpecifier()` —
  * keep the two in sync when adjusting Windows-path handling.
  *
- * Known limitation: UNC paths (`\\server\share\...`) are passed through
+ * Not supported yet: UNC paths (`\\server\share\...`) are passed through
  * unchanged.
  *
  * @see https://github.com/markuplint/markuplint/issues/3840

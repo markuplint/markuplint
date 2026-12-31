@@ -84,7 +84,7 @@ function attributeOf(startTag: string, attribute: string): string | undefined {
 }
 
 /**
- * Known limitation: the closing line of a multi-line block (e.g., `} from '...'`)
+ * Known bug: the closing line of a multi-line block (e.g., `} from '...'`)
  * is not recognized as ESM, so standalone multi-line imports are not captured.
  * Single-line imports preceding a multi-line block are still returned correctly.
  */

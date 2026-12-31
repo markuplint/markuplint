@@ -137,9 +137,9 @@ export function declarationChain(declaration: Declaration): readonly Declaration
  *
  * An import that cannot be resolved still falls back to the name index, as a path alias
  * the module resolution does not know may hide a file of the project, unless it can only
- * be a package that is not installed (see `isPackageSpecifier`, issue #4264). Known
- * limitation: a bare alias that neither the `tsconfig.json` nor a Vite config tells is taken
- * for such a package. An import that resolves to a declaration without a component
+ * be a package that is not installed (see `isPackageSpecifier`, issue #4264). A
+ * bare alias that neither the `tsconfig.json` nor a Vite config tells is taken for such a
+ * package. An import that resolves to a declaration without a component
  * (`@pretends null`, one the scanner cannot describe) ends the chain instead: a component of the same name elsewhere is not what it
  * renders. A default export without a component of its own resolves to the one of the
  * binding it wraps (`export default memo(Item)`, see `ExportEntry` of `export-table`).

@@ -42,6 +42,6 @@ $ yarn add -D @markuplint/markdown-parser
 | `---`                                 | `<hr>`                      |
 | 生HTML                                | HTMLとして解析              |
 
-## 既知の制限事項
+## 未対応
 
-- Markdown構文から生成した属性（`[テキスト](url)`の`href`など）の位置は、属性値の位置ではなく、Markdown構文全体の位置
+- Markdown構文から生成した属性（`[テキスト](url)`の`href`など）は、属性値の位置ではなく、Markdown構文全体の位置で報告（[#5671](https://github.com/markuplint/markuplint/issues/5671)）

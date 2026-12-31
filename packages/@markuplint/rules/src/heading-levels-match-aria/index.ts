@@ -19,7 +19,7 @@ import meta from './meta.js';
  * HTML level; it is reported only when the accessibility level is none of them. An offset only adds, so an
  * accessibility level below the rank is still reported.
  *
- * Known limitation: after that HTML-AAM mapping change, offset-only divergence without an explicit
+ * After that HTML-AAM mapping change, offset-only divergence without an explicit
  * `aria-level` will stop matching this rule.
  *
  * @see https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level

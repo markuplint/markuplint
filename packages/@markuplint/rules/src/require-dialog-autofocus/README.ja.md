@@ -71,11 +71,12 @@ JavaScriptの`showModal()`で開くダイアログと、宣言的なトリガー
 
 `commandfor`が参照する`dialog`以外の要素も検査しません。`command`の値は、HTML仕様に従い、大文字・小文字を区別せずに比較します。
 
-## 既知の制限事項
+このルールが確認するのは、`autofocus`があるかどうかだけです。最も適切な要素に指定されているかどうかは確認しません。初期フォーカスをどこに置くかについては、[WAI-ARIA APG: モーダルダイアログパターン](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)を参照してください。
 
-- Invoker Commands APIを使わず、JavaScriptの`dialog.showModal()`で開くダイアログは、静的解析では検出できません。
-- JavaScriptで動的に追加した`autofocus`（例: `element.setAttribute('autofocus', '')`）は検出できません。
-- このルールが確認するのは、`autofocus`があるかどうかだけです。最も適切な要素に指定されているかどうかは確認しません。初期フォーカスをどこに置くかについては、[WAI-ARIA APG: モーダルダイアログパターン](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)を参照してください。
+## 検出できないこと
+
+- Invoker Commands APIを使わず、JavaScriptの`dialog.showModal()`で開くダイアログ
+- JavaScriptで動的に追加した`autofocus`（例: `element.setAttribute('autofocus', '')`）
 
 ## 関連
 

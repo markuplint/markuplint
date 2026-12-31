@@ -8,7 +8,7 @@ import { matchesSpecSelector } from '../../utils/match-state.js';
  * **WARNING**:
  * This implementation is through the author's interpretation.
  * Want a issue request.
- * https://github.com/markuplint/markuplint/issues/new
+ * https://github.com/markuplint/markuplint/issues/new?template=bug_report.md
  *
  * @see https://html.spec.whatwg.org/multipage/indices.html#elements-3
  */

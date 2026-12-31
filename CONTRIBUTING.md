@@ -4,9 +4,10 @@ Thank you for your interest in contributing.
 
 You can:
 
-- [Report issues or bugs](https://github.com/markuplint/markuplint/issues).
+- [Report a bug](https://github.com/markuplint/markuplint/issues/new?template=bug_report.md).
+- [Tell us what is not supported yet](https://github.com/markuplint/markuplint/issues/new?template=unsupported.md): a syntax, a version, a selector, a platform or a proposed specification that an existing feature doesn't handle. See [how we tell it from a bug](https://markuplint.dev/community/support-policy#bugs-and-unsupported).
 - Update [schemas](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src) to follow changes in the W3C/WHATWG specs.
-- [Request or propose a new feature](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Features%3A+Proposal&template=feature.md&title=Supporting+for).
+- [Request or propose a new feature](https://github.com/markuplint/markuplint/issues/new?template=feature.md).
 - Improve APIs and CLIs.
 - Review the design of the linting against the specs.
 - Improve the documentation and [the website](https://markuplint.dev/).

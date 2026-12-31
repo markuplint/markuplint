@@ -1321,7 +1321,7 @@ function assertName(
 const ATTRIBUTE_OPERATORS: ReadonlySet<string> = new Set(['=', '~=', '|=', '^=', '$=', '*=']);
 
 /**
- * Known limitation: a name (`[@click]`) and a value without quotes (`[tabindex=0]`) that are not identifiers are not
+ * Known bug: a name (`[@click]`) and a value without quotes (`[tabindex=0]`) that are not identifiers are not
  * valid either, but they are accepted, as `[tabindex=0]` finds what its author means and is in configurations. The next
  * major rejects them (#5566).
  *
@@ -1614,12 +1614,22 @@ function isNamed(
 	return foldAttrName(attrOfEl, el, attrOfEl.domName ?? attrOfEl.localName) === foldAttrName(attrOfEl, el, name);
 }
 
-const REQUEST = 'If you want it, please request it as the issue (https://github.com/markuplint/markuplint/issues/new).';
+const REQUEST =
+	'If you want it, please request it as the issue (https://github.com/markuplint/markuplint/issues/new?template=unsupported.md).';
 
 function unsupportedCombinatorMessage(combinator: string) {
-	return combinator.trim() === '||'
-		? `Unsupported column combinator yet. ${REQUEST}`
-		: `Unsupported ${combinator} combinator in selector`;
+	switch (combinator.trim()) {
+		case '||': {
+			return `Unsupported column combinator yet. ${REQUEST}`;
+		}
+		case '/for/': {
+			return `Unsupported /for/ combinator yet. ${REQUEST}`;
+		}
+		default: {
+			// `>>>` and `/deep/`, which CSS no longer has
+			return `Unsupported ${combinator.trim()} combinator in selector`;
+		}
+	}
 }
 
 function unsupportedYetMessage(pseudo: ReadonlyDeep<parser.Pseudo>) {
@@ -1627,8 +1637,9 @@ function unsupportedYetMessage(pseudo: ReadonlyDeep<parser.Pseudo>) {
 }
 
 /**
- * The pseudo-classes that the engine does not match yet. The creation of a selector ({@link compilePseudo}) rejects
- * them, so no selector that holds one is ever matched.
+ * The pseudo-classes and pseudo-elements that the engine does not match yet. The creation of a selector
+ * ({@link compilePseudo}) rejects them, so no selector that holds one is ever matched. One belongs here when the source
+ * tells what it matches, at least in the state that the page has when it is loaded: `:checked`, not `:hover`.
  *
  * @see https://drafts.csswg.org/selectors-4/
  * @see https://drafts.csswg.org/selectors-5/
@@ -1649,7 +1660,13 @@ const UNSUPPORTED_YET_PSEUDOS: ReadonlySet<string> = new Set([
 	':out-of-range',
 	':required',
 	':optional',
-	':user-invalid',
+	':unchecked',
+	':open',
+	':muted',
+	':lang',
+	':dir',
+	':any-link',
+	':link',
 	':empty',
 	':nth-child',
 	':nth-last-child',
@@ -1664,12 +1681,56 @@ const UNSUPPORTED_YET_PSEUDOS: ReadonlySet<string> = new Set([
 	':blank',
 	':nth-col',
 	':nth-last-col',
+	// CSS Shadow
+	':host',
+	':host-context',
+	':has-slotted',
+	'::slotted',
+	'::part',
+]);
+
+/**
+ * The pseudo-classes that can't be detected: they match by what the user does, how the page is shown, what a script did
+ * or the URL of the page. A pseudo-element that is not in {@link UNSUPPORTED_YET_PSEUDOS} can't be either, as no source
+ * has one.
+ *
+ * The selectors guide of the website lists them, and `selectors-guide.spec.ts` compares the two.
+ */
+const UNDETECTABLE_PSEUDO_CLASSES: ReadonlySet<string> = new Set([
+	':defined',
+	':visited',
+	':target',
+	':local-link',
+	':hover',
+	':active',
+	':focus',
+	':focus-visible',
+	':focus-within',
+	':interest-source',
+	':interest-target',
+	':autofill',
+	':user-valid',
+	':user-invalid',
+	':popover-open',
+	':modal',
+	':fullscreen',
+	':picture-in-picture',
+	':playing',
+	':paused',
+	':seeking',
+	':buffering',
+	':stalled',
+	':volume-locked',
+	':current',
+	':past',
+	':future',
+	':state',
 ]);
 
 type Combinator = ' ' | '>' | '+' | '~';
 
 /**
- * The combinators that the engine matches. Anything else the parser accepts (the column combinator
+ * The combinators that the engine matches. Anything else the parser accepts (such as the column combinator
  * `||`) is the fault of the selector, and it is found when the selector is created, not when
  * it meets an element: a configuration holds the selector, and the check of the configuration
  * only creates it.
@@ -1690,8 +1751,7 @@ function readCombinator(combinator: string, selector: string): Combinator {
 		case '~': {
 			return sign;
 		}
-		// The parser accepts no other combinator than `||` besides the four above, so the `||` message is
-		// the one a user reads; the shared message also covers what a future version of the parser accepts.
+		// The parser also accepts `||`, `>>>` and any name between slashes (`/for/`, `/deep/`)
 		default: {
 			throw new InvalidSelectorError(selector, unsupportedCombinatorMessage(combinator));
 		}
@@ -1955,24 +2015,6 @@ function compilePseudo(
 				}),
 			);
 		}
-		/* eslint-disable unicorn/no-useless-switch-case */
-		case ':dir':
-		case ':lang':
-		case ':any-link':
-		case ':link':
-		case ':visited':
-		case ':local-link':
-		case ':target':
-		case ':current':
-		case ':past':
-		case ':future':
-		case ':active':
-		case ':hover':
-		case ':focus':
-		case ':focus-within':
-		case ':focus-visible':
-		case '::before':
-		case '::after':
 		default: {
 			for (const ext of Object.keys(extended)) {
 				if (pseudoName !== `:${asciiLowerCase(ext)}`) {
@@ -1987,9 +2029,12 @@ function compilePseudo(
 				// a list where its syntax has none (`:aria(has, name)`) and its message names what was written.
 				return pseudoClass(ofRenderedElement(hook(pseudo.nodes.map(node => readArgument(node)).join(','))));
 			}
-			throw new InvalidSelectorError(selector, `Unsupported pseudo ${pseudo.toString()} selector.`);
+			const reason =
+				pseudoName.startsWith('::') || UNDETECTABLE_PSEUDO_CLASSES.has(pseudoName)
+					? ' The source code does not tell what it matches.'
+					: '';
+			throw new InvalidSelectorError(selector, `Unsupported pseudo ${pseudo.toString()} selector.${reason}`);
 		}
-		/* eslint-enable unicorn/no-useless-switch-case */
 	}
 }
 

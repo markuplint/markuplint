@@ -48,10 +48,10 @@ section before it is committed.
 
 2. Sort every finding into exactly one of these, and write the sorting down (it becomes the PR body):
    - **Data change**: a specification of the WHATWG, a W3C Working Group or the CSSWG defines it. File
-     it with the `create-issue` skill; it is implemented with the `impl` skill, one change of the data
+     it with the `create-issue` skill (`Bug` and `Specs`: the data differs from the specification); it is implemented with the `impl` skill, one change of the data
      per pull request (`packages/@markuplint/html-spec/CLAUDE.md`, "Workflow" and "Data precedence").
    - **Tracked**: a Community Group report, an explainer, or a proposal. File it with the `create-issue`
-     skill (one issue per root cause), then list it in `CATALOG_TRACKED` (`catalogs.ts`) or
+     skill (one issue per root cause; `Specs`, and `Unsupported` until the data has what the proposal adds), then list it in `CATALOG_TRACKED` (`catalogs.ts`) or
      `UPSTREAM_TRACKING` (`upstream.ts`) with the issue number. A proposal whose pull request
      `UPSTREAM_TRACKING` already follows takes its issue URL beside it, with the same issue.
      The issue of an `UPSTREAM_TRACKING` entry carries the checklist below as the section after
@@ -60,7 +60,8 @@ section before it is committed.
      (elements, attributes, attribute values), and it is left out when the proposal adds none (a
      change of a content model, of an algorithm, a defect of a specification); the third item then
      names the change that the issue's `How` gives. For a `section` entry the second item waits for
-     `section-changed` of that section. Each item is implemented with the `impl` skill. Only the pull
+     `section-changed` of that section. Each item is implemented with the `impl` skill. The pull request that
+     ticks the first item takes `Unsupported` off the issue once it is merged. Only the pull
      request that ticks the last open item closes the issue (`Fixes #N`); one for an earlier item
      refers to it without a closing keyword, as a closed issue would end the watch of its entry
      (`upstream-entry-stale`).

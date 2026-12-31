@@ -132,7 +132,7 @@ function createImplicitEndTagAdapter(onText: (node: Node) => void): {
  * It then closes nothing, and the parser takes it for an orphaned end tag. Every other element is ended once, when it
  * is popped (`onItemPop`), so the rule is kept to `body` and `html`.
  *
- * Known limitation: when content comes between the two end tags (`</body>y</body>`), the parse error is the content,
+ * When content comes between the two end tags (`</body>y</body>`), the parse error is the content,
  * which takes the parser back to the in body insertion mode, and the later `</body>` closes `body` again without a
  * parse error of its own. The syntax tree pairs an element with one end tag, so it keeps the first: the content is
  * then after the end tag (`no-content-after-body` reports it), and the later end tag is orphaned. Keeping the later

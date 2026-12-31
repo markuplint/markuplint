@@ -70,11 +70,12 @@ Dialogs that are opened via `showModal()` in JavaScript and dialogs without a de
 
 Non-dialog elements referenced by `commandfor` are not checked either. The `command` value is compared case-insensitively, per the HTML specification.
 
-## Known limitations
+This rule checks whether `autofocus` exists, not whether it is on the most appropriate element. For guidance on where to place initial focus, see the [WAI-ARIA APG: Modal Dialog Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
 
-- Dialogs opened via `dialog.showModal()` in JavaScript without the Invoker Commands API can't be detected by static analysis.
-- An `autofocus` that JavaScript adds dynamically (e.g., `element.setAttribute('autofocus', '')`) can't be detected.
-- This rule only checks whether `autofocus` exists. It doesn't check whether it is on the most appropriate element. For guidance on where to place initial focus, see the [WAI-ARIA APG: Modal Dialog Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
+## What can't be detected
+
+- Dialogs opened via `dialog.showModal()` in JavaScript without the Invoker Commands API.
+- An `autofocus` that JavaScript adds dynamically (e.g., `element.setAttribute('autofocus', '')`).
 
 ## See also
 

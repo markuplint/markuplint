@@ -103,7 +103,7 @@ npx textlint "src/**/*.{html,jsx,tsx,vue,svelte,astro}"
 ## 知っておきたいこと
 
 - ファイルは自動修正されません。`textlint --fix`を実行しても、このプラグインの対象ファイルは変更されません。
-- 対象は`.html`、`.jsx`、`.tsx`、`.vue`、`.svelte`、`.astro`だけです。テンプレートエンジンのファイルと、Pugで書いたVueのテンプレートには対応していません。`.vue`ファイルで読むのは、ファイル内の`<template>`だけです。
+- 対象は`.html`、`.jsx`、`.tsx`、`.vue`、`.svelte`、`.astro`だけです。テンプレートエンジンのファイルと、Pugで書いたVueのテンプレートは未対応です（[#5675](https://github.com/markuplint/markuplint/issues/5675)）。`.vue`ファイルで読むのは、ファイル内の`<template>`だけです。
 - 段落の一部でしかない可能性のあるテキストでは、何も報告しません。途中に名前のない画像や`{name}`がある文章、文になっていない表のセル、文になっていない`title`などが該当します。文全体を検査するルールは、このようなテキストを正しく判定できないためです。`prh`のように単語だけを検査するルールは、[`partialTextRules`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#partialtextrules)に指定すると、このようなテキストでも報告します。
 
 ```json title=".textlintrc.json"
@@ -116,4 +116,4 @@ npx textlint "src/**/*.{html,jsx,tsx,vue,svelte,astro}"
 }
 ```
 
-要素ごとの読み取り方、コメントでルールを無効にする方法、既知の制限などの詳細は、[パッケージのREADME](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#readme)（英語）を参照してください。
+要素ごとの読み取り方、コメントでルールを無効にする方法、未対応のもの、検出できないことなどの詳細は、[パッケージのREADME](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#readme)（英語）を参照してください。

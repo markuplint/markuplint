@@ -21,11 +21,8 @@ const expects = (withoutParameters: boolean) => [
  * `MIMEType.parse` cannot surface this conformance error). We do the
  * structural scan ourselves and run it before invoking the parser.
  *
- * **Limitation:** the scan assumes the opening DQUOTE immediately follows
- * the `=` byte. RFC 9110 allows OWS (optional whitespace) around `=`, but
- * WHATWG MIME Sniffing's tokenizer (and every nu-validator-known input
- * today) closes that gap. If a future fixture exercises `; charset = "..."`
- * style spacing, extend this scan to skip OWS before checking for `"`.
+ * The scan assumes that the opening DQUOTE immediately follows the `=` byte:
+ * RFC 9110 §5.6.6 allows no white space around it.
  */
 function findUnterminatedQuotedString(value: string): { readonly offset: number } | null {
 	for (let i = 0; i < value.length;) {

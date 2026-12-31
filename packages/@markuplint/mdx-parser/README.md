@@ -31,6 +31,10 @@ Add the `parser` and `specs` options to your [configuration](https://markuplint.
 
 If your version of React renders every element where it is written, see [`@markuplint/react-spec`](https://www.npmjs.com/package/@markuplint/react-spec) for the spec to specify instead.
 
+## Supported versions
+
+MDX v2 and v3. The syntax of MDX v1 is [not supported yet](https://markuplint.dev/community/support-policy#bugs-and-unsupported).
+
 ## Features
 
 - JSX elements: both self-closing (`<Badge />`) and container (`<Card>...</Card>`) components
@@ -39,7 +43,6 @@ If your version of React renders every element where it is written, see [`@marku
 - ESM imports/exports: `import` and `export` statements are recognized as blocks
 - Markdown inside JSX: Markdown in a JSX container is parsed recursively
 
-## Known limitations
+## Not supported yet
 
-- Only MDX v2 and v3 are supported, not the MDX v1 syntax.
-- Attributes generated from Markdown syntax (e.g., `href` from `[text](url)`) have the source position of the whole Markdown construct, not of the attribute value.
+- Attributes generated from Markdown syntax (e.g., `href` from `[text](url)`) have the source position of the whole Markdown construct, not of the attribute value ([#5671](https://github.com/markuplint/markuplint/issues/5671)).

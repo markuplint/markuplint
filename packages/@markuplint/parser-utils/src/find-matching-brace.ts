@@ -12,7 +12,7 @@ function countPrecedingBackslashes(raw: string, i: number): number {
  * Finds the brace that closes the one at `start`, by the characters alone: braces in strings, template literals and
  * comments are not counted.
  *
- * Known limitation: regular-expression literals are not recognised, as `/` is always taken for a division, so a brace
+ * Regular-expression literals are not recognised, as `/` is always taken for a division, so a brace
  * in one is counted. It is intentionally a minimal matcher rather than a lexer of JavaScript: when an edge case is
  * reported, the branches of strings, comments and escapes are extended.
  *
