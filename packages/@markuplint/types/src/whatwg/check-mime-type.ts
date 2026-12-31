@@ -22,7 +22,7 @@ const expects = (withoutParameters: boolean) => [
  * structural scan ourselves and run it before invoking the parser.
  *
  * The scan assumes that the opening DQUOTE immediately follows the `=` byte:
- * RFC 9110 §5.6.6 allows no white space around it.
+ * the grammar of the RFC allows no white space around it.
  */
 function findUnterminatedQuotedString(value: string): { readonly offset: number } | null {
 	for (let i = 0; i < value.length;) {
