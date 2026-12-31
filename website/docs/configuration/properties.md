@@ -1648,7 +1648,7 @@ The function passed to a loader can also be written in these ways:
 
 A script with `lang="tsx"` or `lang="jsx"` in a Vue file is parsed as a `.tsx` file, so its imports are found even if it contains JSX.
 
-The ESM of an MDX file is parsed as TSX. If a file has a syntax error, the imports and exports in its other statements are still found.
+The `import` and `export` statements of an MDX file are found in any part of it, as MDX itself does: after the frontmatter, on several lines, or after a heading. A line in a code block or in a paragraph is not one.
 
 ##### Components that can't be resolved {#pretenders/auto-unresolved}
 
