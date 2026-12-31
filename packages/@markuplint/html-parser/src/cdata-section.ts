@@ -21,7 +21,7 @@ type TokenizerInternals = Pick<Tokenizer, 'inForeignNode' | 'preprocessor'> & {
  * with a tilde range (see `findHtmlEndTagAfterFrameset`). Run `cdata-section.spec.ts` on every update of parse5. One of
  * its tests is of parse5 alone, and fails with a parse5 that reads the sections itself: this module is removed then.
  *
- * Known limitation: the tokenizer reads the source from its start to its end, so a section that a branch of a template
+ * Not supported yet: the tokenizer reads the source from its start to its end, so a section that a branch of a template
  * language closes is closed for the branches after it as well. In `<![CDATA[a<?php if ($x): ?>b]]><?php else: ?><b>c</b>]]>`,
  * the `<b>` is an element. The characters of a text are right in each branch (`MLText#startsInCDATASection`).
  *

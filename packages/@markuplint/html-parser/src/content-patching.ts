@@ -54,11 +54,11 @@ export function getContentNamespace(node: Node): html.NS | undefined {
  * The search of the markers and the removal of a range walk the siblings, so a `template` costs the number of the
  * siblings of its marker: a document of thousands of `template` with as many siblings is not what this is made for.
  *
- * Known limitations, with what each costs:
+ * What is not as the Standard has it, with what each costs:
  *
- * - A customized built-in `template` (`<template for="x" is="x-foo">`) that the script defines is not patched in the
- *   Standard. The definition is in the script, which a linter does not run, so it is not known here and `is` is not
- *   read.
+ * - Can't be detected: a customized built-in `template` (`<template for="x" is="x-foo">`) that the script defines is not
+ *   patched in the Standard. The definition is in the script, which a linter does not run, so it is not known here and
+ *   `is` is not read.
  * - A start tag that breaks out of foreign content (`<div>`, `<p>`, `<i>`…) in the content of a `template` that
  *   patches into SVG or MathML is ignored, as the Standard says, so it makes no element. It is in the syntax tree as
  *   any other ignored tag (`source-tags.ts`), and `no-stray-start-tag-or-doctype` reports it.
