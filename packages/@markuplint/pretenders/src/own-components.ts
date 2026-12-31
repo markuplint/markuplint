@@ -5,8 +5,9 @@ import path from 'node:path';
 
 import { resolvesToVueComponent, vueTagNameMatches } from '@markuplint/shared';
 
-import { extractMdxEsm, extractVueScript } from './import-resolver/extract-script-source.js';
+import { extractVueScript } from './import-resolver/extract-script-source.js';
 import { analyzeTemplateImports, isJsxLang, isVueFile, vueSetupNames } from './import-resolver/index.js';
+import { readMdxEsm } from './import-resolver/mdx-esm.js';
 import { recordDependency, resolveModuleFile } from './import-resolver/resolve-module-file.js';
 import { isModuleFile } from './scannable.js';
 import { getScanner } from './scanner-loader.js';
@@ -186,8 +187,8 @@ async function ownershipInScope({ filePath, source }: Omit<TemplateFile, 'bindin
 		return tag => names.get(tag);
 	}
 	if (ext === '.mdx') {
-		const esm = extractMdxEsm(source);
-		const names = esm ? namesSeenByTemplate(sourceFileOf('script.tsx', esm.content)) : new Map();
+		const esm = await readMdxEsm(source);
+		const names = esm === null ? new Map() : namesSeenByTemplate(sourceFileOf('script.tsx', esm));
 		return tag => names.get(tag);
 	}
 	// Any other file (HTML, a template language) has no names

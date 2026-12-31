@@ -645,6 +645,56 @@ export const meta = <p>it's</p>
 			]);
 		});
 
+		describe('takes for ESM what MDX does', () => {
+			const one = "import { A } from './a';";
+			const several = "import {\n  A,\n} from './a';";
+			const frontmatter = '---\ntitle: x\n---\n';
+
+			test.each([
+				['on several lines', several],
+				['on several lines that end with CR LF', several.replaceAll('\n', '\r\n')],
+				['with an empty line between its braces', "import {\n\n  A,\n} from './a';"],
+				['whose `from` is on a line of its own', "import { A }\n  from './a';"],
+				['after the frontmatter', `${frontmatter}\n${one}`],
+				['right after the frontmatter', `${frontmatter}${one}`],
+				['right after a heading', `# Title\n${one}`],
+				['after a paragraph', `Text.\n\n${one}`],
+				['after an expression', `{/* comment */}\n\n${one}`],
+				['after an export on several lines', `export const meta = {\n  a: 1,\n};\n${one}`],
+				['after a string with a brace', `export const a = '{';\n\n${one}`],
+				['after a code block with an import', `\`\`\`js\nimport { B } from './b';\n\`\`\`\n\n${one}`],
+				['after a byte order mark', `\u{FEFF}${one}`],
+				['in an element', `<div>\n\n${one}\n\n</div>`],
+			])('an import %s', async (_, source) => {
+				const result = await analyzeImports('page.mdx', `${source}\n\n<A />\n`);
+				expect(result!.bindings).toStrictEqual([
+					{ localName: 'A', importedName: 'A', source: './a', type: 'named' },
+				]);
+			});
+
+			test.each([
+				['in a code block', `\`\`\`js\n${one}\n\`\`\``],
+				['in a paragraph', `Text\n${one}`],
+				['in a list', `- ${one}`],
+				['after a line that is no code of MDX', `// comment\n${one}`],
+				['with a space before it', ` ${one}`],
+			])('not an import %s', async (_, source) => {
+				const result = await analyzeImports('page.mdx', `${source}\n\n<A />\n`);
+				expect(result!.bindings).toStrictEqual([]);
+			});
+
+			test('the imports of every part, in the order of the source', async () => {
+				const source = `${frontmatter}\nimport B from './b'\n\n# Title\n\n<A />\n\n${several}\n`;
+				const result = await analyzeImports('page.mdx', source);
+				expect(result!.bindings.map(it => it.localName)).toStrictEqual(['B', 'A']);
+			});
+		});
+
+		test('reads the imports at the start of a file with a syntax error', async () => {
+			const result = await analyzeImports('page.mdx', "import {\n  A,\n} from './a';\n\n<A>\n");
+			expect(result!.bindings.map(it => it.localName)).toStrictEqual(['A']);
+		});
+
 		test('returns empty bindings for MDX without imports', async () => {
 			const source = '# Hello World\n\nSome content';
 			const result = await analyzeImports('page.mdx', source);
@@ -774,6 +824,12 @@ describe('collectReferencedModules', () => {
 		].join('\n');
 
 		expect(await collectReferencedModules('page.mdx', source)).toStrictEqual(['./a', './Callout']);
+	});
+
+	test('lists the re-exports of an MDX file that has frontmatter', async () => {
+		const source = "---\ntitle: x\n---\n\nexport {\n  Callout,\n} from './Callout';\n\n<Callout />\n";
+
+		expect(await collectReferencedModules('page.mdx', source)).toStrictEqual(['./Callout']);
 	});
 
 	test('does not list a re-export in a Vue script block', async () => {

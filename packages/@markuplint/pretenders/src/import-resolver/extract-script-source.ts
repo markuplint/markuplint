@@ -10,7 +10,7 @@
  * | Function                         | Purpose                                              |
  * |----------------------------------|------------------------------------------------------|
  * | `extractVueScript`               | Vue Options API `<script>` block (non-setup)         |
- * | `extractMdxEsm`                  | MDX top-level ESM (no parser package for MDX)        |
+ * | `extractMdxEsm`                  | ESM at the start of an MDX file, without a parser    |
  */
 
 export interface ScriptSourceBlock {
@@ -83,60 +83,35 @@ function attributeOf(startTag: string, attribute: string): string | undefined {
 	return undefined;
 }
 
+/** The frontmatter, which is YAML between two lines of `---` at the start of a file. */
+const RE_FRONTMATTER = /^\uFEFF?---[\t ]*\r?\n(?:[\s\S]*?\n)?---[\t ]*(?:\r?\n|$)/;
+
 /**
- * Known bug: the closing line of a multi-line block (e.g., `} from '...'`)
- * is not recognized as ESM, so standalone multi-line imports are not captured.
- * Single-line imports preceding a multi-line block are still returned correctly.
+ * Finds the ESM at the start of an MDX file, after the frontmatter: the parts, which an empty line ends, up to the first that
+ * does not start with an `import` or an `export`. It knows no other Markdown and does not read the code, so a part with an
+ * empty line in it is cut there (`readMdxEsm` asks the parser of MDX then).
+ *
+ * @param source - The text of the file
+ * @returns The block, or `null` when there is none
  */
 export function extractMdxEsm(source: string): ScriptSourceBlock | null {
-	const lines = source.split('\n');
-	let esmEnd = 0;
-	let pos = 0;
-	let braceDepth = 0;
+	const offset = RE_FRONTMATTER.exec(source)?.[0].length ?? 0;
+	let end = offset;
+	let pos = offset;
+	let isInEsm = false;
 
-	for (const line of lines) {
-		const trimmed = line.trim();
-
-		// Track brace depth for multi-line imports
-		for (const ch of line) {
-			if (ch === '{') {
-				braceDepth++;
-			}
-			if (ch === '}') {
-				braceDepth--;
-			}
-		}
-
+	for (const line of source.slice(offset).split('\n')) {
 		pos += line.length + 1; // +1 for '\n'
-
-		// Inside a multi-line import/export block
-		if (braceDepth > 0) {
+		if (/^[\t\r ]*$/.test(line)) {
+			isInEsm = false;
 			continue;
 		}
-
-		// ESM-like lines: import, export, empty, single-line comments
-		if (trimmed === '' || /^import\s/.test(trimmed) || /^export\s/.test(trimmed) || trimmed.startsWith('//')) {
-			esmEnd = pos;
-			continue;
+		isInEsm ||= /^\uFEFF?(?:import|export) /.test(line);
+		if (!isInEsm) {
+			break;
 		}
-
-		// Non-ESM content (markdown, JSX, etc.) — stop
-		break;
+		end = pos;
 	}
 
-	if (esmEnd === 0) {
-		return null;
-	}
-
-	const content = source.slice(0, esmEnd);
-
-	// Verify the extracted block actually contains import/export statements
-	if (!/\b(?:import|export)\s/.test(content)) {
-		return null;
-	}
-
-	return {
-		content,
-		offset: 0,
-	};
+	return end === offset ? null : { content: source.slice(offset, end), offset };
 }

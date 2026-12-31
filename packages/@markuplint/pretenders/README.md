@@ -29,7 +29,7 @@ To scan Vue, Svelte or Astro files, also install the parser package for that lan
 | Svelte   | `@markuplint/svelte-parser` |
 | Astro    | `@markuplint/astro-parser`  |
 
-The JSX scanner needs no parser. The parser of a language also decides which names are component names in it (and, for Vue, which tags are native). To resolve components in JSX and MDX with `pretenders.auto`, install `@markuplint/jsx-parser` and `@markuplint/mdx-parser`. If the parser of a language is not installed, the rule that most languages share is used.
+The JSX scanner needs no parser. The parser of a language also decides which names are component names in it (and, for Vue, which tags are native). To resolve components in JSX and MDX with `pretenders.auto`, install `@markuplint/jsx-parser` and `@markuplint/mdx-parser`. If the parser of a language is not installed, the rule that most languages share is used, and the imports in an MDX file are found only at its start.
 
 markuplint needs this package for the `pretenders.scan`, `pretenders.auto` and `pretenders.globalComponents` options, and for a pretender that has a `filePath`. That includes a pretender written by hand, one from a scan, and one in the data of `pretenders.files` and `pretenders.imports` (the CLI below writes `filePath`). If the package is missing, markuplint fails with an error that says how to install it.
 
@@ -399,7 +399,7 @@ The import resolver extracts the import bindings of a component file, which conn
 - Vue Options API `<script>` (when there is no `<script setup>`; only what is registered in `components: { ... }` is returned: imports, `() => import('./Item.vue')`, `require('./Item.vue')`, and members such as `ui.Item`)
 - Svelte `<script>` (via `@markuplint/svelte-parser/component-scanner`; both the instance script and the module script are read, and a name of the instance hides that of the module)
 - Astro frontmatter (via `@markuplint/astro-parser/component-scanner`)
-- MDX top-level ESM (built-in)
+- MDX ESM, in any part of the file (via `@markuplint/mdx-parser`; without it, or if the file has a syntax error, only the statements before the first other content are read, and one with an empty line in it is not)
 - JS/TS/JSX/TSX (`.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.mts`, `.cts`)
 
 A dynamic import with a string literal specifier (`import('./path')`) is a binding with `type: 'dynamic'`. So is a variable whose value leads to an import or a `require()` (`const Item = ui.Item`). A template literal without substitutions is such a string too. Other template literals and variables are excluded.
@@ -554,7 +554,7 @@ const pretenders = await templateScanner(
 
 ### `analyzeImports(filePath, source)`
 
-Extracts the import bindings of a component file. The framework is detected from the file extension. For `.vue`, `.svelte`, `.astro`, and `.mdx`, the script, frontmatter or ESM block is extracted first. If the code has a syntax error, the bindings of the statements without one are still found.
+Extracts the import bindings of a component file. The framework is detected from the file extension. For `.vue`, `.svelte`, `.astro`, and `.mdx`, the script, the frontmatter or the ESM is extracted first. If the code has a syntax error, the bindings of the statements without one are still found. In MDX, those after the first content are then not found.
 
 Returns `null` if the file extension is not one of the above.
 
@@ -682,7 +682,7 @@ const pretenders = await autoScan('/absolute/path/to/Page.tsx', sourceCode);
 
 The result of the last entry file is cached. It is used again when the path, `sourceCode`, `options.depth` and `options.globalComponents` are the same. The modification time is not used, because unsaved content in an editor has none.
 
-Files in `node_modules` are not followed, and circular imports are handled. In a JS/TS file, and in the top-level ESM of an MDX entry file, re-exports (`export ... from`, except type-only ones) are followed like imports, so the files that a barrel file re-exports from are also found. The depth limit applies to every file type. In JSX/TSX files too, no import is followed beyond the collected files.
+Files in `node_modules` are not followed, and circular imports are handled. In a JS/TS file, and in the ESM of an MDX entry file, re-exports (`export ... from`, except type-only ones) are followed like imports, so the files that a barrel file re-exports from are also found. The depth limit applies to every file type. In JSX/TSX files too, no import is followed beyond the collected files.
 
 ### `readGlobalComponents(files, options)`
 

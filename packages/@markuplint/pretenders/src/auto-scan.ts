@@ -13,7 +13,7 @@
  * and vice versa (see `resolveModuleFile`). Per-extension scanner dispatch only happens at the
  * final `scan()` call.
  *
- * In a JS/TS file, and in the top-level ESM of an MDX entry file (an imported
+ * In a JS/TS file, and in the ESM of an MDX entry file (an imported
  * `.mdx` is not scannable, so the walk never reads one), a re-export
  * (`export ... from`) is an edge of the walk just like an import, whichever
  * names it re-exports: otherwise a component imported through a barrel file

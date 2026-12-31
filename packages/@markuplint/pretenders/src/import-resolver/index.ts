@@ -17,7 +17,7 @@
  *   `extractTemplateImports`), read as the `const { default: C } = await import('./C.svelte')`
  *   they stand for
  * - Astro frontmatter (via `@markuplint/astro-parser/component-scanner`)
- * - MDX top-level ESM (built-in extraction — no parser package)
+ * - MDX ESM (`readMdxEsm`, via the parser of `@markuplint/mdx-parser`)
  *
  * ## Dynamic imports
  *
@@ -38,7 +38,7 @@
  * barrel file. Three things handle barrels, each for its own caller:
  *
  * - `collectReferencedModules` lists the re-exports of a JS/TS file (or of an
- *   MDX file's top-level ESM) along with its imports, so that `autoScan`'s
+ *   MDX file's ESM) along with its imports, so that `autoScan`'s
  *   walk reaches the files behind a barrel — named, star and nested barrels
  *   alike, as each barrel is just another file of the walk.
  * - The export table (`../export-table.ts`), followed by `../dependency-mapper.ts`,
@@ -71,7 +71,8 @@ import {
 } from '../scanner-loader.js';
 import { sourceFileOf, toBinding } from '../source-file.js';
 
-import { extractVueScript, extractMdxEsm } from './extract-script-source.js';
+import { extractVueScript } from './extract-script-source.js';
+import { readMdxEsm } from './mdx-esm.js';
 import { parseImports } from './parse-imports.js';
 export { resolveBarrelExport } from './resolve-barrel.js';
 
@@ -110,9 +111,10 @@ async function extractScriptSource(
 	filePath: string,
 	source: string,
 	framework: ImportFrameworkType,
-): Promise<ComponentScanScriptSource | null> {
+): Promise<Omit<ComponentScanScriptSource, 'offset'> | null> {
 	if (framework === 'mdx') {
-		return extractMdxEsm(source);
+		const content = await readMdxEsm(source);
+		return content === null ? null : { content };
 	}
 
 	const ext = path.extname(filePath).toLowerCase();
@@ -221,7 +223,7 @@ export async function analyzeTemplateImports(filePath: string, source: string): 
 /**
  * Lists the module specifiers a file depends on for its components: those of
  * {@link analyzeImports}' bindings and, for a JS/TS-family file or the
- * top-level ESM of an MDX file, those of its re-exports too (from the export
+ * ESM of an MDX file, those of its re-exports too (from the export
  * table, see `getReExportSources`), so that a walk over the result passes through
  * barrel files. A re-export in a Vue / Svelte / Astro script block is not
  * listed: those files are components, not barrels.
@@ -245,15 +247,13 @@ export async function collectReferencedModules(filePath: string, source: string)
 			return distinct([...file.bindings.map(b => b.source), ...getReExportSources(file.exports)]);
 		}
 		case 'mdx': {
-			// The same extraction and import parsing as `analyzeImports`, done here so
-			// that the ESM block is extracted once for both lists.
-			const esm = extractMdxEsm(source);
-			if (!esm) {
+			const esm = await readMdxEsm(source);
+			if (esm === null) {
 				return [];
 			}
 			// It may hold JSX (`export const meta = <X />`)
-			const bindings = parseImports(esm.content, true);
-			const { exports } = sourceFileOf('script.tsx', esm.content);
+			const bindings = parseImports(esm, true);
+			const { exports } = sourceFileOf('script.tsx', esm);
 			return distinct([...bindings.map(b => b.source), ...getReExportSources(exports)]);
 		}
 		default: {

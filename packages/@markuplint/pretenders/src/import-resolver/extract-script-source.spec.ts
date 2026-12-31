@@ -127,11 +127,7 @@ import { Card } from './ui'
 		expect(result).toBeNull();
 	});
 
-	test('brace depth tracking skips intermediate lines in multi-line blocks', () => {
-		// BUG: Multi-line imports (e.g. `import {\n  Button,\n} from './ui'`)
-		// return null because esmEnd is not advanced while braceDepth > 0,
-		// and the closing `} from '...'` line is not recognized as ESM.
-		// TODO: Fix extractMdxEsm to handle multi-line imports properly.
+	test('extracts an import on several lines', () => {
 		const source = `import {
   Button,
   Card,
@@ -139,13 +135,10 @@ import { Card } from './ui'
 
 # Hello`;
 		const result = extractMdxEsm(source);
-		expect(result).toBeNull();
+		expect(result?.content).toBe("import {\n  Button,\n  Card,\n} from './ui'\n");
 	});
 
-	test('single-line import followed by multi-line import preserves the single-line portion', () => {
-		// A single-line import advances esmEnd. A subsequent multi-line
-		// import block does not advance esmEnd further, but the
-		// single-line import is still captured.
+	test('extracts an import on one line and the one on several lines after it', () => {
 		const source = `import Layout from './Layout'
 import {
   Button,
@@ -153,10 +146,21 @@ import {
 
 # Hello`;
 		const result = extractMdxEsm(source);
-		expect(result).not.toBeNull();
-		expect(result!.content).toContain("import Layout from './Layout'");
-		expect(result!.content).not.toContain('Button');
-		expect(result!.offset).toBe(0);
+		expect(result).toStrictEqual({
+			content: "import Layout from './Layout'\nimport {\n  Button,\n} from './ui'\n",
+			offset: 0,
+		});
+	});
+
+	test('extracts what comes after the frontmatter', () => {
+		expect(extractMdxEsm("---\ntitle: import x\n---\n\nimport A from './a'\n\n# Hello")).toStrictEqual({
+			content: "\nimport A from './a'\n",
+			offset: 24,
+		});
+	});
+
+	test('does not extract an import in what no `import` or `export` starts', () => {
+		expect(extractMdxEsm("<Card style={{\n  a: 1,\n}}>\n\nText {\nimport { X } from './x'\n}\n")).toBeNull();
 	});
 
 	test('handles single-line export with balanced braces', () => {

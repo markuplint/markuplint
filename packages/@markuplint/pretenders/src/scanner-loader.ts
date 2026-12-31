@@ -1,4 +1,5 @@
 import type { ComponentScanner } from './component-scanner.js';
+import type { MLASTDocument } from '@markuplint/ml-ast';
 
 import { isFatalError, missingPackageOf } from '@markuplint/shared';
 
@@ -19,7 +20,7 @@ const scannerCache = new Map<string, ComponentScanner | null>();
  * `peerDependencies` of this package (`peerDependenciesMeta`), so that installing markuplint does not
  * install them and the frameworks they depend on, and are loaded dynamically, as the scanners are: this
  * package must not import them statically, so that one that is not installed only leaves its language
- * to the default rule.
+ * to the default rule, and an MDX file to what `extractMdxEsm` finds without it.
  */
 const PARSER_PACKAGES: Record<string, string> = {
 	'.vue': '@markuplint/vue-parser',
@@ -39,10 +40,12 @@ const PARSER_PACKAGES: Record<string, string> = {
 type NameRule = (name: string) => boolean;
 
 /**
- * What this package asks of a parser: `Parser#isComponentName` of every one, and `isNativeTag` of
- * the parser of a language whose templates resolve a tag to a component unless it is a native one (Vue).
+ * What this package asks of a parser: `Parser#isComponentName` of every one, `isNativeTag` of
+ * the parser of a language whose templates resolve a tag to a component unless it is a native one (Vue), and the
+ * tree of a file of a language that has no scanner to ask for its script (MDX).
  */
-type LoadedParser = {
+export type LoadedParser = {
+	readonly parse: (source: string) => MLASTDocument;
 	readonly isComponentName: NameRule;
 	readonly isNativeTag?: NameRule;
 };
@@ -66,10 +69,16 @@ async function importParser(ext: string): Promise<LoadedParser | null> {
 		return null;
 	}
 	try {
-		const mod: { parser: { isComponentName(name: string): boolean; isNativeTag?(name: string): boolean } } =
-			await import(pkg);
+		const mod: {
+			parser: {
+				parse(source: string): MLASTDocument;
+				isComponentName(name: string): boolean;
+				isNativeTag?(name: string): boolean;
+			};
+		} = await import(pkg);
 		const { parser } = mod;
 		return {
+			parse: source => parser.parse(source),
 			isComponentName: name => parser.isComponentName(name),
 			...(typeof parser.isNativeTag === 'function' ? { isNativeTag: name => parser.isNativeTag!(name) } : {}),
 		};
@@ -78,7 +87,7 @@ async function importParser(ext: string): Promise<LoadedParser | null> {
 			throw error;
 		}
 		// A parser that is not installed is for the caller to do without: the scanner of the same package
-		// has said so (`getScanner`), and a language with no scanner has no parser the user meant to use.
+		// has said so (`getScanner`), and a file of a language with no scanner is not linted without its parser.
 		// Only the parser package itself missing is that: a module the parser needs that is missing is a fault.
 		if (missingPackageOf(error) === pkg) {
 			recordMissingPackage(pkg, import.meta.dirname);
@@ -98,6 +107,21 @@ async function importParser(ext: string): Promise<LoadedParser | null> {
 }
 
 /**
+ * Loads the parser of the language of a file.
+ *
+ * @param ext - The extension of the file, with the dot
+ * @returns The parser, or `null` for an extension that no parser reads, or whose parser is not installed or fails to load
+ */
+export async function loadParser(ext: string): Promise<LoadedParser | null> {
+	let load = parserLoads.get(ext);
+	if (!load) {
+		load = importParser(ext);
+		parserLoads.set(ext, load);
+	}
+	return await load;
+}
+
+/**
  * Loads the rule that tells the name of a component from that of an element in the language of a file,
  * which is the parser's own. Without a parser to ask (an extension no parser reads, or a parser package
  * that is not installed) there is no rule, and {@link getLoadedComponentNameRule} says so.
@@ -108,12 +132,7 @@ async function importParser(ext: string): Promise<LoadedParser | null> {
  * @param ext - The extension of the file, with the dot
  */
 export async function loadComponentNameRule(ext: string): Promise<void> {
-	let load = parserLoads.get(ext);
-	if (!load) {
-		load = importParser(ext);
-		parserLoads.set(ext, load);
-	}
-	const parser = await load;
+	const parser = await loadParser(ext);
 	if (parser) {
 		loadedParsers.set(ext, parser);
 	}
