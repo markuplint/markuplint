@@ -338,3 +338,15 @@ test('A text in a branch tells whether a CDATA section is open where it starts',
 		['e', false],
 	]);
 });
+
+// Pug writes the value of an attribute as code, and HTML reads what the code gives
+test.each([
+	['annotation-xml(encoding="text/html")', 'http://www.w3.org/1999/xhtml'],
+	["annotation-xml(encoding='application/xhtml+xml')", 'http://www.w3.org/1999/xhtml'],
+	['annotation-xml(encoding="MathML-Content")', 'http://www.w3.org/1998/Math/MathML'],
+	['annotation-xml(encoding=type)', 'http://www.w3.org/1998/Math/MathML'],
+])('The elements in %s are in %s', (annotation, namespace) => {
+	const { nodeList } = parser.parse(`math\n  ${annotation}\n    p a`);
+	const p = nodeList.find(node => node.type === 'starttag' && node.nodeName === 'p');
+	expect(p?.type === 'starttag' && p.namespace).toBe(namespace);
+});

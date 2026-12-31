@@ -234,9 +234,10 @@ export function getEncoding(node: MLASTParentNode | null): string | null {
 		return null;
 	}
 	for (const attr of node.attributes) {
-		if (attr.type === 'attr' && asciiLowerCase(attr.name.raw) === 'encoding') {
-			// A string in an expression container (`encoding={"text/html"}` of JSX) is the string; other code is not known
-			if (attr.startQuote.raw === '{') {
+		if (attr.type === 'attr' && asciiLowerCase(attr.potentialName ?? attr.name.raw) === 'encoding') {
+			// A string in an expression container (`encoding={"text/html"}` of JSX), or a value that is code
+			// (`encoding="text/html"` of Pug), is the string that it writes; other code is not known
+			if (attr.startQuote.raw === '{' || attr.valueType === 'code') {
 				return /^(["'`])([^"'\\`]*)\1$/.exec(attr.value.raw.trim())?.[2] ?? null;
 			}
 			return decodeAttrValue(attr.value.raw).value;
