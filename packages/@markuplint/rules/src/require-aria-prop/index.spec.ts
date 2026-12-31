@@ -426,3 +426,19 @@ test('[require-aria-prop-042] a property that a native attribute gives does not 
 		},
 	]);
 });
+
+test.each([
+	['@markuplint/jsx-parser', '@markuplint/react-spec', '<input type="checkbox" role="switch" defaultChecked />'],
+	[
+		'@markuplint/vue-parser',
+		'@markuplint/vue-spec',
+		'<template><input type="checkbox" role="switch" v-model="a"></template>',
+	],
+	['@markuplint/svelte-parser', '@markuplint/svelte-spec', '<input type="checkbox" role="switch" bind:group={a} />'],
+])(
+	'[require-aria-prop-043] checked gives the state where code decides the checkedness: %s',
+	async (parser, specs, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser }, specs: { '.*': specs } });
+		expect(violations).toStrictEqual([]);
+	},
+);

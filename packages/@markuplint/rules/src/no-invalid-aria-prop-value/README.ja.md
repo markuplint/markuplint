@@ -12,7 +12,7 @@ ARIAプロパティやステートの値が、定められた型に適合しな�
 - 数値は、値全体が1つの数値である必要があります。前後のASCII空白は無視します。
 - ID参照は、空白を含まない1つのIDである必要があります。
 
-空の値は、属性がない場合と同じ扱いになるため警告しません。ただし、明示的なロールが必須としているプロパティ（`role="checkbox"`の`aria-checked`など）は警告します。暗黙のロールが必須としているプロパティは、要素自身が要件を満たすため警告しません。ネイティブ属性が代わりになるプロパティ（`<input type="checkbox" role="switch">`の`checked`属性など）も同じです。
+空の値は、属性がない場合と同じ扱いになるため警告しません。ただし、明示的なロールのために作者が書く必要のあるプロパティ（`<div role="checkbox">`の`aria-checked`など）は警告します。要素が自分で与えるものは警告しません。暗黙のロール（書いてあってもなくても）のプロパティ（`<h1 role="heading">`）、ネイティブ属性が代わりになるプロパティ（`<input type="range">`の`value`属性）、チェックボックスとラジオボタンの`input`の`aria-checked`（`checked`がなければ未チェック）です。
 
 > Authors MAY specify a zero-length string ("") for any supported (but not required) state or property.
 

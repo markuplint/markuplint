@@ -24,10 +24,11 @@ ARIA属性の名前は、[`no-unknown-attr`](/docs/rules/no-unknown-attr#attribu
 
 <!-- textlint-enable ja-technical-writing/ja-no-mixed-period -->
 
-要素が自分で与える状態は、書かなくても報告しません。
+要素が自分で与えるものは、書かなくても報告しません。
 
-- 要素の暗黙のロールと同じロールを書いた場合。`<h1 role="heading">`や`<input type="range" role="slider">`などです（ロールの指定そのものは[`no-redundant-role`](/docs/rules/no-redundant-role)が報告します）。
-- チェックボックスとラジオボタンの`input`の`aria-checked`。`checked`属性が与え、属性がなければ未チェックを表します。`<input type="checkbox" role="switch">`はオフのスイッチです。ARIA in HTMLは、これらの要素に`aria-checked`を指定することを禁じています。
+- 要素の暗黙のロールと同じロールを書いた場合の、そのロールのステートとプロパティ。`<h1 role="heading">`や`<input type="range" role="slider">`などです（ロールの指定そのものは[`no-redundant-role`](/docs/rules/no-redundant-role)が報告します）。
+- ネイティブ属性が代わりになるもの。`<input type="range">`の`value`属性が`aria-valuenow`の代わりになるなどです。
+- チェックボックスとラジオボタンの`input`の`aria-checked`。`checked`属性がこの状態を与え、属性がなければ未チェックを表します。`<input type="checkbox" role="switch">`はオフのスイッチです。ARIA in HTMLは、これらの要素に`aria-checked`を指定することを禁じています。
 
 :::note[条件付き必須: `separator`]
 

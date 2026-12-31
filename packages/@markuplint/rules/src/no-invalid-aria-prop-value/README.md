@@ -13,7 +13,7 @@ The value is checked according to its type:
 - A number must be the whole value. ASCII white space around it is ignored.
 - An ID reference must be a single ID that contains no white space.
 
-An empty value is treated as if the attribute were absent, so it is not reported. The exception is a property that the element's explicit role requires, such as `aria-checked` for `role="checkbox"`. A property that an implicit role requires is not an exception, because the element itself satisfies the requirement. Neither is a property that a native attribute provides instead, such as the `checked` attribute of `<input type="checkbox" role="switch">`.
+An empty value is treated as if the attribute were absent, so it is not reported. The exception is a property that the author has to write for the element's explicit role, such as `aria-checked` of `<div role="checkbox">`. What the element gives by itself is not an exception: a property of its implicit role, written or not (`<h1 role="heading">`), one that a native attribute provides instead (`value` of `<input type="range">`), and `aria-checked` of a checkbox or radio button `input`, which is unchecked without `checked`.
 
 > Authors MAY specify a zero-length string ("") for any supported (but not required) state or property.
 

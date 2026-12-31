@@ -21,10 +21,11 @@ ARIA attribute names are compared in the same way as in [`no-unknown-attr`](/doc
 <div role="slider" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"></div>
 ```
 
-A state that the element gives itself is not required to be written:
+What the element gives by itself is not required to be written:
 
-- A role written as the element's own implicit role, as in `<h1 role="heading">` or `<input type="range" role="slider">` ([`no-redundant-role`](/docs/rules/no-redundant-role) reports the role itself).
-- `aria-checked` of an `input` of the checkbox or radio button type, which `checked` gives, and whose absence means unchecked: `<input type="checkbox" role="switch">` is a switch that is off. ARIA in HTML forbids `aria-checked` on these elements.
+- The states and properties of a role that is written as the element's own implicit role, as in `<h1 role="heading">` or `<input type="range" role="slider">` ([`no-redundant-role`](/docs/rules/no-redundant-role) reports the role itself).
+- What a native attribute stands for, such as `value` of `<input type="range">` for `aria-valuenow`.
+- `aria-checked` of an `input` of the checkbox or radio button type. `checked` gives the state, and its absence means unchecked: `<input type="checkbox" role="switch">` is a switch that is off. ARIA in HTML forbids `aria-checked` on these elements.
 
 :::note[Conditionally required: `separator`]
 

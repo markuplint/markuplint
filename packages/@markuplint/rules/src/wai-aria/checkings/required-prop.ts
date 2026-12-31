@@ -41,8 +41,8 @@ export const checkingRequiredProp: ElementChecker<
 /**
  * The ARIA states and properties that the role of an element requires of its author: the ones that
  * `getARIARequiredStates` of `@markuplint/ml-spec` resolves as `required` and not `satisfiedByElement` (the implicit
- * role, written or not, a native attribute that gives the property in its place, or a native state). The accessibility properties of ml-core read
- * the same resolution, so they agree with the rules.
+ * role, written or not, a native attribute that gives the property in its place, or a native state). The
+ * accessibility properties of ml-core read the same resolution, so they agree with the rules.
  *
  * `require-aria-prop` reports one that the element lacks, and `no-invalid-aria-prop-value` reports an empty value of
  * one, as an empty value is the absent attribute.
