@@ -985,8 +985,7 @@ export interface MLParser {
 	 * Whether what is written in a component is its prop `children`, so that an attribute or a spread can give it as well: in
 	 * JSX, MDX included, and in Svelte. Absent means `false`.
 	 *
-	 * > You can think of the `children` prop as having a "hole" that can be "filled in" by its parent components with
-	 * > arbitrary JSX.
+	 * > When you nest content inside a JSX tag, the parent component will receive that content in a prop called `children`.
 	 *
 	 * @see https://react.dev/learn/passing-props-to-a-component#passing-jsx-as-children
 	 * @see https://svelte.dev/docs/svelte/snippet#Passing-snippets-to-components-Implicit-children-snippet
