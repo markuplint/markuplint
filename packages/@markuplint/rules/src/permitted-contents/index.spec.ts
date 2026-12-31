@@ -8373,6 +8373,12 @@ describe('What an expression of JSX renders', () => {
 	);
 });
 
+const LINK_IN_DIV = {
+	severity: 'error',
+	message: 'The "link" element is not allowed in the "div" element in this context',
+	line: 1,
+} as const;
+
 // A link is allowed in the body by all of its keywords or by itemprop, not by the exact text of `rel`
 // (https://html.spec.whatwg.org/multipage/semantics.html#allowed-in-the-body)
 test.each([
@@ -8397,7 +8403,7 @@ test.each([
 	'<link rel="   " href="a">',
 ])('[permitted-contents-551] a link that is not allowed in the body: %s', async link => {
 	const { violations } = await mlRuleTest(rule, `<div>${link}</div>`);
-	expect(violations.map(v => v.raw)).toStrictEqual([link]);
+	expect(violations).toStrictEqual([{ ...LINK_IN_DIV, col: 6, raw: link }]);
 });
 
 test.each([
@@ -8411,36 +8417,48 @@ test.each([
 	expect(violations).toStrictEqual([]);
 });
 
-test.each(['<div><link itemProp={undefined} rel="icon" href="a" /></div>', '<div><link rel="icon" href="a" /></div>'])(
-	'[permitted-contents-553] a link that the code cannot make allowed in the body: %s',
-	async code => {
-		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
-		expect(violations.map(v => v.raw)).toStrictEqual([code.slice('<div>'.length, -'</div>'.length)]);
-	},
-);
+test.each([
+	[
+		'<div><link itemProp={undefined} rel="icon" href="a" /></div>',
+		'<link itemProp={undefined} rel="icon" href="a" />',
+	],
+	['<div><link rel="icon" href="a" /></div>', '<link rel="icon" href="a" />'],
+])('[permitted-contents-553] a link that the code cannot make allowed in the body: %s', async (code, raw) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations).toStrictEqual([{ ...LINK_IN_DIV, col: 6, raw }]);
+});
 
 test.each([
 	['preload', []],
-	['icon', ['<MyLink />']],
+	['icon', [{ ...LINK_IN_DIV, col: 6, raw: '<MyLink />' }]],
 ])('[permitted-contents-554] a component that renders a link of rel="%s"', async (value, expected) => {
 	const { violations } = await mlRuleTest(rule, '<div><MyLink /></div>', {
 		parser: { '.*': '@markuplint/jsx-parser' },
 		pretenders: [{ selector: 'MyLink', as: { element: 'link', attrs: [{ name: 'rel', value }] } }],
 	});
-	expect(violations.map(v => v.raw)).toStrictEqual(expected);
+	expect(violations).toStrictEqual(expected);
 });
 
+const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+const astro = { parser: { '.*': '@markuplint/astro-parser' } };
+
 test.each([
-	['vue', '<template><div><link :rel="x" href="a"></div></template>', 0],
-	['vue', '<template><div><link v-bind="x" rel="icon" href="a"></div></template>', 0],
-	['vue', '<template><div><link :itemprop="undefined" rel="icon" href="a"></div></template>', 1],
-	['svelte', '<div><link {rel} href="a"></div>', 0],
-	['svelte', '<div><link rel="icon {x}" href="a"></div>', 1],
-	['astro', '<div><link {...x} rel="icon" href="a" /></div>', 0],
-])('[permitted-contents-555] a link in %s: %s', async (framework, code, count) => {
-	const { violations } = await mlRuleTest(rule, code, {
-		parser: { '.*': `@markuplint/${framework}-parser` },
-		...(framework === 'vue' ? { specs: { '.*': '@markuplint/vue-spec' } } : {}),
-	});
-	expect(violations.length).toBe(count);
+	['<template><div><link :rel="x" href="a"></div></template>', vue, []],
+	['<template><div><link v-bind="x" rel="icon" href="a"></div></template>', vue, []],
+	[
+		'<template><div><link :itemprop="undefined" rel="icon" href="a"></div></template>',
+		vue,
+		[{ ...LINK_IN_DIV, col: 16, raw: '<link :itemprop="undefined" rel="icon" href="a">' }],
+	],
+	['<div><link {rel} href="a"></div>', svelte, []],
+	[
+		'<div><link rel="icon {x}" href="a"></div>',
+		svelte,
+		[{ ...LINK_IN_DIV, col: 6, raw: '<link rel="icon {x}" href="a">' }],
+	],
+	['<div><link {...x} rel="icon" href="a" /></div>', astro, []],
+])('[permitted-contents-555] a link in a component: %s', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
 });

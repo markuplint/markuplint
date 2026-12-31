@@ -1748,7 +1748,9 @@ test.each(['expect', 'EXPECT', 'stylesheet', 'stylesheet expect'])(
 
 test('[no-disallowed-attr-128] blocking is disallowed on link rel="icon"', async () => {
 	const { violations } = await mlRuleTest(rule, '<link rel="icon" href="a" blocking="render">');
-	expect(violations.map(v => v.raw)).toStrictEqual(['blocking']);
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 27, message: 'The "blocking" attribute is disallowed', raw: 'blocking' },
+	]);
 });
 
 test('[no-disallowed-attr-129] blocking on a link whose rel is known only at run time is not reported', async () => {
