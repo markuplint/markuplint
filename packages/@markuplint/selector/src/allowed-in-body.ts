@@ -34,7 +34,8 @@ const BODY_OK_KEYWORDS: ReadonlySet<string> = new Set([
  * A `rel` without a keyword is taken for one that is not: it names no link type.
  *
  * An `itemprop` that is written, or a written `rel` of body-ok keywords that code cannot override, decides it whatever
- * else is not known.
+ * else is not known. An `itemprop` counts as the attribute selector `[itemprop]` counts it, also one that a condition
+ * of a template renders: fewer links are reported on what the markup does not tell.
  *
  * @param el - The element
  * @returns `true` or `false`, or `'unknown'` where nothing written decides it: code may set `rel` or `itemprop`, or

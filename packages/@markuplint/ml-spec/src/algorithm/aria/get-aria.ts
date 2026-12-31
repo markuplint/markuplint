@@ -135,7 +135,9 @@ const ARIA_VERSIONS = ['1.1', '1.2', '1.3'] as const;
  * condition as not met, so the role it gives is the base one; the element may have what another condition gives, and
  * its role is not known. The conditions of every version of ARIA are asked: which version a rule judges by does not
  * change which attribute decides the role. Only a condition that gives a role (`implicitRole` or `permittedRoles`) is
- * asked: one that gives properties alone (`button[commandfor]` with a popover command) leaves the role as it is.
+ * asked: one that gives properties alone (`button[commandfor]` with a popover command) leaves the role as it is. One
+ * that gives `permittedRoles` alone (`details > summary:not(summary ~ summary)`) is asked only of an element that has
+ * a `role` attribute: the permitted roles are read only for a role that is written.
  *
  * What an element is in is not told either when it is in a component that nothing resolves. An element that has no role
  * but in some element (`td`, `option`) has one that is not known there. One that has a role of its own keeps it, though a
