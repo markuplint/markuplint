@@ -5,6 +5,8 @@
 Use **markuplint** with **JSX**.
 It works with [**React**](https://reactjs.org/), [**SolidJS**](https://www.solidjs.com/), [**Remix**](https://remix.run/), [**Qwik**](https://qwik.builder.io/), and more.
 
+The syntax of JSX is supported for all of them. The names of attributes and events, and anything else that differs from React, are not supported yet ([#5681](https://github.com/markuplint/markuplint/issues/5681)).
+
 ## Install
 
 ```shell
