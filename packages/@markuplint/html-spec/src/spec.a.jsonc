@@ -171,12 +171,12 @@
 			}
 		},
 		"1.1": {
+			// The conditions of a version stand for those of the element, so what they give is written again
 			"conditions": {
 				":not([href])": {
 					"implicitRole": false,
 					"permittedRoles": true
 				},
-				// The conditions of a version stand for those of the element, so it is written again
 				"[href]": {
 					"properties": {
 						"global": true,
