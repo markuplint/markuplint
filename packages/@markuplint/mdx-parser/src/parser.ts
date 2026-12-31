@@ -145,6 +145,7 @@ class MDXParser extends MarkdownAwareParser {
 				});
 			}
 			case 'mdxjsEsm': {
+				// `readMdxEsm` of `@markuplint/pretenders`, which can be of another release, finds the imports by this name
 				return this.visitPsBlock({
 					...token,
 					depth,
