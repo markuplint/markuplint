@@ -49,7 +49,7 @@ export type ComposeOptions = {
  * them, and the slots of the result are where it is. What `outer` passes to a named slot of `inner` takes the place of
  * that slot in the same way.
  *
- * Known limitation: a component whose `slots` name the wrappers, with no `contents` that say where they are
+ * A component whose `slots` name the wrappers, with no `contents` that say where they are
  * (a template scanned by a parser package that does not report what an element holds), does not tell its tree:
  *
  * - The wrappers of such an `outer` are the wrappers of the result, and what `inner` renders around them is dropped.

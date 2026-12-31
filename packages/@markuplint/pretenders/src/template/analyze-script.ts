@@ -83,7 +83,7 @@ export type TemplatePropResolver = (expression: string | undefined) => string | 
  * `myLabel` is the attribute `myLabel` as well as `my-label`: the lookup of the prop reads it
  * so (`#createPretenderAttrs` of `@markuplint/ml-core`, `composeIdentity` of `./compose-identity.ts`).
  *
- * Known limitation: Vue gives a Boolean-typed prop that the usage site omits the value
+ * Not supported yet: Vue gives a Boolean-typed prop that the usage site omits the value
  * `false`, so `:aria-hidden="flag"` renders `aria-hidden="false"`, while the attribute
  * is omitted here, as for any prop. No type is resolved to tell them apart.
  *

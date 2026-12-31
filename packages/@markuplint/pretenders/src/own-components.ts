@@ -77,7 +77,7 @@ export function vueTagsOf(source: string): readonly string[] {
  * Tells which tags of a file are something that the file has itself, whatever that is. No component of another file is it that
  * only has the same name.
  *
- * Known limitation: a pretender is for all the tags of a file with a name. When a part of the file declares the name (the
+ * Not supported yet: a pretender is for all the tags of a file with a name. When a part of the file declares the name (the
  * parameter of a function, an `{#each}`), a tag elsewhere in the file is not told from those in that part, and counts as one.
  *
  * @param file - The file
@@ -114,7 +114,7 @@ type ReadTag = OwnedNames['ofTag'];
  * These are the variables and the props of `<script setup>`, the keys of the `components` option, and the names of the `name`
  * option.
  *
- * Known limitation: a component that a mixin registers is one when the mixin is written in the file, and not when it is
+ * A component that a mixin registers is one when the mixin is written in the file, and not when it is
  * imported (see `options.rs` of the crate `markuplint-module-index`). One that the file of `<script src>` registers is not
  * followed to what it is.
  */

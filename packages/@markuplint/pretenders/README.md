@@ -320,7 +320,7 @@ Attributes are recorded as follows:
 - A string literal (`title="x"`) is a static value.
 - An expression is `{ "expression": "code" }`, with the code as it is written. For example, `aria-busy={true}` is `{ "expression": "true" }`, `title={'x'}` is `{ "expression": "'x'" }`, and `tabIndex={selected ? 0 : -1}` is `{ "expression": "selected ? 0 : -1" }`. The scanner does not check whether the code is a literal. `@markuplint/ml-core` interprets it in the same way as the code in an element written directly. A literal becomes what the framework renders (`aria-busy={true}` is `aria-busy="true"`, and `disabled={false}` is no attribute), and any other code is a dynamic value.
 - A prop of the component passed on as it is (`aria-label={label}` or `aria-label={props.label}`) is `{ "fromAttr": "label", "omitIfMissing": true }`. The attribute gets the value written where the component is used, and is omitted if none is written there.
-- A prop with a default value (`({ type = 'button' })`), the rest of the props, and an expression that is more than a prop (`label ?? 'x'`) are `{ "expression": "code" }`, which is dynamic. If the value is the same in every case, it is that value, also for a name (`` const id = `a-${1}` ``, or `const n = 1` for `tabIndex={n}`).
+- A prop with a default value (`({ type = 'button' })`, [not supported yet](https://github.com/markuplint/markuplint/issues/5680)), the rest of the props, and an expression that is more than a prop (`label ?? 'x'`) are `{ "expression": "code" }`, which is dynamic. If the value is the same in every case, it is that value, also for a name (`` const id = `a-${1}` ``, or `const n = 1` for `tabIndex={n}`).
 - An attribute that only some of the branches write is not recorded, and the pretender has `dynamicAttrs: true`: the element may have attributes that are not recorded.
 - A spread of the rest of the props (`({ align, ...rest }) => <p {...rest} />`) is `inheritAttrs`. The props that are taken out before the rest are `omitInheritedAttrs` (`["align"]`), because the rest does not have them. Destructuring in the body (`const { align, ...rest } = props`) is supported too. A spread of all the props (`{...props}`) passes on every prop.
 - A spread of an object that the component creates (`{...{ id: 'a' }}`, `{...defaults}`) is recorded as its attributes. A spread of anything else (`{...getProps()}`) is `dynamicAttrs: true`.
@@ -328,16 +328,19 @@ Attributes are recorded as follows:
 - A character reference in a value (`title="a &amp; b"`) is recorded as the character that the language reads it as.
 - `aria-label` and similar attributes are recorded as attributes, never as `aria`. `aria.name` would take precedence over `aria-labelledby`, and the source of a component does not say that. The accessible name is computed from the attributes.
 
-Known limitations:
+If a component renders another component (`<Base><span /></Base>`), it uses the pretender of `Base`:
 
-- If a component renders another component (`<Base><span /></Base>`), it uses the pretender of `Base`:
-  - Its own `slots` and `contents` are combined with those of `Base`. The `span` above is placed where `Base` renders its children.
-  - The attributes that it writes on `Base` (`<Base type="submit">`) are added only if `Base` spreads its props (`inheritAttrs`), because that is the only way they reach the element. If both write the same attribute, it is kept when the values are the same, and is dynamic otherwise.
-  - The result has `inheritAttrs` only if both components spread their props.
-  - If the outer component may write attributes that are not recorded (`dynamicAttrs`), so may each element that gets a prop of `Base`.
-  - An attribute of `Base` that uses a prop of `Base` (`{ "fromAttr" }`) gets the value that the outer component writes for that prop. It is omitted if the outer component does not pass the prop.
-  - ARIA properties are not merged.
-- Content for a slot other than the default one (`<template #head>` in Vue, `slot="head"` in Astro) is not placed in `contents`. The place of such a slot is recorded as `{ "dynamic": true }`.
+- Its own `slots` and `contents` are combined with those of `Base`. The `span` above is placed where `Base` renders its children.
+- The attributes that it writes on `Base` (`<Base type="submit">`) are added only if `Base` spreads its props (`inheritAttrs`), because that is the only way they reach the element. If both write the same attribute, it is kept when the values are the same, and is dynamic otherwise.
+- The result has `inheritAttrs` only if both components spread their props.
+- If the outer component may write attributes that are not recorded (`dynamicAttrs`), so may each element that gets a prop of `Base`.
+- An attribute of `Base` that uses a prop of `Base` (`{ "fromAttr" }`) gets the value that the outer component writes for that prop. It is omitted if the outer component does not pass the prop.
+- ARIA properties are not merged.
+
+Not supported yet:
+
+- Content for a slot other than the default one (`<template #head>` in Vue, `slot="head"` in Astro) is not placed in `contents`. The place of such a slot is recorded as `{ "dynamic": true }` ([#5678](https://github.com/markuplint/markuplint/issues/5678)).
+- If a part of a file declares a name that a component of the file has, such as the variable of an `{#each}` in Svelte (`{#each list as Item}`) or a parameter of a function, no tag with that name in the file gets a pretender, even outside that part ([#5679](https://github.com/markuplint/markuplint/issues/5679)). Use another name for the variable.
 
 ### Template scanner
 
@@ -357,7 +360,7 @@ The scanner gets the declared props from the script (`<script setup>` in Vue, th
 - Svelte: `aria-label={label}` after `let { label } = $props()` or `export let label`
 - Astro: `aria-label={label}` after `const { label } = Astro.props`
 
-These are not supported: `props` in the Options API, a type that is not a literal (`defineProps<Props>()`), and a prop with a default value. If a Vue prop has the Boolean type and is not passed, its value is `false`, not `undefined`, so Vue renders the attribute with `"false"`. The scanner omits the attribute, because it does not resolve types.
+These are not supported yet ([#5680](https://github.com/markuplint/markuplint/issues/5680)): `props` in the Options API, a type that is not a literal (`defineProps<Props>()`), and a prop with a default value. If a Vue prop has the Boolean type and is not passed, its value is `false`, not `undefined`, so Vue renders the attribute with `"false"`. The scanner omits the attribute, because it does not resolve types.
 
 `inheritAttrs` is set if the root element spreads the props (`{...rest}` from destructuring, `{...$$restProps}`, `{...Astro.props}`). In Vue, attributes fall through to the root element of a template with a single root, so it is set for those components unless they have `inheritAttrs: false`. `v-bind="$attrs"` on the root also sets it. A spread of anything else (`{...attrs}`, `v-bind="attrs"`) is `dynamicAttrs: true`. The props that the component declares are not passed on as attributes, so they are listed in `omitInheritedAttrs`.
 

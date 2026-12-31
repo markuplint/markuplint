@@ -75,7 +75,7 @@ const defaultOptions: Required<
  * That is why the scanner never writes `aria`: `aria-label` and the like are attributes, and
  * the accessible name algorithm computes the name from them, `aria-labelledby` included.
  *
- * Known limitation: a prop with a default value, an expression that does more than name
+ * Not supported yet: a prop with a default value, an expression that does more than name
  * the prop, and a prop of a component that is not the first parameter of the function stay
  * `{ expression }` (the code as it is written), so they are not validated.
  *
