@@ -124,7 +124,8 @@ export class MLBlock<T extends RuleConfigValue, O extends PlainData = undefined>
 
 	/**
 	 * Whether the block may render an element that is not one of its child nodes. `undefined` when the parser does not
-	 * say. See `MLASTPreprocessorSpecificBlock#rendersUnknownElement`.
+	 * say. See `MLASTPreprocessorSpecificBlock#rendersUnknownElement`, and `isRenderedByAnotherPart` for a child that renders
+	 * nothing where the block is.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLBlock`
 	 */

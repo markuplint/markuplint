@@ -406,6 +406,10 @@ export interface MLASTPreprocessorSpecificBlock extends MLASTAbstractNode {
 	 * Whether the block may render an element that is not one of its {@link MLASTPreprocessorSpecificBlock.childNodes}:
 	 * `{items}`, `{ok ? <li /> : rest}` of JSX. It is `false` when every element that it may render is one of them, or when
 	 * it renders none (`{ok && <li />}`, `{' '}`). Absent means that the parser does not say.
+	 *
+	 * An element that stands for those that are not told (`createUnknownElement` of `@markuplint/parser-utils`), in a block
+	 * for which this is `false`, renders nothing where the block is: what is in it is rendered by another child of the block,
+	 * or by none (`<b />` of Astro's `{items.map(({ icon = <b /> }) => <li>{icon}</li>)}`).
 	 */
 	readonly rendersUnknownElement?: boolean;
 	/**

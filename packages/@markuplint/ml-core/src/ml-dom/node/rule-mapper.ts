@@ -166,7 +166,7 @@ export class RuleMapper {
 /**
  * Whether the node is where the settings of its texts begin. A fragment, and an element that is not rendered (`template`
  * with `v-if`), is an element that a selector may select (`*`, `template`), and hands the setting of its parent on when
- * none does. What stands for the elements that code renders around what it is given (`isUnknownWrapper`) does so as well.
+ * none does. What stands for the elements that are not told (`isUnknownWrapper`) does so as well.
  */
 function isSelectable(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types

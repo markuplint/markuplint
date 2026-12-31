@@ -1,4 +1,6 @@
-import { createRule, isPretenderDeclaredElement } from '@markuplint/ml-core';
+import type { ChildNode } from '@markuplint/ml-core';
+
+import { createRule, isPretenderDeclaredElement, isRenderedByAnotherPart } from '@markuplint/ml-core';
 import { ARIA_RECOMMENDED_VERSION, mayBeFocusable } from '@markuplint/ml-spec';
 
 import { getReportScope, isAttrUnknown } from '../helpers.js';
@@ -96,7 +98,7 @@ export default createRule({
 						hasText(node.nodeValue))
 				) {
 					const scope = getReportScope(node, trigger);
-					if (!scope) {
+					if (!scope || !isOrderTold(node, trigger) || !isOrderTold(node, target)) {
 						continue;
 					}
 					report({
@@ -114,3 +116,43 @@ export default createRule({
 		}
 	},
 });
+
+/**
+ * Whether the order in which two nodes are written is the one in which they are rendered, as far as the code of an
+ * expression tells. It is not told of one that another part of the expression renders (`isRenderedByAnotherPart`) and one
+ * in the rest of the expression: `<b />` of Astro's `{(() => { const c = <b />; return <p><i />{c}</p>; })()}` is
+ * written before the `i`. What is outside the expression is before or after both.
+ */
+function isOrderTold(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	a: ChildNode<any, any>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	b: ChildNode<any, any>,
+): boolean {
+	const [pathOfA, pathOfB] = [getWrittenPath(a), getWrittenPath(b)];
+	const isMoved = (path: readonly WrittenNode[], other: readonly WrittenNode[]) =>
+		path.some(
+			(node, i) =>
+				!other.includes(node) &&
+				other.includes(path[i + 1]!) &&
+				!node.is(node.DOCUMENT_NODE) &&
+				!node.is(node.DOCUMENT_FRAGMENT_NODE) &&
+				isRenderedByAnotherPart(node),
+		);
+	return !isMoved(pathOfA, pathOfB) && !isMoved(pathOfB, pathOfA);
+}
+
+/** A node, and those that it is written in, from the innermost to the document */
+function getWrittenPath(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: ChildNode<any, any>,
+): readonly WrittenNode[] {
+	const path: WrittenNode[] = [];
+	for (let current: WrittenNode | null = node; current;) {
+		path.push(current);
+		current = current.is(current.DOCUMENT_NODE) ? null : current.syntacticalParentNode;
+	}
+	return path;
+}
+
+type WrittenNode = ChildNode<any, any> | NonNullable<ChildNode<any, any>['syntacticalParentNode']>;

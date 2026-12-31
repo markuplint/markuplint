@@ -8,7 +8,14 @@ import type {
 } from '@markuplint/ml-ast';
 
 import type { NamespaceSubject, TemplateLanguage, TemplateNode } from '@markuplint/parser-utils';
-import { decodeValueOf, getEncoding, getNamespaceBelow, hasNamedRoot, readTemplate } from '@markuplint/parser-utils';
+import {
+	UNKNOWN_ELEMENT_NAME,
+	decodeValueOf,
+	getEncoding,
+	getNamespaceBelow,
+	hasNamedRoot,
+	readTemplate,
+} from '@markuplint/parser-utils';
 import { keepsWhiteSpaceOfAstro, readText } from '@markuplint/shared';
 
 import { parser } from './parser.js';
@@ -451,6 +458,13 @@ function splitExpression(
 }
 
 function getEnd(node: MLASTChildNode, nodes: ReadonlyMap<string, MLASTNode>): number {
+	if (node.nodeName === UNKNOWN_ELEMENT_NAME && 'childNodes' in node) {
+		// It has no source of its own, so it ends where the last one in it does
+		const last = node.childNodes.at(-1);
+		if (last) {
+			return getEnd(last, nodes);
+		}
+	}
 	const endTag = node.type === 'starttag' && node.pairNodeUuid ? nodes.get(node.pairNodeUuid) : undefined;
 	return (endTag ?? node).offset + (endTag ?? node).raw.length;
 }

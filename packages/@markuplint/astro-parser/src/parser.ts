@@ -21,10 +21,10 @@ import {
 	inferFragmentNamespace,
 	readRenderedText,
 	renameAsHTMLParser,
+	rendersLoop,
 } from '@markuplint/parser-utils';
 
 import { astroParse } from './astro-parser.js';
-import { detectBlockBehavior } from './detect-block-behavior.js';
 import { ASTRO_LITERAL_VALUES } from './literal-values.js';
 import { RawContentParser, hasRawHtml, isRawElement } from './raw-content-parser.js';
 import { splitTemplateLiteralAttribute } from './template-literal-attr.js';
@@ -293,9 +293,14 @@ class AstroParser extends Parser<Node> {
 					);
 				}
 
-				const blockBehavior = detectBlockBehavior(startExpressionRaw);
 				const slotTarget = getSlotTarget(originNode, parentNode);
 				const expression = expressionOf(originNode);
+				// A loop is taken to render the elements in it and nothing else. One that may render a text as well
+				// (`{a.map(b => b.c ? <i /> : b.d)}`) is code of which that is not known
+				const blockBehavior =
+					originNode.rendersOnlyElements && rendersLoop(expression)
+						? { type: 'each' as const, expression: startExpressionRaw }
+						: null;
 				// The positions are those of the source
 				const pieces = readRenderedText(expression, this.rawCode, 0, RENDERED_VALUES);
 				// The code around the elements of the expression is in two blocks, each of which has the strings in its

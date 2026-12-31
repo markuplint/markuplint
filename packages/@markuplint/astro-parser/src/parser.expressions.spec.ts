@@ -93,6 +93,7 @@ describe('expressions that contain elements', () => {
 		['{[<b />, <i />,]}'],
 		['{a.map(c => (<b />))}'],
 		['{a.map(c => c && <b />)}'],
+		['{a.map(async c => (<b />))}'],
 		['{a.map(c => { return <b />; })}'],
 		['{a.map(function (c) { if (c) { return <b />; } return; })}'],
 		['{(() => <b />)()}'],
@@ -109,7 +110,6 @@ describe('expressions that contain elements', () => {
 		['{[<b />, name]}', [null]],
 		['{a.map(c => (c ? <b /> : c.name))}', [null]],
 		['{a.map(c => { if (c) { return <b />; } return name; })}', [null]],
-		['{a.map(async c => (<b />))}', [null]],
 		['{render(<b />)}', [null]],
 		['{a.filter(c => (<b />))}', [null]],
 	])('the closing MustacheTag of %s may render something', (code, texts) => {
@@ -319,6 +319,13 @@ describe('an element that is given to code is in one that is not known', () => {
 		['<ul>{wrap(() => <i /><b />)}</ul>', ['ul', '#ps:MustacheTag', '#unknown', 'b']],
 		['<ul>{items.map(item => <b />)}</ul>', ['ul', '#ps:MustacheTag', 'b']],
 		['<ul>{[<b />, a].filter(Boolean)}</ul>', ['ul', '#ps:MustacheTag', 'b']],
+		['<ul>{items.map(({ a = <b /> }) => <i>{a}</i>)}</ul>', ['ul', '#ps:MustacheTag', '#unknown', 'b']],
+		[
+			'<ul>{items.map(item => { const a = <b />; return <i>{a}</i>; })}</ul>',
+			['ul', '#ps:MustacheTag', '#unknown', 'b'],
+		],
+		['<ul>{items.map(item => { const a = <i />; return <b>{a}</b>; })}</ul>', ['ul', '#ps:MustacheTag', 'b']],
+		['<ul>{items.map(item => { const a = <b />; return a; })}</ul>', ['ul', '#ps:MustacheTag', 'b']],
 	])('%s', (code, expected) => {
 		expect(path(code, 'b')).toStrictEqual(expected);
 	});
@@ -340,4 +347,14 @@ describe('an element that is given to code is in one that is not known', () => {
 		expect(comments('<p>{wrap(/* a */ <b />)}</p>')).toStrictEqual(['/* a */']);
 		expect(comments('<p>{wrap(<b a={/* b */ 1} />)}</p>')).toStrictEqual([]);
 	});
+});
+
+test.each([
+	['{a.map(({ b = <i /> }) => <p>{b}</p>)}', 'each'],
+	['{a.map(b => { const c = <i />; return <p>{c}</p>; })}', 'each'],
+	['{a(({ b = <i /> }) => c.map(d => <p>{b}</p>))}', undefined],
+	['{(() => { const b = <i />; return <p>{b}</p>; })()}', undefined],
+])('whether an expression is a loop is told by what it renders: %s', (code, type) => {
+	const [block] = parser.parse(code).nodeList;
+	expect(block?.type === 'psblock' && block.blockBehavior?.type).toBe(type);
 });

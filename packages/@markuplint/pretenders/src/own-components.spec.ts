@@ -282,6 +282,8 @@ describe('a name that a file of another language declares', () => {
 		['astro', 'a prop', '---\nconst { as: Own = "p" } = Astro.props;\n---\n<Own />'],
 		['astro', 'a parameter of a function in the template', '<ul>{list.map(({ Own }) => <li><Own /></li>)}</ul>'],
 		['astro', 'a parameter around another expression', '<ul>{list.map(Own => <li>{a && <Own />}</li>)}</ul>'],
+		['astro', 'one beside a default', '<ul>{list.map(({ Own, a = <b>c</b> }) => <li><Own />{a}</li>)}</ul>'],
+		['astro', 'one in a call', '<ul>{wrap(<b>c</b>, Own => <li><Own /></li>)}</ul>'],
 		['tsx', 'the name of an element', 'const Own = "li"; export const A = () => <Own />;'],
 		['tsx', 'what a function returns', 'const Own = withTheme(Base); export const A = () => <Own />;'],
 		['tsx', 'a parameter', 'export const A = ({ Own }) => <Own />;'],
