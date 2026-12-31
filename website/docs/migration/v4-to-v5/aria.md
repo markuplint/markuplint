@@ -9,14 +9,15 @@ v5 adds ARIA 1.3 and makes it the default (v4 used 1.2). The v4 `wai-aria` rule 
 
 ## What changed
 
-| Change                                     | Who is affected                                                 |
-| ------------------------------------------ | --------------------------------------------------------------- |
-| Default ARIA version `"1.3"`               | Everyone                                                        |
-| `generic` elements are skipped in 1.3      | Content that wraps required owned roles in a `<div>` / `<span>` |
-| `<aside>` conditional implicit role in 1.3 | Nested `<aside>`                                                |
-| `image` / `img` role synonym in 1.3        | `role="image"` on elements that permit `img`                    |
-| No `role` where no role is permitted       | Explicit `role` matching the implicit role                      |
-| `wai-aria` removed as a rule name          | Any config that named `wai-aria`                                |
+| Change                                      | Who is affected                                                  |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| Default ARIA version `"1.3"`                | Everyone                                                         |
+| `generic` elements are skipped in 1.3       | Content that wraps required owned roles in a `<div>` / `<span>`  |
+| `<aside>` conditional implicit role in 1.3  | Nested `<aside>`                                                 |
+| `image` / `img` role synonym in 1.3         | `role="image"` on elements that permit `img`                     |
+| Global `aria-*` prohibited on `none` in 1.3 | `role="none"` / `role="presentation"` with an `aria-*` attribute |
+| No `role` where no role is permitted        | Explicit `role` matching the implicit role                       |
+| `wai-aria` removed as a rule name           | Any config that named `wai-aria`                                 |
 
 To set the version for all rules, see [Configuration](/docs/migration/v4-to-v5/config#rulecommonsettings). For the list of rules, see [Renames and splits](/docs/migration/v4-to-v5/rules/rule-names).
 
@@ -69,15 +70,28 @@ On elements whose permitted roles include `img`, `image` is also accepted (`<emb
 <embed src="chart.svg" role="image" />
 ```
 
+## Global `aria-*` attributes on `none` and `presentation` (ARIA 1.3) {#none-prohibits-global-attributes}
+
+ARIA 1.3 prohibits every global `aria-*` attribute on `role="none"` and `role="presentation"`, so [`role-supports-aria-prop`](/docs/rules/role-supports-aria-prop) reports them. ARIA 1.2 prohibits only `aria-label` and `aria-labelledby`.
+
+```html
+<div role="none" aria-hidden="true"></div>
+```
+
+Remove either the `role` attribute or the `aria-*` attribute. To check against ARIA 1.2 instead, set `ariaVersion` to `"1.2"`.
+
 ## `role` on elements that permit no role {#no-role-permitted-is-strict}
 
 When [ARIA in HTML](https://www.w3.org/TR/html-aria/) says no role is permitted, v5 reports any explicit `role`, even if it is the same as the implicit role. v4 allowed the same role.
 
 ```html
-<img src="spacer.png" alt="" role="presentation" /> <img src="spacer.png" alt="" role="none" />
+<figure role="figure">
+  <img src="graph.png" alt="Sales by month" />
+  <figcaption>Sales</figcaption>
+</figure>
 ```
 
-Remove the attribute. The implicit role from HTML-AAM still applies. For the background, see [issue #3641](https://github.com/markuplint/markuplint/issues/3641).
+Remove the attribute. The implicit role from HTML-AAM still applies. Versions 5.0 to 5.11 also report `role="none"` and `role="presentation"` on an `<img>` without a name, such as `<img src="spacer.png" alt="" role="presentation">`. ARIA in HTML permits these two roles there, so [`permitted-roles`](/docs/rules/permitted-roles) of later versions accepts them. [`no-redundant-role`](/docs/rules/no-redundant-role) still warns about `role="presentation"` with an empty `alt`, because it is the implicit role.
 
 ## `wai-aria` is split into 21 rules {#umbrella-rule-removed}
 

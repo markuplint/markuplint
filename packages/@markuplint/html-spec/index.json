@@ -252,6 +252,14 @@
 					"type": "NoEmptyAny",
 					"experimental": true
 				},
+				"containertiming": {
+					"type": "Any",
+					"experimental": true
+				},
+				"containertimingignore": {
+					"type": "Boolean",
+					"experimental": true
+				},
 				"drawable": {
 					"type": "Boolean",
 					"nonStandard": true,
@@ -292,14 +300,6 @@
 				},
 				"anchor": {
 					"nonStandard": true,
-					"experimental": true
-				},
-				"containertiming": {
-					"type": "Any",
-					"experimental": true
-				},
-				"containertimingignore": {
-					"type": "Boolean",
 					"experimental": true
 				}
 			},
@@ -1039,6 +1039,10 @@
 					"type": "NoEmptyAny",
 					"experimental": true
 				},
+				"drawable": {
+					"nonStandard": true,
+					"experimental": true
+				},
 				"focusgroup": {
 					"nonStandard": true,
 					"experimental": true
@@ -1740,6 +1744,10 @@
 				},
 				"elementtiming": {
 					"type": "NoEmptyAny",
+					"experimental": true
+				},
+				"drawable": {
+					"nonStandard": true,
 					"experimental": true
 				},
 				"href": {
@@ -7942,97 +7950,33 @@
 						"accessibleNameFromAuthor": false,
 						"accessibleNameFromContent": false,
 						"accessibleNameProhibited": true,
-						"ownedProperties": [
-							{
-								"name": "aria-atomic",
-								"inherited": true
-							},
-							{
-								"name": "aria-brailleroledescription",
-								"inherited": true
-							},
-							{
-								"name": "aria-busy",
-								"inherited": true
-							},
-							{
-								"name": "aria-controls",
-								"inherited": true
-							},
-							{
-								"name": "aria-current",
-								"inherited": true
-							},
-							{
-								"name": "aria-describedby",
-								"inherited": true
-							},
-							{
-								"name": "aria-description",
-								"inherited": true
-							},
-							{
-								"name": "aria-details",
-								"inherited": true
-							},
-							{
-								"name": "aria-disabled",
-								"deprecated": true,
-								"inherited": true
-							},
-							{
-								"name": "aria-dropeffect",
-								"inherited": true
-							},
-							{
-								"name": "aria-errormessage",
-								"deprecated": true,
-								"inherited": true
-							},
-							{
-								"name": "aria-flowto",
-								"inherited": true
-							},
-							{
-								"name": "aria-grabbed",
-								"inherited": true
-							},
-							{
-								"name": "aria-haspopup",
-								"deprecated": true,
-								"inherited": true
-							},
-							{
-								"name": "aria-hidden",
-								"inherited": true
-							},
-							{
-								"name": "aria-invalid",
-								"deprecated": true,
-								"inherited": true
-							},
-							{
-								"name": "aria-keyshortcuts",
-								"inherited": true
-							},
-							{
-								"name": "aria-live",
-								"inherited": true
-							},
-							{
-								"name": "aria-owns",
-								"inherited": true
-							},
-							{
-								"name": "aria-relevant",
-								"inherited": true
-							},
-							{
-								"name": "aria-roledescription",
-								"inherited": true
-							}
-						],
-						"prohibitedProperties": ["aria-braillelabel", "aria-label", "aria-labelledby"]
+						"ownedProperties": [],
+						"prohibitedProperties": [
+							"aria-atomic",
+							"aria-braillelabel",
+							"aria-brailleroledescription",
+							"aria-busy",
+							"aria-controls",
+							"aria-current",
+							"aria-describedby",
+							"aria-description",
+							"aria-details",
+							"aria-disabled",
+							"aria-dropeffect",
+							"aria-errormessage",
+							"aria-flowto",
+							"aria-grabbed",
+							"aria-haspopup",
+							"aria-hidden",
+							"aria-invalid",
+							"aria-keyshortcuts",
+							"aria-label",
+							"aria-labelledby",
+							"aria-live",
+							"aria-owns",
+							"aria-relevant",
+							"aria-roledescription"
+						]
 					},
 					{
 						"name": "note",
@@ -8382,97 +8326,33 @@
 						"accessibleNameFromAuthor": false,
 						"accessibleNameFromContent": false,
 						"accessibleNameProhibited": true,
-						"ownedProperties": [
-							{
-								"name": "aria-atomic",
-								"inherited": true
-							},
-							{
-								"name": "aria-brailleroledescription",
-								"inherited": true
-							},
-							{
-								"name": "aria-busy",
-								"inherited": true
-							},
-							{
-								"name": "aria-controls",
-								"inherited": true
-							},
-							{
-								"name": "aria-current",
-								"inherited": true
-							},
-							{
-								"name": "aria-describedby",
-								"inherited": true
-							},
-							{
-								"name": "aria-description",
-								"inherited": true
-							},
-							{
-								"name": "aria-details",
-								"inherited": true
-							},
-							{
-								"name": "aria-disabled",
-								"deprecated": true,
-								"inherited": true
-							},
-							{
-								"name": "aria-dropeffect",
-								"inherited": true
-							},
-							{
-								"name": "aria-errormessage",
-								"deprecated": true,
-								"inherited": true
-							},
-							{
-								"name": "aria-flowto",
-								"inherited": true
-							},
-							{
-								"name": "aria-grabbed",
-								"inherited": true
-							},
-							{
-								"name": "aria-haspopup",
-								"deprecated": true,
-								"inherited": true
-							},
-							{
-								"name": "aria-hidden",
-								"inherited": true
-							},
-							{
-								"name": "aria-invalid",
-								"deprecated": true,
-								"inherited": true
-							},
-							{
-								"name": "aria-keyshortcuts",
-								"inherited": true
-							},
-							{
-								"name": "aria-live",
-								"inherited": true
-							},
-							{
-								"name": "aria-owns",
-								"inherited": true
-							},
-							{
-								"name": "aria-relevant",
-								"inherited": true
-							},
-							{
-								"name": "aria-roledescription",
-								"inherited": true
-							}
-						],
-						"prohibitedProperties": ["aria-braillelabel", "aria-label", "aria-labelledby"]
+						"ownedProperties": [],
+						"prohibitedProperties": [
+							"aria-atomic",
+							"aria-braillelabel",
+							"aria-brailleroledescription",
+							"aria-busy",
+							"aria-controls",
+							"aria-current",
+							"aria-describedby",
+							"aria-description",
+							"aria-details",
+							"aria-disabled",
+							"aria-dropeffect",
+							"aria-errormessage",
+							"aria-flowto",
+							"aria-grabbed",
+							"aria-haspopup",
+							"aria-hidden",
+							"aria-invalid",
+							"aria-keyshortcuts",
+							"aria-label",
+							"aria-labelledby",
+							"aria-live",
+							"aria-owns",
+							"aria-relevant",
+							"aria-roledescription"
+						]
 					},
 					{
 						"name": "progressbar",
@@ -50602,7 +50482,8 @@
 				},
 				"connectionallowlist": {
 					"type": "ConnectionAllowlist",
-					"nonStandard": true
+					"nonStandard": true,
+					"experimental": true
 				},
 				"credentialless": {
 					"type": "Boolean",
@@ -50722,9 +50603,9 @@
 					"treeitem"
 				],
 				"conditions": {
-					"[alt=\"\"]": {
+					":is([alt=\"\"], [alt=\" \"]):not([aria-label], [aria-labelledby])": {
 						"implicitRole": "presentation",
-						"permittedRoles": false,
+						"permittedRoles": ["none", "presentation"],
 						"properties": {
 							"only": [
 								{
@@ -50734,9 +50615,9 @@
 							]
 						}
 					},
-					":not([alt]):aria(has no name)": {
-						"implicitRole": "img",
-						"permittedRoles": false,
+					"[aria-labelledby]:is([alt=\"\"], [alt=\" \"]):not(:aria(has name), [hidden], [aria-hidden=\"true\"], [style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]), [aria-label]:is([alt=\"\"], [alt=\" \"]):not([aria-labelledby], :aria(has name), [hidden]:not([aria-label=\"\"]), [aria-hidden=\"true\"]:not([aria-label=\"\"]), [style]:not([aria-label=\"\"]):is([style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]))": {
+						"implicitRole": "presentation",
+						"permittedRoles": ["none", "presentation"],
 						"properties": {
 							"only": [
 								{
@@ -50745,6 +50626,10 @@
 								}
 							]
 						}
+					},
+					":not([alt], :aria(has name), [hidden]:is([aria-label]:not([aria-label=\"\"]), [aria-labelledby], [title]:not([title=\"\"]), figure:has(figcaption) *), [aria-hidden=\"true\"]:is([aria-label]:not([aria-label=\"\"]), [aria-labelledby], [title]:not([title=\"\"]), figure:has(figcaption) *), [style]:is([aria-label]:not([aria-label=\"\"]), [aria-labelledby], [title]:not([title=\"\"]), figure:has(figcaption) *):is([style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]))": {
+						"implicitRole": "img",
+						"permittedRoles": ["none", "presentation"]
 					}
 				},
 				"1.1": {
@@ -53590,12 +53475,7 @@
 				"implicitRole": false,
 				"permittedRoles": false,
 				"properties": {
-					"only": [
-						{
-							"name": "aria-hidden",
-							"value": "true"
-						}
-					]
+					"only": ["aria-hidden"]
 				},
 				"1.1": {
 					"properties": false
@@ -57097,6 +56977,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57215,6 +57096,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57357,6 +57239,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57394,6 +57277,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57450,6 +57334,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57577,6 +57462,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57735,6 +57621,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57805,6 +57692,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57862,6 +57750,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -57983,6 +57872,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58101,6 +57991,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58158,6 +58049,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58233,6 +58125,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58345,6 +58238,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58383,6 +58277,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58485,6 +58380,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58599,6 +58495,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58733,6 +58630,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58858,6 +58756,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -58964,6 +58863,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59120,6 +59020,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59291,6 +59192,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59413,6 +59315,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59556,6 +59459,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59602,6 +59506,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59724,6 +59629,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59837,6 +59743,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59879,6 +59786,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59921,6 +59829,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -59963,6 +59872,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60007,6 +59917,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60132,6 +60043,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60275,6 +60187,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60379,6 +60292,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60415,6 +60329,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60535,6 +60450,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60650,6 +60566,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60718,6 +60635,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60842,6 +60760,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -60917,6 +60836,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61023,6 +60943,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61165,6 +61086,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61319,6 +61241,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61449,6 +61372,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61586,6 +61510,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61627,6 +61552,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61668,6 +61594,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61705,6 +61632,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61753,6 +61681,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61888,6 +61817,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -61994,6 +61924,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -62136,6 +62067,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -62272,6 +62204,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -62338,6 +62271,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -62508,6 +62442,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -62649,6 +62584,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -62817,6 +62753,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -63010,6 +62947,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -63141,6 +63079,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -63178,6 +63117,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -63303,6 +63243,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -63360,6 +63301,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -63493,6 +63435,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -63669,6 +63612,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -63800,6 +63744,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -63925,6 +63870,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -64099,6 +64045,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -64218,6 +64165,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -64227,8 +64175,7 @@
 			"attributes": {
 				"async": {
 					"type": "Boolean",
-					"nonStandard": true,
-					"experimental": true
+					"nonStandard": true
 				},
 				"crossorigin": {
 					"type": {
@@ -64316,6 +64263,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -64358,6 +64306,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -64482,6 +64431,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -64555,6 +64505,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -64720,6 +64671,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -64850,6 +64802,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -64934,6 +64887,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -65093,6 +65047,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -65252,6 +65207,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -65290,6 +65246,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -65427,6 +65384,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -65580,6 +65538,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -65698,6 +65657,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"
@@ -65753,6 +65713,7 @@
 					"slot",
 					"nonce",
 					"elementtiming",
+					"drawable",
 					"focusgroup",
 					"focusgroupstart",
 					"font-width"

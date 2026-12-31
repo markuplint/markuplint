@@ -15,10 +15,19 @@ The rule doesn't check a `role` attribute whose value is set by code (`role={pro
 <select role="textbox"></select>
 ```
 
-When [ARIA in HTML](https://www.w3.org/TR/html-aria/) declares "No role permitted" for an element state, even a role that matches the implicit role is reported. For example, `<img alt="">` has the implicit role `presentation`, but an explicit `role` attribute is never allowed:
+When [ARIA in HTML](https://www.w3.org/TR/html-aria/) permits no role for an element, even a role that matches the implicit role is reported. For example, a `<figure>` with a `<figcaption>` has the implicit role `figure`, but no `role` attribute is allowed on it:
 
 ```html
-<img src="spacer.png" alt="" role="presentation" /> <img src="spacer.png" alt="" role="none" />
+<figure role="figure">
+  <img src="graph.png" alt="Sales by month" />
+  <figcaption>Sales</figcaption>
+</figure>
+```
+
+An `<img>` that has no name, with an empty `alt` or without an `alt`, may have only the roles `none` and `presentation`. Without an `alt`, `img` is permitted as well. Any other role is reported:
+
+```html
+<img src="spacer.png" alt="" role="button" />
 ```
 
 ✅ Examples of **correct** code for this rule

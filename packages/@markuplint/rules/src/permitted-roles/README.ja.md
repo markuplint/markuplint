@@ -16,10 +16,19 @@ ARIA in HTMLの仕様において要素に許可されていないロールが�
 <select role="textbox"></select>
 ```
 
-[ARIA in HTML](https://www.w3.org/TR/html-aria/)が要素の状態について「No role permitted」（明示的なロールは不可）と定めている場合は、暗黙のロールと一致する値でも報告します。たとえば`<img alt="">`の暗黙のロールは`presentation`ですが、明示的な`role`属性は一切許可されません。
+[ARIA in HTML](https://www.w3.org/TR/html-aria/)が要素にロールを認めていない場合は、暗黙のロールと一致する値でも報告します。たとえば、`<figcaption>`がある`<figure>`の暗黙のロールは`figure`ですが、`role`属性は指定できません。
 
 ```html
-<img src="spacer.png" alt="" role="presentation" /> <img src="spacer.png" alt="" role="none" />
+<figure role="figure">
+  <img src="graph.png" alt="月ごとの売上" />
+  <figcaption>売上</figcaption>
+</figure>
+```
+
+名前のない`<img>`（`alt`が空のもの、または`alt`がないもの）に指定できるロールは、`none`と`presentation`だけです。`alt`がない場合は`img`も指定できます。それ以外のロールは報告します。
+
+```html
+<img src="spacer.png" alt="" role="button" />
 ```
 
 ✅ 正しいコード例

@@ -1,7 +1,7 @@
 import type { Options } from '../wai-aria/types.js';
 
 import { createRule, getComputedRole, ariaSpecs, getSpec } from '@markuplint/ml-core';
-import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
+import { ARIA_RECOMMENDED_VERSION, getExplicitRole } from '@markuplint/ml-spec';
 
 import { checkingRoleSupportsAriaProp } from '../wai-aria/checkings/role-supports-aria-prop.js';
 import { defaultOptions } from '../wai-aria/default-options.js';
@@ -30,9 +30,18 @@ export default createRule<boolean, Options>({
 			const ariaVersion =
 				el.rule.options?.version ?? document.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
 			const computed = getComputedRole(document.specs, el, ariaVersion);
+			const written = getExplicitRole(document.specs, el, ariaVersion);
 			const { props: propSpecs } = ariaSpecs(document.specs, ariaVersion);
 			for (const attr of propAttrs) {
-				report(checkingRoleSupportsAriaProp({ attr, role: computed.role, propSpecs }));
+				report(
+					checkingRoleSupportsAriaProp({
+						attr,
+						role: computed.role,
+						writtenRole: written.role,
+						propSpecs,
+						ariaVersion,
+					}),
+				);
 			}
 		});
 	},

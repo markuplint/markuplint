@@ -20,31 +20,14 @@ test('[permitted-roles-002] non-permitted role on select', async () => {
 	]);
 });
 
-// <img alt=""> must not have any role attribute — including role="none" / "presentation"
-// which match the implicit role. Per ARIA in HTML §3.4, "No role permitted".
-test('[permitted-roles-003] img with alt="" must not have role=presentation', async () => {
-	expect((await mlRuleTest(rule, '<img src="x.png" alt="" role="presentation">')).violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 1,
-			col: 31,
-			message:
-				'Cannot overwrite the "presentation" role to the "img" element according to ARIA in HTML specification',
-			raw: 'presentation',
-		},
-	]);
+// > No role other than the role=none or presentation roles, which are NOT RECOMMENDED.
+// @see https://www.w3.org/TR/html-aria/#el-img-no-name
+test('[permitted-roles-003] img with alt="" may have role=presentation', async () => {
+	expect((await mlRuleTest(rule, '<img src="x.png" alt="" role="presentation">')).violations).toStrictEqual([]);
 });
 
-test('[permitted-roles-004] img with alt="" must not have role=none', async () => {
-	expect((await mlRuleTest(rule, '<img src="x.png" alt="" role="none">')).violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 1,
-			col: 31,
-			message: 'Cannot overwrite the "none" role to the "img" element according to ARIA in HTML specification',
-			raw: 'none',
-		},
-	]);
+test('[permitted-roles-004] img with alt="" may have role=none', async () => {
+	expect((await mlRuleTest(rule, '<img src="x.png" alt="" role="none">')).violations).toStrictEqual([]);
 });
 
 test('[permitted-roles-005] img with alt="" must not have role=img', async () => {
@@ -84,18 +67,10 @@ test('[permitted-roles-007] img with alt="" must not have role=link', async () =
 	]);
 });
 
-// <img> without alt and without accessible name still forbids explicit role
-test('[permitted-roles-008] img without alt must not have role=presentation', async () => {
-	expect((await mlRuleTest(rule, '<img src="x.png" role="presentation">')).violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 1,
-			col: 24,
-			message:
-				'Cannot overwrite the "presentation" role to the "img" element according to ARIA in HTML specification',
-			raw: 'presentation',
-		},
-	]);
+// > If the img has no alt attribute or no accessible name: No role other than the role=none or presentation roles.
+// @see https://www.w3.org/TR/html-aria/#el-img
+test('[permitted-roles-008] img without alt may have role=presentation', async () => {
+	expect((await mlRuleTest(rule, '<img src="x.png" role="presentation">')).violations).toStrictEqual([]);
 });
 
 test('[permitted-roles-009] img with alt="" and no role attribute is valid', async () => {
@@ -174,15 +149,16 @@ describe('a role that code gives in JSX', () => {
 		].join('\n');
 		expect((await mlRuleTest(rule, source, { parser })).violations).toStrictEqual([]);
 
-		// Control: the role that the markup tells is judged, also where a spread attribute is before it
+		// Control: the role that the markup tells is judged
 		const message =
 			'Cannot overwrite the "button" role to the "img" element according to ARIA in HTML specification';
 		expect(
 			(await mlRuleTest(rule, '<img role="button" src="a.png" alt="" />', { parser })).violations,
 		).toStrictEqual([{ severity: 'error', line: 1, col: 12, message, raw: 'button' }]);
+		// A spread attribute before it leaves the role, and may give the `aria-label` that decides which roles are permitted
 		expect(
 			(await mlRuleTest(rule, '<img {...props} role="button" src="a.png" alt="" />', { parser })).violations,
-		).toStrictEqual([{ severity: 'error', line: 1, col: 23, message, raw: 'button' }]);
+		).toStrictEqual([]);
 	});
 
 	test('[permitted-roles-016] JSX: a literal that is written as code is a role that the markup tells', async () => {
@@ -421,4 +397,85 @@ test('[permitted-roles-031] Svelte: a token beside an expression is judged, and 
 			code,
 		).toStrictEqual(raws);
 	}
+});
+
+describe('an img with no name', () => {
+	const violation = (role: string, col: number) => ({
+		severity: 'error',
+		line: 1,
+		col,
+		message: `Cannot overwrite the "${role}" role to the "img" element according to ARIA in HTML specification`,
+		raw: role,
+	});
+
+	test.each(['none', 'img', 'image'])('[permitted-roles-032] one without alt may have role=%s', async role => {
+		expect((await mlRuleTest(rule, `<img src="x.png" role="${role}">`)).violations).toStrictEqual([]);
+	});
+
+	test('[permitted-roles-038] one without alt must not have another role', async () => {
+		expect((await mlRuleTest(rule, '<img src="x.png" role="button">')).violations).toStrictEqual([
+			violation('button', 24),
+		]);
+	});
+
+	test('[permitted-roles-033] an alt of white space is an empty one', async () => {
+		expect((await mlRuleTest(rule, '<img src="x.png" alt=" " role="presentation">')).violations).toStrictEqual([]);
+		expect((await mlRuleTest(rule, '<img src="x.png" alt=" " role="img">')).violations).toStrictEqual([
+			violation('img', 32),
+		]);
+	});
+
+	test('[permitted-roles-034] an empty alt with another attribute that names it permits the roles of a named img', async () => {
+		expect(
+			(await mlRuleTest(rule, '<img src="x.png" alt="" aria-label="a" role="button">')).violations,
+		).toStrictEqual([]);
+		expect(
+			(await mlRuleTest(rule, '<img src="x.png" alt="" aria-label="a" role="presentation">')).violations,
+		).toStrictEqual([violation('presentation', 46)]);
+	});
+
+	test('[permitted-roles-035] an img that its alt names must not have role=none', async () => {
+		expect((await mlRuleTest(rule, '<img src="x.png" alt="a" role="none">')).violations).toStrictEqual([
+			violation('none', 32),
+		]);
+	});
+
+	test.each([
+		'<img src="x.png" alt="a" aria-hidden="true" role="button">',
+		'<img src="x.png" alt="" aria-label="a" hidden role="button">',
+		'<img src="x.png" aria-label="a" hidden role="button">',
+		'<img src="x.png" title="a" hidden role="button">',
+		'<div><p id="p">a</p><img src="x.png" aria-labelledby="p" hidden role="button"></div>',
+		'<div><p id="p">a</p><img src="x.png" alt="" aria-labelledby="p" aria-hidden="true" role="button"></div>',
+		'<figure><img src="x.png" hidden role="button"><figcaption>a</figcaption></figure>',
+	])(
+		'[permitted-roles-036] an img that has no name for being hidden may have the roles of a named one: %s',
+		async source => {
+			expect((await mlRuleTest(rule, source)).violations).toStrictEqual([]);
+		},
+	);
+
+	test.each(['none', 'button'])(
+		'[permitted-roles-037] JSX: with an alt that is not known, role=%s, permitted with some value of it, is not reported',
+		async role => {
+			const parser = { '.*': '@markuplint/jsx-parser' };
+			const source = `<img src="x.png" alt={x} role="${role}" />`;
+			expect((await mlRuleTest(rule, source, { parser })).violations).toStrictEqual([]);
+		},
+	);
+
+	test.each(['aria-label=" "', 'aria-label="  "', 'title=" "'])(
+		'[permitted-roles-039] a blank attribute does not name an img: %s',
+		async attr => {
+			const source = `<img src="x.png" ${attr} role="none"><img src="x.png" ${attr} role="button">`;
+			expect((await mlRuleTest(rule, source)).violations.map(v => v.raw)).toStrictEqual(['button']);
+		},
+	);
+
+	test('[permitted-roles-040] JSX: with an alt that is not known, a role that is permitted with no value of it is reported', async () => {
+		const parser = { '.*': '@markuplint/jsx-parser' };
+		expect(
+			(await mlRuleTest(rule, '<img src="x.png" alt={x} role="list" />', { parser })).violations.map(v => v.raw),
+		).toStrictEqual(['list']);
+	});
 });

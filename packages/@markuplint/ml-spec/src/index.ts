@@ -38,6 +38,7 @@ export * from './algorithm/aria/accname/index.js';
 export * from './algorithm/aria/accname-computation.js';
 export * from './algorithm/aria/get-computed-aria-props.js';
 export * from './algorithm/aria/get-computed-role.js';
+export * from './algorithm/aria/get-explicit-role.js';
 export * from './algorithm/aria/get-implicit-role.js';
 export * from './algorithm/aria/get-permitted-roles.js';
 export { hasRequiredOwnedElement, isRequiredOwnedElement } from './algorithm/aria/has-required-owned-elements.js';

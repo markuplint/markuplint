@@ -4,14 +4,18 @@ import type { AttrChecker } from '@markuplint/ml-core';
 import type { ARIAProperty, ARIARole } from '@markuplint/ml-spec';
 
 import { ARIA_RECOMMENDED_VERSION, getARIA, hasUnknownARIACondition, matchesSpecSelector } from '@markuplint/ml-spec';
+import { asciiLowerCase } from '@markuplint/shared';
+
+import { noTranslate } from '../../no-translate.js';
 
 /**
  * Checks the ARIA in HTML element-specific `aria-*` restrictions: spec data
  * may forbid every `aria-*` attribute on an element with no implicit role
  * (`properties: false`, e.g. `input[type=hidden]`), whitelist a small set
  * (`properties: { only: [...] }`, e.g. `<br>`/`<wbr>` accept only
- * `aria-hidden`), or blacklist specific properties with a suggested
- * alternative (`properties: { without: [...] }`).
+ * `aria-hidden`, and an `img` with an empty `alt` only `aria-hidden="true"`),
+ * or blacklist specific properties with a suggested alternative
+ * (`properties: { without: [...] }`).
  *
  * @param attr - The ARIA attribute node to inspect.
  * @param role - The computed ARIA role of the element.
@@ -78,14 +82,13 @@ export const checkingElementSupportsAriaProp: AttrChecker<
 		// `aria-hidden`). When the attribute is outside that whitelist, the
 		// element-specific restriction overrides the role-derived check.
 		//
-		// The schema permits entries in either bare-name form (`"aria-hidden"`)
-		// or name/value pair form (`{ name, value? }`). No html-spec entry
-		// currently uses the value form, so we only key on the name. If the
-		// value form becomes necessary later, mirror the value-matching path
-		// already implemented in the `properties.without` branch below.
+		// An entry is a name (`"aria-hidden"`), or a name with the one value that it is allowed with
+		// (`{ name, value }`). A value that is not known until it is rendered is not compared.
 		if (elAriaSpec?.properties !== false && elAriaSpec?.properties?.only) {
-			const onlyNames = elAriaSpec.properties.only.map(o => (typeof o === 'string' ? o : o.name));
-			if (!onlyNames.includes(attr.nameKey)) {
+			const entries = elAriaSpec.properties.only
+				.map(entry => (typeof entry === 'string' ? { name: entry, value: undefined } : entry))
+				.filter(entry => entry.name === attr.nameKey);
+			if (entries.length === 0) {
 				return {
 					scope: attr,
 					message: t(
@@ -97,6 +100,24 @@ export const checkingElementSupportsAriaProp: AttrChecker<
 						),
 						t('the "{0*}" {1}', attr.ownerElement.localName, 'element'),
 					),
+				};
+			}
+			const allowedValues = entries.flatMap(entry => entry.value ?? []);
+			if (
+				allowedValues.length === entries.length &&
+				!attr.isDynamicValue &&
+				!allowedValues.includes(asciiLowerCase(attr.value))
+			) {
+				return {
+					scope: attr,
+					message:
+						t(
+							'{0:c} on {1}',
+							t('{0} is {1:c}', t('the value of the "{0*}" attribute', attr.name), 'disallowed'),
+							t('the "{0*}" {1}', attr.ownerElement.localName, 'element'),
+						) +
+						t('. ') +
+						t('Allowed values are: {0}', t(allowedValues.map(noTranslate))),
 				};
 			}
 		}

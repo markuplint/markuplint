@@ -185,12 +185,13 @@ describe('getPermittedRoles', () => {
 	});
 
 	test('the img element', () => {
-		// Per ARIA in HTML §3.4: `<img>` without alt and without another accessible
-		// name has "No role permitted" — no explicit role attribute is allowed.
-		expect(c('<img>', '1.2')).toStrictEqual([]);
-		// Per ARIA in HTML §3.4: "No role permitted" when alt="" — implicit role
-		// presentation/none is NOT a permitted explicit role.
-		expect(c('<img alt="">', '1.2')).toStrictEqual([]);
+		// > If the img has no alt attribute or no accessible name: No role other than the role=none or presentation
+		// > roles.
+		// @see https://www.w3.org/TR/html-aria/#el-img
+		expect(c('<img>', '1.2')).toStrictEqual(['img', 'none', 'presentation']);
+		// > No role other than the role=none or presentation roles, which are NOT RECOMMENDED.
+		// @see https://www.w3.org/TR/html-aria/#el-img-no-name
+		expect(c('<img alt="">', '1.2')).toStrictEqual(['none', 'presentation']);
 		expect(c('<img alt="photo: something">', '1.2')).toStrictEqual([
 			'img',
 			'button',
@@ -380,21 +381,18 @@ describe('getPermittedRoles', () => {
 			'tab',
 			'treeitem',
 		];
-		// Per ARIA in HTML §3.4: `<img>` without alt and without another accessible
-		// name has "No role permitted". Same for alt / alt="".
-		expect(c('<img />', '1.2')).toStrictEqual([]);
-		expect(c('<img alt />', '1.2')).toStrictEqual([]);
-		expect(c('<img alt="" />', '1.2')).toStrictEqual([]);
+		expect(c('<img />', '1.2')).toStrictEqual(['img', 'none', 'presentation']);
+		expect(c('<img alt />', '1.2')).toStrictEqual(['none', 'presentation']);
+		expect(c('<img alt="" />', '1.2')).toStrictEqual(['none', 'presentation']);
 		expect(c('<img alt="foo" />', '1.2')).toStrictEqual(imgPermitted);
 		expect(c('<img aria-label="foo" />', '1.2')).toStrictEqual(imgPermitted);
 	});
 
 	test('the img element (1.3: image/img synonym)', () => {
-		// In ARIA 1.3, `image` and `img` are synonyms. Without alt and without
-		// another accessible name, "No role permitted" still applies.
-		expect(c('<img />', '1.3')).toStrictEqual([]);
-		expect(c('<img alt />', '1.3')).toStrictEqual([]);
-		expect(c('<img alt="" />', '1.3')).toStrictEqual([]);
+		// In ARIA 1.3, `image` and `img` are synonyms.
+		expect(c('<img />', '1.3')).toStrictEqual(['image', 'img', 'none', 'presentation']);
+		expect(c('<img alt />', '1.3')).toStrictEqual(['none', 'presentation']);
+		expect(c('<img alt="" />', '1.3')).toStrictEqual(['none', 'presentation']);
 		const permitted13 = c('<img alt="foo" />', '1.3');
 		expect(permitted13).toContain('img');
 		expect(permitted13).toContain('image');

@@ -9,14 +9,15 @@ v5はARIA 1.3に対応し、これをデフォルトにしました（v4のデ�
 
 ## 何が変わったか {#what-changed}
 
-| 変更                                                 | 影響を受ける人・マークアップ                        |
-| ---------------------------------------------------- | --------------------------------------------------- |
-| デフォルトのARIAバージョンが`"1.3"`                  | 全員                                                |
-| 1.3では`generic`要素を無視する                       | 必須の子ロールを`<div>`や`<span>`で囲んだコンテンツ |
-| 1.3では`<aside>`の暗黙のロールが条件によって変わる   | 入れ子の`<aside>`                                   |
-| 1.3では`image`と`img`が同義のロール                  | `img`が許可される要素の`role="image"`               |
-| ロールが許可されない要素では`role`を一切指定できない | 暗黙のロールと同じ値を明示した`role`                |
-| ルール名`wai-aria`の削除                             | `wai-aria`を指定した設定                            |
+| 変更                                                 | 影響を受ける人・マークアップ                               |
+| ---------------------------------------------------- | ---------------------------------------------------------- |
+| デフォルトのARIAバージョンが`"1.3"`                  | 全員                                                       |
+| 1.3では`generic`要素を無視する                       | 必須の子ロールを`<div>`や`<span>`で囲んだコンテンツ        |
+| 1.3では`<aside>`の暗黙のロールが条件によって変わる   | 入れ子の`<aside>`                                          |
+| 1.3では`image`と`img`が同義のロール                  | `img`が許可される要素の`role="image"`                      |
+| 1.3では`none`でグローバルな`aria-*`属性を禁止        | `aria-*`属性を指定した`role="none"`と`role="presentation"` |
+| ロールが許可されない要素では`role`を一切指定できない | 暗黙のロールと同じ値を明示した`role`                       |
+| ルール名`wai-aria`の削除                             | `wai-aria`を指定した設定                                   |
 
 バージョンを全ルール共通で指定する方法は[設定](/docs/migration/v4-to-v5/config#rulecommonsettings)を、ルールの一覧は[改名と分割](/docs/migration/v4-to-v5/rules/rule-names)を参照してください。
 
@@ -69,15 +70,28 @@ v5はARIA 1.3に対応し、これをデフォルトにしました（v4のデ�
 <embed src="chart.svg" role="image" />
 ```
 
+## `none`と`presentation`のグローバルな`aria-*`属性（ARIA 1.3） {#none-prohibits-global-attributes}
+
+ARIA 1.3は、`role="none"`と`role="presentation"`ですべてのグローバルな`aria-*`属性を禁止しています。そのため、[`role-supports-aria-prop`](/docs/rules/role-supports-aria-prop)が報告します。ARIA 1.2が禁止しているのは、`aria-label`と`aria-labelledby`だけです。
+
+```html
+<div role="none" aria-hidden="true"></div>
+```
+
+`role`属性と`aria-*`属性のどちらかを削除してください。ARIA 1.2に基づいて検査するには、`ariaVersion`を`"1.2"`に設定します。
+
 ## ロールが許可されない要素の`role` {#no-role-permitted-is-strict}
 
 [ARIA in HTML](https://www.w3.org/TR/html-aria/)でロールが許可されていない要素に`role`を明示すると、暗黙のロールと同じ値であっても、v5は違反として報告します。v4では、同じ値なら許容していました。
 
 ```html
-<img src="spacer.png" alt="" role="presentation" /> <img src="spacer.png" alt="" role="none" />
+<figure role="figure">
+  <img src="graph.png" alt="月ごとの売上" />
+  <figcaption>売上</figcaption>
+</figure>
 ```
 
-`role`属性を削除してください。HTML-AAMで定められた暗黙のロールは、そのまま適用されます。経緯は[issue #3641](https://github.com/markuplint/markuplint/issues/3641)を参照してください。
+`role`属性を削除してください。HTML-AAMで定められた暗黙のロールは、そのまま適用されます。5.0から5.11までのバージョンは、`<img src="spacer.png" alt="" role="presentation">`のように、名前のない`<img>`に指定した`role="none"`と`role="presentation"`も報告します。ARIA in HTMLはこの2つのロールを認めているため、それより後のバージョンの[`permitted-roles`](/docs/rules/permitted-roles)は報告しません。`alt`が空の場合、`role="presentation"`は暗黙のロールと同じなので、[`no-redundant-role`](/docs/rules/no-redundant-role)は引き続き警告します。
 
 ## `wai-aria`は21ルールに分割 {#umbrella-rule-removed}
 

@@ -38,10 +38,13 @@ describe('the poster element', () => {
 		],
 		[
 			'<video src="skater.mp4"><poster aria-label="Still" hidden role="none"><img alt="A skateboarder." height="1" src="a" width="1"></poster></video>',
-			[POSTER],
+			[POSTER, 'role-supports-aria-prop: The "aria-label" ARIA property is disallowed on the "none" role'],
 		],
 		['<video src="skater.mp4"><poster><img alt="" height="1" src="a" width="1"></poster></video>', [POSTER]],
-	])('is reported only as experimental by every rule: %s', async (html, expected) => {
-		expect(await lint(html)).toStrictEqual(expected);
-	});
+	])(
+		'is reported as experimental, and what is in it as on any element, by every rule: %s',
+		async (html, expected) => {
+			expect(await lint(html)).toStrictEqual(expected);
+		},
+	);
 });

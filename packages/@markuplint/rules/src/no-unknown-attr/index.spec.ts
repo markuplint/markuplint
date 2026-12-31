@@ -1778,14 +1778,12 @@ test.each([
 	},
 );
 
-test.each([
-	['<svg><rect drawable /></svg>', 12],
-	['<math><mi drawable>x</mi></math>', 11],
-])('[no-unknown-attr-090] drawable of HTML-in-Canvas is unknown on an SVG or MathML element: %s', async (html, col) => {
-	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
-		{ severity: 'error', line: 1, col, message: 'The "drawable" attribute is disallowed', raw: 'drawable' },
-	]);
-});
+test.each(['<svg><rect drawable /></svg>', '<math><mi drawable>x</mi></math>'])(
+	'[no-unknown-attr-090] drawable of HTML-in-Canvas is known on an SVG or MathML element: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);
 
 test('[no-unknown-attr-091] defaultindeterminate, a proposal, is known on input', async () => {
 	expect((await mlRuleTest(rule, '<input type="checkbox" defaultindeterminate>')).violations).toStrictEqual([]);

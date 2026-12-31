@@ -3769,3 +3769,10 @@ describe('an attribute whose value is code', () => {
 		expect(violations).toStrictEqual([]);
 	});
 });
+
+test.each(['alt=""', 'alt', 'alt=" "', 'alt="" aria-label=" "'])(
+	'[require-accessible-name-249] an img with a blank alt is decoration, as one with an empty alt: %s',
+	async attrs => {
+		expect((await mlRuleTest(rule, `<img src="a.png" ${attrs}>`)).violations).toStrictEqual([]);
+	},
+);
