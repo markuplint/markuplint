@@ -102,8 +102,9 @@ function collectNamingSources<V extends RuleConfigValue, O extends PlainData>(
 	// aria-label (2D) still wins over a label (2E) or content (2F), so those are reported exactly
 	// as on an element without aria-labelledby. A self-reference is not an exemption from that.
 	//
-	// Known limitation: step 2C (Embedded Control) is not modeled, so a self-referencing
-	// textbox, combobox, listbox or range is treated like any other element.
+	// Step 2C (Embedded Control) does not apply to a self-referencing textbox, combobox, listbox or range: it is for a
+	// control that is embedded in the label of another widget.
+	// https://w3c.github.io/accname/#comp_embedded_control
 	const ariaLabelledbyAttr = el.getAttributeNode('aria-labelledby');
 	const ids = splitOnAsciiWhitespace(ariaLabelledbyAttr?.value ?? '');
 	if (ariaLabelledbyAttr && ids.length > 0) {

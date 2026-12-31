@@ -16,11 +16,10 @@ import meta from './meta.js';
  * `no-refer-to-non-existent-id`; this rule only checks the element type
  * when the ID resolves.
  *
- * Known limitation: form-associated custom elements (HTML LS §4.13.5.9) are
- * also labelable, but detecting this requires runtime `ElementInternals`
- * inspection which is unavailable at parse time. `getLabelableState` treats
- * custom elements as non-labelable — same as `form-attr-references-form`
- * and `input-list-references-datalist`.
+ * Known bug: a reference to a custom element is reported, although a
+ * form-associated one (HTML LS §4.13.5.9) is labelable. The source does not
+ * tell which one is, so the reference should be left alone, but
+ * `getLabelableState` answers `unmatched` for every custom element.
  *
  * @see https://html.spec.whatwg.org/multipage/forms.html#attr-label-for
  */

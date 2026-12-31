@@ -21,6 +21,8 @@ The `label` attribute is a source for an `option` and an `optgroup`, because [HT
 
 A `label` is a source only for its [labeled control](https://html.spec.whatwg.org/multipage/forms.html#labeled-control), and only when it has text. It is not a source for a second control in the `label`, or for a control in a `label` whose `for` refers to another element. An empty `label` is not a source.
 
+The accessible _description_ (`aria-describedby`) is a separate concept from the name, so this rule doesn't check it.
+
 Text is not a source when the user agent provides the name of the element, as with `install`, whose content is fallback content. Nor is the text in a `video`, `audio`, `iframe`, `meter` or `progress`, or in an `object` that has a `data` attribute with a value, as it is not shown where the element is supported.
 
 > [!WARNING]
@@ -197,13 +199,14 @@ Cite: [Accessible Name and Description Computation – Computation steps](https:
 
 The accessible name of the button is "Save", so nothing is reported.
 
-## Known limitations
+## Not supported yet
 
-- CSS generated content: Static analysis can't detect content from `::before` / `::after` pseudo-elements, so it is not included in the check.
-- SVG `<title>`: The `<title>` child element provides an accessible name for an SVG element, but it is distinct from the HTML `title` attribute and this rule doesn't currently check it.
-- Self-referencing embedded controls: This rule doesn't implement [Step 2C (Embedded Control)](https://w3c.github.io/accname/#comp_embedded_control), so a self-referencing `aria-labelledby` on a `textbox`, `combobox`, `listbox` or range widget is treated like one on any other element.
+- SVG `<title>`: The `<title>` child element provides an accessible name for an SVG element, but this rule doesn't check it ([#5670](https://github.com/markuplint/markuplint/issues/5670)).
+
+## What can't be detected
+
+- CSS generated content: The source doesn't have the content of `::before` / `::after` pseudo-elements, so it is not included in the check.
 - Elements whose text is unknown: A reference in `aria-labelledby` is not counted as a name source when the text of the element it refers to is unknown at lint time. This is the case when the pretender of a component doesn't specify the content of an element that the component itself renders, and when the text is rendered later (for example, `<span id="t">{x}</span>` in JSX).
-- `aria-describedby`: This rule only checks accessible _name_ sources. The accessible _description_ (`aria-describedby`) is a separate concept and is out of scope.
 
 ## See also
 

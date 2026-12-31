@@ -75,7 +75,7 @@ export function getHtmlHeadingLevelPairs(
  * A native heading gets its tag rank under current HTML-AAM. A non-native `role="heading"`
  * without a usable `aria-level` has no implicit level in ARIA 1.2/1.3 (ARIA 1.1 used `'2'`).
  *
- * Known limitation: until HTML-AAM maps native headings to the HTML computed level, an
+ * Until HTML-AAM maps native headings to the HTML computed level, an
  * offset-only native heading still exposes its tag rank here while {@link getHtmlHeadingLevels}
  * returns the offset level.
  *

@@ -58,7 +58,7 @@ export default createRule<Bullets, Options>({
 		/**
 		 * In Other Languages
 		 */
-		/* REQUEST WANTED: https://github.com/markuplint/markuplint/issues/new */
+		/* REQUEST WANTED: https://github.com/markuplint/markuplint/issues/new?template=unsupported.md */
 
 		/**
 		 * From Markdown
