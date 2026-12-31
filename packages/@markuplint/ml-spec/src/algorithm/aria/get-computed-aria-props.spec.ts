@@ -977,6 +977,8 @@ describe('a checkbox or radio button without checked', () => {
 		'<input type="radio">',
 		// HTML-AAM has a conflicting `aria-checked` ignored
 		'<input type="checkbox" aria-checked="true">',
+		// `indeterminate` is not a content attribute of HTML
+		'<input type="checkbox" indeterminate>',
 	])('%s is not checked', html => {
 		expect(c(html, '1.2')['aria-checked']).toStrictEqual({
 			name: 'aria-checked',
@@ -986,10 +988,6 @@ describe('a checkbox or radio button without checked', () => {
 			satisfiedByElement: true,
 			from: 'html-attr',
 		});
-	});
-
-	test('one that may be indeterminate is not told', () => {
-		expect(c('<input type="checkbox" indeterminate>', '1.2')['aria-checked']?.from).toBe('default');
 	});
 });
 

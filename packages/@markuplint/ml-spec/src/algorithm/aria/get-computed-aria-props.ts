@@ -3,6 +3,8 @@ import type { NamespaceURI } from '@markuplint/ml-ast';
 
 import { getAttrSpecs } from '../../utils/get-attr-specs-spec.js';
 import { matchesSpecSelector } from '../../utils/match-state.js';
+import { mayAttrBeSetByCode } from '../dom/has-unknown-id.js';
+import { isAttrUnknown, mayAttrBeLeftOut } from '../dom/inline-style.js';
 
 import { ariaSpecs as _ariaSpecs } from './aria-specs.js';
 
@@ -22,6 +24,7 @@ type ARIAProps = Record<string, ARIAProp>;
  */
 type ARIAProp = {
 	name: string;
+	/** `undefined` when there is none: the property has no default, or the value is known only at run time */
 	value: string | undefined;
 	/** `ARIARequiredState.required`: the role's requirement, with its `requiredCondition` resolved against the element */
 	required: boolean;
@@ -110,6 +113,16 @@ export function getComputedAriaProps(
 		}
 
 		if (el.hasAttribute(spec.name)) {
+			if (isAttrUnknown(el, spec.name)) {
+				props[ownedProp.name] = {
+					name: ownedProp.name,
+					value: undefined,
+					deprecated: !!spec.deprecated,
+					...requiredState,
+					from: 'aria-attr',
+				};
+				continue;
+			}
 			const attrValue = el.getAttribute(spec.name);
 			// An empty value is the absent attribute (see `isValidAriaValue`)
 			if (attrValue != null && attrValue !== '' && isValidAriaValue(spec, attrValue, role.name)) {
@@ -233,10 +246,10 @@ function equivalentOverAria(
 
 /**
  * The value that an HTML attribute that the element has gives its equivalent state or property: the fixed keyword of
- * the equivalence, or the value of the attribute. Where the markup does not tell it (`MLAttr#isDynamicValue` of
- * `@markuplint/ml-core`, which a DOM `Attr` does not have), the state has no value: not the code of the expression, and
- * not the value that the element would have without the attribute. A keyword is given by the presence of the attribute,
- * which a template language keeps whatever its code gives (`MLAttr#isAlwaysOutput`).
+ * the equivalence, or the value of the attribute. Where the markup does not tell it (code gives the value, or may
+ * override it), the state has no value: not the code of the expression, and not the value that the element would have
+ * without the attribute. A keyword is given by the presence of the attribute, which a template language keeps whatever
+ * its code gives.
  *
  * @param el - The element
  * @param equivalent - The equivalent HTML attribute of the state or property
@@ -247,12 +260,12 @@ function valueOfAttr(
 	el: Element,
 	equivalent: EquivalentHtmlAttr,
 ): { readonly value: string | undefined } | null {
-	const node = el.getAttributeNode(equivalent.htmlAttrName) as
-		| (Attr & { readonly isDynamicValue?: true; readonly isAlwaysOutput?: boolean })
-		| null;
-	if (node?.isDynamicValue && !(equivalent.value != null && node.isAlwaysOutput)) {
+	const name = equivalent.htmlAttrName;
+	const isUnknown =
+		equivalent.value == null ? isAttrUnknown(el, name) : mayAttrBeLeftOut(el, name) || mayAttrBeSetByCode(el, name);
+	if (isUnknown) {
 		return { value: undefined };
 	}
-	const value = equivalent.value ?? el.getAttribute(equivalent.htmlAttrName);
+	const value = equivalent.value ?? el.getAttribute(name);
 	return value == null ? null : { value };
 }

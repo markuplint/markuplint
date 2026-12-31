@@ -1,6 +1,7 @@
 import type { ARIAProperty } from '../../types/index.js';
 
 import { matchesSpecSelector } from '../../utils/match-state.js';
+import { mayAttrBeLeftOut } from '../dom/inline-style.js';
 
 import { isUncheckedByMarkup } from './is-unchecked-by-markup.js';
 import { isValidAriaValue } from './is-valid-aria-value.js';
@@ -9,7 +10,7 @@ import { isValidAriaValue } from './is-valid-aria-value.js';
  * The value that a native state of the element gives a state or property in place of an attribute. Only `aria-checked`
  * of a checkbox or radio button `input` is given one:
  *
- * - `mixed` by `defaultindeterminate`, a proposal of the HTML Standard (#5008), which makes the indeterminateness of a
+ * - `mixed` by `defaultindeterminate`, a proposal of the HTML Standard, which makes the indeterminateness of a
  *   checkbox initially true. HTML-AAM exposes it whether the element is checked or not, and over an `aria-checked`
  *   attribute. Indeterminateness has no effect on a switch, and a role that takes no `mixed` (`role="switch"`,
  *   `role="option"`) is not given it.
@@ -50,11 +51,14 @@ export function getNativeStateValue(
 	) {
 		return null;
 	}
-	if (
-		matchesSpecSelector(el, "[type='checkbox' i][defaultindeterminate]:not([switch])") &&
-		isValidAriaValue(spec, 'mixed', role)
-	) {
-		return 'mixed';
+	if (matchesSpecSelector(el, "[type='checkbox' i][defaultindeterminate]")) {
+		// Code that decides whether either attribute is there decides whether the element starts out indeterminate
+		if (mayAttrBeLeftOut(el, 'defaultindeterminate') || mayAttrBeLeftOut(el, 'switch')) {
+			return null;
+		}
+		if (matchesSpecSelector(el, ':not([switch])') && isValidAriaValue(spec, 'mixed', role)) {
+			return 'mixed';
+		}
 	}
 	if (isUncheckedByMarkup(el) && isValidAriaValue(spec, 'false', role)) {
 		return 'false';

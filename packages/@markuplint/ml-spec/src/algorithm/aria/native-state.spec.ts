@@ -25,7 +25,7 @@ describe('getNativeStateValue', () => {
 		['<input type="checkbox">', 'checkbox', 'false'],
 		['<input type="CHECKBOX" role="switch">', 'switch', 'false'],
 		['<input type="checkbox" checked>', 'checkbox', null],
-		['<input type="checkbox" indeterminate>', 'checkbox', null],
+		['<input type="checkbox" indeterminate>', 'checkbox', 'false'],
 		['<input type="text">', 'textbox', null],
 	])('%s as %s', (html, role, expected) => {
 		const el = createJSDOMElement(html);
