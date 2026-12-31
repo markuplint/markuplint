@@ -8,13 +8,16 @@ import { describe, expect, test } from 'vitest';
 
 import { createTestDocument } from '../../test/index.js';
 
-type Framework = 'html' | 'jsx' | 'vue' | 'svelte' | 'alpine';
+type Framework = 'html' | 'jsx' | 'vue' | 'svelte' | 'alpine' | 'ejs';
 
 async function languageOf(framework: Framework): Promise<{ parser?: MLParser; specs?: MLMLSpec }> {
 	const specsWith = (extended: unknown) => schemaToSpec([htmlSpec as unknown as MLMLSpec, extended as ExtendedSpec]);
 	switch (framework) {
 		case 'html': {
 			return {};
+		}
+		case 'ejs': {
+			return { parser: (await import('@markuplint/ejs-parser')).parser };
 		}
 		case 'jsx': {
 			return {
@@ -43,13 +46,17 @@ async function languageOf(framework: Framework): Promise<{ parser?: MLParser; sp
 	}
 }
 
-async function checkedOf(framework: Framework, code: string, pretenders?: readonly Pretender[]) {
+async function stateOf(framework: Framework, code: string, name: string, pretenders?: readonly Pretender[]) {
 	const { parser, specs } = await languageOf(framework);
 	const document = createTestDocument(code, { parser, specs, pretenders });
 	const el = document.querySelector('input, Check');
-	const accessibility = el && document.getAccessibilityProp(el, '1.3');
-	const prop = accessibility && !accessibility.unknown ? accessibility.props?.checked : undefined;
+	const accessibility = el && document.getAccessibilityProp(el, '1.2');
+	const prop = accessibility && !accessibility.unknown ? accessibility.props?.[name] : undefined;
 	return prop && { value: prop.value, from: prop.from };
+}
+
+function checkedOf(framework: Framework, code: string, pretenders?: readonly Pretender[]) {
+	return stateOf(framework, code, 'checked', pretenders);
 }
 
 const UNCHECKED = { value: 'false', from: 'html-attr' };
@@ -94,4 +101,25 @@ describe('the computed aria-checked of a checkbox or radio button without `check
 			expect(await checkedOf('vue', `<template>${code}</template>`, pretenders)).toStrictEqual(NOT_TOLD);
 		},
 	);
+});
+
+describe('the computed value of a state whose HTML attribute is known only at run time', () => {
+	test.each([
+		['jsx', '<input type="checkbox" checked={a} />', 'checked'],
+		['vue', '<template><input type="checkbox" :checked="a"></template>', 'checked'],
+		['vue', '<template><input type="checkbox" :disabled="a"></template>', 'disabled'],
+		['jsx', '<input type="number" max={a} />', 'valuemax'],
+		['ejs', '<input type="number" max="<%= a %>">', 'valuemax'],
+	] as const)('is not told: %s %s', async (framework, code, name) => {
+		expect(await stateOf(framework, code, name)).toStrictEqual({ value: null, from: 'html-attr' });
+	});
+
+	test.each([
+		['jsx', '<input type="checkbox" checked={true} />', 'checked', 'true'],
+		['jsx', '<input type="number" max={5} />', 'valuemax', '5'],
+		// A template language replaces the code with its text, so a Boolean attribute is there
+		['ejs', '<input type="checkbox" checked="<%= a %>">', 'checked', 'true'],
+	] as const)('is told: %s %s', async (framework, code, name, value) => {
+		expect(await stateOf(framework, code, name)).toStrictEqual({ value, from: 'html-attr' });
+	});
 });

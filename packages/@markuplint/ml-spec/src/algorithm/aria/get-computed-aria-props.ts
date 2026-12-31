@@ -1,4 +1,4 @@
-import type { ARIAProperty, ARIAVersion, MLMLSpec } from '../../types/index.js';
+import type { ARIAProperty, ARIAVersion, EquivalentHtmlAttr, MLMLSpec } from '../../types/index.js';
 import type { NamespaceURI } from '@markuplint/ml-ast';
 
 import { getAttrSpecs } from '../../utils/get-attr-specs-spec.js';
@@ -98,10 +98,10 @@ export function getComputedAriaProps(
 		}
 
 		const overAria = HTML_OVER_ARIA.has(spec.name) ? equivalentOverAria(specs, el, spec) : null;
-		if (overAria != null) {
+		if (overAria) {
 			props[ownedProp.name] = {
 				name: ownedProp.name,
-				value: overAria,
+				value: overAria.value,
 				deprecated: !!spec.deprecated,
 				...requiredState,
 				from: 'html-attr',
@@ -129,14 +129,11 @@ export function getComputedAriaProps(
 		// it would give, `aria-readonly="false"`, is the default of the property.
 		const equivalentHtmlAttr = spec.equivalentHtmlAttrs?.find(attr => !attr.condition);
 		if (equivalentHtmlAttr && el.hasAttribute(equivalentHtmlAttr.htmlAttrName)) {
-			const value =
-				equivalentHtmlAttr.value === null
-					? el.getAttribute(equivalentHtmlAttr.htmlAttrName)
-					: equivalentHtmlAttr.value;
-			if (value != null) {
+			const given = valueOfAttr(el, equivalentHtmlAttr);
+			if (given) {
 				props[ownedProp.name] = {
 					name: ownedProp.name,
-					value,
+					value: given.value,
 					deprecated: !!spec.deprecated,
 					...requiredState,
 					from: 'html-attr',
@@ -208,14 +205,14 @@ const HTML_OVER_ARIA: ReadonlySet<string> = new Set([
  * @param specs - The full markup language specification
  * @param el - The element
  * @param spec - The state
- * @returns The value, or `null` if the attribute does not give it over the `aria-*` attribute
+ * @returns The value ({@link valueOfAttr}), or `null` if the attribute does not give it over the `aria-*` attribute
  */
 function equivalentOverAria(
 	specs: MLMLSpec,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 	spec: ARIAProperty,
-): string | null {
+): { readonly value: string | undefined } | null {
 	const equivalent = spec.equivalentHtmlAttrs?.find(attr => !attr.condition);
 	if (!equivalent || !el.hasAttribute(equivalent.htmlAttrName)) {
 		return null;
@@ -230,6 +227,32 @@ function equivalentOverAria(
 	if (conditions.length > 0 && !conditions.some(condition => matchesSpecSelector(el, condition))) {
 		return null;
 	}
+	const given = valueOfAttr(el, equivalent);
+	return given?.value === '' ? null : given;
+}
+
+/**
+ * The value that an HTML attribute that the element has gives its equivalent state or property: the fixed keyword of
+ * the equivalence, or the value of the attribute. Where the markup does not tell it (`MLAttr#isDynamicValue` of
+ * `@markuplint/ml-core`, which a DOM `Attr` does not have), the state has no value: not the code of the expression, and
+ * not the value that the element would have without the attribute. A keyword is given by the presence of the attribute,
+ * which a template language keeps whatever its code gives (`MLAttr#isAlwaysOutput`).
+ *
+ * @param el - The element
+ * @param equivalent - The equivalent HTML attribute of the state or property
+ * @returns The value (`undefined` when it is not told), or `null` if the attribute gives none
+ */
+function valueOfAttr(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	equivalent: EquivalentHtmlAttr,
+): { readonly value: string | undefined } | null {
+	const node = el.getAttributeNode(equivalent.htmlAttrName) as
+		| (Attr & { readonly isDynamicValue?: true; readonly isAlwaysOutput?: boolean })
+		| null;
+	if (node?.isDynamicValue && !(equivalent.value != null && node.isAlwaysOutput)) {
+		return { value: undefined };
+	}
 	const value = equivalent.value ?? el.getAttribute(equivalent.htmlAttrName);
-	return value == null || value === '' ? null : value;
+	return value == null ? null : { value };
 }
