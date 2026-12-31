@@ -4,6 +4,11 @@ changelog:
             - GitHub Actions
 
     categories:
+        # A pull request goes to the first category that has one of its labels, and a bug has an area label as well
+        - title: Bug Fixes
+          labels:
+              - Bug
+
         - title: New Features
           labels:
               - Configuration File
@@ -15,6 +20,7 @@ changelog:
               - 'Plugin API: Pretender Hooks'
               - 'Plugin API: Rule'
               - Rule
+              - Unsupported
 
         - title: Update Specs
           labels:
@@ -27,10 +33,6 @@ changelog:
         - title: Update VS Code Extension
           labels:
               - VS Code Extension
-
-        - title: Bug Fixes
-          labels:
-              - Bug
 
         - title: Dependency Updates
           labels:

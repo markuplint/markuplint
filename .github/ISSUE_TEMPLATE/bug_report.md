@@ -14,6 +14,11 @@ Se aceptan comentarios en cualquier idioma. Por favor, escribe en tu lengua mate
 どの言語も歓迎します。あなたの母国語で書いてください。
 -->
 
+<!--
+A syntax or version that is not in the table of supported syntaxes (https://markuplint.dev/docs/guides/beyond-html#supported-syntaxes) is not supported yet: please use "Not supported yet".
+If you are not sure, go on here. How we tell them apart: https://markuplint.dev/community/support-policy#bugs-and-unsupported
+-->
+
 - Markuplint version: `x.y.z` (`npx markuplint --version`)
 - Parser lang: HTML or JSX and more...
 - Node.js version: `x.y.z` (`node --version`)
