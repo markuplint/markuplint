@@ -263,8 +263,6 @@ function getVisibility(
  * The value that the `style` attribute declares for a property, in lower case: the last one, or the last important one.
  * {@link UNKNOWN_VALUE} when code comes after it (`display:none;{a}`) or gives the element a style as well
  * (`style="…" :style="a"`), which may undo it.
- *
- * Known bug: a semicolon in a string or in `url()` is read as the end of a declaration.
  */
 function getDeclaredValue(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -303,10 +301,34 @@ function getDeclaredValue(
  * null for what has none.
  */
 function splitDeclarations(style: string): readonly { readonly name: string | null; readonly value: string | null }[] {
-	return style
-		.replaceAll(/\/\*.*?\*\//gs, ' ')
-		.toLowerCase()
-		.split(';')
+	const cleaned = style.replaceAll(/\/\*.*?\*\//gs, ' ').toLowerCase();
+	const parts: string[] = [];
+	let start = 0;
+	let depth = 0;
+	let quote: string | null = null;
+	for (let i = 0; i < cleaned.length; i++) {
+		const ch = cleaned[i];
+		if (quote) {
+			if (ch === '\\') {
+				i++;
+			} else if (ch === quote) {
+				quote = null;
+			}
+			continue;
+		}
+		if (ch === '"' || ch === "'") {
+			quote = ch;
+		} else if (ch === '(') {
+			depth++;
+		} else if (ch === ')' && depth > 0) {
+			depth--;
+		} else if (ch === ';' && depth === 0) {
+			parts.push(cleaned.slice(start, i));
+			start = i + 1;
+		}
+	}
+	parts.push(cleaned.slice(start));
+	return parts
 		.filter(declaration => declaration.trim() !== '')
 		.map(declaration => {
 			const colon = declaration.indexOf(':');
