@@ -14,6 +14,9 @@ describe('ariaPropLabel', () => {
 		[{ value: 'true', required: true, from: 'html-attr' as const }, '`true`'],
 		[{ value: null, required: true, satisfiedByElement: true as const, from: 'default' as const }, 'Undefined'],
 		[{ value: null, required: false, from: 'default' as const }, 'Undefined'],
+		// An attribute gives the value, which is not told until it runs
+		[{ value: null, required: true, from: 'aria-attr' as const }, 'Unknown'],
+		[{ value: null, required: false, from: 'html-attr' as const }, 'Unknown'],
 		// An older engine gives no `from`
 		[{ value: null, required: true }, `Undefined ${REQUIRED}`],
 		[{ value: undefined, required: true }, `Undefined ${REQUIRED}`],
