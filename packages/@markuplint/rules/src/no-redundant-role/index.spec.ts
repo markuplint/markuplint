@@ -194,3 +194,11 @@ test('[no-redundant-role-014] an implicit role that a type a spread may set deci
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[no-redundant-role-015] JSX: the role of an img whose alt is not known is not taken for its implicit one', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	expect((await mlRuleTest(rule, '<img src="a.png" alt={x} role="img" />', { parser })).violations).toStrictEqual([]);
+	expect(
+		(await mlRuleTest(rule, '<img src="a.png" alt="a" role="img" />', { parser })).violations.map(v => v.raw),
+	).toStrictEqual(['img']);
+});

@@ -1,5 +1,5 @@
 import { mlRuleTest } from 'markuplint';
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 
 import rule from './index.js';
 
@@ -9,23 +9,12 @@ test('[element-supports-aria-prop-001] element with no element-specific restrict
 	expect((await mlRuleTest(rule, '<div aria-pressed="true">y</div>')).violations).toStrictEqual([]);
 });
 
-test('[element-supports-aria-prop-002] img with no alt and aria-relevant is reported (properties.only whitelist)', async () => {
-	// Mirrors html-aria/misc/img-aria-relevant-no-alt-novalid.html
-	// spec.img.jsonc's `:not([alt]):aria(has no name)` condition declares
-	// `properties: { only: ["aria-hidden"] }` for an img with no alt attribute
-	// at all, so any other aria-* attribute — including aria-relevant, which is
-	// otherwise restricted to live-region roles — is rejected here rather than
-	// by the role-derived check.
+test('[element-supports-aria-prop-002] img with no alt and no name takes the global attributes', async () => {
+	// ARIA in HTML limits the attributes of an img with an empty alt alone:
+	// > Global aria-* attributes and any aria-* attributes applicable to the allowed roles.
+	// @see https://www.w3.org/TR/html-aria/#el-img
 	const { violations } = await mlRuleTest(rule, '<img src="x.png" aria-relevant="all">');
-	expect(violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 1,
-			col: 18,
-			message: 'The "aria-relevant" ARIA property is disallowed on the "img" element',
-			raw: 'aria-relevant="all"',
-		},
-	]);
+	expect(violations).toStrictEqual([]);
 });
 
 test('[element-supports-aria-prop-003] br aria-atomic is disallowed (properties.only whitelist)', async () => {
@@ -302,17 +291,9 @@ test('[element-supports-aria-prop-027] JSX: an aria-labelledby that refers to no
 	expect((await mlRuleTest(rule, source, jsx)).violations).toStrictEqual([]);
 });
 
-test('[element-supports-aria-prop-028] JSX: an aria-labelledby that the framework does not output gives no name', async () => {
+test('[element-supports-aria-prop-028] JSX: an img with no alt, whose aria-labelledby the framework does not output, takes the global attributes', async () => {
 	const source = '<div><img src="a.svg" aria-labelledby={undefined} aria-relevant="all" /><p id={id}>Label</p></div>';
-	expect((await mlRuleTest(rule, source, jsx)).violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 1,
-			col: 51,
-			message: 'The "aria-relevant" ARIA property is disallowed on the "img" element',
-			raw: 'aria-relevant="all"',
-		},
-	]);
+	expect((await mlRuleTest(rule, source, jsx)).violations).toStrictEqual([]);
 });
 
 test('[element-supports-aria-prop-029] Vue: an img named by a bound aria-labelledby is allowed', async () => {
@@ -337,18 +318,10 @@ test('[element-supports-aria-prop-031] an img named by an element that a compone
 	const code = '<div><img src="a.svg" aria-labelledby="t" /><Heading id="t">Label</Heading></div>';
 	expect((await mlRuleTest(rule, code, { ...jsx, pretenders })).violations).toStrictEqual([]);
 
-	// Control: a reference to an element of the markup with no text gives no name
+	// An img with no alt takes the global attributes without a name, too
 	expect(
 		(await mlRuleTest(rule, '<div><img src="a.svg" aria-labelledby="t" /><h2 id="t"></h2></div>', jsx)).violations,
-	).toStrictEqual([
-		{
-			severity: 'error',
-			line: 1,
-			col: 23,
-			message: 'The "aria-labelledby" ARIA property is disallowed on the "img" element',
-			raw: 'aria-labelledby="t"',
-		},
-	]);
+	).toStrictEqual([]);
 });
 
 test('[element-supports-aria-prop-032] an img named by an element whose content is not known is allowed', async () => {
@@ -356,18 +329,10 @@ test('[element-supports-aria-prop-032] an img named by an element whose content 
 	const code = '<div><img src="a.svg" aria-labelledby="t" /><p id="t"><Dyn /></p></div>';
 	expect((await mlRuleTest(rule, code, { ...jsx, pretenders })).violations).toStrictEqual([]);
 
-	// Control: content that the name computation does not read gives no name
+	// An img with no alt takes the global attributes without a name, too
 	const hidden =
 		'<div><img src="a.svg" aria-labelledby="t" /><p id="t"><span aria-hidden="true"><Dyn /></span></p></div>';
-	expect((await mlRuleTest(rule, hidden, { ...jsx, pretenders })).violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 1,
-			col: 23,
-			message: 'The "aria-labelledby" ARIA property is disallowed on the "img" element',
-			raw: 'aria-labelledby="t"',
-		},
-	]);
+	expect((await mlRuleTest(rule, hidden, { ...jsx, pretenders })).violations).toStrictEqual([]);
 });
 
 test('[element-supports-aria-prop-033] select first-child button must not have aria-label', async () => {
@@ -488,4 +453,160 @@ test('[element-supports-aria-prop-040] an option in a component that nothing res
 			raw: 'aria-checked="true"',
 		},
 	]);
+});
+
+describe('an attribute that is allowed with one value alone', () => {
+	const violation = (raw: string, col = 25) => ({
+		severity: 'error',
+		line: 1,
+		col,
+		message:
+			'The value of the "aria-hidden" attribute is disallowed on the "img" element. Allowed values are: "true"',
+		raw,
+	});
+
+	test.each(['aria-hidden="true"', 'aria-hidden="TRUE"'])(
+		'[element-supports-aria-prop-041] an img with an empty alt takes %s',
+		async attr => {
+			expect((await mlRuleTest(rule, `<img src="a.png" alt="" ${attr}>`)).violations).toStrictEqual([]);
+		},
+	);
+
+	test.each(['aria-hidden="false"', 'aria-hidden=""', 'aria-hidden', 'aria-hidden="a"'])(
+		'[element-supports-aria-prop-042] an img with an empty alt does not take %s',
+		async attr => {
+			expect((await mlRuleTest(rule, `<img src="a.png" alt="" ${attr}>`)).violations).toStrictEqual([
+				violation(attr),
+			]);
+		},
+	);
+
+	test.each(['aria-hidden', 'aria-hidden={true}', 'aria-hidden={x}', 'aria-hidden={undefined}'])(
+		'[element-supports-aria-prop-043] JSX: a value that is true, or that code does not tell, is taken: %s',
+		async attr => {
+			const { violations } = await mlRuleTest(rule, `<img src="a.png" alt="" ${attr} />`, { parser: jsx.parser });
+			expect(violations).toStrictEqual([]);
+		},
+	);
+
+	test('[element-supports-aria-prop-052] JSX: a value that code tells is compared', async () => {
+		const { violations } = await mlRuleTest(rule, '<img src="a.png" alt="" aria-hidden={false} />', {
+			parser: jsx.parser,
+		});
+		expect(violations).toStrictEqual([violation('aria-hidden={false}')]);
+	});
+
+	test.each([
+		'<picture aria-hidden="false"><img src="a.png" alt="a"></picture>',
+		'<br aria-hidden="false">',
+		'<wbr aria-hidden="false">',
+	])('[element-supports-aria-prop-044] picture, br and wbr take aria-hidden with any value: %s', async source => {
+		expect((await mlRuleTest(rule, source)).violations).toStrictEqual([]);
+	});
+
+	test.each(['1.1', '1.2', '1.3'] as const)(
+		'[element-supports-aria-prop-053] an img with an empty alt takes aria-hidden="true" alone in WAI-ARIA %s',
+		async version => {
+			const { violations } = await mlRuleTest(
+				rule,
+				'<img src="a.png" alt="" aria-hidden="true"><img src="a.png" alt="" aria-hidden="false">',
+				{ rule: { options: { version } } },
+			);
+			expect(violations.map(v => v.raw)).toStrictEqual(['aria-hidden="false"']);
+		},
+	);
+
+	test('[element-supports-aria-prop-045] an img with no alt and no name takes aria-hidden with any value', async () => {
+		expect((await mlRuleTest(rule, '<img src="a.png" aria-hidden="false">')).violations).toStrictEqual([]);
+	});
+});
+
+describe('an img with an empty alt', () => {
+	test.each(['alt=""', 'alt', 'alt=" "'])(
+		'[element-supports-aria-prop-046] %s: takes no attribute but aria-hidden',
+		async alt => {
+			expect((await mlRuleTest(rule, `<img src="a.png" ${alt} aria-live="off">`)).violations).toStrictEqual([
+				{
+					severity: 'error',
+					line: 1,
+					col: 19 + alt.length,
+					message: 'The "aria-live" ARIA property is disallowed on the "img" element',
+					raw: 'aria-live="off"',
+				},
+			]);
+		},
+	);
+
+	test.each([
+		'<img src="a.png" alt="" aria-label="a" aria-describedby="b">',
+		'<div><p id="c">c</p><img src="a.png" alt="" aria-labelledby="c" aria-hidden="false"></div>',
+	])('[element-supports-aria-prop-047] one that another attribute names is not limited: %s', async source => {
+		expect((await mlRuleTest(rule, source)).violations).toStrictEqual([]);
+	});
+
+	test.each([
+		['aria-label=""', ['aria-label=""']],
+		['aria-label=" "', ['aria-label=" "']],
+		['aria-label="  " aria-live="off"', ['aria-label="  "', 'aria-live="off"']],
+		['aria-label="\n" aria-live="off"', ['aria-label="\n"', 'aria-live="off"']],
+		['title="a" aria-live="off"', ['aria-live="off"']],
+		['aria-label=" " style="display: block"', ['aria-label=" "']],
+	])('[element-supports-aria-prop-048] a blank aria-label, and a title, do not name it: %j', async (attrs, raws) => {
+		const { violations } = await mlRuleTest(rule, `<img src="a.png" alt="" ${attrs}>`);
+		expect(violations.map(v => v.raw)).toStrictEqual(raws);
+	});
+
+	const heading = {
+		selector: 'Heading',
+		as: { element: 'div', contents: [{ element: 'h2', attrs: [{ name: 'id', value: 't' }] }] },
+	} as const;
+	const dyn = { selector: 'Dyn', as: { element: 'span', contents: [{ dynamic: true }] } } as const;
+
+	test.each([
+		['a value that is not known', '<img alt="" aria-labelledby={id} /><p id={id}>Label</p>'],
+		['an element of an id that is not known', '<img alt="" aria-labelledby="t" /><p id={id}>Label</p>'],
+		['an element that a component renders', '<img alt="" aria-labelledby="t" /><Heading id="t">Label</Heading>'],
+		['an element whose content is not known', '<img alt="" aria-labelledby="t" /><p id="t"><Dyn /></p>'],
+	])('[element-supports-aria-prop-049] JSX: one that may be named by %s is not limited', async (_, source) => {
+		const { violations } = await mlRuleTest(rule, `<div>${source}</div>`, { ...jsx, pretenders: [heading, dyn] });
+		expect(violations).toStrictEqual([]);
+	});
+
+	test.each([
+		[
+			'a reference that is not output',
+			'<img alt="" aria-labelledby={undefined} aria-live="off" /><p id={id}>a</p>',
+			'aria-live="off"',
+		],
+		['an element with no text', '<img alt="" aria-labelledby="t" /><h2 id="t"></h2>', 'aria-labelledby="t"'],
+		[
+			'an element whose content the name does not read',
+			'<img alt="" aria-labelledby="t" /><p id="t"><span aria-hidden="true"><Dyn /></span></p>',
+			'aria-labelledby="t"',
+		],
+	])('[element-supports-aria-prop-050] JSX: %s does not name one', async (_, source, raw) => {
+		const { violations } = await mlRuleTest(rule, `<div>${source}</div>`, { ...jsx, pretenders: [heading, dyn] });
+		expect(violations.map(v => v.raw)).toStrictEqual([raw]);
+	});
+
+	test.each([
+		'<img src="a.png" alt="a" aria-hidden="true" aria-describedby="b">',
+		'<img src="a.png" alt="a" hidden aria-describedby="b">',
+		'<div hidden><img src="a.png" alt="a" aria-describedby="b"></div>',
+		'<img src="a.png" alt="a" style="display: none" aria-describedby="b">',
+		'<img src="a.png" alt="" aria-label="a" aria-hidden="true">',
+		'<img src="a.png" alt="" aria-label="a" style="display: none">',
+		'<img src="a.png" alt="" aria-label="a" style="DISPLAY:NONE">',
+		'<img src="a.png" alt="" aria-label="a" style="visibility: hidden">',
+		'<div><p id="c">c</p><img src="a.png" alt="" aria-labelledby="c" aria-hidden="true"></div>',
+		'<div><p id="c">c</p><img src="a.png" alt="" aria-labelledby="c" hidden aria-live="off"></div>',
+		'<div hidden><p id="c">c</p><img src="a.png" alt="" aria-labelledby="c"></div>',
+		'<div aria-hidden="true"><p id="c">c</p><img src="a.png" alt="" aria-labelledby="c"></div>',
+		'<div style="display: none"><p id="c">c</p><img src="a.png" alt="" aria-labelledby="c"></div>',
+	])(
+		'[element-supports-aria-prop-051] an img that has no name for being hidden is not taken for one: %s',
+		async source => {
+			expect((await mlRuleTest(rule, source)).violations).toStrictEqual([]);
+		},
+	);
 });

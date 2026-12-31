@@ -701,3 +701,150 @@ test('[role-supports-aria-prop-047] xlink:href does not give the role link to an
 	const svg = await mlRuleTest(rule, '<svg><a xlink:href="/" aria-label="a"><text>x</text></a></svg>');
 	expect(svg.violations).toStrictEqual([]);
 });
+
+describe('an attribute beside the role none or presentation that is written', () => {
+	const violation = (raw: string, col: number, type: string, role: string) => ({
+		severity: 'error',
+		line: 1,
+		col,
+		message: `The "${raw.split('=')[0]}" ARIA ${type} is disallowed on the "${role}" role`,
+		raw,
+	});
+	const verify = async (source: string, version?: '1.1' | '1.2' | '1.3') =>
+		(await mlRuleTest(rule, source, version && { rule: { options: { version } } })).violations;
+
+	test.each([
+		['<div role="none" aria-hidden="true"></div>', violation('aria-hidden="true"', 18, 'state', 'none')],
+		['<div role="none" aria-hidden="false"></div>', violation('aria-hidden="false"', 18, 'state', 'none')],
+		['<ul role="presentation" aria-live="off"></ul>', violation('aria-live="off"', 25, 'property', 'presentation')],
+		['<ul role="none" aria-label="a"></ul>', violation('aria-label="a"', 17, 'property', 'none')],
+		['<svg role="none" aria-hidden="true"></svg>', violation('aria-hidden="true"', 18, 'state', 'none')],
+	])(
+		'[role-supports-aria-prop-048] a global attribute is prohibited by WAI-ARIA 1.3: %s',
+		async (source, expected) => {
+			expect(await verify(source)).toStrictEqual([expected]);
+		},
+	);
+
+	test('[role-supports-aria-prop-049] the attributes are judged by the role that is written, for whatever reason the browser ignores it', async () => {
+		expect(await verify('<a href="a" role="none" aria-describedby="b">a</a>')).toStrictEqual([
+			violation('aria-describedby="b"', 25, 'property', 'none'),
+		]);
+	});
+
+	test.each([
+		'aria-atomic',
+		'aria-braillelabel',
+		'aria-brailleroledescription',
+		'aria-busy',
+		'aria-controls',
+		'aria-current',
+		'aria-describedby',
+		'aria-description',
+		'aria-details',
+		'aria-disabled',
+		'aria-dropeffect',
+		'aria-errormessage',
+		'aria-flowto',
+		'aria-grabbed',
+		'aria-haspopup',
+		'aria-hidden',
+		'aria-invalid',
+		'aria-keyshortcuts',
+		'aria-label',
+		'aria-labelledby',
+		'aria-live',
+		'aria-owns',
+		'aria-relevant',
+		'aria-roledescription',
+	])('[role-supports-aria-prop-050] every global attribute is reported: %s', async name => {
+		const violations = await verify(`<div role="none" ${name}="a"></div>`);
+		expect(violations.map(v => v.raw)).toStrictEqual([`${name}="a"`]);
+		expect(violations[0]?.message).toContain('is disallowed on the "none" role');
+	});
+
+	test('[role-supports-aria-prop-051] the first role that exists is the one that is written', async () => {
+		expect(await verify('<div role="foo none" aria-hidden="true"></div>')).toStrictEqual([
+			violation('aria-hidden="true"', 22, 'state', 'none'),
+		]);
+		expect(await verify('<div role="button none" aria-hidden="true"></div>')).toStrictEqual([]);
+	});
+
+	test.each(['1.1', '1.2'] as const)(
+		'[role-supports-aria-prop-052] WAI-ARIA %s does not prohibit the global attributes',
+		async version => {
+			expect(await verify('<div role="none" aria-hidden="true" aria-live="off"></div>', version)).toStrictEqual(
+				[],
+			);
+		},
+	);
+
+	test('[role-supports-aria-prop-053] WAI-ARIA 1.2 prohibits aria-label and aria-labelledby, and 1.1 does not', async () => {
+		expect(await verify('<ul role="none" aria-label="a"></ul>', '1.2')).toStrictEqual([
+			violation('aria-label="a"', 17, 'property', 'none'),
+		]);
+		expect(await verify('<ul role="none" aria-label="a"></ul>', '1.1')).toStrictEqual([]);
+	});
+
+	test.each([
+		'<div role={r} aria-hidden="true" />',
+		'<div role="none" {...p} aria-hidden="true" />',
+		'<div role="none" aria-hidden={undefined} />',
+	])(
+		'[role-supports-aria-prop-054] JSX: a role that is not known is not judged, and an attribute that is not output is not there: %s',
+		async source => {
+			expect((await mlRuleTest(rule, source, { parser: jsx })).violations).toStrictEqual([]);
+		},
+	);
+
+	test('[role-supports-aria-prop-057] JSX: a role and an attribute that code gives are judged where the markup tells them', async () => {
+		expect(
+			(await mlRuleTest(rule, '<div role={"none"} aria-hidden={x} />', { parser: jsx })).violations,
+		).toStrictEqual([violation('aria-hidden={x}', 20, 'state', 'none')]);
+	});
+
+	test.each([
+		['jsx', '<img src="a.png" alt={x} role="none" aria-hidden="true" />'],
+		['jsx', '<img src="a.png" alt={x} role="none" aria-hidden={y} />'],
+		['jsx', '<img src="a.png" {...p} role="presentation" aria-hidden="true" />'],
+		['vue', '<template><img src="a.png" :alt="x" role="none" aria-hidden="true"></template>'],
+	])(
+		'[role-supports-aria-prop-058] %s: an attribute that the img takes if its alt is empty is not reported: %s',
+		async (name, source) => {
+			const parser = { '.*': `@markuplint/${name}-parser` };
+			const specs = name === 'vue' ? { '.*': '@markuplint/vue-spec' } : undefined;
+			expect((await mlRuleTest(rule, source, { parser, specs })).violations).toStrictEqual([]);
+		},
+	);
+
+	test.each(['aria-live="off"', 'aria-hidden="false"'])(
+		'[role-supports-aria-prop-059] JSX: %s is reported on an img with the role none, whatever its alt is',
+		async attr => {
+			const { violations } = await mlRuleTest(rule, `<img src="a.png" alt={x} role="none" ${attr} />`, {
+				parser: jsx,
+			});
+			expect(violations.map(v => v.raw)).toStrictEqual([attr]);
+		},
+	);
+
+	test.each([
+		'<img src="a.png" alt="" aria-hidden="true">',
+		'<img src="a.png" alt="" aria-live="off">',
+		'<img src="a.png" alt="" aria-pressed="true">',
+		'<img src="a.png" alt="" role="none" aria-hidden="true">',
+		'<br role="none" aria-hidden="true">',
+		'<br role="none" aria-live="off">',
+		'<wbr role="presentation" aria-hidden="true">',
+	])(
+		'[role-supports-aria-prop-055] an element with a list of the attributes that it takes is left to element-supports-aria-prop: %s',
+		async source => {
+			expect(await verify(source)).toStrictEqual([]);
+		},
+	);
+});
+
+test('[role-supports-aria-prop-056] an img with an empty alt that another attribute names is not presentational', async () => {
+	expect(
+		(await mlRuleTest(rule, '<img src="a.png" alt="" aria-label="a" aria-describedby="b">')).violations,
+	).toStrictEqual([]);
+});
