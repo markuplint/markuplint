@@ -5,7 +5,7 @@ import { isPresentational } from './is-presentational.js';
 
 import { SVG_NAMESPACE } from '../../const/index.js';
 import { hasSvgAccessibleNameSource } from './accname/svg-helpers.js';
-import { getAnswers, memoizeAnswer } from '../../utils/answer-memo.js';
+import { answerForAnyName, getAnswers, memoizeAnswer } from '../../utils/answer-memo.js';
 import { getAttrSpecs } from '../../utils/get-attr-specs.js';
 import { getComposedParentElement } from '../dom/tree-boundary.js';
 import { getOwningParentElement } from './aria-owns.js';
@@ -35,8 +35,9 @@ import { mayBeFocusable } from '../html/may-be-focusable.js';
  *   the computation that it goes through ends (`memoizeAnswer`): the name of the
  *   element, which a condition such as `:aria(has name)` reads and which reads
  *   roles in turn, and the ownership, which reads the roles of the ancestors of an
- *   owner. A role that was computed from an unfinished one of them, or on an
- *   assumption about a name (`answerForAnyName`), is not kept here.
+ *   owner. A role that was computed from an unfinished name is kept here only once
+ *   what it was computed from has come out. One that was computed from an unfinished
+ *   ownership, or on an assumption about a name (`answerForAnyName`), never is.
  * - Cache entries become stale if an element's attributes are mutated after
  *   computation. This is acceptable because markuplint operates on a static
  *   document snapshot, whose elements say when they are settled (`getAnswers`):
@@ -66,6 +67,35 @@ export function getComputedRole(
 ): ComputedRole {
 	return memoizeAnswer(getAnswers(computedRoleCache, el, el), el, `role:${version}:${assumeSingleNode}`, () =>
 		computeRole(specs, el, version, assumeSingleNode),
+	);
+}
+
+const roleQuestionCache = new WeakMap<Element, Map<string, boolean>>();
+
+/**
+ * Answers a question about the computed role that the computation of a name asks, without the name of an element when the
+ * answer is the same with and without it (`answerForAnyName`). That answer is kept, unlike the role that it was tried
+ * with: elements that are named by the same content would each compute the roles in it again.
+ *
+ * It is exported for `@markuplint/ml-core` and is not meant for the author of a rule.
+ *
+ * @param specs - The full markup language specification
+ * @param el - The DOM element to compute the role for
+ * @param version - The ARIA specification version to use
+ * @param question - The question, unique among all the questions that are asked here
+ * @param read - Reads the answer from the role
+ * @returns What `read` returns
+ */
+export function askOfRole(
+	specs: MLMLSpec,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	version: ARIAVersion,
+	question: string,
+	read: (computed: ComputedRole) => boolean,
+): boolean {
+	return memoizeAnswer(getAnswers(roleQuestionCache, el, el), el, `${question}:${version}`, () =>
+		answerForAnyName(() => read(getComputedRole(specs, el, version))),
 	);
 }
 

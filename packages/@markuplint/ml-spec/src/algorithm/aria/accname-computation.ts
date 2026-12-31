@@ -5,8 +5,8 @@ import { computeAccessibleName } from './accname/compute.js';
 import { isHiddenFromName } from './accname/is-hidden-from-name.js';
 import { EMBEDDED_CONTROL_ROLES, escapeCSS, findAncestorLabels } from './accname/helpers.js';
 import { isNativeEmbeddedControl } from '../../const/index.js';
-import { answerForAnyName, memoizeAnswer } from '../../utils/answer-memo.js';
-import { getComputedRole } from './get-computed-role.js';
+import { memoizeAnswer } from '../../utils/answer-memo.js';
+import { askOfRole } from './get-computed-role.js';
 import { isExposedAsPresentational } from './is-presentational.js';
 import { hasClosedText, isClosedLayer } from '../dom/is-closed-by-markup.js';
 import { isInvisibleByStyle } from '../dom/inline-style.js';
@@ -18,11 +18,11 @@ import { isInvisibleByStyle } from '../dom/inline-style.js';
  * with the DOM environment. It creates a DOM-based `AccnameResolver` and delegates to
  * `computeAccessibleName`.
  *
- * **Reentrance**: a role is asked for without the names first (`answerForAnyName`). When it depends on them, a
+ * **Reentrance**: a role is asked for without the names first (`askOfRole`). When it depends on them, a
  * condition of the ARIA spec may ask for the name of the element whose name is being computed
  * (`getAccname` → `getComputedRole` → `getARIA` → `matches(':aria(has name)')` → `getAccname`).
- * That question gets no name, and what was computed from it is not kept (`memoizeAnswer`). The name itself
- * is not kept either: the element may be one of a live DOM.
+ * That question gets no name at first, and the computation is repeated when there is one (`memoizeAnswer`). The name
+ * is not kept: the element may be one of a live DOM.
  *
  * @param el - The DOM element to compute the accessible name for
  * @param specs - The ML specification data for role resolution
@@ -42,6 +42,7 @@ export function getAccname(
 		`accname:${version}`,
 		() => computeAccessibleName(el, createDomResolver(el, specs, version)).name,
 		() => '',
+		(a, b) => a === b,
 	);
 }
 
@@ -49,7 +50,7 @@ export function getAccname(
  * Creates an `AccnameResolver` from a DOM Element's owner document.
  *
  * [Implementation-specific] This resolver bridges the pure AccName algorithm
- * with the DOM API. It uses `getComputedRole` for spec-driven role resolution
+ * with the DOM API. It uses `askOfRole` for spec-driven role resolution
  * (determining `allowsNameFromContent` and `isEmbeddedControl`) instead of
  * hardcoded role lists, ensuring accuracy across ARIA versions.
  */
@@ -87,8 +88,12 @@ function createDomResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		allowsNameFromContent(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			return answerForAnyName(
-				() => !!getComputedRole(specs, target as Element, version).role?.accessibleNameFromContent,
+			return askOfRole(
+				specs,
+				target as Element,
+				version,
+				'name-from-content',
+				({ role }) => !!role?.accessibleNameFromContent,
 			);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -132,18 +137,20 @@ function createDomResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isEmbeddedControl(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			return answerForAnyName(() => {
-				const { role } = getComputedRole(specs, target as Element, version);
+			return askOfRole(
+				specs,
+				target as Element,
+				version,
+				'embedded-or-native-control',
 				// A native control counts whatever its role is
-				return (!!role?.name && EMBEDDED_CONTROL_ROLES.has(role.name)) || isNativeEmbeddedControl(target);
-			});
+				({ role }) =>
+					(!!role?.name && EMBEDDED_CONTROL_ROLES.has(role.name)) || isNativeEmbeddedControl(target),
+			);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isExposedAsPresentational(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			return answerForAnyName(() =>
-				isExposedAsPresentational(getComputedRole(specs, target as Element, version)),
-			);
+			return askOfRole(specs, target as Element, version, 'presentational', isExposedAsPresentational);
 		},
 	};
 }

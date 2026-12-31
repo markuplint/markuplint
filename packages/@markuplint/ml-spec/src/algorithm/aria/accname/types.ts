@@ -62,8 +62,8 @@ export interface AccnameResolver {
 	 * the content is read whatever the role is.
 	 *
 	 * The role may depend on a name (`:aria(has name)`), whose computation asks for roles in turn. An implementation that
-	 * computes the role asks for it through `answerForAnyName`, here, in `isEmbeddedControl` and in
-	 * `isExposedAsPresentational`: the time grows exponentially with the elements otherwise.
+	 * computes the role asks for it through `askOfRole`, here, in `isEmbeddedControl` and in
+	 * `isExposedAsPresentational`: the names of many elements would depend on each other otherwise.
 	 */
 	allowsNameFromContent(el: AccnameElement): boolean;
 	isHidden(el: AccnameElement): boolean;

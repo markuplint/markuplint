@@ -1,11 +1,11 @@
-import type { ARIAVersion } from '../../types/index.js';
+import type { ARIAVersion, ComputedRole } from '../../types/index.js';
 
 import specs from '@markuplint/html-spec';
 import { createSelector } from '@markuplint/selector';
 import { createJSDOMElement, markAttrAsDynamic, markElementAsComponent } from '@markuplint/test-tools';
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 
-import { getComputedRole } from './get-computed-role.js';
+import { askOfRole, getComputedRole } from './get-computed-role.js';
 
 function _(html: string, selector?: string) {
 	return createJSDOMElement(html, selector, function (selector) {
@@ -536,5 +536,30 @@ describe.each(['1.1', '1.2', '1.3'] as const)('the role `none` that is inherited
 		['<table role="none" tabindex="0"><tr><th scope="row"></th></tr></table>', 'th', 'rowheader'],
 	])('%s: %s', (html, selector, expected) => {
 		expect(c(html, version, selector).role?.name).toBe(expected);
+	});
+});
+
+describe('askOfRole', () => {
+	test('an answer that is the same with and without the name of an element is kept', () => {
+		const aside = _('<article><aside aria-label="a"></aside></article>', 'aside');
+		const read = vi.fn(({ role }: ComputedRole) => !!role);
+		expect(askOfRole(specs, aside, '1.3', 'same', read)).toBe(true);
+		const times = read.mock.calls.length;
+		expect(askOfRole(specs, aside, '1.3', 'same', read)).toBe(true);
+		expect(read).toHaveBeenCalledTimes(times);
+	});
+
+	test('an answer that depends on the name is read with the name', () => {
+		const isGeneric = (html: string) =>
+			askOfRole(specs, _(html, 'aside'), '1.3', 'generic', ({ role }) => role?.name === 'generic');
+		expect(isGeneric('<article><aside aria-label="a"></aside></article>')).toBe(false);
+		expect(isGeneric('<article><aside></aside></article>')).toBe(true);
+	});
+
+	test('the versions of ARIA and the questions have answers of their own', () => {
+		const aside = _('<article><aside></aside></article>', 'aside');
+		expect(askOfRole(specs, aside, '1.2', 'generic', ({ role }) => role?.name === 'generic')).toBe(false);
+		expect(askOfRole(specs, aside, '1.3', 'generic', ({ role }) => role?.name === 'generic')).toBe(true);
+		expect(askOfRole(specs, aside, '1.3', 'any', () => false)).toBe(false);
 	});
 });
