@@ -159,8 +159,9 @@
 				"separator": "space",
 				"unique": true
 			},
-			// > It is used by link type stylesheet, and it must only be specified on link elements that have a rel attribute containing that keyword.
-			"condition": "[rel~='stylesheet' i]"
+			// @see https://html.spec.whatwg.org/multipage/semantics.html#attr-link-blocking
+			// > It is used by link types stylesheet and expect, and it must only be specified on link elements that have a rel attribute containing those keywords.
+			"condition": ["[rel~='stylesheet' i]", "[rel~='expect' i]"]
 		},
 		// https://html.spec.whatwg.org/multipage/semantics.html#attr-link-color
 		"color": {

@@ -1737,3 +1737,16 @@ test('[no-disallowed-attr-126] xlink:href does not make an HTML a element a link
 	const svg = await mlRuleTest(rule, '<svg><a xlink:href="/" target="_blank"><text>x</text></a></svg>');
 	expect(svg.violations).toStrictEqual([]);
 });
+
+test.each(['expect', 'EXPECT', 'stylesheet', 'stylesheet expect'])(
+	'[no-disallowed-attr-127] blocking is allowed on link rel="%s"',
+	async rel => {
+		const { violations } = await mlRuleTest(rule, `<link rel="${rel}" href="#content" blocking="render">`);
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[no-disallowed-attr-128] blocking is disallowed on link rel="icon"', async () => {
+	const { violations } = await mlRuleTest(rule, '<link rel="icon" href="a" blocking="render">');
+	expect(violations.map(v => v.raw)).toStrictEqual(['blocking']);
+});

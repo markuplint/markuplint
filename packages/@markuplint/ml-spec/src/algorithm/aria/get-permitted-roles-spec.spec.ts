@@ -597,12 +597,16 @@ describe('getPermittedRoles', () => {
 			{ html: '<textarea></textarea>', implicit: 'textbox' },
 			// <select multiple> triggers the listbox conditional.
 			{ html: '<select multiple></select>', implicit: 'listbox' },
-			{ html: '<summary></summary>', implicit: 'button' },
 			{ html: '<main></main>', implicit: 'main' },
 			{ html: '<details></details>', implicit: 'group' },
 			{ html: '<meter>50%</meter>', implicit: 'meter' },
 		])('$html (implicit=$implicit) → [] in 1.2', ({ html }) => {
 			expect(c(html, '1.2')).toStrictEqual([]);
+		});
+
+		test('<summary> takes a role unless it is the summary of its details', () => {
+			expect(c('<summary></summary>', '1.2')).not.toStrictEqual([]);
+			expect(c('<details><summary></summary></details>', '1.2', 'summary')).toStrictEqual([]);
 		});
 
 		// input type variants that have `permittedRoles: false` via conditionals.

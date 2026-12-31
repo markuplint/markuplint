@@ -8372,3 +8372,49 @@ describe('What an expression of JSX renders', () => {
 		},
 	);
 });
+
+// A link is allowed in the body by all of its keywords or by itemprop, not by the exact text of `rel`
+// (https://html.spec.whatwg.org/multipage/semantics.html#allowed-in-the-body)
+test.each([
+	'<link rel="preload modulepreload" href="a" as="script">',
+	'<link rel="preconnect dns-prefetch" href="https://example.com">',
+	'<link rel=" preload " href="a" as="script">',
+	'<link rel="Stylesheet PRELOAD" href="a" as="style">',
+	'<link rel="pingback" href="a">',
+	'<link rel="prefetch" href="a">',
+	'<link rel="icon" itemprop="image" href="a">',
+	'<LINK REL="preload" HREF="a" AS="script">',
+])('[permitted-contents-550] a link that is allowed in the body: %s', async link => {
+	const { violations } = await mlRuleTest(rule, `<div>${link}</div>`);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	'<link rel="icon" href="a">',
+	'<link rel="preload icon" href="a" as="script">',
+	'<link rel="prerender" href="a">',
+	'<link rel="" href="a">',
+	'<link rel="   " href="a">',
+])('[permitted-contents-551] a link that is not allowed in the body: %s', async link => {
+	const { violations } = await mlRuleTest(rule, `<div>${link}</div>`);
+	expect(violations.length).toBe(1);
+});
+
+test.each([
+	'<div><link rel={rel} href="a" /></div>',
+	'<div><link {...props} rel="icon" /></div>',
+	'<div><link rel="icon" {...props} /></div>',
+	'<div><link rel={`preload ${rel}`} href="a" /></div>',
+	'<div><link itemProp="image" rel="icon" href="a" /></div>',
+])('[permitted-contents-552] a link that may be allowed in the body is not reported: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations).toStrictEqual([]);
+});
+
+test.each(['<div><link itemProp={undefined} rel="icon" href="a" /></div>', '<div><link rel="icon" href="a" /></div>'])(
+	'[permitted-contents-553] a link that the code cannot make allowed in the body: %s',
+	async code => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+		expect(violations.length).toBe(1);
+	},
+);

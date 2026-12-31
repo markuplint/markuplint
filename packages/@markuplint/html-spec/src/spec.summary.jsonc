@@ -26,11 +26,14 @@
 	},
 	"attributes": {},
 	"aria": {
-		// ⚠ "ARIA in HTML" says "No corresponding role", but Markuplint presets the role.
-		// Because the spec says:
-		// > Many, but not all, user agents expose the summary element with an implicit ARIA role=button role.
+		// ARIA in HTML gives summary no corresponding role. `button` is Markuplint's own setting.
+		// @see https://www.w3.org/TR/html-aria/#el-summary
+		// > The exposed role of a summary element can vary depending on the user agent and assistive technology.
 		"implicitRole": "button",
-		"permittedRoles": false,
+		// The summary that is not the one of its details takes any role. The condition below takes it away.
+		// @see https://www.w3.org/TR/html-aria/#el-summary
+		// > Otherwise, if the summary element is not a summary for its parent details element, authors MAY specify any role
+		"permittedRoles": true,
 		"properties": {
 			"global": true,
 			"role": "button"
@@ -47,6 +50,7 @@
 			// native semantics and must not be used in that context.
 			// https://www.w3.org/TR/html-aria/#el-summary
 			"details > summary:not(summary ~ summary)": {
+				"permittedRoles": false,
 				"properties": {
 					"global": true,
 					"role": "button",

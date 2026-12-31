@@ -47458,15 +47458,7 @@
 				"install",
 				"kbd",
 				"label",
-				"link[itemprop]",
-				"link[rel=dns-prefetch]",
-				"link[rel=modulepreload]",
-				"link[rel=pingback]",
-				"link[rel=preconnect]",
-				"link[rel=prefetch]",
-				"link[rel=preload]",
-				"link[rel=prerender]",
-				"link[rel=stylesheet]",
+				"link:allowed-in-body",
 				"main",
 				"map",
 				"mark",
@@ -47549,15 +47541,7 @@
 				"install",
 				"kbd",
 				"label",
-				"link[itemprop]",
-				"link[rel=dns-prefetch]",
-				"link[rel=modulepreload]",
-				"link[rel=pingback]",
-				"link[rel=preconnect]",
-				"link[rel=prefetch]",
-				"link[rel=preload]",
-				"link[rel=prerender]",
-				"link[rel=stylesheet]",
+				"link:allowed-in-body",
 				"map",
 				"mark",
 				"microphone",
@@ -52193,7 +52177,7 @@
 						"separator": "space",
 						"unique": true
 					},
-					"condition": "[rel~='stylesheet' i]"
+					"condition": ["[rel~='stylesheet' i]", "[rel~='expect' i]"]
 				},
 				"charset": {
 					"obsolete": true
@@ -54508,13 +54492,14 @@
 			},
 			"aria": {
 				"implicitRole": "button",
-				"permittedRoles": false,
+				"permittedRoles": true,
 				"properties": {
 					"global": true,
 					"role": "button"
 				},
 				"conditions": {
 					"details > summary:not(summary ~ summary)": {
+						"permittedRoles": false,
 						"properties": {
 							"global": true,
 							"role": "button",
