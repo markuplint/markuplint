@@ -147,10 +147,27 @@
 			"tab",
 			"treeitem"
 		],
+		// The conditions ask whether something names the image. `:aria(has name)` tells it, except for a hidden image: that
+		// one has no name in the computation, whatever its attributes are. So for a hidden image, the attributes and the
+		// `figcaption` that would name it are asked for instead.
+		// A `title` is among them only where there is no `alt`: beside an `alt`, an empty one included, it names nothing.
+		// Beside an `alt`, the name is asked for only where another attribute may give it: an `alt` that is not known
+		// (`alt={x}`) counts as a name, and may be empty.
+		// A part starts with an attribute where it can: the selector engine stops at an attribute that is not there, and
+		// tests every pseudo-class otherwise, the name included.
 		"conditions": {
-			"[alt=\"\"]": {
+			// https://www.w3.org/TR/html-aria/#el-img-no-name
+			// > No role other than the role=none or presentation roles, which are NOT RECOMMENDED.
+			// > No aria-* attributes except aria-hidden="true".
+			// An `alt` of one space is an empty one too (a selector cannot tell every value of white space alone), and
+			// another attribute may name the image.
+			// https://w3c.github.io/html-aam/#el-img-empty-alt
+			// > If an img has an empty alt, but has been provided an accessible name via another valid naming mechanism
+			// > per the naming steps of this specification, user agents will expose the element with its implicit image
+			// > role.
+			":is([alt=\"\"], [alt=\" \"]):not([aria-label], [aria-labelledby])": {
 				"implicitRole": "presentation",
-				"permittedRoles": false,
+				"permittedRoles": ["none", "presentation"],
 				"properties": {
 					"only": [
 						{
@@ -160,9 +177,11 @@
 					]
 				}
 			},
-			":not([alt]):aria(has no name)": {
-				"implicitRole": "img",
-				"permittedRoles": false,
+			// The same where one of the attributes is there and names nothing. It is a condition of its own because `:aria()` is
+			// not known to the `matches()` of a DOM `Element`, which passes over a condition that has it.
+			"[aria-labelledby]:is([alt=\"\"], [alt=\" \"]):not(:aria(has name), [hidden], [aria-hidden=\"true\"], [style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]), [aria-label]:is([alt=\"\"], [alt=\" \"]):not([aria-labelledby], :aria(has name), [hidden]:not([aria-label=\"\"]), [aria-hidden=\"true\"]:not([aria-label=\"\"]), [style]:not([aria-label=\"\"]):is([style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]))": {
+				"implicitRole": "presentation",
+				"permittedRoles": ["none", "presentation"],
 				"properties": {
 					"only": [
 						{
@@ -171,6 +190,13 @@
 						}
 					]
 				}
+			},
+			// https://www.w3.org/TR/html-aria/#el-img
+			// > If the img has no alt attribute or no accessible name: No role other than the role=none or presentation
+			// > roles.
+			":not([alt], :aria(has name), [hidden]:is([aria-label]:not([aria-label=\"\"]), [aria-labelledby], [title]:not([title=\"\"]), figure:has(figcaption) *), [aria-hidden=\"true\"]:is([aria-label]:not([aria-label=\"\"]), [aria-labelledby], [title]:not([title=\"\"]), figure:has(figcaption) *), [style]:is([aria-label]:not([aria-label=\"\"]), [aria-labelledby], [title]:not([title=\"\"]), figure:has(figcaption) *):is([style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]))": {
+				"implicitRole": "img",
+				"permittedRoles": ["none", "presentation"]
 			}
 		},
 		"1.1": {

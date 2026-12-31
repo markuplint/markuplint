@@ -30,12 +30,7 @@
 		"implicitRole": false,
 		"permittedRoles": false,
 		"properties": {
-			"only": [
-				{
-					"name": "aria-hidden",
-					"value": "true"
-				}
-			]
+			"only": ["aria-hidden"]
 		},
 		"1.1": {
 			"properties": false
