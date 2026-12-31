@@ -44,7 +44,7 @@ const spec: ExtendedSpec = {
 	 * `react-dom` creates the `template` element and appends each child to it (`appendInitialChild` and
 	 * `appendChild` of `react-dom-bindings` call `parentInstance.appendChild`, and nothing in it
 	 * treats a `template` apart), so the children are in the tree of the document, not in `content`.
-	 * Known limitation: the server output of React has them in `content`, and React reports a
+	 * The server output of React has them in `content`, and React reports a
 	 * hydration mismatch for the pair.
 	 *
 	 * `@markuplint/jsx-parser` does not declare it (`MLParser#templateContent`): SolidJS and Qwik compile a
