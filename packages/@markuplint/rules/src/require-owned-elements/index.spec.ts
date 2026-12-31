@@ -1904,3 +1904,18 @@ test.each<[string, string[]]>([
 		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
 	},
 );
+
+test('[require-owned-elements-140] an attribute that tells no role does not stop the rule when the value is unknown on what a `slot` renders', async () => {
+	const lint = async (attr: string) =>
+		(
+			await mlRuleTest(
+				rule,
+				`<x-a><template shadowrootmode="open"><div role="list"><slot></slot></div></template><p ${attr}>a</p></x-a>`,
+				{ parser: { '.*': '@markuplint/nunjucks-parser' } },
+			)
+		).violations.map(({ raw }) => raw);
+	expect(await lint('id="{{ a }}"')).toStrictEqual(['<div role="list">']);
+	expect(await lint('role="{{ a }}"')).toStrictEqual([]);
+	// It may be `true`, which the rule asks for in place of the children
+	expect(await lint('aria-busy="{{ a }}"')).toStrictEqual([]);
+});

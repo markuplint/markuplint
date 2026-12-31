@@ -1216,3 +1216,22 @@ describe('what is not rendered in an element is no source', () => {
 		expect(await violations('<b>y</b>')).toStrictEqual(reported);
 	});
 });
+
+test.each<[string, string[]]>([
+	['<button aria-label="A" disabled={a}>B</button>', ['<button aria-label="A" disabled={a}>']],
+	['<a href={a} aria-label="A">B</a>', ['<a href={a} aria-label="A">']],
+	['<button aria-label="A"><b inert={a}>B</b></button>', []],
+	['<button aria-label="A"><b hidden={a}>B</b></button>', []],
+	['<button aria-label="A" id={a} aria-pressed={b}>B</button>', ['<button aria-label="A" id={a} aria-pressed={b}>']],
+	['<button aria-label={a}>B</button>', []],
+	['<button aria-label="A" hidden={a}><b hidden={a}>B</b></button>', []],
+])(
+	'[no-redundant-accessible-name-105] an attribute that gives no name does not stop the rule when its value is code: %s',
+	async (code, raws) => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/jsx-parser' },
+			specs: { '.*': '@markuplint/react-spec' },
+		});
+		expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+	},
+);

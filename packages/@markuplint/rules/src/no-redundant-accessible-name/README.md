@@ -25,6 +25,8 @@ The accessible _description_ (`aria-describedby`) is a separate concept from the
 
 Text is not a source when the user agent provides the name of the element, as with `install`, whose content is fallback content. Nor is the text in a `video`, `audio`, `iframe`, `meter` or `progress`, or in an `object` that has a `data` attribute with a value, as it is not shown where the element is supported.
 
+An element is checked even if it has an attribute whose value is unknown until it is rendered, as long as that attribute can't give it a name: `<button disabled={a} aria-label="Save">Save</button>` is reported. [`require-accessible-name`](/docs/rules/require-accessible-name) lists these attributes. This rule doesn't check an element when it is unknown whether something in its content is shown (`<b hidden={a}>`).
+
 > [!WARNING]
 > Default severity is `warning`.
 
