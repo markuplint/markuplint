@@ -143,5 +143,13 @@ test('[no-deprecated-aria-prop-011] a summary that may be the first one is judge
 		'<details>{a && <summary>a</summary>}<summary aria-invalid="true">b</summary></details>',
 		{ parser: { '.*': '@markuplint/jsx-parser' } },
 	);
-	expect(violations.map(v => v.raw)).toStrictEqual(['aria-invalid="true"']);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 46,
+			message: 'The "aria-invalid" ARIA state is deprecated on the "button" role',
+			raw: 'aria-invalid="true"',
+		},
+	]);
 });
