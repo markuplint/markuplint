@@ -85,6 +85,7 @@ import {
 	keepsLightChildren,
 } from '../helper/tree-scope.js';
 import { referencedTextMayBeUnknown } from '../helper/unknown-content.js';
+import { maySetCheckedness } from '../helper/may-set-checkedness.js';
 import { tellsNothing, tellsNothingAsText } from '../helper/telling-attributes.js';
 import { treeMayHoldUnknownId } from '../helper/unknown-id.js';
 import {
@@ -4714,18 +4715,21 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
-	 * Checks whether code may set a state that the markup leaves out, such as the checkedness of an `input` without
-	 * `checked`: a directive (`v-model`, `x-model`, `bind:group`), a spread attribute, an `as` attribute, or a
-	 * pretender, as the markup of a component tells nothing of what it does with its state. An attribute with a
-	 * dynamic value that is not a directive (`id={a}`, `:value="a"`) sets no state other than its own.
+	 * Checks whether code may set the checkedness or the indeterminateness of the element beyond what its attributes
+	 * tell: a binding, a reference to the element or a spread attribute (`helper/may-set-checkedness.ts`), an `as`
+	 * attribute, or a pretender, as the markup of a component tells nothing of what it does with its state.
 	 *
 	 * `isUncheckedByMarkup` of `@markuplint/ml-spec`, which cannot import this package, calls it by name.
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @returns True if code may set the state
 	 */
-	mayHaveStateSetByCode(): boolean {
-		return this.pretenderContext != null || this.hasMutableAttributes(attr => !attr.isDirective);
+	mayHaveCheckednessSetByCode(): boolean {
+		return (
+			this.pretenderContext != null ||
+			this.#isMadeOfAsAttribute ||
+			this.attributes.some(attr => maySetCheckedness(attr, this))
+		);
 	}
 
 	/**

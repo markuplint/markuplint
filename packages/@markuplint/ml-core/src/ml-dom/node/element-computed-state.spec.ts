@@ -49,9 +49,9 @@ async function languageOf(framework: Framework): Promise<{ parser?: MLParser; sp
 async function stateOf(framework: Framework, code: string, name: string, pretenders?: readonly Pretender[]) {
 	const { parser, specs } = await languageOf(framework);
 	const document = createTestDocument(code, { parser, specs, pretenders });
-	const el = document.querySelector('input, Check');
-	const accessibility = el && document.getAccessibilityProp(el, '1.2');
-	const prop = accessibility && !accessibility.unknown ? accessibility.props?.[name] : undefined;
+	const el = document.querySelector('input, Check, button, td, div')!;
+	const accessibility = document.getAccessibilityProp(el, '1.2')!;
+	const prop = accessibility.unknown ? undefined : accessibility.props?.[name];
 	return prop && { value: prop.value, from: prop.from };
 }
 
@@ -74,6 +74,13 @@ describe('the computed aria-checked of a checkbox or radio button without `check
 		['vue', '<template><input type="checkbox" :id="id" :value="v" @change="f"></template>'],
 		['vue', '<template><input type="checkbox" :checked="false"></template>'],
 		['svelte', '<input type="checkbox" id={id} on:change={f} />'],
+		// Neither is a content attribute of HTML, so neither is a state of the element
+		['html', '<input type="checkbox" indeterminate>'],
+		['html', '<input type="checkbox" defaultchecked>'],
+		['html', '<input type="radio" defaultChecked>'],
+		['jsx', '<input type="checkbox" defaultChecked={false} />'],
+		['vue', '<template><input type="checkbox" v-once></template>'],
+		['vue', '<template><input type="checkbox" v-show="a" @click="f"></template>'],
 	] as const)('is false: %s %s', async (framework, code) => {
 		expect(await checkedOf(framework, code)).toStrictEqual(UNCHECKED);
 	});
@@ -88,6 +95,23 @@ describe('the computed aria-checked of a checkbox or radio button without `check
 		['alpine', '<input type="checkbox" x-model="a">'],
 		['vue', '<template><input type="checkbox" .checked="a"></template>'],
 		['vue', '<template><input type="checkbox" :checked.prop="a"></template>'],
+		['vue', '<template><input type="checkbox" :indeterminate="a"></template>'],
+		['alpine', '<input type="checkbox" :indeterminate="a">'],
+		// A spread attribute may give any of them
+		['jsx', '<input {...props} type="checkbox" />'],
+		['jsx', '<input type="checkbox" defaultindeterminate={a} />'],
+		['svelte', '<input type="checkbox" defaultindeterminate switch={a} />'],
+		// The element is handed to code, which may set its checkedness
+		['jsx', '<input type="checkbox" ref={r} />'],
+		['vue', '<template><input type="checkbox" ref="r"></template>'],
+		['vue', '<template><input type="checkbox" :ref="r"></template>'],
+		['vue', '<template><input type="checkbox" v-focus></template>'],
+		['svelte', '<input type="checkbox" bind:this={el} />'],
+		['svelte', '<input type="checkbox" use:act />'],
+		['svelte', '<input {@attach f} type="checkbox" />'],
+		['alpine', '<input type="checkbox" x-ref="r">'],
+		['alpine', '<input type="checkbox" x-init="a">'],
+		['alpine', '<input type="checkbox" x-effect="a">'],
 	] as const)('is not told when code may decide it: %s %s', async (framework, code) => {
 		expect(await checkedOf(framework, code)).toStrictEqual(NOT_TOLD);
 	});
@@ -110,6 +134,9 @@ describe('the computed value of a state whose HTML attribute is known only at ru
 		['vue', '<template><input type="checkbox" :disabled="a"></template>', 'disabled'],
 		['jsx', '<input type="number" max={a} />', 'valuemax'],
 		['ejs', '<input type="number" max="<%= a %>">', 'valuemax'],
+		// A spread attribute may override what is written before it
+		['jsx', '<button disabled {...props}>a</button>', 'disabled'],
+		['jsx', '<table><tbody><tr><td colSpan="2" {...props}>a</td></tr></tbody></table>', 'colspan'],
 	] as const)('is not told: %s %s', async (framework, code, name) => {
 		expect(await stateOf(framework, code, name)).toStrictEqual({ value: null, from: 'html-attr' });
 	});
@@ -121,5 +148,16 @@ describe('the computed value of a state whose HTML attribute is known only at ru
 		['ejs', '<input type="checkbox" checked="<%= a %>">', 'checked', 'true'],
 	] as const)('is told: %s %s', async (framework, code, name, value) => {
 		expect(await stateOf(framework, code, name)).toStrictEqual({ value, from: 'html-attr' });
+	});
+});
+
+describe('the computed value of a state whose ARIA attribute is known only at run time', () => {
+	test.each([
+		['jsx', '<input type="number" aria-valuemax={a} max="10" />', 'valuemax'],
+		['jsx', '<input type="range" aria-valuetext={a} />', 'valuetext'],
+		['vue', '<template><input type="range" :aria-valuetext="a"></template>', 'valuetext'],
+		['jsx', '<div role="slider" aria-valuenow="5" {...props}></div>', 'valuenow'],
+	] as const)('is not told: %s %s', async (framework, code, name) => {
+		expect(await stateOf(framework, code, name)).toStrictEqual({ value: null, from: 'aria-attr' });
 	});
 });
