@@ -79,7 +79,7 @@ export function hasRawHtml(element: MLASTElement) {
  *
  * What the HTML parser takes out of such an element (a `<p>` in a `<g>`) stays a child of it, as the template has it.
  *
- * Known limitation: an element of the same name in it (`<div is:raw><div></div></div>`) is a syntax error of the parser
+ * Not supported yet: an element of the same name in it (`<div is:raw><div></div></div>`) is a syntax error of the parser
  * of Astro files, which takes the first end tag of the name for the one of the element.
  *
  * @see https://docs.astro.build/en/reference/directives-reference/#israw
