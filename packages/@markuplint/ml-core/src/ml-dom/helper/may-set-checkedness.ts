@@ -31,6 +31,15 @@ const BINDS_PROPERTY =
 	/^(?:\.|prop:)(?:checked|indeterminate)(?:\.|$)|:(?:checked|indeterminate)(?:\.[a-z]+)*\.prop(?:\.|$)/;
 
 /**
+ * The namespaces of Solid that set the content attribute, which decides the checkedness under a name that the element
+ * does not have: `attr:checked`, `bool:checked`. `indeterminate` is not one, as HTML has no such attribute.
+ *
+ * @see https://github.com/solidjs/solid-docs/blob/main/src/routes/reference/jsx-attributes/attr.mdx
+ * @see https://github.com/solidjs/solid-docs/blob/main/src/routes/reference/jsx-attributes/bool.mdx
+ */
+const SETS_ATTRIBUTE = /^(?:attr|bool):(?:checked|defaultindeterminate)$/;
+
+/**
  * The properties that a framework sets by an attribute that HTML does not have. Written in HTML as it is, or left as a
  * text by a template language, such an attribute sets nothing.
  */
@@ -58,7 +67,12 @@ export function maySetCheckedness<T extends RuleConfigValue, O extends PlainData
 		return false;
 	}
 	const written = attr.nameNode?.raw ?? attr.name;
-	if (GIVES_CODE_THE_ELEMENT.test(written) || BINDS_PROPERTY.test(written) || attr.isNamedBy('ref')) {
+	if (
+		GIVES_CODE_THE_ELEMENT.test(written) ||
+		BINDS_PROPERTY.test(written) ||
+		SETS_ATTRIBUTE.test(written) ||
+		attr.isNamedBy('ref')
+	) {
 		return true;
 	}
 	return PROPS_OF_FRAMEWORKS.some(
