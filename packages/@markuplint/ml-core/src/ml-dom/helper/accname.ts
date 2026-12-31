@@ -13,13 +13,12 @@ import type {
 } from '@markuplint/ml-spec';
 
 import {
-	answerForAnyName,
+	askOfRole,
 	ARIA_RECOMMENDED_VERSION,
 	computeAccessibleName,
 	computeHostLanguageLabel,
 	computeReferencedTextAlternative,
 	findNamingFigcaption,
-	getComputedRole,
 	hasClosedText,
 	EMBEDDED_CONTROL_ROLES,
 	isHiddenFromName,
@@ -377,8 +376,12 @@ function createMLCoreResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		allowsNameFromContent(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			return answerForAnyName(
-				() => !!getComputedRole(doc.specs, target as Element, version).role?.accessibleNameFromContent,
+			return askOfRole(
+				doc.specs,
+				target as Element,
+				version,
+				'name-from-content',
+				({ role }) => !!role?.accessibleNameFromContent,
 			);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -397,17 +400,14 @@ function createMLCoreResolver(
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isEmbeddedControl(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			return answerForAnyName(() => {
-				const { role } = getComputedRole(doc.specs, target as Element, version);
-				return role?.name ? EMBEDDED_CONTROL_ROLES.has(role.name) : isNativeEmbeddedControl(target);
-			});
+			return askOfRole(doc.specs, target as Element, version, 'embedded-control', ({ role }) =>
+				role?.name ? EMBEDDED_CONTROL_ROLES.has(role.name) : isNativeEmbeddedControl(target),
+			);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		isExposedAsPresentational(target: AccnameElement): boolean {
 			// TODO: Remove cast when getComputedRole accepts AccnameElement (#3178)
-			return answerForAnyName(() =>
-				isExposedAsPresentational(getComputedRole(doc.specs, target as Element, version)),
-			);
+			return askOfRole(doc.specs, target as Element, version, 'presentational', isExposedAsPresentational);
 		},
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 		getPrecomputedName(target: AccnameElement): string | null {

@@ -4241,18 +4241,24 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	#accessibleNameResult(version: ARIAVersion): AccnameResult {
 		// A role that depends on whether the element has a name (`:aria(has name)` of the spec) may be asked by the
 		// computation of the name itself, when the answer is not the same with and without one (`answerForAnyName`): no
-		// name is known then
+		// name is known then, and the computation is repeated when one comes out
 		return this.#answerOfName<AccnameResult>(
 			`name:${version}`,
 			() => getAccnameResult(this, version),
 			() => ({ name: '', source: null }),
+			(a, b) => a.name === b.name && a.source === b.source,
 		);
 	}
 
-	#answerOfName<A>(question: string, compute: () => A, whenInProgress?: () => A): A {
+	#answerOfName<A>(
+		question: string,
+		compute: () => A,
+		whenInProgress?: () => A,
+		isSame?: (a: A, b: A) => boolean,
+	): A {
 		// While the elements begin to pretend one after another, a name is not yet what it will be
 		const cache = isSettled(this.ownerMLDocument) ? (this.#nameAnswers as Map<string, A>) : null;
-		return memoizeAnswer(cache, this, question, compute, whenInProgress);
+		return memoizeAnswer(cache, this, question, compute, whenInProgress, isSame);
 	}
 
 	/**
@@ -4282,8 +4288,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * The role of an element depends on its name (`:aria(has name)` in the spec) and its name on its
 	 * role, so this is called from inside the computation it makes. A call for an element that is being
-	 * computed answers from the reference above, and what was computed from that answer is not kept
-	 * (`memoizeAnswer` of `@markuplint/ml-spec`).
+	 * computed answers from the reference above at first, and the computation is repeated when another answer
+	 * comes out (`memoizeAnswer` of `@markuplint/ml-spec`).
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @see https://w3c.github.io/accname/#comp_name_from_content
@@ -4307,6 +4313,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				mayBeNamedByReference() ||
 				(this.ownerMLDocument.hasConditionalNode && hasText(getAccnameOfEveryBranch(this, version))),
 			mayBeNamedByReference,
+			(a, b) => a === b,
 		);
 	}
 

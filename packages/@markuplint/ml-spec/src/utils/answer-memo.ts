@@ -4,18 +4,25 @@
  *
  * A name reads roles (whether an element allows a name from its content), and a role reads names (a condition of the
  * ARIA spec such as `:aria(has name)` of a `section`), so the computation of an answer can ask for the same answer
- * again. Three things follow from it, which this module keeps in one place:
+ * again. Four things follow from it, which this module keeps in one place:
  *
- * 1. **It ends.** A question for an answer that is being computed gets a provisional answer (`whenInProgress`).
- * 2. **A provisional answer is not kept.** What was computed from a provisional answer of another computation is
- *    itself provisional: kept after that computation, it would make an answer depend on the order in which the
- *    elements are asked. It is kept until that computation ends, as the same question comes many times within
- *    it: without that, the time would grow exponentially with the depth of the elements.
- * 3. **A name is not read when it does not matter.** When each of n elements has a role that reads its name, and a name
- *    that reads the roles of all n (sections that are named by the element that holds them), every subset of them is in
- *    progress once, with provisional answers of its own: 2^n computations. So a role is asked for through
- *    {@link answerForAnyName} by the computation of a name, and by the computation of a role for the parts of it that seldom
- *    depend on a name (the permitted roles, the conditions that the markup does not decide).
+ * 1. **It ends.** A question for an answer that is being computed gets a guess: first a provisional answer
+ *    (`whenInProgress`), and later the answer that the computation came to the last time.
+ * 2. **No answer rests on a wrong guess.** The outermost computation of a cycle is repeated until each guess in it is the
+ *    answer that came out, so that all the answers of the cycle agree with each other, and then they are kept. For that the
+ *    question has to say when two answers are the same (`isSame`). Several sets of answers may agree (each of two elements
+ *    is named only if the other is not): the element that is asked first decides between them, and an answer that was the
+ *    same for each name ({@link answerForAnyName}) may come from another set.
+ *    Until then an answer that rests on a guess is kept only as long as the outermost computation that it depends on:
+ *    dropped with an inner one, it would be computed once for each set of the elements that are in progress, which are 2^n.
+ * 3. **A cycle that does not settle ends, too.** When a guess comes back to a wrong answer too many times
+ *    ({@link MAX_RETURNS}), is corrected too many times ({@link MAX_CORRECTIONS}), or cannot be compared, the answer is the
+ *    one of the first pass, and no other answer that rests on such a guess is kept. Such an answer may depend on which
+ *    element is asked first.
+ * 4. **A name is not read when it does not matter.** Most roles are the same with and without a name, and there is no
+ *    cycle without the name. So a role is asked for through {@link answerForAnyName} by the computation of a name, and by the
+ *    computation of a role for the parts of it that seldom depend on a name (the permitted roles, the conditions that the
+ *    markup does not decide).
  *
  * An answer is not kept either when what it is about may change: an element of a live DOM, and one of
  * `@markuplint/ml-core` while a component is read as it is written (`MLElement#readAsWritten`) and not as the element that
@@ -24,16 +31,13 @@
  * kept. Nothing changes while a question is answered, so what was computed for it is kept until then: the time would grow
  * exponentially otherwise, as above.
  *
- * Known bug: the time still doubles with each element whose name decides a role that its own name reads, as nothing
- * can be left out there. An example is a `listbox` in an `article` with many `<aside aria-labelledby>`, each of which is
- * named by the `listbox` and holds an `<input role="option">`: the `input` is an `option` only if the `aside` is `generic`,
- * which it is without a name.
- *
  * The state is module-level on purpose: a computation is synchronous and runs on one thread, so what is in progress
  * is a property of the call stack, whichever document the elements belong to.
  *
  * @module
  */
+
+import { isFatalError } from '@markuplint/shared';
 
 /**
  * A computation in progress whose answer another one may depend on.
@@ -46,15 +50,84 @@ type Computation = {
 	readonly about: object;
 	readonly question: string;
 	/**
+	 * It is a trial of {@link answerForAnyName}, so what depends on it does not hold for the next trial.
+	 */
+	readonly isTrial?: true;
+	/**
 	 * The answers that hold only until this computation ends.
 	 */
 	provisionals?: Map<object, Map<string, Provisional>>;
+	/**
+	 * What was given for its answer while it was in progress, when it was asked for.
+	 */
+	guess?: { readonly answer: unknown };
+	/**
+	 * What came out for the guess, once the computation has ended. Absent when it failed, so no other answer that rests on
+	 * the guess is kept.
+	 */
+	outcome?: Doubt;
+};
+
+/**
+ * What an answer rests on: nothing but the right guesses, a wrong one (another pass has a better one), or one of which that
+ * is not known (another pass does not help).
+ */
+type Doubt = typeof NO_DOUBT | typeof WRONG_GUESS | typeof UNKNOWN_GUESS;
+const NO_DOUBT = 0;
+const WRONG_GUESS = 1;
+const UNKNOWN_GUESS = 2;
+
+/**
+ * What a computation has read so far.
+ */
+type Reading = {
+	/** The computations in progress whose guess it has used */
+	readonly dependencies: Set<Computation>;
+	/** What came out for the guesses of the computations that have ended */
+	doubt: Doubt;
+	/** The last computation in it that failed: whoever handled the error has read as much as that one */
+	failed: Reading | null;
+	/** The one that failed before this one, when it has failed itself */
+	failedBefore: Reading | null;
 };
 
 type Provisional = {
 	readonly answer: unknown;
 	readonly dependencies: ReadonlySet<Computation>;
+	readonly doubt: Doubt;
+	/** Keeps it as a final answer */
+	readonly settle: () => void;
 };
+
+/**
+ * How many times a guess is corrected to an answer that it was before. A cycle that does not settle comes back to the same
+ * answers again and again. The number of the corrections does not tell it: a name that is made of many elements may get
+ * another part in each pass.
+ */
+const MAX_RETURNS = 8;
+
+/**
+ * How many times one guess is corrected at all, so that a cycle whose answers only grow ends, too.
+ */
+const MAX_CORRECTIONS = 1000;
+
+type BetterGuess = {
+	readonly answer: unknown;
+	/** The wrong ones, from the provisional answer on */
+	readonly earlier: readonly unknown[];
+	readonly returns: number;
+};
+
+/**
+ * The answers to guess with in the next pass, of the computations whose guess was wrong.
+ */
+type BetterGuesses = {
+	readonly answers: Map<object, Map<string, BetterGuess>>;
+	/** How many guesses were corrected */
+	corrected: number;
+};
+
+let betterGuesses: BetterGuesses = { answers: new Map(), corrected: 0 };
 
 /**
  * The computations in progress, from the outermost to the innermost.
@@ -62,10 +135,10 @@ type Provisional = {
 const inProgress: Computation[] = [];
 
 /**
- * The computations whose provisional answer the innermost computation (a memoized question, or a trial of
- * {@link answerForAnyName}) has used so far, or `null` when none runs.
+ * What the innermost computation (a memoized question, or a trial of {@link answerForAnyName}) has read so far, or `null`
+ * when none runs.
  */
-let currentDependencies: Set<Computation> | null = null;
+let current: Reading | null = null;
 
 /**
  * The final answers that have no cache. They hold until the outermost question is answered.
@@ -76,9 +149,8 @@ let passingAnswers: Map<object, Map<string, unknown>> | null = null;
  * Returns the answer to a question about an element, from the cache or computed. It is for `@markuplint/ml-core`, which
  * shares what is in progress with the algorithms of this package, and is not meant for the author of a rule.
  *
- * An answer is stored in `cache` when it is final, that is, when it does not depend on the provisional answer of a
- * computation that is still in progress. The provisional answer that a computation gave to itself does not count: it
- * is part of how the answer is defined.
+ * An answer is stored in `cache` when it is final, that is, when it does not depend on a computation that is still in
+ * progress. One that does is stored there when that computation has ended and every guess was right (see the module comment).
  *
  * @template T - The type of the answer
  * @param cache - Where the final answers about the element are kept, or `null` when it may change ({@link getAnswers}, an
@@ -88,6 +160,8 @@ let passingAnswers: Map<object, Map<string, unknown>> | null = null;
  * @param compute - Computes the answer
  * @param whenInProgress - Gives the provisional answer to the same question asked while `compute` runs. A question
  * without it must not be asked again by its own computation, except through another question that has it.
+ * @param isSame - Whether two answers are the same. Without it, a provisional answer that was given is never replaced by
+ * the answer that came out, so `compute` may run on a wrong one.
  * @returns The answer
  */
 export function memoizeAnswer<T>(
@@ -96,7 +170,13 @@ export function memoizeAnswer<T>(
 	question: string,
 	compute: () => T,
 	whenInProgress?: () => T,
+	isSame?: (a: T, b: T) => boolean,
 ): T {
+	if (!current) {
+		// The outermost question: what is kept until it is answered is dropped by `run`, whether or not it fails
+		return run(null, () => memoizeAnswer(cache, subject, question, compute, whenInProgress, isSame)).answer;
+	}
+
 	const kept = cache ?? passingAnswers?.get(subject);
 	const cached = kept?.get(question);
 	if (cached !== undefined || kept?.has(question)) {
@@ -107,7 +187,7 @@ export function memoizeAnswer<T>(
 	for (const computation of inProgress) {
 		const provisional = computation.provisionals?.get(about)?.get(question);
 		if (provisional) {
-			dependOn(provisional.dependencies);
+			readAsWell(current, provisional);
 			return provisional.answer as T;
 		}
 	}
@@ -115,29 +195,139 @@ export function memoizeAnswer<T>(
 	if (whenInProgress) {
 		const same = inProgress.find(computation => computation.about === about && computation.question === question);
 		if (same) {
-			currentDependencies?.add(same);
-			return whenInProgress();
+			current.dependencies.add(same);
+			same.guess ??= betterGuesses.answers.get(about)?.get(question) ?? { answer: whenInProgress() };
+			return same.guess.answer as T;
 		}
 	}
 
-	const isOutermost = !currentDependencies;
-	const { answer, dependencies } = run(whenInProgress ? { about, question } : null, compute);
-
-	const innermost = inProgress.findLast(computation => dependencies.has(computation));
-	if (!innermost) {
-		if (cache) {
-			cache.set(question, answer);
-		} else if (!isOutermost) {
-			passingAnswers ??= new Map();
-			keep(passingAnswers, subject, question, answer);
+	let ofFirstPass: { readonly answer: T } | null = null;
+	for (;;) {
+		const corrected = betterGuesses.corrected;
+		const own: Computation | null = whenInProgress ? { about, question } : null;
+		const { answer, reading } = run(own, compute);
+		// What it depends on, from the outermost to the innermost. A trial among them, or between two of them, is what it
+		// holds for: a guess of a computation in the trial may be right on the assumption alone.
+		const isUsed = (computation: Computation) => reading.dependencies.has(computation);
+		const outermost = inProgress.findIndex(isUsed);
+		const innermost = inProgress.findLastIndex(isUsed);
+		const trial =
+			outermost === -1
+				? undefined
+				: inProgress.slice(outermost, innermost + 1).findLast(computation => computation.isTrial);
+		if (own) {
+			own.outcome = own.guess ? checkGuess(own, own.guess.answer as T, answer, isSame, !!trial) : NO_DOUBT;
+			reading.doubt = moreDoubtful(reading.doubt, own.outcome);
 		}
-		return answer;
-	}
 
-	dependOn(dependencies);
-	innermost.provisionals ??= new Map();
-	keep(innermost.provisionals, about, question, { answer, dependencies });
-	return answer;
+		const settle = (final: T) => {
+			if (cache) {
+				cache.set(question, final);
+			} else {
+				passingAnswers ??= new Map();
+				keep(passingAnswers, subject, question, final);
+			}
+		};
+
+		// A wrong guess that a trial made is not corrected, so what rests on it is dropped with the trial, too
+		const holder =
+			outermost === -1
+				? undefined
+				: (trial ??
+					(reading.doubt === WRONG_GUESS
+						? inProgress.slice(outermost).findLast(computation => computation.isTrial)
+						: undefined) ??
+					inProgress[outermost]);
+		if (holder) {
+			// It is part of the cycle of a computation around it, which is the one to be repeated
+			readAsWell(current, reading);
+			holder.provisionals ??= new Map();
+			for (const [subjectOfInner, answers] of own?.provisionals ?? []) {
+				for (const [questionOfInner, inner] of answers) {
+					// What was computed on the way agrees with this answer. Computed again after the cycle, it might not.
+					keep(holder.provisionals, subjectOfInner, questionOfInner, {
+						...inner,
+						dependencies: new Set([...inner.dependencies, ...reading.dependencies]),
+						doubt: moreDoubtful(inner.doubt, reading.doubt),
+					});
+				}
+			}
+			keep(holder.provisionals, about, question, {
+				answer,
+				dependencies: reading.dependencies,
+				doubt: reading.doubt,
+				settle: () => settle(answer),
+			});
+			return answer;
+		}
+
+		ofFirstPass ??= { answer };
+		if (reading.doubt === WRONG_GUESS && betterGuesses.corrected > corrected) {
+			continue;
+		}
+		for (const answers of own?.provisionals?.values() ?? []) {
+			for (const provisional of answers.values()) {
+				if (
+					provisional.doubt === NO_DOUBT &&
+					[...provisional.dependencies].every(({ outcome }) => outcome === NO_DOUBT)
+				) {
+					provisional.settle();
+				}
+			}
+		}
+		const final = reading.doubt === NO_DOUBT ? answer : ofFirstPass.answer;
+		settle(final);
+		return final;
+	}
+}
+
+/**
+ * Compares the answer that came out with what was given for it, and has the next pass begin with it when it is another one.
+ */
+function checkGuess<T>(
+	{ about, question }: Computation,
+	guess: T,
+	answer: T,
+	isSame: ((a: T, b: T) => boolean) | undefined,
+	isOfTrial: boolean,
+): Doubt {
+	if (!isSame) {
+		return UNKNOWN_GUESS;
+	}
+	if (isSame(guess, answer)) {
+		return NO_DOUBT;
+	}
+	if (isOfTrial) {
+		// It is not the answer for the names as they are
+		return WRONG_GUESS;
+	}
+	const previous = betterGuesses.answers.get(about)?.get(question);
+	const earlier = [...(previous?.earlier ?? []), guess];
+	const returns = (previous?.returns ?? 0) + (earlier.some(wrong => isSame(wrong as T, answer)) ? 1 : 0);
+	if (returns > MAX_RETURNS || earlier.length > MAX_CORRECTIONS) {
+		return UNKNOWN_GUESS;
+	}
+	keep(betterGuesses.answers, about, question, { answer, earlier, returns });
+	betterGuesses.corrected++;
+	return WRONG_GUESS;
+}
+
+function moreDoubtful(a: Doubt, b: Doubt): Doubt {
+	return a > b ? a : b;
+}
+
+/**
+ * Adds what an answer rests on to what the computation that uses the answer has read.
+ */
+function readAsWell(reading: Reading, { dependencies, doubt }: Pick<Provisional, 'dependencies' | 'doubt'>) {
+	reading.doubt = moreDoubtful(reading.doubt, doubt);
+	for (const computation of dependencies) {
+		if (computation.outcome === undefined) {
+			reading.dependencies.add(computation);
+		} else {
+			reading.doubt = moreDoubtful(reading.doubt, computation.outcome);
+		}
+	}
 }
 
 /**
@@ -146,35 +336,46 @@ export function memoizeAnswer<T>(
  * @template T - The type of the answer
  * @param own - The computation, while which it is in progress, or `null` when nothing may depend on it
  * @param compute - Computes the answer
- * @returns The answer, with the other computations in progress whose provisional answer it depends on
+ * @returns The answer, with what it rests on apart from the guess of itself
  */
-function run<T>(
-	own: Computation | null,
-	compute: () => T,
-): { readonly answer: T; readonly dependencies: ReadonlySet<Computation> } {
-	const dependencies = new Set<Computation>();
+function run<T>(own: Computation | null, compute: () => T): { readonly answer: T; readonly reading: Reading } {
+	const reading: Reading = { dependencies: new Set(), doubt: NO_DOUBT, failed: null, failedBefore: null };
 	const depth = inProgress.length;
-	const outerDependencies = currentDependencies;
+	const outer = current;
+	let isDone = false;
 	let answer: T;
 	try {
 		if (own) {
 			inProgress.push(own);
 		}
-		currentDependencies = dependencies;
+		current = reading;
 		answer = compute();
+		isDone = true;
 	} finally {
-		// Assignments, not calls: when the stack overflows (elements nested by the thousands) a call here may fail, too,
-		// and what is left would be taken for in progress ever after
+		// Assignments first, and no call before them: when the stack overflows (elements nested by the thousands) a call may
+		// fail here, too, and what is left would be taken for in progress ever after
 		inProgress.length = depth;
-		currentDependencies = outerDependencies;
-		if (!outerDependencies) {
+		current = outer;
+		if (!isDone && outer) {
+			reading.failedBefore = outer.failed;
+			outer.failed = reading;
+		}
+		if (!outer) {
 			passingAnswers = null;
+			betterGuesses = { answers: new Map(), corrected: 0 };
+		}
+	}
+	const failures = [reading.failed];
+	for (let failure = failures.pop(); failure !== undefined; failure = failures.pop()) {
+		if (failure) {
+			readAsWell(reading, failure);
+			failures.push(failure.failed, failure.failedBefore);
 		}
 	}
 	if (own) {
-		dependencies.delete(own);
+		reading.dependencies.delete(own);
 	}
-	return { answer, dependencies };
+	return { answer, reading };
 }
 
 /**
@@ -201,11 +402,14 @@ const EXTRA_TRIALS = 8;
 /**
  * Answers a question about roles without a name when the answer is the same whether or not the elements have one, and
  * with the names otherwise. It is for the questions about roles that the computation of a name asks, itself or through the
- * computation of a role: its time grows exponentially when each role that it reads reads a name again (see the module
+ * computation of a role: a role that reads a name again makes a cycle, which is computed more than once (see the module
  * comment). It is exported for `@markuplint/ml-core` and is not meant for the author of a rule.
  *
  * The question is tried with every name that it asks for ({@link hasNameOrAssumed}) assumed to be there and not to be there, in
- * each combination, until two answers differ or the trials run out ({@link EXTRA_TRIALS}). Then it is asked with the names.
+ * each combination, until two answers differ, one rests on a guess of an answer that is being computed, or the trials run
+ * out ({@link EXTRA_TRIALS}). Then it is asked with the names. A question that asks others through this function in turn is
+ * tried once for each combination of them, so the answer of a question that many elements ask is to be kept
+ * (`askOfRole`).
  *
  * @template T - The type of the answer, which is compared with `===`
  * @param ask - Asks the question, more than once
@@ -213,21 +417,31 @@ const EXTRA_TRIALS = 8;
  */
 export function answerForAnyName<T extends boolean | number | string | null | undefined>(ask: () => T): T {
 	const outer = assumption;
-	const dependencies = new Set<Computation>();
 	const answers = new Set<T>();
 	let given: boolean[] = [];
 	let names = 0;
 	for (let i = 0; i < names + EXTRA_TRIALS; i++) {
 		// `about` is a new object, so no question is taken for this one: it is a computation only so that what is computed on
 		// the assumption is dropped with it
-		const trial: Assumption = { computation: { about: {}, question: 'assumption' }, given, asked: [] };
+		const trial: Assumption = {
+			computation: { about: {}, question: 'assumption', isTrial: true },
+			given,
+			asked: [],
+		};
 		try {
 			assumption = trial;
-			const result = run(trial.computation, ask);
-			answers.add(result.answer);
-			for (const dependency of result.dependencies) {
-				dependencies.add(dependency);
+			const { answer, reading } = run(trial.computation, ask);
+			if (reading.dependencies.size > 0 || reading.doubt !== NO_DOUBT) {
+				// It rests on a guess, which is made for the names as they are
+				break;
 			}
+			answers.add(answer);
+		} catch (error: unknown) {
+			if (isFatalError(error)) {
+				throw error;
+			}
+			// It may fail on the assumption only
+			break;
 		} finally {
 			assumption = outer;
 		}
@@ -239,7 +453,6 @@ export function answerForAnyName<T extends boolean | number | string | null | un
 		given = trial.asked.map(({ isNamed }) => isNamed);
 		const last = given.lastIndexOf(true);
 		if (last === -1) {
-			dependOn(dependencies);
 			return [...answers][0]!;
 		}
 		given = [...given.slice(0, last), false];
@@ -261,7 +474,7 @@ export function hasNameOrAssumed(el: object, version: string, read: () => boolea
 	if (!assumption) {
 		return read();
 	}
-	currentDependencies?.add(assumption.computation);
+	current?.dependencies.add(assumption.computation);
 	const { asked, given } = assumption;
 	const known = asked.find(name => name.el === el && name.version === version);
 	if (known) {
@@ -276,15 +489,6 @@ function keep<T>(answers: Map<object, Map<string, T>>, about: object, question: 
 	const answersAbout = answers.get(about) ?? new Map<string, T>();
 	answersAbout.set(question, answer);
 	answers.set(about, answersAbout);
-}
-
-function dependOn(dependencies: ReadonlySet<Computation>) {
-	if (!currentDependencies) {
-		return;
-	}
-	for (const computation of dependencies) {
-		currentDependencies.add(computation);
-	}
 }
 
 /**
