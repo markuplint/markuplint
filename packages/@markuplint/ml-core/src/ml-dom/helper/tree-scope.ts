@@ -407,7 +407,7 @@ function* getTemplatesOfHost<T extends RuleConfigValue, O extends PlainData>(
  * allowed. The parser would not attach one to the top level of a fragment parsed through `innerHTML`,
  * but whether a file is that is not something its markup says.
  *
- * Known limitation: a custom element definition may disable the shadow root (`disable shadow`),
+ * Can't be detected: a custom element definition may disable the shadow root (`disable shadow`),
  * which only the script that defines the element tells. It is taken as not disabled.
  *
  * @template T - The rule configuration value type

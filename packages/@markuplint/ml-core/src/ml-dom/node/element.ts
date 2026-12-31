@@ -280,9 +280,9 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * `'authored'` and counts like one written directly: the scanners of `pretenders.auto` end a chain at such a name when
 	 * they cannot resolve it, and what that component renders is not known.
 	 *
-	 * Known limitation: the hyphen test is only the hyphen. A pretender target named after a reserved
+	 * The hyphen test is only the hyphen. A pretender target named after a reserved
 	 * hyphenated name (`annotation-xml`, `font-face`, ...) counts as custom here, whereas the same
-	 * element written directly does not. `isTreatedAsCustom` shares the limitation.
+	 * element written directly does not. `isTreatedAsCustom` does the same.
 	 */
 	get isCustomElement(): boolean {
 		if (this.pretenderContext?.type === 'pretender') {
