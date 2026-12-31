@@ -408,3 +408,28 @@ test('[no-contradictory-aria-prop-030] an element whose type is known only when 
 		(await mlRuleTest(rule, '<input type={t} checked aria-checked="false" />', config)).violations,
 	).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'@markuplint/jsx-parser',
+		'@markuplint/react-spec',
+		'<input type="checkbox" defaultChecked aria-checked="true" />',
+	],
+	['@markuplint/jsx-parser', '@markuplint/react-spec', '<input type="radio" {...p} aria-checked="true" />'],
+	[
+		'@markuplint/vue-parser',
+		'@markuplint/vue-spec',
+		'<template><input type="checkbox" v-model="a" aria-checked="true"></template>',
+	],
+	[
+		'@markuplint/svelte-parser',
+		'@markuplint/svelte-spec',
+		'<input type="checkbox" bind:group={a} aria-checked="true" />',
+	],
+])(
+	'[no-contradictory-aria-prop-031] code that may decide the checkedness has no implicit property to contradict: %s',
+	async (parser, specs, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser }, specs: { '.*': specs } });
+		expect(violations).toStrictEqual([]);
+	},
+);

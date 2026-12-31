@@ -2,7 +2,7 @@ import type { Options } from '../types.js';
 import type { AttrChecker } from '@markuplint/ml-core';
 import type { ARIAProperty, Attribute } from '@markuplint/ml-spec';
 
-import { isAriaTrue, isValidAriaValueType } from '@markuplint/ml-spec';
+import { isAriaTrue, isUncheckedByMarkup, isValidAriaValueType } from '@markuplint/ml-spec';
 import { asciiLowerCase } from '@markuplint/shared';
 
 import { resolveAttrEligibility } from '../../attr-eligibility.js';
@@ -12,7 +12,8 @@ import { isSameAsNative } from './equivalent-value.js';
 /**
  * Without the native attribute, only `checked` has an implicit value that
  * `aria-*="true"` contradicts: the checkedness of the element can be in
- * opposition to `aria-checked`. ARIA in HTML §4.2 lets authors use
+ * opposition to `aria-checked`, where the markup tells that the element is
+ * unchecked (`isUncheckedByMarkup` of `@markuplint/ml-spec`). ARIA in HTML §4.2 lets authors use
  * `aria-required`, `aria-disabled` and `aria-readonly` in place of their native
  * attributes, and forbids only the value `"false"` beside the native attribute.
  *
@@ -146,7 +147,8 @@ export const checkingContradictoryAriaProp: AttrChecker<
 				isAriaTrue(attr.value) &&
 				IMPLICIT_STATE_ATTRS.has(equivalentHtmlAttr.htmlAttrName) &&
 				!equivalentHtmlAttr.isNotStrictEquivalent &&
-				htmlAttrSpec?.type === 'Boolean'
+				htmlAttrSpec?.type === 'Boolean' &&
+				isUncheckedByMarkup(attr.ownerElement)
 			) {
 				return {
 					scope: attr,

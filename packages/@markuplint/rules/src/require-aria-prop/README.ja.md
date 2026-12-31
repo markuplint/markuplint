@@ -24,6 +24,11 @@ ARIA属性の名前は、[`no-unknown-attr`](/docs/rules/no-unknown-attr#attribu
 
 <!-- textlint-enable ja-technical-writing/ja-no-mixed-period -->
 
+要素が自分で与える状態は、書かなくても報告しません。
+
+- 要素の暗黙のロールと同じロールを書いた場合。`<h1 role="heading">`や`<input type="range" role="slider">`などです（ロールの指定そのものは[`no-redundant-role`](/docs/rules/no-redundant-role)が報告します）。
+- チェックボックスとラジオボタンの`input`の`aria-checked`。`checked`属性が与え、属性がなければ未チェックを表します。`<input type="checkbox" role="switch">`はオフのスイッチです。ARIA in HTMLは、これらの要素に`aria-checked`を指定することを禁じています。
+
 :::note[条件付き必須: `separator`]
 
 `separator`ロールでは、要素がフォーカス可能な場合（`tabindex`を持つ場合や、`<button>`や`<a href>`などのインタラクティブコンテンツである場合）にだけ`aria-valuenow`が必須です。フォーカスできない`<div role="separator">`は、[WAI-ARIA](https://w3c.github.io/aria/#separator)に従って静的な構造上の区切りとして扱うため、`aria-valuenow`は不要です。`aria-valuemin`と`aria-valuemax`は、どのバージョンのWAI-ARIAでも必須ではありません。WAI-ARIA 1.1の表には必須として載っていますが、ロールの本文が求めているのは、値が暗黙の`0`と`100`と異なる場合だけです。

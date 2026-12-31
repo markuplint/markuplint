@@ -21,7 +21,7 @@ Cite: [ARIA in HTML §4.2 Requirements for use of ARIA attributes in place of eq
 
 Cite: [ARIA in HTML §4.2 Requirements for use of ARIA attributes in place of equivalent HTML attributes](https://www.w3.org/TR/html-aria/#docconformance-attr)
 
-When the element doesn't have the native attribute, you can use `aria-required`, `aria-disabled` and `aria-readonly` in place of `required`, `disabled` and `readonly`, so `<input type="text" aria-required="true">` is not reported. `aria-checked` is the exception: on an element that allows `checked`, `aria-checked="true"` without `checked` is reported as contradicting the implicit `checked`, because the checkedness of the element can differ from it:
+When the element doesn't have the native attribute, you can use `aria-required`, `aria-disabled` and `aria-readonly` in place of `required`, `disabled` and `readonly`, so `<input type="text" aria-required="true">` is not reported. `aria-checked` is the exception: on an element that allows `checked`, `aria-checked="true"` without `checked` is reported as contradicting the implicit `checked`, because the checkedness of the element can differ from it. It is not reported where the markup does not tell the checkedness, such as with React's `defaultChecked`, Vue's `v-model` or a spread attribute:
 
 > Authors MAY use the aria-required attribute on any element that is allowed the required attribute in HTML, or any element with a WAI-ARIA role which allows the aria-required attribute.
 

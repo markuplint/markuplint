@@ -189,19 +189,11 @@ test('[require-aria-prop-020] of two `role` attributes, the one that the element
 	]);
 });
 
-test('[require-aria-prop-021] a property that a native attribute gives does not hide another that is missing', async () => {
+test('[require-aria-prop-021] an explicit role that is the implicit role requires no property', async () => {
 	const { violations } = await mlRuleTest(rule, '<input type="number" role="spinbutton" max="10" min="0">', {
 		rule: { options: { version: '1.1' } },
 	});
-	expect(violations).toStrictEqual([
-		{
-			severity: 'error',
-			line: 1,
-			col: 1,
-			message: 'Require the "aria-valuenow" ARIA property on the "spinbutton" role',
-			raw: '<input type="number" role="spinbutton" max="10" min="0">',
-		},
-	]);
+	expect(violations).toStrictEqual([]);
 });
 
 test.each([
@@ -347,21 +339,13 @@ test('[require-aria-prop-034] defaultindeterminate, a proposal, gives the aria-c
 	).toStrictEqual([]);
 });
 
-test('[require-aria-prop-035] defaultindeterminate gives no aria-checked to a role that takes no mixed', async () => {
+test('[require-aria-prop-035] a switch with defaultindeterminate is unchecked without checked, which gives its aria-checked', async () => {
 	expect(
 		(await mlRuleTest(rule, '<input type="checkbox" role="switch" defaultindeterminate>')).violations,
-	).toStrictEqual([
-		{
-			severity: 'error',
-			line: 1,
-			col: 1,
-			message: 'Require the "aria-checked" ARIA state on the "switch" role',
-			raw: '<input type="checkbox" role="switch" defaultindeterminate>',
-		},
-	]);
+	).toStrictEqual([]);
 });
 
-test('[require-aria-prop-036] an explicit menuitemcheckbox role asks for aria-checked, the element does not', async () => {
+test('[require-aria-prop-036] a menuitemcheckbox element gives its aria-checked whether its role is written or not', async () => {
 	expect(
 		(
 			await mlRuleTest(
@@ -369,15 +353,7 @@ test('[require-aria-prop-036] an explicit menuitemcheckbox role asks for aria-ch
 				'<div><menubar><menuitemcheckbox role="menuitemcheckbox">A</menuitemcheckbox><menuitemcheckbox>B</menuitemcheckbox><menuitemradio role="menuitemradio" aria-checked="true">C</menuitemradio></menubar></div>',
 			)
 		).violations,
-	).toStrictEqual([
-		{
-			severity: 'error',
-			line: 1,
-			col: 15,
-			message: 'Require the "aria-checked" ARIA state on the "menuitemcheckbox" role',
-			raw: '<menuitemcheckbox role="menuitemcheckbox">',
-		},
-	]);
+	).toStrictEqual([]);
 });
 
 test('[require-aria-prop-037] a required state that a spread may set is not read as absent', async () => {
@@ -392,4 +368,61 @@ test('[require-aria-prop-038] a required state that a component whose `as` attri
 		parser: { '.*': '@markuplint/jsx-parser' },
 	});
 	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	'<input type="checkbox" role="switch">',
+	'<input type="checkbox" role="switch" aria-checked="false">',
+	'<input type="checkbox" role="menuitemcheckbox">',
+	'<input type="radio" role="menuitemradio">',
+	'<input type="checkbox" role="checkbox">',
+	'<input type="radio" role="radio">',
+	'<h1 role="heading">a</h1>',
+	'<select role="combobox"><option>a</option></select>',
+	'<input type="range" role="slider">',
+	// A radio button is unchecked as well, though ARIA in HTML lets `checked` stand for the state of a `menuitemradio` alone
+	'<input type="radio" role="switch">',
+])('[require-aria-prop-039] a state that the element gives itself is not required to be written: %s', async html => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+});
+
+test.each([
+	['<div role="switch"></div>', 'aria-checked', 'state', 'switch'],
+	['<div role="heading"></div>', 'aria-level', 'property', 'heading'],
+	['<input type="text" role="switch">', 'aria-checked', 'state', 'switch'],
+	['<input type="checkbox" role="slider">', 'aria-valuenow', 'property', 'slider'],
+])('[require-aria-prop-040] a state that the element does not give is required: %s', async (html, name, type, role) => {
+	expect((await mlRuleTest(rule, html)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: `Require the "${name}" ARIA ${type} on the "${role}" role`,
+			raw: html.slice(0, html.indexOf('>') + 1),
+		},
+	]);
+});
+
+test.each(['<input type={t} role="switch" />', '<input type={t} role="slider" />'])(
+	'[require-aria-prop-041] a type known only at run time may give the state: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html, { parser: { '.*': '@markuplint/jsx-parser' } })).violations).toStrictEqual(
+			[],
+		);
+	},
+);
+
+test('[require-aria-prop-042] a property that a native attribute gives does not hide another that is missing', async () => {
+	const { violations } = await mlRuleTest(rule, '<input type="range" role="scrollbar" value="5">', {
+		rule: { options: { version: '1.2' } },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require the "aria-controls" ARIA property on the "scrollbar" role',
+			raw: '<input type="range" role="scrollbar" value="5">',
+		},
+	]);
 });

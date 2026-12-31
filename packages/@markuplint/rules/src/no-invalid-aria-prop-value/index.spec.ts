@@ -501,3 +501,10 @@ test('[no-invalid-aria-prop-value-030] a prop of a component that its `as` attri
 	expect((await mlRuleTest(rule, '<div aria-hidden="foo">t</div>', config)).violations.length).toBe(1);
 	expect((await mlRuleTest(rule, '<Box aria-hidden="foo" as="div">t</Box>', config)).violations).toStrictEqual([]);
 });
+
+test.each(['<input type="checkbox" role="switch" aria-checked="">', '<h1 role="heading" aria-level="">a</h1>'])(
+	'[no-invalid-aria-prop-value-031] an empty value of a state that the element gives itself is the absent attribute: %s',
+	async html => {
+		expect((await mlRuleTest(rule, html)).violations).toStrictEqual([]);
+	},
+);

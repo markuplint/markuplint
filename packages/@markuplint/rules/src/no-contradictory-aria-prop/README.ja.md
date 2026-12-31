@@ -21,7 +21,7 @@ description: ARIAプロパティの値が、相当するネイティブHTML属�
 
 [ARIA in HTML §4.2 Requirements for use of ARIA attributes in place of equivalent HTML attributes](https://www.w3.org/TR/html-aria/#docconformance-attr)より引用
 
-要素にネイティブ属性がない場合、`aria-required`・`aria-disabled`・`aria-readonly`は`required`・`disabled`・`readonly`の代わりに使えるので、`<input type="text" aria-required="true">`は報告しません。`aria-checked`は例外です。`checked`を持てる要素で`checked`なしに`aria-checked="true"`を指定すると、暗黙の`checked`と矛盾するものとして報告します。要素のチェック状態が`aria-checked`と食い違う場合があるためです。
+要素にネイティブ属性がない場合、`aria-required`・`aria-disabled`・`aria-readonly`は`required`・`disabled`・`readonly`の代わりに使えるので、`<input type="text" aria-required="true">`は報告しません。`aria-checked`は例外です。`checked`を持てる要素で`checked`なしに`aria-checked="true"`を指定すると、暗黙の`checked`と矛盾するものとして報告します。要素のチェック状態が`aria-checked`と食い違う場合があるためです。Reactの`defaultChecked`、Vueの`v-model`、スプレッド属性など、チェック状態がマークアップからわからない場合は報告しません。
 
 > Authors MAY use the aria-required attribute on any element that is allowed the required attribute in HTML, or any element with a WAI-ARIA role which allows the aria-required attribute.
 
