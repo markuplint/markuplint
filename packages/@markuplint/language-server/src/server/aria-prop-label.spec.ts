@@ -30,8 +30,8 @@ describe('ariaPropLabel', () => {
 		['<div role="separator" tabindex="0" aria-valuenow="5"></div>', '1.1', 'valuenow', '`5`'],
 		// The implicit role of the element satisfies it
 		['<hr tabindex="0">', '1.3', 'valuenow', 'Undefined'],
-		// The default keyword of aria-checked is not written by the author
-		['<input type="checkbox" role="switch">', '1.3', 'checked', `\`undefined\` ${REQUIRED}`],
+		// A checkbox without the checked attribute is unchecked, which it tells itself
+		['<input type="checkbox" role="switch">', '1.3', 'checked', '`false`'],
 		// The checked attribute gives it in its place
 		['<input type="checkbox" role="switch" checked>', '1.3', 'checked', '`true`'],
 	] as const)('%s (ARIA %s): %s', async (code, version, propName, label) => {
