@@ -4714,6 +4714,21 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	}
 
 	/**
+	 * Checks whether code may set a state that the markup leaves out, such as the checkedness of an `input` without
+	 * `checked`: a directive (`v-model`, `x-model`, `bind:group`), a spread attribute, an `as` attribute, or a
+	 * pretender, as the markup of a component tells nothing of what it does with its state. An attribute with a
+	 * dynamic value that is not a directive (`id={a}`, `:value="a"`) sets no state other than its own.
+	 *
+	 * `isUncheckedByMarkup` of `@markuplint/ml-spec`, which cannot import this package, calls it by name.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLElement`
+	 * @returns True if code may set the state
+	 */
+	mayHaveStateSetByCode(): boolean {
+		return this.pretenderContext != null || this.hasMutableAttributes(attr => !attr.isDirective);
+	}
+
+	/**
 	 * Checks whether this element is a component whose rendered output is not known: the
 	 * parser sees it as a component (`elementType` is `'authored'`), and it has no pretender, or
 	 * one that stands for another component (the chain of `pretenders.auto` stopped at `Tabs.Root`).

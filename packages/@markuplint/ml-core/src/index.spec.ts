@@ -965,7 +965,7 @@ describe('Accessibility', () => {
 		});
 	});
 
-	test('a required state that a native attribute gives in its place is marked so only when the attribute is there', () => {
+	test('a checkbox gives a required aria-checked with or without its checked attribute', () => {
 		const doc = createTestDocument(
 			'<input type="checkbox" role="switch" checked><input type="checkbox" role="switch">',
 			{ specs },
@@ -978,11 +978,23 @@ describe('Accessibility', () => {
 		});
 		expect(doc.getAccessibilityProp(doc.querySelector('input:not([checked])'), '1.3').props?.checked).toStrictEqual(
 			{
-				value: 'undefined',
+				value: 'false',
 				required: true,
-				from: 'default',
+				from: 'html-attr',
+				satisfiedByElement: true,
 			},
 		);
+	});
+
+	test('a required state that a native attribute gives in its place is marked so only when the attribute is there', () => {
+		const doc = createTestDocument(
+			'<button role="combobox" popovertarget="p">a</button><button role="combobox">b</button>',
+			{ specs },
+		);
+		const expanded = (selector: string) =>
+			doc.getAccessibilityProp(doc.querySelector(selector), '1.2').props?.expanded?.satisfiedByElement;
+		expect(expanded('button[popovertarget]')).toBe(true);
+		expect(expanded('button:not([popovertarget])')).toBeUndefined();
 	});
 
 	test('a name of U+00A0 only is a name, and of ASCII white space only is not', () => {
