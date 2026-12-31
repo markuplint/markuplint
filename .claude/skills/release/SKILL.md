@@ -339,6 +339,7 @@ Formatting rules:
 
 - Group changes by package, with `### @markuplint/<package>@<version>` subheadings
 - Bold the main description of each feature or fix
+- What was not supported before and is now (an `Unsupported` issue) goes under `Features`, not under `Bug Fixes`
 - Include PR and issue links where available; use external spec issue links (whatwg, w3c) when relevant
 - Separate sections with `---` horizontal rules
 - `Highlights` summarizes the most impactful changes (not every change)

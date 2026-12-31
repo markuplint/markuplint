@@ -107,6 +107,16 @@ Install the framework's spec plugin (e.g., `@markuplint/react-spec`). See: https
 
 Default mode only flags a literal `<`. The `strict` option (also flagging `>`, `"`, a bare `&`) can trigger false positives with some template syntaxes. Disable partially, turn off `strict`, or report: https://markuplint.dev/docs/rules/no-unescaped-char
 
+### A result that looks wrong
+
+Check first whether it is a bug: https://markuplint.dev/community/support-policy#bugs-and-unsupported
+
+- Wrong inside the supported range (a false positive, a missed problem, a crash): a bug. Report: https://github.com/markuplint/markuplint/issues/new?template=bug_report.md
+- A syntax, version, selector, platform or proposed specification that is not supported yet: look for it in https://github.com/markuplint/markuplint/issues?q=is%3Aissue+is%3Aopen+label%3AUnsupported. If there is none, create one: https://github.com/markuplint/markuplint/issues/new?template=unsupported.md
+- What the source doesn't have (text from CSS, attributes that JavaScript adds, the output of another template) can't be detected. Turn off the rule there: https://markuplint.dev/docs/guides/ignoring-code
+
+Create an Issue only when the user asks for it.
+
 ### `--init` is interactive only
 
 `npx markuplint --init` requires terminal input. AI agents should write `.markuplintrc` directly.

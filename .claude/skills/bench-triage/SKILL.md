@@ -108,13 +108,13 @@ Where a fix lands depends on the branch: the paths named throughout this skill (
 
 | Spec on the markup | Conclusion | Action |
 | --- | --- | --- |
-| **Forbidden (HTML LS / ARIA / URL LS)** | nu correct, markuplint has a coverage gap. | Add or extend a markuplint rule. Open an Issue if the work is non-trivial. After fix, `yarn bench:update:ml` — fixture should flip to `match-error`. |
-| **Forbidden, but spec is outside markuplint's reference scope** (e.g. WICG draft, vendor extension) | nu is enforcing a spec that markuplint deliberately does not track. Open an Issue for future coverage AND record the messages in `excluded-ids.json` so the bench can focus on actionable HTML LS gaps. | Issue + `excluded-ids.json` pattern. Reason field must explicitly note `deferred-WICG / deferred-<spec>` so future readers can distinguish from regular nu-over. The tracking Issue # goes in the reason. |
+| **Forbidden by a spec in the reference scope** (HTML LS, ARIA, URL LS, CSS, …) | nu correct, markuplint has a coverage gap. | Add or extend a markuplint rule. Open an Issue if the work is non-trivial: `Bug` when an existing rule says that it checks this, `Features: Proposal` when it needs a new rule. After fix, `yarn bench:update:ml` — fixture should flip to `match-error`. |
+| **Forbidden, but spec is outside markuplint's reference scope** (e.g. WICG draft, vendor extension) | nu is enforcing a spec that markuplint deliberately does not track. Open an Issue for future coverage AND record the messages in `excluded-ids.json` so the bench can focus on actionable HTML LS gaps. | Issue (`Unsupported`) + `excluded-ids.json` pattern. Reason field must explicitly note `deferred-WICG / deferred-<spec>` so future readers can distinguish from regular nu-over. The tracking Issue # goes in the reason. |
 | **Permitted by HTML LS** | nu over-detecting. | Record in `excluded-ids.json` (per-ID or pattern; see below). After edit, `yarn bench:compare` — fixture should flip to `nu-over`. |
 | **Ambiguous / under discussion** | Spec issue or PR ongoing. | Put the spec-tracker URL in the `reason` of the markuplint tracking Issue's `secondary` mapping in `tests/external/bench/issue-xref.config.ts` (file or find that Issue first — a mapping is keyed by its number). `summary.md` is regenerated on every `bench:report`, so a note there is lost. Do not silently close. |
 
-markuplint's reference scope is HTML Living Standard + WAI-ARIA +
-URL Living Standard. Anything nu enforces from a WICG draft, a
+markuplint's reference scope is what `website/community/support-policy.mdx`
+("Which specifications decide") says. Anything nu enforces from a WICG draft, a
 vendor extension, or any other spec outside that set is treated
 as deferred coverage — eligible for `excluded-ids.json` only if
 an Issue tracks the future implementation.
