@@ -1212,7 +1212,7 @@ function givesNoName(
 	}
 }
 
-/** @see https://w3c.github.io/html-aam/#input-type-button-input-type-submit-and-input-type-reset-accessible-name-computation */
+/** @see https://w3c.github.io/html-aam/#input-type-button-input-type-submit-and-input-type-reset-elements-accessible-name-computation */
 function isNamedByValue(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<any, any>,
