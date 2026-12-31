@@ -1,3 +1,4 @@
+import type { MLElement } from './element.js';
 import type { MLParser } from '@markuplint/ml-ast';
 import type { ExtendedSpec, MLMLSpec } from '@markuplint/ml-spec';
 
@@ -177,6 +178,87 @@ describe('MLElement#hasMutableAttributes', () => {
 	});
 });
 
+describe('MLElement#hasMutableAttributes and an attribute whose value is code', () => {
+	const isMutable = async (code: string, isIrrelevant?: (attr: { readonly name: string }) => boolean) =>
+		createTestDocument(code, { parser: await jsxParser() })
+			.querySelector('*')
+			?.hasMutableAttributes(isIrrelevant);
+
+	test.each<[string, boolean, string?]>([
+		['<button disabled={a} data-a={b} aria-pressed={c} tabIndex={d} type={e} value={f} />', false],
+		['<img src={a} alt="" />', false],
+		['<svg viewBox={a} fill={b} />', false],
+		['<p id={a} lang={b} />', false],
+		['<td colSpan={a} />', false],
+		['<img alt={a} />', true],
+		['<a href={a} />', true],
+		['<details open={a} />', true],
+		['<div popover={a} />', true],
+		['<div hidden={a} />', true],
+		['<div aria-label={a} />', true],
+		['<div role={a} />', true],
+		['<input type={a} />', true],
+		['<input value={a} />', true],
+		['<option disabled={a} />', true],
+		['<optgroup disabled={a} />', true],
+		['<option selected={a} />', true],
+		['<option label={a} />', true],
+		['<object data={a} />', true],
+		['<th scope={a} />', true],
+		['<div slot={a} />', true],
+		['<div is={a} />', true],
+		['<input list={a} />', true],
+		['<select multiple={a} />', true],
+		['<select size={a} />', true],
+		['<input aria-placeholder={a} />', true],
+		['<svg display={a} />', true],
+		['<svg visibility={a} />', true],
+		['<div inert={a} />', true],
+		['<math alttext={a} />', true],
+		['<svg><a xlinkTitle={a} /></svg>', true, 'a'],
+		['<svg><use xlinkHref={a} /></svg>', false, 'svg'],
+		['<svg><use xlinkHref={a} /></svg>', true, 'use'],
+		// Neither makes it focusable, nor is a global ARIA attribute
+		['<img role="none" src={a} data-a={b} />', false],
+		['<video role="none" controls={a} />', true],
+		// It is focusable or not, and has a global ARIA attribute or not, which decides whether it is presentational
+		['<div role="none" tabIndex={a} />', true],
+		['<div role="foo Presentation" aria-live={a} />', true],
+		// Not known of the element
+		['<button constructor={a} />', true],
+		['<div a={b} />', true],
+		['<a-b title="c" id={d} />', true],
+		['<div innerText={a} />', true],
+		// What a `label` may refer to
+		['<input id={a} />', true],
+		['<button id={a} />', false],
+		['<button id={a} role="switch" />', true],
+	])(
+		'counts only when it tells what the element is, holds or is named: %s: %s',
+		async (code, mutable, selector = '*') => {
+			const document = createTestDocument(code, { parser: await jsxParser() });
+			expect(document.querySelector(selector)?.hasMutableAttributes()).toBe(mutable);
+		},
+	);
+
+	test('the mode of a shadow root counts', async () => {
+		const document = createTestDocument('<div><template shadowrootmode={a} /></div>', {
+			parser: await jsxParser(),
+		});
+		const template = document.nodeList.find(node => node.nodeName === 'TEMPLATE') as MLElement<any, any>;
+		expect(template.hasMutableAttributes()).toBe(true);
+	});
+
+	test('the caller tells the attributes that do not count', async () => {
+		const isHref = ({ name }: { readonly name: string }) => name === 'href';
+		expect(await isMutable('<a href={a} />', isHref)).toBe(false);
+		expect(await isMutable('<a href={a} title={b} />', isHref)).toBe(true);
+		const div = await root('<div><a href={a}>b</a></div>');
+		expect(div?.hasMutableChildren(true)).toBe(true);
+		expect(div?.hasMutableChildren(isHref)).toBe(false);
+	});
+});
+
 describe('MLElement#hasMutableChildren and an element whose children are not read', () => {
 	const isRead = (el: { readonly localName: string }) => el.localName !== 'video';
 	const isMutable = async (code: string) =>
@@ -187,7 +269,8 @@ describe('MLElement#hasMutableChildren and an element whose children are not rea
 		['<div><video><a href={url}>x</a></video></div>', false],
 		['<div><video><Icon /></video></div>', false],
 		['<div>{a && <video>{text}</video>}</div>', false],
-		['<div><video src={url}>x</video></div>', true],
+		['<div><video src={url}>x</video></div>', false],
+		['<div><video title={a}>x</video></div>', true],
 		['<div><video>x</video>{text}</div>', true],
 	])('%s: %s', async (code, mutable) => {
 		expect(await isMutable(code)).toBe(mutable);
