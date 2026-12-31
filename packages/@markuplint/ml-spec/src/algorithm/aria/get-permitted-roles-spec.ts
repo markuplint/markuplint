@@ -132,9 +132,8 @@ function listPermittedRoles(
 
 	// When `permittedRoles` is explicitly `false`, no explicit role attribute is
 	// allowed at all per ARIA in HTML — even a value matching the implicit role.
-	// e.g. `<img alt="">`: implicit role is `presentation`, but "No role permitted"
-	// means `role="presentation"` and `role="none"` are both disallowed.
-	// See https://github.com/markuplint/markuplint/issues/3641 for background.
+	// e.g. a `<figure>` with a `<figcaption>`: the implicit role is `figure`, but "No role permitted"
+	// means that `role="figure"` is disallowed as well.
 	if (permittedRoles === false) {
 		return permittedRoleList;
 	}
