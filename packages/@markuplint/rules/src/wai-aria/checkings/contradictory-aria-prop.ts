@@ -54,14 +54,15 @@ const FORBIDDEN_BESIDE_NATIVE_ATTRS: ReadonlySet<string> = new Set(['placeholder
  * @param attr - The ARIA attribute node to inspect.
  * @param propSpecs - The list of ARIA property specifications for equivalence lookup.
  * @param attrSpecs - The HTML attribute specifications for the element.
+ * @param role - The name of the computed role, which decides the values that `aria-checked` takes.
  * @returns A violation if the ARIA property contradicts an equivalent HTML attribute.
  */
 export const checkingContradictoryAriaProp: AttrChecker<
 	boolean,
 	Options,
-	{ propSpecs: readonly ARIAProperty[]; attrSpecs: readonly Attribute[] | null }
+	{ propSpecs: readonly ARIAProperty[]; attrSpecs: readonly Attribute[] | null; role: string | undefined }
 > =
-	({ attr, propSpecs, attrSpecs }) =>
+	({ attr, propSpecs, attrSpecs, role }) =>
 	t => {
 		if (attr.isDynamicValue) {
 			return;
@@ -91,8 +92,7 @@ export const checkingContradictoryAriaProp: AttrChecker<
 		}
 		// The zero-length string is the absent attribute, and a value that is not valid is the default
 		// (`no-invalid-aria-prop-value` reports it): neither opposes a native attribute
-		// The role is not asked: a value that any role takes (`mixed` of `aria-checked`) opposes a native attribute
-		if (attr.value === '' || !isValidAriaValue(propSpec, attr.value, null, true)) {
+		if (attr.value === '' || !isValidAriaValue(propSpec, attr.value, role)) {
 			return;
 		}
 		for (const equivalentHtmlAttr of propSpec.equivalentHtmlAttrs) {

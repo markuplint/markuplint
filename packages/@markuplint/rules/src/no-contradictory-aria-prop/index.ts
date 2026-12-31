@@ -1,7 +1,7 @@
 import type { Options } from '../wai-aria/types.js';
 
 import { createRule, ariaSpecs, getAttrSpecs, getSpec } from '@markuplint/ml-core';
-import { ARIA_RECOMMENDED_VERSION } from '@markuplint/ml-spec';
+import { ARIA_RECOMMENDED_VERSION, getComputedRole } from '@markuplint/ml-spec';
 
 import { checkingContradictoryAriaProp } from '../wai-aria/checkings/contradictory-aria-prop.js';
 import { defaultOptions } from '../wai-aria/default-options.js';
@@ -29,8 +29,9 @@ export default createRule<boolean, Options>({
 				el.rule.options?.version ?? document.ruleCommonSettings?.ariaVersion ?? ARIA_RECOMMENDED_VERSION;
 			const { props: propSpecs } = ariaSpecs(document.specs, ariaVersion);
 			const attrSpecs = getAttrSpecs(el, document.specs);
+			const role = getComputedRole(document.specs, el, ariaVersion).role?.name;
 			for (const attr of propAttrs) {
-				report(checkingContradictoryAriaProp({ attr, propSpecs, attrSpecs }));
+				report(checkingContradictoryAriaProp({ attr, propSpecs, attrSpecs, role }));
 			}
 		});
 	},

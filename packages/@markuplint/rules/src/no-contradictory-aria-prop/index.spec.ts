@@ -499,3 +499,11 @@ test('[no-contradictory-aria-prop-034] an event handler does not decide the chec
 		},
 	]);
 });
+
+test.each(['<input type="radio" aria-checked="mixed">', '<input type="checkbox" role="switch" aria-checked="mixed">'])(
+	'[no-contradictory-aria-prop-035] a value that the role does not take opposes nothing: %s',
+	async code => {
+		const { violations } = await mlRuleTest(rule, code);
+		expect(violations).toStrictEqual([]);
+	},
+);
