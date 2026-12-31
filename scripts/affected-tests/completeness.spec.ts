@@ -24,6 +24,7 @@ import {
 	CLI_RUNTIME,
 	CONFIGURATION_CONSUMERS,
 	LOADED_BY_CONFIGURATION,
+	LIMITATION_WORDING_SPEC,
 	LOCALE_GUARD,
 	OUTPUT_GUARDS,
 	README_HELP_SPEC,
@@ -124,6 +125,9 @@ describe('a spec that names a Markdown file', () => {
 		'packages/@markuplint/create-rule/',
 		// Reads the selectors guide of the website: `ROOT_INPUTS` in `classify.ts`.
 		'packages/@markuplint/selector/src/selectors-guide.spec.ts',
+		// Read the documents for their wording, and a table of the website: `ROOT_INPUTS` in `classify.ts`.
+		'packages/@markuplint/test-tools/src/limitation-wording.spec.ts',
+		'packages/@markuplint/test-tools/src/supported-syntaxes.spec.ts',
 		'packages/markuplint/src/cli/readme-help.spec.ts',
 		'scripts/spec-citations/',
 		'scripts/affected-tests/',
@@ -188,6 +192,8 @@ describe('a spec that names a file that the plan takes as unread', () => {
 				spec !== 'packages/@markuplint/test-tools/src/workflow-pull-request-target.spec.ts' &&
 				// Reads every workflow for how it gets Yarn: `ROOT_INPUTS` in `classify.ts`.
 				spec !== 'packages/@markuplint/test-tools/src/workflow-yarn-setup.spec.ts' &&
+				// Reads the issue templates for their wording: `ROOT_INPUTS` in `classify.ts`.
+				spec !== LIMITATION_WORDING_SPEC &&
 				probe
 					.read(spec)
 					.split('\n')
@@ -339,6 +345,29 @@ describe('a name that classify.ts gives by hand', () => {
 
 	test('the spec that keeps the README of markuplint equal to its help runs', () => {
 		expect(probe.specs).toContain(README_HELP_SPEC);
+	});
+
+	test('the spec that checks the words for what is not supported runs, and every kind of file that it reads selects it', () => {
+		expect(probe.specs).toContain(LIMITATION_WORDING_SPEC);
+		const notSelecting = [
+			'CLAUDE.md',
+			'CONTRIBUTING.md',
+			'.claude/skills/doc/SKILL.md',
+			'.github/ISSUE_TEMPLATE/bug_report.md',
+			'skills/markuplint/SKILL.md',
+			'website/docs/guides/faq.md',
+			'website/community/support-policy.mdx',
+			'website/i18n/ja/docusaurus-plugin-content-docs/current/guides/faq.md',
+			'packages/markuplint/README.md',
+			'packages/@markuplint/erb-parser/README.md',
+			'packages/@markuplint/html-spec/CLAUDE.md',
+			'packages/@markuplint/rules/src/attr-order/README.ja.md',
+			'packages/@markuplint/erb-parser/src/parser.ts',
+		].filter(file => {
+			const result = plan([{ status: 'M', path: file }], probe);
+			return result.mode === 'affected' && !result.targets.includes(LIMITATION_WORDING_SPEC);
+		});
+		expect(notSelecting).toStrictEqual([]);
 	});
 
 	test('the specs that hold the build output of every package against its manifest run', () => {
