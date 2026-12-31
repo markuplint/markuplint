@@ -441,7 +441,7 @@ export class ContentPatchingParser extends Parser<DefaultTreeAdapterMap> {
 	 *
 	 * > If node's namespace is the SVG namespace or the MathML namespace, then return node's namespace.
 	 *
-	 * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+	 * @see https://html.spec.whatwg.org/multipage/parsing.html#the-stack-of-open-elements
 	 * @param node - The parent of the start marker (a `DocumentFragment` that is no `template` content is the
 	 *   fragment that the parser is given, where the context is HTML)
 	 * @returns The namespace that the content of a `template` that patches into it is in
