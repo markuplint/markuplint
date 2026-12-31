@@ -4,9 +4,10 @@
 
 以下の事項でご貢献いただけます。
 
-- [問題やバグを報告する](https://github.com/markuplint/markuplint/issues)
+- [バグの報告](https://github.com/markuplint/markuplint/issues/new?template=bug_report.md)
+- [未対応のものの報告](https://github.com/markuplint/markuplint/issues/new?template=unsupported.md)（今ある機能がまだ対応していない構文、バージョン、セレクタ、環境、提案段階の仕様。バグとの違いは[サポートポリシー](/community/support-policy#bugs-and-unsupported)を参照）
 - W3C/WHATWGの仕様変更に伴う[スキーマ](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src)の更新
-- [新機能の要望・提案](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Features%3A+Proposal&template=feature.md&title=Supporting+for)
+- [新機能の要望・提案](https://github.com/markuplint/markuplint/issues/new?template=feature.md)
 - APIやCLIの改善
 - 仕様に沿ったリント設計の見直し
 - ドキュメントや[ウェブサイト](https://markuplint.dev/)の改善

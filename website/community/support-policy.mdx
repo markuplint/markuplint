@@ -26,6 +26,33 @@ Markuplint runs wherever a supported Node.js does. The exceptions are `@markupli
 
 On any other platform, you can use the [WebAssembly build](/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code), but we do not test it there.
 
+On Windows, a project that is opened by a UNC path (`\\server\share\…`) is not supported yet: plugins, parsers and specs can't be loaded from it ([#5667](https://github.com/markuplint/markuplint/issues/5667)). Assign a drive letter to the shared folder, and open the project from there.
+
+## Bugs, and what is not supported yet {#bugs-and-unsupported}
+
+Whether a wrong result is a bug depends on whether the case is in the supported range. The range is what this documentation says Markuplint supports: the [syntaxes and their versions](/docs/guides/beyond-html#supported-syntaxes), the [selectors](/docs/guides/selectors), the [platforms](#platforms), what the page of each rule says, and the specifications below.
+
+| The case                                                                                         | What it is             | What to do                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The result is wrong in the supported range: a false positive, a missed problem or a crash        | A bug                  | [Report the bug](https://github.com/markuplint/markuplint/issues/new?template=bug_report.md)                                                                                                                                                 |
+| An existing feature doesn't handle a syntax, a version, a selector, a platform or a proposal yet | Not supported yet      | Look for it in the [open Issues](https://github.com/markuplint/markuplint/issues?q=is%3Aissue+is%3Aopen+label%3AUnsupported), and [create one](https://github.com/markuplint/markuplint/issues/new?template=unsupported.md) if there is none |
+| The source and the configuration don't have the answer, so no linter can give the right result   | What can't be detected | Change the configuration, for example [turn off the rule](/docs/guides/ignoring-code) there                                                                                                                                                  |
+| You want a rule, an option or another feature that doesn't exist                                 | A feature request      | [Request the feature](https://github.com/markuplint/markuplint/issues/new?template=feature.md)                                                                                                                                               |
+
+The same applies to false positives, missed problems and crashes. For example:
+
+- **Bug**: Valid HTML is reported, or Markuplint stops on a component that the compiler of Svelte 5 accepts.
+- **Not supported yet**: A file written in a syntax that isn't in the table of supported syntaxes is a parse error.
+- **What can't be detected**: Text that CSS generates, an attribute that JavaScript adds, or an end tag that another template outputs.
+
+If the documentation says that something is not supported yet or can't be detected, it is not a bug. A syntax or a version that is not in the [table of supported syntaxes](/docs/guides/beyond-html#supported-syntaxes) is not supported yet, without being listed as such. If you can't tell from the documentation, report it as a bug. We decide which it is, and add what was missing to the documentation.
+
+Two things are bugs in every case, even outside the supported range: `--fix` damages a file, and linting never ends.
+
+### Which specifications decide {#specifications}
+
+Markuplint follows the current text of the specifications of the WHATWG and the W3C Working Groups, such as the CSS Working Group, and of the documents that they refer to, such as RFCs. If the result of a rule differs from them, it is a bug. If no rule says that it checks a requirement, a check of it is a feature request. A proposal, or a document that only a W3C Community Group has published, is not supported yet until Markuplint has the data for it. For the syntax of a framework or a template language, its official documentation and its compiler decide.
+
 ## How fixes reach you
 
 - Vulnerabilities in dependencies are fixed in every supported version as soon as a fixed release is available.

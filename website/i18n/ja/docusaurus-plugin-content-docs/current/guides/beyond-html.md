@@ -28,26 +28,30 @@ npm install -D @markuplint/vue-parser @markuplint/vue-spec
 
 ### サポートしている構文 {#supported-syntaxes}
 
-| テンプレートエンジンまたは構文                                                             | パーサー                                     | スペック                  |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------- | ------------------------- |
-| [**JSX**](https://react.dev/learn/writing-markup-with-jsx)                                 | `@markuplint/jsx-parser`                     | `@markuplint/react-spec`  |
-| [**Vue**](https://vuejs.org/)                                                              | `@markuplint/vue-parser`                     | `@markuplint/vue-spec`    |
-| [**Svelte**](https://svelte.dev/)                                                          | `@markuplint/svelte-parser`                  | `@markuplint/svelte-spec` |
-| [**SvelteKit**](https://kit.svelte.dev/)                                                   | `@markuplint/svelte-parser/kit`              | -                         |
-| [**Astro**](https://astro.build/)                                                          | `@markuplint/astro-parser`                   | -                         |
-| [**Alpine.js**](https://alpinejs.dev)                                                      | `@markuplint/alpine-parser`                  | `@markuplint/alpine-spec` |
-| [**HTMX**](https://htmx.org)                                                               | -                                            | `@markuplint/htmx-spec`   |
-| [**タグ付きテンプレートリテラル**](https://lit.dev/)（lit-html等）                         | `@markuplint/tagged-template-literal-parser` | -                         |
-| [**Markdown**](https://commonmark.org/)                                                    | `@markuplint/markdown-parser`                | -                         |
-| [**MDX**](https://mdxjs.com/)                                                              | `@markuplint/mdx-parser`                     | `@markuplint/react-spec`  |
-| [**Pug**](https://pugjs.org/)                                                              | `@markuplint/pug-parser`                     | -                         |
-| [**PHP**](https://www.php.net/)                                                            | `@markuplint/php-parser`                     | -                         |
-| [**Smarty**](https://www.smarty.net/)                                                      | `@markuplint/smarty-parser`                  | -                         |
-| [**eRuby**](https://docs.ruby-lang.org/en/master/ERB.html)                                 | `@markuplint/erb-parser`                     | -                         |
-| [**EJS**](https://ejs.co/)                                                                 | `@markuplint/ejs-parser`                     | -                         |
-| [**Mustache**](https://mustache.github.io/) or [**Handlebars**](https://handlebarsjs.com/) | `@markuplint/mustache-parser`                | -                         |
-| [**Nunjucks**](https://mozilla.github.io/nunjucks/)                                        | `@markuplint/nunjucks-parser`                | -                         |
-| [**Liquid**](https://liquidjs.com/)                                                        | `@markuplint/liquid-parser`                  | -                         |
+| テンプレートエンジンまたは構文                                                             | バージョン                                                                                                          | パーサー                                     | スペック                  |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------- |
+| [**JSX**](https://react.dev/learn/writing-markup-with-jsx)                                 | React 19（18以前は[`@markuplint/react-spec/react-18`](https://www.npmjs.com/package/@markuplint/react-spec)を使用） | `@markuplint/jsx-parser`                     | `@markuplint/react-spec`  |
+| [**Vue**](https://vuejs.org/)                                                              | 3                                                                                                                   | `@markuplint/vue-parser`                     | `@markuplint/vue-spec`    |
+| [**Svelte**](https://svelte.dev/)                                                          | 5（レガシーモードを含む）                                                                                           | `@markuplint/svelte-parser`                  | `@markuplint/svelte-spec` |
+| [**SvelteKit**](https://kit.svelte.dev/)                                                   | 1、2、3                                                                                                             | `@markuplint/svelte-parser/kit`              | -                         |
+| [**Astro**](https://astro.build/)                                                          | 7                                                                                                                   | `@markuplint/astro-parser`                   | -                         |
+| [**Alpine.js**](https://alpinejs.dev)                                                      | 3                                                                                                                   | `@markuplint/alpine-parser`                  | `@markuplint/alpine-spec` |
+| [**HTMX**](https://htmx.org)                                                               | 2                                                                                                                   | -                                            | `@markuplint/htmx-spec`   |
+| [**タグ付きテンプレートリテラル**](https://lit.dev/)（lit-html等）                         | -                                                                                                                   | `@markuplint/tagged-template-literal-parser` | -                         |
+| [**Markdown**](https://commonmark.org/)                                                    | -                                                                                                                   | `@markuplint/markdown-parser`                | -                         |
+| [**MDX**](https://mdxjs.com/)                                                              | 2、3                                                                                                                | `@markuplint/mdx-parser`                     | `@markuplint/react-spec`  |
+| [**Pug**](https://pugjs.org/)                                                              | 3                                                                                                                   | `@markuplint/pug-parser`                     | -                         |
+| [**PHP**](https://www.php.net/)                                                            | -                                                                                                                   | `@markuplint/php-parser`                     | -                         |
+| [**Smarty**](https://www.smarty.net/)                                                      | -                                                                                                                   | `@markuplint/smarty-parser`                  | -                         |
+| [**eRuby**](https://docs.ruby-lang.org/en/master/ERB.html)                                 | -                                                                                                                   | `@markuplint/erb-parser`                     | -                         |
+| [**EJS**](https://ejs.co/)                                                                 | -                                                                                                                   | `@markuplint/ejs-parser`                     | -                         |
+| [**Mustache**](https://mustache.github.io/) or [**Handlebars**](https://handlebarsjs.com/) | -                                                                                                                   | `@markuplint/mustache-parser`                | -                         |
+| [**Nunjucks**](https://mozilla.github.io/nunjucks/)                                        | -                                                                                                                   | `@markuplint/nunjucks-parser`                | -                         |
+| [**Liquid**](https://liquidjs.com/)                                                        | -                                                                                                                   | `@markuplint/liquid-parser`                  | -                         |
+
+表にないバージョンは、検査できるファイルがあっても[未対応](/community/support-policy#bugs-and-unsupported)です。`-`は、特定のバージョンを対象にしていない構文です。
+
+JSXの構文には、Preact、SolidJS、QwikなどのJSXを使うどのフレームワークでも対応しています。属性やイベントの名前など、Reactと異なる部分は未対応です（[#5681](https://github.com/markuplint/markuplint/issues/5681)）。
 
 :::note
 
@@ -79,23 +83,25 @@ PHP、Smarty、eRuby、EJS、Mustache、Handlebars、Nunjucks、Liquidのタグ�
 
 #### ⚠️ 検査されないコード
 
-次のコードは、問題があっても何も報告されません。
+次のコードは、問題があっても何も報告されません。1つ目はソースコードに答えがないため、[検出できないこと](/community/support-policy#bugs-and-unsupported)です。残りの1つは未対応です（[#5668](https://github.com/markuplint/markuplint/issues/5668)）。
 
 | コード                                                                           | 理由                                                                                                         |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `</{{ tag }}>`のない`<{{ tag }} class="a">`                                      | テキストとして扱われます。同じ名前の終了タグがないと、文章の中の小なり記号（`a <{{ b }}`）と区別できません。 |
 | `<{% if a %}a{% else %}span{% endif %}>…</{% if a %}a{% else %}span{% endif %}>` | 分岐がタグの名前を決めているため、テキストとして扱われます。代わりに、分岐ごとにタグ全体を書いてください。   |
-| `<p {% if a %}class="b">{% else %}id="c">{% endif %}…</p>`                       | 開始タグが分岐の中で終わっています。分岐の中の属性は検査されません。`>`は条件の後に書いてください。          |
 
 #### ❌ 出力が正しくても報告されることがあるコード
 
-| コード                                                                             | 報告の内容                                                                                                                                            |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<html lang="en">{{ head }}<p>…</p></body></html>`                                 | `{{ head }}`が`<head>…</head><body>`を出力する場合でも、`head`要素に`title`がないと報告されます。                                                     |
-| `<body><main>`で終わるファイルと、それを閉じる別のファイル                         | 前者は要素が閉じられていないこと、後者は終了タグに対応する開始タグがないことが報告されます。                                                          |
-| `<div>{{ open }}…</section></div>`                                                 | `{{ open }}`が`<section>`を出力する場合でも、`</section>`に対応する開始タグがないと報告されます。                                                     |
-| `<p class="a{{ b }} id="c">`                                                       | `{{ b }}`が閉じる引用符を出力する場合でも、`c"`という属性はないと報告されます。                                                                       |
-| `<svg><text><![CDATA[a{% if b %}c]]>{% else %}<b>d</b>]]>{% endif %}</text></svg>` | `</text>`と`</svg>`に対応する開始タグがないと報告されます。CDATAセクションが最初の`]]>`で終わり、要素として扱われる`<b>`が`svg`を終わらせるためです。 |
+次のコードも、答えがタグの出力や別のファイルにあるため、検出できないことです。最後の2つだけは未対応です（[#5668](https://github.com/markuplint/markuplint/issues/5668)）。
+
+| コード                                                                             | 報告の内容                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<html lang="en">{{ head }}<p>…</p></body></html>`                                 | `{{ head }}`が`<head>…</head><body>`を出力する場合でも、`head`要素に`title`がないと報告されます。                                                                                                                      |
+| `<body><main>`で終わるファイルと、それを閉じる別のファイル                         | 前者は要素が閉じられていないこと、後者は終了タグに対応する開始タグがないことが報告されます。                                                                                                                           |
+| `<div>{{ open }}…</section></div>`                                                 | `{{ open }}`が`<section>`を出力する場合でも、`</section>`に対応する開始タグがないと報告されます。                                                                                                                      |
+| `<p class="a{{ b }} id="c">`                                                       | `{{ b }}`が閉じる引用符を出力する場合でも、`c"`という属性はないと報告されます。                                                                                                                                        |
+| `<ul {% if a %}class="b">{% else %}id="c">{% endif %}…</ul>`                       | もう一方の分岐の属性（`id="c"`）が、テキストを含められない`ul`の中のテキストとして報告されます。開始タグが最初の`>`で終わるためです。テキストを含められる要素では、何も報告されません。`>`は条件の後に書いてください。 |
+| `<svg><text><![CDATA[a{% if b %}c]]>{% else %}<b>d</b>]]>{% endif %}</text></svg>` | `</text>`と`</svg>`に対応する開始タグがないと報告されます。CDATAセクションが最初の`]]>`で終わり、要素として扱われる`<b>`が`svg`を終わらせるためです。                                                                  |
 
 できるだけ、開始タグと終了タグをタグの出力に頼らず、同じファイルの中で書いてください。それが難しい場合は、合わないルールを対象のファイルだけ無効にしてください。
 
@@ -135,10 +141,10 @@ PHP、Smarty、eRuby、EJS、Mustache、Handlebars、Nunjucks、Liquidでは、�
 - 属性も分岐の中に書けます。条件のタグとの間には空白を入れてください。`<p <?php if ($note): ?>class="note"<?php endif; ?>>`は、属性を判別できない要素として扱われます。
 - 開始タグと終了タグを、別々の文に書けます。条件の書き方が同じか、一方がもう一方の否定であれば、対になるタグとして扱われます。`<?php if ($a): ?><div><?php endif; ?>…<?php if ($a): ?></div><?php endif; ?>`がその例です。
 
-次の制限があります。
+次の2つの場合は、正しく扱えません。
 
-- 上の場合を除いて、条件どうしは比較されません。`<?php if ($a): ?>…<?php endif; ?><?php if (!$a): ?>…<?php endif; ?>`は、両方がレンダリングされる可能性のある2つの文とみなされます。`else`を使った1つの文で書いてください。例外はMustacheの`{{#a}}…{{/a}}{{^a}}…{{/a}}`で、この言語の`else`にあたるため、1つの文として扱われます。
-- 文として解析されるのは、そのタグがすべてファイルの中にあり、どれもMarkuplintが対応しているタグである場合だけです。それ以外の文（プロジェクト独自のタグやヘルパー、テンプレートを受け取る関数）の中身は、どこでレンダリングされるか、またはレンダリングされるかどうかを判別できません。中身は検査しますが、[文を囲む要素との関係は検査しません](#what-the-rules-read)。Handlebarsのヘルパーは、`{{else}}`があれば、分岐のある文として扱われます。
+- **未対応**（[#5669](https://github.com/markuplint/markuplint/issues/5669)）: 上の場合を除いて、条件どうしは比較されません。`<?php if ($a): ?>…<?php endif; ?><?php if (!$a): ?>…<?php endif; ?>`は、両方がレンダリングされる可能性のある2つの文とみなされます。`else`を使った1つの文で書いてください。例外はMustacheの`{{#a}}…{{/a}}{{^a}}…{{/a}}`で、この言語の`else`にあたるため、1つの文として扱われます。
+- **検出できないこと**: 文として解析されるのは、そのタグがすべてファイルの中にあり、どれもMarkuplintが対応しているタグである場合だけです。それ以外の文（プロジェクト独自のタグやヘルパー、テンプレートを受け取る関数）の中身は、どこでレンダリングされるか、またはレンダリングされるかどうかを判別できません。中身は検査しますが、[文を囲む要素との関係は検査しません](#what-the-rules-read)。Handlebarsのヘルパーは、`{{else}}`があれば、分岐のある文として扱われます。
 
 ### コンポーネントの最上位にあるSVG {#svg-root}
 

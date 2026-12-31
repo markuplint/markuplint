@@ -159,7 +159,7 @@ A well-formed `(<ident>: <value>)` with an unknown feature name (e.g. `(-webkit-
 
 Inside `sizes=`, CSS function calls in a `<source-size-value>` (`clamp(...)`, `min(...)`, `max(...)`, `calc(...)`, `env(...)`) are not checked, because their arguments are not media conditions.
 
-These checks run without any config change, and you can't turn them off individually. If one of them causes you a problem, please [file an issue](https://github.com/markuplint/markuplint/issues/new/choose) with the markup and the relevant paragraph of the spec. If we misread the spec, we will revert or narrow the check.
+These checks run without any config change, and you can't turn them off individually. If one of them causes you a problem, please [file an issue](https://github.com/markuplint/markuplint/issues/new?template=bug_report.md) with the markup and the relevant paragraph of the spec. If we misread the spec, we will revert or narrow the check.
 
 ### Additional patterns not covered above
 

@@ -69,8 +69,10 @@ ReactとVueに関してはスペックプラグインにより、各構文固有
 バグの可能性が高いですが、まず確認してください。
 
 - タグの出力や別のファイルがないと、マークアップが完結しないテンプレートではありませんか？[テンプレート言語で検査できること](/docs/guides/beyond-html#template-languages)を参照してください。
+- ルールのページの「検出できないこと」や「未対応」に書かれていませんか？
+- お使いのフレームワークのバージョンは、[サポートしている構文](/docs/guides/beyond-html#supported-syntaxes)の表にありますか？
 
-そうであれば、そのファイルだけルールを無効にしてください。それ以外であればご報告ください。
+検出できないことや未対応のことであれば、そのファイルや要素だけルールを無効にしてください。それ以外であれば[ご報告ください](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Bug&template=bug_report.md&title=Fix)。バグと未対応の違いは、[サポートポリシー](/community/support-policy#bugs-and-unsupported)で説明しています。
 
 ## もっと知りたい
 
@@ -144,6 +146,12 @@ markuplint "**/*.html"
 
 ご利用ありがとうございます。まず、問題のある[ルールを無効にすれば](/docs/guides/ignoring-code#disable-by-selector)、すぐに対処できます。部分的な問題であれば、セレクタを使ってその要素だけ無効にしてください。他の箇所は引き続きチェックされます。
 
-その後、[Issueを作成](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Bug&template=bug_report.md&title=Fix)してお知らせください（日本語で構いません）。[X (Twitter)](https://x.com/markuplint)へのDMや「Markuplint」を含むツイートも拾いに行きます。
+その後、[Issueを作成](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Bug&template=bug_report.md&title=Fix)してお知らせください（日本語で構いません）。バグかどうかわからない場合も、そのままお知らせください。こちらで判断します。[X (Twitter)](https://x.com/markuplint)へのDMや「Markuplint」を含むツイートも拾いに行きます。
+
+## 使っているものに対応していません {#not-supported-yet}
+
+お使いの構文、バージョン、セレクタ、環境、提案段階の仕様に今ある機能が対応していない場合は、[未対応のIssueの一覧](https://github.com/markuplint/markuplint/issues?q=is%3Aissue+is%3Aopen+label%3AUnsupported)を探してください。見つかったら、👍を付けるか、お使いの状況をコメントしてください。なければ[Issueを作成](https://github.com/markuplint/markuplint/issues/new?template=unsupported.md)してください。新しいルールやオプションがほしい場合は、代わりに[機能を要望](https://github.com/markuplint/markuplint/issues/new?template=feature.md)してください。
+
+未対応のことはバグではありません。違いは[サポートポリシー](/community/support-policy#bugs-and-unsupported)で説明しています。
 
 <!-- textlint-enable ja-technical-writing/no-exclamation-question-mark -->

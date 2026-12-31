@@ -59,8 +59,10 @@ You need to know HTML to decide how to fix the code. We recommend looking up the
 This is likely a bug, but please check the following first:
 
 - Is it a template whose markup is completed by the output of a tag or by another file? See [what can be checked in template languages](/docs/guides/beyond-html#template-languages).
+- Does the page of the rule list the case under "What can't be detected" or "Not supported yet"?
+- Is the version of your framework in the table of [supported syntaxes](/docs/guides/beyond-html#supported-syntaxes)?
 
-If so, turn off the rule for that file. If not, please report it to us.
+If the case can't be detected or is not supported yet, turn off the rule for that file or element. Otherwise, please [report it to us](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Bug&template=bug_report.md&title=Fix). See [the support policy](/community/support-policy#bugs-and-unsupported) for how we tell a bug from what is not supported yet.
 
 ## I want to know more
 
@@ -130,4 +132,10 @@ markuplint "**/*.html"
 
 Thank you for using Markuplint. First, you can [disable the rule](/docs/guides/ignoring-code#disable-by-selector) that's causing the issue right away. If the problem only affects certain elements, use a selector to disable the rule just for them. The rest of your code is still checked.
 
-Then please [create an issue](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Bug&template=bug_report.md&title=Fix) to let us know. You can also reach out on [X (Twitter)](https://x.com/markuplint). We also look for posts that mention "Markuplint".
+Then please [create an issue](https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Bug&template=bug_report.md&title=Fix) to let us know. If you aren't sure whether it is a bug, create the issue all the same, and we will sort it out. You can also reach out on [X (Twitter)](https://x.com/markuplint). We also look for posts that mention "Markuplint".
+
+## Something I use is not supported {#not-supported-yet}
+
+If an existing feature doesn't handle a syntax, a version, a selector, a platform or a proposed specification that you use, look for it in [the Issues of what is not supported yet](https://github.com/markuplint/markuplint/issues?q=is%3Aissue+is%3Aopen+label%3AUnsupported). If you find it, add a 👍 or tell us about your case there. If not, please [create an Issue](https://github.com/markuplint/markuplint/issues/new?template=unsupported.md). For a new rule or option, [request a feature](https://github.com/markuplint/markuplint/issues/new?template=feature.md) instead.
+
+What isn't supported yet is not a bug. [The support policy](/community/support-policy#bugs-and-unsupported) explains the difference.

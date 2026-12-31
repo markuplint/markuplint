@@ -103,7 +103,7 @@ npx textlint "src/**/*.{html,jsx,tsx,vue,svelte,astro}"
 ## Things to know
 
 - It doesn't fix files. `textlint --fix` leaves files handled by this plugin unchanged.
-- It supports only `.html`, `.jsx`, `.tsx`, `.vue`, `.svelte` and `.astro`. Template engines are not supported, nor is a Vue template written in Pug. Of a `.vue` file, only the `<template>` in the file is read.
+- It supports only `.html`, `.jsx`, `.tsx`, `.vue`, `.svelte` and `.astro`. Template engines are not supported yet, nor is a Vue template written in Pug ([#5675](https://github.com/markuplint/markuplint/issues/5675)). Of a `.vue` file, only the `<template>` in the file is read.
 - It reports nothing in text that may be only part of a paragraph, such as text with an image without a name or `{name}` in it, a table cell without a full sentence, or a `title` that is not a sentence. Rules that check whole sentences would give wrong results there. If a rule checks single words, as `prh` does, add it to [`partialTextRules`](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#partialtextrules) to get its reports there too:
 
 ```json title=".textlintrc.json"
@@ -116,4 +116,4 @@ npx textlint "src/**/*.{html,jsx,tsx,vue,svelte,astro}"
 }
 ```
 
-The [README of the package](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#readme) describes how each element is handled, how to turn rules off with comments, and the known limitations.
+The [README of the package](https://github.com/markuplint/markuplint/tree/main/packages/@markuplint/textlint-plugin-markup#readme) describes how each element is handled, how to turn rules off with comments, what is not supported yet, and what can't be detected.

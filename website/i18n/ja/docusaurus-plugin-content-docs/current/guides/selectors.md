@@ -123,6 +123,11 @@ Markuplintが検査するのはソースコードなので、次の状態のほ�
 
 [拡張セレクタ](#extended-selectors)を除き、この表にない擬似クラスと擬似要素もサポートしていません。
 
+❌のセレクタには2種類あります。ただし`&`は、ルールを入れ子にできない設定ファイルでは意味を持たないため、どちらでもありません。
+
+- 次のものは、ソースコードに答えがないため[検出できないこと](/community/support-policy#bugs-and-unsupported)です。`:defined`、`:visited`、`:target`、`:local-link`、`:hover`、`:active`、`:focus`、`:focus-visible`、`:focus-within`、`:interest-source`、`:interest-target`、`:autofill`、`:user-valid`、`:user-invalid`、`:popover-open`、`:modal`、`:fullscreen`、`:picture-in-picture`、`:playing`、`:paused`、`:seeking`、`:buffering`、`:stalled`、`:volume-locked`、`:current`、`:past`、`:future`、`:state()`と、`::slotted()`・`::part()`以外の擬似要素。
+- `:last-child`、`:empty`、`:disabled`など、そのほかのものは未対応です。必要な場合は[Issueの一覧](https://github.com/markuplint/markuplint/issues?q=is%3Aissue+is%3Aopen+label%3AUnsupported)を探し、なければ[作成](https://github.com/markuplint/markuplint/issues/new?template=unsupported.md)してください。
+
 ### 無効なセレクタ {#invalid-selectors}
 
 サポートしていないセレクタと、仕様で認められていないセレクタは、設定のエラーとして報告されます。意図が明らかな場合も同じです。例外は、次のメジャーバージョンまで受け付ける、[属性セレクタ](#attribute-selectors)の2つの書き方だけです。

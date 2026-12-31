@@ -119,6 +119,11 @@ Use an attribute selector such as `[disabled]`, `[checked]`, `[open]` or `[lang=
 
 Apart from the [extended selectors](#extended-selectors), a pseudo-class or pseudo-element that is not in these tables is not supported either.
 
+The selectors with ❌ are of two kinds. The exception is `&`: it has no meaning in a configuration, where rules are not nested.
+
+- These [can't be detected](/community/support-policy#bugs-and-unsupported), because the source doesn't have the answer: `:defined`, `:visited`, `:target`, `:local-link`, `:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within`, `:interest-source`, `:interest-target`, `:autofill`, `:user-valid`, `:user-invalid`, `:popover-open`, `:modal`, `:fullscreen`, `:picture-in-picture`, `:playing`, `:paused`, `:seeking`, `:buffering`, `:stalled`, `:volume-locked`, `:current`, `:past`, `:future`, `:state()`, and the pseudo-elements other than `::slotted()` and `::part()`.
+- The others, such as `:last-child`, `:empty` and `:disabled`, are not supported yet. If you need such a selector, look for it in [the open Issues](https://github.com/markuplint/markuplint/issues?q=is%3Aissue+is%3Aopen+label%3AUnsupported), and [create one](https://github.com/markuplint/markuplint/issues/new?template=unsupported.md) if there is none.
+
 ### Invalid selectors {#invalid-selectors}
 
 Markuplint reports a selector as a configuration error if it is not supported, or if the specification does not allow it, even when its intent is clear. The only exceptions are the two forms of [attribute selectors](#attribute-selectors) that are accepted until the next major version.
