@@ -114,7 +114,7 @@ describe('toImportSpecifier', () => {
 		expect(toImportSpecifier('')).toBe('');
 	});
 
-	test('leaves UNC paths as-is for the caller to handle (known limitation)', () => {
+	test('leaves UNC paths as-is for the caller to handle (not supported yet)', () => {
 		// UNC path handling is tracked as a follow-up (see PR description for #3795).
 		// Assert the current behavior so any future change is explicit.
 		expect(toImportSpecifier('\\\\server\\share\\foo.mjs')).toBe('\\\\server\\share\\foo.mjs');

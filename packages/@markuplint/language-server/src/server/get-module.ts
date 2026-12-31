@@ -40,7 +40,7 @@ function readJsonFile(filePath: string): any {
  * @returns A specifier safe to pass to `import()`. Absolute paths are converted
  *   to `file://` URLs with each segment percent-encoded; bare and relative
  *   specifiers are returned unchanged. UNC paths (`\\server\share\...`) are
- *   passed through unchanged as a known limitation.
+ *   not supported yet: they are passed through unchanged.
  * @see https://github.com/markuplint/markuplint/issues/3795
  * @see https://github.com/markuplint/markuplint/issues/3836
  * @see https://github.com/markuplint/markuplint/issues/3842
