@@ -39,3 +39,16 @@ describe('1.3', () => {
 		expect(role.role?.name).toBe('cell');
 	});
 });
+
+describe('a DOM element whose `matches()` knows no `:aria()`', () => {
+	test.each([
+		['<img alt="">', 'presentation'],
+		['<img alt=" ">', 'presentation'],
+		['<img alt="" title="a">', 'presentation'],
+		['<img alt="a">', 'img'],
+		['<img alt="" aria-label="a">', 'img'],
+		['<img>', 'img'],
+	])('%s is %s', (html, role) => {
+		expect(getImplicitRole(specs, createJSDOMElement(html), '1.3').role?.name).toBe(role);
+	});
+});
