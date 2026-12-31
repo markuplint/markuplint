@@ -320,7 +320,7 @@ HTML名前空間の`<select>`要素にだけ一致し、その[表示サイズ�
 
 **body内配置擬似クラス**
 
-引数は取りません。HTML名前空間の`<link>`要素のうち、HTML Standardが[`body`内に置ける](https://html.spec.whatwg.org/multipage/semantics.html#allowed-in-the-body)とするものに一致します。`itemprop`属性をもつか、`rel`にキーワードが1つ以上あってすべてが[body-okのキーワード](https://html.spec.whatwg.org/multipage/links.html#body-ok)（`dns-prefetch`、`modulepreload`、`pingback`、`preconnect`、`prefetch`、`preload`、`stylesheet`）の要素です。これは属性セレクタでは書けません。`link[rel="preload"]`は`rel="preload modulepreload"`に一致しないためです。コンテンツモデルがこの疑似クラスを使うので、`:model(flow)`と`:model(phrasing)`も同じ`<link>`要素に一致します。
+引数は取りません。HTML名前空間の`<link>`要素のうち、HTML Standardが[`body`内に置ける](https://momdo.github.io/html/semantics.html#allowed-in-the-body)とするものに一致します。`itemprop`属性をもつか、`rel`にキーワードが1つ以上あってすべてが[body-okのキーワード](https://momdo.github.io/html/links.html#body-ok)（`dns-prefetch`、`modulepreload`、`pingback`、`preconnect`、`prefetch`、`preload`、`stylesheet`）の要素です。これは属性セレクタでは書けません。`link[rel="preload"]`は`rel="preload modulepreload"`に一致しないためです。コンテンツモデルがこの疑似クラスを使うので、`:model(flow)`と`:model(phrasing)`も同じ`<link>`要素に一致します。
 
 :::caution[レンダリング時に決まる値]
 
