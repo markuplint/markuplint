@@ -1,16 +1,13 @@
 // https://www.w3.org/TR/mathml-core/#the-top-level-math-element
 {
 	"contentModel": {
+		// The expressions of MathML, of presentation and of content. An element that has a place in one parent only
+		// (`mtr`, `mtd`, `mprescripts`, `annotation`, `annotation-xml`) is not listed, so that a misplaced one is reported.
+		// Text is in the token elements alone.
+		// @see https://github.com/w3c/mathml-schema/tree/main/mathml4/rnc
 		"contents": [
 			{
-				// MathML Core §2.1.1 — only Presentation MathML and <semantics>
-				// are valid direct children of <math>. Parent-restricted
-				// elements (`<mtr>` §3.5.2 / `<mtd>` §3.5.3 only inside
-				// `<mtable>` §3.5.1, `<mprescripts>` §3.4.3 only inside
-				// `<mmultiscripts>`, `<annotation>` / `<annotation-xml>`
-				// §3.7 only inside `<semantics>`) are intentionally absent
-				// here so misplacement fires.
-				"zeroOrMore": [":model(MathMLPresentation)", "mml|semantics", "#text"]
+				"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 			}
 		]
 	},

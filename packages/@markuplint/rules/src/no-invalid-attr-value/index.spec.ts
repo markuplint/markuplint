@@ -5838,3 +5838,31 @@ test('[no-invalid-attr-value-411] Svelte: a value that has an expression in it i
 		},
 	]);
 });
+
+// The value of `encoding` may be a media type or a string that describes itself
+// (https://w3c.github.io/mathml/#mixing_annotation_attributes)
+test.each([
+	'<math><semantics><mi>x</mi><annotation encoding="MathML"></annotation></semantics></math>',
+	'<math><semantics><mi>x</mi><annotation encoding="MathML-Presentation"></annotation></semantics></math>',
+	'<math><semantics><mi>x</mi><annotation encoding="MathML-Content"></annotation></semantics></math>',
+	'<math><semantics><mi>x</mi><annotation encoding="TeX"></annotation></semantics></math>',
+	'<math><semantics><mi>x</mi><annotation encoding="application/x-tex"></annotation></semantics></math>',
+	'<math><semantics><mi>x</mi><annotation encoding="text/html"></annotation></semantics></math>',
+	'<math><semantics><mi>x</mi><annotation-xml encoding="MathML"></annotation-xml></semantics></math>',
+	'<math><semantics><mi>x</mi><annotation-xml encoding="MathML-Presentation"></annotation-xml></semantics></math>',
+	'<math><semantics><mi>x</mi><annotation-xml encoding="MathML-Content"></annotation-xml></semantics></math>',
+	'<math><semantics><mi>x</mi><annotation-xml encoding="TeX"></annotation-xml></semantics></math>',
+	'<math><semantics><mi>x</mi><annotation-xml encoding="application/x-tex"></annotation-xml></semantics></math>',
+	'<math><semantics><mi>x</mi><annotation-xml encoding="text/html"></annotation-xml></semantics></math>',
+])('[no-invalid-attr-value-412] an encoding of an annotation: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each(['annotation', 'annotation-xml'])('[no-invalid-attr-value-413] an empty encoding of %s', async element => {
+	const { violations } = await mlRuleTest(
+		rule,
+		`<math><semantics><mi>x</mi><${element} encoding=""></semantics></math>`,
+	);
+	expect(violations.map(v => v.raw)).toStrictEqual(['']);
+});

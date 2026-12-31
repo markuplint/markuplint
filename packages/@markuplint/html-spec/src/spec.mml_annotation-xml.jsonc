@@ -1,14 +1,17 @@
 // https://www.w3.org/TR/mathml-core/#semantics-and-presentation
 {
 	"contentModel": {
+		// @see https://html.spec.whatwg.org/multipage/embedded-content-other.html#mathml
+		// > When the MathML annotation-xml element contains elements from the HTML namespace, such elements must all be flow
+		// > content.
 		"contents": [
 			{
 				"zeroOrMore": [
-					":model(MathMLPresentation)",
+					":model(flow)",
+					"svg|svg",
 					"mml|semantics",
-					"mml|annotation",
-					"mml|annotation-xml",
-					"#text"
+					":model(MathMLContent)",
+					":model(MathMLPresentation)"
 				]
 			}
 		]
@@ -19,9 +22,11 @@
 		"#MathMLGlobalAttrs": true
 	},
 	"attributes": {
-		// https://www.w3.org/TR/mathml-core/#semantics-and-presentation
+		// @see https://w3c.github.io/mathml/#mixing_annotation_xml_attributes
+		// > For data formats that do not have an associated media type, implementors may choose a self-describing
+		// > character string to identify their content type.
 		"encoding": {
-			"type": "MIMEType"
+			"type": "NoEmptyAny"
 		},
 		// https://w3c.github.io/mathml/#mixing_annotation_xml_attributes
 		"src": {

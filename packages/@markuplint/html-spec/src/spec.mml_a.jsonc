@@ -5,16 +5,7 @@
 		// @see https://w3c.github.io/mathml-core/#the-a-element
 		"contents": [
 			{
-				"zeroOrMore": [
-					":model(MathMLPresentation)",
-					"mml|semantics",
-					"mml|annotation",
-					"mml|annotation-xml",
-					"mml|mtr",
-					"mml|mtd",
-					"mml|mprescripts",
-					"#text"
-				]
+				"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 			}
 		]
 	},

@@ -47868,7 +47868,146 @@
 				"mml|munderover",
 				"mml|maction",
 				"mml|menclose",
-				"mml|mfenced"
+				"mml|mfenced",
+				"mml|mstack",
+				"mml|mlongdiv"
+			],
+			"#MathMLContent": [
+				"mml|cn",
+				"mml|ci",
+				"mml|csymbol",
+				"mml|apply",
+				"mml|bind",
+				"mml|share",
+				"mml|cerror",
+				"mml|cbytes",
+				"mml|cs",
+				"mml|piecewise",
+				"mml|interval",
+				"mml|inverse",
+				"mml|ident",
+				"mml|domain",
+				"mml|codomain",
+				"mml|image",
+				"mml|ln",
+				"mml|log",
+				"mml|moment",
+				"mml|lambda",
+				"mml|compose",
+				"mml|quotient",
+				"mml|divide",
+				"mml|minus",
+				"mml|power",
+				"mml|rem",
+				"mml|root",
+				"mml|factorial",
+				"mml|abs",
+				"mml|conjugate",
+				"mml|arg",
+				"mml|real",
+				"mml|imaginary",
+				"mml|floor",
+				"mml|ceiling",
+				"mml|exp",
+				"mml|max",
+				"mml|min",
+				"mml|plus",
+				"mml|times",
+				"mml|gcd",
+				"mml|lcm",
+				"mml|and",
+				"mml|or",
+				"mml|xor",
+				"mml|not",
+				"mml|implies",
+				"mml|equivalent",
+				"mml|forall",
+				"mml|exists",
+				"mml|eq",
+				"mml|gt",
+				"mml|lt",
+				"mml|geq",
+				"mml|leq",
+				"mml|neq",
+				"mml|approx",
+				"mml|factorof",
+				"mml|tendsto",
+				"mml|int",
+				"mml|diff",
+				"mml|partialdiff",
+				"mml|divergence",
+				"mml|grad",
+				"mml|curl",
+				"mml|laplacian",
+				"mml|set",
+				"mml|list",
+				"mml|union",
+				"mml|intersect",
+				"mml|cartesianproduct",
+				"mml|in",
+				"mml|notin",
+				"mml|notsubset",
+				"mml|notprsubset",
+				"mml|setdiff",
+				"mml|subset",
+				"mml|prsubset",
+				"mml|card",
+				"mml|sum",
+				"mml|product",
+				"mml|limit",
+				"mml|sin",
+				"mml|cos",
+				"mml|tan",
+				"mml|sec",
+				"mml|csc",
+				"mml|cot",
+				"mml|sinh",
+				"mml|cosh",
+				"mml|tanh",
+				"mml|sech",
+				"mml|csch",
+				"mml|coth",
+				"mml|arcsin",
+				"mml|arccos",
+				"mml|arctan",
+				"mml|arccosh",
+				"mml|arccot",
+				"mml|arccoth",
+				"mml|arccsc",
+				"mml|arccsch",
+				"mml|arcsec",
+				"mml|arcsech",
+				"mml|arcsinh",
+				"mml|arctanh",
+				"mml|mean",
+				"mml|median",
+				"mml|mode",
+				"mml|sdev",
+				"mml|variance",
+				"mml|vector",
+				"mml|matrix",
+				"mml|matrixrow",
+				"mml|determinant",
+				"mml|transpose",
+				"mml|selector",
+				"mml|vectorproduct",
+				"mml|scalarproduct",
+				"mml|outerproduct",
+				"mml|integers",
+				"mml|reals",
+				"mml|rationals",
+				"mml|naturalnumbers",
+				"mml|complexes",
+				"mml|primes",
+				"mml|emptyset",
+				"mml|exponentiale",
+				"mml|imaginaryi",
+				"mml|notanumber",
+				"mml|true",
+				"mml|false",
+				"mml|pi",
+				"mml|eulergamma",
+				"mml|infinity"
 			],
 			"#MathMLScript": ["mml|msub", "mml|msup", "mml|msubsup", "mml|mmultiscripts"],
 			"#MathMLTabular": ["mml|mtable", "mml|mtr", "mml|mtd"]
@@ -55673,16 +55812,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"mml|mtr",
-							"mml|mtd",
-							"mml|mprescripts",
-							"#text"
-						]
+						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
 				]
 			},
@@ -55735,7 +55865,7 @@
 			},
 			"attributes": {
 				"encoding": {
-					"type": "MIMEType"
+					"type": "NoEmptyAny"
 				},
 				"src": {
 					"type": "URL"
@@ -55750,11 +55880,11 @@
 				"contents": [
 					{
 						"zeroOrMore": [
-							":model(MathMLPresentation)",
+							":model(flow)",
+							"svg|svg",
 							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
+							":model(MathMLContent)",
+							":model(MathMLPresentation)"
 						]
 					}
 				]
@@ -55770,7 +55900,7 @@
 			},
 			"attributes": {
 				"encoding": {
-					"type": "MIMEType"
+					"type": "NoEmptyAny"
 				},
 				"src": {
 					"type": "URL"
@@ -55784,13 +55914,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
 				]
 			},
@@ -55824,7 +55948,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [":model(MathMLPresentation)", "mml|semantics", "#text"]
+						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
 				]
 			},
@@ -55864,13 +55988,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
 				]
 			},
@@ -55898,13 +56016,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
 				]
 			},
@@ -55926,13 +56038,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
 				]
 			},
@@ -55969,7 +56075,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"require": [":model(MathMLPresentation)", "mml|semantics", "#text"],
+						"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
 						"min": 2,
 						"max": 2
 					}
@@ -56011,13 +56117,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": [":model(phrasing)", "svg|svg", "mml|mglyph", "#text"]
 					}
 				]
 			},
@@ -56046,7 +56146,13 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [":model(MathMLPresentation)", "mml|semantics", "mml|mprescripts", "#text"]
+						"zeroOrMore": [
+							"mml|mprescripts",
+							"mml|none",
+							"mml|semantics",
+							":model(MathMLContent)",
+							":model(MathMLPresentation)"
+						]
 					}
 				]
 			},
@@ -56079,13 +56185,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": [":model(phrasing)", "svg|svg", "mml|mglyph", "#text"]
 					}
 				]
 			},
@@ -56107,13 +56207,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": [":model(phrasing)", "svg|svg", "mml|mglyph", "#text"]
 					}
 				]
 			},
@@ -56197,13 +56291,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"require": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						],
+						"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
 						"min": 2,
 						"max": 2
 					}
@@ -56234,13 +56322,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
 				]
 			},
@@ -56278,13 +56360,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
 				]
 			},
@@ -56324,7 +56400,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"require": [":model(MathMLPresentation)", "mml|semantics", "#text"],
+						"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
 						"min": 2,
 						"max": 2
 					}
@@ -56348,16 +56424,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"mml|mtr",
-							"mml|mtd",
-							"mml|mprescripts",
-							"#text"
-						]
+						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
 				]
 			},
@@ -56379,13 +56446,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": [":model(phrasing)", "svg|svg", "mml|mglyph", "#text"]
 					}
 				]
 			},
@@ -56435,7 +56496,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [":model(MathMLPresentation)", "mml|semantics", "#text"]
+						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
 				]
 			},
@@ -56457,13 +56518,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
 				]
 			},
@@ -56501,13 +56556,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"require": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						],
+						"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
 						"min": 2,
 						"max": 2
 					}
@@ -56537,13 +56586,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"require": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						],
+						"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
 						"min": 3,
 						"max": 3
 					}
@@ -56578,13 +56621,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"require": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						],
+						"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
 						"min": 2,
 						"max": 2
 					}
@@ -56707,13 +56744,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
 				]
 			},
@@ -56760,13 +56791,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"zeroOrMore": [":model(phrasing)", "svg|svg", "mml|mglyph", "#text"]
 					}
 				]
 			},
@@ -56828,13 +56853,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"require": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						],
+						"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
 						"min": 2,
 						"max": 2
 					}
@@ -56865,13 +56884,7 @@
 			"contentModel": {
 				"contents": [
 					{
-						"require": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						],
+						"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
 						"min": 3,
 						"max": 3
 					}
@@ -56908,13 +56921,12 @@
 			"contentModel": {
 				"contents": [
 					{
-						"zeroOrMore": [
-							":model(MathMLPresentation)",
-							"mml|semantics",
-							"mml|annotation",
-							"mml|annotation-xml",
-							"#text"
-						]
+						"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
+						"min": 1,
+						"max": 1
+					},
+					{
+						"zeroOrMore": ["mml|annotation", "mml|annotation-xml"]
 					}
 				]
 			},

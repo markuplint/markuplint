@@ -1,15 +1,16 @@
 // https://www.w3.org/TR/mathml-core/#semantics-and-presentation
 {
 	"contentModel": {
+		// One expression, and its annotations after it
+		// @see https://github.com/w3c/mathml-schema/tree/main/mathml4/rnc
 		"contents": [
 			{
-				"zeroOrMore": [
-					":model(MathMLPresentation)",
-					"mml|semantics",
-					"mml|annotation",
-					"mml|annotation-xml",
-					"#text"
-				]
+				"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
+				"min": 1,
+				"max": 1
+			},
+			{
+				"zeroOrMore": ["mml|annotation", "mml|annotation-xml"]
 			}
 		]
 	},
