@@ -45,8 +45,8 @@ class ERubyParser extends HtmlParser {
 					readStatements,
 					rendersNothing,
 				},
-				// TODO: If it use trim_mode.
-				// If you need it: https://github.com/markuplint/markuplint/issues/new?assignees=%40YusukeHirao&labels=Features%3A+Proposal&projects=&template=feature.md&title=Supporting+trim_mode+for+erb-parser
+				// Not supported yet: the lines of code of `trim_mode` with `%`.
+				// If you need it: https://github.com/markuplint/markuplint/issues?q=is%3Aissue+label%3AUnsupported+trim_mode
 				// {
 				// 	type: 'erb-ruby-code-line',
 				// 	start: /(?:^|\n)\s*%(?!%)/,
