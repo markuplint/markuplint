@@ -141,30 +141,58 @@
 		],
 		"properties": {
 			"global": true,
-			"role": true,
-			"without": [
-				{
-					"type": "not-recommended",
-					"name": "aria-disabled",
-					"value": "true",
-					"alt": {
-						"method": "remove-attr",
-						"target": "href"
-					}
-				}
-			]
+			"role": true
 		},
 		"conditions": {
 			":not([href])": {
 				"implicitRole": "generic",
 				"permittedRoles": true,
 				"namingProhibited": true
+			},
+			// A condition, not the properties of the element: what is restricted is the element that has the attribute
+			// @see https://www.w3.org/TR/html-aria/#el-a
+			// > It is NOT RECOMMENDED to use aria-disabled="true" on an a element with an href attribute.
+			"[href]": {
+				"properties": {
+					"global": true,
+					"role": true,
+					"without": [
+						{
+							"type": "not-recommended",
+							"name": "aria-disabled",
+							"value": "true",
+							"alt": {
+								"method": "remove-attr",
+								"target": "href"
+							}
+						}
+					]
+				}
 			}
 		},
 		"1.1": {
 			"conditions": {
 				":not([href])": {
-					"implicitRole": false
+					"implicitRole": false,
+					"permittedRoles": true
+				},
+				// The conditions of a version stand for those of the element, so it is written again
+				"[href]": {
+					"properties": {
+						"global": true,
+						"role": true,
+						"without": [
+							{
+								"type": "not-recommended",
+								"name": "aria-disabled",
+								"value": "true",
+								"alt": {
+									"method": "remove-attr",
+									"target": "href"
+								}
+							}
+						]
+					}
 				}
 			}
 		}

@@ -498,3 +498,10 @@ test('[permitted-roles-042] a summary that may be the first one is not reported'
 	);
 	expect(violations).toStrictEqual([]);
 });
+
+test('[permitted-roles-043] an a without href takes any role in ARIA 1.1', async () => {
+	const { violations } = await mlRuleTest(rule, '<a role="heading">t</a>', {
+		rule: { options: { version: '1.1' } },
+	});
+	expect(violations).toStrictEqual([]);
+});

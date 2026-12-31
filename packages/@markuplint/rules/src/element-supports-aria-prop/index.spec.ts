@@ -626,3 +626,57 @@ test('[element-supports-aria-prop-054] ARIA 1.1 names aria-checked on a checkbox
 		},
 	]);
 });
+
+// ARIA in HTML restricts `aria-disabled="true"` on an `a` element with an href attribute only
+// (https://www.w3.org/TR/html-aria/#el-a)
+test.each(['1.1', '1.2', '1.3'] as const)(
+	'[element-supports-aria-prop-055] aria-disabled is allowed on an a without href in ARIA %s',
+	async version => {
+		const config = { rule: { options: { version } } };
+		for (const html of [
+			'<a aria-disabled="true">t</a>',
+			'<a role="link" aria-disabled="true">t</a>',
+			'<a role="button" aria-disabled="true">t</a>',
+		]) {
+			expect((await mlRuleTest(rule, html, config)).violations).toStrictEqual([]);
+		}
+		for (const html of ['<a href="/" aria-disabled="true">t</a>', '<a href="" aria-disabled="TRUE">t</a>']) {
+			expect((await mlRuleTest(rule, html, config)).violations.map(v => v.raw)).toStrictEqual([
+				html.slice(html.indexOf('aria-disabled'), html.indexOf('>')),
+			]);
+		}
+	},
+);
+
+test.each([
+	'<a href="/" aria-disabled="false">t</a>',
+	'<a href="/" aria-disabled="">t</a>',
+	'<a href="/" aria-disabled={x}>t</a>',
+	'<a {...p} aria-disabled="true">t</a>',
+	'<a href={undefined} aria-disabled="true">t</a>',
+])('[element-supports-aria-prop-056] aria-disabled that is not restricted or not told: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	'<a href={url} aria-disabled="true">t</a>',
+	'<a href="/" {...p} aria-disabled="true">t</a>',
+	'<a {...p} href="/" aria-disabled="true">t</a>',
+])('[element-supports-aria-prop-057] an href that is written restricts aria-disabled: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations.map(v => v.raw)).toStrictEqual(['aria-disabled="true"']);
+});
+
+test.each([
+	['vue', '<template><a :href="url" aria-disabled="true">t</a></template>', 1],
+	['vue', '<template><a v-bind="x" aria-disabled="true">t</a></template>', 0],
+	['svelte', '<a {href} aria-disabled="true">t</a>', 1],
+	['svelte', '<a {...p} aria-disabled="true">t</a>', 0],
+])('[element-supports-aria-prop-058] aria-disabled on an a in %s: %s', async (framework, code, count) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		parser: { '.*': `@markuplint/${framework}-parser` },
+		...(framework === 'vue' ? { specs: { '.*': '@markuplint/vue-spec' } } : {}),
+	});
+	expect(violations.length).toBe(count);
+});

@@ -124,7 +124,13 @@ export const checkingElementSupportsAriaProp: AttrChecker<
 
 		if (elAriaSpec?.properties !== false && elAriaSpec?.properties?.without) {
 			for (const ignore of elAriaSpec.properties.without) {
-				if (ignore.name === attr.nameKey) {
+				// An entry with a value restricts the attribute with that value only. A value that is not known until it is
+				// rendered is not compared
+				if (
+					ignore.name === attr.nameKey &&
+					(ignore.value === undefined ||
+						(!attr.isDynamicValue && asciiLowerCase(attr.value) === asciiLowerCase(ignore.value)))
+				) {
 					const hasNativeAttr =
 						ignore.alt?.method === 'set-attr' && attr.ownerElement.hasAttribute(ignore.alt.target);
 
