@@ -38,7 +38,7 @@ type ARIAProp = {
  * Indicates the source from which an ARIA property value was derived:
  * - `'default'`: The property's default value from the ARIA spec
  * - `'html-attr'`: A value mapped from an equivalent HTML attribute, or given by a native state of the element
- *   (`defaultindeterminate`)
+ *   (`defaultindeterminate`, the absence of `checked`)
  * - `'aria-attr'`: A value explicitly set via an `aria-*` attribute
  */
 type ARIAPropReferenceType = 'default' | 'html-attr' | 'aria-attr';

@@ -52,6 +52,7 @@ export * from './algorithm/aria/aria-specs.js';
 export * from './algorithm/aria/get-aria.js';
 export * from './algorithm/aria/get-role-spec.js';
 export * from './algorithm/aria/is-presentational.js';
+export * from './algorithm/aria/is-unchecked-by-markup.js';
 export * from './algorithm/aria/is-valid-aria-value.js';
 export * from './algorithm/aria/required-state.js';
 
