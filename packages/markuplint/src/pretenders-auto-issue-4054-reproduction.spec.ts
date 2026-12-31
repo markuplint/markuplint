@@ -131,8 +131,11 @@ describe('pretenders.auto: issue #4054, as reproduced', () => {
 		expect(await lint('usage.tsx', false)).toStrictEqual([]);
 	});
 
-	test('the usage has no problem with pretenders.auto turned on', async () => {
-		expect(await lint('usage.tsx', true)).toStrictEqual([]);
+	test('the usage has no error with pretenders.auto turned on, and a warning for each button whose `aria-label` overrides its content', async () => {
+		expect(await lint('usage.tsx', true)).toStrictEqual([
+			'warning no-redundant-accessible-name: <Button />',
+			'warning no-redundant-accessible-name: <Tab selected={true} />',
+		]);
 	});
 
 	test('pretenders.auto is in effect: it makes Details a details element, which needs a summary', async () => {

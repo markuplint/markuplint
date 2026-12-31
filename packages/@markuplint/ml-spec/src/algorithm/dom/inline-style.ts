@@ -372,6 +372,22 @@ export function hasDynamicAttr(
 	return attrsOf(el).some(attr => isDynamicAttrOf(attr, name));
 }
 
+/**
+ * Whether code decides if an element has an attribute that is written on it: `hidden={a}`, which is left out for `false`, and
+ * not `hidden="{{ a }}"` (`MLAttr#isAlwaysOutput`).
+ *
+ * @param el - The element
+ * @param name - The name of the attribute
+ * @returns `true` when one of its attributes of the name may be left out
+ */
+export function mayAttrBeLeftOut(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element,
+	name: string,
+): boolean {
+	return attrsOf(el).some(attr => isDynamicAttrOf(attr, name) && !attr.isAlwaysOutput);
+}
+
 function isDynamicAttrOf(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	attr: MLAttrLike,

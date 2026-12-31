@@ -204,6 +204,8 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 	 */
 	readonly #matchedDirectivePattern: boolean = false;
 	readonly #valueType: 'string' | 'number' | 'boolean' | 'code' = 'string';
+	/** Whether a template language writes the value, so that the attribute itself is a text of the source */
+	readonly #isValueOfTemplate: boolean = false;
 	#rendering?: Rendering;
 
 	/**
@@ -317,6 +319,8 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 				this.#isInnerHTML = this._astToken.isInnerHTML;
 				this.isTextContent = this._astToken.isTextContent;
 				language = ownElement.ownerMLDocument.attrExpressionLanguage;
+				// `${a}` is of a tagged template literal, which a library may take for a prop (`htm`)
+				this.#isValueOfTemplate = !language && !this.valueNode.raw.startsWith('${');
 			}
 
 			// IDL attribute resolution (after directivePatterns)
@@ -750,6 +754,27 @@ export class MLAttr<T extends RuleConfigValue, O extends PlainData = undefined>
 			const text = raw.slice(start, ends[i]);
 			return decoding ? decodeAttrValue(text, decoding).value : text;
 		});
+	}
+
+	/**
+	 * Whether the output has this attribute whatever the code in its value gives. A template language replaces the code with
+	 * its text (`hidden="{{ a }}"`), where a framework leaves out an attribute whose value is `false` (`hidden={a}`). One
+	 * whose value is a text for certain (`a-{b}`, a template literal with a text in it) is there too.
+	 *
+	 * `hidesSubtreeByMarkup` of `@markuplint/ml-spec` reads it, as any `hidden` that is there hides the element.
+	 *
+	 * @implements `@markuplint/ml-core` API: `MLAttr`
+	 */
+	get isAlwaysOutput(): boolean {
+		if (this.isAbsent || this.isDirective || this.isConditional) {
+			return false;
+		}
+		return (
+			!this.isDynamicValue ||
+			this.#isValueOfTemplate ||
+			!!this.knownTexts?.some(Boolean) ||
+			isCodeOfText(this.valueNode?.raw ?? '')
+		);
 	}
 
 	/**
@@ -1279,4 +1304,12 @@ function piecesOf({ value, offsets }: DecodedAttrValue, raw: string): MLASTTextP
 		index = next;
 	}
 	return pieces;
+}
+
+/**
+ * Whether code in JavaScript gives a string that is not empty: a template literal with a text in it (`` `a-${b}` ``), or a
+ * string that something is added to (`"a" + b`). Other code that does is not read.
+ */
+function isCodeOfText(code: string): boolean {
+	return /^`(?:\$\{[^`{}]*\})*(?!\$\{)[^`\\]+`$/.test(code) || /^(["'])[^"'\\]+\1\s*\+[^?&|,<>=]*$/.test(code);
 }

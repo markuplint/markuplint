@@ -441,10 +441,16 @@ describe('a rule that judges the name of an attribute reports an attribute that 
 describe('an attribute whose value is code that is not a literal is not judged', () => {
 	test.each([
 		['require-aria-prop', '<div role="checkbox" aria-checked={cond}></div>'],
-		['require-accessible-name', '<button disabled={cond}></button>'],
+		['require-accessible-name', '<button title={cond}></button>'],
 		['no-refer-to-non-existent-id', '<><div id={cond}></div><label for="x"></label></>'],
 		['no-disallowed-attr', '<script type={cond} async></script>'],
 	])('%s: %s', async (ruleName, jsx) => {
 		expect(await messagesOf(ruleName, jsx, true)).toStrictEqual([]);
+	});
+
+	test('unless no value of it matters to the rule: require-accessible-name: <button disabled={cond}></button>', async () => {
+		expect(await messagesOf('require-accessible-name', '<button disabled={cond}></button>', true)).toStrictEqual([
+			'Require accessible name',
+		]);
 	});
 });

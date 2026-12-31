@@ -1560,11 +1560,13 @@ test('[require-accessible-name-094] a boolean attribute that the framework does 
 	]);
 });
 
-test('[require-accessible-name-095] code that is not a literal may change the element', async () => {
+test('[require-accessible-name-095] a boolean attribute whose value is code that is not a literal does not make the element mutable', async () => {
 	const { violations } = await mlRuleTest(rule, '<button disabled={cond}></button>', {
 		parser: { '.*': '@markuplint/jsx-parser' },
 	});
-	expect(violations).toStrictEqual([]);
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: '<button disabled={cond}>' },
+	]);
 });
 
 test('[require-accessible-name-096] a component that no pretender resolved renders what is not known', async () => {
@@ -3574,4 +3576,196 @@ test.each<[string, string[]]>([
 		parser: { '.*': '@markuplint/jsx-parser' },
 	});
 	expect(violations.map(({ raw }) => raw)).toStrictEqual(raws);
+});
+
+describe('an attribute whose value is code', () => {
+	const specs: Record<string, string> = {
+		jsx: 'react-spec',
+		vue: 'vue-spec',
+		svelte: 'svelte-spec',
+		alpine: 'alpine-spec',
+	};
+	const lint = async (language: string, code: string) =>
+		(
+			await mlRuleTest(rule, language === 'vue' ? `<template>${code}</template>` : code, {
+				parser: { '.*': `@markuplint/${language}-parser` },
+				...(specs[language] ? { specs: { '.*': `@markuplint/${specs[language]}` } } : {}),
+			})
+		).violations.map(({ raw }) => raw);
+
+	test.each([
+		['jsx', '<button disabled={a}><svg viewBox="0 0 1 1" /></button>', '<button disabled={a}>'],
+		[
+			'jsx',
+			'<button type={a} form={b} name={c} value={d}></button>',
+			'<button type={a} form={b} name={c} value={d}>',
+		],
+		['jsx', '<button data-a={b}></button>', '<button data-a={b}>'],
+		['jsx', '<button id={a}></button>', '<button id={a}>'],
+		['jsx', '<button tabIndex={a}></button>', '<button tabIndex={a}>'],
+		[
+			'jsx',
+			'<button aria-expanded={a} aria-controls={b}></button>',
+			'<button aria-expanded={a} aria-controls={b}>',
+		],
+		['jsx', '<div role="button" tabIndex={a}></div>', '<div role="button" tabIndex={a}>'],
+		['jsx', '<button><svg width={a}><path d={b} /></svg></button>', '<button>'],
+		['jsx', '<button><svg><use href={a} /></svg></button>', '<button>'],
+		['jsx', '<button><img src={a} alt="" /></button>', '<button>'],
+		['jsx', '<img src={a} />', '<img src={a} />'],
+		['jsx', '<input name={a} checked={b} type="checkbox" />', '<input name={a} checked={b} type="checkbox" />'],
+		['vue', '<button :disabled="a"></button>', '<button :disabled="a">'],
+		['svelte', '<button {disabled}></button>', '<button {disabled}>'],
+		['astro', '<button disabled={a}></button>', '<button disabled={a}>'],
+		['alpine', '<button :disabled="a"></button>', '<button :disabled="a">'],
+		['jsx', '<input type="email" value={a} onChange={b} />', '<input type="email" value={a} onChange={b} />'],
+		['jsx', '<input value={a} />', '<input value={a} />'],
+		['jsx', '<input defaultValue={a} />', '<input defaultValue={a} />'],
+		[
+			'jsx',
+			'<input type="checkbox" value={a} placeholder={b} />',
+			'<input type="checkbox" value={a} placeholder={b} />',
+		],
+		['jsx', '<textarea value={a} />', '<textarea value={a} />'],
+		['jsx', '<select value={a}></select>', '<select value={a}>'],
+		['jsx', '<progress value={a} max={b} />', '<progress value={a} max={b} />'],
+		['jsx', '<meter value={a} />', '<meter value={a} />'],
+		[
+			'jsx',
+			'<div role="slider" aria-valuenow={a} aria-valuetext={b} tabIndex="0" />',
+			'<div role="slider" aria-valuenow={a} aria-valuetext={b} tabIndex="0" />',
+		],
+		['jsx', '<button slot={a}></button>', '<button slot={a}>'],
+		['jsx', '<button><img src={a} alt="" role="presentation" /></button>', '<button>'],
+		['jsx', '<button><svg role="none" viewBox={a} /></button>', '<button>'],
+		['vue', '<input type="checkbox" v-model="a">', '<input type="checkbox" v-model="a">'],
+		['vue', '<input v-model.trim="a">', '<input v-model.trim="a">'],
+		['svelte', '<input bind:value={a}>', '<input bind:value={a}>'],
+		['svelte', '<input type="radio" bind:group={a}>', '<input type="radio" bind:group={a}>'],
+		['alpine', '<input x-model="a">', '<input x-model="a">'],
+		['nunjucks', '<input name="a" value="{{ b }}">', '<input name="a" value="{{ b }}">'],
+		['nunjucks', '<button data-a="{{ b }}"></button>', '<button data-a="{{ b }}">'],
+	])(
+		'[require-accessible-name-244] does not keep the element from being reported when no value of it gives a name (%s: %s)',
+		async (language, code, raw) => {
+			expect(await lint(language, code)).toStrictEqual([raw]);
+		},
+	);
+
+	test.each([
+		['jsx', '<a href={a}><svg viewBox="0 0 1 1" /></a>', '<a href={a}>'],
+		['jsx', '<a href={a ? b : undefined}></a>', '<a href={a ? b : undefined}>'],
+		['jsx', '<button hidden={a}></button>', '<button hidden={a}>'],
+		['jsx', '<button aria-hidden={a}></button>', '<button aria-hidden={a}>'],
+		['jsx', '<my-button role="button" hidden={a}></my-button>', '<my-button role="button" hidden={a}>'],
+		['jsx', '<button popover={a}></button>', '<button popover={a}>'],
+		['jsx', '<select multiple={a} size={b} />', '<select multiple={a} size={b} />'],
+		['jsx', '<input list={a} />', '<input list={a} />'],
+		['jsx', '<svg role="img" display={a} visibility={b} />', '<svg role="img" display={a} visibility={b} />'],
+		['jsx', '<button><details open={a}></details></button>', '<button>'],
+		['jsx', '<button><svg aria-hidden={a}><path d={b} /></svg></button>', '<button>'],
+		['jsx', '<button><b hidden={a}></b></button>', '<button>'],
+		['jsx', '<button inert={a}></button>', '<button inert={a}>'],
+		['jsx', '<div hidden={a}><button disabled={b}></button></div>', '<button disabled={b}>'],
+		['nunjucks', '<button><b hidden="{{ a }}">b</b></button>', '<button>'],
+		['vue', '<a :href="a"></a>', '<a :href="a">'],
+		['svelte', '<a href={a}></a>', '<a href={a}>'],
+		['astro', '<a href={a}></a>', '<a href={a}>'],
+	])(
+		'[require-accessible-name-245] an attribute that decides the role, or whether a name is needed, does not either (%s: %s)',
+		async (language, code, raw) => {
+			expect(await lint(language, code)).toStrictEqual([raw]);
+		},
+	);
+
+	test.each([
+		['jsx', '<button title={a}></button>'],
+		['jsx', '<button aria-label={a} disabled={b}></button>'],
+		['jsx', '<button aria-owns={a}></button>'],
+		['jsx', '<input type={a} name="b" />'],
+		['jsx', '<input type="submit" value={a} />'],
+		['jsx', '<input placeholder={a} />'],
+		['jsx', '<img src="a" alt={a} />'],
+		['jsx', '<img role="none" src="a" tabIndex={a} />'],
+		['jsx', '<input type={a} value={b} />'],
+		['jsx', '<input type="reset" value={a} />'],
+		['jsx', '<button><b hidden={a}>c</b></button>'],
+		['jsx', '<button><input value={a} /></button>'],
+		['jsx', '<button><span title={a}></span></button>'],
+		['jsx', '<button><b aria-valuetext={a} role="slider"></b></button>'],
+		['jsx', '<button><my-icon id={a}></my-icon></button>'],
+		['jsx', '<button unknown={a}></button>'],
+		['jsx', '<my-button role="button" disabled={a} value={b}></my-button>'],
+		['jsx', '<button children={a} disabled={b} />'],
+		['jsx', '<button dangerouslySetInnerHTML={a} disabled={b} />'],
+		['vue', '<button v-foo="a" :disabled="b"></button>'],
+		['vue', '<button :aria-[a]="b"></button>'],
+		['vue', '<input type="submit" v-model="a">'],
+		['svelte', '<button bind:innerText={a}></button>'],
+		['svelte', '<button bind:textContent={a}></button>'],
+		['nunjucks', '<button {% if a %}title="b"{% endif %}></button>'],
+		['nunjucks', '<button {{ a }}></button>'],
+		// The attribute is there whatever the value is, so the button is hidden
+		['nunjucks', '<button hidden="{{ a }}"></button>'],
+		['svelte', '<button hidden="a{b}"></button>'],
+		['jsx', '<button hidden={`a-${b}`}></button>'],
+		['jsx', '<button hidden={"a" + b}></button>'],
+		['nunjucks', '<button hidden={{ a }}></button>'],
+		['ejs', '<button hidden=<%= a %>></button>'],
+		['nunjucks', '<div hidden="{{ a }}"><button disabled="{{ b }}"></button></div>'],
+		['jsx', '<button><svg><a href="b" xlinkTitle={a} /></svg></button>'],
+		['jsx', '<button><math alttext={a} /></button>'],
+	])('[require-accessible-name-246] another one may give a name (%s: %s)', async (language, code) => {
+		expect(await lint(language, code)).toStrictEqual([]);
+	});
+
+	test.each<[string, string, string[]]>([
+		// A form control is given its `id` for a `label`, which may be in another file
+		['jsx', '<input id={a} />', []],
+		['jsx', '<select id={a} />', []],
+		['jsx', '<button id={a} role="switch"></button>', []],
+		['jsx', '<><label htmlFor={a}>b</label><button id={a}></button></>', []],
+		['jsx', '<><label htmlFor="b">b</label><button id={a}></button></>', []],
+		['jsx', '<><label {...b}>b</label><button id={a}></button></>', []],
+		// What may render a `label`
+		['jsx', '<><Label htmlFor={a}>b</Label><button id={a}></button></>', []],
+		['jsx', '<Field label="b"><button id={a}></button></Field>', []],
+		['jsx', '<div>{label}<button id={a}></button></div>', []],
+		['vue', '<div><Label :for="a">b</Label><button :id="a"></button></div>', []],
+		['vue', '<div><base-label :for="a">b</base-label><button :id="a"></button></div>', []],
+		['vue', '<base-field label="b"><button :id="a"></button></base-field>', []],
+		['vue', '<div><slot name="label"></slot><button :id="a"></button></div>', []],
+		['svelte', '<Label for={a}>b</Label><button id={a}></button>', []],
+		['svelte', '{@render label()}<button id={a}></button>', []],
+		['nunjucks', '{% include "label" %}<button id="{{ a }}"></button>', []],
+		// The element with the id is not always there with the `label`
+		['jsx', '<><label htmlFor="b">b</label>{c ? <input id="b" /> : <button id={a}></button>}</>', []],
+		[
+			'jsx',
+			'const A = () => <input id="b" title="c" />; const B = () => <><label htmlFor="b">b</label><button id={a}></button></>;',
+			[],
+		],
+		[
+			'nunjucks',
+			'<label for="h">N</label><x-a id="h"><template shadowrootmode="open" shadowrootreferencetarget="b"><button id="{{ a }}"></button></template></x-a>',
+			[],
+		],
+		['jsx', '<><label htmlFor="b">b</label><input id="b" /><button id={a}></button></>', ['<button id={a}>']],
+		['jsx', '<><label>b<input /></label><button id={a}></button></>', ['<button id={a}>']],
+		['svelte', '<p>{b}</p><button id={a}></button>', ['<button id={a}>']],
+	])(
+		'[require-accessible-name-247] an `id` may be what a `label` refers to (%s: %s)',
+		async (language, code, raws) => {
+			expect(await lint(language, code)).toStrictEqual(raws);
+		},
+	);
+
+	test('[require-accessible-name-248] a component that a pretender makes a `label` may take a `for`', async () => {
+		const code = '<><Btn htmlFor={a}>b</Btn><button id={a}></button></>';
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/jsx-parser' },
+			pretenders: { data: [{ selector: 'Btn', as: 'label' }] },
+		});
+		expect(violations).toStrictEqual([]);
+	});
 });

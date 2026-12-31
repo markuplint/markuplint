@@ -45,6 +45,35 @@ describe('MLAttr#knownTexts', () => {
 	);
 });
 
+describe('MLAttr#isAlwaysOutput', () => {
+	const isAlwaysOutput = async (language: string, code: string) => {
+		const { parser } = await import(`@markuplint/${language}-parser`);
+		return createTestDocument(code, { parser }).querySelector('p')?.getAttributeNode('hidden')?.isAlwaysOutput;
+	};
+
+	test.each([
+		['html', '<p hidden></p>', true],
+		['nunjucks', '<p hidden="{{ a }}"></p>', true],
+		['nunjucks', '<p hidden={{ a }}></p>', true],
+		['ejs', '<p hidden="<%= a %>"></p>', true],
+		['svelte', '<p hidden="a{b}"></p>', true],
+		['svelte', '<p hidden="{a}{b}"></p>', false],
+		['svelte', '<p hidden="{a}"></p>', false],
+		['svelte', '<p {hidden}></p>', false],
+		['jsx', '<p hidden={a} />', false],
+		['jsx', '<p hidden={`a-${b}`} />', true],
+		['jsx', '<p hidden={`${a}-b`} />', true],
+		['jsx', '<p hidden={`${a}`} />', false],
+		['jsx', '<p hidden={"a" + b} />', true],
+		['jsx', '<p hidden={"a" + b && c} />', false],
+		['jsx', '<p hidden={a + "b"} />', false],
+		['astro', '<p hidden={a}></p>', false],
+		['tagged-template-literal', 'html`<p hidden=${a}></p>`', false],
+	])('%s: %s', async (language, code, expected) => {
+		expect(await isAlwaysOutput(language, code)).toBe(expected);
+	});
+});
+
 test('a directive has no known texts: its value is a part of the attribute', () => {
 	const specs = schemaToSpec([htmlSpec as unknown as MLMLSpec, svelteSpecs]);
 	const el = createTestElement('<p style:width="{a}px"></p>', { parser: svelteParser, specs });
@@ -102,7 +131,7 @@ describe('whether the attributes of an element tell what it is', () => {
 		['title="a-{b}"', true],
 		['role="a-{b}"', true],
 		['aria-label="a-{b}"', true],
-		['id={b}', true],
+		['id={b}', false],
 	])('%s', (attr, expected) => {
 		expect(createTestElement(`<p ${attr}></p>`, { parser: svelteParser }).hasMutableAttributes()).toBe(expected);
 	});

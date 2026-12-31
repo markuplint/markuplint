@@ -68,12 +68,12 @@ describe('an attribute that the framework does not output', () => {
 		expect([...(await jsx('<div class={false} class="a"></div>', 'div')).el.classList]).toStrictEqual(['a']);
 	});
 
-	test('does not make the attributes of the element mutable, and code that is not a literal does', async () => {
+	test('does not make the attributes of the element mutable, nor does code that tells nothing of it', async () => {
 		expect((await jsx('<button disabled={false} title={null}></button>', 'button')).el.hasMutableAttributes()).toBe(
 			false,
 		);
 		expect((await jsx('<button disabled={true}></button>', 'button')).el.hasMutableAttributes()).toBe(false);
-		expect((await jsx('<button disabled={cond}></button>', 'button')).el.hasMutableAttributes()).toBe(true);
+		expect((await jsx('<button disabled={cond}></button>', 'button')).el.hasMutableAttributes()).toBe(false);
 		expect((await jsx('<button {...props}></button>', 'button')).el.hasMutableAttributes()).toBe(true);
 	});
 

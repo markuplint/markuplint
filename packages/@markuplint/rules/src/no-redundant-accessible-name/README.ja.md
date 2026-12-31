@@ -25,6 +25,8 @@ description: アクセシブルな名前のソースが複数あり、優先度�
 
 ユーザーエージェントが名前を提供する要素（内容がフォールバックコンテンツである`install`）のテキストは、ソースになりません。`video`、`audio`、`iframe`、`meter`、`progress`と、値のある`data`属性を持つ`object`の中のテキストも、対応しているブラウザでは表示されないため、ソースになりません。
 
+値がレンダリングされるまで確定しない属性があっても、その属性が名前を与えないものであれば検査します。たとえば、`<button disabled={a} aria-label="保存">保存</button>`は報告します。該当する属性は[`require-accessible-name`](/docs/rules/require-accessible-name)にあります。内容の中に、表示されるかどうかが不明な要素（`<b hidden={a}>`）がある場合は検査しません。
+
 > [!WARNING]
 > デフォルトの深刻度は`warning`です。
 
