@@ -41,7 +41,12 @@ A `slot` of that shadow root adds the light DOM children assigned to it by name 
 
 It can't be determined from the source which branch of a conditional block is rendered (`{#if}` in Svelte, `<template x-if>` in Alpine.js, and an element with `v-if`, `v-else-if`, `v-else` or `v-for` in Vue). A name in any branch is therefore treated as a name. Unknown content in a branch, such as a component or an expression, is handled in the same way as outside the block. The rule reports the element when no branch gives it a name.
 
-An attribute that handles an event (`onClick={a}`, `@click`), a `key`, a `ref`, and an attribute for styling (`class`, `style`) don't give a name, so an element without a name is reported even if it has such an attribute. Any other attribute whose value is unknown still prevents the report.
+An attribute whose value is known only when it is rendered prevents the report only if it may give the element a name:
+
+- An attribute that gives the element no name for any value doesn't prevent the report. Examples are `disabled={a}`, `type={a}` on a `button`, `value={a}` on a text field or a checkbox, `aria-expanded={a}`, `data-a={b}`, `onClick={a}`, `key`, `ref`, `class` and `style`
+- An `a` whose `href` is unknown is treated as a link: when it is one, it needs a name. An element whose `hidden`, `aria-hidden`, `inert` or `popover` is unknown is treated as shown, whether it is the element itself or one in its content. In a template language, `hidden="{{ a }}"` always hides the element, because the attribute is in the output for every value
+- An `id` of a form control prevents the report, because a `label` in another file may refer to it (`<input id={id}>`). An `id` of a `button` prevents it only if the button has a `role`, or if the same file may have a `label` that refers to it: a `label` whose `for` matches no other element, a component without a matching [pretender](/docs/guides/beyond-html#pretenders), or unknown content
+- An attribute that may give the name (`title={a}`, `aria-label={a}`, `value={a}` on an `<input type="submit">`), a spread attribute, and an attribute that is not known for the element, such as a custom directive of Vue (`v-foo="a"`), prevent the report
 
 Unknown content is ignored where the content can't give the name: `<select>{options}</select>` is reported when nothing else names it.
 

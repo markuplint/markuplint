@@ -1,15 +1,21 @@
 import type { MLDocument } from '../node/document.js';
+import type { MLElement } from '../node/element.js';
 import type { MLNode } from '../node/node.js';
 import type { PlainData, RuleConfigValue } from '@markuplint/ml-config';
 
 import { keepAsRead } from './as-written.js';
+import { mayBeAbsentWith } from './conditional-block.js';
 import { getPretenderDeclaredElements } from './declared-elements.js';
+import { getReferencedElement } from './id-reference.js';
+import { getMarkupPiece } from './markup-piece.js';
+import { getDOMValue } from './tree-scope.js';
 import { rendersUnknownNode } from './unknown-content.js';
 
 /**
  * @module
  *
- * Which trees may hold an element whose `id` the markup does not tell.
+ * Which trees may hold an element whose `id` the markup does not tell, and which may hold a `label` that refers to one
+ * ({@link treeMayHoldLabelOfUnknownId}).
  *
  * An id is resolved in the tree of the reference (`getRootNode()`), and the tree is known only to the
  * extent that the markup shows it. A tree has such an element when it has one of:
@@ -43,8 +49,7 @@ import { rendersUnknownNode } from './unknown-content.js';
  *   what the component is given. The HTML `slot` places the nodes of the tree of its shadow host, so it
  *   brings none into its own.
  *
- * Not an attribute whose value is dynamic as a whole (`MLElement#hasMutableAttributes`): `class={x}` cannot
- * give an id.
+ * Not another attribute whose value is code: `class={x}` cannot give an id.
  *
  * That is a decision of markuplint, as it does not decide what it cannot know, and not text of a
  * specification. The items about a spread attribute, a component that no pretender resolved and a custom element
@@ -61,6 +66,7 @@ import { rendersUnknownNode } from './unknown-content.js';
  * is parsed, so the answer is kept.
  */
 const cache = new WeakMap<object, ReadonlySet<object>>();
+const cacheOfLabels = new WeakMap<object, ReadonlySet<object>>();
 
 /**
  * Whether the tree of the node may hold an element whose `id` the markup does not tell.
@@ -75,16 +81,44 @@ export function treeMayHoldUnknownId<T extends RuleConfigValue, O extends PlainD
 	node: MLNode<T, O>,
 ): boolean {
 	const document = node.ownerMLDocument;
-	return keepAsRead(cache, document, document, () => collectTrees(document)).has(node.getRootNode());
+	return keepAsRead(cache, document, document, () => collectTrees(document, mayBringUnknownId)).has(
+		node.getRootNode(),
+	);
+}
+
+/**
+ * Whether the tree of the node may hold a `label` that refers to an element whose `id` the markup does not tell. It is
+ * true when the tree has one of:
+ *
+ * - a `label` whose `for` is not known, or that refers to an element that is not always there with it: none has the id, or
+ *   the one that has it is in a branch or in another component of the file
+ * - what may render a `label`, given the same id by code (`<Label htmlFor={id}>`, `<Field label="a">`, `{label}`): the
+ *   items above that say nothing of an `id`
+ *
+ * @template T - The rule configuration value type
+ * @template O - The rule options type
+ * @param node - A node of the document
+ * @returns `true` if the tree that the node is in may hold such a `label`
+ */
+export function treeMayHoldLabelOfUnknownId<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+): boolean {
+	const document = node.ownerMLDocument;
+	return keepAsRead(cacheOfLabels, document, document, () => collectTrees(document, mayBringLabelOfUnknownId)).has(
+		node.getRootNode(),
+	);
 }
 
 function collectTrees<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	document: MLDocument<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	mayBring: (node: MLNode<T, O>) => boolean,
 ): ReadonlySet<object> {
 	const trees = new Set<object>();
 	for (const node of document.nodeList) {
-		if (mayBringUnknownId(node)) {
+		if (mayBring(node)) {
 			trees.add(node.getRootNode());
 		}
 	}
@@ -121,19 +155,63 @@ function mayBringUnknownId<T extends RuleConfigValue, O extends PlainData>(
 		return true;
 	}
 
-	if (attrs.some(attr => attr.isInnerHTML === true && !attr.isAbsent)) {
+	return mayBringUnknownElement(node, mayBringUnknownId);
+}
+
+function mayBringLabelOfUnknownId<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	node: MLNode<T, O>,
+): boolean {
+	if (node.is(node.MARKUPLINT_PREPROCESSOR_BLOCK)) {
+		return node.isUnread && node.rendersUnknownElement !== false;
+	}
+	if (!node.is(node.ELEMENT_NODE)) {
+		return false;
+	}
+	return (
+		node.rendersUnknownElement ||
+		(node.matches('label') && mayLabelUnknownId(node)) ||
+		mayBringUnknownElement(node, mayBringLabelOfUnknownId)
+	);
+}
+
+function mayLabelUnknownId<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	label: MLElement<T, O>,
+): boolean {
+	const attr = label.getAttributeNode('for');
+	if (attr?.isDynamicValue || label.mayHaveUnknownAttribute('for')) {
+		return true;
+	}
+	const id = getDOMValue(attr);
+	if (!id) {
+		// A pretender does not say that the component it is for takes a `for`
+		return !attr && label.pretenderContext?.type === 'pretender';
+	}
+	const labeled = getReferencedElement(label, id);
+	return !labeled || getMarkupPiece(labeled) !== getMarkupPiece(label) || mayBeAbsentWith(labeled, label);
+}
+
+/** Whether an element brings one to the tree that the markup does not show */
+function mayBringUnknownElement<T extends RuleConfigValue, O extends PlainData>(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: MLElement<T, O>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	mayBring: (node: MLNode<T, O>) => boolean,
+): boolean {
+	if (el.attributes.some(attr => attr.isInnerHTML === true && !attr.isAbsent)) {
 		return true;
 	}
 
-	if (rendersUnknownNode(node)) {
+	if (rendersUnknownNode(el)) {
 		return true;
 	}
 
 	// What a pretender declares is in the tree as well, and what it brings is read as any other element
-	const declared = getPretenderDeclaredElements(node);
-	if (declared && [...declared.before, ...declared.after].some(el => mayBringUnknownId(el))) {
+	const declared = getPretenderDeclaredElements(el);
+	if (declared && [...declared.before, ...declared.after].some(child => mayBring(child))) {
 		return true;
 	}
 
-	return node.localName === 'slot' && node.ownerMLDocument.slotElement === 'framework';
+	return el.localName === 'slot' && el.ownerMLDocument.slotElement === 'framework';
 }

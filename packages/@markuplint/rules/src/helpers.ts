@@ -23,6 +23,8 @@ import {
 	isInvisibleByStyle,
 	isRoleUnknown as isRoleUnknownBySpecs,
 	labelledbyMayReferToUnknownId,
+	matchesSpecSelector,
+	takesPlaceholder,
 } from '@markuplint/ml-spec';
 import { asciiLowerCase, regexParser, splitOnAsciiWhitespace, trimAsciiWhitespace } from '@markuplint/shared';
 
@@ -1112,21 +1114,134 @@ function someFragmentIn<T extends RuleConfigValue, O extends PlainData>(
  *
  * @param el - The element
  * @param ariaVersion - The ARIA version
+ * @param asksForAnyName - Whether the caller asks only if the element has a name. What may be hidden is read as shown, and
+ *   hiding it gives no name, so an element that has none has none either way
  * @returns `true` if the markup does not decide the name
  */
 export function accnameMayBeMutable(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<any, any>,
 	ariaVersion: ARIAVersion,
+	asksForAnyName = false,
 ) {
+	const givesNone = (attr: Attr<any, any>) => givesNoName(attr, el);
+	const givesNoneToHolder = asksForAnyName ? givesNoNameToHolder : isHref;
 	const isMutable = contentMayGiveName(el, ariaVersion)
-		? nameSourceMayBeMutable(el)
-		: el.hasMutableAttributes(attr => attr.isInnerHTML === true || attr.isTextContent === true);
+		? nameSourceMayBeMutable(el, givesNone, givesNoneToHolder)
+		: el.hasMutableAttributes(attr => attr.isInnerHTML === true || attr.isTextContent === true || givesNone(attr));
 	if (isMutable) {
 		return true;
 	}
 
-	return labelMayBeMutable(el);
+	return labelMayBeMutable(el, givesNoneToHolder);
+}
+
+/** The attributes that show an element or not, whose presence or value is all that they tell */
+const NAMES_THAT_ONLY_HIDE: ReadonlySet<string> = new Set([
+	'aria-hidden',
+	'display',
+	'hidden',
+	'inert',
+	'open',
+	'popover',
+	'visibility',
+]);
+
+/**
+ * The attributes that may tell what the element is, or what name it gives to an ancestor, but give it no name of its own:
+ *
+ * - A `select` and an `input` need a name whichever role `multiple`, `size` and `list` give them
+ * - `disabled` and `selected` of an `option` tell the value of its `select`, and `aria-valuenow` and `aria-valuetext` that
+ *   of a control in a `label`
+ * - `slot` places the element, which has no name in any place
+ */
+const NAMES_THAT_GIVE_NO_NAME: ReadonlySet<string> = new Set([
+	'aria-valuenow',
+	'aria-valuetext',
+	'disabled',
+	'list',
+	'multiple',
+	'selected',
+	'size',
+	'slot',
+]);
+
+/**
+ * The directives of Vue, Alpine.js and Svelte that bind the value of a form control. The value of a button is not one that
+ * is bound.
+ */
+const BINDS_VALUE = /^(?:[vx]-model(?:[.:]|$)|bind:(?:value|checked|group|files)$)/;
+
+/**
+ * Whether an attribute of an element gives it no name, when its value is code. The element is taken to need one: an `a`
+ * without `href` is no link, but an author writes `href={url}` for a page that has the link, and there it has no name.
+ * What is hidden by code, by the element or by an ancestor, is read the same way.
+ *
+ * Which attributes tell something of the element at all is in `helper/telling-attributes.ts` of `@markuplint/ml-core`.
+ *
+ * @see https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element
+ */
+function givesNoName(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: Attr<any, any>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<any, any>,
+): boolean {
+	if (isHref(attr) || onlyHides(attr)) {
+		return true;
+	}
+	// Any other attribute of a custom element is for its own code
+	if (el.elementType === 'web-component') {
+		return false;
+	}
+	const name = asciiLowerCase(attr.name);
+	switch (name) {
+		case 'value':
+		case 'defaultvalue': {
+			return !isNamedByValue(el);
+		}
+		case 'placeholder':
+		case 'aria-placeholder': {
+			return !takesPlaceholder(el);
+		}
+		default: {
+			return (
+				NAMES_THAT_GIVE_NO_NAME.has(name) || (BINDS_VALUE.test(attr.nameNode?.raw ?? '') && !isNamedByValue(el))
+			);
+		}
+	}
+}
+
+/** @see https://w3c.github.io/html-aam/#input-type-button-input-type-submit-and-input-type-reset-accessible-name-computation */
+function isNamedByValue(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<any, any>,
+): boolean {
+	return matchesSpecSelector(el, 'input:is([type=button i], [type=submit i], [type=reset i])');
+}
+
+/** Whether an attribute whose value is code shows an element or not, and tells nothing else */
+function onlyHides(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: Attr<any, any>,
+): boolean {
+	return NAMES_THAT_ONLY_HIDE.has(asciiLowerCase(attr.name));
+}
+
+/** Whether an attribute of what an element is named by (its content, its `label`) does not make a name where there is none */
+function givesNoNameToHolder(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: Attr<any, any>,
+): boolean {
+	return isHref(attr) || onlyHides(attr);
+}
+
+/** What a link or a `use` of SVG refers to gives no name: that of an `a` is what is in it, whether it is a link or not */
+function isHref(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	attr: Attr<any, any>,
+): boolean {
+	return ['href', 'xlink:href'].includes(asciiLowerCase(attr.name));
 }
 
 /**
@@ -1172,22 +1287,38 @@ function contentMayGiveName(
 function labelMayBeMutable(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element<any, any>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	isIrrelevant: (attr: Attr<any, any>) => boolean = isHref,
 ): boolean {
 	// A `label` that may label the element (`MLElement#getLabels`) may give it a name too, and so may the
 	// `figcaption` that names an image (`MLElement#getNamingFigcaption`)
 	const figcaption = el.getNamingFigcaption();
 	return [...el.getLabels().map(({ label }) => label), ...(figcaption ? [figcaption] : [])].some(source =>
-		nameSourceMayBeMutable(source),
+		nameSourceMayBeMutable(source, isIrrelevant, isIrrelevant),
 	);
 }
 
+/**
+ * @param source - An element that gives a name
+ * @param isIrrelevant - The attributes of the element itself that give no name
+ * @param isIrrelevantInside - Those of the elements in it
+ */
 function nameSourceMayBeMutable(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	source: Element<any, any>,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	isIrrelevant: (attr: Attr<any, any>) => boolean = isHref,
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	isIrrelevantInside: (attr: Attr<any, any>) => boolean = isHref,
 ): boolean {
 	return (
-		source.hasMutableAttributes(givesNoContent) ||
-		source.hasMutableChildren(true, isSlotOfUnknownAssignment, undefined, el => !hasUnrenderedChildren(el)) ||
+		source.hasMutableAttributes(attr => givesNoContent(attr) || isIrrelevant(attr)) ||
+		source.hasMutableChildren(
+			isIrrelevantInside,
+			isSlotOfUnknownAssignment,
+			undefined,
+			el => !hasUnrenderedChildren(el),
+		) ||
 		[source, ...source.querySelectorAll('*')].some(el => contentIsGivenByAttr(el) && !isUnrenderedIn(source, el))
 	);
 }
@@ -1287,7 +1418,11 @@ export function accnameMayComeFromUnknownContent(
 	}
 
 	const ids = splitOnAsciiWhitespace(el.getAttribute('aria-labelledby') ?? '');
-	if (ids.map(id => el.getReferencedElement(id)).some(target => target && nameSourceMayBeMutable(target))) {
+	if (
+		ids
+			.map(id => el.getReferencedElement(id))
+			.some(target => target && nameSourceMayBeMutable(target, givesNoNameToHolder, givesNoNameToHolder))
+	) {
 		return true;
 	}
 

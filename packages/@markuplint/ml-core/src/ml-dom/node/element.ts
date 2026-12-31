@@ -85,6 +85,7 @@ import {
 	keepsLightChildren,
 } from '../helper/tree-scope.js';
 import { referencedTextMayBeUnknown } from '../helper/unknown-content.js';
+import { tellsNothing, tellsNothingAsText } from '../helper/telling-attributes.js';
 import { treeMayHoldUnknownId } from '../helper/unknown-id.js';
 import {
 	after,
@@ -4668,17 +4669,19 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * Checks whether this element has any mutable attributes, such as spread
 	 * attributes, attributes with dynamic values from template expressions, or attributes that only some renders have
 	 * ({@link MLAttr.isConditional}).
-	 * An attribute that tells of no property of the element is not one, whatever the code of it is: a condition or a loop
+	 * An attribute that does not tell what the element is, what it holds or what its name is (`disabled={a}`, `data-a={b}`) is
+	 * not one, whatever the code of it is. Nor is one that tells of no property of the element: a condition or a loop
 	 * (`v-if`, `v-for`), which decides whether the element is rendered, an event (`onClick={a}`, `@click`), a `key` or a `ref`,
-	 * and what styles the element (`class`, `style`).
+	 * and what styles the element (`class`, `style`). Which they are is in `helper/telling-attributes.ts`.
 	 * It is true as well for a component that its `as` attribute makes stand for an element, which may set
 	 * attributes of its own (`PretenderContextPretender#fromAsAttribute`).
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @param isIrrelevant - Tells the attributes that do not count, for a caller that asks about a part of the element that
 	 * they do not decide
-	 * @returns True if any attribute is dynamic, conditional, or lacks a name node (spread). One whose value is a text with
-	 *   expressions in it counts only where the value tells what the element is or its name (`role`, `title`).
+	 * @returns True if any attribute that counts is dynamic, conditional, or lacks a name node (spread). One whose value is a
+	 *   text with expressions in it is there, so it counts only for what its value tells (`role`, `title`), and not for being
+	 *   there (`href`)
 	 */
 	hasMutableAttributes(isIrrelevant?: (attr: MLAttr<T, O>) => boolean) {
 		if (this.#isMadeOfAsAttribute) {
@@ -4688,7 +4691,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 			if (
 				attr.nameNode &&
 				!attr.isSpread &&
-				(attr.isOverriddenByChildren || tellsNoProperty(attr) || isIrrelevant?.(attr))
+				(attr.isOverriddenByChildren || tellsNothing(attr, this) || isIrrelevant?.(attr))
 			) {
 				continue;
 			}
@@ -4696,7 +4699,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 				return true;
 			}
 			// An attribute that is known not to be output does not change
-			if (attr.isDynamicValue && !attr.isAbsent && !(attr.knownTexts && isOutputAsText(attr))) {
+			if (attr.isDynamicValue && !attr.isAbsent && !(attr.knownTexts && tellsNothingAsText(attr))) {
 				return true;
 			}
 		}
@@ -4874,7 +4877,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * A component that no pretender resolved renders something that is not known, however its
 	 * attributes are written (`size={size}`, `size={16}` and `size="16"` tell the same): a rule that
 	 * asks about what the descendants are or have (the accessible name, the owned elements) cannot decide
-	 * on it, so it is mutable when `attr` is true ({@link MLElement.isUnresolvedComponent}). A component
+	 * on it, so it is mutable when `attr` is given ({@link MLElement.isUnresolvedComponent}). A component
 	 * that a pretender resolved is the element that it renders, which the rules read themselves.
 	 *
 	 * A rule that asks which children an element has (the required children, the elements that
@@ -4891,7 +4894,8 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @implements `@markuplint/ml-core` API: `MLElement`
 	 * @param attr - When true, also considers children with mutable attributes, and components that no
-	 * pretender resolved, as mutable
+	 * pretender resolved, as mutable. A function is the same, and tells the attributes that do not count
+	 * (`isIrrelevant` of {@link MLElement.hasMutableAttributes})
 	 * @param isMutableSlot - Whether a `slot` among the descendants may render what is not known
 	 * @param isMutableCode - Whether a block that is not read may render what the caller asks about
 	 * @param readsChildrenOf - Whether the caller reads what is in an element, this one or one among the descendants: a
@@ -4899,7 +4903,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 * @returns True if this element has potentially mutable children
 	 */
 	hasMutableChildren(
-		attr = false,
+		attr: boolean | ((attr: MLAttr<T, O>) => boolean) = false,
 		isMutableSlot: (slot: MLElement<T, O>) => boolean = () => true,
 		isMutableCode: (code: MLBlock<T, O>) => boolean = () => true,
 		readsChildrenOf: (el: MLElement<T, O>) => boolean = () => true,
@@ -6219,67 +6223,6 @@ function toMatchState(result: SelectorMatches): MatchState {
 }
 
 /**
- * The attributes that say nothing of what the element is or has, by the name that is written:
- *
- * - The conditions and the loops of Vue, and `v-show`, which shows the element or not
- * - The events (`onClick` of React, `@click` and `v-on` of Vue and Alpine, `on:click` of Svelte, `hx-on::load` of htmx)
- * - What tells the framework which element it is (`key`, `ref`, `bind:this`)
- * - What styles it (`class`, `className`, `class:a`, `style:color`)
- */
-const TELLS_NO_PROPERTY =
-	/^(?:v-(?:if|else-if|else|for|show)$|[Oo][Nn][:A-Z]|@|v-on(?:[.:]|$)|(?:data-)?hx-on[:-]|x-(?:on:|show$)|bind:this$|(?:class|style):)/;
-
-/** The same, by the name of the attribute that is meant: `class` of `:class`, `onclick` of `{onclick}` */
-const NAMES_OF_NO_PROPERTY: ReadonlySet<string> = new Set(['key', 'ref', 'class', 'classname', 'style']);
-
-/** Whether an attribute tells of no property of the element. The names of the events in lower case are those of the spec */
-function tellsNoProperty<T extends RuleConfigValue, O extends PlainData>(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	attr: MLAttr<T, O>,
-): boolean {
-	const name = asciiLowerCase(attr.name);
-	return (
-		TELLS_NO_PROPERTY.test(attr.nameNode?.raw ?? '') ||
-		TELLS_NO_PROPERTY.test(attr.name) ||
-		NAMES_OF_NO_PROPERTY.has(name) ||
-		name in (attr.ownerMLDocument.specs.def['#globalAttrs']['#GlobalEventAttrs'] ?? {})
-	);
-}
-
-/** The attributes, with `aria-*`, whose values tell what the element is, holds or is named */
-const NAMES_THAT_TELL_THE_ELEMENT: ReadonlySet<string> = new Set([
-	'alt',
-	'contenteditable',
-	'hidden',
-	'is',
-	'label',
-	'list',
-	'multiple',
-	'placeholder',
-	'role',
-	'scope',
-	'shadowrootmode',
-	'size',
-	'slot',
-	'tabindex',
-	'title',
-	'type',
-	'value',
-]);
-
-/**
- * Whether an attribute that is known to be in the output (its value is a text with expressions in it) tells nothing else of
- * the element, whatever the value is: `id="a-{b}"`, `href="/{a}"`.
- */
-function isOutputAsText(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	attr: MLAttr<any, any>,
-): boolean {
-	const name = asciiLowerCase(attr.name);
-	return !name.startsWith('aria-') && !NAMES_THAT_TELL_THE_ELEMENT.has(name);
-}
-
-/**
  * The walk of {@link MLElement.hasMutableChildren}. A block that is read (`MLBlock#isUnread`) is not
  * mutable itself, but what is written in its branches is as unknown as what is written outside
  * of it, so the walk goes into it.
@@ -6287,7 +6230,7 @@ function isOutputAsText(
 function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	nodes: Iterable<MLChildNode<T, O>>,
-	attr: boolean,
+	attr: boolean | ((attr: MLAttr<T, O>) => boolean),
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	isMutableSlot: (slot: MLElement<T, O>) => boolean,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -6309,8 +6252,10 @@ function hasMutableNodes<T extends RuleConfigValue, O extends PlainData>(
 		}
 		if (child.is(child.ELEMENT_NODE)) {
 			// One that gives the content (`v-html`) tells of what is not read
-			const isContent = (attr: MLAttr<T, O>) => !!attr.isInnerHTML || !!attr.isTextContent;
-			if (attr && child.hasMutableAttributes(readsChildrenOf(child) ? undefined : isContent)) {
+			const isUnreadContent = (a: MLAttr<T, O>) =>
+				(!!a.isInnerHTML || !!a.isTextContent) && !readsChildrenOf(child);
+			const isIrrelevant = (a: MLAttr<T, O>) => isUnreadContent(a) || (typeof attr === 'function' && attr(a));
+			if (attr && child.hasMutableAttributes(isIrrelevant)) {
 				return true;
 			}
 			if (attr && child.isUnresolvedComponent()) {

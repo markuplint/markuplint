@@ -2,7 +2,7 @@ import { SVG_NAMESPACE, XHTML_NAMESPACE } from '../../const/index.js';
 
 import {
 	getContentVisibility,
-	hasDynamicAttr,
+	mayAttrBeLeftOut,
 	hasVisibleDescendantByStyle,
 	isAttrUnknown,
 	isDisplayNoneByMarkup,
@@ -58,7 +58,8 @@ const NEVER_RENDERED_SVG_ELEMENTS: ReadonlySet<string> = new Set([
  * `none` as the presentation attribute of SVG, or a `datalist`.
  *
  * `hidden` is a `display` of the user agent, over which one in the `style` attribute wins. `until-found` is a
- * `content-visibility`, over which one of those does. One that code gives (`hidden={a}`) is not known to be there.
+ * `content-visibility`, over which one of those does. One that code gives (`hidden={a}`) is not known to be there,
+ * unless the output has it for every value (`hidden="{{ a }}"`).
  *
  * @param el - An element
  * @returns `true` when the element is hidden with its content
@@ -74,7 +75,7 @@ export function hidesSubtreeByMarkup(
 		isDisplayNoneByMarkup(el) ||
 		contentVisibility === 'hidden' ||
 		(el.hasAttribute('hidden') &&
-			!hasDynamicAttr(el, 'hidden') &&
+			!mayAttrBeLeftOut(el, 'hidden') &&
 			(el.getAttribute('hidden')?.toLowerCase() === 'until-found'
 				? contentVisibility === null
 				: !mayBeDisplayedByMarkup(el))) ||

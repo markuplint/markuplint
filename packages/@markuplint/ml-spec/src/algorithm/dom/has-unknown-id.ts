@@ -60,6 +60,7 @@ export type MLAttrLike = Attr & {
 	readonly isDynamicValue?: boolean;
 	readonly mayBeConsumed?: boolean;
 	readonly isAbsent?: true;
+	readonly isAlwaysOutput?: boolean;
 	readonly togglesDisplay?: true;
 	readonly isNamedBy?: (name: string) => boolean;
 	readonly isPrefixedBy?: (prefix: string) => boolean;
