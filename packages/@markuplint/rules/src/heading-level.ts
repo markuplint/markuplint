@@ -113,9 +113,9 @@ export function getAccessibilityHeadingLevel(
  * accessibility heading level 1, or HTML computed level 1 while the computed role is still
  * `heading` (so `role="presentation"` on an `h1` does not count).
  *
- * `null` when the HTML computed level may be 1 and may be another ({@link getHtmlHeadingLevels}): a rule that
- * reports the absence of a top heading takes it for one, and a rule that reports a second one does not, so that
- * neither reports what the markup does not tell.
+ * `null` when the HTML computed level may be 1 and may be another ({@link getHtmlHeadingLevels}), or when code gives or
+ * may override the `aria-level`: a rule that reports the absence of a top heading takes it for one, and a rule that
+ * reports a second one does not, so that neither reports what the markup does not tell.
  *
  * @template T - Rule value type
  * @template O - Rule options type
@@ -136,13 +136,15 @@ export function isTopHeading<T extends RuleConfigValue, O extends PlainData = un
 		return true;
 	}
 	const levels = getHtmlHeadingLevels(el, options);
-	if (!levels?.includes(1)) {
-		return false;
-	}
+	const mayBeOfHtmlLevel1 = levels?.includes(1) === true;
 	if (getComputedRole(specs, el, ariaVersion).role?.name !== 'heading') {
 		return false;
 	}
-	return levels.length === 1 ? true : null;
+	if (mayBeOfHtmlLevel1) {
+		return levels.length === 1 ? true : null;
+	}
+	const ariaLevel = getComputedAriaProps(specs, el, ariaVersion)['aria-level'];
+	return ariaLevel?.from === 'aria-attr' && ariaLevel.value === undefined ? null : false;
 }
 
 /**

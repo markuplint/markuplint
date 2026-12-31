@@ -428,6 +428,12 @@ test.each([
 	],
 	['@markuplint/jsx-parser', '@markuplint/react-spec', '<input type="checkbox" ref={r} aria-checked="true" />'],
 	['@markuplint/jsx-parser', '@markuplint/react-spec', '<input type="checkbox" ref={r} aria-checked="mixed" />'],
+	// `prop:` of Solid sets the property
+	[
+		'@markuplint/jsx-parser',
+		'@markuplint/react-spec',
+		'<input type="checkbox" prop:indeterminate={a} aria-checked="mixed" />',
+	],
 	[
 		'@markuplint/jsx-parser',
 		'@markuplint/react-spec',

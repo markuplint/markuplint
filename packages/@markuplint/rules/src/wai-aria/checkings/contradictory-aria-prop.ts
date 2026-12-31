@@ -1,14 +1,13 @@
 import type { Options } from '../types.js';
-import type { AttrChecker, Element } from '@markuplint/ml-core';
-import type { ARIAProperty, Attribute, EquivalentHtmlAttr } from '@markuplint/ml-spec';
+import type { AttrChecker } from '@markuplint/ml-core';
+import type { ARIAProperty, Attribute } from '@markuplint/ml-spec';
 
 import { isAriaTrue, isDeterminateByMarkup, isUncheckedByMarkup, isValidAriaValue } from '@markuplint/ml-spec';
 import { asciiLowerCase } from '@markuplint/shared';
 
 import { resolveAttrEligibility } from '../../attr-eligibility.js';
-import { isAttrUnknown } from '../../helpers.js';
 
-import { isSameAsNative } from './equivalent-value.js';
+import { isNativeValueUnknown, isSameAsNative } from './equivalent-value.js';
 
 /**
  * Without the native attribute, only `checked` has an implicit value that
@@ -39,28 +38,6 @@ const IMPLICIT_STATE_ATTRS: ReadonlySet<string> = new Set(['checked']);
 const FORBIDDEN_BESIDE_NATIVE_ATTRS: ReadonlySet<string> = new Set(['placeholder', 'max', 'min']);
 
 /**
- * Whether the markup does not tell the value that the native attribute gives, so that no `aria-*` value is known to
- * contradict it. A keyword is given by the presence of the attribute, which a template language keeps whatever its code
- * gives (`disabled="{{ a }}"`), and not a framework (`disabled={a}`). An attribute of which any value is forbidden
- * beside (`FORBIDDEN_BESIDE_NATIVE_ATTRS`) is not asked.
- */
-function isNativeValueUnknown(
-	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
-	el: Element<any, any>,
-	equivalent: EquivalentHtmlAttr,
-): boolean {
-	const name = equivalent.htmlAttrName;
-	const native = el.getAttributeNode(name);
-	if (!native || FORBIDDEN_BESIDE_NATIVE_ATTRS.has(name)) {
-		return false;
-	}
-	if (equivalent.value == null) {
-		return isAttrUnknown(native);
-	}
-	return (native.isDynamicValue === true && !native.isAlwaysOutput) || el.attributeMayBeSetByCode(name);
-}
-
-/**
  * Checks whether an ARIA property's value contradicts an equivalent native
  * HTML attribute's current or implicit value.
  *
@@ -71,7 +48,7 @@ function isNativeValueUnknown(
  * so that is a conformance violation, not merely a style preference (contrast
  * `checkingRedundantAriaProp`, which is should-level). Beside the attributes of
  * `FORBIDDEN_BESIDE_NATIVE_ATTRS` any value is forbidden. Without the native
- * attribute, only `checked` has an implicit value that `aria-*="true"`
+ * attribute, only `checked` has an implicit value that an `aria-*` value
  * contradicts (see `IMPLICIT_STATE_ATTRS`).
  *
  * @param attr - The ARIA attribute node to inspect.
@@ -165,7 +142,11 @@ export const checkingContradictoryAriaProp: AttrChecker<
 					if (equivalentHtmlAttr.value != null && asciiLowerCase(attr.value) !== 'false') {
 						continue;
 					}
-					if (isNativeValueUnknown(attr.ownerElement, equivalentHtmlAttr)) {
+					// Of the attributes beside which any value is forbidden, what is written is what counts
+					if (
+						!FORBIDDEN_BESIDE_NATIVE_ATTRS.has(equivalentHtmlAttr.htmlAttrName) &&
+						isNativeValueUnknown(attr.ownerElement, equivalentHtmlAttr)
+					) {
 						continue;
 					}
 				}

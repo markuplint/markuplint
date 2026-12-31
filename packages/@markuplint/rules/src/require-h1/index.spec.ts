@@ -280,3 +280,15 @@ describe('content that is known in part', () => {
 		},
 	);
 });
+
+test.each(['<div><div role="heading" aria-level="1" {...props}>a</div></div>', '<div><h2 aria-level={a}>a</h2></div>'])(
+	'[require-h1-023] a heading whose level code may make 1 is taken for a top heading: %s',
+	async code => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/jsx-parser' },
+			specs: { '.*': '@markuplint/react-spec' },
+			rule: { options: { 'in-document-fragment': true } },
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);
