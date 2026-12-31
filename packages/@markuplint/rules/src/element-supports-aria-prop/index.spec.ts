@@ -692,7 +692,7 @@ const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@marku
 const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
 
 test.each([
-	['<template><a :href="url" aria-disabled="true">t</a></template>', vue, [onALink(27)]],
+	['<template><a :href="url" aria-disabled="true">t</a></template>', vue, [onALink(26)]],
 	['<template><a href="/" :aria-disabled="true">t</a></template>', vue, [onALink(23, ':aria-disabled="true"')]],
 	['<template><a v-bind="x" aria-disabled="true">t</a></template>', vue, []],
 	['<a {href} aria-disabled="true">t</a>', svelte, [onALink(11)]],
