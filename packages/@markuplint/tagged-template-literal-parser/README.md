@@ -52,6 +52,6 @@ const parser = new TaggedTemplateLiteralParser(['html', 'svg']);
 
 The parser runs native code. The code for your platform is installed with this package on macOS and Windows (x64 and arm64) and on Linux (x64 and arm64, with glibc 2.28 or later, or with musl). If it is not found, or if you are on another platform, see [the FAQ](https://markuplint.dev/docs/guides/faq#the-jsx-parser-cannot-load-its-native-code).
 
-## :warning: Known limitations
+## Not supported yet
 
-- Files that contain JSX syntax (`.tsx`) may fail to parse, because the parser reads them as TypeScript without JSX. Use `@markuplint/jsx-parser` for them.
+- Files that contain JSX syntax (`.tsx`) may fail to parse, because the parser reads them as TypeScript without JSX ([#5672](https://github.com/markuplint/markuplint/issues/5672)). Use `@markuplint/jsx-parser` for them.
