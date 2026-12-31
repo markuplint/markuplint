@@ -769,11 +769,75 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html-aria/misc/aria-activedescendant-aria-controls-earlier-isvalid.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/aria-activedescendant-aria-controls-elsewhere-haswarn.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/aria-activedescendant-aria-controls-implicit-roles-isvalid.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/aria-activedescendant-aria-controls-isvalid.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/aria-activedescendant-aria-controls-nested-isvalid.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/aria-activedescendant-aria-controls-unsupported-role-haswarn.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/aria-activedescendant-aria-controls-wrong-focus-role-haswarn.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
 			"path": "html-aria/misc/aria-activedescendant-bad-value-novalid.html",
 			"category": "aria",
 			"nu": "error",
 			"ml": "error",
 			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/aria-activedescendant-not-descendant-haswarn.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
 			"excludedIds": []
 		},
 		{
@@ -1931,9 +1995,43 @@
 		{
 			"path": "html-aria/misc/img-role-no-alt-novalid.html",
 			"category": "aria",
-			"nu": "error",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-547e9e34b6eb"
+			]
+		},
+		{
+			"path": "html-aria/misc/implicit-role-aria-disabled-isvalid.html",
+			"category": "aria",
+			"nu": "clean",
 			"ml": "error",
-			"verdict": "match-error",
+			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/implicit-role-generic-aria-disabled-haswarn.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/implicit-role-listitem-aria-level-haswarn.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/implicit-role-switch-aria-haspopup-haswarn.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
@@ -2105,12 +2203,104 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html-aria/misc/li-role-listitem-with-role-list-ancestor-haswarn.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
 			"path": "html-aria/misc/li-role-none-with-role-menu-ancestor-isvalid.html",
 			"category": "aria",
 			"nu": "clean",
 			"ml": "clean",
 			"verdict": "match-clean",
 			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/menu-child-listbox-novalid.html",
+			"category": "aria",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/menu-child-through-none-novalid.html",
+			"category": "aria",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/menu-children-isvalid.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/menu-group-child-button-novalid.html",
+			"category": "aria",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/menu-group-child-owned-by-group-novalid.html",
+			"category": "aria",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/menu-group-child-through-none-novalid.html",
+			"category": "aria",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/menu-group-children-isvalid.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/menu-group-owns-button-novalid.html",
+			"category": "aria",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/menu-owns-button-novalid.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-e4cca9f804fb"
+			]
+		},
+		{
+			"path": "html-aria/misc/menubar-child-button-novalid.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-098750e8f688"
+			]
 		},
 		{
 			"path": "html-aria/misc/more-than-one-visible-main-novalid.html",
@@ -2134,6 +2324,14 @@
 			"nu": "error",
 			"ml": "error",
 			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/required-owner-implicit-or-svg-hasinfo.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
@@ -2195,6 +2393,22 @@
 			]
 		},
 		{
+			"path": "html-aria/misc/role-fallback-required-ancestor-hasinfo.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/role-fallback-required-ancestor-novalid.html",
+			"category": "aria",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
 			"path": "html-aria/misc/role-feed-inside-h1-novalid.html",
 			"category": "aria",
 			"nu": "clean",
@@ -2218,6 +2432,38 @@
 			"nu": "clean",
 			"ml": "clean",
 			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/role-list-child-heading-novalid.html",
+			"category": "aria",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/role-list-child-through-none-novalid.html",
+			"category": "aria",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/role-list-children-isvalid.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/role-list-owns-heading-novalid.html",
+			"category": "aria",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
 			"excludedIds": []
 		},
 		{
@@ -2311,6 +2557,22 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html-aria/misc/role-status-fallback-inside-button-isvalid.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
+			"path": "html-aria/misc/role-status-inside-button-novalid.html",
+			"category": "aria",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
 			"path": "html-aria/misc/role-status-inside-h1-novalid.html",
 			"category": "aria",
 			"nu": "clean",
@@ -2319,6 +2581,14 @@
 			"excludedIds": [
 				"nv-6d1fe82b5ee5"
 			]
+		},
+		{
+			"path": "html-aria/misc/role-status-inside-role-button-novalid.html",
+			"category": "aria",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
 		},
 		{
 			"path": "html-aria/misc/role-tab-with-no-role-tabpanel-novalid.html",
@@ -2357,6 +2627,14 @@
 			"excludedIds": [
 				"nv-f26a6be4abf9"
 			]
+		},
+		{
+			"path": "html-aria/misc/rowgroup-cell-button-isvalid.html",
+			"category": "aria",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
 		},
 		{
 			"path": "html-aria/misc/s-role-deletion-haswarn.html",
@@ -3129,10 +3407,12 @@
 		{
 			"path": "html-aria/presentation-role/503-novalid.html",
 			"category": "aria",
-			"nu": "error",
-			"ml": "error",
-			"verdict": "match-error",
-			"excludedIds": []
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-9d681c4f531c"
+			]
 		},
 		{
 			"path": "html-aria/presentation-role/504-novalid.html",
@@ -3178,24 +3458,24 @@
 			"path": "html-aria/presentation-role/510.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-aria/presentation-role/511.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-aria/presentation-role/512.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
@@ -3210,80 +3490,80 @@
 			"path": "html-aria/presentation-role/514.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-aria/presentation-role/515.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-aria/presentation-role/516.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-aria/presentation-role/518.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-aria/presentation-role/520.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-aria/presentation-role/521.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-aria/presentation-role/522.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-aria/presentation-role/524.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-aria/presentation-role/525.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-aria/presentation-role/527.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
@@ -3415,7 +3695,7 @@
 			"excludedIds": []
 		},
 		{
-			"path": "html-aria/properties-global-norole/properties-global-norole-aria-disabled-false.html",
+			"path": "html-aria/properties-global-norole/properties-global-norole-aria-disabled-false-haswarn.html",
 			"category": "aria",
 			"nu": "clean",
 			"ml": "clean",
@@ -3423,7 +3703,7 @@
 			"excludedIds": []
 		},
 		{
-			"path": "html-aria/properties-global-norole/properties-global-norole-aria-disabled-true.html",
+			"path": "html-aria/properties-global-norole/properties-global-norole-aria-disabled-true-haswarn.html",
 			"category": "aria",
 			"nu": "clean",
 			"ml": "clean",
@@ -3447,7 +3727,7 @@
 			"excludedIds": []
 		},
 		{
-			"path": "html-aria/properties-global-norole/properties-global-norole-aria-haspopup-false.html",
+			"path": "html-aria/properties-global-norole/properties-global-norole-aria-haspopup-false-haswarn.html",
 			"category": "aria",
 			"nu": "clean",
 			"ml": "clean",
@@ -3455,7 +3735,7 @@
 			"excludedIds": []
 		},
 		{
-			"path": "html-aria/properties-global-norole/properties-global-norole-aria-haspopup-true.html",
+			"path": "html-aria/properties-global-norole/properties-global-norole-aria-haspopup-true-haswarn.html",
 			"category": "aria",
 			"nu": "clean",
 			"ml": "clean",
@@ -3479,7 +3759,7 @@
 			"excludedIds": []
 		},
 		{
-			"path": "html-aria/properties-global-norole/properties-global-norole-aria-invalid-false.html",
+			"path": "html-aria/properties-global-norole/properties-global-norole-aria-invalid-false-haswarn.html",
 			"category": "aria",
 			"nu": "clean",
 			"ml": "clean",
@@ -3487,7 +3767,7 @@
 			"excludedIds": []
 		},
 		{
-			"path": "html-aria/properties-global-norole/properties-global-norole-aria-invalid-grammar.html",
+			"path": "html-aria/properties-global-norole/properties-global-norole-aria-invalid-grammar-haswarn.html",
 			"category": "aria",
 			"nu": "clean",
 			"ml": "clean",
@@ -3495,7 +3775,7 @@
 			"excludedIds": []
 		},
 		{
-			"path": "html-aria/properties-global-norole/properties-global-norole-aria-invalid-spelling.html",
+			"path": "html-aria/properties-global-norole/properties-global-norole-aria-invalid-spelling-haswarn.html",
 			"category": "aria",
 			"nu": "clean",
 			"ml": "clean",
@@ -3503,7 +3783,7 @@
 			"excludedIds": []
 		},
 		{
-			"path": "html-aria/properties-global-norole/properties-global-norole-aria-invalid-true.html",
+			"path": "html-aria/properties-global-norole/properties-global-norole-aria-invalid-true-haswarn.html",
 			"category": "aria",
 			"nu": "clean",
 			"ml": "clean",
@@ -7239,7 +7519,23 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html-math/annotation-xml-encoding-media-types-isvalid.html",
+			"category": "uncategorized",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
 			"path": "html-math/annotation-xml-isvalid.html",
+			"category": "uncategorized",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
+			"path": "html-math/content-mathml-isvalid.html",
 			"category": "uncategorized",
 			"nu": "clean",
 			"ml": "error",
@@ -9311,6 +9607,22 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html-rdfa/prefix-spaces-isvalid.html",
+			"category": "uncategorized",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
+			"path": "html-rdfa/prefix-tab-novalid.html",
+			"category": "uncategorized",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
 			"path": "html-rdfalite/0015-isvalid.html",
 			"category": "uncategorized",
 			"nu": "clean",
@@ -10680,6 +10992,14 @@
 		},
 		{
 			"path": "html-svg/coords-viewattr-03-b-isvalid.html",
+			"category": "uncategorized",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
+			"path": "html-svg/definition-src-isvalid.html",
 			"category": "uncategorized",
 			"nu": "clean",
 			"ml": "error",
@@ -14391,6 +14711,22 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html/attributes/customelementregistry-isvalid.html",
+			"category": "global-attr",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/attributes/customelementregistry-novalid.html",
+			"category": "global-attr",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
 			"path": "html/attributes/data/colon-in-name-isvalid.html",
 			"category": "global-attr",
 			"nu": "clean",
@@ -14727,6 +15063,14 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html/attributes/rel/rel-xfn-isvalid.html",
+			"category": "global-attr",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
 			"path": "html/attributes/role/superfluous-role-token-hasinfo.html",
 			"category": "global-attr",
 			"nu": "clean",
@@ -14932,8 +15276,8 @@
 			"path": "html/datatypes/datetime-time-valid-isvalid.html",
 			"category": "data-types",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
@@ -20530,8 +20874,8 @@
 			"path": "html/elements/custom/colon-name-isvalid.html",
 			"category": "attribute-errors",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
@@ -24064,8 +24408,8 @@
 			"path": "html/elements/h1/role-presentation-with-aria-describedby-haswarn.html",
 			"category": "attribute-errors",
 			"nu": "clean",
-			"ml": "clean",
-			"verdict": "match-clean",
+			"ml": "error",
+			"verdict": "ml-only",
 			"excludedIds": []
 		},
 		{
@@ -25135,6 +25479,14 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html/elements/img/sizes-auto-fallback-without-srcset-loading-lazy-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
 			"path": "html/elements/img/sizes-auto-uppercase-with-loading-lazy-isvalid.html",
 			"category": "attribute-errors",
 			"nu": "clean",
@@ -25160,6 +25512,22 @@
 		},
 		{
 			"path": "html/elements/img/sizes-auto-without-loading-lazy-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/img/sizes-auto-without-srcset-loading-lazy-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/img/sizes-auto-without-srcset-novalid.html",
 			"category": "attribute-errors",
 			"nu": "error",
 			"ml": "error",
@@ -25889,11 +26257,19 @@
 			"excludedIds": []
 		},
 		{
-			"path": "html/elements/img/srcset-width-descriptor-loading-lazy-no-sizes-isvalid.html",
+			"path": "html/elements/img/srcset-width-descriptor-loading-lazy-no-sizes-novalid.html",
 			"category": "attribute-errors",
 			"nu": "error",
 			"ml": "error",
 			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/img/srcset-width-descriptor-loading-lazy-uppercase-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
@@ -26078,6 +26454,22 @@
 			"nu": "error",
 			"ml": "error",
 			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/input/checkbox-switch-bad-value-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/input/checkbox-switch-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
 			"excludedIds": []
 		},
 		{
@@ -26309,6 +26701,14 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html/elements/input/radio-switch-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
 			"path": "html/elements/input/radio-with-readonly-novalid.html",
 			"category": "attribute-errors",
 			"nu": "error",
@@ -26366,6 +26766,14 @@
 		},
 		{
 			"path": "html/elements/input/tel-with-step-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/input/text-switch-novalid.html",
 			"category": "attribute-errors",
 			"nu": "error",
 			"ml": "error",
@@ -31049,6 +31457,14 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html/elements/link/blocking-with-expect-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
 			"path": "html/elements/link/blocking-without-stylesheet-novalid.html",
 			"category": "attribute-errors",
 			"nu": "error",
@@ -32572,16 +32988,16 @@
 			"path": "html/elements/nav/role-none-with-aria-hidden-isvalid.html",
 			"category": "attribute-errors",
 			"nu": "clean",
-			"ml": "clean",
-			"verdict": "match-clean",
+			"ml": "error",
+			"verdict": "ml-only",
 			"excludedIds": []
 		},
 		{
 			"path": "html/elements/nav/role-none-with-aria-label-haswarn.html",
 			"category": "attribute-errors",
 			"nu": "clean",
-			"ml": "clean",
-			"verdict": "match-clean",
+			"ml": "error",
+			"verdict": "ml-only",
 			"excludedIds": []
 		},
 		{
@@ -32596,8 +33012,8 @@
 			"path": "html/elements/nav/role-presentation-with-tabindex-and-aria-label-haswarn.html",
 			"category": "attribute-errors",
 			"nu": "clean",
-			"ml": "clean",
-			"verdict": "match-clean",
+			"ml": "error",
+			"verdict": "ml-only",
 			"excludedIds": []
 		},
 		{
@@ -33414,6 +33830,14 @@
 		},
 		{
 			"path": "html/elements/option/aria-selected-haswarn.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/option/aria-selected-not-first-haswarn.html",
 			"category": "attribute-errors",
 			"nu": "clean",
 			"ml": "error",
@@ -34717,11 +35141,59 @@
 			"excludedIds": []
 		},
 		{
-			"path": "html/elements/picture/source-sizes-auto-with-img-loading-lazy-isvalid.html",
+			"path": "html/elements/picture/source-sizes-auto-multiple-with-img-loading-lazy-novalid.html",
 			"category": "attribute-errors",
 			"nu": "error",
 			"ml": "error",
 			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/picture/source-sizes-auto-multiple-with-img-sizes-auto-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/picture/source-sizes-auto-with-img-loading-lazy-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/picture/source-sizes-auto-with-img-sizes-auto-fallback-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/picture/source-sizes-auto-with-img-sizes-auto-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/picture/source-sizes-auto-with-img-sizes-auto-not-lazy-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/picture/source-sizes-auto-with-img-uppercase-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
@@ -34773,11 +35245,19 @@
 			"excludedIds": []
 		},
 		{
-			"path": "html/elements/picture/source-srcset-width-loading-lazy-no-sizes-isvalid.html",
+			"path": "html/elements/picture/source-srcset-width-loading-lazy-no-sizes-novalid.html",
 			"category": "attribute-errors",
 			"nu": "error",
 			"ml": "error",
 			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/picture/source-srcset-width-no-sizes-with-img-sizes-auto-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
@@ -38019,6 +38499,30 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html/elements/select/required-first-option-in-div-nonempty-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/select/required-first-option-in-div-with-text-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/select/required-first-option-in-optgroup-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
 			"path": "html/elements/select/required-first-option-nonempty-novalid.html",
 			"category": "attribute-errors",
 			"nu": "error",
@@ -38032,6 +38536,14 @@
 			"nu": "error",
 			"ml": "error",
 			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/select/required-placeholder-option-in-div-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "error",
+			"verdict": "ml-only",
 			"excludedIds": []
 		},
 		{
@@ -38861,6 +39373,228 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html/elements/style/css-anchor-center-in-align-items-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-dbc9e3b39d59"
+			]
+		},
+		{
+			"path": "html/elements/style/css-anchor-center-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/css-anchor-function-bad-fallback-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-803a08b979e3"
+			]
+		},
+		{
+			"path": "html/elements/style/css-anchor-function-without-side-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-01239e6d6ae5"
+			]
+		},
+		{
+			"path": "html/elements/style/css-anchor-functions-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/css-anchor-name-not-dashed-ident-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-605fcbf4ea2b"
+			]
+		},
+		{
+			"path": "html/elements/style/css-anchor-positioning-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/css-anchor-scope-all-in-list-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-42172bc68c6d"
+			]
+		},
+		{
+			"path": "html/elements/style/css-anchor-size-function-with-side-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-346d4c17e708"
+			]
+		},
+		{
+			"path": "html/elements/style/css-functional-pseudo-elements-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/css-highlight-default-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-6c8c4f6c5473"
+			]
+		},
+		{
+			"path": "html/elements/style/css-highlight-two-idents-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-e008e23d8f7c"
+			]
+		},
+		{
+			"path": "html/elements/style/css-part-without-ident-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-4566e093d8f2"
+			]
+		},
+		{
+			"path": "html/elements/style/css-picker-not-select-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-798736e0b5c7"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-anchor-list-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-60cd4fa42926"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-area-mixed-forms-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-590d9683a20a"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-area-same-axis-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-9eaa947e1936"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-try-disallowed-property-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-cd032003a6ca"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-try-fallbacks-area-and-tactic-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-a18229a1148e"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-try-fallbacks-repeated-tactic-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-f56ae3f65c7e"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-try-without-dashed-ident-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-c3ee9a9684e6"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-try-without-fallbacks-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-c1f00cf6a788"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-visibility-always-and-condition-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-db78fd7d38c2"
+			]
+		},
+		{
 			"path": "html/elements/style/css-property-error-novalid.html",
 			"category": "attribute-errors",
 			"nu": "clean",
@@ -38868,6 +39602,57 @@
 			"verdict": "nu-over",
 			"excludedIds": [
 				"nv-c5efac320bbb"
+			]
+		},
+		{
+			"path": "html/elements/style/css-scroll-button-bad-direction-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-d772d4082e0e"
+			]
+		},
+		{
+			"path": "html/elements/style/css-unknown-functional-pseudo-element-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-5b2abc67b361"
+			]
+		},
+		{
+			"path": "html/elements/style/css-view-transition-group-space-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-a260300255d6"
+			]
+		},
+		{
+			"path": "html/elements/style/font-face-nested-media-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-107195fa2090",
+				"nv-107195fa2090-1"
+			]
+		},
+		{
+			"path": "html/elements/style/font-face-nested-rule-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-90d77f8d9d33"
 			]
 		},
 		{
@@ -38879,12 +39664,522 @@
 			"excludedIds": []
 		},
 		{
+			"path": "html/elements/style/in-body-after-body-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-after-figcaption-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-after-head-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-after-legend-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-allowed-at-rules-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-allowed-rules-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-bare-block-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-3fd89022aa68"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-before-figcaption-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-before-legend-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-before-source-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-before-summary-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-charset-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-charset-not-first-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-59f1a29543f8"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-counter-style-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-first-child-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-first-child-of-body-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-flow-contexts-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-font-face-in-media-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-font-face-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-font-feature-values-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-font-palette-values-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-group-style-rule-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-aeebdfee846d"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-import-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-af413fd990b1"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-in-a-in-p-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-in-p-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-in-select-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-in-shadow-root-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-in-span-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-in-table-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-in-template-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-in-time-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-in-ul-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-keyframes-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-nesting-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-noscript-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-8200fb249003"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-not-first-child-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-page-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-scope-contents-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-scope-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-scope-start-in-media-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-7fe3f8fb36da"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-scope-start-in-when-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-eac96f888cfa",
+				"nv-12c6285f2660"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-scope-start-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-670cc7ce6ea0"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-scope-start-parent-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-28102a972f62"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-scope-to-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-second-style-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-style-rule-deep-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-05bff7c3df4c"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-style-rule-in-media-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-0eced57a4bc5"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-style-rule-in-when-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-6d970741db92",
+				"nv-0a82f197b276"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-style-rule-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-a8d87a3f6891"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-text-before-novalid.html",
+			"category": "attribute-errors",
+			"nu": "error",
+			"ml": "error",
+			"verdict": "match-error",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-body-webkit-keyframes-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/in-head-style-rules-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/keyframes-nested-rule-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-7cf264840b61"
+			]
+		},
+		{
+			"path": "html/elements/style/missing-semicolon-after-important-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-5f097f4a99c8"
+			]
+		},
+		{
 			"path": "html/elements/style/model-isvalid.html",
 			"category": "content-model",
 			"nu": "clean",
 			"ml": "clean",
 			"verdict": "match-clean",
 			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/nesting-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/nesting-property-error-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-4a1c8f3c22a9"
+			]
+		},
+		{
+			"path": "html/elements/style/page-nested-rule-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-0dfe6d8bd05c"
+			]
+		},
+		{
+			"path": "html/elements/style/scope-isvalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
+			"excludedIds": []
+		},
+		{
+			"path": "html/elements/style/scope-property-error-novalid.html",
+			"category": "attribute-errors",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "nu-over",
+			"excludedIds": [
+				"nv-256ca32ba080"
+			]
 		},
 		{
 			"path": "html/elements/style/scoped-as-div-child-novalid.html",
@@ -38940,7 +40235,9 @@
 			"nu": "error",
 			"ml": "error",
 			"verdict": "match-error",
-			"excludedIds": []
+			"excludedIds": [
+				"nv-9c2f16d840ef"
+			]
 		},
 		{
 			"path": "html/elements/style/type-not-text-css-novalid.html",
@@ -38956,7 +40253,9 @@
 			"nu": "error",
 			"ml": "error",
 			"verdict": "match-error",
-			"excludedIds": []
+			"excludedIds": [
+				"nv-5d6d6a7a455b"
+			]
 		},
 		{
 			"path": "html/elements/style/type-text-css-haswarn.html",
@@ -39010,16 +40309,16 @@
 			"path": "html/elements/svg/role-none-with-aria-hidden-isvalid.html",
 			"category": "attribute-errors",
 			"nu": "clean",
-			"ml": "clean",
-			"verdict": "match-clean",
+			"ml": "error",
+			"verdict": "ml-only",
 			"excludedIds": []
 		},
 		{
 			"path": "html/elements/svg/role-none-with-aria-label-haswarn.html",
 			"category": "attribute-errors",
 			"nu": "clean",
-			"ml": "clean",
-			"verdict": "match-clean",
+			"ml": "error",
+			"verdict": "ml-only",
 			"excludedIds": []
 		},
 		{
@@ -39132,7 +40431,34 @@
 			"nu": "error",
 			"ml": "error",
 			"verdict": "match-error",
-			"excludedIds": []
+			"excludedIds": [
+				"nv-d943f8a38607",
+				"nv-9f8e15076c39",
+				"nv-0317a2eebb94",
+				"nv-5bed868e3657",
+				"nv-902c1e97241d",
+				"nv-636ff77afe65",
+				"nv-3b3381af0287",
+				"nv-a359cef8bf05",
+				"nv-3dbdf14213a3",
+				"nv-3dc7e519964b",
+				"nv-7adddccd2520",
+				"nv-126050ad0189",
+				"nv-304bbc3a4076",
+				"nv-76efe60a5168",
+				"nv-b4a80af6575d",
+				"nv-31e4ad1d08e7",
+				"nv-cd9487e2874e",
+				"nv-64f1b961f4f7",
+				"nv-eaa9ff7d3408",
+				"nv-9af256468400",
+				"nv-a6998515ff1b",
+				"nv-1072e96bf8dd",
+				"nv-2b5516c0abb7",
+				"nv-e0b1d8402282",
+				"nv-a7d994d926d6",
+				"nv-d128522201c4"
+			]
 		},
 		{
 			"path": "html/elements/table/integrity/vertical-novalid.html",
@@ -44808,6 +46134,14 @@
 			"nu": "clean",
 			"ml": "error",
 			"verdict": "ml-only",
+			"excludedIds": []
+		},
+		{
+			"path": "langdetect/lang-gl-content-gl-isvalid.html",
+			"category": "uncategorized",
+			"nu": "clean",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
