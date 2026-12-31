@@ -95,6 +95,11 @@ describe('the computed aria-checked of a checkbox or radio button without `check
 		['alpine', '<input type="checkbox" x-model="a">'],
 		['vue', '<template><input type="checkbox" .checked="a"></template>'],
 		['vue', '<template><input type="checkbox" :checked.prop="a"></template>'],
+		// The namespaces of Solid: the property, the attribute and the boolean attribute
+		['jsx', '<input type="checkbox" prop:checked={a} />'],
+		['jsx', '<input type="checkbox" attr:checked={a} />'],
+		['jsx', '<input type="checkbox" bool:checked={a} />'],
+		['jsx', '<input type="checkbox" bool:defaultindeterminate={a} />'],
 		['vue', '<template><input type="checkbox" :indeterminate="a"></template>'],
 		['alpine', '<input type="checkbox" :indeterminate="a">'],
 		// A spread attribute may give any of them
