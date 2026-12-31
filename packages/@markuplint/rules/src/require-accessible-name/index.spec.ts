@@ -3776,3 +3776,23 @@ test.each(['alt=""', 'alt', 'alt=" "', 'alt="" aria-label=" "'])(
 		expect((await mlRuleTest(rule, `<img src="a.png" ${attrs}>`)).violations).toStrictEqual([]);
 	},
 );
+
+/**
+ * An `aside` in an `article` is `generic` without a name, and an `input` is an `option` of the `listbox` only through one
+ * that is, so the names and the roles depend on each other.
+ *
+ * @see https://w3c.github.io/html-aam/#el-aside
+ */
+describe('elements that are named by the listbox that holds them', () => {
+	const inListbox = (content: string) => `<article><div role="listbox" id="l">${content}</div></article>`;
+
+	test('[require-accessible-name-250] the time does not double with each of them', async () => {
+		// 2^18 computations take longer than the time limit of a test, and still end
+		const items = '<aside aria-labelledby="l"><input role="option"></aside>'.repeat(18);
+		const { violations } = await mlRuleTest(rule, inListbox(items));
+		expect(violations.map(({ raw }) => raw)).toStrictEqual([
+			'<div role="listbox" id="l">',
+			...Array.from({ length: 18 }, () => '<input role="option">'),
+		]);
+	});
+});
