@@ -19,7 +19,7 @@ import { describe, test, expect } from 'vitest';
  * `.d.ts` found next to a `default` target is a coincidence of file layout,
  * not a guarantee.
  *
- * Known limitation: TypeScript's `module: node16` predates `require(esm)` and
+ * TypeScript's `module: node16` predates `require(esm)` and
  * reports TS1471 for a CommonJS file that requires these packages; `nodenext`
  * resolves them. The packages ship one `.d.ts` and no `.d.cts`.
  *

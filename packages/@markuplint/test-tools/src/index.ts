@@ -27,7 +27,7 @@ import { JSDOM } from 'jsdom';
  * quadratic in the number of nodes, and a copy that outlives a change would answer for a tree
  * that no longer exists. The window is the one that owns the node.
  *
- * Known limitations: the declaration is a snapshot of the tree at the call, and the copy it was
+ * What it does not do: the declaration is a snapshot of the tree at the call, and the copy it was
  * read from is removed when the tree changes, so read it before changing the tree; a node in a
  * shadow tree cannot be copied and falls back to the plain behavior; a change that no mutation
  * shows (`sheet.insertRule`) is not noticed; the top-level nodes of a fragment sit in a `<div>`
