@@ -111,4 +111,34 @@ describe('the tables of the selectors guide', () => {
 	test.each([...new Set([...en.unsupported, ...en.invalid])])('%s is an invalid selector', selector => {
 		expect(() => createSelector(selector)).toThrow(InvalidSelectorError);
 	});
+
+	/** The code spans of the item that lists what can't be detected, each without its argument */
+	const readUndetectable = ({ path }: Guide) => {
+		const text = fs.readFileSync(new URL(path, import.meta.url), 'utf8');
+		const [item = ''] = /^- .*#bugs-and-unsupported\).*$/m.exec(text) ?? [];
+		return Array.from(item.matchAll(/`([^`]+)`/g), ([, code]) => code!.replace('()', ''));
+	};
+
+	/** The two that are named as what the item does not mean */
+	const DETECTABLE_PSEUDO_ELEMENTS = new Set(['::slotted', '::part']);
+
+	test("the two languages list the same selectors that can't be detected", () => {
+		expect(readUndetectable(EN)).toContain(':hover');
+		expect(readUndetectable(JA)).toStrictEqual(readUndetectable(EN));
+	});
+
+	test.each(en.unsupported.filter(selector => !selector.startsWith('&')))(
+		'the message of %s says of which kind it is, as the guide does',
+		selector => {
+			const name = selector.replace(/\(.*$/, '');
+			const isUndetectable = name.startsWith('::')
+				? !DETECTABLE_PSEUDO_ELEMENTS.has(name)
+				: readUndetectable(EN).includes(name);
+			expect(() => createSelector(selector)).toThrow(
+				isUndetectable
+					? 'The source code does not tell what it matches.'
+					: /\byet\b.*\?template=unsupported\.md/,
+			);
+		},
+	);
 });
