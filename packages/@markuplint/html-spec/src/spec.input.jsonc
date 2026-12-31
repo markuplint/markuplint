@@ -943,7 +943,7 @@
 						"without": [
 							{
 								"type": "should-not",
-								"name": "aria-checked",
+								"name": "aria-checked", // The HTML checked attribute can be used instead of the aria-checked attribute.
 								"alt": {
 									"method": "set-attr",
 									"target": "checked"
