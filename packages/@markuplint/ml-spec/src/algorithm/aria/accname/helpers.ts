@@ -342,7 +342,7 @@ function isTextLikeInput(el: AccnameElement): boolean {
  * The resolver that reads a node that a relation refers to (`aria-labelledby`, `aria-describedby`, and the host
  * language's `label`, `legend`, `caption` and `figcaption`): when the node is hidden, all of it is read.
  *
- * > If the current node is hidden and is: Not part of an aria-labelledby or aria-describedby traversal, where the node directly referenced by that relation was hidden; nor part of a native host language text alternative element (e.g. label in HTML) or attribute traversal, where the root of that traversal was hidden.
+ * > If the current node is hidden and is: Not part of an aria-labelledby or aria-describedby traversal, where the node directly referenced by that relation was hidden. Nor part of a native host language text alternative element (e.g. label in HTML) or attribute traversal, where the root of that traversal was hidden. Return the empty string.
  *
  * Known bug: whether the node is hidden is asked of the node itself, so one that is only in a hidden or closed
  * element is read as one that is shown, without what is hidden in it.

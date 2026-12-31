@@ -646,6 +646,7 @@ function* getElements(
 
 /**
  * > Special case: `<a>` tags are valid in both the SVG and HTML namespace.
+ *
  * > If there's no parent, look downwards to see if it's the parent of a SVG or HTML element.
  *
  * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/compiler/phases/2-analyze/visitors/RegularElement.js#RegularElement
