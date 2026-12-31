@@ -222,13 +222,14 @@ CSSでは、`:is()`と`:where()`の無効な項目は無視されます。Markup
 
 HTMLやARIAでの意味によって要素を選ぶための、Markuplint独自の擬似クラスです。CSSセレクタと組み合わせて使えます。
 
-| セレクタ                                          | 一致する要素                           |
-| ------------------------------------------------- | -------------------------------------- |
-| [`:aria(has name)`](#ex-selector-aria)            | アクセシブルな名前をもつ要素           |
-| [`:role(button)`](#ex-selector-role)              | そのARIAロールをもつ要素               |
-| [`:model(interactive)`](#ex-selector-model)       | そのコンテンツカテゴリに属する要素     |
-| [`:display-size(> 1)`](#ex-selector-display-size) | 表示サイズが条件を満たす`<select>`要素 |
-| [`:closest(nav)`](#ex-selector-closest)           | **非推奨。** 一致する祖先をもつ要素    |
+| セレクタ                                           | 一致する要素                           |
+| -------------------------------------------------- | -------------------------------------- |
+| [`:aria(has name)`](#ex-selector-aria)             | アクセシブルな名前をもつ要素           |
+| [`:role(button)`](#ex-selector-role)               | そのARIAロールをもつ要素               |
+| [`:model(interactive)`](#ex-selector-model)        | そのコンテンツカテゴリに属する要素     |
+| [`:display-size(> 1)`](#ex-selector-display-size)  | 表示サイズが条件を満たす`<select>`要素 |
+| [`:allowed-in-body`](#ex-selector-allowed-in-body) | `body`内に置ける`<link>`要素           |
+| [`:closest(nav)`](#ex-selector-closest)            | **非推奨。** 一致する祖先をもつ要素    |
 
 :::caution[実験的機能]
 
@@ -312,6 +313,18 @@ HTML名前空間の`<select>`要素にだけ一致し、その[表示サイズ�
 :::caution[レンダリング時に決まる表示サイズ]
 
 `size`の値がレンダリング時に決まる場合（`size={n}`、`:size="n"`）や、スプレッド属性が`size`や`multiple`を設定する可能性がある場合、`:display-size()`は[判定できません](#selectors-that-the-markup-does-not-decide)。
+
+:::
+
+### `:allowed-in-body` {#ex-selector-allowed-in-body}
+
+**Allowed In Body疑似クラス**
+
+引数は取りません。HTML名前空間の`<link>`要素のうち、HTML Standardが[`body`内に置ける](https://html.spec.whatwg.org/multipage/semantics.html#allowed-in-the-body)とするものに一致します。`itemprop`属性をもつか、`rel`にキーワードが1つ以上あってすべてが[body-okのキーワード](https://html.spec.whatwg.org/multipage/links.html#body-ok)（`dns-prefetch`、`modulepreload`、`pingback`、`preconnect`、`prefetch`、`preload`、`stylesheet`）の要素です。これは属性セレクタでは書けません。`link[rel="preload"]`は`rel="preload modulepreload"`に一致しないためです。コンテンツモデルがこの疑似クラスを使うので、`:model(flow)`と`:model(phrasing)`も同じ`<link>`要素に一致します。
+
+:::caution[レンダリング時に決まる値]
+
+`rel`の値がレンダリング時に決まる場合（`rel={r}`、`:rel="r"`。ただし書かれているキーワードだけで条件を満たさないとわかる場合を除く）や、スプレッド属性が`rel`や`itemprop`を設定する可能性がある場合、`:allowed-in-body`は[判定できません](#selectors-that-the-markup-does-not-decide)。
 
 :::
 
@@ -524,7 +537,7 @@ Vue、Svelte、Pugで要素の名前を文字列で指定した場合は、そ�
 
 ### コンポーネント {#components}
 
-対応する[プリテンダー](./beyond-html#pretenders)のあるコンポーネントは、コンポーネントの名前でも、プリテンダーで指定した要素としても選べます。`{ "selector": "MyButton", "as": "button" }`があれば、`MyButton`も`button`も`<MyButton>`に一致します。`:heading`、`:heading()`、`:aria()`、`:role()`、`:model()`、`:display-size()`の結果は、ページの中でどの要素になるかによって決まります。そのため、常にプリテンダーで指定した要素について判定され、`MyButton:role(button)`も一致します。
+対応する[プリテンダー](./beyond-html#pretenders)のあるコンポーネントは、コンポーネントの名前でも、プリテンダーで指定した要素としても選べます。`{ "selector": "MyButton", "as": "button" }`があれば、`MyButton`も`button`も`<MyButton>`に一致します。`:heading`、`:heading()`、`:aria()`、`:role()`、`:model()`、`:display-size()`、`:allowed-in-body`の結果は、ページの中でどの要素になるかによって決まります。そのため、常にプリテンダーで指定した要素について判定され、`MyButton:role(button)`も一致します。
 
 複合セレクタ（結合子のないセレクタ、または結合子で区切られたひとつひとつの部分）は、タイプ・ID・クラス・属性のいずれかのセレクタを含むときだけ、ソースコードに書かれたコンポーネントについても判定されます。どれも含まないときは、プリテンダーで指定した要素についてだけ判定されます。
 

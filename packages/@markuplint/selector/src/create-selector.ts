@@ -58,7 +58,7 @@ function unmatchable(name: string, content: string) {
  * An instance created without `specs` lacks the handlers of `:model()`, `:aria()`
  * and `:role()`, so it is never returned to a call with `specs`.
  *
- * `:display-size()` is always available. When `specs` is provided, markuplint's
+ * `:display-size()` and `:allowed-in-body` are always available. When `specs` is provided, markuplint's
  * other extended pseudo-classes (`:model()`, `:aria()`, `:role()`) are available too.
  * Without `specs`, a selector that holds them can be created and its arguments are checked
  * as far as `specs` is not needed (an unknown `:model()` category is found only with `specs`),
