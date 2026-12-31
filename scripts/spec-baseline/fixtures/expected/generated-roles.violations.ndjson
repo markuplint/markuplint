@@ -223,7 +223,6 @@
 {"col":1,"line":130,"message":"Require accessible name","raw":"<img role=\"img\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":1,"line":130,"message":"The \"img\" element expects the \"src\" or the \"srcset\" attribute","raw":"<img role=\"img\">","ruleId":"require-attr","severity":"error"}
 {"col":12,"line":130,"message":"The \"img\" role is the implicit role of the \"img\" element","raw":"img","ruleId":"no-redundant-role","severity":"warning"}
-{"col":12,"line":130,"message":"Cannot overwrite the \"img\" role to the \"img\" element according to ARIA in HTML specification","raw":"img","ruleId":"permitted-roles","severity":"error"}
 {"col":1,"line":131,"message":"Require accessible name","raw":"<img role=\"button\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":1,"line":131,"message":"The \"img\" element expects the \"src\" or the \"srcset\" attribute","raw":"<img role=\"button\">","ruleId":"require-attr","severity":"error"}
 {"col":12,"line":131,"message":"Cannot overwrite the \"button\" role to the \"img\" element according to ARIA in HTML specification","raw":"button","ruleId":"permitted-roles","severity":"error"}

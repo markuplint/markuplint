@@ -219,6 +219,7 @@
 {"col":69,"line":66,"message":"The \"allowtransparency\" attribute is obsolete","raw":"allowtransparency","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":90,"line":66,"message":"The \"browsingtopics\" attribute is deprecated","raw":"browsingtopics","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":90,"line":66,"message":"The \"browsingtopics\" attribute is non-standard","raw":"browsingtopics","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":108,"line":66,"message":"The \"connectionallowlist\" attribute is experimental","raw":"connectionallowlist","ruleId":"no-experimental-features","severity":"warning"}
 {"col":108,"line":66,"message":"The \"connectionallowlist\" attribute is non-standard","raw":"connectionallowlist","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":129,"line":66,"message":"The \"connectionallowlist\" attribute must not be empty. It expects the structured header list of inner lists format (https://w3c.github.io/connection-allowlists/#connection-allowlist-valid-connectionallowlist-attribute-value)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":131,"line":66,"message":"The \"credentialless\" attribute is experimental","raw":"credentialless","ruleId":"no-experimental-features","severity":"warning"}

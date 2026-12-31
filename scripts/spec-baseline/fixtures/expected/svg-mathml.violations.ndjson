@@ -24,7 +24,6 @@
 {"col":64,"line":43,"message":"The \"fetchpriority\" attribute is experimental","raw":"fetchpriority","ruleId":"no-experimental-features","severity":"warning"}
 {"col":64,"line":43,"message":"The \"fetchpriority\" attribute is non-standard","raw":"fetchpriority","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":24,"line":48,"message":"\"async\" should be before \"href\"","raw":"async","ruleId":"attr-order","severity":"warning"}
-{"col":24,"line":48,"message":"The \"async\" attribute is experimental","raw":"async","ruleId":"no-experimental-features","severity":"warning"}
 {"col":24,"line":48,"message":"The \"async\" attribute is non-standard","raw":"async","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":12,"line":49,"message":"The \"circle\" element is not allowed in the \"script\" element in this context","raw":"<circle r=\"1\" />","ruleId":"permitted-contents","severity":"error"}
 {"col":22,"line":56,"message":"It is the default value","raw":"0","ruleId":"no-default-value","severity":"warning"}

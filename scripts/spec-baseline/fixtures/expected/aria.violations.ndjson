@@ -9,7 +9,6 @@
 {"col":6,"line":15,"message":"The \"name\" attribute is deprecated","raw":"name","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":20,"line":16,"message":"\"alt\" should be before \"src\"","raw":"alt","ruleId":"attr-order","severity":"warning"}
 {"col":33,"line":16,"message":"The \"presentation\" role is the implicit role of the \"img\" element","raw":"presentation","ruleId":"no-redundant-role","severity":"warning"}
-{"col":33,"line":16,"message":"Cannot overwrite the \"presentation\" role to the \"img\" element according to ARIA in HTML specification","raw":"presentation","ruleId":"permitted-roles","severity":"error"}
 {"col":20,"line":17,"message":"\"alt\" should be before \"src\"","raw":"alt","ruleId":"attr-order","severity":"warning"}
 {"col":34,"line":17,"message":"Cannot overwrite the \"presentation\" role to the \"img\" element according to ARIA in HTML specification","raw":"presentation","ruleId":"permitted-roles","severity":"error"}
 {"col":3,"line":18,"message":"Require accessible name","raw":"<img src=\"a.png\" alt=\"\" role=\"img\" />","ruleId":"require-accessible-name","severity":"error"}

@@ -194,7 +194,6 @@
 {"col":80,"line":71,"message":"The \"r\" attribute expects the CSS Syntax \"<non-negative-svg-length>\" (https://w3c.github.io/svgwg/svg2-draft/geometry.html#R)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":96,"line":71,"message":"The \"spreadMethod\" attribute expects either \"pad\", \"reflect\", \"repeat\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":24,"line":72,"message":"The \"pathLength\" attribute expects the CSS Syntax \"<non-negative-number>\" (https://w3c.github.io/svgwg/svg2-draft/paths.html#PathLengthAttribute)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":14,"line":73,"message":"The \"async\" attribute is experimental","raw":"async","ruleId":"no-experimental-features","severity":"warning"}
 {"col":14,"line":73,"message":"The \"async\" attribute is non-standard","raw":"async","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":19,"line":73,"message":"The \"async\" attribute is a boolean attribute. It doesn't need the value","raw":"=\"\"","ruleId":"no-boolean-attr-value","severity":"warning"}
 {"col":38,"line":73,"message":"The \"defer\" attribute is experimental","raw":"defer","ruleId":"no-experimental-features","severity":"warning"}
