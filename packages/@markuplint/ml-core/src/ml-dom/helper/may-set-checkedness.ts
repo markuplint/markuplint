@@ -23,8 +23,12 @@ import { getAttrSpecs } from '@markuplint/ml-spec';
 const GIVES_CODE_THE_ELEMENT =
 	/^(?:bind:(?:this|group)$|use:|x-(?:ref|init|effect|model)(?:[.:]|$)|v-(?!(?:bind|cloak|else|else-if|for|html|if|memo|on|once|pre|show|slot|text)(?:[.:]|$)))/;
 
-/** A binding of the DOM property that is not one of the attribute: `.checked` of Vue and Lit, `:checked.prop` */
-const BINDS_PROPERTY = /^\.(?:checked|indeterminate)(?:\.|$)|:(?:checked|indeterminate)(?:\.[a-z]+)*\.prop(?:\.|$)/;
+/**
+ * A binding of the DOM property that is not one of the attribute: `.checked` of Vue and Lit, `:checked.prop` of Vue,
+ * `prop:checked` of Solid
+ */
+const BINDS_PROPERTY =
+	/^(?:\.|prop:)(?:checked|indeterminate)(?:\.|$)|:(?:checked|indeterminate)(?:\.[a-z]+)*\.prop(?:\.|$)/;
 
 /**
  * The properties that a framework sets by an attribute that HTML does not have. Written in HTML as it is, or left as a
