@@ -137,7 +137,7 @@ const SCHEME_WITH_AUTHORITY = /^[a-z][a-z0-9+.-]*:\/\//i;
  * the C0 controls, DEL and `#` have their own patterns, `%` is `MALFORMED_PERCENT`, and `\` is
  * left alone: a special-scheme URL reports it as `invalid-reverse-solidus`.)
  *
- * Known limitations, on purpose: the opaque path of a non-special scheme (`data:text/html,<h1>`,
+ * Accepted on purpose: the opaque path of a non-special scheme (`data:text/html,<h1>`,
  * `javascript:alert("x")`, `mailto:`, `blob:`) is accepted, although the URL Standard reports
  * `invalid-URL-unit` there too, because that content is another language's or arbitrary data (`[` and
  * `]` are the exception, as `hasBracketsOutsideHost` has always been); and `"`, `` ` ``, `{` and `}` in
