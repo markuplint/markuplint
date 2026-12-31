@@ -33,9 +33,12 @@ const BODY_OK_KEYWORDS: ReadonlySet<string> = new Set([
  *
  * A `rel` without a keyword is taken for one that is not: it names no link type.
  *
+ * An `itemprop` that is written, or a written `rel` of body-ok keywords that code cannot override, decides it whatever
+ * else is not known.
+ *
  * @param el - The element
- * @returns `true` or `false`, or `'unknown'` where the value of `rel` is known only when it is rendered or code may
- * set `rel` or `itemprop`
+ * @returns `true` or `false`, or `'unknown'` where nothing written decides it: code may set `rel` or `itemprop`, or
+ * the value of `rel` is known only when it is rendered and no known keyword rules it out
  * @see https://html.spec.whatwg.org/multipage/semantics.html#allowed-in-the-body
  */
 export function isAllowedInBody(
@@ -60,16 +63,21 @@ export function isAllowedInBody(
 			rel ??= attr;
 		}
 	}
-	if (el.attributeMayBeSetByCode?.('itemprop') || el.attributeMayBeSetByCode?.('rel')) {
+	const relMayBeSet = el.attributeMayBeSetByCode?.('rel');
+	if (rel && !rel.dynamicValue && !relMayBeSet && hasBodyOkKeywordsOnly(rel.value)) {
+		return true;
+	}
+	if (relMayBeSet || el.attributeMayBeSetByCode?.('itemprop')) {
 		return 'unknown';
 	}
-	if (!rel) {
-		return false;
-	}
-	if (rel.dynamicValue) {
+	if (rel?.dynamicValue) {
 		return getKnownTokens(rel.knownTexts ?? []).some(token => !isBodyOk(token)) ? false : 'unknown';
 	}
-	const keywords = splitOnAsciiWhitespace(rel.value);
+	return false;
+}
+
+function hasBodyOkKeywordsOnly(value: string) {
+	const keywords = splitOnAsciiWhitespace(value);
 	return keywords.length > 0 && keywords.every(isBodyOk);
 }
 

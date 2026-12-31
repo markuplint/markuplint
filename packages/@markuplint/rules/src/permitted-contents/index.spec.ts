@@ -8397,7 +8397,7 @@ test.each([
 	'<link rel="   " href="a">',
 ])('[permitted-contents-551] a link that is not allowed in the body: %s', async link => {
 	const { violations } = await mlRuleTest(rule, `<div>${link}</div>`);
-	expect(violations.length).toBe(1);
+	expect(violations.map(v => v.raw)).toStrictEqual([link]);
 });
 
 test.each([
@@ -8415,6 +8415,32 @@ test.each(['<div><link itemProp={undefined} rel="icon" href="a" /></div>', '<div
 	'[permitted-contents-553] a link that the code cannot make allowed in the body: %s',
 	async code => {
 		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
-		expect(violations.length).toBe(1);
+		expect(violations.map(v => v.raw)).toStrictEqual([code.slice('<div>'.length, -'</div>'.length)]);
 	},
 );
+
+test.each([
+	['preload', []],
+	['icon', ['<MyLink />']],
+])('[permitted-contents-554] a component that renders a link of rel="%s"', async (value, expected) => {
+	const { violations } = await mlRuleTest(rule, '<div><MyLink /></div>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'MyLink', as: { element: 'link', attrs: [{ name: 'rel', value }] } }],
+	});
+	expect(violations.map(v => v.raw)).toStrictEqual(expected);
+});
+
+test.each([
+	['vue', '<template><div><link :rel="x" href="a"></div></template>', 0],
+	['vue', '<template><div><link v-bind="x" rel="icon" href="a"></div></template>', 0],
+	['vue', '<template><div><link :itemprop="undefined" rel="icon" href="a"></div></template>', 1],
+	['svelte', '<div><link {rel} href="a"></div>', 0],
+	['svelte', '<div><link rel="icon {x}" href="a"></div>', 1],
+	['astro', '<div><link {...x} rel="icon" href="a" /></div>', 0],
+])('[permitted-contents-555] a link in %s: %s', async (framework, code, count) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		parser: { '.*': `@markuplint/${framework}-parser` },
+		...(framework === 'vue' ? { specs: { '.*': '@markuplint/vue-spec' } } : {}),
+	});
+	expect(violations.length).toBe(count);
+});

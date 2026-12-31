@@ -82,6 +82,12 @@ describe(':allowed-in-body', () => {
 		expect(allowed(element([], { attributeMayBeSetByCode: name => name === 'itemprop' }))).toBe('unknown');
 	});
 
+	test('is decided by a rel that code cannot override, whatever code may add', () => {
+		const mayAddItemprop = { attributeMayBeSetByCode: (name: string) => name === 'itemprop' };
+		expect(allowed(element([rel('preload')], mayAddItemprop))).toBe(true);
+		expect(allowed(element([rel('icon')], mayAddItemprop))).toBe('unknown');
+	});
+
 	test.each([':allowed-in-body()', ':allowed-in-body(link)'])('takes no argument: %s', selector => {
 		expect(() => new Selector(selector)).toThrow(InvalidSelectorError);
 	});

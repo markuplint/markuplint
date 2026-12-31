@@ -318,13 +318,13 @@ HTML名前空間の`<select>`要素にだけ一致し、その[表示サイズ�
 
 ### `:allowed-in-body` {#ex-selector-allowed-in-body}
 
-**Allowed In Body疑似クラス**
+**body内配置擬似クラス**
 
 引数は取りません。HTML名前空間の`<link>`要素のうち、HTML Standardが[`body`内に置ける](https://html.spec.whatwg.org/multipage/semantics.html#allowed-in-the-body)とするものに一致します。`itemprop`属性をもつか、`rel`にキーワードが1つ以上あってすべてが[body-okのキーワード](https://html.spec.whatwg.org/multipage/links.html#body-ok)（`dns-prefetch`、`modulepreload`、`pingback`、`preconnect`、`prefetch`、`preload`、`stylesheet`）の要素です。これは属性セレクタでは書けません。`link[rel="preload"]`は`rel="preload modulepreload"`に一致しないためです。コンテンツモデルがこの疑似クラスを使うので、`:model(flow)`と`:model(phrasing)`も同じ`<link>`要素に一致します。
 
 :::caution[レンダリング時に決まる値]
 
-`rel`の値がレンダリング時に決まる場合（`rel={r}`、`:rel="r"`。ただし書かれているキーワードだけで条件を満たさないとわかる場合を除く）や、スプレッド属性が`rel`や`itemprop`を設定する可能性がある場合、`:allowed-in-body`は[判定できません](#selectors-that-the-markup-does-not-decide)。
+`itemprop`属性が書かれていれば、`:allowed-in-body`は一致します。スプレッド属性に上書きされない`rel`がbody-okのキーワードだけで書かれている場合も一致します。それ以外で、スプレッド属性が`rel`や`itemprop`を設定する可能性がある場合や、`rel`の値がレンダリング時に決まり（`rel={r}`、`:rel="r"`）、書かれているキーワードだけでは条件を満たさないと言えない場合は、[判定できません](#selectors-that-the-markup-does-not-decide)。
 
 :::
 

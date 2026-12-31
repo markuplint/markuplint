@@ -1750,3 +1750,10 @@ test('[no-disallowed-attr-128] blocking is disallowed on link rel="icon"', async
 	const { violations } = await mlRuleTest(rule, '<link rel="icon" href="a" blocking="render">');
 	expect(violations.map(v => v.raw)).toStrictEqual(['blocking']);
 });
+
+test('[no-disallowed-attr-129] blocking on a link whose rel is known only at run time is not reported', async () => {
+	const { violations } = await mlRuleTest(rule, '<link rel={x} href="a" blocking="render" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+	});
+	expect(violations).toStrictEqual([]);
+});

@@ -605,7 +605,7 @@ describe('getPermittedRoles', () => {
 		});
 
 		test('<summary> takes a role unless it is the summary of its details', () => {
-			expect(c('<summary></summary>', '1.2')).not.toStrictEqual([]);
+			expect(c('<summary></summary>', '1.2')).toContain('note');
 			expect(c('<details><summary></summary></details>', '1.2', 'summary')).toStrictEqual([]);
 		});
 

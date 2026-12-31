@@ -62,7 +62,7 @@ These pseudo-classes and `:heading` match an element by what it is in the render
 
 `:display-size()` uses the value of `size` as it is written. If the host marks `size` as known only when it is rendered (`SelectorAttr#dynamicValue`), or if code may set `size` or `multiple` (`SelectorElement#attributeMayBeSetByCode`), the result is unknown: the pseudo-class returns an unmatched result with `unknown: true`. A host that knows a part of such a value gives it as `SelectorAttr#knownTexts`, which the conditions on a class, an ID and an attribute read.
 
-`:allowed-in-body` takes no argument. It is unknown in the same way for `rel` and `itemprop`.
+`:allowed-in-body` takes no argument. A written `itemprop`, or a written `rel` of body-ok keywords that code cannot override, decides it. Otherwise it is unknown when code may set `rel` or `itemprop`, or when the value of `rel` is known only when it is rendered and no known keyword rules it out.
 
 ## Regex selector
 

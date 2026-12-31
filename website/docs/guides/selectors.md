@@ -320,7 +320,7 @@ It takes no argument. It matches a `<link>` element in the HTML namespace that t
 
 :::caution[Values known only at render time]
 
-`:allowed-in-body` is [undetermined](#selectors-that-the-markup-does-not-decide) when the value of `rel` is known only at render time (`rel={r}`, `:rel="r"`), unless a keyword that is written already rules it out, and when a spread attribute may set `rel` or `itemprop`.
+An `itemprop` attribute that is written makes `:allowed-in-body` match, and so does a written `rel` of body-ok keywords that no spread attribute can override. Otherwise, it is [undetermined](#selectors-that-the-markup-does-not-decide) when a spread attribute may set `rel` or `itemprop`, or when the value of `rel` is known only at render time (`rel={r}`, `:rel="r"`) and no written keyword rules it out.
 
 :::
 

@@ -154,7 +154,7 @@ function selectorsByName(category: Category, def: MarkupDocument['specs']['def']
 }
 
 /**
- * Most categories have an element by its name alone, and some by its attributes as well (`link[rel=stylesheet]`). A
+ * Most categories have an element by its name alone, and some by its attributes as well (`link:allowed-in-body`). A
  * selector is evaluated only for the second kind.
  */
 function isIn(element: MarkupElement, category: SelectorsByName): boolean {

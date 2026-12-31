@@ -171,8 +171,12 @@ function findUnknownARIAConditions(
 		const selectorsThatGiveRole = new Set<string>();
 		for (const { implicitRole, conditions } of [aria, ...ARIA_VERSIONS.map(version => aria[version] ?? {})]) {
 			for (const [selector, condition] of Object.entries(conditions || {})) {
-				// The fields of a condition that `getARIA` reads into the role; the others give properties
-				if (condition.implicitRole !== undefined || condition.permittedRoles !== undefined) {
+				// The fields of a condition that `getARIA` reads into the role; the others give properties. The permitted
+				// roles are read only for a role that is written
+				if (
+					condition.implicitRole !== undefined ||
+					(condition.permittedRoles !== undefined && el.hasAttribute('role'))
+				) {
 					selectors.add(selector);
 				}
 				if (!(implicitRole ?? aria.implicitRole) && condition.implicitRole) {

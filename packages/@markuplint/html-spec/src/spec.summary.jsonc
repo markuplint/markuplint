@@ -48,7 +48,8 @@
 			// / :nth-of-type — see @markuplint/selector). Since summary's implicit ARIA
 			// state maps to details.open, aria-expanded and aria-pressed conflict with the
 			// native semantics and must not be used in that context.
-			// https://www.w3.org/TR/html-aria/#el-summary
+			// @see https://www.w3.org/TR/html-aria/#el-summary
+			// > No role if the summary element is a summary for its parent details element.
 			"details > summary:not(summary ~ summary)": {
 				"permittedRoles": false,
 				"properties": {

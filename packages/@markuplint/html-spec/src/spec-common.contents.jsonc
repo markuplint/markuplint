@@ -74,7 +74,7 @@
 			"install",
 			"kbd",
 			"label",
-			// https://html.spec.whatwg.org/multipage/semantics.html#allowed-in-the-body
+			// @see https://html.spec.whatwg.org/multipage/semantics.html#allowed-in-the-body
 			"link:allowed-in-body",
 			"main",
 			"map",
@@ -184,7 +184,7 @@
 			"install",
 			"kbd",
 			"label",
-			// https://html.spec.whatwg.org/multipage/semantics.html#allowed-in-the-body
+			// @see https://html.spec.whatwg.org/multipage/semantics.html#allowed-in-the-body
 			"link:allowed-in-body",
 			"map",
 			"mark",
