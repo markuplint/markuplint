@@ -6135,6 +6135,20 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	/**
 	 * **IT THROWS AN ERROR WHEN CALLING THIS.**
 	 *
+	 * `options` is `unknown` and not `SetHTMLOptions`: this type is published, and the DOM library of TypeScript 6
+	 * and earlier has no such name.
+	 *
+	 * @unsupported
+	 * @implements DOM API: `Element`
+	 * @see https://wicg.github.io/sanitizer-api/#dom-element-sethtml
+	 */
+	setHTML(html: string, options?: unknown): void {
+		throw new UnexpectedCallError('Not supported "setHTML" method');
+	}
+
+	/**
+	 * **IT THROWS AN ERROR WHEN CALLING THIS.**
+	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
 	 * @see https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#dom-element-sethtmlunsafe
