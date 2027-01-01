@@ -207,7 +207,7 @@
 {"col":1,"line":119,"message":"The element should not empty","raw":"<header role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":119,"message":"Require unique accessible name","raw":"<header role=\"none\">","ruleId":"require-landmark-label","severity":"warning"}
 {"col":1,"line":120,"message":"The element should not empty","raw":"<hgroup role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":120,"message":"Require an element. (Need \"h6\")","raw":"<hgroup role=\"generic\">","ruleId":"permitted-contents","severity":"error"}
+{"col":1,"line":120,"message":"Require an element. (Need \"h1, h2, h3, h4, h5, h6\")","raw":"<hgroup role=\"generic\">","ruleId":"permitted-contents","severity":"error"}
 {"col":15,"line":120,"message":"The \"generic\" role is the implicit role of the \"hgroup\" element","raw":"generic","ruleId":"no-redundant-role","severity":"warning"}
 {"col":11,"line":121,"message":"The \"separator\" role is the implicit role of the \"hr\" element","raw":"separator","ruleId":"no-redundant-role","severity":"warning"}
 {"col":1,"line":124,"message":"The element should not empty","raw":"<i role=\"generic\">","ruleId":"no-empty-palpable-content","severity":"warning"}

@@ -1,17 +1,24 @@
 // https://www.w3.org/TR/mathml-core/#semantics-and-presentation
 {
 	"contentModel": {
-		// @see https://html.spec.whatwg.org/multipage/embedded-content-other.html#mathml
-		// > When the MathML annotation-xml element contains elements from the HTML namespace, such elements must all be flow
-		// > content.
+		// The expressions of MathML, or SVG. The schema of MathML 4 has no text in it.
+		// @see https://github.com/w3c/mathml-schema/tree/main/mathml4/rnc
 		"contents": [
 			{
-				"zeroOrMore": [
-					":model(flow)",
-					"svg|svg",
-					"mml|semantics",
-					":model(MathMLContent)",
-					":model(MathMLPresentation)"
+				"zeroOrMore": ["svg|svg", "mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
+			}
+		],
+		"conditional": [
+			{
+				// An HTML integration point has the content of HTML
+				// @see https://html.spec.whatwg.org/multipage/embedded-content-other.html#mathml
+				// > When the MathML annotation-xml element contains elements from the HTML namespace, such elements must all be flow
+				// > content.
+				"condition": "[encoding='text/html' i], [encoding='application/xhtml+xml' i]",
+				"contents": [
+					{
+						"zeroOrMore": [":model(flow)", "svg|svg"]
+					}
 				]
 			}
 		]

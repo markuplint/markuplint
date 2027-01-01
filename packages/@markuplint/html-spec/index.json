@@ -55814,6 +55814,16 @@
 					{
 						"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 					}
+				],
+				"conditional": [
+					{
+						"condition": ":is(mml|mi, mml|mo, mml|mn, mml|ms, mml|mtext, mml|annotation-xml[encoding='text/html' i], mml|annotation-xml[encoding='application/xhtml+xml' i]) mml|a:not(mml|math mml|math mml|a)",
+						"contents": [
+							{
+								"transparent": ":not(:model(interactive), a, [tabindex], :has(:model(interactive), a, [tabindex]))"
+							}
+						]
+					}
 				]
 			},
 			"aria": {
@@ -55880,11 +55890,20 @@
 				"contents": [
 					{
 						"zeroOrMore": [
-							":model(flow)",
 							"svg|svg",
 							"mml|semantics",
 							":model(MathMLContent)",
 							":model(MathMLPresentation)"
+						]
+					}
+				],
+				"conditional": [
+					{
+						"condition": "[encoding='text/html' i], [encoding='application/xhtml+xml' i]",
+						"contents": [
+							{
+								"zeroOrMore": [":model(flow)", "svg|svg"]
+							}
 						]
 					}
 				]

@@ -508,7 +508,7 @@ describe('verify', () => {
 				line: 1,
 				col: 1,
 				raw: '<hgroup>',
-				message: 'Require an element. (Need "h6")',
+				message: 'Require an element. (Need "h1, h2, h3, h4, h5, h6")',
 			},
 		]);
 	});
@@ -3299,7 +3299,7 @@ describe('comment nodes are ignored', () => {
 				line: 1,
 				col: 1,
 				raw: '<hgroup>',
-				message: 'Require an element. (Need "h6")',
+				message: 'Require an element. (Need "h1, h2, h3, h4, h5, h6")',
 			},
 		]);
 	});
@@ -8467,11 +8467,11 @@ test.each([
 // the RelaxNG schema of MathML 4 (https://github.com/w3c/mathml-schema/tree/main/mathml4/rnc)
 const JSX = { parser: { '.*': '@markuplint/jsx-parser' } };
 
-const notInMathML = (child: string, parent: string, col: number, raw: string) => ({
+const notInMathML = (subject: string, parent: string, col: number, raw: string) => ({
 	severity: 'error',
 	line: 1,
 	col,
-	message: `The ${child === '#text' ? 'text node' : `"${child}" element`} is not allowed in the "${parent}" element in this context`,
+	message: `The ${subject} is not allowed in the "${parent}" element in this context`,
 	raw,
 });
 
@@ -8491,9 +8491,9 @@ test.each([
 });
 
 test.each([
-	['<math><mtext><p>a</p></mtext></math>', 'p', 'mtext', 14, '<p>'],
-	['<p><math><mtext><div>a</div></mtext></math></p>', 'div', 'mtext', 17, '<div>'],
-	['<math><mi><mrow></mrow></mi></math>', 'mrow', 'mi', 11, '<mrow>'],
+	['<math><mtext><p>a</p></mtext></math>', '"p" element', 'mtext', 14, '<p>'],
+	['<p><math><mtext><div>a</div></mtext></math></p>', '"div" element', 'mtext', 17, '<div>'],
+	['<math><mi><mrow></mrow></mi></math>', '"mrow" element', 'mi', 11, '<mrow>'],
 ])(
 	'[permitted-contents-557] a token element has no flow content and no MathML: %s',
 	async (code, child, parent, col, raw) => {
@@ -8504,10 +8504,10 @@ test.each([
 
 // React renders an element in MathML as one of MathML, `svg` too
 test.each([
-	['<math><mtext><svg></svg></mtext></math>', 'svg', 'mtext', 14, '<svg>'],
-	['<math><mi><mrow /></mi></math>', 'mrow', 'mi', 11, '<mrow />'],
-	['<math><mi><annotation>x</annotation></mi></math>', 'annotation', 'mi', 11, '<annotation>'],
-	['<math><mi><ci>x</ci></mi></math>', 'ci', 'mi', 11, '<ci>'],
+	['<math><mtext><svg></svg></mtext></math>', '"svg" element', 'mtext', 14, '<svg>'],
+	['<math><mi><mrow /></mi></math>', '"mrow" element', 'mi', 11, '<mrow />'],
+	['<math><mi><annotation>x</annotation></mi></math>', '"annotation" element', 'mi', 11, '<annotation>'],
+	['<math><mi><ci>x</ci></mi></math>', '"ci" element', 'mi', 11, '<ci>'],
 ])('[permitted-contents-558] JSX renders MathML in a token element: %s', async (code, child, parent, col, raw) => {
 	const { violations } = await mlRuleTest(rule, code, JSX);
 	expect(violations).toStrictEqual([notInMathML(child, parent, col, raw)]);
@@ -8524,17 +8524,12 @@ test.each([
 	expect(violations).toStrictEqual([]);
 });
 
-test.each([
-	[
+test('[permitted-contents-560] annotation-xml has no annotation', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
 		'<math><semantics><mi>x</mi><annotation-xml><annotation>x</annotation></annotation-xml></semantics></math>',
-		'annotation',
-		'annotation-xml',
-		44,
-		'<annotation>',
-	],
-])('[permitted-contents-560] annotation-xml has no annotation: %s', async (code, child, parent, col, raw) => {
-	const { violations } = await mlRuleTest(rule, code);
-	expect(violations).toStrictEqual([notInMathML(child, parent, col, raw)]);
+	);
+	expect(violations).toStrictEqual([notInMathML('"annotation" element', 'annotation-xml', 44, '<annotation>')]);
 });
 
 test.each([
@@ -8551,8 +8546,8 @@ test.each([
 });
 
 test.each([
-	['<math><mrow><bvar></bvar></mrow></math>', 'bvar', 'mrow', 13, '<bvar>'],
-	['<math><mrow><degree></degree></mrow></math>', 'degree', 'mrow', 13, '<degree>'],
+	['<math><mrow><bvar></bvar></mrow></math>', '"bvar" element', 'mrow', 13, '<bvar>'],
+	['<math><mrow><degree></degree></mrow></math>', '"degree" element', 'mrow', 13, '<degree>'],
 ])(
 	'[permitted-contents-562] a qualifier of Content MathML is in no presentation element: %s',
 	async (code, child, parent, col, raw) => {
@@ -8571,19 +8566,19 @@ test.each([
 });
 
 test.each([
-	['<math><mrow><annotation>x</annotation></mrow></math>', 'annotation', 'mrow', 13, '<annotation>'],
+	['<math><mrow><annotation>x</annotation></mrow></math>', '"annotation" element', 'mrow', 13, '<annotation>'],
 	[
 		'<math><msqrt><annotation-xml></annotation-xml></msqrt></math>',
-		'annotation-xml',
+		'"annotation-xml" element',
 		'msqrt',
 		14,
 		'<annotation-xml>',
 	],
-	['<math><mrow><mtd></mtd></mrow></math>', 'mtd', 'mrow', 13, '<mtd>'],
-	['<math><mrow><mprescripts></mprescripts></mrow></math>', 'mprescripts', 'mrow', 13, '<mprescripts>'],
-	['<math><a href="/"><mtr></mtr></a></math>', 'mtr', 'a', 19, '<mtr>'],
-	['<math><mrow>a</mrow></math>', '#text', 'mrow', 13, 'a'],
-	['<math>a</math>', '#text', 'math', 7, 'a'],
+	['<math><mrow><mtd></mtd></mrow></math>', '"mtd" element', 'mrow', 13, '<mtd>'],
+	['<math><mrow><mprescripts></mprescripts></mrow></math>', '"mprescripts" element', 'mrow', 13, '<mprescripts>'],
+	['<math><a href="/"><mtr></mtr></a></math>', '"mtr" element', 'a', 19, '<mtr>'],
+	['<math><mrow>a</mrow></math>', 'text node', 'mrow', 13, 'a'],
+	['<math>a</math>', 'text node', 'math', 7, 'a'],
 ])(
 	'[permitted-contents-564] an element or text that a presentation element has no place for: %s',
 	async (code, child, parent, col, raw) => {
@@ -8613,7 +8608,7 @@ test.each([
 	['<math><mrow>{{ x }}</mrow></math>', {}, 13, '{{ x }}'],
 ])('[permitted-contents-566] braces that are output as they are: %s', async (code, config, col, raw) => {
 	const { violations } = await mlRuleTest(rule, code, config);
-	expect(violations).toStrictEqual([notInMathML('#text', 'mrow', col, raw)]);
+	expect(violations).toStrictEqual([notInMathML('text node', 'mrow', col, raw)]);
 });
 
 test.each([
@@ -8623,7 +8618,13 @@ test.each([
 ])('[permitted-contents-567] an expression that is required: %s', async (code, col, raw) => {
 	const { violations } = await mlRuleTest(rule, code);
 	expect(violations).toStrictEqual([
-		{ severity: 'error', line: 1, col, message: 'Require an element. (Need ":model(MathMLPresentation)")', raw },
+		{
+			severity: 'error',
+			line: 1,
+			col,
+			message: 'Require an element. (Need "mml|semantics, :model(MathMLContent), :model(MathMLPresentation)")',
+			raw,
+		},
 	]);
 });
 
@@ -8649,4 +8650,215 @@ test.each([
 ])('[permitted-contents-570] JSX: an element of HTML by its name: %s', async code => {
 	const { violations } = await mlRuleTest(rule, code, JSX);
 	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	'<math><semantics><mi>x</mi><annotation-xml encoding="TEXT/HTML">a <b>b</b></annotation-xml></semantics></math>',
+	'<math><semantics><mi>x</mi><annotation-xml encoding="text/html"><a href="/">a</a></annotation-xml></semantics></math>',
+])('[permitted-contents-571] an annotation-xml of HTML has text and elements of HTML: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<math><semantics><mi>x</mi><annotation-xml><button></button></annotation-xml></semantics></math>',
+		'"button" element',
+		'annotation-xml',
+		44,
+		'<button>',
+	],
+	[
+		'<math><semantics><mi>x</mi><annotation-xml encoding="application/x-tex"><label></label></annotation-xml></semantics></math>',
+		'"label" element',
+		'annotation-xml',
+		73,
+		'<label>',
+	],
+	[
+		'<math><semantics><mi>x</mi><annotation-xml encoding="MathML-Presentation">a</annotation-xml></semantics></math>',
+		'text node',
+		'annotation-xml',
+		75,
+		'a',
+	],
+])(
+	'[permitted-contents-572] an annotation-xml of another encoding has no text and no element of HTML: %s',
+	async (code, subject, parent, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code);
+		expect(violations).toStrictEqual([notInMathML(subject, parent, col, raw)]);
+	},
+);
+
+test.each(['<math><semantics><mi>x</mi><annotation-xml encoding={type}><p>a</p></annotation-xml></semantics></math>'])(
+	'[permitted-contents-573] JSX: an encoding that code gives may be HTML: %s',
+	async code => {
+		const { violations } = await mlRuleTest(rule, code, JSX);
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	'<math><mtext><a href="/">a</a></mtext></math>',
+	'<math><mtext><b><a href="/">a</a></b></mtext></math>',
+	'<math><mi><a href="/"><span>a</span></a></mi></math>',
+	'<math><semantics><mi>x</mi><annotation-xml encoding="text/html"><a href="/">a</a></annotation-xml></semantics></math>',
+])('[permitted-contents-574] JSX: a link where the content of HTML is, is as the link of HTML: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, JSX);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	['<math><mrow><a href="/">b</a></mrow></math>', 'text node', 'a', 25, 'b'],
+	['<math><mtext><math><mrow><a href="/">b</a></mrow></math></mtext></math>', 'text node', 'a', 38, 'b'],
+])(
+	'[permitted-contents-575] JSX: a link among the elements of presentation has no text: %s',
+	async (code, subject, parent, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code, JSX);
+		expect(violations).toStrictEqual([notInMathML(subject, parent, col, raw)]);
+	},
+);
+
+test.each([['<math><a href="/">b</a></math>', 'text node', 'a', 19, 'b']])(
+	'[permitted-contents-576] the link of MathML has no text: %s',
+	async (code, subject, parent, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code);
+		expect(violations).toStrictEqual([notInMathML(subject, parent, col, raw)]);
+	},
+);
+
+test.each([
+	'<math><maction><apply></apply><ci>x</ci></maction></math>',
+	'<math><menclose><apply></apply><ci>x</ci></menclose></math>',
+	'<math><merror><apply></apply><ci>x</ci></merror></math>',
+	'<math><mfenced><apply></apply><ci>x</ci></mfenced></math>',
+	'<math><mpadded><apply></apply><ci>x</ci></mpadded></math>',
+	'<math><mphantom><apply></apply><ci>x</ci></mphantom></math>',
+	'<math><mstyle><apply></apply><ci>x</ci></mstyle></math>',
+	'<math><msqrt><apply></apply><ci>x</ci></msqrt></math>',
+	'<math><a><apply></apply><ci>x</ci></a></math>',
+	'<math><mtable><mtr><mtd><ci>x</ci></mtd></mtr></mtable></math>',
+	'<math><mroot><ci>x</ci><ci>x</ci></mroot></math>',
+	'<math><msubsup><ci>x</ci><ci>x</ci><ci>x</ci></msubsup></math>',
+	'<math><munder><ci>x</ci><ci>x</ci></munder></math>',
+	'<math><mover><ci>x</ci><ci>x</ci></mover></math>',
+	'<math><munderover><ci>x</ci><ci>x</ci><ci>x</ci></munderover></math>',
+])('[permitted-contents-577] each element of presentation has Content MathML: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<math><maction><annotation></annotation></maction></math>',
+		'"annotation" element',
+		'maction',
+		16,
+		'<annotation>',
+	],
+	[
+		'<math><menclose><annotation></annotation></menclose></math>',
+		'"annotation" element',
+		'menclose',
+		17,
+		'<annotation>',
+	],
+	['<math><merror><annotation></annotation></merror></math>', '"annotation" element', 'merror', 15, '<annotation>'],
+	[
+		'<math><mfenced><annotation></annotation></mfenced></math>',
+		'"annotation" element',
+		'mfenced',
+		16,
+		'<annotation>',
+	],
+	[
+		'<math><mpadded><annotation></annotation></mpadded></math>',
+		'"annotation" element',
+		'mpadded',
+		16,
+		'<annotation>',
+	],
+	[
+		'<math><mphantom><annotation></annotation></mphantom></math>',
+		'"annotation" element',
+		'mphantom',
+		17,
+		'<annotation>',
+	],
+	['<math><mstyle><annotation></annotation></mstyle></math>', '"annotation" element', 'mstyle', 15, '<annotation>'],
+	['<math><msqrt><annotation></annotation></msqrt></math>', '"annotation" element', 'msqrt', 14, '<annotation>'],
+	[
+		'<math><mtable><mtr><mtd><annotation></annotation></mtd></mtr></mtable></math>',
+		'"annotation" element',
+		'mtd',
+		25,
+		'<annotation>',
+	],
+])(
+	'[permitted-contents-578] no element of presentation has an annotation: %s',
+	async (code, subject, parent, col, raw) => {
+		const { violations } = await mlRuleTest(rule, code);
+		expect(violations).toStrictEqual([notInMathML(subject, parent, col, raw)]);
+	},
+);
+
+test('[permitted-contents-579] semantics: the expression is before the annotations', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<math><semantics><annotation>a</annotation><mi>x</mi></semantics></math>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 7,
+			message: 'Require an element. (Need "mml|semantics, :model(MathMLContent), :model(MathMLPresentation)")',
+			raw: '<semantics>',
+		},
+	]);
+});
+
+test.each([
+	[
+		'<math><semantics><mi>x</mi><annotation>a</annotation><mi>y</mi></semantics></math>',
+		'"mi" element',
+		'semantics',
+		54,
+		'<mi>',
+	],
+	['<math><semantics><mi>x</mi><mi>y</mi></semantics></math>', '"mi" element', 'semantics', 28, '<mi>'],
+])('[permitted-contents-580] semantics has one expression: %s', async (code, subject, parent, col, raw) => {
+	const { violations } = await mlRuleTest(rule, code);
+	expect(violations).toStrictEqual([notInMathML(subject, parent, col, raw)]);
+});
+
+test('[permitted-contents-581] an empty hgroup requires one of the headings', async () => {
+	const { violations } = await mlRuleTest(rule, '<hgroup></hgroup>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 1,
+			message: 'Require an element. (Need "h1, h2, h3, h4, h5, h6")',
+			raw: '<hgroup>',
+		},
+	]);
+});
+
+test.each([
+	'<template><math><semantics><mi>x</mi><annotation-xml :encoding="t"><p>a</p></annotation-xml></semantics></math></template>',
+	'<template><math><semantics><mi>x</mi><annotation-xml :encoding="\'text/html\'"><p>a</p></annotation-xml></semantics></math></template>',
+])('[permitted-contents-582] Vue: a bound encoding that may be HTML: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, {
+		parser: { '.*': '@markuplint/vue-parser' },
+		specs: { '.*': '@markuplint/vue-spec' },
+	});
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-583] JSX: a link of MathML in an expression in an annotation-xml of HTML has no text', async () => {
+	const code =
+		'<math><semantics><mi>x</mi><annotation-xml encoding="text/html"><math><mrow><a href="/">b</a></mrow></math></annotation-xml></semantics></math>';
+	const { violations } = await mlRuleTest(rule, code, JSX);
+	expect(violations).toStrictEqual([notInMathML('text node', 'a', 89, 'b')]);
 });

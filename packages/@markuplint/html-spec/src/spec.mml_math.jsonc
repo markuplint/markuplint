@@ -3,7 +3,7 @@
 	"contentModel": {
 		// The expressions of MathML, of presentation and of content. An element that has a place in one parent only
 		// (`mtr`, `mtd`, `mprescripts`, `annotation`, `annotation-xml`) is not listed, so that a misplaced one is reported.
-		// Text is in the token elements alone.
+		// Among the elements of presentation, only the token elements have text.
 		// @see https://github.com/w3c/mathml-schema/tree/main/mathml4/rnc
 		"contents": [
 			{

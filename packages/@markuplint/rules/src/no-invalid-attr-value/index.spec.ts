@@ -5859,10 +5859,12 @@ test.each([
 	expect(violations).toStrictEqual([]);
 });
 
-test.each(['annotation', 'annotation-xml'])('[no-invalid-attr-value-413] an empty encoding of %s', async element => {
-	const { violations } = await mlRuleTest(
-		rule,
-		`<math><semantics><mi>x</mi><${element} encoding=""></semantics></math>`,
-	);
-	expect(violations.map(v => v.raw)).toStrictEqual(['']);
+test.each([
+	['<math><semantics><mi>x</mi><annotation encoding=""></semantics></math>', 50],
+	['<math><semantics><mi>x</mi><annotation-xml encoding=""></semantics></math>', 54],
+])('[no-invalid-attr-value-413] an empty encoding: %s', async (code, col) => {
+	const { violations } = await mlRuleTest(rule, code);
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col, message: 'The "encoding" attribute must not be empty', raw: '' },
+	]);
 });

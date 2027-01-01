@@ -7,6 +7,19 @@
 			{
 				"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 			}
+		],
+		"conditional": [
+			{
+				// An element named `a` where the content of HTML is: the HTML parser makes it the `a` of HTML, and JSX,
+				// which has no such integration point, has this one. It is as transparent as the `a` of HTML.
+				// @see https://html.spec.whatwg.org/multipage/parsing.html#mathml-text-integration-point
+				"condition": ":is(mml|mi, mml|mo, mml|mn, mml|ms, mml|mtext, mml|annotation-xml[encoding='text/html' i], mml|annotation-xml[encoding='application/xhtml+xml' i]) mml|a:not(mml|math mml|math mml|a)",
+				"contents": [
+					{
+						"transparent": ":not(:model(interactive), a, [tabindex], :has(:model(interactive), a, [tabindex]))"
+					}
+				]
+			}
 		]
 	},
 	"globalAttrs": {

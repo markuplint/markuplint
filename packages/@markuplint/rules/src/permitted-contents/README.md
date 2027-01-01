@@ -7,6 +7,8 @@ description: Validate the content model and structural constraints of HTML eleme
 
 Validate the content model and structural constraints of HTML elements according to the [HTML Living Standard](https://html.spec.whatwg.org/). The content models are defined in [`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src).
 
+An element of MathML that `@markuplint/html-spec` defines is validated according to the [schema of MathML 4](https://github.com/w3c/mathml-schema/tree/main/mathml4/rnc), with the [HTML elements that the HTML Standard allows in it](https://html.spec.whatwg.org/multipage/embedded-content-other.html#mathml).
+
 This rule warns when:
 
 - A child element or text node is not allowed by the parent's content model
