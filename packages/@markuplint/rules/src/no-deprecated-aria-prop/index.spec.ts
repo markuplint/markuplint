@@ -153,3 +153,16 @@ test('[no-deprecated-aria-prop-011] a summary that may be the first one is judge
 		},
 	]);
 });
+
+test('[no-deprecated-aria-prop-012] aria-disabled is deprecated on an a without href, whose role is generic', async () => {
+	const { violations } = await mlRuleTest(rule, '<a aria-disabled="true">t</a>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 4,
+			message: 'The "aria-disabled" ARIA state is deprecated on the "generic" role',
+			raw: 'aria-disabled="true"',
+		},
+	]);
+});

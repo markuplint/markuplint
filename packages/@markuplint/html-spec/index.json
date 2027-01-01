@@ -47900,30 +47900,54 @@
 				],
 				"properties": {
 					"global": true,
-					"role": true,
-					"without": [
-						{
-							"type": "not-recommended",
-							"name": "aria-disabled",
-							"value": "true",
-							"alt": {
-								"method": "remove-attr",
-								"target": "href"
-							}
-						}
-					]
+					"role": true
 				},
 				"conditions": {
 					":not([href])": {
 						"implicitRole": "generic",
 						"permittedRoles": true,
 						"namingProhibited": true
+					},
+					"[href]": {
+						"properties": {
+							"global": true,
+							"role": true,
+							"without": [
+								{
+									"type": "not-recommended",
+									"name": "aria-disabled",
+									"value": "true",
+									"alt": {
+										"method": "remove-attr",
+										"target": "href"
+									}
+								}
+							]
+						}
 					}
 				},
 				"1.1": {
 					"conditions": {
 						":not([href])": {
-							"implicitRole": false
+							"implicitRole": false,
+							"permittedRoles": true
+						},
+						"[href]": {
+							"properties": {
+								"global": true,
+								"role": true,
+								"without": [
+									{
+										"type": "not-recommended",
+										"name": "aria-disabled",
+										"value": "true",
+										"alt": {
+											"method": "remove-attr",
+											"target": "href"
+										}
+									}
+								]
+							}
 						}
 					}
 				}
