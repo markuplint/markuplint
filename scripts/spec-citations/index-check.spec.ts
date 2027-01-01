@@ -30,8 +30,8 @@ const input = (pages: Record<string, PageResult>, indexJson?: string | null) => 
 });
 
 describe('check with the index of the HTML Standard', () => {
-	test('[index-check-001] puts what the tables say against the section that holds them', () => {
-		const { problems } = check(input({ [INDEX_PAGE]: OK }, INDEX_JSON));
+	test('[index-check-001] puts what the tables say against the section that holds them', async () => {
+		const { problems } = await check(input({ [INDEX_PAGE]: OK }, INDEX_JSON));
 		const unreadable = problems.filter(p => p.kind === 'index-table-unreadable');
 		expect(unreadable).toHaveLength(4);
 		expect(unreadable.map(p => p.citation?.fragment).toSorted()).toStrictEqual([
@@ -43,21 +43,21 @@ describe('check with the index of the HTML Standard', () => {
 		expect(unreadable[0]?.citation?.file).toBe(INDEX_SOURCE);
 	});
 
-	test('[index-check-002] puts a section that the list lacks against the first section of the index', () => {
+	test('[index-check-002] puts a section that the list lacks against the first section of the index', async () => {
 		const html = PAGE_HTML.replace('</body>', '<h3 id="new-table">New</h3></body>');
-		const { problems } = check(input({ [INDEX_PAGE]: { status: 'ok', html } }, INDEX_JSON));
+		const { problems } = await check(input({ [INDEX_PAGE]: { status: 'ok', html } }, INDEX_JSON));
 		const unlisted = problems.find(p => p.kind === 'index-section-unlisted');
 		expect(unlisted?.citation?.fragment).toBe(INDEX_SECTIONS[0]);
 		expect(unlisted?.message).toContain('#new-table');
 	});
 
-	test('[index-check-003] compares nothing for a caller that gives no data', () => {
-		const { problems } = check(input({ [INDEX_PAGE]: OK }));
+	test('[index-check-003] compares nothing for a caller that gives no data', async () => {
+		const { problems } = await check(input({ [INDEX_PAGE]: OK }));
 		expect(problems.filter(p => p.kind.startsWith('index-'))).toStrictEqual([]);
 	});
 
-	test('[index-check-004] says that the data is not there, rather than comparing nothing without a word', () => {
-		const { problems } = check(input({ [INDEX_PAGE]: OK }, null));
+	test('[index-check-004] says that the data is not there, rather than comparing nothing without a word', async () => {
+		const { problems } = await check(input({ [INDEX_PAGE]: OK }, null));
 		expect(problems.filter(p => p.kind.startsWith('index-')).map(p => [p.kind, p.message])).toStrictEqual([
 			[
 				'index-table-unreadable',
@@ -66,20 +66,22 @@ describe('check with the index of the HTML Standard', () => {
 		]);
 	});
 
-	test('[index-check-005] leaves a page that is a ReSpec source that has not been rendered to the check of its anchors', () => {
+	test('[index-check-005] leaves a page that is a ReSpec source that has not been rendered to the check of its anchors', async () => {
 		const html = `<html><head><script src="https://example.com/respec.js"></script></head>${PAGE_HTML}`;
-		const { problems } = check(input({ [INDEX_PAGE]: { status: 'ok', html } }, INDEX_JSON));
+		const { problems } = await check(input({ [INDEX_PAGE]: { status: 'ok', html } }, INDEX_JSON));
 		expect(problems.map(p => p.kind)).toStrictEqual(['unprocessed-source']);
 	});
 
-	test('[index-check-006] says only that the page could not be fetched when it could not', () => {
-		const { problems } = check(input({ [INDEX_PAGE]: { status: 'failed', message: 'HTTP 503' } }, INDEX_JSON));
+	test('[index-check-006] says only that the page could not be fetched when it could not', async () => {
+		const { problems } = await check(
+			input({ [INDEX_PAGE]: { status: 'failed', message: 'HTTP 503' } }, INDEX_JSON),
+		);
 		expect(problems.map(p => p.kind)).toStrictEqual(['fetch-failed']);
 	});
 
-	test('[index-check-007] lists the findings of the index before a page that could not be fetched', () => {
+	test('[index-check-007] lists the findings of the index before a page that could not be fetched', async () => {
 		const other = 'https://example.com/spec';
-		const { problems } = check(
+		const { problems } = await check(
 			input({ [INDEX_PAGE]: OK, [other]: { status: 'failed', message: 'HTTP 503' } }, INDEX_JSON),
 		);
 		expect(problems.at(-1)?.kind).toBe('fetch-failed');
@@ -115,8 +117,8 @@ describe('where a finding of the index is put', () => {
 		quotes: [],
 	};
 
-	test('[index-check-009] is the citation of the script, not another file that cites the same section', () => {
-		const { problems } = check({
+	test('[index-check-009] is the citation of the script, not another file that cites the same section', async () => {
+		const { problems } = await check({
 			...input({ [INDEX_PAGE]: OK }, INDEX_JSON),
 			citations: [algorithm, ...citations],
 		});
@@ -126,8 +128,8 @@ describe('where a finding of the index is put', () => {
 		expect(unreadable?.citation?.file).toBe(INDEX_SOURCE);
 	});
 
-	test('[index-check-010] falls back to a citation of another file when the script cites nothing', () => {
-		const { problems } = check({ ...input({ [INDEX_PAGE]: OK }, INDEX_JSON), citations: [algorithm] });
+	test('[index-check-010] falls back to a citation of another file when the script cites nothing', async () => {
+		const { problems } = await check({ ...input({ [INDEX_PAGE]: OK }, INDEX_JSON), citations: [algorithm] });
 		expect(problems.find(p => p.kind === 'index-table-unreadable')?.citation).toBe(algorithm);
 	});
 });
@@ -138,7 +140,7 @@ describe('run with the index of the HTML Standard', () => {
 		return {
 			written,
 			deps: {
-				collect: () => ({ citations, orphanQuotes: [], inlineQuotes: [] }),
+				collect: () => Promise.resolve({ citations, orphanQuotes: [], inlineQuotes: [] }),
 				fetchPages: urls => Promise.resolve(new Map([...urls].map(url => [url, OK]))),
 				upstream: [],
 				fetchUpstream: () => Promise.resolve(new Map()),

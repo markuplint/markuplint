@@ -1,7 +1,7 @@
 import type { Section } from './types.ts';
 
 import type { BindingName, SourceFile, Statement } from 'typescript/ast';
-import { API } from 'typescript/sync';
+import { API } from 'typescript/async';
 import {
 	SyntaxKind,
 	isBinaryExpression,
@@ -22,14 +22,23 @@ let compiler: API | undefined;
  * Parses with TypeScript, which since 7 is a process of its own: it starts with the first file. The tree is read on
  * this side, so the process keeps nothing of a file.
  *
+ * The asynchronous API of TypeScript, as its synchronous one does not work on Bun and Deno. A command that parses has
+ * to end the process with {@link closeParser}, or it does not exit.
+ *
  * @param fileName - Its extension tells the parser the kind of the file
  * @param text - The content of the file
  */
-export function parseSource(fileName: string, text: string): SourceFile {
+export async function parseSource(fileName: string, text: string): Promise<SourceFile> {
 	compiler ??= new API();
-	const lease = compiler.createSourceFile(fileName, text);
-	lease.dispose();
+	const lease = await compiler.createSourceFile(fileName, text);
+	await lease.dispose();
 	return lease.sourceFile;
+}
+
+/** Ends the process of TypeScript, when one was started. */
+export async function closeParser(): Promise<void> {
+	await compiler?.close();
+	compiler = undefined;
 }
 
 /**
@@ -109,8 +118,8 @@ function declaredNames(statement: Statement): string[] {
  * Every file is read as TypeScript, `.js` ones included: React's sources carry Flow annotations, which the
  * TypeScript parser recovers from well enough to keep the top-level declarations apart.
  */
-export function extractDeclaration(text: string, name: string): Section {
-	const source = parseSource('source.ts', text);
+export async function extractDeclaration(text: string, name: string): Promise<Section> {
+	const source = await parseSource('source.ts', text);
 	const units = source.statements
 		.filter(statement => declaredNames(statement).includes(name))
 		.map(statement =>

@@ -608,9 +608,9 @@ function blocksOf(ranges: readonly CommentRange[], text: string): CommentBlock[]
  * that every quote has the one shape the monitor can check; a double quote in
  * a code span is a value, not a quotation mark, and is not counted.
  */
-export function collectFromSource(text: string, file: string): CollectResult {
+export async function collectFromSource(text: string, file: string): Promise<CollectResult> {
 	const starts = lineStartsOf(text);
-	const source = parseSource('source.ts', text);
+	const source = await parseSource('source.ts', text);
 	const ranges = commentRanges(source, text);
 	const citations: Citation[] = [];
 	const inlineQuotes: Quote[] = [];

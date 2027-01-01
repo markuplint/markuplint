@@ -50,9 +50,9 @@ export function listCitingFiles(root: string): { path: string; kind: FileKind }[
  * of `collectFiles`: nobody writes it, so the conventions of how a citation is written (`citations-policy.spec.ts`)
  * do not apply to it, and a dated edition of WAI-ARIA is right for it where the READMEs cite the edition-less one.
  */
-export function collectAll(root: string): CollectResult {
+export async function collectAll(root: string): Promise<CollectResult> {
 	const listed = listCitingFiles(root);
-	const files = collectFiles(root, listed);
+	const files = await collectFiles(root, listed);
 	// Not skipped when missing: the watch of what the data stands for would shrink without a report saying so.
 	const text = readFileSync(join(root, GENERATED_DATA), 'utf8');
 	// The file that `collectFiles` reads: tracked, and still in the working tree. A file that is not (a new one that
@@ -74,8 +74,11 @@ export function collectAll(root: string): CollectResult {
 	};
 }
 
-export function collectFiles(root: string, files: readonly { path: string; kind: FileKind }[]): CollectResult {
-	const results = files.map(({ path, kind }): CollectResult => {
+export async function collectFiles(
+	root: string,
+	files: readonly { path: string; kind: FileKind }[],
+): Promise<CollectResult> {
+	const reads = files.map(async ({ path, kind }): Promise<CollectResult> => {
 		// The tracked-file list still names a file that was deleted or renamed in the working tree and not yet staged.
 		if (!existsSync(join(root, path))) {
 			return { citations: [], orphanQuotes: [], inlineQuotes: [] };
@@ -89,13 +92,14 @@ export function collectFiles(root: string, files: readonly { path: string; kind:
 				return collectFromMarkdown(text, path, { orphanQuotes: false });
 			}
 			case 'source': {
-				return collectFromSource(text, path);
+				return await collectFromSource(text, path);
 			}
 			case 'data': {
 				return collectFromText(text, path);
 			}
 		}
 	});
+	const results = await Promise.all(reads);
 	return {
 		citations: results.flatMap(r => r.citations),
 		orphanQuotes: results.flatMap(r => r.orphanQuotes),

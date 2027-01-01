@@ -125,6 +125,7 @@ import { loadPages, readCsstreeSyntax } from './csstree.ts';
 import { collectAll } from './discover.ts';
 import { isCliEntry } from './entry.ts';
 import { fetchPages } from './fetch.ts';
+import { closeParser } from './extract-source.ts';
 import { diffLocks, findCitations } from './lock-changes.ts';
 import { EMPTY_LOCK, parseLock, serializeLock } from './lockfile.ts';
 import { checkProposals, nextProposalPages, proposalListUrls, PROPOSALS_REVIEWED } from './proposals.ts';
@@ -145,7 +146,7 @@ export type CliOptions = {
 };
 
 export type CliDeps = {
-	readonly collect: (root: string) => CollectResult;
+	readonly collect: (root: string) => Promise<CollectResult>;
 	readonly fetchPages: (urls: Iterable<string>) => Promise<Map<string, PageResult>>;
 	/** The proposals and sections that tracking issues wait for (`upstream.ts`). */
 	readonly upstream: readonly UpstreamEntry[];
@@ -176,7 +177,7 @@ export type CliDeps = {
 	 */
 	readonly proposals?: readonly ReviewedProposal[];
 	/** The places that cite each key, for the sections that `checkLock` finds the lock holding for nothing. */
-	readonly findCitations?: (keys: readonly string[]) => ReadonlyMap<string, readonly string[]>;
+	readonly findCitations?: (keys: readonly string[]) => Promise<ReadonlyMap<string, readonly string[]>>;
 	readonly readText: (path: string) => string | null;
 	readonly writeText: (path: string, text: string) => void;
 	readonly write: (line: string) => void;
@@ -230,7 +231,7 @@ export function parseCliArgs(argv: readonly string[], root: string): CliOptions 
 
 /** Runs the checks and returns the exit code. */
 export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
-	const collected = deps.collect(options.root);
+	const collected = await deps.collect(options.root);
 	const needed = new Set(
 		collected.citations
 			.filter(c => c.fragment !== null || c.textDirective !== null || c.quotes.length > 0 || c.secno !== null)
@@ -267,7 +268,7 @@ export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
 	const now = deps.now();
 	// Forward slashes on every platform, as the lock path is: what `readText` is asked for must not depend on it.
 	const indexJson = deps.readText(join(options.root, GENERATED_DATA).replaceAll('\\', '/'));
-	const { problems: checked, lock: next } = check({
+	const { problems: checked, lock: next } = await check({
 		...collected,
 		pages,
 		lock,
@@ -306,7 +307,7 @@ export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
 		extra.push(...checkProposals(upstreamResults, deps.upstream, deps.proposals));
 	}
 	if (options.checkLock === true) {
-		extra.push(...lockGaps(lock, next, deps.findCitations));
+		extra.push(...(await lockGaps(lock, next, deps.findCitations)));
 	}
 	const problems = sortProblems([...checked, ...checkMovedEntries(lock, deps.moved), ...extra]);
 
@@ -354,13 +355,14 @@ export async function run(options: CliOptions, deps: CliDeps): Promise<number> {
  * findings, so that the refresh is asked for. A section that the lock lacks because its page could not be fetched is
  * not one: the failure is reported.
  */
-function lockGaps(
+async function lockGaps(
 	before: Parameters<typeof diffLocks>[0],
 	after: Parameters<typeof diffLocks>[1],
 	cite: CliDeps['findCitations'],
-): Problem[] {
+): Promise<Problem[]> {
 	const { added, removed } = diffLocks(before, after);
-	const citing = cite === undefined || removed.length === 0 ? new Map<string, readonly string[]>() : cite(removed);
+	const citing =
+		cite === undefined || removed.length === 0 ? new Map<string, readonly string[]>() : await cite(removed);
 	return [
 		...added.map((key): Problem => ({
 			kind: 'lock-section-missing',
@@ -454,6 +456,10 @@ if (isCliEntry(import.meta.url)) {
 	if (options.help) {
 		process.stdout.write(USAGE);
 	} else {
-		process.exitCode = await run(options, realDeps);
+		try {
+			process.exitCode = await run(options, realDeps);
+		} finally {
+			await closeParser();
+		}
 	}
 }

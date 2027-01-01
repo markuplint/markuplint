@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 import { isCliEntry } from './entry.ts';
 import { collectFiles, listCitingFiles } from './discover.ts';
+import { closeParser } from './extract-source.ts';
 import { parseLock } from './lockfile.ts';
 
 export type LockChanges = {
@@ -181,10 +182,11 @@ export function grepKeys(root: string, keys: readonly string[]): Map<string, str
  * of a framework, cited as a GitHub URL and keyed by its raw file), and as a literal URL anywhere in a tracked
  * file other than the lock (`grepKeys`).
  */
-export function findCitations(root: string, keys: readonly string[]): Map<string, string[]> {
+export async function findCitations(root: string, keys: readonly string[]): Promise<Map<string, string[]>> {
 	const found = new Map<string, Set<string>>(keys.map(key => [key, new Set<string>()]));
 
-	for (const citation of collectFiles(root, listCitingFiles(root)).citations) {
+	const { citations } = await collectFiles(root, listCitingFiles(root));
+	for (const citation of citations) {
 		if (citation.fragment !== null) {
 			found.get(`${citation.page}#${citation.fragment}`)?.add(`${citation.file}:${citation.line}`);
 		}
@@ -209,7 +211,8 @@ if (isCliEntry(import.meta.url)) {
 			parseLock(readFileSync(beforePath, 'utf8')),
 			parseLock(readFileSync(afterPath, 'utf8')),
 		);
-		const citedIn = findCitations(root, changes.removed);
+		const citedIn = await findCitations(root, changes.removed);
+		await closeParser();
 		const description = describeLockChanges(changes, key => citedIn.get(key) ?? []);
 		if (description !== '') {
 			process.stdout.write(`${description}\n`);
