@@ -35,6 +35,9 @@ export function getPermittedRoles(
  * roles of the ones before it, so the roles of two conditions that are met together are those of the later one that
  * gives roles, which is a result of that condition on its own.
  *
+ * A condition that gives permitted roles alone is one of them only for an element that has a `role` attribute
+ * ({@link getUnknownARIAConditions}).
+ *
  * @param el - The DOM element to determine permitted roles for
  * @param version - The ARIA specification version to use
  * @param specs - The full markup language specification

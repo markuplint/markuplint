@@ -88,9 +88,8 @@ test('[permitted-roles-011] img with aria-label and role=img is valid', async ()
 	expect((await mlRuleTest(rule, '<img src="x.png" aria-label="foo" role="img">')).violations).toStrictEqual([]);
 });
 
-// Regression pin: <summary> sets permittedRoles=false in html-spec, so
-// any explicit role is rejected — including the implicit "button" role. Pin
-// this so future spec updates do not silently start permitting role on summary.
+// Regression pin: the summary of a details takes no role — including the implicit "button" role. Pin
+// this so future spec updates do not silently start permitting role on it.
 test('[permitted-roles-012] role=button on summary inside details is rejected', async () => {
 	const { violations } = await mlRuleTest(rule, '<details><summary role="button">x</summary><p>y</p></details>');
 	expect(violations).toStrictEqual([
@@ -478,4 +477,24 @@ describe('an img with no name', () => {
 			(await mlRuleTest(rule, '<img src="x.png" alt={x} role="list" />', { parser })).violations.map(v => v.raw),
 		).toStrictEqual(['list']);
 	});
+});
+
+// ARIA in HTML lets a summary that is not the summary of its details take any role
+// (https://www.w3.org/TR/html-aria/#el-summary)
+test.each([
+	'<details><summary>a</summary><summary role="note">b</summary></details>',
+	'<summary role="note">a</summary>',
+	'<div><summary role="button">a</summary></div>',
+])('[permitted-roles-041] a summary that is not the summary of its details takes a role: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-roles-042] a summary that may be the first one is not reported', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<details>{a && <summary>a</summary>}<summary role="note">b</summary></details>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([]);
 });

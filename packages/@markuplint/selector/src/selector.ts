@@ -6,6 +6,7 @@ import type {
 	SelectorResult,
 	Specificity,
 } from './types.js';
+import { isAllowedInBody } from './allowed-in-body.js';
 import type { Likelihood, Names, Naming, Reached, Results, Step } from './combinator.js';
 import type { ReadonlyDeep } from 'type-fest';
 
@@ -2014,6 +2015,14 @@ function compilePseudo(
 					return simpleResult(el, possible.some(level => levels.includes(level)) && 'unknown');
 				}),
 			);
+		}
+		/**
+		 * `:allowed-in-body` matches a `link` that the HTML Standard allows in the body ({@link isAllowedInBody}). It is
+		 * markuplint's own, and the content models read it.
+		 */
+		case ':allowed-in-body': {
+			assertNoArgument(pseudo, selector);
+			return pseudoClass(ofRenderedElement(el => simpleResult(el, isAllowedInBody(el))));
 		}
 		default: {
 			for (const ext of Object.keys(extended)) {

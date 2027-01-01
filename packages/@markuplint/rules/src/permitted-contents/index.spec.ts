@@ -8372,3 +8372,93 @@ describe('What an expression of JSX renders', () => {
 		},
 	);
 });
+
+const LINK_IN_DIV = {
+	severity: 'error',
+	message: 'The "link" element is not allowed in the "div" element in this context',
+	line: 1,
+} as const;
+
+// A link is allowed in the body by all of its keywords or by itemprop, not by the exact text of `rel`
+// (https://html.spec.whatwg.org/multipage/semantics.html#allowed-in-the-body)
+test.each([
+	'<link rel="preload modulepreload" href="a" as="script">',
+	'<link rel="preconnect dns-prefetch" href="https://example.com">',
+	'<link rel=" preload " href="a" as="script">',
+	'<link rel="Stylesheet PRELOAD" href="a" as="style">',
+	'<link rel="pingback" href="a">',
+	'<link rel="prefetch" href="a">',
+	'<link rel="icon" itemprop="image" href="a">',
+	'<LINK REL="preload" HREF="a" AS="script">',
+])('[permitted-contents-550] a link that is allowed in the body: %s', async link => {
+	const { violations } = await mlRuleTest(rule, `<div>${link}</div>`);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	'<link rel="icon" href="a">',
+	'<link rel="preload icon" href="a" as="script">',
+	'<link rel="prerender" href="a">',
+	'<link rel="" href="a">',
+	'<link rel="   " href="a">',
+])('[permitted-contents-551] a link that is not allowed in the body: %s', async link => {
+	const { violations } = await mlRuleTest(rule, `<div>${link}</div>`);
+	expect(violations).toStrictEqual([{ ...LINK_IN_DIV, col: 6, raw: link }]);
+});
+
+test.each([
+	'<div><link rel={rel} href="a" /></div>',
+	'<div><link {...props} rel="icon" /></div>',
+	'<div><link rel="icon" {...props} /></div>',
+	'<div><link rel={`preload ${rel}`} href="a" /></div>',
+	'<div><link itemProp="image" rel="icon" href="a" /></div>',
+])('[permitted-contents-552] a link that may be allowed in the body is not reported: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<div><link itemProp={undefined} rel="icon" href="a" /></div>',
+		'<link itemProp={undefined} rel="icon" href="a" />',
+	],
+	['<div><link rel="icon" href="a" /></div>', '<link rel="icon" href="a" />'],
+])('[permitted-contents-553] a link that the code cannot make allowed in the body: %s', async (code, raw) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations).toStrictEqual([{ ...LINK_IN_DIV, col: 6, raw }]);
+});
+
+test.each([
+	['preload', []],
+	['icon', [{ ...LINK_IN_DIV, col: 6, raw: '<MyLink />' }]],
+])('[permitted-contents-554] a component that renders a link of rel="%s"', async (value, expected) => {
+	const { violations } = await mlRuleTest(rule, '<div><MyLink /></div>', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'MyLink', as: { element: 'link', attrs: [{ name: 'rel', value }] } }],
+	});
+	expect(violations).toStrictEqual(expected);
+});
+
+const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+const astro = { parser: { '.*': '@markuplint/astro-parser' } };
+
+test.each([
+	['<template><div><link :rel="x" href="a"></div></template>', vue, []],
+	['<template><div><link v-bind="x" rel="icon" href="a"></div></template>', vue, []],
+	[
+		'<template><div><link :itemprop="undefined" rel="icon" href="a"></div></template>',
+		vue,
+		[{ ...LINK_IN_DIV, col: 16, raw: '<link :itemprop="undefined" rel="icon" href="a">' }],
+	],
+	['<div><link {rel} href="a"></div>', svelte, []],
+	[
+		'<div><link rel="icon {x}" href="a"></div>',
+		svelte,
+		[{ ...LINK_IN_DIV, col: 6, raw: '<link rel="icon {x}" href="a">' }],
+	],
+	['<div><link {...x} rel="icon" href="a" /></div>', astro, []],
+])('[permitted-contents-555] a link in a component: %s', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
+});

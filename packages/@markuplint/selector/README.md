@@ -54,13 +54,15 @@ follow the rules above.
 
 ## Extended selectors
 
-Markuplint adds pseudo-classes that match by the meaning of an element. The guide describes the syntax and what each of them matches: [`:aria()`](https://markuplint.dev/docs/guides/selectors#ex-selector-aria), [`:role()`](https://markuplint.dev/docs/guides/selectors#ex-selector-role), [`:model()`](https://markuplint.dev/docs/guides/selectors#ex-selector-model) and [`:display-size()`](https://markuplint.dev/docs/guides/selectors#ex-selector-display-size).
+Markuplint adds pseudo-classes that match by the meaning of an element. The guide describes the syntax and what each of them matches: [`:aria()`](https://markuplint.dev/docs/guides/selectors#ex-selector-aria), [`:role()`](https://markuplint.dev/docs/guides/selectors#ex-selector-role), [`:model()`](https://markuplint.dev/docs/guides/selectors#ex-selector-model), [`:display-size()`](https://markuplint.dev/docs/guides/selectors#ex-selector-display-size) and [`:allowed-in-body`](https://markuplint.dev/docs/guides/selectors#ex-selector-allowed-in-body).
 
 An argument that the pseudo-class does not accept throws `InvalidSelectorError` when the selector is created, not when it is matched with an element. Examples are `:aria(foo)`, `:role(button|9.9)`, `:display-size(> a)`, and a `:model()` category that the specification does not define. If the selector is created with `specs`, a `:role()` role that is abstract or that the version of WAI-ARIA does not define is an error too. If it is created without `specs`, only the arguments that can be checked without them are checked at that time, and the others throw `InvalidSelectorError` when the selector is matched.
 
 These pseudo-classes and `:heading` match an element by what it is in the rendered page (see [Components and templates](#components-and-templates)).
 
 `:display-size()` uses the value of `size` as it is written. If the host marks `size` as known only when it is rendered (`SelectorAttr#dynamicValue`), or if code may set `size` or `multiple` (`SelectorElement#attributeMayBeSetByCode`), the result is unknown: the pseudo-class returns an unmatched result with `unknown: true`. A host that knows a part of such a value gives it as `SelectorAttr#knownTexts`, which the conditions on a class, an ID and an attribute read.
+
+`:allowed-in-body` takes no argument. A written `itemprop`, or a written `rel` of body-ok keywords that code cannot override, decides it. Otherwise it is unknown when code may set `rel` or `itemprop`, or when the value of `rel` is known only when it is rendered and no known keyword rules it out.
 
 ## Regex selector
 

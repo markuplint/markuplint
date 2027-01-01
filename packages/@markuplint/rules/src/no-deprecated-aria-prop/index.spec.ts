@@ -134,3 +134,22 @@ test('[no-deprecated-aria-prop-010] JSX: a spread attribute after the role attri
 		},
 	]);
 });
+
+// Which summary is the one of its details decides the permitted roles only, so without a written role the element is
+// still a button
+test('[no-deprecated-aria-prop-011] a summary that may be the first one is judged as a button', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<details>{a && <summary>a</summary>}<summary aria-invalid="true">b</summary></details>',
+		{ parser: { '.*': '@markuplint/jsx-parser' } },
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 46,
+			message: 'The "aria-invalid" ARIA state is deprecated on the "button" role',
+			raw: 'aria-invalid="true"',
+		},
+	]);
+});

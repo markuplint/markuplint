@@ -218,13 +218,14 @@ The ancestors outside the file are unknown, so `:heading(2)` may match nothing. 
 
 Markuplint adds these pseudo-classes for matching by the meaning of an element in HTML and ARIA. You can combine them with CSS selectors.
 
-| Selector                                          | Matches                                                |
-| ------------------------------------------------- | ------------------------------------------------------ |
-| [`:aria(has name)`](#ex-selector-aria)            | Elements that have an accessible name                  |
-| [`:role(button)`](#ex-selector-role)              | Elements that have the ARIA role                       |
-| [`:model(interactive)`](#ex-selector-model)       | Elements that belong to the content category           |
-| [`:display-size(> 1)`](#ex-selector-display-size) | `<select>` elements by their display size              |
-| [`:closest(nav)`](#ex-selector-closest)           | **Deprecated.** Elements that have a matching ancestor |
+| Selector                                           | Matches                                                |
+| -------------------------------------------------- | ------------------------------------------------------ |
+| [`:aria(has name)`](#ex-selector-aria)             | Elements that have an accessible name                  |
+| [`:role(button)`](#ex-selector-role)               | Elements that have the ARIA role                       |
+| [`:model(interactive)`](#ex-selector-model)        | Elements that belong to the content category           |
+| [`:display-size(> 1)`](#ex-selector-display-size)  | `<select>` elements by their display size              |
+| [`:allowed-in-body`](#ex-selector-allowed-in-body) | `<link>` elements that may be in the body              |
+| [`:closest(nav)`](#ex-selector-closest)            | **Deprecated.** Elements that have a matching ancestor |
 
 :::caution[Experimental]
 
@@ -308,6 +309,18 @@ It matches only `<select>` elements in the HTML namespace, and compares their [d
 :::caution[Sizes known only at render time]
 
 `:display-size()` is [undetermined](#selectors-that-the-markup-does-not-decide) when the value of `size` is known only at render time (`size={n}`, `:size="n"`), or when a spread attribute may set `size` or `multiple`.
+
+:::
+
+### `:allowed-in-body` {#ex-selector-allowed-in-body}
+
+**Allowed In Body pseudo-class**
+
+It takes no argument. It matches a `<link>` element in the HTML namespace that the HTML Standard [allows in the body](https://html.spec.whatwg.org/multipage/semantics.html#allowed-in-the-body): one with an `itemprop` attribute, or one whose `rel` has at least one keyword and only [body-ok keywords](https://html.spec.whatwg.org/multipage/links.html#body-ok) (`dns-prefetch`, `modulepreload`, `pingback`, `preconnect`, `prefetch`, `preload`, `stylesheet`). An attribute selector cannot say this: `link[rel="preload"]` does not match `rel="preload modulepreload"`. The content models use it, so `:model(flow)` and `:model(phrasing)` match the same `<link>` elements.
+
+:::caution[Values known only at render time]
+
+An `itemprop` attribute that is written makes `:allowed-in-body` match, and so does a written `rel` of body-ok keywords that no spread attribute can override. Otherwise, it is [undetermined](#selectors-that-the-markup-does-not-decide) when a spread attribute may set `rel` or `itemprop`, or when the value of `rel` is known only at render time (`rel={r}`, `:rel="r"`) and no written keyword rules it out.
 
 :::
 
@@ -519,7 +532,7 @@ In Vue, Svelte and Pug, an element whose name is given by a string is matched by
 
 ### Components {#components}
 
-A component with a matching [pretender](./beyond-html#pretenders) can be selected both by its own name and as the element in the pretender: with `{ "selector": "MyButton", "as": "button" }`, `MyButton` and `button` both match `<MyButton>`. `:heading`, `:heading()`, `:aria()`, `:role()`, `:model()` and `:display-size()` depend on what the element is in the page, so they always check the element that the component stands for: `MyButton:role(button)` matches it too.
+A component with a matching [pretender](./beyond-html#pretenders) can be selected both by its own name and as the element in the pretender: with `{ "selector": "MyButton", "as": "button" }`, `MyButton` and `button` both match `<MyButton>`. `:heading`, `:heading()`, `:aria()`, `:role()`, `:model()`, `:display-size()` and `:allowed-in-body` depend on what the element is in the page, so they always check the element that the component stands for: `MyButton:role(button)` matches it too.
 
 A compound selector (a selector without a combinator, or each part of one that is separated by combinators) is checked against the component as it is written only if it has a type, ID, class or attribute selector. Otherwise, it is checked only against the element in the pretender.
 

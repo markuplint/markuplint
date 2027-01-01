@@ -20,6 +20,7 @@
 		],
 		"conditional": [
 			{
+				// @see https://immersive-web.github.io/model-element/#the-model-element
 				// > If the element has a src attribute: Transparent.
 				"condition": "[src]",
 				"contents": [
