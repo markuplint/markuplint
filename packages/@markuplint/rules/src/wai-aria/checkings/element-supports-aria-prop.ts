@@ -15,7 +15,7 @@ import { noTranslate } from '../../no-translate.js';
  * (`properties: { only: [...] }`, e.g. `<br>`/`<wbr>` accept only
  * `aria-hidden`, and an `img` with an empty `alt` only `aria-hidden="true"`),
  * or blacklist specific properties with a suggested alternative
- * (`properties: { without: [...] }`).
+ * (`properties: { without: [...] }`). An entry with a `value` restricts the property with that value only.
  *
  * @param attr - The ARIA attribute node to inspect.
  * @param role - The computed ARIA role of the element.
@@ -124,7 +124,13 @@ export const checkingElementSupportsAriaProp: AttrChecker<
 
 		if (elAriaSpec?.properties !== false && elAriaSpec?.properties?.without) {
 			for (const ignore of elAriaSpec.properties.without) {
-				if (ignore.name === attr.nameKey) {
+				// An entry with a value restricts the attribute with that value only. A value that is not known until it is
+				// rendered is not compared
+				if (
+					ignore.name === attr.nameKey &&
+					(ignore.value === undefined ||
+						(!attr.isDynamicValue && asciiLowerCase(attr.value) === asciiLowerCase(ignore.value)))
+				) {
 					const hasNativeAttr =
 						ignore.alt?.method === 'set-attr' && attr.ownerElement.hasAttribute(ignore.alt.target);
 

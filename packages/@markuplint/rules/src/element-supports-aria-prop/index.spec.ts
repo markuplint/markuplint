@@ -626,3 +626,89 @@ test('[element-supports-aria-prop-054] ARIA 1.1 names aria-checked on a checkbox
 		},
 	]);
 });
+
+const onALink = (col: number, raw = 'aria-disabled="true"') => ({
+	severity: 'error',
+	line: 1,
+	col,
+	message:
+		'The "aria-disabled" ARIA state is not recommended to use on the "a" element. Remove the "href" attribute if you use the ARIA state',
+	raw,
+});
+
+// ARIA in HTML restricts `aria-disabled="true"` on an `a` element with an href attribute only
+// (https://www.w3.org/TR/html-aria/#el-a)
+test.each([
+	['1.1', '<a aria-disabled="true">t</a>', []],
+	['1.1', '<a role="link" aria-disabled="true">t</a>', []],
+	['1.1', '<a role="button" aria-disabled="true">t</a>', []],
+	['1.1', '<a href="/" aria-disabled="true">t</a>', [onALink(13)]],
+	['1.1', '<a href="" aria-disabled="TRUE">t</a>', [onALink(12, 'aria-disabled="TRUE"')]],
+	['1.2', '<a aria-disabled="true">t</a>', []],
+	['1.2', '<a role="link" aria-disabled="true">t</a>', []],
+	['1.2', '<a role="button" aria-disabled="true">t</a>', []],
+	['1.2', '<a href="/" aria-disabled="true">t</a>', [onALink(13)]],
+	['1.2', '<a href="" aria-disabled="TRUE">t</a>', [onALink(12, 'aria-disabled="TRUE"')]],
+	['1.3', '<a aria-disabled="true">t</a>', []],
+	['1.3', '<a role="link" aria-disabled="true">t</a>', []],
+	['1.3', '<a role="button" aria-disabled="true">t</a>', []],
+	['1.3', '<a href="/" aria-disabled="true">t</a>', [onALink(13)]],
+	['1.3', '<a href="" aria-disabled="TRUE">t</a>', [onALink(12, 'aria-disabled="TRUE"')]],
+] as const)(
+	'[element-supports-aria-prop-055] aria-disabled on an a in ARIA %s: %s',
+	async (version, html, expected) => {
+		const { violations } = await mlRuleTest(rule, html, { rule: { options: { version } } });
+		expect(violations).toStrictEqual(expected);
+	},
+);
+
+test.each([
+	'<a href="/" aria-disabled="false">t</a>',
+	'<a href="/" aria-disabled="">t</a>',
+	// Not trimmed: the value is not `true`, which `no-invalid-aria-prop-value` reports
+	'<a href="/" aria-disabled=" true ">t</a>',
+	'<a href="/" aria-disabled={x}>t</a>',
+	// The code of an expression is not the value, also where it reads as `true`
+	'<a href="/" aria-disabled={TRUE}>t</a>',
+	'<a {...p} aria-disabled="true">t</a>',
+	'<a href={undefined} aria-disabled="true">t</a>',
+])('[element-supports-aria-prop-056] aria-disabled that is not restricted or not told: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	['<a href={url} aria-disabled="true">t</a>', onALink(15)],
+	['<a href="/" {...p} aria-disabled="true">t</a>', onALink(20)],
+	['<a {...p} href="/" aria-disabled="true">t</a>', onALink(20)],
+	['<a href="/" aria-disabled={true}>t</a>', onALink(13, 'aria-disabled={true}')],
+	['<a href="/" aria-disabled={"true"}>t</a>', onALink(13, 'aria-disabled={"true"}')],
+])('[element-supports-aria-prop-057] an href that is written restricts aria-disabled: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': '@markuplint/jsx-parser' } });
+	expect(violations).toStrictEqual([expected]);
+});
+
+const vue = { parser: { '.*': '@markuplint/vue-parser' }, specs: { '.*': '@markuplint/vue-spec' } };
+const svelte = { parser: { '.*': '@markuplint/svelte-parser' } };
+
+test.each([
+	['<template><a :href="url" aria-disabled="true">t</a></template>', vue, [onALink(26)]],
+	['<template><a href="/" :aria-disabled="true">t</a></template>', vue, [onALink(23, ':aria-disabled="true"')]],
+	['<template><a v-bind="x" aria-disabled="true">t</a></template>', vue, []],
+	['<a {href} aria-disabled="true">t</a>', svelte, [onALink(11)]],
+	['<a {...p} aria-disabled="true">t</a>', svelte, []],
+])('[element-supports-aria-prop-058] aria-disabled on an a in a component: %s', async (code, config, expected) => {
+	const { violations } = await mlRuleTest(rule, code, config);
+	expect(violations).toStrictEqual(expected);
+});
+
+test.each([
+	['<MyLink aria-disabled="true">t</MyLink>', []],
+	['<MyLink href="/" aria-disabled="true">t</MyLink>', [onALink(18)]],
+])('[element-supports-aria-prop-059] aria-disabled on a component that stands for an a: %s', async (code, expected) => {
+	const { violations } = await mlRuleTest(rule, code, {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		pretenders: [{ selector: 'MyLink', as: { element: 'a', inheritAttrs: true } }],
+	});
+	expect(violations).toStrictEqual(expected);
+});
