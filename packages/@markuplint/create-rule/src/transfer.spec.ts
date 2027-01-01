@@ -1,4 +1,4 @@
-import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -47,4 +47,36 @@ test('transfer', async () => {
 		'project/rules',
 		'project/rules/banana.ts',
 	]);
+});
+
+test('transfer as JavaScript strips the type syntax of the TypeScript templates', async () => {
+	const destDir = path.join(testSandbox, '..', `${path.basename(testSandbox)}-js`);
+	try {
+		await transfer('project', SCAFFOLD, destDir, {
+			transpile: true,
+			replacer: {
+				pluginName: 'apple',
+				ruleName: 'banana',
+			},
+		});
+		await expect(readFile(path.join(destDir, 'project', 'index.js'), 'utf8')).resolves
+			.toBe(`import { createPlugin } from "@markuplint/ml-core";
+import { banana } from "./rules/banana.js";
+
+export default createPlugin({
+  name: "apple",
+  create(setting) {
+    return {
+      rules: {
+        banana: banana(setting),
+      },
+    };
+  },
+});
+`);
+		const rule = await readFile(path.join(destDir, 'project', 'rules', 'banana.js'), 'utf8');
+		expect(rule).toContain('export const banana = (settings = {}) =>');
+	} finally {
+		await rm(destDir, { recursive: true, force: true, maxRetries: 3 });
+	}
 });
