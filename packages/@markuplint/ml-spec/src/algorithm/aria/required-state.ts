@@ -19,20 +19,26 @@ export type ARIARequiredState = {
 	readonly required: boolean;
 	/**
 	 * Whether the element itself satisfies the requirement, so that the author need not write it. Always `false`
-	 * when `required` is `false`. The element satisfies it in two ways:
+	 * when `required` is `false`. The element satisfies it in three ways:
 	 *
-	 * - The role is the implicit role of the element (the quote below).
+	 * - The role is the implicit role of the element (the quote below), whether the author writes it or not
+	 *   (`<h1 role="heading">`). Under a condition that the markup does not decide (`type={t}`), the implicit role that
+	 *   the condition would give counts as well.
 	 * - A native attribute of the element gives it in its place: `properties.without[].alt` with `method: 'set-attr'`
 	 *   of the element's ARIA spec, which records what ARIA in HTML says of the element (the `checked` attribute of
 	 *   `input[type=checkbox]` in place of `aria-checked` under the role `switch`; the sources of `@markuplint/html-spec`
 	 *   cite the passage at each entry). A condition of the ARIA spec that the markup does not decide (`command={cmd}`
 	 *   beside `commandfor`, a spread attribute) may hold, so the alternative it gives counts as well: the element is
-	 *   not told to write what it may already give.
+	 *   not told to write what it may already give. `checked` gives the state whether it is there or not, as a checkbox
+	 *   or radio button without it is unchecked, which is a value of the state.
 	 * - A native state of the element gives it (`getNativeStateValue`: `defaultindeterminate` gives `aria-checked`).
 	 *
 	 * > Features with implicit WAI-ARIA semantics satisfy WAI-ARIA structural requirements such as Required Accessibility Parent Roles, Allowed Accessibility Child Roles, required states and properties, etc. and do not require explicit WAI-ARIA semantics to be provided.
 	 *
+	 * > An input element in the checkbox or radio state without a checked attribute has an implicit "false" state.
+	 *
 	 * @see https://w3c.github.io/aria/#implicit_semantics
+	 * @see https://w3c.github.io/html-aam/#att-checked-absent
 	 */
 	readonly satisfiedByElement: boolean;
 };
@@ -48,8 +54,9 @@ export type ARIARequiredState = {
  *
  * @param specs - The full markup language specification
  * @param el - The element
- * @param role - The computed role of the element (`isImplicit` when it is the element's implicit role); its name
- * decides whether a native state is a value that the role takes (`mixed` is not for `switch`)
+ * @param role - The computed role of the element (`isImplicit` when the author does not write it); its name is
+ * compared with the implicit role of the element, and decides whether a native state is a value that the role takes
+ * (`mixed` is not for `switch`)
  * @param version - The ARIA specification version to use
  * @returns The required state of each owned property, by its name
  */
@@ -88,11 +95,13 @@ export function getARIARequiredStates(
 		}
 		const propSpec = ariaSpecs(specs, version).props.find(spec => spec.name === ownedProp.name);
 		let satisfiedByElement =
-			givenByAttr(elAriaSpec, ownedProp.name, el) ||
+			givenByARIASpec(elAriaSpec, role.name, ownedProp.name, el) ||
 			(propSpec !== undefined && getNativeStateValue(el, propSpec, role.name) !== null);
 		if (!satisfiedByElement) {
 			elAriaSpecsIfUnknownHolds ??= ariaSpecsIfUnknownHolds(specs, el, version);
-			satisfiedByElement = elAriaSpecsIfUnknownHolds.some(ariaSpec => givenByAttr(ariaSpec, ownedProp.name, el));
+			satisfiedByElement = elAriaSpecsIfUnknownHolds.some(ariaSpec =>
+				givenByARIASpec(ariaSpec, role.name, ownedProp.name, el),
+			);
 		}
 		states.set(ownedProp.name, { required, satisfiedByElement });
 	}
@@ -134,23 +143,32 @@ function ariaSpecsIfUnknownHolds(
 }
 
 /**
- * Whether a native attribute of the element gives the property in its place (`properties.without[].alt` with
- * `method: 'set-attr'`).
+ * Whether the ARIA spec of the element gives the property of the role: the role is its implicit role, or a native
+ * attribute gives the property in its place (`properties.without[].alt` with `method: 'set-attr'`).
  *
  * @param ariaSpec - The ARIA spec of the element
+ * @param role - The name of the computed role
  * @param name - The name of the property
  * @param el - The element
- * @returns `true` if the attribute that gives it is on the element
+ * @returns `true` if the implicit role is the role, or the attribute that gives the property is on the element
+ * (`checked` gives it whether it is there or not)
  */
-function givenByAttr(
+function givenByARIASpec(
 	ariaSpec: ReturnType<typeof getARIA>,
+	role: string,
 	name: string,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: Element,
 ): boolean {
-	if (!ariaSpec || ariaSpec.properties === false) {
+	if (!ariaSpec) {
+		return false;
+	}
+	if (ariaSpec.implicitRole === role) {
+		return true;
+	}
+	if (ariaSpec.properties === false) {
 		return false;
 	}
 	const alt = ariaSpec.properties?.without?.find(p => p.name === name)?.alt;
-	return alt?.method === 'set-attr' && el.hasAttribute(alt.target);
+	return alt?.method === 'set-attr' && (alt.target === 'checked' || el.hasAttribute(alt.target));
 }

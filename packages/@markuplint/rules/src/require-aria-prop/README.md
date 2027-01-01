@@ -21,6 +21,12 @@ ARIA attribute names are compared in the same way as in [`no-unknown-attr`](/doc
 <div role="slider" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"></div>
 ```
 
+What the element gives by itself is not required to be written:
+
+- The states and properties of a role that is written as the element's own implicit role, as in `<h1 role="heading">` or `<input type="range" role="slider">` ([`no-redundant-role`](/docs/rules/no-redundant-role) reports the role itself).
+- What a native attribute stands for, such as `value` of `<input type="range">` for `aria-valuenow`.
+- `aria-checked` of an `input` of the checkbox or radio button type. `checked` gives the state, and its absence means unchecked: `<input type="checkbox" role="switch">` is a switch that is off. ARIA in HTML forbids `aria-checked` on these elements.
+
 :::note[Conditionally required: `separator`]
 
 For the `separator` role, `aria-valuenow` is required only when the element is focusable (e.g. it has `tabindex`, or is interactive content like `<button>` / `<a href>`). A non-focusable `<div role="separator">` is treated as a static structural separator per [WAI-ARIA](https://w3c.github.io/aria/#separator) and doesn't require `aria-valuenow`. `aria-valuemin` and `aria-valuemax` are not required in any version of WAI-ARIA. The table in WAI-ARIA 1.1 lists them, but the text of the role requires them only when they differ from their implicit values, `0` and `100`.

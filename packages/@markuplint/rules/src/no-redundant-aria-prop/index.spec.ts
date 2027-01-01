@@ -210,3 +210,18 @@ test('[no-redundant-aria-prop-014] an element whose type is known only when it i
 		[],
 	);
 });
+
+test.each([
+	'<button disabled={a} aria-disabled="true">b</button>',
+	'<input type="checkbox" checked={a} aria-checked="true" />',
+	'<input type="checkbox" checked aria-checked="true" {...props} />',
+])(
+	'[no-redundant-aria-prop-015] a native attribute that is known only at run time is restated by nothing: %s',
+	async code => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/jsx-parser' },
+			specs: { '.*': '@markuplint/react-spec' },
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);

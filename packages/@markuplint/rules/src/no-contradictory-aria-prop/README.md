@@ -7,7 +7,7 @@ description: Warns when an ARIA property's value contradicts an equivalent nativ
 
 Warns when an ARIA property's value contradicts the current or implicit value of an equivalent native HTML attribute, per [ARIA in HTML §4.2](https://www.w3.org/TR/html-aria/#docconformance-attr): native HTML attributes must take precedence over their ARIA equivalents.
 
-When the element has a Boolean native attribute (`required`, `disabled`, `readonly`, `checked`), only `aria-*="false"` contradicts it. `aria-colspan` and `aria-rowspan` contradict `colspan` and `rowspan` when the values differ. Values are compared according to the type of the native attribute: numbers as numbers, keywords ASCII case-insensitively, and any other value as written.
+When the element has a Boolean native attribute (`required`, `disabled`, `readonly`, `checked`), only `aria-*="false"` contradicts it, apart from `aria-checked="mixed"` (below). `aria-colspan` and `aria-rowspan` contradict `colspan` and `rowspan` when the values differ. Values are compared according to the type of the native attribute: numbers as numbers, keywords ASCII case-insensitively, and any other value as written. Where the value of the native attribute is known only at run time (`disabled={a}`, `colSpan={a}`), nothing is reported against it.
 
 `aria-placeholder`, `aria-valuemax` and `aria-valuemin` are reported whenever `placeholder`, `max` or `min` respectively is also present, even if the values are the same:
 
@@ -21,7 +21,7 @@ Cite: [ARIA in HTML §4.2 Requirements for use of ARIA attributes in place of eq
 
 Cite: [ARIA in HTML §4.2 Requirements for use of ARIA attributes in place of equivalent HTML attributes](https://www.w3.org/TR/html-aria/#docconformance-attr)
 
-When the element doesn't have the native attribute, you can use `aria-required`, `aria-disabled` and `aria-readonly` in place of `required`, `disabled` and `readonly`, so `<input type="text" aria-required="true">` is not reported. `aria-checked` is the exception: on an element that allows `checked`, `aria-checked="true"` without `checked` is reported as contradicting the implicit `checked`, because the checkedness of the element can differ from it:
+When the element doesn't have the native attribute, you can use `aria-required`, `aria-disabled` and `aria-readonly` in place of `required`, `disabled` and `readonly`, so `<input type="text" aria-required="true">` is not reported. `aria-checked` is the exception: on a checkbox or radio button, `aria-checked="true"`, or `"mixed"` where the role takes it (`radio` and `switch` don't), without `checked` is reported as contradicting the implicit `checked`, because the checkedness of the element can differ from it. `"mixed"` is reported beside `checked` as well, unless the element has `defaultindeterminate`. What is missing from the markup is not reported against where code may decide the state, such as with React's `defaultChecked`, Vue's `v-model`, a reference to the element (`ref`, `use:`, a custom directive) or a spread attribute:
 
 > Authors MAY use the aria-required attribute on any element that is allowed the required attribute in HTML, or any element with a WAI-ARIA role which allows the aria-required attribute.
 

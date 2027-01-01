@@ -16,13 +16,17 @@ describe('getNativeStateValue', () => {
 	});
 
 	test.each([
-		['<input type="checkbox" defaultindeterminate>', 'switch', null],
+		['<input type="checkbox" defaultindeterminate>', 'switch', 'false'],
 		['<input type="CHECKBOX" defaultindeterminate>', 'checkbox', 'mixed'],
 		['<input type="checkbox" defaultindeterminate>', 'menuitemcheckbox', 'mixed'],
-		['<input type="checkbox" defaultindeterminate>', 'option', null],
-		['<input type="checkbox" switch defaultindeterminate>', 'checkbox', null],
-		['<input type="radio" defaultindeterminate>', 'radio', null],
-		['<input type="checkbox">', 'checkbox', null],
+		['<input type="checkbox" defaultindeterminate>', 'option', 'false'],
+		['<input type="checkbox" switch defaultindeterminate>', 'checkbox', 'false'],
+		['<input type="radio" defaultindeterminate>', 'radio', 'false'],
+		['<input type="checkbox">', 'checkbox', 'false'],
+		['<input type="CHECKBOX" role="switch">', 'switch', 'false'],
+		['<input type="checkbox" checked>', 'checkbox', null],
+		['<input type="checkbox" indeterminate>', 'checkbox', 'false'],
+		['<input type="text">', 'textbox', null],
 	])('%s as %s', (html, role, expected) => {
 		const el = createJSDOMElement(html);
 		expect(getNativeStateValue(el, ariaChecked, role)).toBe(expected);

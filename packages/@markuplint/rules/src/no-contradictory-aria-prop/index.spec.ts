@@ -408,3 +408,102 @@ test('[no-contradictory-aria-prop-030] an element whose type is known only when 
 		(await mlRuleTest(rule, '<input type={t} checked aria-checked="false" />', config)).violations,
 	).toStrictEqual([]);
 });
+
+test.each([
+	[
+		'@markuplint/jsx-parser',
+		'@markuplint/react-spec',
+		'<input type="checkbox" defaultChecked aria-checked="true" />',
+	],
+	['@markuplint/jsx-parser', '@markuplint/react-spec', '<input type="radio" {...p} aria-checked="true" />'],
+	[
+		'@markuplint/vue-parser',
+		'@markuplint/vue-spec',
+		'<template><input type="checkbox" v-model="a" aria-checked="true"></template>',
+	],
+	[
+		'@markuplint/svelte-parser',
+		'@markuplint/svelte-spec',
+		'<input type="checkbox" bind:group={a} aria-checked="true" />',
+	],
+	['@markuplint/jsx-parser', '@markuplint/react-spec', '<input type="checkbox" ref={r} aria-checked="true" />'],
+	['@markuplint/jsx-parser', '@markuplint/react-spec', '<input type="checkbox" ref={r} aria-checked="mixed" />'],
+	// `prop:` of Solid sets the property
+	[
+		'@markuplint/jsx-parser',
+		'@markuplint/react-spec',
+		'<input type="checkbox" prop:indeterminate={a} aria-checked="mixed" />',
+	],
+	[
+		'@markuplint/jsx-parser',
+		'@markuplint/react-spec',
+		'<input type="checkbox" defaultindeterminate={a} aria-checked="mixed" />',
+	],
+])(
+	'[no-contradictory-aria-prop-031] code that may decide the checkedness has no implicit property to contradict: %s',
+	async (parser, specs, code) => {
+		const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser }, specs: { '.*': specs } });
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test.each([
+	['<input type="checkbox" aria-checked="mixed">', 24, 'the implicit "checked" attribute'],
+	['<input type="checkbox" checked aria-checked="mixed">', 32, 'the current "checked" attribute'],
+	['<input type="checkbox" indeterminate aria-checked="true">', 38, 'the implicit "checked" attribute'],
+	['<input type="checkbox" defaultchecked aria-checked="true">', 39, 'the implicit "checked" attribute'],
+])(
+	'[no-contradictory-aria-prop-032] a value that the checkedness cannot have contradicts it: %s',
+	async (code, col, against) => {
+		const { violations } = await mlRuleTest(rule, code);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: `The "aria-checked" ARIA state contradicts ${against}`,
+				raw: `aria-checked="${code.includes('mixed') ? 'mixed' : 'true'}"`,
+			},
+		]);
+	},
+);
+
+test.each([
+	'<button disabled={a} aria-disabled="false">b</button>',
+	'<input type="checkbox" checked={a} aria-checked="false" />',
+	'<table><tbody><tr><td colSpan={a} aria-colspan="2">b</td></tr></tbody></table>',
+	'<input type="text" readOnly aria-readonly="false" {...props} />',
+])(
+	'[no-contradictory-aria-prop-033] a native attribute that is known only at run time contradicts nothing: %s',
+	async code => {
+		const { violations } = await mlRuleTest(rule, code, {
+			parser: { '.*': '@markuplint/jsx-parser' },
+			specs: { '.*': '@markuplint/react-spec' },
+		});
+		expect(violations).toStrictEqual([]);
+	},
+);
+
+test('[no-contradictory-aria-prop-034] an event handler does not decide the checkedness', async () => {
+	const { violations } = await mlRuleTest(rule, '<input type="checkbox" onClick={f} aria-checked="true" />', {
+		parser: { '.*': '@markuplint/jsx-parser' },
+		specs: { '.*': '@markuplint/react-spec' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 36,
+			message: 'The "aria-checked" ARIA state contradicts the implicit "checked" attribute',
+			raw: 'aria-checked="true"',
+		},
+	]);
+});
+
+test.each(['<input type="radio" aria-checked="mixed">', '<input type="checkbox" role="switch" aria-checked="mixed">'])(
+	'[no-contradictory-aria-prop-035] a value that the role does not take opposes nothing: %s',
+	async code => {
+		const { violations } = await mlRuleTest(rule, code);
+		expect(violations).toStrictEqual([]);
+	},
+);

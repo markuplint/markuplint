@@ -21,7 +21,6 @@
 {"col":15,"line":26,"message":"The \"main\" role is the implicit role of the \"main\" element","raw":"main","ruleId":"no-redundant-role","severity":"warning"}
 {"col":15,"line":26,"message":"Cannot overwrite the \"main\" role to the \"main\" element according to ARIA in HTML specification","raw":"main","ruleId":"permitted-roles","severity":"error"}
 {"col":3,"line":27,"message":"Require accessible name","raw":"<input type=\"checkbox\" role=\"switch\" />","ruleId":"require-accessible-name","severity":"error"}
-{"col":3,"line":27,"message":"Require the \"aria-checked\" ARIA state on the \"switch\" role","raw":"<input type=\"checkbox\" role=\"switch\" />","ruleId":"require-aria-prop","severity":"error"}
 {"col":26,"line":27,"message":"\"role\" should be before \"type\"","raw":"role","ruleId":"attr-order","severity":"warning"}
 {"col":3,"line":28,"message":"Require accessible name","raw":"<input type=\"checkbox\" role=\"button\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":26,"line":28,"message":"\"role\" should be before \"type\"","raw":"role","ruleId":"attr-order","severity":"warning"}

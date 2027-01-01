@@ -7,7 +7,8 @@ import { t } from '../i18n.js';
  * The value that the author did not write is the default (`from: 'default'`: the default of the property, or the
  * implicit value of the role, such as `50` of `aria-valuenow` of `separator` in ARIA 1.1), which is shown, and
  * marked when the property is required. A property that the element itself satisfies (`satisfiedByElement`: the
- * implicit role, or a native attribute in its place) is not marked: the rules do not ask the author for it either.
+ * implicit role, a native attribute in its place, or a native state) is not marked: the rules do not ask the author
+ * for it either. A value that an attribute gives only at run time (`aria-valuenow={a}`) is unknown, not undefined.
  *
  * The engine may be an older markuplint, which gives neither `from` nor `satisfiedByElement`; its absent value is
  * `null` (`value: prop.value ?? null` in ml-core) or `undefined`, and such a required property is marked.
@@ -29,7 +30,8 @@ export function ariaPropLabel(
 	},
 	requiredLabel: string,
 ): string {
-	const label = prop.value == null ? t('Undefined') : `\`${prop.value}\``;
 	const notWritten = prop.from === undefined ? prop.value == null : prop.from === 'default';
+	const absent = notWritten ? t('Undefined') : t('Unknown');
+	const label = prop.value == null ? absent : `\`${prop.value}\``;
 	return prop.required && !prop.satisfiedByElement && notWritten ? `${label} ${requiredLabel}` : label;
 }

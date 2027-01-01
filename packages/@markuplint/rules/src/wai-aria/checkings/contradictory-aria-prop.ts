@@ -2,17 +2,18 @@ import type { Options } from '../types.js';
 import type { AttrChecker } from '@markuplint/ml-core';
 import type { ARIAProperty, Attribute } from '@markuplint/ml-spec';
 
-import { isAriaTrue, isValidAriaValueType } from '@markuplint/ml-spec';
+import { isAriaTrue, isDeterminateByMarkup, isUncheckedByMarkup, isValidAriaValue } from '@markuplint/ml-spec';
 import { asciiLowerCase } from '@markuplint/shared';
 
 import { resolveAttrEligibility } from '../../attr-eligibility.js';
 
-import { isSameAsNative } from './equivalent-value.js';
+import { isNativeValueUnknown, isSameAsNative } from './equivalent-value.js';
 
 /**
  * Without the native attribute, only `checked` has an implicit value that
- * `aria-*="true"` contradicts: the checkedness of the element can be in
- * opposition to `aria-checked`. ARIA in HTML §4.2 lets authors use
+ * `aria-*="true"` (or `"mixed"`, where the element is not indeterminate) contradicts: the checkedness of the element can be in
+ * opposition to `aria-checked`, where the markup tells that the element is
+ * unchecked (`isUncheckedByMarkup` of `@markuplint/ml-spec`). ARIA in HTML §4.2 lets authors use
  * `aria-required`, `aria-disabled` and `aria-readonly` in place of their native
  * attributes, and forbids only the value `"false"` beside the native attribute.
  *
@@ -47,20 +48,21 @@ const FORBIDDEN_BESIDE_NATIVE_ATTRS: ReadonlySet<string> = new Set(['placeholder
  * so that is a conformance violation, not merely a style preference (contrast
  * `checkingRedundantAriaProp`, which is should-level). Beside the attributes of
  * `FORBIDDEN_BESIDE_NATIVE_ATTRS` any value is forbidden. Without the native
- * attribute, only `checked` has an implicit value that `aria-*="true"`
+ * attribute, only `checked` has an implicit value that an `aria-*` value
  * contradicts (see `IMPLICIT_STATE_ATTRS`).
  *
  * @param attr - The ARIA attribute node to inspect.
  * @param propSpecs - The list of ARIA property specifications for equivalence lookup.
  * @param attrSpecs - The HTML attribute specifications for the element.
+ * @param role - The name of the computed role, which decides the values that `aria-checked` takes.
  * @returns A violation if the ARIA property contradicts an equivalent HTML attribute.
  */
 export const checkingContradictoryAriaProp: AttrChecker<
 	boolean,
 	Options,
-	{ propSpecs: readonly ARIAProperty[]; attrSpecs: readonly Attribute[] | null }
+	{ propSpecs: readonly ARIAProperty[]; attrSpecs: readonly Attribute[] | null; role: string | undefined }
 > =
-	({ attr, propSpecs, attrSpecs }) =>
+	({ attr, propSpecs, attrSpecs, role }) =>
 	t => {
 		if (attr.isDynamicValue) {
 			return;
@@ -90,7 +92,7 @@ export const checkingContradictoryAriaProp: AttrChecker<
 		}
 		// The zero-length string is the absent attribute, and a value that is not valid is the default
 		// (`no-invalid-aria-prop-value` reports it): neither opposes a native attribute
-		if (attr.value === '' || !isValidAriaValueType(propSpec.value, attr.value, propSpec.enum)) {
+		if (attr.value === '' || !isValidAriaValue(propSpec, attr.value, role)) {
 			return;
 		}
 		for (const equivalentHtmlAttr of propSpec.equivalentHtmlAttrs) {
@@ -129,10 +131,24 @@ export const checkingContradictoryAriaProp: AttrChecker<
 					// Redundant, not contradictory — `checkingRedundantAriaProp`'s concern.
 					continue;
 				}
-				// Beside a native attribute whose presence stands for a keyword, only `"false"` contradicts it (a keyword as
-				// browsers read it)
-				if (equivalentHtmlAttr.value != null && asciiLowerCase(attr.value) !== 'false') {
-					continue;
+				// An element that is not indeterminate is checked or not, so `"mixed"` contradicts `checked` whatever it says
+				const isImpossibleMixed =
+					equivalentHtmlAttr.htmlAttrName === 'checked' &&
+					asciiLowerCase(attr.value) === 'mixed' &&
+					isDeterminateByMarkup(attr.ownerElement);
+				if (!isImpossibleMixed) {
+					// Beside a native attribute whose presence stands for a keyword, only `"false"` contradicts it (a keyword as
+					// browsers read it)
+					if (equivalentHtmlAttr.value != null && asciiLowerCase(attr.value) !== 'false') {
+						continue;
+					}
+					// Of the attributes beside which any value is forbidden, what is written is what counts
+					if (
+						!FORBIDDEN_BESIDE_NATIVE_ATTRS.has(equivalentHtmlAttr.htmlAttrName) &&
+						isNativeValueUnknown(attr.ownerElement, equivalentHtmlAttr)
+					) {
+						continue;
+					}
 				}
 				return {
 					scope: attr,
@@ -143,10 +159,12 @@ export const checkingContradictoryAriaProp: AttrChecker<
 					),
 				};
 			} else if (
-				isAriaTrue(attr.value) &&
 				IMPLICIT_STATE_ATTRS.has(equivalentHtmlAttr.htmlAttrName) &&
 				!equivalentHtmlAttr.isNotStrictEquivalent &&
-				htmlAttrSpec?.type === 'Boolean'
+				htmlAttrSpec?.type === 'Boolean' &&
+				(isAriaTrue(attr.value) ||
+					(asciiLowerCase(attr.value) === 'mixed' && isDeterminateByMarkup(attr.ownerElement))) &&
+				isUncheckedByMarkup(attr.ownerElement)
 			) {
 				return {
 					scope: attr,

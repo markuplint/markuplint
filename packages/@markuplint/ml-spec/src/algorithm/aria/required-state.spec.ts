@@ -40,7 +40,8 @@ describe('getARIARequiredStates', () => {
 		['<div></div>', WHEN_FOCUSABLE, true, { required: false, satisfiedByElement: false }],
 		// A native attribute in its place (`properties.without[].alt` of `input[type=checkbox]`)
 		['<input type="checkbox" checked>', CHECKED, false, { required: true, satisfiedByElement: true }],
-		['<input type="checkbox">', CHECKED, false, { required: true, satisfiedByElement: false }],
+		// Without `checked` it is unchecked, which is a value of the state
+		['<input type="checkbox">', CHECKED, false, { required: true, satisfiedByElement: true }],
 		// An element whose ARIA spec allows no property (`properties: false`) has no attribute in its place
 		['<col tabindex="0">', WHEN_FOCUSABLE, false, { required: true, satisfiedByElement: false }],
 	] as const)('%s %j (implicit: %s)', (html, ownedProp, isImplicit, expected) => {
@@ -51,6 +52,21 @@ describe('getARIARequiredStates', () => {
 			'1.3',
 		);
 		expect(states.get(ownedProp.name)).toStrictEqual(expected);
+	});
+
+	test.each([
+		['<input type="range">', 'slider', 'aria-valuenow', true],
+		['<input type="number">', 'slider', 'aria-valuenow', false],
+		['<h1></h1>', 'heading', 'aria-level', true],
+		['<div></div>', 'heading', 'aria-level', false],
+	])('%s whose role is written as %s: %s is given by the element (%s)', (html, role, name, satisfiedByElement) => {
+		const states = getARIARequiredStates(
+			specs,
+			_(html),
+			{ name: role, ownedProperties: [{ name: name as 'aria-level', required: true }], isImplicit: false },
+			'1.3',
+		);
+		expect(states.get(name)).toStrictEqual({ required: true, satisfiedByElement });
 	});
 
 	test('resolves every owned property', () => {

@@ -4,7 +4,7 @@ import type { ARIAProperty, Attribute } from '@markuplint/ml-spec';
 
 import { resolveAttrEligibility } from '../../attr-eligibility.js';
 
-import { isSameAsNative } from './equivalent-value.js';
+import { isNativeValueUnknown, isSameAsNative } from './equivalent-value.js';
 
 /**
  * Checks whether an ARIA property is redundant because an equivalent native
@@ -79,7 +79,8 @@ export const checkingRedundantAriaProp: AttrChecker<
 					nativeType,
 					equivalentHtmlAttr.htmlAttrName,
 					equivalentHtmlAttr.value,
-				)
+				) &&
+				!isNativeValueUnknown(attr.ownerElement, equivalentHtmlAttr)
 			) {
 				return {
 					scope: attr,

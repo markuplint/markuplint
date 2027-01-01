@@ -14,6 +14,9 @@ describe('ariaPropLabel', () => {
 		[{ value: 'true', required: true, from: 'html-attr' as const }, '`true`'],
 		[{ value: null, required: true, satisfiedByElement: true as const, from: 'default' as const }, 'Undefined'],
 		[{ value: null, required: false, from: 'default' as const }, 'Undefined'],
+		// An attribute gives the value, which is not told until it runs
+		[{ value: null, required: true, from: 'aria-attr' as const }, 'Unknown'],
+		[{ value: null, required: false, from: 'html-attr' as const }, 'Unknown'],
 		// An older engine gives no `from`
 		[{ value: null, required: true }, `Undefined ${REQUIRED}`],
 		[{ value: undefined, required: true }, `Undefined ${REQUIRED}`],
@@ -30,8 +33,8 @@ describe('ariaPropLabel', () => {
 		['<div role="separator" tabindex="0" aria-valuenow="5"></div>', '1.1', 'valuenow', '`5`'],
 		// The implicit role of the element satisfies it
 		['<hr tabindex="0">', '1.3', 'valuenow', 'Undefined'],
-		// The default keyword of aria-checked is not written by the author
-		['<input type="checkbox" role="switch">', '1.3', 'checked', `\`undefined\` ${REQUIRED}`],
+		// A checkbox without the checked attribute is unchecked, which it tells itself
+		['<input type="checkbox" role="switch">', '1.3', 'checked', '`false`'],
 		// The checked attribute gives it in its place
 		['<input type="checkbox" role="switch" checked>', '1.3', 'checked', '`true`'],
 	] as const)('%s (ARIA %s): %s', async (code, version, propName, label) => {

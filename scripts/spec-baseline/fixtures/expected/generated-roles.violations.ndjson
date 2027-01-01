@@ -157,7 +157,6 @@
 {"col":1,"line":91,"message":"The element should not empty","raw":"<form role=\"presentation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":92,"message":"The element should not empty","raw":"<h1 role=\"heading\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":92,"message":"Require accessible name","raw":"<h1 role=\"heading\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":92,"message":"Require the \"aria-level\" ARIA property on the \"heading\" role","raw":"<h1 role=\"heading\">","ruleId":"require-aria-prop","severity":"error"}
 {"col":11,"line":92,"message":"The \"heading\" role is the implicit role of the \"h1\" element","raw":"heading","ruleId":"no-redundant-role","severity":"warning"}
 {"col":1,"line":93,"message":"The element should not empty","raw":"<h1 role=\"tab\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":11,"line":93,"message":"The \"tab\" role requires an accessibility parent with the \"tablist\" role","raw":"tab","ruleId":"require-parent-role","severity":"error"}
@@ -165,7 +164,6 @@
 {"col":1,"line":95,"message":"The element should not empty","raw":"<h1 role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":96,"message":"The element should not empty","raw":"<h2 role=\"heading\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":96,"message":"Require accessible name","raw":"<h2 role=\"heading\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":96,"message":"Require the \"aria-level\" ARIA property on the \"heading\" role","raw":"<h2 role=\"heading\">","ruleId":"require-aria-prop","severity":"error"}
 {"col":11,"line":96,"message":"The \"heading\" role is the implicit role of the \"h2\" element","raw":"heading","ruleId":"no-redundant-role","severity":"warning"}
 {"col":1,"line":97,"message":"The element should not empty","raw":"<h2 role=\"tab\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":11,"line":97,"message":"The \"tab\" role requires an accessibility parent with the \"tablist\" role","raw":"tab","ruleId":"require-parent-role","severity":"error"}
@@ -173,7 +171,6 @@
 {"col":1,"line":99,"message":"The element should not empty","raw":"<h2 role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":100,"message":"The element should not empty","raw":"<h3 role=\"heading\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":100,"message":"Require accessible name","raw":"<h3 role=\"heading\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":100,"message":"Require the \"aria-level\" ARIA property on the \"heading\" role","raw":"<h3 role=\"heading\">","ruleId":"require-aria-prop","severity":"error"}
 {"col":11,"line":100,"message":"The \"heading\" role is the implicit role of the \"h3\" element","raw":"heading","ruleId":"no-redundant-role","severity":"warning"}
 {"col":1,"line":101,"message":"The element should not empty","raw":"<h3 role=\"tab\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":11,"line":101,"message":"The \"tab\" role requires an accessibility parent with the \"tablist\" role","raw":"tab","ruleId":"require-parent-role","severity":"error"}
@@ -181,7 +178,6 @@
 {"col":1,"line":103,"message":"The element should not empty","raw":"<h3 role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":104,"message":"The element should not empty","raw":"<h4 role=\"heading\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":104,"message":"Require accessible name","raw":"<h4 role=\"heading\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":104,"message":"Require the \"aria-level\" ARIA property on the \"heading\" role","raw":"<h4 role=\"heading\">","ruleId":"require-aria-prop","severity":"error"}
 {"col":11,"line":104,"message":"The \"heading\" role is the implicit role of the \"h4\" element","raw":"heading","ruleId":"no-redundant-role","severity":"warning"}
 {"col":1,"line":105,"message":"The element should not empty","raw":"<h4 role=\"tab\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":11,"line":105,"message":"The \"tab\" role requires an accessibility parent with the \"tablist\" role","raw":"tab","ruleId":"require-parent-role","severity":"error"}
@@ -189,7 +185,6 @@
 {"col":1,"line":107,"message":"The element should not empty","raw":"<h4 role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":108,"message":"The element should not empty","raw":"<h5 role=\"heading\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":108,"message":"Require accessible name","raw":"<h5 role=\"heading\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":108,"message":"Require the \"aria-level\" ARIA property on the \"heading\" role","raw":"<h5 role=\"heading\">","ruleId":"require-aria-prop","severity":"error"}
 {"col":11,"line":108,"message":"The \"heading\" role is the implicit role of the \"h5\" element","raw":"heading","ruleId":"no-redundant-role","severity":"warning"}
 {"col":1,"line":109,"message":"The element should not empty","raw":"<h5 role=\"tab\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":11,"line":109,"message":"The \"tab\" role requires an accessibility parent with the \"tablist\" role","raw":"tab","ruleId":"require-parent-role","severity":"error"}
@@ -197,7 +192,6 @@
 {"col":1,"line":111,"message":"The element should not empty","raw":"<h5 role=\"none\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":112,"message":"The element should not empty","raw":"<h6 role=\"heading\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":112,"message":"Require accessible name","raw":"<h6 role=\"heading\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":112,"message":"Require the \"aria-level\" ARIA property on the \"heading\" role","raw":"<h6 role=\"heading\">","ruleId":"require-aria-prop","severity":"error"}
 {"col":11,"line":112,"message":"The \"heading\" role is the implicit role of the \"h6\" element","raw":"heading","ruleId":"no-redundant-role","severity":"warning"}
 {"col":1,"line":113,"message":"The element should not empty","raw":"<h6 role=\"tab\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":11,"line":113,"message":"The \"tab\" role requires an accessibility parent with the \"tablist\" role","raw":"tab","ruleId":"require-parent-role","severity":"error"}
@@ -383,20 +377,17 @@
 {"col":10,"line":194,"message":"The element should not empty","raw":"<menuitemcheckbox role=\"menuitemcheckbox\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":10,"line":194,"message":"The \"menuitemcheckbox\" element is experimental","raw":"<menuitemcheckbox role=\"menuitemcheckbox\">","ruleId":"no-experimental-features","severity":"warning"}
 {"col":10,"line":194,"message":"Require accessible name","raw":"<menuitemcheckbox role=\"menuitemcheckbox\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":10,"line":194,"message":"Require the \"aria-checked\" ARIA state on the \"menuitemcheckbox\" role","raw":"<menuitemcheckbox role=\"menuitemcheckbox\">","ruleId":"require-aria-prop","severity":"error"}
 {"col":34,"line":194,"message":"The \"menuitemcheckbox\" role is the implicit role of the \"menuitemcheckbox\" element","raw":"menuitemcheckbox","ruleId":"no-redundant-role","severity":"warning"}
 {"col":1,"line":195,"message":"The \"menubar\" element is experimental","raw":"<menubar>","ruleId":"no-experimental-features","severity":"warning"}
 {"col":10,"line":195,"message":"The element should not empty","raw":"<menuitemradio role=\"menuitemradio\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":10,"line":195,"message":"The \"menuitemradio\" element is experimental","raw":"<menuitemradio role=\"menuitemradio\">","ruleId":"no-experimental-features","severity":"warning"}
 {"col":10,"line":195,"message":"Require accessible name","raw":"<menuitemradio role=\"menuitemradio\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":10,"line":195,"message":"Require the \"aria-checked\" ARIA state on the \"menuitemradio\" role","raw":"<menuitemradio role=\"menuitemradio\">","ruleId":"require-aria-prop","severity":"error"}
 {"col":31,"line":195,"message":"The \"menuitemradio\" role is the implicit role of the \"menuitemradio\" element","raw":"menuitemradio","ruleId":"no-redundant-role","severity":"warning"}
 {"col":1,"line":196,"message":"The \"menulist\" element is experimental","raw":"<menulist role=\"menu\">","ruleId":"no-experimental-features","severity":"warning"}
 {"col":1,"line":196,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<menulist role=\"menu\">","ruleId":"require-owned-elements","severity":"error"}
 {"col":17,"line":196,"message":"The \"menu\" role is the implicit role of the \"menulist\" element","raw":"menu","ruleId":"no-redundant-role","severity":"warning"}
 {"col":1,"line":197,"message":"The element should not empty","raw":"<meter role=\"meter\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":197,"message":"Require accessible name","raw":"<meter role=\"meter\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":197,"message":"Require the \"aria-valuenow\" ARIA property on the \"meter\" role","raw":"<meter role=\"meter\">","ruleId":"require-aria-prop","severity":"error"}
 {"col":14,"line":197,"message":"The \"meter\" role is the implicit role of the \"meter\" element","raw":"meter","ruleId":"no-redundant-role","severity":"warning"}
 {"col":14,"line":197,"message":"Cannot overwrite the \"meter\" role to the \"meter\" element according to ARIA in HTML specification","raw":"meter","ruleId":"permitted-roles","severity":"error"}
 {"col":1,"line":198,"message":"The element should not empty","raw":"<nav role=\"navigation\">","ruleId":"no-empty-palpable-content","severity":"warning"}
@@ -492,7 +483,6 @@
 {"col":1,"line":252,"message":"Require accessible name","raw":"<section role=\"tabpanel\">","ruleId":"require-accessible-name","severity":"error"}
 {"col":1,"line":253,"message":"The element should not empty","raw":"<select role=\"combobox\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":253,"message":"Require accessible name","raw":"<select role=\"combobox\">","ruleId":"require-accessible-name","severity":"error"}
-{"col":1,"line":253,"message":"Require the \"aria-expanded\" ARIA state on the \"combobox\" role","raw":"<select role=\"combobox\">","ruleId":"require-aria-prop","severity":"error"}
 {"col":15,"line":253,"message":"The \"combobox\" role is the implicit role of the \"select\" element","raw":"combobox","ruleId":"no-redundant-role","severity":"warning"}
 {"col":1,"line":254,"message":"The element should not empty","raw":"<select role=\"menu\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":254,"message":"The child element requires the roles: \"group > menuitem\", \"group > menuitemradio\", \"group > menuitemcheckbox\", \"menuitem\", \"menuitemcheckbox\", \"menuitemradio\", \"separator\". Or, require aria-busy=\"true\"","raw":"<select role=\"menu\">","ruleId":"require-owned-elements","severity":"error"}

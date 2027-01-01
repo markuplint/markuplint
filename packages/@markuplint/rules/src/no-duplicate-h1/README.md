@@ -12,7 +12,7 @@ An element is a level-1 heading in either of these cases. [`require-h1`](/docs/r
 - Its accessibility heading level is `1`. This includes a component whose pretender is an `h1`.
 - Its [HTML computed heading level](https://html.spec.whatwg.org/multipage/sections.html#get-an-element%27s-computed-heading-level) is `1` and its computed role is still `heading`.
 
-A heading that only _may_ be level 1 is not counted. This is the case when its accessibility heading level is not `1` (it has an explicit `aria-level`) and its HTML computed heading level is unknown, because `headingoffset` or `headingreset` can't be determined from the source: the value is only known at run time (`headingoffset={n}`, `headingreset={cond}` in a framework), or a spread attribute or a component without a matching pretender may set it.
+A heading that only _may_ be level 1 is not counted. This is the case when its accessibility heading level is not `1` (it has an explicit `aria-level`) and its HTML computed heading level is unknown, because `headingoffset` or `headingreset` can't be determined from the source: the value is only known at run time (`headingoffset={n}`, `headingreset={cond}` in a framework), or a spread attribute or a component without a matching pretender may set it. It is also the case of a heading whose HTML computed heading level is not `1` and whose `aria-level` is not known.
 
 When the rule is applied to a document fragment (`in-document-fragment`), the fragment is treated as a document of its own. The heading offset at the place where it is used is not taken into account.
 

@@ -1,3 +1,6 @@
+import type { Element } from '@markuplint/ml-core';
+import type { EquivalentHtmlAttr } from '@markuplint/ml-spec';
+
 import { parseNonNegativeInteger } from '@markuplint/ml-spec';
 import {
 	asciiLowerCase,
@@ -6,6 +9,8 @@ import {
 	parseFloatingPointNumberValue,
 	trimAsciiWhitespace,
 } from '@markuplint/shared';
+
+import { isAttrUnknown } from '../../helpers.js';
 
 /**
  * Whether the value of an `aria-*` attribute is the value of its equivalent HTML attribute, compared as the value type
@@ -113,4 +118,29 @@ function numberKind(type: unknown): 'integer' | 'float' | null {
 		}
 	}
 	return null;
+}
+
+/**
+ * Whether the markup does not tell the value that the native attribute of the element gives, so that no `aria-*` value
+ * is known to restate or to contradict it. A keyword is given by the presence of the attribute, which a template
+ * language keeps whatever its code gives (`disabled="{{ a }}"`), and not a framework (`disabled={a}`).
+ *
+ * @param el - The element
+ * @param equivalent - The equivalent HTML attribute of the state or property
+ * @returns `true` if the element has the attribute and what it gives is not known
+ */
+export function isNativeValueUnknown(
+	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+	el: Element<any, any>,
+	equivalent: EquivalentHtmlAttr,
+): boolean {
+	const name = equivalent.htmlAttrName;
+	const native = el.getAttributeNode(name);
+	if (!native) {
+		return false;
+	}
+	if (equivalent.value == null) {
+		return isAttrUnknown(native);
+	}
+	return (native.isDynamicValue === true && !native.isAlwaysOutput) || el.attributeMayBeSetByCode(name);
 }

@@ -8,7 +8,7 @@ description: ドキュメント内にレベル1の見出しがなければ警告
 
 レベル1の見出しとは、アクセシビリティの見出しレベルが`1`である要素、または[HTMLの計算された見出しレベル](https://momdo.github.io/html/sections.html#get-an-element%27s-computed-heading-level)が`1`で、計算されたロールが`heading`のままの要素です。[プリテンダー](/docs/guides/beyond-html#pretenders)で`h1`として扱われるコンポーネントも、レベル1の見出しです。現行のHTML-AAMでは`headingoffset`付きの`h1`でもアクセシビリティのレベルは1のままなので、このルールには違反しません。2つのレベルの不一致は[`heading-levels-match-aria`](/docs/rules/heading-levels-match-aria)が報告します。
 
-アクセシビリティの見出しレベルが（明示的な`aria-level`によって）`1`でない見出しも、HTMLの計算された見出しレベルが`1`になる可能性があれば、レベル1の見出しとみなします。`headingoffset`や`headingreset`の値をソースコードから判別できない場合です。値が実行時にしか確定しない場合（フレームワークの`headingoffset={n}`、`headingreset={cond}`）と、スプレッド属性や、対応する[プリテンダー](/docs/guides/beyond-html#pretenders)がないコンポーネントが設定する可能性がある場合が該当します。
+アクセシビリティの見出しレベルが（明示的な`aria-level`によって）`1`でない見出しも、HTMLの計算された見出しレベルが`1`になる可能性があれば、レベル1の見出しとみなします。`headingoffset`や`headingreset`の値をソースコードから判別できない場合です。値が実行時にしか確定しない場合（フレームワークの`headingoffset={n}`、`headingreset={cond}`）と、スプレッド属性や、対応する[プリテンダー](/docs/guides/beyond-html#pretenders)がないコンポーネントが設定する可能性がある場合が該当します。`aria-level`の値が実行時にしか確定しない（`aria-level={a}`）見出しや、スプレッド属性が`aria-level`を上書きする可能性がある見出しも、レベル1の見出しとみなします。
 
 <!-- textlint-disable ja-technical-writing/sentence-length -->
 

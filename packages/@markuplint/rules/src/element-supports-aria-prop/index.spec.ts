@@ -610,3 +610,19 @@ describe('an img with an empty alt', () => {
 		},
 	);
 });
+
+test('[element-supports-aria-prop-054] ARIA 1.1 names aria-checked on a checkbox with aria-pressed, whose checked attribute gives it', async () => {
+	const { violations } = await mlRuleTest(rule, '<input type="checkbox" aria-pressed="true" aria-checked="true">', {
+		rule: { options: { version: '1.1' } },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 44,
+			message:
+				'The "aria-checked" ARIA state should not use on the "input" element. Add the "checked" attribute if you use the ARIA state',
+			raw: 'aria-checked="true"',
+		},
+	]);
+});
