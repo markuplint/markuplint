@@ -31,9 +31,9 @@
 	"dependencies": {
 		"@markuplint/cli-utils": "5.3.0",
 		"@markuplint/ml-core": "5.11.0",
+		"@typescript/typescript6": "~6.0.2",
 		"glob": "^15.0.10",
-		"prettier": "^3.10.3",
-		"typescript": "~7.1.2"
+		"prettier": "^3.10.3"
 	},
 	"devDependencies": {
 		"@markuplint/test-tools": "5.11.0",

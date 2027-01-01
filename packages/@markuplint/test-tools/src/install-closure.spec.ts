@@ -83,13 +83,23 @@ function allInstalledWith(name: string): ReadonlySet<string> {
 	return names;
 }
 
+/**
+ * The names that the compiler of TypeScript is installed under, and a package of others that needs it.
+ *
+ * This repository has two compilers. `tsc` is TypeScript 7 (`@typescript/native`, an alias of `typescript`), and
+ * the `typescript` that code imports is `@typescript/typescript6`, which re-exports the compiler API of TypeScript 6
+ * from `@typescript/old`: TypeScript 7 has another API, and typescript-estree and Nx import the old one by the name
+ * `typescript`.
+ */
+const COMPILERS = ['typescript', '@typescript/typescript6', '@typescript/old', '@typescript-eslint/typescript-estree'];
+
 describe('the compiler of TypeScript', () => {
 	const published = [...manifests.values()].filter(manifest => !manifest.private).map(manifest => manifest.name);
 
 	test('comes with the package that runs it, and with no other', () => {
 		const names = published.filter(name => {
 			const all = allInstalledWith(name);
-			return all.has('typescript') || all.has('@typescript-eslint/typescript-estree');
+			return COMPILERS.some(compiler => all.has(compiler));
 		});
 		expect(names.toSorted()).toStrictEqual(WITH_TYPESCRIPT);
 	});

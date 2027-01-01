@@ -34,6 +34,7 @@
 		"@imgix/js-core": "3.8.0",
 		"@playwright/test": "1.66.1",
 		"@tsconfig/strictest": "2.0.9",
+		"@typescript/native": "npm:typescript@7.1.2",
 		"eslint-plugin-react": "7.37.5",
 		"eslint-plugin-react-hooks": "7.1.1",
 		"glob": "15.0.10",
@@ -43,7 +44,7 @@
 		"stylelint-config-standard": "41.1.0",
 		"stylelint-order": "9.0.0",
 		"tsx": "4.23.16",
-		"typescript": "7.1.2"
+		"typescript": "npm:@typescript/typescript6@6.0.2"
 	},
 	"engines": {
 		"node": ">=24"

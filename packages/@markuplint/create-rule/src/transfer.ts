@@ -4,8 +4,8 @@ import { statSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import tsc from '@typescript/typescript6';
 import { format } from 'prettier';
-import tsc from 'typescript';
 
 import { fsExists } from './fs-exists.js';
 import { glob } from './glob.js';
@@ -16,6 +16,7 @@ type TransferOptions = {
 	readonly replacer?: Readonly<Record<string, string | void>>;
 };
 
+// The compiler API is the one of TypeScript 6: TypeScript 7 has another one, and this package does not use it.
 const { transpile, ScriptTarget } = tsc;
 
 /**

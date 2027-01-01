@@ -16,8 +16,10 @@ const packagesDir = path.resolve(import.meta.dirname, '../../..');
 /**
  * Ships breaking API changes in minor releases, or is used through an API that its semver does not cover:
  * `@markuplint/html-parser` reads the source with the `Tokenizer` of parse5, an `@internal` export.
+ * `@typescript/typescript6` is the compiler of TypeScript 6 under the name that does not take the place of
+ * TypeScript 7.
  */
-const TILDE = new Set(['parse5', 'typescript']);
+const TILDE = new Set(['@typescript/typescript6', 'parse5']);
 
 /** Must resolve to the same version as each other. No dependency is one at present. */
 const EXACT = new Set<string>();
