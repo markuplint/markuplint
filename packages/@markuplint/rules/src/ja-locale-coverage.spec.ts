@@ -31,8 +31,8 @@ describe('locale ja covers every message of the rules', () => {
 		const findings: string[] = [];
 		for (const file of files.toSorted()) {
 			const source = readFileSync(path.join(srcDir, file), 'utf8');
-			calls += extractTranslatorTemplates(source).length;
-			for (const finding of findUntranslatedMessages(source, ja)) {
+			calls += (await extractTranslatorTemplates(source)).length;
+			for (const finding of await findUntranslatedMessages(source, ja)) {
 				findings.push(`${file}:${finding}`);
 			}
 		}

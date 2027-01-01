@@ -20,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { CallExpression, Expression, Node } from 'typescript/ast';
-import { API } from 'typescript/sync';
+import { API } from 'typescript/async';
 import {
 	SyntaxKind,
 	isBinaryExpression,
@@ -153,9 +153,9 @@ interface Spec {
 	readonly cases: readonly Case[];
 }
 
-function read(file: string): Spec {
-	const lease = compiler.createSourceFile(file, readFileSync(file, 'utf8'));
-	lease.dispose();
+async function read(file: string): Promise<Spec> {
+	const lease = await compiler.createSourceFile(file, readFileSync(file, 'utf8'));
+	await lease.dispose();
 	const { sourceFile } = lease;
 	let usesTestingApi = false;
 
@@ -213,7 +213,7 @@ function read(file: string): Spec {
 }
 
 const rules = registeredRules();
-const specs = specsUnder(SRC).map(read);
+const specs = await Promise.all(specsUnder(SRC).map(read));
 
 function ruleOf(spec: Spec): string | undefined {
 	const [first, ...rest] = spec.file.split('/');
