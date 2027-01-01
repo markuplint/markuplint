@@ -38,7 +38,8 @@ export async function readJsons<T = Record<string, any>>(
 	if (!path.isAbsolute(pattern)) {
 		throw new Error(`The pattern must be absolute path: ${pattern}`);
 	}
-	const files = await glob(pattern);
+	// `glob` takes `/` alone as a separator, and a path of Windows has `\`
+	const files = await glob(pattern.split(path.sep).join('/'));
 	return Promise.all(
 		files.map(file => {
 			const json = readJson<T>(file);

@@ -18,7 +18,8 @@ export async function getFileList(input: readonly string[]) {
 				}
 				return path.resolve(process.cwd(), filePath);
 			})
-			.map(filePath => glob(filePath)),
+			// `glob` takes `/` alone as a separator, and a path of Windows has `\`
+			.map(filePath => glob(filePath.split(path.sep).join('/'))),
 	);
 	return result.flat();
 }
