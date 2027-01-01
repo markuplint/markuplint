@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **cli-utils:** count the columns of a text as terminals do ([45ca3dc](https://github.com/markuplint/markuplint/commit/45ca3dcfe728a7bc5b08f45c9766431ffd3f2a63))
+
+
 # [5.3.0](https://github.com/markuplint/markuplint/compare/v5.2.0...v5.3.0) (2026-10-21)
 
 ### Bug Fixes

@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* declare the packages that the types of the parsers import ([e15ea81](https://github.com/markuplint/markuplint/commit/e15ea81aae831eea798ee00884c5e1b2cc148008)), closes [#5436](https://github.com/markuplint/markuplint/issues/5436)
+* **mustache-parser:** do not judge the content of a partial by its parent ([0458a49](https://github.com/markuplint/markuplint/commit/0458a49968a102cb08a44c28f8dc757f690d86de))
+* **mustache-parser:** read the branches of the conditions and the loops ([f78d813](https://github.com/markuplint/markuplint/commit/f78d813433e3f35d656affc2fb2bcc6df1c43994))
+
+### Features
+
+* **mustache-parser:** tell an output from a comment ([6705328](https://github.com/markuplint/markuplint/commit/67053288be6409b7c1a986f89ce18a9cee1c1160))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/mustache-parser

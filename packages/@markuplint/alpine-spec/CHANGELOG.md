@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **alpine-spec:** render the content of x-teleport in another place ([389dd3c](https://github.com/markuplint/markuplint/commit/389dd3cd8d891d8a19e7767828d7865a2a25782e))
+* **alpine-spec:** tell which directives render the content of a `<template>` ([8b3cc28](https://github.com/markuplint/markuplint/commit/8b3cc28a9787ec18735a7f90c8c2a5812390583e))
+* **alpine-spec:** treat containertimingignore and credentialless as Boolean attributes ([5f657f0](https://github.com/markuplint/markuplint/commit/5f657f0d105cd7acf38ab135a939e04d1039de4e))
+
+### Features
+
+* **alpine-spec:** tell that `x-text` gives the text of an element, and `x-show` its display ([3348a10](https://github.com/markuplint/markuplint/commit/3348a103ac175110926d12a2cdbea2e7cb228053))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 ### Features

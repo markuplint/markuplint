@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **vscode:** deprecate the "!cwd" setting, which has no effect ([10e0788](https://github.com/markuplint/markuplint/commit/10e078815a52e11e81580f387ef14af9ace525d2))
+* **vscode:** restart a language server that hangs ([ea8c8f6](https://github.com/markuplint/markuplint/commit/ea8c8f6f9106f1b659bbab3b33b45c4338d95924))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package markuplint-vscode

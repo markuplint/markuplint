@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **html-parser:** build the tree of each branch, and put a parse error where it is ([8d12adc](https://github.com/markuplint/markuplint/commit/8d12adc530b4c5e19370c3ba5c63b31726f77056))
+* **html-parser:** give an end tag to one `template` only ([8d11cc4](https://github.com/markuplint/markuplint/commit/8d11cc430127b9a4846efa5722eff5b11f9b3ae6))
+* **html-parser:** give head and body their names back by their place ([9cdec21](https://github.com/markuplint/markuplint/commit/9cdec2129b036d73979e84dd4e8a9eae09688f76))
+* **html-parser:** keep the end tags of a source that has nothing else ([a6508c1](https://github.com/markuplint/markuplint/commit/a6508c132ea98b99ee09f05aa5cea0c8263c2c5d))
+* **html-parser:** name `<image>` img, and place what is moved out of a table before it ([4122b24](https://github.com/markuplint/markuplint/commit/4122b2498d058939f04643532178c1f594b0ab36)), closes [#5577](https://github.com/markuplint/markuplint/issues/5577) [#5578](https://github.com/markuplint/markuplint/issues/5578)
+* **html-parser:** read a CDATA section in the title of an SVG as a text ([d6dffa9](https://github.com/markuplint/markuplint/commit/d6dffa97c0d896c5437a917ae9b891950becdfe7)), closes [#5558](https://github.com/markuplint/markuplint/issues/5558)
+* **html-parser:** read the tags that the tree construction ignores from the tokens ([641ad7c](https://github.com/markuplint/markuplint/commit/641ad7c5ecf0f6bb1763b523dd2023e8fdc6bfa8))
+
+### Features
+
+* **html-parser:** export what an end tag closes, by the scopes of the parser ([5a5eaf6](https://github.com/markuplint/markuplint/commit/5a5eaf61d2065ea6ff5026b1893cedd901e12934))
+* **html-parser:** let a parser say that its markup is in pieces in code ([ffddf40](https://github.com/markuplint/markuplint/commit/ffddf40ac336c624c548965ff206a3e0d58edf86))
+* **html-parser:** tell the namespace of what a template patches in ([6d0eb9b](https://github.com/markuplint/markuplint/commit/6d0eb9b63991fe2878da1d958e6d484dca749c0a))
+* **html-parser:** tell which start tag an element that is made again has ([51cd18f](https://github.com/markuplint/markuplint/commit/51cd18f9fb3091b76de693200a48883935f1abe3)), closes [#5382](https://github.com/markuplint/markuplint/issues/5382)
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/html-parser

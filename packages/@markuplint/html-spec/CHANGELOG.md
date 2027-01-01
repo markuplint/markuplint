@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* allow aria-disabled on an a element without href ([3ae260b](https://github.com/markuplint/markuplint/commit/3ae260bebb3d93155039146592fda256a49c8c99)), closes [#5705](https://github.com/markuplint/markuplint/issues/5705)
+* decide an allowed-in-body link by what is written ([4d7d2ae](https://github.com/markuplint/markuplint/commit/4d7d2ae19a6ba31232ac3e8b3d1601465e5cd2c2))
+* **html-spec:** allow blocking on a link rel=expect ([b2670c0](https://github.com/markuplint/markuplint/commit/b2670c005b302d464200bff3b420fa1e43f4892f)), closes [#5704](https://github.com/markuplint/markuplint/issues/5704)
+* **html-spec:** allow HTML, SVG and Content MathML in MathML ([20c3eac](https://github.com/markuplint/markuplint/commit/20c3eacab3c400d31b9a4452644f3a02ebdb2b5d)), closes [#5706](https://github.com/markuplint/markuplint/issues/5706)
+* **html-spec:** ask mmultiscripts for its base, and take the link by its parent ([7139767](https://github.com/markuplint/markuplint/commit/7139767857d7f74a61f336b87e85507bbded2db3))
+* **html-spec:** decide which keys of BCD are attributes before adding them ([e0f20a0](https://github.com/markuplint/markuplint/commit/e0f20a05a68bd9f9c269501d8488351462a17f56)), closes [#5326](https://github.com/markuplint/markuplint/issues/5326)
+* **html-spec:** follow the specifications on none, presentation and an img with no name ([4d09184](https://github.com/markuplint/markuplint/commit/4d091844aefada417fd9ea333f8a136ee4d0e1cd))
+* **html-spec:** judge a condition only by what the specification says ([d5e6a8d](https://github.com/markuplint/markuplint/commit/d5e6a8d5f56bd34445a6cc3544607de30e6f1c0f))
+* **html-spec:** keep HTML out of an annotation-xml of another encoding ([b500490](https://github.com/markuplint/markuplint/commit/b500490268791618bfa97c65ec82046c136611db))
+* **html-spec:** let an option anywhere in a datalist be text alone ([cba8929](https://github.com/markuplint/markuplint/commit/cba892910f63c3a326a700523c2119f99b2c7cca)), closes [#5489](https://github.com/markuplint/markuplint/issues/5489)
+* **html-spec:** name aria-checked in the ARIA 1.1 row of a toggle checkbox ([6fe1b15](https://github.com/markuplint/markuplint/commit/6fe1b15d12f51a6d3294e47880f9b2f88881c627))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 ### Bug Fixes

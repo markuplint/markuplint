@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* declare the packages that the types of the parsers import ([e15ea81](https://github.com/markuplint/markuplint/commit/e15ea81aae831eea798ee00884c5e1b2cc148008)), closes [#5436](https://github.com/markuplint/markuplint/issues/5436)
+* **nunjucks-parser:** do not judge the content of a call by its parent ([cc39e7b](https://github.com/markuplint/markuplint/commit/cc39e7b8262b5ad0133502cf275a661b2fb91a21))
+* **nunjucks-parser:** read the branches of the conditions and the loops ([5869442](https://github.com/markuplint/markuplint/commit/586944282035fb28203f146aa1ebedde256c826f))
+* **nunjucks-parser:** tell the tags that render nothing ([8db15aa](https://github.com/markuplint/markuplint/commit/8db15aa8db56a0370cf983e6932f21cffe335067))
+
+### Features
+
+* **nunjucks-parser:** tell an output from a comment ([35409d8](https://github.com/markuplint/markuplint/commit/35409d8b758adb66d15971280cf00ba1bcb5ab60))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/nunjucks-parser

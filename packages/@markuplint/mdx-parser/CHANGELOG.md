@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* declare the packages that the types of the parsers import ([e15ea81](https://github.com/markuplint/markuplint/commit/e15ea81aae831eea798ee00884c5e1b2cc148008)), closes [#5436](https://github.com/markuplint/markuplint/issues/5436)
+* **mdx-parser:** do not give the whole document as the text of a syntax error ([06566ad](https://github.com/markuplint/markuplint/commit/06566ad4923e8ca13c953661aeed2144b5e2c782))
+* **mdx-parser:** give the error for a tag that is open at the end a position ([0f814f7](https://github.com/markuplint/markuplint/commit/0f814f7b41e2ac723c7f528d58270d5e390a668a))
+* **mdx-parser:** read `<Foo / >` as an element that closes itself ([a882242](https://github.com/markuplint/markuplint/commit/a882242c3fc78702b8cf03675fed859820d80af4))
+
+### Features
+
+* **mdx-parser:** declare that children are a prop ([d26b646](https://github.com/markuplint/markuplint/commit/d26b64625e50c7f8265c41c60464891dca18de11))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/mdx-parser

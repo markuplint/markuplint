@@ -3,6 +3,35 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* decide an allowed-in-body link by what is written ([4d7d2ae](https://github.com/markuplint/markuplint/commit/4d7d2ae19a6ba31232ac3e8b3d1601465e5cd2c2))
+* **selector:** find what an element holds for `:has()` in a loop ([9830003](https://github.com/markuplint/markuplint/commit/98300036d0b3f9749337d6ce9f96c4974c221f86))
+* **selector:** let :aria(has name) be answered without the name ([946b74f](https://github.com/markuplint/markuplint/commit/946b74f3386582b386a2851116d6f5751504d686))
+* **selector:** make both directions of a combinator about the same two elements ([8cdc397](https://github.com/markuplint/markuplint/commit/8cdc397b93442672f158c2a8c602c6cd2148d8cd))
+* **selector:** match a component as it is written only when the selector names it ([46367fa](https://github.com/markuplint/markuplint/commit/46367faae04bebce9c220ca89e26afdb6adc5243))
+* **selector:** match an attribute with a namespace by the rules of Selectors ([b9e4534](https://github.com/markuplint/markuplint/commit/b9e4534d97c82c229c9cc0e40394a8c44810739d))
+* **selector:** match no sibling that is never rendered with the element ([94810d3](https://github.com/markuplint/markuplint/commit/94810d3b4db9e54a66e12c2f8fe48df2d24fd092))
+* **selector:** match relative selectors, attributes and names as CSS does ([59190c2](https://github.com/markuplint/markuplint/commit/59190c278f72658da27c64c15c792cd3c4c9f0ae))
+* **selector:** match the combinators against the elements that are rendered ([b7e0390](https://github.com/markuplint/markuplint/commit/b7e03909e61cf0f9574788994b68822a004d015b))
+* **selector:** reject invalid selectors when they are created ([e01524a](https://github.com/markuplint/markuplint/commit/e01524a6adba48ea8ddfd1d452b821ff48c63e90)), closes [#5566](https://github.com/markuplint/markuplint/issues/5566)
+* **selector:** say in the message whether a selector can be supported ([8173893](https://github.com/markuplint/markuplint/commit/81738931f9e19f4e4dc7f87088c3d9d7d4168269))
+* **selector:** take the parent of what is rendered elsewhere for not known ([6b0c232](https://github.com/markuplint/markuplint/commit/6b0c2325280cc2ecaa8b3fe018f49972f083c9b1))
+
+### Features
+
+* **selector:** add the :allowed-in-body pseudo-class ([e8c2724](https://github.com/markuplint/markuplint/commit/e8c2724261c2e353f31aeb8bebb40878dbe29014))
+* **selector:** decide a condition by the known part of a value ([c578685](https://github.com/markuplint/markuplint/commit/c57868526371cfb24aba2c0217dd7b32a383c6bf))
+* **selector:** tell that what is above the top of a piece of a page is not known ([e7fd62e](https://github.com/markuplint/markuplint/commit/e7fd62e975f5d2993ade1a550f94a94d6df08dfa))
+* **selector:** tell whether another part fails beside a `:not()` ([767d407](https://github.com/markuplint/markuplint/commit/767d4071f6f6c10010bcd4c8c15f770021ffffc4))
+
+### Performance Improvements
+
+* **selector:** keep what a combinator finds, for a host whose tree does not change ([dd43190](https://github.com/markuplint/markuplint/commit/dd431905929e712cc172d2e50b51ad9c246e2a24))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/selector

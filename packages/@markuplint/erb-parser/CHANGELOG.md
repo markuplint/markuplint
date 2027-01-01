@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* declare the packages that the types of the parsers import ([e15ea81](https://github.com/markuplint/markuplint/commit/e15ea81aae831eea798ee00884c5e1b2cc148008)), closes [#5436](https://github.com/markuplint/markuplint/issues/5436)
+* **erb-parser:** do not judge the content of a helper by its parent ([ce5e32b](https://github.com/markuplint/markuplint/commit/ce5e32b90082c515d8b08d99d5294ba642fab044))
+* **erb-parser:** read the branches of the conditions and the loops ([abc52db](https://github.com/markuplint/markuplint/commit/abc52db30653ee109ded36f6fd9e9959f30047e8))
+* **erb-parser:** tell the code that renders nothing ([f199a8a](https://github.com/markuplint/markuplint/commit/f199a8af6d5182942991b6849d9ed36cc715c3a3))
+
+### Features
+
+* **erb-parser:** tell an output from a comment ([93eabe5](https://github.com/markuplint/markuplint/commit/93eabe58e5014f6056f9daac5c9c15a2a54b2a35))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/erb-parser

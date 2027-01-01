@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **file-resolver:** apply each spec of a list ([0acf5d6](https://github.com/markuplint/markuplint/commit/0acf5d6ec34a884f57ed3b23655a7e50e719fb95))
+* **file-resolver:** declare the presets, the spec data and the rules that it loads ([bacd906](https://github.com/markuplint/markuplint/commit/bacd9066ec88cd3f17b469084906a61cb2728650))
+* **file-resolver:** do not take a package from the global cache of Bun ([4bde953](https://github.com/markuplint/markuplint/commit/4bde953c7bf9a2598ee7001f1ae30ce6f5ef6793))
+* **file-resolver:** find what a configuration names from its own directory ([a17c465](https://github.com/markuplint/markuplint/commit/a17c4656137dc629f1c8dd6ded1cb693ee8de372))
+* **file-resolver:** lint the files of a directory whose name has characters of a pattern ([1bba2c6](https://github.com/markuplint/markuplint/commit/1bba2c658faa902e999c0b7b0bd6c522ef600752)), closes [#5650](https://github.com/markuplint/markuplint/issues/5650)
+* **file-resolver:** read the directory of a config as it is in the patterns of scan ([531c4d8](https://github.com/markuplint/markuplint/commit/531c4d8a7b0d0835bb4c04fe73a3f746b8a81093))
+* **file-resolver:** report a severity in the configuration that is not one ([84b3b23](https://github.com/markuplint/markuplint/commit/84b3b2345551ee9b741fcd31d1f5285f5abed168)), closes [#5546](https://github.com/markuplint/markuplint/issues/5546)
+* **file-resolver:** report an empty selector of a configuration ([46ab564](https://github.com/markuplint/markuplint/commit/46ab564487147e4d208262a0a8bd86a8d321c8a0))
+* find the components in one order on each system and runtime ([40f2d0f](https://github.com/markuplint/markuplint/commit/40f2d0f8d158ba8ddfaac94c4f783bfe8bd9973c))
+
+### Features
+
+* **file-resolver:** keep the pretenders between the files of a host that cannot watch ([7e485ba](https://github.com/markuplint/markuplint/commit/7e485bae00f8e42556f9de9212301bef475e4400))
+* **file-resolver:** keep what a scan has read for all the files of a run ([32626a5](https://github.com/markuplint/markuplint/commit/32626a544d066a16c37a5268c301e9645a361ef1))
+* **file-resolver:** resolve the globalComponents option of pretenders ([7de575d](https://github.com/markuplint/markuplint/commit/7de575d9c79f78ba9248b03b5daa42c99dbbea49))
+* **file-resolver:** tell whether the code of a file can be set ([575e411](https://github.com/markuplint/markuplint/commit/575e4110ec35687c792ea1beb7a90f544dda1b60))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/file-resolver

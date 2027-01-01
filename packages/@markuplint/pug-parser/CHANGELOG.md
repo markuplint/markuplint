@@ -3,6 +3,32 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **html-spec:** keep HTML out of an annotation-xml of another encoding ([b500490](https://github.com/markuplint/markuplint/commit/b500490268791618bfa97c65ec82046c136611db))
+* **parser-utils:** read the encoding of an annotation-xml written in Pug ([101245c](https://github.com/markuplint/markuplint/commit/101245c7d2ad068c6f6c2bc1b004f4ed22bf7803))
+* **pug-parser:** do not give the whole document as the text of a syntax error ([4c9c47d](https://github.com/markuplint/markuplint/commit/4c9c47db6df3bdc9f365a5c241ab8ac4dae3f523))
+* **pug-parser:** do not judge the content of a mixin by its parent ([33dfecf](https://github.com/markuplint/markuplint/commit/33dfecfa363a7fd506a084cee26a32b1876c0c2d))
+* **pug-parser:** give a text after CRLF its column ([007e034](https://github.com/markuplint/markuplint/commit/007e034fba3238bb1888a7d65544f1e347c81e8d))
+* **pug-parser:** keep the place and the name that the html parser gives a node ([bcc5ef4](https://github.com/markuplint/markuplint/commit/bcc5ef41fd525fe4de1e0f609efc2af5468d2b7b))
+* **pug-parser:** read a CDATA section over the code, branches and tags in it ([f9aee1a](https://github.com/markuplint/markuplint/commit/f9aee1a55ef1938efcf0c546fd1cff8639581dbc))
+* **pug-parser:** read a statement that parts an element of HTML in its texts ([a1931d9](https://github.com/markuplint/markuplint/commit/a1931d97b3dbf12baebbb8577b9e277608bd2470))
+* **pug-parser:** read a tag whose name is code and a call of a mixin as elements ([2f0231a](https://github.com/markuplint/markuplint/commit/2f0231a802cbd4959b01b0bd15e461274530d078))
+* **pug-parser:** read HTML in a tag interpolation, and give each syntax error a position ([0b98186](https://github.com/markuplint/markuplint/commit/0b9818666a84277ac6fecd6c9e700dfc18d332ee))
+* **pug-parser:** read the HTML in the texts and the branches as Pug does ([e0aa1df](https://github.com/markuplint/markuplint/commit/e0aa1df8fe5bad32909bdf6009397f248b126b60))
+* **pug-parser:** tell what code renders ([3d08810](https://github.com/markuplint/markuplint/commit/3d088107c5677cd7be318a634d06436ccca71f32))
+
+### Features
+
+* **pug-parser:** tell which nodes of a block are rendered together ([63d06ae](https://github.com/markuplint/markuplint/commit/63d06ae3eb51267a55d19e6c9efb024b278c71eb))
+
+### Performance Improvements
+
+* **pug-parser:** find tokens and offsets without a walk from the start ([71ff401](https://github.com/markuplint/markuplint/commit/71ff401aaf13b5ff4ac55e0a7268d99d4915cdfc))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/pug-parser

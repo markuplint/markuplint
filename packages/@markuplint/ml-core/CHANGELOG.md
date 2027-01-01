@@ -3,6 +3,63 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **ml-core:** ask for the roles of a name without the names that do not change them ([8183d82](https://github.com/markuplint/markuplint/commit/8183d829299f43c73efdaaca34dce4133c4807d4))
+* **ml-core:** assign a custom element by the slot that is written on it ([7ce1bd5](https://github.com/markuplint/markuplint/commit/7ce1bd544b89ad30e421a8de66219e64c6b63d16))
+* **ml-core:** compare the names of an element that depend on its role ([be94ab7](https://github.com/markuplint/markuplint/commit/be94ab7c2ba2fd234fcc15d8ac4eba4831d5f5c2))
+* **ml-core:** count the strings of expressions in textContent and slot assignment ([67983f0](https://github.com/markuplint/markuplint/commit/67983f05d61d65a7024e1155419fa5633b853ba5))
+* **ml-core:** declare setHTML, which the DOM library of TypeScript 7 requires ([e217f77](https://github.com/markuplint/markuplint/commit/e217f7786a9ba0ca97ead0337497da49104042c3))
+* **ml-core:** do not count what another part of an expression renders ([26c609e](https://github.com/markuplint/markuplint/commit/26c609e119deb95757fc36e398c30208f07db678))
+* **ml-core:** find the elements before one in a time in proportion to them ([9f91bcb](https://github.com/markuplint/markuplint/commit/9f91bcbdca0a9ebe2233db0d1b87a9e1e8b1cf24))
+* **ml-core:** find unknown content in an invisible element that a name refers to ([45a80a4](https://github.com/markuplint/markuplint/commit/45a80a45ef759bd9463671bd14df93e6ea4d4f51))
+* **ml-core:** find what comes before an element in every branch of a `case` of Pug ([ac31904](https://github.com/markuplint/markuplint/commit/ac31904722684501a4539663fc4a7b8d84bfe15a))
+* **ml-core:** give an attribute the namespace that the HTML parser gives it ([68cf17b](https://github.com/markuplint/markuplint/commit/68cf17b626d2d78fe4dcb46abeadc0484016aa5a)), closes [#5567](https://github.com/markuplint/markuplint/issues/5567) [#5576](https://github.com/markuplint/markuplint/issues/5576)
+* **ml-core:** give each node the setting that is meant for it ([5e2aa16](https://github.com/markuplint/markuplint/commit/5e2aa16222cbef318dd2f6e8f6410a862ca17329)), closes [#x2F](https://github.com/markuplint/markuplint/issues/x2F)
+* **ml-core:** include the strings of expressions in accessible names ([a861813](https://github.com/markuplint/markuplint/commit/a86181357259e30bf986eff43fdf11010bc68180))
+* **ml-core:** keep an empty loop empty and give an assigned expression its slot ([298fe14](https://github.com/markuplint/markuplint/commit/298fe140b864404932ddcae67cf07ac2214aa383))
+* **ml-core:** keep the content of a `<template>` out unless a directive renders it ([296f8b1](https://github.com/markuplint/markuplint/commit/296f8b1d6ec8b88147e99404842028fcfa175758)), closes [#5557](https://github.com/markuplint/markuplint/issues/5557) [#5560](https://github.com/markuplint/markuplint/issues/5560)
+* **ml-core:** keep the two ways to read a component apart ([d12ef98](https://github.com/markuplint/markuplint/commit/d12ef9881bc55a7168c0f8c974818b97023c8601))
+* **ml-core:** leave a datalist out of the name from content ([fd15a6a](https://github.com/markuplint/markuplint/commit/fd15a6a2f4b45029341038b9c076d83daa5fb14a))
+* **ml-core:** leave what is not shown out of an accessible name ([bdc33ad](https://github.com/markuplint/markuplint/commit/bdc33ad3681694072640a12736d181a5f17ece1d))
+* **ml-core:** put the children of a node in the order of the dom ([5843680](https://github.com/markuplint/markuplint/commit/5843680a7c85fc20618ef99464c5d76d4663936f))
+* **ml-core:** read `attr:` and `bool:` of Solid as code that sets the checkedness ([32f6448](https://github.com/markuplint/markuplint/commit/32f6448791a3aaba9ddb983a13745bedb020a632))
+* **ml-core:** read `prop:` of Solid as code that sets the property ([dd35033](https://github.com/markuplint/markuplint/commit/dd35033985eeec7c035b682dc352e23b5ae2ca85))
+* **ml-core:** read a CDATA section that code divides up to its end ([08110f2](https://github.com/markuplint/markuplint/commit/08110f202e0a6077284fa5dc953274bd6d566a4a))
+* **ml-core:** read a pretender and a name in a string as what is rendered ([40f7961](https://github.com/markuplint/markuplint/commit/40f79613015e3236c892a3c34f608c2c30a4326a))
+* **ml-core:** read a reference to the element as code that may set its checkedness ([4db053f](https://github.com/markuplint/markuplint/commit/4db053f61dfb18f26e7c8b902e42b83f26436da7))
+* **ml-core:** read the strings of expressions in names where they are one text ([1b34b1e](https://github.com/markuplint/markuplint/commit/1b34b1e1d7192fb99d9231441731b5fb3cad9de2))
+* **ml-core:** read the text and the tags of a component as they are written ([e6c0739](https://github.com/markuplint/markuplint/commit/e6c073995cabe88223ec9cad30f547ef1d101533))
+* **ml-core:** read the tree that a component, a condition and a slot render ([902f5d3](https://github.com/markuplint/markuplint/commit/902f5d31a11d9fe84538e4a13b4d74f2c5b38f9a))
+* **ml-core:** read what an element renders as far as its code tells it ([5091853](https://github.com/markuplint/markuplint/commit/50918535509f38af170e133aa7924a5966c3f0b6))
+* **ml-core:** read what is closed and hidden in one way for a name ([aafcdfa](https://github.com/markuplint/markuplint/commit/aafcdfa51ee3bb9e4fd9a4f60c6757b2be363b21))
+* **ml-core:** read what is visible inside an invisible element in a name ([5f7e460](https://github.com/markuplint/markuplint/commit/5f7e460f3c5c73d2aba3e6cfa4114506c14748ad))
+* **ml-core:** report a configuration error for a file that cannot be parsed ([db25fa7](https://github.com/markuplint/markuplint/commit/db25fa7b72246e1eb5ed6fafc3fb7b4410cf3560))
+* **ml-core:** report a selector that stops the document when parse errors are off ([a69b759](https://github.com/markuplint/markuplint/commit/a69b7595051f04b04efea194d088e40591a7c2ac))
+* **ml-core:** report an invalid selector in the options of a rule as a config-error ([e1f7aea](https://github.com/markuplint/markuplint/commit/e1f7aeafb833e6e2e986990ff167d6f6ce28004d))
+* **ml-core:** resolve a name that the language only writes in another way ([9d38f6b](https://github.com/markuplint/markuplint/commit/9d38f6b2319d17e0d629d9df68485e1c9620ba67))
+* **ml-core:** take a text with expressions in it for a value known only when rendered ([552f4eb](https://github.com/markuplint/markuplint/commit/552f4eb3cdeba7495e9bd86b55104c2c8c718b0f))
+* **ml-core:** take nothing in an element that does not render it for an unknown name ([febadd3](https://github.com/markuplint/markuplint/commit/febadd3fb6529a1587b7edea12bcf2fa760ee336)), closes [#5537](https://github.com/markuplint/markuplint/issues/5537)
+* **ml-core:** take what a spread on a component may give for not known ([8917ea7](https://github.com/markuplint/markuplint/commit/8917ea79d3c866e8f26df2e4d66f6c0f33b5f52c))
+* **ml-core:** tell rules how a pretender resolved the element it stands for ([6a5f4d5](https://github.com/markuplint/markuplint/commit/6a5f4d55978c7ecf36a4c92ab67f886b738ffa9d))
+* **ml-core:** tell the branches of a statement whose tags are beside its content ([0076799](https://github.com/markuplint/markuplint/commit/0076799bebfd14edcb81846fd419f21e6fabfa62))
+* **ml-core:** tell what is ignored, what is a branch and what is not known ([bc75969](https://github.com/markuplint/markuplint/commit/bc75969d97a9caee2c4553b2913ee22d832f9467))
+* **ml-core:** tell whether code may set a state that the markup leaves out ([b8b8759](https://github.com/markuplint/markuplint/commit/b8b8759e3f5c0608f00fbf89ccd13bd66c4f9def))
+* **ml-core:** walk up from where an element is rendered ([09eb009](https://github.com/markuplint/markuplint/commit/09eb00987af2662ed613fd651d1b5906348ed929))
+* **ml-spec:** do not compute a state from an attribute whose value is not told ([0975a30](https://github.com/markuplint/markuplint/commit/0975a30d132e4f5a993510fa0cddf34b6798bcce))
+* **vue-spec:** accept indeterminate on a checkbox ([e68cef3](https://github.com/markuplint/markuplint/commit/e68cef33877d43765b5d48a2fb5d158197fabbf2)), closes [#5714](https://github.com/markuplint/markuplint/issues/5714)
+
+### Features
+
+* **ml-core:** leave out attributes that tell nothing from hasMutableAttributes ([4909016](https://github.com/markuplint/markuplint/commit/49090168bfc7a28d8a96e4248b00e985912d2970))
+* **ml-core:** let a reader find the attributes of an element that is made again ([90c8987](https://github.com/markuplint/markuplint/commit/90c8987a3b4c7130f856d117f9481c7931a13ea4)), closes [#5382](https://github.com/markuplint/markuplint/issues/5382)
+* **ml-core:** let a rule ask what an end tag closes ([8d29602](https://github.com/markuplint/markuplint/commit/8d29602bb2f72c79385e1ab619afdd0e62efe744))
+* **ml-core:** read the white space of Astro, Vue and Svelte as they write it ([21b4339](https://github.com/markuplint/markuplint/commit/21b4339273663dd4ab6791a561ab8e6c82bf8850))
+* **ml-core:** tell the source of a name and the pieces of an attribute value ([d5d21a3](https://github.com/markuplint/markuplint/commit/d5d21a3ebc93c43d71200aa3c03e7eb3b060aaf4))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 ### Bug Fixes

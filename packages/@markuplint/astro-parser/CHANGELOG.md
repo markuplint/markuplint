@@ -3,6 +3,31 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **astro-parser:** decode the attribute values of a scanned component ([97f4670](https://github.com/markuplint/markuplint/commit/97f467045c675fc66d2902f60d255546ba9c831f))
+* **astro-parser:** do not judge what is given to a function by its parent ([60f862b](https://github.com/markuplint/markuplint/commit/60f862ba4fa6b392ae17f53e9a619ea52cc9cc81))
+* **astro-parser:** do not take an element for one where it is only prepared ([b12e484](https://github.com/markuplint/markuplint/commit/b12e484e7e367d82e09849cd04f662df2ce4d134)), closes [#5610](https://github.com/markuplint/markuplint/issues/5610)
+* **astro-parser:** give a syntax error the position of the character that is wrong ([dc3debe](https://github.com/markuplint/markuplint/commit/dc3debe8875e7a2b0ee71e6f3ae6d15edd43eec2))
+* **astro-parser:** keep the markup of an element out of the code around it ([512640f](https://github.com/markuplint/markuplint/commit/512640f2c8f9e7ca2a86da52e72c5054a1fc607c))
+* **astro-parser:** read `<image src>` as an `img` ([d82a63a](https://github.com/markuplint/markuplint/commit/d82a63a9cda5b546f602edcbb99637b99551069a))
+* **astro-parser:** read a spread as every other value in braces ([4bcbda5](https://github.com/markuplint/markuplint/commit/4bcbda55cf35dbc874a4238fd94fe3d247e8e456))
+* **astro-parser:** read a template literal and a comment in a tag as Astro does ([259901e](https://github.com/markuplint/markuplint/commit/259901e1a1923c24321c8057e0c81c6ec14bae31))
+* **astro-parser:** read the elements beside each other in an expression as siblings ([8640651](https://github.com/markuplint/markuplint/commit/8640651a9fc1fe3ef9d4702cec10612d891ee5d5))
+* **astro-parser:** read the SVG at the root of a component as SVG ([1b92027](https://github.com/markuplint/markuplint/commit/1b9202793c15057235feb0928308d4accc608b80))
+* **astro-parser:** tell an expression that renders no element but those written in it ([fb2192e](https://github.com/markuplint/markuplint/commit/fb2192e205079224e8eb8431c2372ead91b67909))
+* **astro-parser:** tell that nothing but elements comes after the first one of an expression ([252742d](https://github.com/markuplint/markuplint/commit/252742d7035c26293c8fb5a3cc70927252122d30))
+* **astro-parser:** treat containertimingignore and credentialless as Boolean attributes ([0c3dc6d](https://github.com/markuplint/markuplint/commit/0c3dc6ddde1a3269e0034481284c7ada981be388))
+* **parser-utils:** read the code of an expression up to its end after a comment ([7c517f6](https://github.com/markuplint/markuplint/commit/7c517f6c151b56865a66235b4f104250890c5875))
+
+### Features
+
+* **astro-parser:** read the markup as the compiler of Astro 7 writes it ([8b0b4c4](https://github.com/markuplint/markuplint/commit/8b0b4c4bce486313d204bd5a2d16e9804b6f6e2e))
+* **astro-parser:** tell the names that a template declares ([1ca4814](https://github.com/markuplint/markuplint/commit/1ca481482f9f37a3fff8a9991e2d192871aacb4a))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 ### Bug Fixes

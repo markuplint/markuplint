@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Features
+
+* **config-presets:** turn on `no-stray-start-tag-or-doctype` in `html-standard` ([19a377d](https://github.com/markuplint/markuplint/commit/19a377d901fd3d3e0098e10a46c9b8e03603909a))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/config-presets

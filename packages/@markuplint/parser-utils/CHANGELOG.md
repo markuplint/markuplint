@@ -3,6 +3,50 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **parser-utils:** do not give the whole document as the text of a syntax error ([e9640f4](https://github.com/markuplint/markuplint/commit/e9640f46fd3f3c29e9f0007b21dabefe216b5227))
+* **parser-utils:** do not report a position in JavaScript code as one in the document ([ab771fd](https://github.com/markuplint/markuplint/commit/ab771fdd373217da67bfb54afff8b315d3a0473a))
+* **parser-utils:** do not take a private method named `map` for that of an array ([b9c5feb](https://github.com/markuplint/markuplint/commit/b9c5febec40ab4191c87a59e3c4cee7e27b8a55a))
+* **parser-utils:** do not take the branches in an array for elements that are rendered together ([81246c3](https://github.com/markuplint/markuplint/commit/81246c3638baefc704d8d56dd7903bbf86288d37))
+* **parser-utils:** find the elements that an expression only prepares ([071e579](https://github.com/markuplint/markuplint/commit/071e579a574e5da6c4fba5e01d51fdcbdd15f35a))
+* **parser-utils:** find the end of a value in braces by its tokens ([6d2fd73](https://github.com/markuplint/markuplint/commit/6d2fd730b74aafc9e62a40ba99d3e86e0626b0a1))
+* **parser-utils:** give an element in a block the namespace of the element around the block ([43d721f](https://github.com/markuplint/markuplint/commit/43d721fc6ce307a9210d7dac481a99a91f4011bf))
+* **parser-utils:** give each node a whole UUID ([7e6fda0](https://github.com/markuplint/markuplint/commit/7e6fda0bc0873562f236d47bcf85e8094c083ab7))
+* **parser-utils:** keep an `image` of svg in a component ([49242ea](https://github.com/markuplint/markuplint/commit/49242eace764981b76089e1b4a0f56f36739185d))
+* **parser-utils:** keep what the tree lacks in the node list, at its place ([40e66c4](https://github.com/markuplint/markuplint/commit/40e66c41497f429217c13c2edd28cb84054a2c4d))
+* **parser-utils:** look for front matter at the head of a source alone ([9f63ff7](https://github.com/markuplint/markuplint/commit/9f63ff710cc0dcfcfca92cc0eff386447538f52c))
+* **parser-utils:** mask the blocks of a template language without a change of the source ([5ea6df8](https://github.com/markuplint/markuplint/commit/5ea6df8076b8bb4741542b4812a82f9b9a3b6ea4))
+* **parser-utils:** put what is before an end tag in the element that the tag closes ([64128c2](https://github.com/markuplint/markuplint/commit/64128c292e9bd978e710e1dff75ad99c69897a38))
+* **parser-utils:** read an attribute value to the end of its expressions ([083c24c](https://github.com/markuplint/markuplint/commit/083c24c8b504c8dacaabd0bfaa558c04da8c7041)), closes [#xA0](https://github.com/markuplint/markuplint/issues/xA0)
+* **parser-utils:** read the code of an expression up to its end after a comment ([7c517f6](https://github.com/markuplint/markuplint/commit/7c517f6c151b56865a66235b4f104250890c5875))
+* **parser-utils:** read the encoding of an annotation-xml written in Pug ([101245c](https://github.com/markuplint/markuplint/commit/101245c7d2ad068c6f6c2bc1b004f4ed22bf7803))
+* **parser-utils:** read the names of tags that a template language gives ([8895b2f](https://github.com/markuplint/markuplint/commit/8895b2fce53c13b6564490a52c49740e7fa29ee6))
+* **parser-utils:** report a parse error when what is thrown is `null` or `undefined` ([5d7fcdd](https://github.com/markuplint/markuplint/commit/5d7fcdd7dce39736730c34af826bea8cb46f4a93))
+* **parser-utils:** report a tag that cannot be read where it is ([3f34808](https://github.com/markuplint/markuplint/commit/3f34808ca7ba55045709a2a70e21a650a764dad0))
+* **parser-utils:** stop a hang on a value in braces that is not read as script ([101ba77](https://github.com/markuplint/markuplint/commit/101ba773bb7b200bff794490e7e8414eaacd968b))
+
+### Features
+
+* **parser-utils:** add `hasChildrenProp` and `decodeValueOf` ([72a2755](https://github.com/markuplint/markuplint/commit/72a275577d89a9a082c3721fc0394ef3d36bd85c))
+* **parser-utils:** add parseEmbedded and PositionFinder ([c581f31](https://github.com/markuplint/markuplint/commit/c581f3138323c5e3437c20f27bfa8722d001e373))
+* **parser-utils:** ask each element for the text that its children render as raw text ([17565bc](https://github.com/markuplint/markuplint/commit/17565bccac4db6cff1af2094c60376eeffb1a311))
+* **parser-utils:** infer the namespace of elements that nothing is around ([475ad47](https://github.com/markuplint/markuplint/commit/475ad479f74d503a8ad7efd2c5f2b1efbe7325c7))
+* **parser-utils:** let a tag of a template language give its blocks ([3189810](https://github.com/markuplint/markuplint/commit/318981016c02f63a4175bf0f1ee77fc5e141d5e9))
+* **parser-utils:** name an element as the html parser does ([da2276f](https://github.com/markuplint/markuplint/commit/da2276f80bf38a960985bb7cfa3d38da35ff16dd))
+* **parser-utils:** put what is given to code in an unknown element ([801a504](https://github.com/markuplint/markuplint/commit/801a50484bb8dad1dcdab5876a099fd9f13eb635))
+* **parser-utils:** read a template as a tree of what it renders ([4ea4a31](https://github.com/markuplint/markuplint/commit/4ea4a3142932edd20324bfc36885cd3c87c7d7c3))
+* **parser-utils:** read the statements of a template language from its blocks ([acc5673](https://github.com/markuplint/markuplint/commit/acc5673ba671e3a26b46203a0b5748722fc43bf8))
+* **parser-utils:** read the strings that an expression renders ([d70c3e9](https://github.com/markuplint/markuplint/commit/d70c3e978d51861ba7d3ff4d04a5dc15c9c3f17f))
+* **parser-utils:** tell the code that renders nothing ([e6cf90c](https://github.com/markuplint/markuplint/commit/e6cf90cbefe093ec02066647e980f5868ebb21a7))
+
+### Performance Improvements
+
+* **parser-utils:** parse in a time that grows with the source, not with its square ([3f6708a](https://github.com/markuplint/markuplint/commit/3f6708a8201e5061b5cf23cb20a1fd877534e13a))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/parser-utils

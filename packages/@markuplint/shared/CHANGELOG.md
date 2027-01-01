@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* decide an allowed-in-body link by what is written ([4d7d2ae](https://github.com/markuplint/markuplint/commit/4d7d2ae19a6ba31232ac3e8b3d1601465e5cd2c2))
+* **parser-utils:** stop a hang on a value in braces that is not read as script ([101ba77](https://github.com/markuplint/markuplint/commit/101ba773bb7b200bff794490e7e8414eaacd968b))
+* **shared:** decode `&lang;`, `&rang;` and `&#x10FFFF;` as HTML does ([4188f38](https://github.com/markuplint/markuplint/commit/4188f3821b8bcf8cee988cb5bb2f64e30477af19)), closes [#x10FFFF](https://github.com/markuplint/markuplint/issues/x10FFFF) [#5396](https://github.com/markuplint/markuplint/issues/5396)
+
+### Features
+
+* **shared:** add readers of a text that has CDATA sections ([d5ff46d](https://github.com/markuplint/markuplint/commit/d5ff46d95372fd48f02c379f12db193f9f9a5cff))
+* **shared:** add the white space rules of Astro, Vue and Svelte ([0feed9d](https://github.com/markuplint/markuplint/commit/0feed9da74a85a93ff1e9c4e8441e7487c3dca18))
+* **shared:** compare strings of which only some texts are known ([a2caae2](https://github.com/markuplint/markuplint/commit/a2caae2afdfb9a4430f4f0d322a14adc34bb09d7))
+* **shared:** read a text between the tags piece by piece ([5de47ad](https://github.com/markuplint/markuplint/commit/5de47ad22513c7f1adbabc1ab674d3600eb4a37e)), closes [#32](https://github.com/markuplint/markuplint/issues/32)
+
+### Performance Improvements
+
+* **shared:** make branchesToPatterns linear when there is one pattern ([312a3fa](https://github.com/markuplint/markuplint/commit/312a3fa746c86c93d3a2b9659e35ef7295b8c8db)), closes [#5435](https://github.com/markuplint/markuplint/issues/5435)
+
+
 # [5.9.0](https://github.com/markuplint/markuplint/compare/v5.8.0...v5.9.0) (2026-12-07)
 
 ### Features

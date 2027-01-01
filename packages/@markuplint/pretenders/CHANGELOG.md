@@ -3,6 +3,37 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* find the components in one order on each system and runtime ([40f2d0f](https://github.com/markuplint/markuplint/commit/40f2d0f8d158ba8ddfaac94c4f783bfe8bd9973c))
+* **pretenders:** do not take a name that a file declares for another component ([973a159](https://github.com/markuplint/markuplint/commit/973a15952eb904bf1dbec22d0e5e8926f00c50d5))
+* **pretenders:** do not take an element that a string names slot for a slot ([a7e98b6](https://github.com/markuplint/markuplint/commit/a7e98b69bd863a9d1740c89a37ea672a5e8bff2b))
+* **pretenders:** escape the name of a scanned component as a selector ([8d4423c](https://github.com/markuplint/markuplint/commit/8d4423cd470112e56d020c169c6bad419fab1eee))
+* **pretenders:** find the files of a pattern on Windows, and say which pattern finds none ([02c7727](https://github.com/markuplint/markuplint/commit/02c77279efb45daaa185713159be1a7ea105a748))
+* **pretenders:** give the paths of JSX components from the working directory of the scan ([679944b](https://github.com/markuplint/markuplint/commit/679944b1222b023602d61e87f252b7055501565f))
+* **pretenders:** let `@pretends null` before a constant opt it out ([5b87861](https://github.com/markuplint/markuplint/commit/5b87861d153280f12097b1eb362d91530590b6cd))
+* **pretenders:** read a component again when a directory is moved to where one was looked for ([43eb265](https://github.com/markuplint/markuplint/commit/43eb2658b12bc782d8c444138c65334285aeba33))
+* **pretenders:** read both scripts of a Svelte component ([ffa005a](https://github.com/markuplint/markuplint/commit/ffa005a00fd28c560a2b631fa4dc81f7276b34c9))
+* **pretenders:** read every import of an MDX file ([8e2fb25](https://github.com/markuplint/markuplint/commit/8e2fb250e9df93a66ee3eb324ee9e80d05054d38))
+* **pretenders:** read the imports of the script next to script setup ([96e6c51](https://github.com/markuplint/markuplint/commit/96e6c5165619e68c2886bf42855ccd2c044aba8a))
+* **pretenders:** remove the dependency on TypeScript ([59f8960](https://github.com/markuplint/markuplint/commit/59f8960f05f10c4cb1ee6041a3178bcbe5310d0c))
+
+### Features
+
+* **pretenders:** find the components that are registered for a whole app of Vue ([7d07b4e](https://github.com/markuplint/markuplint/commit/7d07b4e157fe043db0c53a4195268083987e408e))
+* **pretenders:** find the modules of a scan by the same resolution as imports ([9454e2b](https://github.com/markuplint/markuplint/commit/9454e2b3fd1e425d30e99592997e95fa84195b68))
+* **pretenders:** follow the aliases of a Vite config ([d52c57e](https://github.com/markuplint/markuplint/commit/d52c57e0816f4a2dd03ac1bd4eb403419714c006))
+* **pretenders:** read and resolve modules with the native code ([ddee599](https://github.com/markuplint/markuplint/commit/ddee599d396155eaa3258719be97e8897f35e011))
+* **pretenders:** scan JSX components with the analysis in Rust ([6742c41](https://github.com/markuplint/markuplint/commit/6742c41bec07f171e844fa78cebedc8921a8f94d))
+* **pretenders:** scan the texts and the tree that a component renders ([5c0ca97](https://github.com/markuplint/markuplint/commit/5c0ca97d60a6a4eedfd5ec3b34023911ecad7cec))
+
+### Performance Improvements
+
+* **pretenders:** list the files of a project only when a config references it ([56814c2](https://github.com/markuplint/markuplint/commit/56814c2388542366b271d4868587e96eab8f21f6))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/pretenders

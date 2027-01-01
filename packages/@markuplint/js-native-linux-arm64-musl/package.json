@@ -1,6 +1,6 @@
 {
 	"name": "@markuplint/js-native-linux-arm64-musl",
-	"version": "5.11.0",
+	"version": "5.12.0",
 	"description": "The native code of @markuplint/js-native for Linux on arm64 with musl.",
 	"repository": {
 		"type": "git",

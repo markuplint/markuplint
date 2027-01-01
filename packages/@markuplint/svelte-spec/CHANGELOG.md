@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **svelte-spec:** declare the bindings that give the content of an element ([e43b65e](https://github.com/markuplint/markuplint/commit/e43b65e86ad4d28e1ed1e606fac866bd9dddce1e))
+* **svelte-spec:** treat containertimingignore and credentialless as Boolean attributes ([0514d29](https://github.com/markuplint/markuplint/commit/0514d2928bdc3de56b071af983c247f35e338883))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 ### Features

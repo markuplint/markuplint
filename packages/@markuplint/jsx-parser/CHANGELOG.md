@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **jsx-parser:** give a syntax error the position of the character that is wrong ([670537f](https://github.com/markuplint/markuplint/commit/670537f04f2c342173e669b38b03793f641189bc))
+* **jsx-parser:** judge the elements that an expression renders ([a63629d](https://github.com/markuplint/markuplint/commit/a63629d8a4c6b51984f77d56e0fa77cc6c3405e2))
+* **jsx-parser:** put the elements in the expression container that they are written in ([67ab939](https://github.com/markuplint/markuplint/commit/67ab939347935139e16a562add3e0b0e2619cd15))
+* **jsx-parser:** read `\U` and `\X` in a string as the letters ([4af61e5](https://github.com/markuplint/markuplint/commit/4af61e59bbd3efe1c99d4aea4fc0b5bad7439066))
+* **jsx-parser:** read `<a / >` as an element that closes itself ([dd4692c](https://github.com/markuplint/markuplint/commit/dd4692cd313285be201db7931797b07885c50f96))
+* **jsx-parser:** read the SVG at the root of a component as SVG ([98c00ad](https://github.com/markuplint/markuplint/commit/98c00ad08fb1805e06ccb8229d5953a661f364fa))
+* **jsx-parser:** read what a callback of `map` returns as the children of the expression ([e89f33d](https://github.com/markuplint/markuplint/commit/e89f33dfafe5b9239701fadea21afbcb4839667c))
+* **jsx-parser:** tell what an expression renders, and read a function that is called in place ([cf03eb7](https://github.com/markuplint/markuplint/commit/cf03eb7422e3bb12a34003b286fd3a164b011eec))
+
+### Features
+
+* **jsx-parser:** declare that children are a prop ([93c58f7](https://github.com/markuplint/markuplint/commit/93c58f7b3791652b74975dc919e1f524696cc6f0))
+* **jsx-parser:** give the text that the children of an element render as raw text ([ad95829](https://github.com/markuplint/markuplint/commit/ad95829391b506a179e6c4113e46676ad2bd7481))
+* **jsx-parser:** read JSX with the parser in Rust ([d8773fa](https://github.com/markuplint/markuplint/commit/d8773fa54dbf730ad1e13283c155cee038bcb8f2))
+
+### Performance Improvements
+
+* **jsx-parser:** look only at the comments that are in a tag ([45de8b9](https://github.com/markuplint/markuplint/commit/45de8b9244e0a58cd5640d77155b63defbd15afc))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/jsx-parser

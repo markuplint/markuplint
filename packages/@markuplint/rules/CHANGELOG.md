@@ -3,6 +3,78 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* allow aria-disabled on an a element without href ([3ae260b](https://github.com/markuplint/markuplint/commit/3ae260bebb3d93155039146592fda256a49c8c99)), closes [#5705](https://github.com/markuplint/markuplint/issues/5705)
+* decide an allowed-in-body link by what is written ([4d7d2ae](https://github.com/markuplint/markuplint/commit/4d7d2ae19a6ba31232ac3e8b3d1601465e5cd2c2))
+* **html-spec:** allow blocking on a link rel=expect ([b2670c0](https://github.com/markuplint/markuplint/commit/b2670c005b302d464200bff3b420fa1e43f4892f)), closes [#5704](https://github.com/markuplint/markuplint/issues/5704)
+* **html-spec:** allow HTML, SVG and Content MathML in MathML ([20c3eac](https://github.com/markuplint/markuplint/commit/20c3eacab3c400d31b9a4452644f3a02ebdb2b5d)), closes [#5706](https://github.com/markuplint/markuplint/issues/5706)
+* **html-spec:** ask mmultiscripts for its base, and take the link by its parent ([7139767](https://github.com/markuplint/markuplint/commit/7139767857d7f74a61f336b87e85507bbded2db3))
+* **html-spec:** keep HTML out of an annotation-xml of another encoding ([b500490](https://github.com/markuplint/markuplint/commit/b500490268791618bfa97c65ec82046c136611db))
+* **rules:** check an element of html by the tag rule of permitted-contents too ([5ad797b](https://github.com/markuplint/markuplint/commit/5ad797b763515511560407e3a8cf258a0740c5a0)), closes [#5574](https://github.com/markuplint/markuplint/issues/5574)
+* **rules:** check an element that has its name from a string ([a9f2c7b](https://github.com/markuplint/markuplint/commit/a9f2c7b24bbf6df8776c808553101b2e8c23c934))
+* **rules:** check aria-* on role="none" and on img as the specifications say ([f2e67c6](https://github.com/markuplint/markuplint/commit/f2e67c6ee8e39456d4562e9b0524fdd8d6189186))
+* **rules:** compare aria-* only with a native value that the markup tells ([a6a407b](https://github.com/markuplint/markuplint/commit/a6a407b16a3523550a555f56febe3835d05de704))
+* **rules:** compare the elements that are rendered together, in components and conditions ([d33148c](https://github.com/markuplint/markuplint/commit/d33148c1155af9c28f0c2c4f8d646c7abe690961))
+* **rules:** count the label attribute of an option as a name source ([68af182](https://github.com/markuplint/markuplint/commit/68af182a7d69836aa33ed2c42596ea457912624f))
+* **rules:** declare the package that the types import ([1835e1d](https://github.com/markuplint/markuplint/commit/1835e1da31e8f666f63ebcf5ae4864397c897047)), closes [#5436](https://github.com/markuplint/markuplint/issues/5436)
+* **rules:** do not count an attribute of what the output does not have in a content model ([9892f48](https://github.com/markuplint/markuplint/commit/9892f4808a0c3656aaca65292df02f3d8c26de6d))
+* **rules:** do not count what another part of an expression renders ([1415a11](https://github.com/markuplint/markuplint/commit/1415a119cbf9c09d69675d5931150e0fa452b098))
+* **rules:** do not judge the raw text of a component that has an unknown expression ([60d844f](https://github.com/markuplint/markuplint/commit/60d844ff87bc9fd8d74c429112cf90fd52cca4f6))
+* **rules:** do not report a self-closed element as open at the end of the file ([e335324](https://github.com/markuplint/markuplint/commit/e335324a7da3721a6e13fee9ab339179526ad8d1))
+* **rules:** do not report a state that the element gives itself ([275821a](https://github.com/markuplint/markuplint/commit/275821af5e1c337fe2d89f4655f1073fd132dc6e)), closes [#5703](https://github.com/markuplint/markuplint/issues/5703)
+* **rules:** do not report an option or an rp that may be empty ([a0d0f12](https://github.com/markuplint/markuplint/commit/a0d0f12faf983e3cfc4a6628ba2b826b98807769)), closes [#5489](https://github.com/markuplint/markuplint/issues/5489)
+* **rules:** do not report the characters of a divided or unclosed CDATA section ([0c87cd8](https://github.com/markuplint/markuplint/commit/0c87cd86527591abf5f5d2919c39a6e3356f8aac))
+* **rules:** do not run out of the stack on transparent elements that are nested deeply ([3ff158b](https://github.com/markuplint/markuplint/commit/3ff158ba709ea83164e6518247b55c24fb064321))
+* **rules:** do not write a child of `head` twice with `--fix` ([9c4c7c2](https://github.com/markuplint/markuplint/commit/9c4c7c268f96a6e0b82146eb8d0dbea90cc533c4))
+* **rules:** follow the tree of the html parser ([2cc48d4](https://github.com/markuplint/markuplint/commit/2cc48d46822abd428110efa4712d162065a9b211))
+* **rules:** judge a condition by its renders, and an element of a name that is not known as one ([c2179ec](https://github.com/markuplint/markuplint/commit/c2179eccba19a0ef272f18480288aab3a8c78cc7))
+* **rules:** judge an empty column in the renders that have the cell over it ([b83065b](https://github.com/markuplint/markuplint/commit/b83065b3350c3234aac4e79b6b8c6e9202d39fdd))
+* **rules:** judge each branch of a template language alone, and keep its code in a fix ([7080402](https://github.com/markuplint/markuplint/commit/70804026d3fceff50d8a4d1538aa3bb10f9e6c0b))
+* **rules:** judge nothing by a value that is known only at run time ([5ab5cf3](https://github.com/markuplint/markuplint/commit/5ab5cf3f8ad3514761f89843cf25766033e68151))
+* **rules:** judge the contents of a component by what the component renders ([e954e2b](https://github.com/markuplint/markuplint/commit/e954e2b445c4f25e879f905c0bf322324dcfa0e4))
+* **rules:** judge the element that a pretender or an `as` attribute names ([2c83c50](https://github.com/markuplint/markuplint/commit/2c83c5049f5f7fcab531e1fbd472596f18f1a896)), closes [#5252](https://github.com/markuplint/markuplint/issues/5252) [#5325](https://github.com/markuplint/markuplint/issues/5325)
+* **rules:** judge the tokens beside an expression, and not the expression ([ce158f0](https://github.com/markuplint/markuplint/commit/ce158f0b6e3ebeda48f8a3f1c4244ad141fe1e6f))
+* **rules:** let an option name a directive as it is written ([02f1f30](https://github.com/markuplint/markuplint/commit/02f1f3083139d2fda3ebb683cf04d98d5e10508c))
+* **rules:** name a control by the labels that HTML gives it ([419bf8b](https://github.com/markuplint/markuplint/commit/419bf8b92a0d182f5108056313a1a8c5e482d81d))
+* **rules:** read :model(nonEmptyText) in permitted-contents as #nonEmptyText ([a9eff59](https://github.com/markuplint/markuplint/commit/a9eff59716a0fd6109f3de5ae08bee44d470f88b))
+* **rules:** read a condition in the contents of a component as the component is written ([4740a8c](https://github.com/markuplint/markuplint/commit/4740a8c2281f4ee49bdda4bfb06b353ee6123967))
+* **rules:** read no name from unrendered content, and a transparent entry in a choice ([0d6c2d3](https://github.com/markuplint/markuplint/commit/0d6c2d3dcf74052d45cd5d1e1537c59f4be272c0)), closes [#5537](https://github.com/markuplint/markuplint/issues/5537) [#5539](https://github.com/markuplint/markuplint/issues/5539)
+* **rules:** read the end tags after a tag in a condition as the parser does ([7591547](https://github.com/markuplint/markuplint/commit/7591547f172dc5f86777c1e0968984a553198b12))
+* **rules:** read the model of a tag rule for the output, for a component as well ([1bdbc6a](https://github.com/markuplint/markuplint/commit/1bdbc6ab81bed7fdc809dfd75190ccd8f2de163d))
+* **rules:** read the rows and the cells of a table that are rendered together ([cd0eb46](https://github.com/markuplint/markuplint/commit/cd0eb469be889b38f928ade1d1037e92c1250111))
+* **rules:** read the rows of a table below each render of a cell that spans them ([cbc2924](https://github.com/markuplint/markuplint/commit/cbc29249ea27a5c425ff9a96dfb02cc70711b211))
+* **rules:** read the tags and the characters of a component as they are written ([b7ccd22](https://github.com/markuplint/markuplint/commit/b7ccd22388670d6399eabf60f72f6c58da23f3e5))
+* **rules:** read what is rendered in another place ([df79e23](https://github.com/markuplint/markuplint/commit/df79e23e81122cc21f4c1849a81e54187870f94c))
+* **rules:** report a figure and an option that no content can name ([cb203eb](https://github.com/markuplint/markuplint/commit/cb203eb73c481797eb6489aeedf8db1d2eea65a9))
+* **rules:** report a mixed aria-checked only where the role takes mixed ([c0358b5](https://github.com/markuplint/markuplint/commit/c0358b5164e0f7a1f4be7df1bbc6d3a0d5e37049))
+* **rules:** report a nameless element that has an attribute whose value is code ([3475b56](https://github.com/markuplint/markuplint/commit/3475b56cb8c1c8725e4efc1104c2524085b5c180)), closes [#5656](https://github.com/markuplint/markuplint/issues/5656)
+* **rules:** report a text in a `ruby` that no branch of a condition has an `rt` after ([a79d1a3](https://github.com/markuplint/markuplint/commit/a79d1a36960c7145cd81d8776fc8def6e091872b))
+* **rules:** report by the setting of what is reported, and by what is rendered ([d3bc0ff](https://github.com/markuplint/markuplint/commit/d3bc0ff3ca9f3d42c570bd0002e8041e9787a84a))
+* **rules:** report the source of a value as `raw` in two rules ([838e139](https://github.com/markuplint/markuplint/commit/838e139091dc512bda1709d58e4425cb769869ae))
+* **rules:** report what a transparent element disallows once, in linear time ([94b9a6c](https://github.com/markuplint/markuplint/commit/94b9a6cc2c66a0740f0cddc434eebe23b1fd1da8)), closes [#5482](https://github.com/markuplint/markuplint/issues/5482) [#5435](https://github.com/markuplint/markuplint/issues/5435)
+* **rules:** report what an element excludes at any depth in a template of v-if ([5f131ab](https://github.com/markuplint/markuplint/commit/5f131ab0ebf1d055202f64a80f3716fe9e145d55))
+* **rules:** report what the markup tells beside code, and nothing that it does not tell ([9ace5c9](https://github.com/markuplint/markuplint/commit/9ace5c919a482b483f06b61564439706e8069ac5)), closes [#5433](https://github.com/markuplint/markuplint/issues/5433) [#5437](https://github.com/markuplint/markuplint/issues/5437) [#5438](https://github.com/markuplint/markuplint/issues/5438) [#5444](https://github.com/markuplint/markuplint/issues/5444) [#5445](https://github.com/markuplint/markuplint/issues/5445) [#5490](https://github.com/markuplint/markuplint/issues/5490)
+* **rules:** stop `require-datetime` from throwing, and suggest the whole of the text ([185d297](https://github.com/markuplint/markuplint/commit/185d29707b134575ff6a924735b8abdd3d2e1fe4)), closes [#5391](https://github.com/markuplint/markuplint/issues/5391)
+* **rules:** take an ignored tag for nothing in `require-adjacent-popover` ([0542d7e](https://github.com/markuplint/markuplint/commit/0542d7ecaad570c61e746af29b0708ae29e897a9))
+* **rules:** take no hidden text as the source of a name ([bb421c2](https://github.com/markuplint/markuplint/commit/bb421c2ccb9b02d728be19a82658e7dfa533f04a))
+* **rules:** take the figcaption that names an image into account ([0044abc](https://github.com/markuplint/markuplint/commit/0044abcb926f93a89669f7106a63a6df2c5c658e))
+* **rules:** tell where the output of a block in a table is put ([dc2e91e](https://github.com/markuplint/markuplint/commit/dc2e91ec7cadf5ec1b3f56f0c4c263e67cfe0bb8))
+* **vue-spec:** accept indeterminate on a checkbox ([e68cef3](https://github.com/markuplint/markuplint/commit/e68cef33877d43765b5d48a2fb5d158197fabbf2)), closes [#5714](https://github.com/markuplint/markuplint/issues/5714)
+
+### Features
+
+* **rules:** add `no-stray-start-tag-or-doctype`, and judge what is rendered alone ([6bf7c74](https://github.com/markuplint/markuplint/commit/6bf7c7466b6fbee9dcf4908c5a90b22f4ac0c8e0))
+
+### Performance Improvements
+
+* **rules:** cache transparent parent errors and matches per document ([bd480cf](https://github.com/markuplint/markuplint/commit/bd480cf83edebfaf6643990d80e319b339817200))
+* **rules:** keep the tracked nodes with the cached errors of a parent ([c70d744](https://github.com/markuplint/markuplint/commit/c70d744dc04661cde18067c75d7bde77fe44a6c5)), closes [#5465](https://github.com/markuplint/markuplint/issues/5465)
+* **rules:** read the children of each branch once ([806d644](https://github.com/markuplint/markuplint/commit/806d6445eda5973ec3f4435630348cbbac5a0e97))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 ### Bug Fixes
