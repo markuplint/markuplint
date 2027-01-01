@@ -1,14 +1,24 @@
 // https://www.w3.org/TR/mathml-core/#semantics-and-presentation
 {
 	"contentModel": {
+		// The expressions of MathML, or SVG. The schema of MathML 4 has no text in it.
+		// @see https://github.com/w3c/mathml-schema/tree/main/mathml4/rnc
 		"contents": [
 			{
-				"zeroOrMore": [
-					":model(MathMLPresentation)",
-					"mml|semantics",
-					"mml|annotation",
-					"mml|annotation-xml",
-					"#text"
+				"zeroOrMore": ["svg|svg", "mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
+			}
+		],
+		"conditional": [
+			{
+				// An HTML integration point has the content of HTML
+				// @see https://html.spec.whatwg.org/multipage/embedded-content-other.html#mathml
+				// > When the MathML annotation-xml element contains elements from the HTML namespace, such elements must all be flow
+				// > content.
+				"condition": "[encoding='text/html' i], [encoding='application/xhtml+xml' i]",
+				"contents": [
+					{
+						"zeroOrMore": [":model(flow)", "svg|svg"]
+					}
 				]
 			}
 		]
@@ -19,9 +29,11 @@
 		"#MathMLGlobalAttrs": true
 	},
 	"attributes": {
-		// https://www.w3.org/TR/mathml-core/#semantics-and-presentation
+		// @see https://w3c.github.io/mathml/#mixing_annotation_xml_attributes
+		// > For data formats that do not have an associated media type, implementors may choose a self-describing
+		// > character string to identify their content type.
 		"encoding": {
-			"type": "MIMEType"
+			"type": "NoEmptyAny"
 		},
 		// https://w3c.github.io/mathml/#mixing_annotation_xml_attributes
 		"src": {

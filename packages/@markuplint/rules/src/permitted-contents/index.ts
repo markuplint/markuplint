@@ -58,6 +58,8 @@ export default createRule<TagRule[], Options>({
 				];
 				for (const { type, scope, query, hint } of results) {
 					let message = '';
+					// A hint of another pattern than the one that `query` is of says nothing about it
+					const need = hint.alternatives?.includes(query) ? hint.alternatives.join(', ') : query;
 
 					if (hint.max != null) {
 						message =
@@ -86,7 +88,7 @@ export default createRule<TagRule[], Options>({
 								t('Require {0}', t('one or more elements')) +
 									t('. ') +
 									'(' +
-									t('Need "{0*}"', query) +
+									t('Need "{0*}"', need) +
 									')';
 
 							report({
@@ -107,11 +109,7 @@ export default createRule<TagRule[], Options>({
 
 							message =
 								message ||
-								t('Require {0}', t('an {0}', 'element')) +
-									t('. ') +
-									'(' +
-									t('Need "{0*}"', query) +
-									')';
+								t('Require {0}', t('an {0}', 'element')) + t('. ') + '(' + t('Need "{0*}"', need) + ')';
 
 							report({
 								...scopeOf(scope),

@@ -10,9 +10,9 @@
 {"col":4,"line":34,"message":"Require one or more elements. (Need \"dt\")","raw":"<div>","ruleId":"permitted-contents","severity":"error"}
 {"col":4,"line":45,"message":"The \"thead\" element is not allowed in the \"table\" element in this context","raw":"<thead>","ruleId":"permitted-contents","severity":"error"}
 {"col":4,"line":58,"message":"The \"colgroup\" element is not allowed in the \"table\" element in this context","raw":"<colgroup>","ruleId":"permitted-contents","severity":"error"}
-{"col":3,"line":63,"message":"Require an element. (Need \"h6\")","raw":"<hgroup>","ruleId":"permitted-contents","severity":"error"}
+{"col":3,"line":63,"message":"Require an element. (Need \"h1, h2, h3, h4, h5, h6\")","raw":"<hgroup>","ruleId":"permitted-contents","severity":"error"}
 {"col":4,"line":65,"message":"A heading of level 1 is duplicated","raw":"<h1>","ruleId":"no-duplicate-h1","severity":"warning"}
-{"col":3,"line":68,"message":"Require an element. (Need \"h6\")","raw":"<hgroup>","ruleId":"permitted-contents","severity":"error"}
+{"col":3,"line":68,"message":"Require an element. (Need \"h1, h2, h3, h4, h5, h6\")","raw":"<hgroup>","ruleId":"permitted-contents","severity":"error"}
 {"col":21,"line":74,"message":"\"alt\" should be before \"src\"","raw":"alt","ruleId":"attr-order","severity":"warning"}
 {"col":4,"line":75,"message":"The \"figcaption\" element is not allowed in the \"figure\" element in this context","raw":"<figcaption>","ruleId":"permitted-contents","severity":"error"}
 {"col":3,"line":81,"message":"Require an element. (Need \"summary\")","raw":"<details>","ruleId":"permitted-contents","severity":"error"}
@@ -53,7 +53,7 @@
 {"col":4,"line":122,"message":"Missing the end tag","raw":"<optgroup label=\"Group\">","ruleId":"require-end-tag","severity":"warning"}
 {"col":4,"line":127,"message":"Orphaned end tag detected","raw":"</optgroup>","ruleId":"no-orphaned-end-tag","severity":"error"}
 {"col":3,"line":129,"message":"Require an element. (Need \"img\")","raw":"<picture>","ruleId":"permitted-contents","severity":"error"}
-{"col":3,"line":132,"message":"Require one or more elements. (Need \"ruby:not(:has(ruby))\")","raw":"<ruby>","ruleId":"permitted-contents","severity":"error"}
+{"col":3,"line":132,"message":"Require one or more elements. (Need \":model(phrasing):not(ruby, :has(ruby)), ruby:not(:has(ruby))\")","raw":"<ruby>","ruleId":"permitted-contents","severity":"error"}
 {"col":3,"line":137,"message":"Require accessible name","raw":"<textarea>","ruleId":"require-accessible-name","severity":"error"}
 {"col":20,"line":138,"message":"\"alt\" should be before \"src\"","raw":"alt","ruleId":"attr-order","severity":"warning"}
 {"col":53,"line":138,"message":"Orphaned end tag detected","raw":"</img>","ruleId":"no-orphaned-end-tag","severity":"error"}

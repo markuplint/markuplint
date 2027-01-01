@@ -1,15 +1,15 @@
 // https://www.w3.org/TR/mathml-core/#operator-fence-separator-or-accent-mo
 {
 	"contentModel": {
+		// @see https://html.spec.whatwg.org/multipage/embedded-content-other.html#mathml
+		// > When the MathML token elements (mi, mo, mn, ms, and mtext) are descendants of HTML elements, they may contain
+		// > phrasing content elements from the HTML namespace.
+		//
+		// A token element has no element of MathML but `math` and `mglyph`, as the schema of MathML 4 says
+		// @see https://github.com/w3c/mathml-schema/tree/main/mathml4/rnc
 		"contents": [
 			{
-				"zeroOrMore": [
-					":model(MathMLPresentation)",
-					"mml|semantics",
-					"mml|annotation",
-					"mml|annotation-xml",
-					"#text"
-				]
+				"zeroOrMore": [":model(phrasing)", "svg|svg", "mml|mglyph", "#text"]
 			}
 		]
 	},

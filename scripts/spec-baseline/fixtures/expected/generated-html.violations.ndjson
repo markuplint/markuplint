@@ -205,7 +205,7 @@
 {"col":5,"line":61,"message":"The \"align\" attribute is obsolete","raw":"align","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":1,"line":62,"message":"The element should not empty","raw":"<header>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":63,"message":"The element should not empty","raw":"<hgroup>","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":1,"line":63,"message":"Require an element. (Need \"h6\")","raw":"<hgroup>","ruleId":"permitted-contents","severity":"error"}
+{"col":1,"line":63,"message":"Require an element. (Need \"h1, h2, h3, h4, h5, h6\")","raw":"<hgroup>","ruleId":"permitted-contents","severity":"error"}
 {"col":5,"line":64,"message":"The \"align\" attribute is obsolete","raw":"align","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":14,"line":64,"message":"The \"color\" attribute is obsolete","raw":"color","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":23,"line":64,"message":"The \"noshade\" attribute is obsolete","raw":"noshade","ruleId":"no-obsolete-attr","severity":"error"}
@@ -509,8 +509,8 @@
 {"col":25,"line":109,"message":"The \"value\" attribute must not be empty. It expects float greater than or equal to 0","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":1,"line":110,"message":"The element should not empty","raw":"<q cite=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":111,"message":"The \"rb\" element is obsolete","raw":"<rb>","ruleId":"no-obsolete-element","severity":"error"}
-{"col":1,"line":112,"message":"Require one or more elements. (Need \"ruby:not(:has(ruby))\")","raw":"<ruby>","ruleId":"permitted-contents","severity":"error"}
-{"col":1,"line":113,"message":"Require one or more elements. (Need \"ruby:not(:has(ruby))\")","raw":"<ruby>","ruleId":"permitted-contents","severity":"error"}
+{"col":1,"line":112,"message":"Require one or more elements. (Need \":model(phrasing):not(ruby, :has(ruby)), ruby:not(:has(ruby))\")","raw":"<ruby>","ruleId":"permitted-contents","severity":"error"}
+{"col":1,"line":113,"message":"Require one or more elements. (Need \":model(phrasing):not(ruby, :has(ruby)), ruby:not(:has(ruby))\")","raw":"<ruby>","ruleId":"permitted-contents","severity":"error"}
 {"col":7,"line":113,"message":"The element should not empty","raw":"<rt>","ruleId":"no-empty-palpable-content","severity":"warning"}
 {"col":1,"line":114,"message":"The \"rtc\" element is obsolete","raw":"<rtc>","ruleId":"no-obsolete-element","severity":"error"}
 {"col":1,"line":115,"message":"The element should not empty","raw":"<ruby>","ruleId":"no-empty-palpable-content","severity":"warning"}

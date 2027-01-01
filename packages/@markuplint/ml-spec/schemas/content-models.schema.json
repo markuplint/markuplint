@@ -104,6 +104,7 @@
 				"#SVGStructurallyExternal",
 				"#SVGTextContent",
 				"#SVGTextContentChild",
+				"#MathMLContent",
 				"#MathMLPresentation",
 				"#MathMLScript",
 				"#MathMLTabular"

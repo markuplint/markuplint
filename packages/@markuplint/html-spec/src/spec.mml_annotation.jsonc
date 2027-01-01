@@ -13,9 +13,11 @@
 		"#MathMLGlobalAttrs": true
 	},
 	"attributes": {
-		// https://www.w3.org/TR/mathml-core/#semantics-and-presentation
+		// @see https://w3c.github.io/mathml/#mixing_annotation_attributes
+		// > For data formats that do not have an associated media type, implementors may choose a self-describing
+		// > character string to identify their content type.
 		"encoding": {
-			"type": "MIMEType"
+			"type": "NoEmptyAny"
 		},
 		// https://w3c.github.io/mathml/#mixing_annotation_attributes
 		"src": {

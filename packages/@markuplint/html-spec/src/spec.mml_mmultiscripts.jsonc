@@ -1,9 +1,21 @@
 // https://www.w3.org/TR/mathml-core/#prescripts-and-tensor-indices-mmultiscripts
 {
 	"contentModel": {
+		// A base, then the scripts, and after one `mprescripts` those that go before the base. A script that is not there
+		// is `none`. That the scripts are pairs is not asked: a loop may render them one at a time.
+		// @see https://github.com/w3c/mathml-schema/tree/main/mathml4/rnc
 		"contents": [
 			{
-				"zeroOrMore": [":model(MathMLPresentation)", "mml|semantics", "mml|mprescripts", "#text"]
+				"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
+			},
+			{
+				"zeroOrMore": ["mml|none", "mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
+			},
+			{
+				"optional": "mml|mprescripts"
+			},
+			{
+				"zeroOrMore": ["mml|none", "mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
 			}
 		]
 	},

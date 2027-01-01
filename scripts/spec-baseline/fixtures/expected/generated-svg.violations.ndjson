@@ -16,7 +16,7 @@
 {"col":6,"line":11,"message":"The \"animateColor\" element is obsolete","raw":"<animateColor attributeType=\"\" externalResourcesRequired=\"\">","ruleId":"no-obsolete-element","severity":"error"}
 {"col":20,"line":11,"message":"The \"attributeType\" attribute is obsolete","raw":"attributeType","ruleId":"no-obsolete-attr","severity":"error"}
 {"col":37,"line":11,"message":"The \"externalResourcesRequired\" attribute is obsolete","raw":"externalResourcesRequired","ruleId":"no-obsolete-attr","severity":"error"}
-{"col":6,"line":12,"message":"Require one or more elements. (Need \"svg|script\")","raw":"<animateMotion keyPoints=\"\" origin=\"\" path=\"\" rotate=\"\">","ruleId":"permitted-contents","severity":"error"}
+{"col":6,"line":12,"message":"Require one or more elements. (Need \":model(SVGDescriptive), svg|script\")","raw":"<animateMotion keyPoints=\"\" origin=\"\" path=\"\" rotate=\"\">","ruleId":"permitted-contents","severity":"error"}
 {"col":32,"line":12,"message":"The \"keyPoints\" attribute expects the CSS Syntax \"<key-points>\" (https://w3c.github.io/svgwg/specs/animations/#KeyPointsAttribute)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":42,"line":12,"message":"The \"origin\" attribute expects the CSS Syntax \"<origin>\" (https://www.w3.org/TR/2001/REC-smil-animation-20010904/#MotionOriginAttribute)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":50,"line":12,"message":"The \"path\" attribute expects the CSS Syntax \"<svg-path>\" (https://w3c.github.io/svgwg/svg2-draft/paths.html#PathDataBNF)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}

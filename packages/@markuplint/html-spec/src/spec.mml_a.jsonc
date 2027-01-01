@@ -5,15 +5,20 @@
 		// @see https://w3c.github.io/mathml-core/#the-a-element
 		"contents": [
 			{
-				"zeroOrMore": [
-					":model(MathMLPresentation)",
-					"mml|semantics",
-					"mml|annotation",
-					"mml|annotation-xml",
-					"mml|mtr",
-					"mml|mtd",
-					"mml|mprescripts",
-					"#text"
+				"zeroOrMore": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"]
+			}
+		],
+		"conditional": [
+			{
+				// An element named `a` where the content of HTML is: the HTML parser makes it the `a` of HTML, and JSX,
+				// which has no such integration point, has this one. It is as transparent as the `a` of HTML. A child of an
+				// element of presentation is the `a` of MathML, also in a `math` that a token element has.
+				// @see https://html.spec.whatwg.org/multipage/parsing.html#mathml-text-integration-point
+				"condition": ":is(mml|mi, mml|mo, mml|mn, mml|ms, mml|mtext, mml|annotation-xml[encoding='text/html' i], mml|annotation-xml[encoding='application/xhtml+xml' i]) mml|a:not(:is(mml|math, mml|mrow, mml|mstyle, mml|msqrt, mml|mfrac, mml|mroot, mml|msub, mml|msup, mml|msubsup, mml|munder, mml|mover, mml|munderover, mml|mmultiscripts, mml|mtd, mml|merror, mml|mpadded, mml|mphantom, mml|menclose, mml|mfenced, mml|maction, mml|semantics) > mml|a)",
+				"contents": [
+					{
+						"transparent": ":not(:model(interactive), a, [tabindex], :has(:model(interactive), a, [tabindex]))"
+					}
 				]
 			}
 		]
