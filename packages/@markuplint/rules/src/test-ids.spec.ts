@@ -19,7 +19,24 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import ts from 'typescript';
+import type { CallExpression, Expression, Node } from 'typescript/ast';
+import { API } from 'typescript/sync';
+import {
+	SyntaxKind,
+	isBinaryExpression,
+	isCallExpression,
+	isFunctionDeclaration,
+	isFunctionLike,
+	isIdentifier,
+	isImportDeclaration,
+	isNamedImports,
+	isParenthesizedExpression,
+	isPropertyAccessExpression,
+	isStringLiteralLikeNode,
+	isTaggedTemplateExpression,
+	isTemplateExpression,
+	isVariableDeclaration,
+} from 'typescript/ast';
 import { describe, expect, test } from 'vitest';
 
 const SRC = path.dirname(fileURLToPath(import.meta.url));
@@ -57,6 +74,8 @@ const UNIT_SPECS: ReadonlySet<string> = new Set([
 	'require-datetime/utils.spec.ts',
 ]);
 
+const compiler = new API();
+
 function escapeRegExp(text: string): string {
 	return text.replaceAll(/[$()*+.?[\\\]^{|}]/g, String.raw`\$&`);
 }
@@ -77,17 +96,17 @@ function registeredRules(): Set<string> {
 }
 
 /** The text a name starts with, as far as it can be read without running the spec. */
-function leadingText(node: ts.Expression): string | undefined {
-	if (ts.isStringLiteralLike(node)) {
+function leadingText(node: Expression): string | undefined {
+	if (isStringLiteralLikeNode(node)) {
 		return node.text;
 	}
-	if (ts.isTemplateExpression(node)) {
+	if (isTemplateExpression(node)) {
 		return node.head.text;
 	}
-	if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+	if (isBinaryExpression(node) && node.operatorToken.kind === SyntaxKind.PlusToken) {
 		return leadingText(node.left);
 	}
-	if (ts.isParenthesizedExpression(node)) {
+	if (isParenthesizedExpression(node)) {
 		return leadingText(node.expression);
 	}
 	return undefined;
@@ -98,27 +117,25 @@ function leadingText(node: ts.Expression): string | undefined {
  * @returns Whether the callee is `test`, `it`, or one of their members (`test.each(table)`, `test.skip`, ...)
  *   (`todo` says it is `.todo`, which has no callback), and undefined when it is not a test
  */
-function testCall(call: ts.CallExpression): { todo: boolean } | undefined {
-	let expression: ts.Expression = call.expression;
-	while (ts.isCallExpression(expression) || ts.isTaggedTemplateExpression(expression)) {
-		expression = ts.isCallExpression(expression) ? expression.expression : expression.tag;
+function testCall(call: CallExpression): { todo: boolean } | undefined {
+	let expression: Expression = call.expression;
+	while (isCallExpression(expression) || isTaggedTemplateExpression(expression)) {
+		expression = isCallExpression(expression) ? expression.expression : expression.tag;
 	}
 	let todo = false;
-	while (ts.isPropertyAccessExpression(expression)) {
+	while (isPropertyAccessExpression(expression)) {
 		todo ||= expression.name.text === 'todo';
 		expression = expression.expression;
 	}
-	return ts.isIdentifier(expression) && (expression.text === 'test' || expression.text === 'it')
-		? { todo }
-		: undefined;
+	return isIdentifier(expression) && (expression.text === 'test' || expression.text === 'it') ? { todo } : undefined;
 }
 
 /** Whether a node mentions the testing API, or one of the names given. */
-function mentions(node: ts.Node, names: ReadonlySet<string>): boolean {
-	if (ts.isIdentifier(node) && names.has(node.text)) {
+function mentions(node: Node, names: ReadonlySet<string>): boolean {
+	if (isIdentifier(node) && names.has(node.text)) {
 		return true;
 	}
-	return ts.forEachChild(node, child => mentions(child, names) || undefined) ?? false;
+	return node.forEachChild(child => mentions(child, names) || undefined) ?? false;
 }
 
 interface Case {
@@ -137,44 +154,46 @@ interface Spec {
 }
 
 function read(file: string): Spec {
-	const sourceFile = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+	const lease = compiler.createSourceFile(file, readFileSync(file, 'utf8'));
+	lease.dispose();
+	const { sourceFile } = lease;
 	let usesTestingApi = false;
 
 	// The functions of the file that run the testing API, so that a test that calls one goes through the API.
 	const helpers = new Set<string>();
-	const collect = (node: ts.Node) => {
-		if (ts.isFunctionDeclaration(node) && node.name && mentions(node, TESTING_API)) {
+	const collect = (node: Node) => {
+		if (isFunctionDeclaration(node) && node.name && mentions(node, TESTING_API)) {
 			helpers.add(node.name.text);
 		}
 		if (
-			ts.isVariableDeclaration(node) &&
-			ts.isIdentifier(node.name) &&
+			isVariableDeclaration(node) &&
+			isIdentifier(node.name) &&
 			node.initializer &&
-			ts.isFunctionLike(node.initializer) &&
+			isFunctionLike(node.initializer) &&
 			mentions(node.initializer, TESTING_API)
 		) {
 			helpers.add(node.name.text);
 		}
-		ts.forEachChild(node, collect);
+		node.forEachChild(collect);
 	};
 	collect(sourceFile);
 	const entry = new Set([...TESTING_API, ...helpers]);
 
 	const cases: Case[] = [];
-	const visit = (node: ts.Node) => {
-		if (ts.isImportDeclaration(node)) {
+	const visit = (node: Node) => {
+		if (isImportDeclaration(node)) {
 			const bindings = node.importClause?.namedBindings;
-			if (bindings && ts.isNamedImports(bindings)) {
+			if (bindings && isNamedImports(bindings)) {
 				usesTestingApi ||= bindings.elements.some(element =>
 					TESTING_API.has((element.propertyName ?? element.name).text),
 				);
 			}
 		}
-		const kind = ts.isCallExpression(node) ? testCall(node) : undefined;
-		if (ts.isCallExpression(node) && kind && node.arguments[0]) {
+		const kind = isCallExpression(node) ? testCall(node) : undefined;
+		if (isCallExpression(node) && kind && node.arguments[0]) {
 			// `test.each(table)` takes its table in the callee, so the name is always the first argument of the call
 			// that has a callback; the callee of the table call is itself a `test` call that is skipped here.
-			const callback = node.arguments.find(argument => ts.isFunctionLike(argument));
+			const callback = node.arguments.find(argument => isFunctionLike(argument));
 			if (callback || kind.todo) {
 				cases.push({
 					line: sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1,
@@ -183,7 +202,7 @@ function read(file: string): Spec {
 				});
 			}
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	};
 	visit(sourceFile);
 	return {

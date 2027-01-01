@@ -11,7 +11,7 @@
 	},
 	"dependencies": {
 		"@types/node": "latest",
-		"typescript": "6.0.3",
+		"typescript": "7.1.2",
 		"tsx": "latest",
 		"markuplint": "file:../../../../markuplint/packages/markuplint",
 		"@markuplint/alpine-parser": "file:../../../../markuplint/packages/@markuplint/alpine-parser",

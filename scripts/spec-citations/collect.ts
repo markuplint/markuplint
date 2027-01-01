@@ -1,9 +1,10 @@
 import type { Citation, CollectResult, Quote, TextDirective } from './types.ts';
 
-import ts from 'typescript';
+import type { CommentRange, Node, SourceFile } from 'typescript/ast';
+import { SyntaxKind, getLeadingCommentRanges } from 'typescript/ast';
 
 import { CSSTREE_SYNTAX_PAGE, isCsstreeSyntaxPath } from './csstree.ts';
-import { RAW_SOURCE_HOST } from './extract-source.ts';
+import { parseSource, RAW_SOURCE_HOST } from './extract-source.ts';
 import { normalizeSpecText } from './normalize.ts';
 
 type ParsedUrl = Pick<Citation, 'fragment' | 'page' | 'textDirective' | 'url'>;
@@ -540,10 +541,10 @@ type CommentBlock = {
 	readonly lines: readonly { readonly text: string; readonly offset: number }[];
 };
 
-function commentRanges(source: ts.SourceFile, text: string): ts.CommentRange[] {
-	const ranges = new Map<number, ts.CommentRange>();
-	const visit = (node: ts.Node) => {
-		for (const range of ts.getLeadingCommentRanges(text, node.pos) ?? []) {
+function commentRanges(source: SourceFile, text: string): CommentRange[] {
+	const ranges = new Map<number, CommentRange>();
+	const visit = (node: Node) => {
+		for (const range of getLeadingCommentRanges(text, node.pos) ?? []) {
 			ranges.set(range.pos, range);
 		}
 		for (const child of node.getChildren(source)) {
@@ -554,9 +555,9 @@ function commentRanges(source: ts.SourceFile, text: string): ts.CommentRange[] {
 	return [...ranges.values()].toSorted((a, b) => a.pos - b.pos);
 }
 
-function blocksOf(ranges: readonly ts.CommentRange[], text: string): CommentBlock[] {
+function blocksOf(ranges: readonly CommentRange[], text: string): CommentBlock[] {
 	const blocks: CommentBlock[] = [];
-	let run: { range: ts.CommentRange; text: string; offset: number }[] = [];
+	let run: { range: CommentRange; text: string; offset: number }[] = [];
 	const flushRun = () => {
 		if (run.length > 0) {
 			blocks.push({ pos: run[0]?.range.pos ?? 0, lines: run.map(r => ({ text: r.text, offset: r.offset })) });
@@ -564,7 +565,7 @@ function blocksOf(ranges: readonly ts.CommentRange[], text: string): CommentBloc
 		}
 	};
 	for (const range of ranges) {
-		if (range.kind === ts.SyntaxKind.SingleLineCommentTrivia) {
+		if (range.kind === SyntaxKind.SingleLineCommentTrivia) {
 			const raw = text.slice(range.pos, range.end);
 			const lead = /^\/\/\s?/.exec(raw)?.[0].length ?? 2;
 			const previous = run.at(-1);
@@ -609,7 +610,7 @@ function blocksOf(ranges: readonly ts.CommentRange[], text: string): CommentBloc
  */
 export function collectFromSource(text: string, file: string): CollectResult {
 	const starts = lineStartsOf(text);
-	const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+	const source = parseSource('source.ts', text);
 	const ranges = commentRanges(source, text);
 	const citations: Citation[] = [];
 	const inlineQuotes: Quote[] = [];

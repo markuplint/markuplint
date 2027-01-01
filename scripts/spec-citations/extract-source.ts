@@ -1,6 +1,36 @@
 import type { Section } from './types.ts';
 
-import ts from 'typescript';
+import type { BindingName, SourceFile, Statement } from 'typescript/ast';
+import { API } from 'typescript/sync';
+import {
+	SyntaxKind,
+	isBinaryExpression,
+	isClassDeclaration,
+	isEnumDeclaration,
+	isExpressionStatement,
+	isFunctionDeclaration,
+	isIdentifier,
+	isInterfaceDeclaration,
+	isPropertyAccessExpression,
+	isTypeAliasDeclaration,
+	isVariableStatement,
+} from 'typescript/ast';
+
+let compiler: API | undefined;
+
+/**
+ * Parses with TypeScript, which since 7 is a process of its own: it starts with the first file. The tree is read on
+ * this side, so the process keeps nothing of a file.
+ *
+ * @param fileName - Its extension tells the parser the kind of the file
+ * @param text - The content of the file
+ */
+export function parseSource(fileName: string, text: string): SourceFile {
+	compiler ??= new API();
+	const lease = compiler.createSourceFile(fileName, text);
+	lease.dispose();
+	return lease.sourceFile;
+}
 
 /**
  * The host that a source file of a framework is fetched from. A citation of such a file is written as the
@@ -19,20 +49,21 @@ export function isSourcePage(page: string): boolean {
 }
 
 /** The names that a binding introduces, down through a destructuring pattern. */
-function boundNames(name: ts.BindingName): string[] {
-	if (ts.isIdentifier(name)) {
+function boundNames(name: BindingName): string[] {
+	if (isIdentifier(name)) {
 		return [name.text];
 	}
-	return name.elements.flatMap(element => (ts.isOmittedExpression(element) ? [] : boundNames(element.name)));
+	// A hole of an array pattern (`[, a]`) is an element without a name
+	return name.elements.flatMap(element => (element.name === undefined ? [] : boundNames(element.name)));
 }
 
 /** `exports.name = …` and `module.exports.name = …`: how a CommonJS file (Pug's runtime) declares what it exports. */
-function exportedName(statement: ts.Statement): string | null {
-	if (!ts.isExpressionStatement(statement) || !ts.isBinaryExpression(statement.expression)) {
+function exportedName(statement: Statement): string | null {
+	if (!isExpressionStatement(statement) || !isBinaryExpression(statement.expression)) {
 		return null;
 	}
 	const { left, operatorToken } = statement.expression;
-	if (operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isPropertyAccessExpression(left)) {
+	if (operatorToken.kind !== SyntaxKind.EqualsToken || !isPropertyAccessExpression(left)) {
 		return null;
 	}
 	const owner = left.expression.getText();
@@ -40,8 +71,8 @@ function exportedName(statement: ts.Statement): string | null {
 }
 
 /** Names of the top-level declarations a statement introduces. */
-function declaredNames(statement: ts.Statement): string[] {
-	if (ts.isVariableStatement(statement)) {
+function declaredNames(statement: Statement): string[] {
+	if (isVariableStatement(statement)) {
 		return statement.declarationList.declarations.flatMap(d => boundNames(d.name));
 	}
 	const exported = exportedName(statement);
@@ -49,11 +80,11 @@ function declaredNames(statement: ts.Statement): string[] {
 		return [exported];
 	}
 	if (
-		ts.isFunctionDeclaration(statement) ||
-		ts.isClassDeclaration(statement) ||
-		ts.isEnumDeclaration(statement) ||
-		ts.isTypeAliasDeclaration(statement) ||
-		ts.isInterfaceDeclaration(statement)
+		isFunctionDeclaration(statement) ||
+		isClassDeclaration(statement) ||
+		isEnumDeclaration(statement) ||
+		isTypeAliasDeclaration(statement) ||
+		isInterfaceDeclaration(statement)
 	) {
 		return statement.name === undefined ? [] : [statement.name.text];
 	}
@@ -79,7 +110,7 @@ function declaredNames(statement: ts.Statement): string[] {
  * TypeScript parser recovers from well enough to keep the top-level declarations apart.
  */
 export function extractDeclaration(text: string, name: string): Section {
-	const source = ts.createSourceFile('source.ts', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const source = parseSource('source.ts', text);
 	const units = source.statements
 		.filter(statement => declaredNames(statement).includes(name))
 		.map(statement =>

@@ -1,10 +1,19 @@
-import { parse } from '@typescript-eslint/typescript-estree';
+import { parseSync } from 'oxc-parser';
 import { describe, expect, test } from 'vitest';
 
 import { findGivenElements, rendersChildNodes, rendersLoop, rendersOnlyElements } from './renders-child-nodes.js';
 
+/** The statements of a piece of TSX, which has to parse: the parser recovers from an error and gives a tree anyway */
+function parse(code: string) {
+	const { program, errors } = parseSync('code.tsx', code);
+	if (errors.length > 0) {
+		throw new Error(`${code}: ${errors[0]!.message}`);
+	}
+	return program.body;
+}
+
 function toExpression(expression: string) {
-	const [statement] = parse(`<>${expression}</>`, { jsx: true }).body;
+	const [statement] = parse(`<>${expression}</>`);
 	if (statement?.type !== 'ExpressionStatement' || statement.expression.type !== 'JSXFragment') {
 		throw new Error(`${expression} is no child of a fragment`);
 	}
@@ -101,7 +110,7 @@ test.each([
 });
 
 test('a private method whose name is `map` is not the one of an array', () => {
-	const [statement] = parse('class A { #map() {} b() { this.#map(c => <i />); } }', { jsx: true }).body;
+	const [statement] = parse('class A { #map() {} b() { this.#map(c => <i />); } }');
 	const method = statement?.type === 'ClassDeclaration' ? statement.body.body[1] : undefined;
 	const call = method?.type === 'MethodDefinition' ? method.value.body?.body[0] : undefined;
 	const expression = call?.type === 'ExpressionStatement' ? call.expression : undefined;
