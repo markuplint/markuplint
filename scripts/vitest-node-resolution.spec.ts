@@ -87,9 +87,14 @@ describe('the specifiers the plugin refuses', () => {
 		const hook = plugin.load;
 		const handler = typeof hook === 'function' ? hook : hook?.handler;
 		const file = id as string;
-		// What Vite passes to `load` for a module that Vitest runs (server) and that has no import
-		// attributes (`LoadExtraOptions`).
-		const code = await handler?.call({} as never, file, { rawId: file, attributes: {}, ssr: true });
+		// What Vite passes to `load` for a module that Vitest runs (server), that has no import
+		// attributes and that is not a source phase import (`LoadExtraOptions`).
+		const code = await handler?.call({} as never, file, {
+			rawId: file,
+			attributes: {},
+			phase: 'evaluation',
+			ssr: true,
+		});
 		expect(code).toContain(JSON.stringify(`Cannot find package 'package.json' imported from ${root}`).slice(1, -1));
 	});
 
@@ -97,7 +102,12 @@ describe('the specifiers the plugin refuses', () => {
 		const hook = plugin.load;
 		const handler = typeof hook === 'function' ? hook : hook?.handler;
 		const file = import.meta.filename;
-		const code = await handler?.call({} as never, file, { rawId: file, attributes: {}, ssr: true });
+		const code = await handler?.call({} as never, file, {
+			rawId: file,
+			attributes: {},
+			phase: 'evaluation',
+			ssr: true,
+		});
 		expect(code).toBeNull();
 	});
 });
