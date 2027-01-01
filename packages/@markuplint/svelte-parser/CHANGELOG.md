@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **svelte-parser:** decode the attribute values of a scanned component ([8c46a03](https://github.com/markuplint/markuplint/commit/8c46a03e7457dc7155ab2bcd413ef8f3f566432d))
+* **svelte-parser:** end an attribute value where the compiler ends it ([628c116](https://github.com/markuplint/markuplint/commit/628c116e94e29b2bb86b93ff2e9047616fc16345)), closes [#5609](https://github.com/markuplint/markuplint/issues/5609)
+* **svelte-parser:** give both scripts of a component to the import resolver ([fbaedd3](https://github.com/markuplint/markuplint/commit/fbaedd39fd4acea6cd8080d7d6c1834fd3e05571))
+* **svelte-parser:** limit how many snippets a scan puts in place of the tags that call them ([20ba205](https://github.com/markuplint/markuplint/commit/20ba205f6f4e94305d7f6be19f2a958ff0acb8a8))
+* **svelte-parser:** read `<svelte:element>` and dynamic components as elements ([38fe7ff](https://github.com/markuplint/markuplint/commit/38fe7ff9e88b17c59b2d6200fff0bcd6891ac44f))
+* **svelte-parser:** read every tag of a block, and the elements after an `{#if}` in `{:else}` ([7e2bacb](https://github.com/markuplint/markuplint/commit/7e2bacba57047cb521bd2c7085348d1bf12447cf))
+* **svelte-parser:** read no attribute from a comment in a tag ([fb22de1](https://github.com/markuplint/markuplint/commit/fb22de1e5c31503bd79958d35104cf51e922b811))
+* **svelte-parser:** read the SVG at a root, a name in a string, and a doctype ([499f34d](https://github.com/markuplint/markuplint/commit/499f34d4ec4659ae3184145c34135a017c14f453))
+* **svelte-parser:** tell a tag that renders no element, or nothing ([005e5ac](https://github.com/markuplint/markuplint/commit/005e5acf320dca2a3edfaab586ff0ac7d8436091))
+
+### Features
+
+* **svelte-parser:** read the text as the compiler of Svelte writes it ([b9f9732](https://github.com/markuplint/markuplint/commit/b9f973243b2fae29f0946aeea2747a53427f5e8c))
+* **svelte-parser:** tell the names that a template declares ([564383c](https://github.com/markuplint/markuplint/commit/564383c89bda9498598cdfbd234d9d39f54dded0))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/svelte-parser

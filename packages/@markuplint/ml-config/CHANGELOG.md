@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **ml-config:** accept the severity info in the JSON Schema of the config ([34b2306](https://github.com/markuplint/markuplint/commit/34b230648fa62ed56e74d7554e11842464a18c57))
+* **ml-config:** merge specs written as a name or a list of names ([cdf2c04](https://github.com/markuplint/markuplint/commit/cdf2c045879e9499502e61a68ff2580c9d5b1878))
+* **ml-config:** turn on a rule by its severity, and insert a capture as it is ([1c7b93e](https://github.com/markuplint/markuplint/commit/1c7b93eed16ba73fdc7ff254bb5898414b145f0e)), closes [#x2F](https://github.com/markuplint/markuplint/issues/x2F)
+
+### Features
+
+* **ml-config:** add `dynamicAttrs` to the element of a pretender ([2bd4a20](https://github.com/markuplint/markuplint/commit/2bd4a2051fd0e4143669d69a7f24d05162170349))
+* **ml-config:** add a check of the severities of a configuration ([f189e64](https://github.com/markuplint/markuplint/commit/f189e64ef0dd1d6c19d5983d7b65fc4cb17d5b39))
+* **ml-config:** add the globalComponents option of pretenders ([51f96b7](https://github.com/markuplint/markuplint/commit/51f96b7f57df7c7fbed9ac30595bade3fccdb183))
+* **ml-config:** declare the texts and the tree that a component renders ([85ed362](https://github.com/markuplint/markuplint/commit/85ed362e7e0676c17538bcbdb04606b7825821be))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/ml-config

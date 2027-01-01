@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Features
+
+* **tagged-template-literal-parser:** find the templates with the native code ([8f2abb4](https://github.com/markuplint/markuplint/commit/8f2abb40543ea56b2791a25ffa4d2df0e9f634cf))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/test-tools

@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Features
+
+* **ml-ast:** add `MLParser#hasChildrenProp` ([895a966](https://github.com/markuplint/markuplint/commit/895a96670cb5f9fb6c611963cf66dbba7ffd89d4))
+* **ml-ast:** add the namespace of the content of an element ([867d16d](https://github.com/markuplint/markuplint/commit/867d16db32a2def6d6f45243e22bc9554d6fb012))
+* **ml-ast:** add the nodes that an expression renders in another place ([32f4bb3](https://github.com/markuplint/markuplint/commit/32f4bb3b0f7998278072d7791d486af40f5b9c7d))
+* **ml-ast:** add the properties of a node that the html parser moves or renames ([086a95d](https://github.com/markuplint/markuplint/commit/086a95d7d8be0dfc0689251adf3df8bcde73595a))
+* **ml-ast:** add the text readings of Astro, Vue and Svelte ([12a8ca2](https://github.com/markuplint/markuplint/commit/12a8ca2272df52720ad2a8821410329851a6582b))
+* **ml-ast:** add the text that a raw-text element renders ([ef49ddc](https://github.com/markuplint/markuplint/commit/ef49ddc7448241d69adf8a1c95cd2ecf6d08487f))
+* **ml-ast:** let a parser tell that a text starts in a CDATA section ([e024690](https://github.com/markuplint/markuplint/commit/e0246908014e9e7b2462f196da6dadc477dc223e))
+* **ml-ast:** name the element that has the start tag of one that is made again ([53d8a75](https://github.com/markuplint/markuplint/commit/53d8a75bcfe5e490047cfdac6fab53993468b5ba)), closes [#5382](https://github.com/markuplint/markuplint/issues/5382)
+* **ml-ast:** say how an element has got its name and its namespace ([55f1371](https://github.com/markuplint/markuplint/commit/55f1371c5ef3663fa56e314713570fabf539d805))
+* **ml-ast:** tell the statements whose tags are blocks beside their content ([bf69e51](https://github.com/markuplint/markuplint/commit/bf69e516abd6f431315d194f60b77c961c434f4f))
+* **ml-ast:** tell what a block renders, and to which slot an element is given ([c0a3e40](https://github.com/markuplint/markuplint/commit/c0a3e40800d49984808cde9e4307efeffebf9b86))
+* **ml-ast:** tell what an ignored tag is, and what a partial name starts with ([7d60456](https://github.com/markuplint/markuplint/commit/7d6045676168cd1cadfffacdc1aa5c77948fa34a))
+* **ml-ast:** tell where the expressions are in the value of an attribute ([e26353e](https://github.com/markuplint/markuplint/commit/e26353e0d0bd9cde0027624f06aac43939b55731))
+
+
 # [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
 
 ### Features

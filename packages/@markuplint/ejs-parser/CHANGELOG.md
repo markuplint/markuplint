@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **ejs-parser:** do not judge the content of a function by its parent ([5617b06](https://github.com/markuplint/markuplint/commit/5617b062701537d95c08e8eb13d26749be2c3310))
+* **ejs-parser:** read the branches of the conditions and the loops ([c5b0acc](https://github.com/markuplint/markuplint/commit/c5b0acc09897d8dfc643a84d183528a0c0825aca))
+* **ejs-parser:** tell the code that renders nothing, and the output that is a text ([4df2130](https://github.com/markuplint/markuplint/commit/4df2130da76e7a2e89caa558489e1a848f54d441))
+
+### Features
+
+* **ejs-parser:** tell an output from a comment ([0633000](https://github.com/markuplint/markuplint/commit/063300019ff3868be1171e3d4f4865fb72154b0c))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/ejs-parser

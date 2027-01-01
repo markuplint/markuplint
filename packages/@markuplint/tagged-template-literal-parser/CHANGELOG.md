@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **tagged-template-literal-parser:** declare the dependency on TypeScript ([494f693](https://github.com/markuplint/markuplint/commit/494f693d2f009844686a2184215ebb6d0a73f762))
+* **tagged-template-literal-parser:** end an expression where the code ends it ([1d329b6](https://github.com/markuplint/markuplint/commit/1d329b6e331c1e5428621c79f0aa5ef50ec2c169))
+* **tagged-template-literal-parser:** give a syntax error the position of the wrong character ([7a248b3](https://github.com/markuplint/markuplint/commit/7a248b3bf521b2d56b1b74c55465cbd02f204229))
+
+### Features
+
+* **tagged-template-literal-parser:** find the templates with the native code ([8f2abb4](https://github.com/markuplint/markuplint/commit/8f2abb40543ea56b2791a25ffa4d2df0e9f634cf))
+* **tagged-template-literal-parser:** tell that the markup is in pieces in code ([6cfc231](https://github.com/markuplint/markuplint/commit/6cfc2312ffbaa85623cd46d65c1d20fb9dd14be9))
+
+### Performance Improvements
+
+* **tagged-template-literal-parser:** parse each template alone ([484309b](https://github.com/markuplint/markuplint/commit/484309b942cd9a089faf24522739a04a7d2925bc))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/tagged-template-literal-parser

@@ -3,6 +3,51 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* decide an allowed-in-body link by what is written ([4d7d2ae](https://github.com/markuplint/markuplint/commit/4d7d2ae19a6ba31232ac3e8b3d1601465e5cd2c2))
+* **html-spec:** allow blocking on a link rel=expect ([b2670c0](https://github.com/markuplint/markuplint/commit/b2670c005b302d464200bff3b420fa1e43f4892f)), closes [#5704](https://github.com/markuplint/markuplint/issues/5704)
+* **html-spec:** allow HTML, SVG and Content MathML in MathML ([20c3eac](https://github.com/markuplint/markuplint/commit/20c3eacab3c400d31b9a4452644f3a02ebdb2b5d)), closes [#5706](https://github.com/markuplint/markuplint/issues/5706)
+* **ml-spec:** compute a name in a time that grows with the number of the elements ([2583457](https://github.com/markuplint/markuplint/commit/25834576ad26cd7fe7cea963593cecb048c259b6)), closes [#5572](https://github.com/markuplint/markuplint/issues/5572)
+* **ml-spec:** compute names and roles from what is rendered, without one asking the other again ([a481af2](https://github.com/markuplint/markuplint/commit/a481af2bde9f72cf99fddbceade1b7668c0a0fdd))
+* **ml-spec:** do not compute a state from an attribute whose value is not told ([0975a30](https://github.com/markuplint/markuplint/commit/0975a30d132e4f5a993510fa0cddf34b6798bcce))
+* **ml-spec:** do not decide aria-owns or ARIA conditions on what the markup does not tell ([774224b](https://github.com/markuplint/markuplint/commit/774224b75fd9d7e209b93b7dd25f1453f743ac28))
+* **ml-spec:** do not require a state that the element gives itself ([00f01b0](https://github.com/markuplint/markuplint/commit/00f01b08db4935c0b976430df43a29dde4ebef8e))
+* **ml-spec:** do not tell the role of a cell whose table is not in the markup ([818c7b2](https://github.com/markuplint/markuplint/commit/818c7b208bc21e42a6ee16877d35df722aada508))
+* **ml-spec:** end the computation of the owners when a role asks for them ([8268154](https://github.com/markuplint/markuplint/commit/826815445925d8c61564801d4bc16b13f5221c1d))
+* **ml-spec:** keep a string that both arrays have in mergeArray ([fdaf2e0](https://github.com/markuplint/markuplint/commit/fdaf2e082317c50b0c20cc6c4018114772c76ef0))
+* **ml-spec:** keep an answer about an element only while it is read as it is rendered ([9a0bd68](https://github.com/markuplint/markuplint/commit/9a0bd6899cc7fd88a1df657b9817dbc08f792c57))
+* **ml-spec:** leave to code only the states that code may set ([73b7579](https://github.com/markuplint/markuplint/commit/73b75793e0d8abc5d29c398cad521703c0773746))
+* **ml-spec:** leave what is not displayed or closed out of a name ([8fb2017](https://github.com/markuplint/markuplint/commit/8fb2017814afbeb841e0ecbc4a94c7ed038592ed))
+* **ml-spec:** name an img in a figure from its figcaption ([4b1f52b](https://github.com/markuplint/markuplint/commit/4b1f52b9d19270d7ae34648d5d8ab28901ebf8b2))
+* **ml-spec:** name an option and an optgroup from their label ([b6ed2d4](https://github.com/markuplint/markuplint/commit/b6ed2d4e865aa609131e24bce9ffa3c4e778fb79))
+* **ml-spec:** read a style that code writes a part of by its own declarations ([58e299f](https://github.com/markuplint/markuplint/commit/58e299f3caac8ac2db21b3fd57c79ff75673fe95))
+* **ml-spec:** read an element whose hidden attribute is always output as hidden ([841f769](https://github.com/markuplint/markuplint/commit/841f76930f2f8320208e2cef8e6ba8caa376a8fd))
+* **ml-spec:** read no name from the content of an element that does not render it ([9de38d2](https://github.com/markuplint/markuplint/commit/9de38d2d049d8fa53a03d2f7fc796e495c5d333c)), closes [#5537](https://github.com/markuplint/markuplint/issues/5537)
+* **ml-spec:** read the content of a descendant before its title in a name ([59c3561](https://github.com/markuplint/markuplint/commit/59c3561d21a72d14d8598d772219aaa2ad5c1316))
+* **ml-spec:** read the role that an element has for what is in it ([5619034](https://github.com/markuplint/markuplint/commit/561903413204e9cfbed00e9dfdb7898f57eebfb2)), closes [#1265](https://github.com/markuplint/markuplint/issues/1265)
+* **ml-spec:** read the style directives of Svelte as they are written ([08e1a14](https://github.com/markuplint/markuplint/commit/08e1a146aef1336a14b8eb98152546d48c8f9ad1))
+* **ml-spec:** settle the name, the labels and the spec of an element ([9b205cd](https://github.com/markuplint/markuplint/commit/9b205cdd1e994791901cdd9fa8f32a4f8cbaee96))
+* **ml-spec:** settle the names and roles that depend on each other ([ce67062](https://github.com/markuplint/markuplint/commit/ce67062726168d5974f84807aee83ad2fbeb57f3))
+* **ml-spec:** take a datalist and what is in it for not rendered ([5305a01](https://github.com/markuplint/markuplint/commit/5305a019eed1701ee8b6a3568d00b9b0d931bf2f))
+* **ml-spec:** take visibility as inherited when a style attribute sets it ([16b940e](https://github.com/markuplint/markuplint/commit/16b940ec2795de3b9b8b0307d0bafdaabc283bf8))
+* **ml-spec:** tell in one place whether the markup hides an element ([13270b3](https://github.com/markuplint/markuplint/commit/13270b335154eadf5438e55d495621fa6ad38af9))
+
+### Features
+
+* **ml-spec:** add a flag for a directive that renders the content of a `<template>` ([32ce2d4](https://github.com/markuplint/markuplint/commit/32ce2d4249b156aa71ad630aa6ee90c764e15932))
+* **ml-spec:** add containertiming and containertimingignore to the global attributes ([10d2eca](https://github.com/markuplint/markuplint/commit/10d2eca30d8fd7191917d0292063e355074c12fb))
+* **ml-spec:** add rendersTemplateContentElsewhere to a directive ([8e77ad7](https://github.com/markuplint/markuplint/commit/8e77ad710eec17848a3573ed2602853de116d95f))
+* **ml-spec:** export getExplicitRole ([2565512](https://github.com/markuplint/markuplint/commit/2565512272ffa4d1053f6f7b2404857122e3ee27))
+* **ml-spec:** tell which elements have no character reference in their text ([279f365](https://github.com/markuplint/markuplint/commit/279f3658017da47bdbb4687e59b2a1620b0b4828))
+
+### Performance Improvements
+
+* **ml-spec:** compute the permitted roles only for a written role ([83fb99c](https://github.com/markuplint/markuplint/commit/83fb99c9d3da632d0520362577e1748e5d3ca677))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 ### Bug Fixes

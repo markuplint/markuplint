@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **vue-spec:** accept indeterminate on a checkbox ([e68cef3](https://github.com/markuplint/markuplint/commit/e68cef33877d43765b5d48a2fb5d158197fabbf2)), closes [#5714](https://github.com/markuplint/markuplint/issues/5714)
+* **vue-spec:** declare that a binding of `innerHTML` gives the content without `.prop` ([61feca8](https://github.com/markuplint/markuplint/commit/61feca8e51226bbc05785c9c722992410a91de52))
+* **vue-spec:** tell which directives render the content of a `<template>` ([19f60be](https://github.com/markuplint/markuplint/commit/19f60be193d384fc67d4216ddc12f2ec6081693b))
+* **vue-spec:** treat containertimingignore and credentialless as Boolean attributes ([04fd7ad](https://github.com/markuplint/markuplint/commit/04fd7ad9c1ef028f66a67effe224fa47fd6f0cb5))
+
+### Features
+
+* **vue-spec:** tell that `v-text` gives the text of an element, and `v-show` its display ([484ea50](https://github.com/markuplint/markuplint/commit/484ea50be2285fdb4ffebc0e9670ddb57525524c))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 ### Features

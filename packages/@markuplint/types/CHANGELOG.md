@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **types:** check the number of items of a list type ([4aeffb3](https://github.com/markuplint/markuplint/commit/4aeffb39ff14188391604dbef72c74eb98ff8bae))
+* **types:** check the whole of a date, a time and a duration ([7eac81f](https://github.com/markuplint/markuplint/commit/7eac81fcb6ef2c47376902efdcc4976067b21b7a))
+* **types:** read the tag that bcp-47 v3 parses ([b5e490c](https://github.com/markuplint/markuplint/commit/b5e490c16ae268d86a508c94469796f75ad4112c))
+* **types:** reject a time-zone offset of zero with a minus sign ([f2aca3e](https://github.com/markuplint/markuplint/commit/f2aca3e04ebf10cd3990c1bb6a1d0f20272de1cd))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 ### Bug Fixes

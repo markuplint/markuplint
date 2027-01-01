@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* declare the packages that the types of the parsers import ([e15ea81](https://github.com/markuplint/markuplint/commit/e15ea81aae831eea798ee00884c5e1b2cc148008)), closes [#5436](https://github.com/markuplint/markuplint/issues/5436)
+* **liquid-parser:** do not judge the content of a custom tag by its parent ([cfed501](https://github.com/markuplint/markuplint/commit/cfed50112b249b954350fb1972b8b365ab4d985a))
+* **liquid-parser:** read the branches of the conditions and the loops ([a048fe4](https://github.com/markuplint/markuplint/commit/a048fe448f481295e2e2237e0c8143cea32bf247))
+* **liquid-parser:** tell the tags that render nothing ([f3cc568](https://github.com/markuplint/markuplint/commit/f3cc568bde1b54f7ff7cfdc85b9ca04b01ebda8f))
+
+### Features
+
+* **liquid-parser:** tell that an output renders something ([b24d8c1](https://github.com/markuplint/markuplint/commit/b24d8c12542087739cf7e15f19856da2fe8885e7))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/liquid-parser

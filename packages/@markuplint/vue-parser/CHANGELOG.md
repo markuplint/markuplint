@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **vue-parser:** decode the attribute values of a scanned component ([fd68b0a](https://github.com/markuplint/markuplint/commit/fd68b0ad70ff6e0d0db4ed996a42dfe04157d4a8))
+* **vue-parser:** keep the name of a slot as it is written ([6466f6f](https://github.com/markuplint/markuplint/commit/6466f6f15cbd8f433af7c2f5e2a897a1cd28df94))
+* **vue-parser:** read every comment, and a file whatever is before its template ([e047c91](https://github.com/markuplint/markuplint/commit/e047c911ca55b57c474f2e2d83c1abf087e2648a))
+* **vue-parser:** read the SVG at a root, a name in a string, and a file that ends in an end tag ([351bbb5](https://github.com/markuplint/markuplint/commit/351bbb5b5f71098f0c39d31934491beecbaf2f87))
+* **vue-parser:** take an empty script setup for none ([1823323](https://github.com/markuplint/markuplint/commit/1823323a4bd9e98a592de184ded98cbf044355a7))
+* **vue-parser:** tell that a mustache renders no element ([0f7ef14](https://github.com/markuplint/markuplint/commit/0f7ef14e9f996ca5d4c636c7bc3497cff8e00144))
+
+### Features
+
+* **vue-parser:** read the text as the compiler of Vue writes it ([bea576a](https://github.com/markuplint/markuplint/commit/bea576a5fb1872855b7ee7eefc709d1014f93c19))
+* **vue-parser:** tell the slot that a component names itself, and the tree of a template ([2d2c2a3](https://github.com/markuplint/markuplint/commit/2d2c2a38e6512775699562567102003132b0946b))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/vue-parser

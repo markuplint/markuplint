@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **php-parser:** do not judge the content of a function by its parent ([db1d447](https://github.com/markuplint/markuplint/commit/db1d447b7a88f59730d7aa159974ecf82ab588e1))
+* **php-parser:** read the branches of the conditions and the loops ([b27c4a2](https://github.com/markuplint/markuplint/commit/b27c4a290ccf09a5304f500b975e76e6086eebb9))
+* **php-parser:** tell the code that renders nothing ([40be15f](https://github.com/markuplint/markuplint/commit/40be15f739305419b4e370a793931dc5513dcae4))
+
+### Features
+
+* **php-parser:** tell that an output renders something ([ae4a9c5](https://github.com/markuplint/markuplint/commit/ae4a9c5ffd12c7d027fc4a04cbf5df478e7b0466))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/php-parser

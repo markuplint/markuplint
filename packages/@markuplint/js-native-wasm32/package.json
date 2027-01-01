@@ -1,6 +1,6 @@
 {
 	"name": "@markuplint/js-native-wasm32",
-	"version": "5.11.0",
+	"version": "5.12.0",
 	"description": "The code of @markuplint/js-native in WebAssembly, for where its native code cannot be loaded.",
 	"repository": {
 		"type": "git",

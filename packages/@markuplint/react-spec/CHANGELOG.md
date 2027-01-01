@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **react-spec:** declare that `children` gives the content of an element ([03dc423](https://github.com/markuplint/markuplint/commit/03dc423c317fbae5cc23b8845df3f9db20a69c9d))
+* **react-spec:** treat containertimingignore and credentialless as Boolean attributes ([2ea1c7e](https://github.com/markuplint/markuplint/commit/2ea1c7ec12648564c07f1225d409bbb3f649534b))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 ### Features

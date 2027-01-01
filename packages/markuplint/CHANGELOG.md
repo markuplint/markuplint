@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **markuplint:** accept info in --severity-parse-error and --severity-deprecation ([254ba5a](https://github.com/markuplint/markuplint/commit/254ba5a8f73fcbe5b172cf7c052b75d9f7aded43))
+* **markuplint:** check the severity that the api and the command line give ([dde88a3](https://github.com/markuplint/markuplint/commit/dde88a345b8a7d385ccbc41361486203c398ce13)), closes [#5546](https://github.com/markuplint/markuplint/issues/5546)
+* **markuplint:** keep the code of setCode() while there is nothing to lint with ([1d7eda9](https://github.com/markuplint/markuplint/commit/1d7eda970a93546526a69e71a2e3017e819c3e5e))
+* **markuplint:** print a violation at its place in the source ([2a09520](https://github.com/markuplint/markuplint/commit/2a09520aa8bc80c3df65048d37498951b5c2c6b2))
+* **markuplint:** tell invalid values of flags and give info a look of its own ([887cbde](https://github.com/markuplint/markuplint/commit/887cbdeb3196e2d4b255a6aae3c480b6d434dd97)), closes [#5528](https://github.com/markuplint/markuplint/issues/5528) [#5529](https://github.com/markuplint/markuplint/issues/5529)
+* **rules:** report a mixed aria-checked only where the role takes mixed ([c0358b5](https://github.com/markuplint/markuplint/commit/c0358b5164e0f7a1f4be7df1bbc6d3a0d5e37049))
+
+### Features
+
+* **markuplint:** scan the components once for all the files of a run ([6747ca5](https://github.com/markuplint/markuplint/commit/6747ca58c548c18db2842c901ed2fe5ac2d99231)), closes [#5434](https://github.com/markuplint/markuplint/issues/5434)
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package markuplint

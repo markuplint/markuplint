@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* declare the packages that the types of the parsers import ([e15ea81](https://github.com/markuplint/markuplint/commit/e15ea81aae831eea798ee00884c5e1b2cc148008)), closes [#5436](https://github.com/markuplint/markuplint/issues/5436)
+* **smarty-parser:** do not judge the content of a block plugin by its parent ([d055ea8](https://github.com/markuplint/markuplint/commit/d055ea891cc9cdb669413211fde797552cb11aaa))
+* **smarty-parser:** read the branches of the conditions and the loops ([d1a3dbd](https://github.com/markuplint/markuplint/commit/d1a3dbd2cb3d0f575d71e38fb8765a8d7c123dcd))
+* **smarty-parser:** tell the tags that render nothing ([ab36866](https://github.com/markuplint/markuplint/commit/ab3686671a27f2f33564b4647f8cdccde78b2f19))
+
+### Features
+
+* **smarty-parser:** tell an output from a comment ([31b1d44](https://github.com/markuplint/markuplint/commit/31b1d44fe2c01712e2af915c8d046e110a86bbc6))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/smarty-parser

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Features
+
+* **i18n:** add the messages of `no-stray-start-tag-or-doctype` ([ed7eed4](https://github.com/markuplint/markuplint/commit/ed7eed455506a7784ac14661952e00285029b51e))
+* **i18n:** add the number of items of a list ([ed5a52f](https://github.com/markuplint/markuplint/commit/ed5a52f53db5b8642a844bb720a29195a322e59e))
+
+
 # [5.10.0](https://github.com/markuplint/markuplint/compare/v5.9.0...v5.10.0) (2026-12-17)
 
 **Note:** Version bump only for package @markuplint/i18n

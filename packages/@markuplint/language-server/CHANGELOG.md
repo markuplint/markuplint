@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [5.12.0](https://github.com/markuplint/markuplint/compare/v5.11.0...v5.12.0) (2027-01-01)
+
+### Bug Fixes
+
+* **language-server:** deprecate "!cwd" in the entries of workingDirectories ([be3de76](https://github.com/markuplint/markuplint/commit/be3de7668a94797cd5c65a0826d5965cefd56d37))
+* **language-server:** label a value that is known only at run time as unknown ([50d0307](https://github.com/markuplint/markuplint/commit/50d03078c01e492832f9d4a0ef08e6956a266250))
+* **language-server:** lint an edit made before the first result of a document ([bd399df](https://github.com/markuplint/markuplint/commit/bd399dfe16c268731f0b476886a61f7f56c203a8)), closes [#5424](https://github.com/markuplint/markuplint/issues/5424)
+* **language-server:** tell that the bundled version reads parsers of the project ([f281343](https://github.com/markuplint/markuplint/commit/f281343fee64c2e825797baca79949d68eb0f3e0))
+
+
 # [5.11.0](https://github.com/markuplint/markuplint/compare/v5.10.0...v5.11.0) (2026-12-19)
 
 **Note:** Version bump only for package @markuplint/language-server
