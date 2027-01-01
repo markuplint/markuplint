@@ -2147,7 +2147,7 @@ test.each([
 	expect(violations).toStrictEqual([]);
 });
 
-test('[no-unknown-attr-123] Vue: only a checkbox takes indeterminate', async () => {
+test('[no-unknown-attr-123] Vue: indeterminate is a known name on every input', async () => {
 	const code = '<template><input type="text" indeterminate></template>';
 	const { violations } = await mlRuleTest(rule, code, VUE_PARSER_AND_SPEC);
 	expect(violations).toStrictEqual([]);

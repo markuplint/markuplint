@@ -8862,3 +8862,59 @@ test('[permitted-contents-583] JSX: a link of MathML in an expression in an anno
 	const { violations } = await mlRuleTest(rule, code, JSX);
 	expect(violations).toStrictEqual([notInMathML('text node', 'a', 89, 'b')]);
 });
+
+test.each([
+	'<math><mtext><math><mi><a href="/">a</a></mi></math></mtext></math>',
+	'<math><mtext><a href="/"><b>a</b></a></mtext></math>',
+])('[permitted-contents-584] JSX: a link in a math that a token element has: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, JSX);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-contents-585] JSX: a link of MathML in a fragment of a token element has no text', async () => {
+	const { violations } = await mlRuleTest(rule, '<><mi><math><mrow><a href="/">b</a></mrow></math></mi></>', JSX);
+	expect(violations).toStrictEqual([notInMathML('text node', 'a', 31, 'b')]);
+});
+
+test.each([
+	'<math><mmultiscripts><mi>x</mi></mmultiscripts></math>',
+	'<math><mmultiscripts><mi>x</mi><mn>1</mn><mn>2</mn><mn>3</mn><none></none></mmultiscripts></math>',
+	'<math><mmultiscripts><mi>x</mi><mprescripts></mprescripts><none></none><mn>1</mn></mmultiscripts></math>',
+	'<math><mmultiscripts><ci>x</ci><mn>1</mn><mn>2</mn><mprescripts></mprescripts><mn>3</mn><mn>4</mn></mmultiscripts></math>',
+])('[permitted-contents-586] mmultiscripts: a base and its scripts: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<math><mmultiscripts></mmultiscripts></math>',
+		'Require an element. (Need "mml|semantics, :model(MathMLContent), :model(MathMLPresentation)")',
+		7,
+		'<mmultiscripts>',
+	],
+	[
+		'<math><mmultiscripts><none></none></mmultiscripts></math>',
+		'Require an element. (Need "mml|semantics, :model(MathMLContent), :model(MathMLPresentation)")',
+		7,
+		'<mmultiscripts>',
+	],
+	[
+		'<math><mmultiscripts><mi>x</mi><mprescripts></mprescripts><mprescripts></mprescripts></mmultiscripts></math>',
+		'The "mprescripts" element is not allowed in the "mmultiscripts" element in this context',
+		59,
+		'<mprescripts>',
+	],
+])('[permitted-contents-587] mmultiscripts: what the schema does not take: %s', async (code, message, col, raw) => {
+	const { violations } = await mlRuleTest(rule, code);
+	expect(violations).toStrictEqual([{ severity: 'error', line: 1, col, message, raw }]);
+});
+
+test.each([
+	'<math><mmultiscripts><mi>x</mi>{scripts}</mmultiscripts></math>',
+	'<math><mmultiscripts><mi>x</mi><Scripts /></mmultiscripts></math>',
+	'<math><mmultiscripts>{parts}</mmultiscripts></math>',
+])('[permitted-contents-588] JSX: code may render the scripts of mmultiscripts: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, JSX);
+	expect(violations).toStrictEqual([]);
+});

@@ -1759,3 +1759,19 @@ test('[no-disallowed-attr-129] blocking on a link whose rel is known only at run
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+test('[no-disallowed-attr-130] Vue: only a checkbox takes indeterminate', async () => {
+	const { violations } = await mlRuleTest(rule, '<template><input type="text" indeterminate></template>', {
+		parser: { '.*': '@markuplint/vue-parser' },
+		specs: { '.*': '@markuplint/vue-spec' },
+	});
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 30,
+			message: 'The "indeterminate" attribute is disallowed',
+			raw: 'indeterminate',
+		},
+	]);
+});

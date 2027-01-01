@@ -23,6 +23,7 @@
 {"col":45,"line":14,"message":"The \"numalign\" attribute is non-standard","raw":"numalign","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":55,"line":14,"message":"The \"numalign\" attribute expects either \"left\", \"center\", \"right\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":24,"line":15,"message":"The \"mathvariant\" attribute expects \"normal\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":7,"line":16,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<mmultiscripts subscriptshift=\"\" superscriptshift=\"\">","ruleId":"permitted-contents","severity":"error"}
 {"col":22,"line":16,"message":"The \"subscriptshift\" attribute is deprecated","raw":"subscriptshift","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":22,"line":16,"message":"The \"subscriptshift\" attribute is non-standard","raw":"subscriptshift","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":40,"line":16,"message":"The \"superscriptshift\" attribute is deprecated","raw":"superscriptshift","ruleId":"no-deprecated-attr","severity":"warning"}
@@ -47,6 +48,7 @@
 {"col":43,"line":20,"message":"The \"lspace\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":54,"line":20,"message":"The \"voffset\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":63,"line":20,"message":"The \"width\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":7,"line":22,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<mmultiscripts>","ruleId":"permitted-contents","severity":"error"}
 {"col":7,"line":23,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<mroot>","ruleId":"permitted-contents","severity":"error"}
 {"col":22,"line":26,"message":"The \"depth\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":32,"line":26,"message":"The \"height\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
