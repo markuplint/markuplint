@@ -81,6 +81,8 @@ export type Hints = {
 	/** The element that does not take the node, when it is not the one whose children are validated */
 	owner?: Element;
 	transparent?: Element;
+	/** The selectors of which the missing node had to match one */
+	alternatives?: readonly string[];
 	missing?: {
 		barelyMatchedElements?: number;
 		need?: string;

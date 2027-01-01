@@ -45,6 +45,7 @@ export type Category =
   | "#SVGStructurallyExternal"
   | "#SVGTextContent"
   | "#SVGTextContentChild"
+  | "#MathMLContent"
   | "#MathMLPresentation"
   | "#MathMLScript"
   | "#MathMLTabular";

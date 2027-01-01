@@ -1,11 +1,11 @@
 // https://www.w3.org/TR/mathml-core/#fractions-mfrac
 {
 	"contentModel": {
+		// MathML Core §3.3.2 — mfrac requires exactly two children
+		// (numerator and denominator).
 		"contents": [
 			{
-				// MathML Core §3.3.2 — mfrac requires exactly two children
-				// (numerator and denominator).
-				"require": [":model(MathMLPresentation)", "mml|semantics", "#text"],
+				"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
 				"min": 2,
 				"max": 2
 			}

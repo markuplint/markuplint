@@ -106,7 +106,6 @@
 {"input":"<math><mi>x</mi><annotation-xml encoding=\"text/html\"><p/></annotation-xml></math>","of":"lint"}
 [{"ruleId":"no-empty-palpable-content","raw":"<p/>","line":1,"col":54,"message":"The element should not empty","severity":"warning"}]
 [{"ruleId":"permitted-contents","raw":"<annotation-xml encoding=\"text/html\">","line":1,"col":17,"message":"The \"annotation-xml\" element is not allowed in the \"math\" element in this context","severity":"error"}]
-[{"ruleId":"permitted-contents","raw":"<p/>","line":1,"col":54,"message":"The \"p\" element is not allowed in the \"annotation-xml\" element in this context","severity":"error"}]
 {"input":"<math><mi>x</mi><annotation-xml encoding=\"text/html\"><p/></annotation-xml></math>","of":"lint fix"}
 [{"name":"fix","fixedCode":null,"summary":{"firstPassEdits":[],"passCount":0,"reachedMaxPasses":false,"totalApplied":0,"totalSkipped":0}}]
 {"input":"<A.B.C d=\"e\"><A.B/></A.B.C>","of":"lint"}

@@ -4,11 +4,11 @@
 {"line":6,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
 {"line":6,"col":7,"raw":"<a href=\"\">","categories":["#MathMLPresentation","#flow","#interactive","#palpable","#phrasing"]}
 {"line":7,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":7,"col":7,"raw":"<a>","categories":["#MathMLPresentation","#flow","#palpable","#phrasing"]}
-{"line":7,"col":10,"raw":"<annotation encoding=\"\" src=\"\">","categories":[]}
+{"line":7,"col":7,"raw":"<semantics>","categories":[]}
+{"line":7,"col":18,"raw":"<annotation encoding=\"\" src=\"\">","categories":[]}
 {"line":8,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":8,"col":7,"raw":"<a>","categories":["#MathMLPresentation","#flow","#palpable","#phrasing"]}
-{"line":8,"col":10,"raw":"<annotation-xml encoding=\"\" src=\"\">","categories":[]}
+{"line":8,"col":7,"raw":"<semantics>","categories":[]}
+{"line":8,"col":18,"raw":"<annotation-xml encoding=\"\" src=\"\">","categories":[]}
 {"line":9,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
 {"line":9,"col":7,"raw":"<maction actiontype=\"\" selection=\"\">","categories":["#MathMLPresentation"]}
 {"line":10,"col":1,"raw":"<math alttext=\"\" display=\"\" xmlns=\"\">","categories":["#embedded","#flow","#palpable","#phrasing"]}
@@ -35,8 +35,8 @@
 {"line":21,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
 {"line":21,"col":7,"raw":"<mphantom>","categories":["#MathMLPresentation"]}
 {"line":22,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":22,"col":7,"raw":"<a>","categories":["#MathMLPresentation","#flow","#palpable","#phrasing"]}
-{"line":22,"col":10,"raw":"<mprescripts>","categories":[]}
+{"line":22,"col":7,"raw":"<mmultiscripts>","categories":["#MathMLPresentation","#MathMLScript"]}
+{"line":22,"col":22,"raw":"<mprescripts>","categories":[]}
 {"line":23,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
 {"line":23,"col":7,"raw":"<mroot>","categories":["#MathMLPresentation"]}
 {"line":24,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
@@ -58,13 +58,14 @@
 {"line":32,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
 {"line":32,"col":7,"raw":"<mtable align=\"\" columnalign=\"\" columnlines=\"\" columnspacing=\"\" frame=\"\" framespacing=\"\" rowalign=\"\" rowlines=\"\" rowspacing=\"\" width=\"\">","categories":["#MathMLPresentation","#MathMLTabular"]}
 {"line":33,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":33,"col":7,"raw":"<a>","categories":["#MathMLPresentation","#flow","#palpable","#phrasing"]}
-{"line":33,"col":10,"raw":"<mtd columnalign=\"\" columnspan=\"\" rowalign=\"\" rowspan=\"\">","categories":["#MathMLTabular"]}
+{"line":33,"col":7,"raw":"<mtable>","categories":["#MathMLPresentation","#MathMLTabular"]}
+{"line":33,"col":15,"raw":"<mtr>","categories":["#MathMLTabular"]}
+{"line":33,"col":20,"raw":"<mtd columnalign=\"\" columnspan=\"\" rowalign=\"\" rowspan=\"\">","categories":["#MathMLTabular"]}
 {"line":34,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
 {"line":34,"col":7,"raw":"<mtext>","categories":["#MathMLPresentation"]}
 {"line":35,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
-{"line":35,"col":7,"raw":"<a>","categories":["#MathMLPresentation","#flow","#palpable","#phrasing"]}
-{"line":35,"col":10,"raw":"<mtr columnalign=\"\" rowalign=\"\">","categories":["#MathMLTabular"]}
+{"line":35,"col":7,"raw":"<mtable>","categories":["#MathMLPresentation","#MathMLTabular"]}
+{"line":35,"col":15,"raw":"<mtr columnalign=\"\" rowalign=\"\">","categories":["#MathMLTabular"]}
 {"line":36,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}
 {"line":36,"col":7,"raw":"<munder accentunder=\"\">","categories":["#MathMLPresentation"]}
 {"line":37,"col":1,"raw":"<math>","categories":["#embedded","#flow","#palpable","#phrasing"]}

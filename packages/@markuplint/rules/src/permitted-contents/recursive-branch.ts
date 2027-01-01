@@ -72,7 +72,8 @@ export function recursiveBranch(
 			type: result.type,
 			zeroMatch: result.zeroMatch,
 			query: result.query,
-			hint: result.hint,
+			// Any of them would have done, so a report names them all. `query` stays one selector, as it is matched again
+			hint: { ...result.hint, alternatives: model },
 		});
 	}
 

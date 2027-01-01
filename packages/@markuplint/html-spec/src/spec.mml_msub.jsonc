@@ -1,17 +1,11 @@
 // https://www.w3.org/TR/mathml-core/#subscripts-and-superscripts-msub-msup-msubsup
 {
 	"contentModel": {
+		// MathML Core §3.4.1 — msub requires exactly two children
+		// (base and subscript).
 		"contents": [
 			{
-				// MathML Core §3.4.1 — msub requires exactly two children
-				// (base and subscript).
-				"require": [
-					":model(MathMLPresentation)",
-					"mml|semantics",
-					"mml|annotation",
-					"mml|annotation-xml",
-					"#text"
-				],
+				"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
 				"min": 2,
 				"max": 2
 			}

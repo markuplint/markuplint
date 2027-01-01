@@ -1,8 +1,10 @@
 {"col":1,"line":1,"message":"Require a heading of level 1","raw":"<","ruleId":"require-h1","severity":"warning"}
 {"col":1,"line":3,"message":"Require an element. (Need \"title\")","raw":"<head>","ruleId":"permitted-contents","severity":"error"}
 {"col":7,"line":6,"message":"The element should not empty","raw":"<a href=\"\">","ruleId":"no-empty-palpable-content","severity":"warning"}
-{"col":32,"line":7,"message":"The \"encoding\" attribute must not be empty. It expects the MIME Type format (https://mimesniff.spec.whatwg.org/#valid-mime-type)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":36,"line":8,"message":"The \"encoding\" attribute must not be empty. It expects the MIME Type format (https://mimesniff.spec.whatwg.org/#valid-mime-type)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":7,"line":7,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<semantics>","ruleId":"permitted-contents","severity":"error"}
+{"col":40,"line":7,"message":"The \"encoding\" attribute must not be empty","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":7,"line":8,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<semantics>","ruleId":"permitted-contents","severity":"error"}
+{"col":44,"line":8,"message":"The \"encoding\" attribute must not be empty","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":7,"line":9,"message":"The \"maction\" element is deprecated","raw":"<maction actiontype=\"\" selection=\"\">","ruleId":"no-deprecated-element","severity":"warning"}
 {"col":16,"line":9,"message":"The \"actiontype\" attribute is deprecated","raw":"actiontype","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":30,"line":9,"message":"The \"selection\" attribute is deprecated","raw":"selection","ruleId":"no-deprecated-attr","severity":"warning"}
@@ -12,7 +14,7 @@
 {"col":17,"line":11,"message":"The \"notation\" attribute is non-standard","raw":"notation","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":7,"line":13,"message":"The \"mfenced\" element is deprecated","raw":"<mfenced close=\"\" open=\"\" separators=\"\">","ruleId":"no-deprecated-element","severity":"warning"}
 {"col":7,"line":13,"message":"The \"mfenced\" element is non-standard","raw":"<mfenced close=\"\" open=\"\" separators=\"\">","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":7,"line":14,"message":"Require an element. (Need \"#text\")","raw":"<mfrac denomalign=\"\" linethickness=\"\" numalign=\"\">","ruleId":"permitted-contents","severity":"error"}
+{"col":7,"line":14,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<mfrac denomalign=\"\" linethickness=\"\" numalign=\"\">","ruleId":"permitted-contents","severity":"error"}
 {"col":14,"line":14,"message":"The \"denomalign\" attribute is deprecated","raw":"denomalign","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":14,"line":14,"message":"The \"denomalign\" attribute is non-standard","raw":"denomalign","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":26,"line":14,"message":"The \"denomalign\" attribute expects either \"left\", \"center\", \"right\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
@@ -21,6 +23,7 @@
 {"col":45,"line":14,"message":"The \"numalign\" attribute is non-standard","raw":"numalign","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":55,"line":14,"message":"The \"numalign\" attribute expects either \"left\", \"center\", \"right\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":24,"line":15,"message":"The \"mathvariant\" attribute expects \"normal\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":7,"line":16,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<mmultiscripts subscriptshift=\"\" superscriptshift=\"\">","ruleId":"permitted-contents","severity":"error"}
 {"col":22,"line":16,"message":"The \"subscriptshift\" attribute is deprecated","raw":"subscriptshift","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":22,"line":16,"message":"The \"subscriptshift\" attribute is non-standard","raw":"subscriptshift","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":40,"line":16,"message":"The \"superscriptshift\" attribute is deprecated","raw":"superscriptshift","ruleId":"no-deprecated-attr","severity":"warning"}
@@ -38,14 +41,15 @@
 {"col":119,"line":18,"message":"The \"separator\" attribute expects either \"true\", \"false\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":131,"line":18,"message":"The \"stretchy\" attribute expects either \"true\", \"false\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":144,"line":18,"message":"The \"symmetric\" attribute expects either \"true\", \"false\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":7,"line":19,"message":"Require an element. (Need \"#text\")","raw":"<mover accent=\"\">","ruleId":"permitted-contents","severity":"error"}
+{"col":7,"line":19,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<mover accent=\"\">","ruleId":"permitted-contents","severity":"error"}
 {"col":22,"line":19,"message":"The \"accent\" attribute expects either \"true\", \"false\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":23,"line":20,"message":"The \"depth\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":33,"line":20,"message":"The \"height\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":43,"line":20,"message":"The \"lspace\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":54,"line":20,"message":"The \"voffset\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":63,"line":20,"message":"The \"width\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":7,"line":23,"message":"Require an element. (Need \"#text\")","raw":"<mroot>","ruleId":"permitted-contents","severity":"error"}
+{"col":7,"line":22,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<mmultiscripts>","ruleId":"permitted-contents","severity":"error"}
+{"col":7,"line":23,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<mroot>","ruleId":"permitted-contents","severity":"error"}
 {"col":22,"line":26,"message":"The \"depth\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":32,"line":26,"message":"The \"height\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":41,"line":26,"message":"The \"width\" attribute expects the CSS Syntax \"<length-percentage>\" (https://csstree.github.io/docs/syntax/#Type:length-percentage)","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
@@ -54,15 +58,15 @@
 {"col":38,"line":28,"message":"The \"fontsize\" attribute is deprecated","raw":"fontsize","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":50,"line":28,"message":"The \"fontstyle\" attribute is deprecated","raw":"fontstyle","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":63,"line":28,"message":"The \"fontweight\" attribute is deprecated","raw":"fontweight","ruleId":"no-deprecated-attr","severity":"warning"}
-{"col":7,"line":29,"message":"Require an element. (Need \"#text\")","raw":"<msub subscriptshift=\"\">","ruleId":"permitted-contents","severity":"error"}
+{"col":7,"line":29,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<msub subscriptshift=\"\">","ruleId":"permitted-contents","severity":"error"}
 {"col":13,"line":29,"message":"The \"subscriptshift\" attribute is deprecated","raw":"subscriptshift","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":13,"line":29,"message":"The \"subscriptshift\" attribute is non-standard","raw":"subscriptshift","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":7,"line":30,"message":"Require an element. (Need \"#text\")","raw":"<msubsup subscriptshift=\"\" superscriptshift=\"\">","ruleId":"permitted-contents","severity":"error"}
+{"col":7,"line":30,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<msubsup subscriptshift=\"\" superscriptshift=\"\">","ruleId":"permitted-contents","severity":"error"}
 {"col":16,"line":30,"message":"The \"subscriptshift\" attribute is deprecated","raw":"subscriptshift","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":16,"line":30,"message":"The \"subscriptshift\" attribute is non-standard","raw":"subscriptshift","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":34,"line":30,"message":"The \"superscriptshift\" attribute is deprecated","raw":"superscriptshift","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":34,"line":30,"message":"The \"superscriptshift\" attribute is non-standard","raw":"superscriptshift","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":7,"line":31,"message":"Require an element. (Need \"#text\")","raw":"<msup superscriptshift=\"\">","ruleId":"permitted-contents","severity":"error"}
+{"col":7,"line":31,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<msup superscriptshift=\"\">","ruleId":"permitted-contents","severity":"error"}
 {"col":13,"line":31,"message":"The \"superscriptshift\" attribute is deprecated","raw":"superscriptshift","ruleId":"no-deprecated-attr","severity":"warning"}
 {"col":13,"line":31,"message":"The \"superscriptshift\" attribute is non-standard","raw":"superscriptshift","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":15,"line":32,"message":"The \"align\" attribute is non-standard","raw":"align","ruleId":"no-nonstandard-features","severity":"warning"}
@@ -80,18 +84,19 @@
 {"col":118,"line":32,"message":"The \"rowlines\" attribute expects space-separated list. The content of the list must not be empty. It expects either \"none\", \"solid\", \"dashed\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":120,"line":32,"message":"The \"rowspacing\" attribute is non-standard","raw":"rowspacing","ruleId":"no-nonstandard-features","severity":"warning"}
 {"col":134,"line":32,"message":"The \"width\" attribute is non-standard","raw":"width","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":15,"line":33,"message":"The \"columnalign\" attribute is non-standard","raw":"columnalign","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":28,"line":33,"message":"The \"columnalign\" attribute expects either \"left\", \"center\", \"right\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":42,"line":33,"message":"The \"columnspan\" attribute must not be empty. It expects integer greater than 0","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":44,"line":33,"message":"The \"rowalign\" attribute is non-standard","raw":"rowalign","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":54,"line":33,"message":"The \"rowalign\" attribute expects either \"top\", \"bottom\", \"center\", \"baseline\", \"axis\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":65,"line":33,"message":"The \"rowspan\" attribute must not be empty. It expects integer greater than 0","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":15,"line":35,"message":"The \"columnalign\" attribute is non-standard","raw":"columnalign","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":28,"line":35,"message":"The \"columnalign\" attribute expects space-separated list. The content of the list must not be empty. It expects either \"left\", \"center\", \"right\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":30,"line":35,"message":"The \"rowalign\" attribute is non-standard","raw":"rowalign","ruleId":"no-nonstandard-features","severity":"warning"}
-{"col":40,"line":35,"message":"The \"rowalign\" attribute expects either \"top\", \"bottom\", \"center\", \"baseline\", \"axis\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":7,"line":36,"message":"Require an element. (Need \"#text\")","raw":"<munder accentunder=\"\">","ruleId":"permitted-contents","severity":"error"}
+{"col":25,"line":33,"message":"The \"columnalign\" attribute is non-standard","raw":"columnalign","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":38,"line":33,"message":"The \"columnalign\" attribute expects either \"left\", \"center\", \"right\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":52,"line":33,"message":"The \"columnspan\" attribute must not be empty. It expects integer greater than 0","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":54,"line":33,"message":"The \"rowalign\" attribute is non-standard","raw":"rowalign","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":64,"line":33,"message":"The \"rowalign\" attribute expects either \"top\", \"bottom\", \"center\", \"baseline\", \"axis\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":75,"line":33,"message":"The \"rowspan\" attribute must not be empty. It expects integer greater than 0","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":20,"line":35,"message":"The \"columnalign\" attribute is non-standard","raw":"columnalign","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":33,"line":35,"message":"The \"columnalign\" attribute expects space-separated list. The content of the list must not be empty. It expects either \"left\", \"center\", \"right\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":35,"line":35,"message":"The \"rowalign\" attribute is non-standard","raw":"rowalign","ruleId":"no-nonstandard-features","severity":"warning"}
+{"col":45,"line":35,"message":"The \"rowalign\" attribute expects either \"top\", \"bottom\", \"center\", \"baseline\", \"axis\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":7,"line":36,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<munder accentunder=\"\">","ruleId":"permitted-contents","severity":"error"}
 {"col":28,"line":36,"message":"The \"accentunder\" attribute expects either \"true\", \"false\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
-{"col":7,"line":37,"message":"Require an element. (Need \"#text\")","raw":"<munderover accent=\"\" accentunder=\"\">","ruleId":"permitted-contents","severity":"error"}
+{"col":7,"line":37,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<munderover accent=\"\" accentunder=\"\">","ruleId":"permitted-contents","severity":"error"}
 {"col":27,"line":37,"message":"The \"accent\" attribute expects either \"true\", \"false\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":42,"line":37,"message":"The \"accentunder\" attribute expects either \"true\", \"false\"","raw":"","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":7,"line":38,"message":"Require an element. (Need \"mml|semantics, :model(MathMLContent), :model(MathMLPresentation)\")","raw":"<semantics>","ruleId":"permitted-contents","severity":"error"}

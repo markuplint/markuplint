@@ -6,6 +6,8 @@ description: HTML要素のコンテンツモデルと構造的な制約を検証
 
 [HTML Living Standard](https://momdo.github.io/html/)に基づき、HTML要素のコンテンツモデルと構造的な制約を検証します。コンテンツモデルの定義は[`@markuplint/html-spec`](https://github.com/markuplint/markuplint/tree/main/packages/%40markuplint/html-spec/src)にあります。
 
+`@markuplint/html-spec`が定義しているMathMLの要素は、[MathML 4のスキーマ](https://github.com/w3c/mathml-schema/tree/main/mathml4/rnc)と、[HTML Standardがその中で許可しているHTML要素](https://momdo.github.io/html/embedded-content-other.html#mathml)に基づいて検証します。
+
 以下の場合に警告します。
 
 - 親要素のコンテンツモデルで許可されていない子要素やテキストノードが存在する

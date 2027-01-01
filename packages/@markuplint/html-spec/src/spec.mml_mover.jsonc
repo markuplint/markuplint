@@ -1,17 +1,11 @@
 // https://www.w3.org/TR/mathml-core/#underscripts-and-overscripts-munder-mover-munderover
 {
 	"contentModel": {
+		// MathML Core §3.4.2 — mover requires exactly two children
+		// (base and overscript).
 		"contents": [
 			{
-				// MathML Core §3.4.2 — mover requires exactly two children
-				// (base and overscript).
-				"require": [
-					":model(MathMLPresentation)",
-					"mml|semantics",
-					"mml|annotation",
-					"mml|annotation-xml",
-					"#text"
-				],
+				"require": ["mml|semantics", ":model(MathMLContent)", ":model(MathMLPresentation)"],
 				"min": 2,
 				"max": 2
 			}

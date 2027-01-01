@@ -507,3 +507,15 @@ test.each(['<input type="radio" aria-checked="mixed">', '<input type="checkbox" 
 		expect(violations).toStrictEqual([]);
 	},
 );
+
+test('[no-contradictory-aria-prop-036] Vue: a checkbox with indeterminate may be mixed', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<template><input type="checkbox" indeterminate aria-checked="mixed"></template>',
+		{
+			parser: { '.*': '@markuplint/vue-parser' },
+			specs: { '.*': '@markuplint/vue-spec' },
+		},
+	);
+	expect(violations).toStrictEqual([]);
+});

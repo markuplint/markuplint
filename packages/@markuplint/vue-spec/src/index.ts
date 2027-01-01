@@ -423,6 +423,7 @@ const spec: ExtendedSpec = {
 			drawable: { true: 'true', false: 'false', '0': '0' },
 			focusgroupstart: { true: 'true', false: 'false', '0': '0' },
 			headingreset: { true: 'true', false: 'false', '0': '0' },
+			indeterminate: { true: 'true', false: 'false', '0': '0' },
 			shadowrootclonable: { true: 'true', false: 'false', '0': '0' },
 			shadowrootcustomelementregistry: { true: 'true', false: 'false', '0': '0' },
 			shadowrootdelegatesfocus: { true: 'true', false: 'false', '0': '0' },
@@ -453,6 +454,18 @@ const spec: ExtendedSpec = {
 			// so any property must be allowed on it
 			name: 'slot',
 			possibleToAddProperties: true,
+		},
+		{
+			// Vue sets a binding, and a static attribute, as the property of the element when it has one of the name
+			// @see https://github.com/vuejs/core/blob/main/packages/runtime-dom/src/patchProp.ts#shouldSetAsProp
+			name: 'input',
+			attributes: {
+				indeterminate: {
+					type: 'Boolean',
+					caseSensitive: true,
+					condition: '[type=checkbox]',
+				},
+			},
 		},
 	],
 };
