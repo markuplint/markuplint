@@ -88,8 +88,8 @@ function allInstalledWith(name: string): ReadonlySet<string> {
  *
  * This repository has two compilers. `tsc` is TypeScript 7 (`@typescript/native`, an alias of `typescript`), and
  * the `typescript` that code imports is `@typescript/typescript6`, which re-exports the compiler API of TypeScript 6
- * from `@typescript/old`: TypeScript 7 has another API, and typescript-estree and Nx import the old one by the name
- * `typescript`. `create-rule`, which is published, depends on `typescript` 7 by its name.
+ * from `@typescript/old`: TypeScript 7 has another API, and typescript-estree imports the old one by the name
+ * `typescript`, as the specs and the scripts of this repository do. `create-rule`, which is published, depends on `typescript` 7 by its name.
  */
 const COMPILERS = ['typescript', '@typescript/typescript6', '@typescript/old', '@typescript-eslint/typescript-estree'];
 
