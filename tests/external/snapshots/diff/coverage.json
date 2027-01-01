@@ -2006,8 +2006,8 @@
 			"path": "html-aria/misc/implicit-role-aria-disabled-isvalid.html",
 			"category": "aria",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
@@ -7522,24 +7522,24 @@
 			"path": "html-math/annotation-xml-encoding-media-types-isvalid.html",
 			"category": "uncategorized",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-math/annotation-xml-isvalid.html",
 			"category": "uncategorized",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
 			"path": "html-math/content-mathml-isvalid.html",
 			"category": "uncategorized",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
@@ -26468,8 +26468,8 @@
 			"path": "html/elements/input/checkbox-switch-isvalid.html",
 			"category": "attribute-errors",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{
@@ -31460,8 +31460,8 @@
 			"path": "html/elements/link/blocking-with-expect-isvalid.html",
 			"category": "attribute-errors",
 			"nu": "clean",
-			"ml": "error",
-			"verdict": "ml-only",
+			"ml": "clean",
+			"verdict": "match-clean",
 			"excludedIds": []
 		},
 		{

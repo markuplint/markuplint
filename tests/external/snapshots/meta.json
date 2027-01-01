@@ -1,5 +1,5 @@
 {
-	"generatedAt": "2026-12-31T14:22:34.439Z",
+	"generatedAt": "2027-01-01T05:22:26.325Z",
 	"submoduleSha": "f695b15e900fe523120c068d5d1a1ad039d156a1",
 	"nuValidatorImage": "ghcr.io/validator/validator@sha256:4bf1a4d1f44dc2cd5efc1ac7c411c701e7dc60f44d6bb36f2e05162128cddc3a",
 	"markuplintVersion": "5.11.0",
@@ -7,6 +7,6 @@
 	"totalFilesNu": 5747,
 	"totalFilesMl": 5747,
 	"totalNuMessages": 10349,
-	"totalMlViolations": 15990,
+	"totalMlViolations": 15972,
 	"totalNuFailures": 0
 }

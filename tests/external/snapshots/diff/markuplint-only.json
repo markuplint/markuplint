@@ -160,13 +160,6 @@
 			]
 		},
 		{
-			"path": "html-aria/misc/implicit-role-aria-disabled-isvalid.html",
-			"category": "aria",
-			"ruleIds": [
-				"element-supports-aria-prop"
-			]
-		},
-		{
 			"path": "html-aria/misc/implicit-role-listitem-aria-level-haswarn.html",
 			"category": "aria",
 			"ruleIds": [
@@ -2178,28 +2171,6 @@
 			"category": "uncategorized",
 			"ruleIds": [
 				"no-unknown-attr"
-			]
-		},
-		{
-			"path": "html-math/annotation-xml-encoding-media-types-isvalid.html",
-			"category": "uncategorized",
-			"ruleIds": [
-				"permitted-contents"
-			]
-		},
-		{
-			"path": "html-math/annotation-xml-isvalid.html",
-			"category": "uncategorized",
-			"ruleIds": [
-				"permitted-contents"
-			]
-		},
-		{
-			"path": "html-math/content-mathml-isvalid.html",
-			"category": "uncategorized",
-			"ruleIds": [
-				"no-invalid-attr-value",
-				"permitted-contents"
 			]
 		},
 		{
@@ -9809,13 +9780,6 @@
 			]
 		},
 		{
-			"path": "html/elements/input/checkbox-switch-isvalid.html",
-			"category": "attribute-errors",
-			"ruleIds": [
-				"require-aria-prop"
-			]
-		},
-		{
 			"path": "html/elements/input/datetime-local-with-min-max-isvalid.html",
 			"category": "attribute-errors",
 			"ruleIds": [
@@ -9862,13 +9826,6 @@
 			"category": "attribute-errors",
 			"ruleIds": [
 				"require-accessible-name"
-			]
-		},
-		{
-			"path": "html/elements/link/blocking-with-expect-isvalid.html",
-			"category": "attribute-errors",
-			"ruleIds": [
-				"no-disallowed-attr"
 			]
 		},
 		{
