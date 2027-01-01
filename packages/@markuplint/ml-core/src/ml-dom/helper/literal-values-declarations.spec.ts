@@ -169,7 +169,7 @@ describe('the names that the specs type as Boolean are the ones that the tables 
 			async () => [(await import('@markuplint/react-spec')).default],
 			['suppresscontenteditablewarning', 'suppresshydrationwarning'],
 		],
-		['vue-spec', async () => [(await import('@markuplint/vue-spec')).default], []],
+		['vue-spec', async () => [(await import('@markuplint/vue-spec')).default], ['indeterminate']],
 		['svelte-spec', async () => [(await import('@markuplint/svelte-spec')).default], ['indeterminate']],
 		['alpine-spec', async () => [(await import('@markuplint/alpine-spec')).default], ['x-cloak', 'x-ignore']],
 	];

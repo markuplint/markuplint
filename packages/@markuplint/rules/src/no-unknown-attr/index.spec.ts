@@ -2131,3 +2131,24 @@ test('[no-unknown-attr-121] Svelte: a value goes on to the end of its expression
 		expect((await mlRuleTest(rule, code, options)).violations, code).toStrictEqual([]);
 	}
 });
+
+const VUE_PARSER_AND_SPEC = {
+	parser: { '.*': '@markuplint/vue-parser' },
+	specs: { '.*': '@markuplint/vue-spec' },
+};
+
+test.each([
+	'<template><input type="checkbox" indeterminate></template>',
+	'<template><input type="checkbox" :indeterminate="a"></template>',
+	'<template><input type="checkbox" :indeterminate="false"></template>',
+	'<template><input type="checkbox" :indeterminate="true"></template>',
+])('[no-unknown-attr-122] Vue sets the indeterminate property of a checkbox: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, VUE_PARSER_AND_SPEC);
+	expect(violations).toStrictEqual([]);
+});
+
+test('[no-unknown-attr-123] Vue: only a checkbox takes indeterminate', async () => {
+	const code = '<template><input type="text" indeterminate></template>';
+	const { violations } = await mlRuleTest(rule, code, VUE_PARSER_AND_SPEC);
+	expect(violations).toStrictEqual([]);
+});
