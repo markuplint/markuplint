@@ -1,35 +1,35 @@
 # nu-validator Benchmark Summary
 
-- generated: 2026-12-15T04:22:11.847Z
-- submodule: `f84563f28898457af3cb76ec8c820cf17a2174c4`
-- nu-validator: `ghcr.io/validator/validator@sha256:2dd4135ca29ec0ebf40d8cc34041214f43a516396384283ea92c98e67a3cd5e2`
-- markuplint: `5.9.0`
-- node: `26.13.1`
+- generated: 2027-01-01T05:22:26.325Z
+- submodule: `f695b15e900fe523120c068d5d1a1ad039d156a1`
+- nu-validator: `ghcr.io/validator/validator@sha256:4bf1a4d1f44dc2cd5efc1ac7c411c701e7dc60f44d6bb36f2e05162128cddc3a`
+- markuplint: `5.11.0`
+- node: `26.15.1`
 
 ## Totals
 
-- files: **5596**
-- match-error: **3618** (both tools flagged)
-- match-clean: **808** (neither flagged)
+- files: **5747**
+- match-error: **3658** (both tools flagged)
+- match-clean: **873** (neither flagged)
 - nu-only: **0** (only nu-validator flagged; markuplint coverage candidates — open a markuplint issue after a spec read)
-- nu-over: **46** (nu-validator errors fully covered by spec-backed excluded-ids — confirmed over-detection)
-- overall match rate: **79.1%**
-- excluded-ids: 12 entries, 2 pattern(s)
+- nu-over: **92** (nu-validator errors fully covered by spec-backed excluded-ids — confirmed over-detection)
+- overall match rate: **78.8%**
+- excluded-ids: 15 entries, 4 pattern(s)
 
 ## Per-Category
 
 | Category | Files | Match rate | match-error | match-clean | ml-only | nu-only | nu-over |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| aria | 810 | 64.1% | 178 | 341 | 277 | 0 | 14 |
+| aria | 844 | 66.0% | 188 | 369 | 269 | 0 | 18 |
 | assertions | 40 | 97.5% | 39 | 0 | 1 | 0 | 0 |
-| attribute-errors | 3193 | 97.2% | 2871 | 231 | 63 | 0 | 28 |
+| attribute-errors | 3301 | 95.8% | 2899 | 262 | 70 | 0 | 70 |
 | content-model | 98 | 95.9% | 50 | 44 | 4 | 0 | 0 |
-| data-types | 56 | 94.6% | 48 | 5 | 1 | 0 | 2 |
+| data-types | 56 | 96.4% | 48 | 6 | 0 | 0 | 2 |
 | deprecated | 12 | 91.7% | 11 | 0 | 1 | 0 | 0 |
-| global-attr | 58 | 86.2% | 29 | 21 | 8 | 0 | 0 |
+| global-attr | 61 | 85.2% | 30 | 22 | 9 | 0 | 0 |
 | no-duplicate-id | 1 | 100.0% | 1 | 0 | 0 | 0 | 0 |
 | require-attr | 5 | 100.0% | 5 | 0 | 0 | 0 | 0 |
-| uncategorized | 1323 | 41.7% | 386 | 166 | 769 | 0 | 2 |
+| uncategorized | 1329 | 41.9% | 387 | 170 | 770 | 0 | 2 |
 
 ## Informational: ml-only
 
@@ -39,16 +39,16 @@
 
 | Rule | Count |
 | --- | ---: |
-| no-unknown-attr | 737 |
-| no-invalid-attr-value | 523 |
-| permitted-contents | 506 |
-| no-deprecated-attr | 486 |
-| no-obsolete-element | 479 |
-| no-obsolete-attr | 333 |
-| require-accessible-name | 194 |
-| role-supports-aria-prop | 111 |
-| require-owned-elements | 47 |
-| link-types | 34 |
+| no-unknown-attr | 742 |
+| no-invalid-attr-value | 527 |
+| permitted-contents | 505 |
+| no-deprecated-attr | 489 |
+| no-obsolete-element | 484 |
+| no-obsolete-attr | 337 |
+| require-accessible-name | 196 |
+| role-supports-aria-prop | 118 |
+| link-types | 35 |
+| require-owned-elements | 33 |
 
 > `nu-only` entries are candidates for markuplint coverage work **after** verifying the relevant spec paragraph. `nu-over` entries are already confirmed nu-validator over-detection via `excluded-ids.json`. `ml-only` is informational; audit the spec before acting on any individual row.
 

@@ -108,7 +108,7 @@ Where a fix lands depends on the branch: the paths named throughout this skill (
 
 | Spec on the markup | Conclusion | Action |
 | --- | --- | --- |
-| **Forbidden by a spec in the reference scope** (HTML LS, ARIA, URL LS, CSS, …) | nu correct, markuplint has a coverage gap. | Add or extend a markuplint rule. Open an Issue if the work is non-trivial: `Bug` when an existing rule says that it checks this, `Features: Proposal` when it needs a new rule. After fix, `yarn bench:update:ml` — fixture should flip to `match-error`. |
+| **Forbidden by a spec in the reference scope** (HTML LS, ARIA, URL LS, CSS, …) | nu correct, markuplint has a coverage gap. | Add or extend a markuplint rule. Open an Issue if the work is non-trivial: `Bug` when an existing rule says that it checks this, `Features: Proposal` when it needs a new rule. After fix, `yarn bench:update:ml` — fixture should flip to `match-error`. When it needs a new rule and the owner decides that it waits, record the messages in `excluded-ids.json` too, with a `deferred-<topic>` marker and the Issue #. |
 | **Forbidden, but spec is outside markuplint's reference scope** (e.g. WICG draft, vendor extension) | nu is enforcing a spec that markuplint deliberately does not track. Open an Issue for future coverage AND record the messages in `excluded-ids.json` so the bench can focus on actionable HTML LS gaps. | Issue (`Unsupported`) + `excluded-ids.json` pattern. Reason field must explicitly note `deferred-WICG / deferred-<spec>` so future readers can distinguish from regular nu-over. The tracking Issue # goes in the reason. |
 | **Permitted by HTML LS** | nu over-detecting. | Record in `excluded-ids.json` (per-ID or pattern; see below). After edit, `yarn bench:compare` — fixture should flip to `nu-over`. |
 | **Ambiguous / under discussion** | Spec issue or PR ongoing. | Put the spec-tracker URL in the `reason` of the markuplint tracking Issue's `secondary` mapping in `tests/external/bench/issue-xref.config.ts` (file or find that Issue first — a mapping is keyed by its number). `summary.md` is regenerated on every `bench:report`, so a note there is lost. Do not silently close. |
@@ -235,14 +235,16 @@ exclude without first adding a row with a spec quote.
 
 Markers of the form `deferred-<spec>` in
 `excluded-ids.json#entries[].reason` (or `patterns[].reason`) mean:
-nu-validator is enforcing a spec that markuplint's tracked scope
-(HTML LS / WAI-ARIA / URL LS) does not currently cover. Every marker
+nu-validator is enforcing a requirement that no markuplint rule says
+it checks, inside the reference scope or outside it. Every marker
 carries a tracking Issue, so future implementation work can locate
 the entries via `grep -r 'deferred-<spec>'`.
 
-| Marker | Spec | Tracking Issue | Fixture count | Rationale |
+| Marker | Requirement | Tracking Issue | Fixture count | Rationale |
 | --- | --- | --- | --- | --- |
-| `deferred-CSS` | [CSS Syntax Level 3](https://www.w3.org/TR/css-syntax-3/) + property registry | #3946 | 1 | CSS grammar and property registry are outside markuplint's tracked scope (HTML LS + WAI-ARIA + URL LS). css-tree already a dependency for `MediaQueryList` / `SourceSizeList`, plausible future foundation for syntax-only validation. |
+| `deferred-CSS` | [CSS Syntax Level 3](https://www.w3.org/TR/css-syntax-3/) and the modules that define properties, selectors and at-rules | #3946 | 34 | No rule reads the content of `<style>` or `style=""`. css-tree, already a dependency for `MediaQueryList` / `SourceSizeList`, is a plausible foundation for syntax-only validation. |
+| `deferred-style-in-body` | [HTML LS, the style element](https://html.spec.whatwg.org/multipage/semantics.html#the-style-element): the rules of a style sheet in `body` are in `@scope` | #5707 | 11 | Needs a new rule; two of the fixtures have a `deferred-CSS` message as well. |
+| `deferred-allowed-child-roles` | [WAI-ARIA 1.3, Allowed Accessibility Child Roles](https://w3c.github.io/aria/#mustContain) | #5708 | 2 | `require-owned-elements` asks for one allowed child, not that every child is allowed. |
 
 Add a row when opening a new `deferred-<spec>` Issue. The fixture
 count comes from `yarn bench:xref --issue <N>` (verdict tally line

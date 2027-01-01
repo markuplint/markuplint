@@ -59,8 +59,20 @@ export const xrefMappings: readonly XrefMapping[] = [
 	{
 		kind: 'primary',
 		issue: 3946,
-		filter: /^html\/elements\/style\/css-property-error-novalid/,
-		note: "CSS syntax and property registry are governed by CSS specifications (CSS Syntax Level 3, CSS Values and Units, individual property specs), not by HTML LS. They are in markuplint's reference scope (`website/community/support-policy.mdx`), but no rule checks the content of `<style>`, so the fixture is `deferred-CSS` until one does. One fixture is recorded per-id in `excluded-ids.json#entries[]` and flips `nu-only` → `nu-over`; it will flip to `match-error` if/when a CSS grammar-validation rule lands (css-tree, already a dependency of `packages/@markuplint/types`, is a plausible candidate for syntax-only validation).",
+		filter: /^html\/elements\/style\/(?:css-(?:property-error|anchor|highlight|part|picker|position|scroll-button|unknown-functional|view-transition).*-novalid|(?:font-face|keyframes|page)-nested-.*-novalid|(?:nesting|scope)-property-error-novalid|missing-semicolon-.*-novalid|in-body-(?:bare-block|charset-not-first|scope-start-in-when|style-rule-in-when)-novalid)/,
+		note: "What a conformant style sheet is, the CSS specifications say. They are in markuplint's reference scope (`website/community/support-policy.mdx`), but no rule reads the content of `<style>`, so the fixtures are `deferred-CSS` until one does: the pattern `CSS: ` in `excluded-ids.json#patterns[]` makes them `nu-over`. They will flip to `match-error` when a rule checks the grammar of CSS (css-tree, already a dependency of `packages/@markuplint/types`, is a plausible candidate for the syntax).",
+	},
+	{
+		kind: 'primary',
+		issue: 5707,
+		filter: /^html\/elements\/style\/in-body-(?:group-style-rule|import|noscript|scope-start|style-rule)/,
+		note: 'nu-validator is right on these. No rule reads the content of `<style>`, so the fixtures are `deferred-style-in-body` in `excluded-ids.json#patterns[]`, and will flip to `match-error` when a rule checks it.',
+	},
+	{
+		kind: 'primary',
+		issue: 5708,
+		filter: /^html-aria\/misc\/(?:menu-owns-button|menubar-child-button)-novalid/,
+		note: 'nu-validator is right on these. `require-owned-elements` reports an element that owns no allowed child at all, and these own a menuitem beside the button. They are `deferred-allowed-child-roles` in `excluded-ids.json#entries[]`, and will flip to `match-error` when a rule checks each child.',
 	},
 	// === 2 次群: bench では裏取れない Issue（ステルブロック） ===
 	{

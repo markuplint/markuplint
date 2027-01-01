@@ -78,6 +78,13 @@
 			]
 		},
 		{
+			"path": "html-aria/misc/aria-activedescendant-not-descendant-haswarn.html",
+			"category": "aria",
+			"ruleIds": [
+				"require-owned-elements"
+			]
+		},
+		{
 			"path": "html-aria/misc/aria-controls-broken-idref-isvalid.html",
 			"category": "aria",
 			"ruleIds": [
@@ -153,6 +160,13 @@
 			]
 		},
 		{
+			"path": "html-aria/misc/implicit-role-listitem-aria-level-haswarn.html",
+			"category": "aria",
+			"ruleIds": [
+				"role-supports-aria-prop"
+			]
+		},
+		{
 			"path": "html-aria/misc/input-checkbox-role-button-aria-pressed-isvalid.html",
 			"category": "aria",
 			"ruleIds": [
@@ -212,6 +226,21 @@
 			]
 		},
 		{
+			"path": "html-aria/misc/menu-children-isvalid.html",
+			"category": "aria",
+			"ruleIds": [
+				"no-focusable-in-aria-hidden"
+			]
+		},
+		{
+			"path": "html-aria/misc/menu-group-children-isvalid.html",
+			"category": "aria",
+			"ruleIds": [
+				"no-focusable-in-aria-hidden",
+				"require-owned-elements"
+			]
+		},
+		{
 			"path": "html-aria/misc/role-feed-inside-h1-novalid.html",
 			"category": "aria",
 			"ruleIds": [
@@ -230,6 +259,13 @@
 			"category": "aria",
 			"ruleIds": [
 				"permitted-roles"
+			]
+		},
+		{
+			"path": "html-aria/misc/role-status-fallback-inside-button-isvalid.html",
+			"category": "aria",
+			"ruleIds": [
+				"no-aria-on-presentational-children"
 			]
 		},
 		{
@@ -252,8 +288,7 @@
 			"path": "html-aria/misc/table-role-presentation-nested-with-td-with-role-isvalid.html",
 			"category": "aria",
 			"ruleIds": [
-				"require-accessible-name",
-				"require-owned-elements"
+				"require-accessible-name"
 			]
 		},
 		{
@@ -342,99 +377,7 @@
 			"category": "aria",
 			"ruleIds": [
 				"element-supports-aria-prop",
-				"require-accessible-name",
-				"role-supports-aria-prop"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/510.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/511.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/512.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/514.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/515.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/516.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/518.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/520.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/521.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/522.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/524.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/525.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
-			]
-		},
-		{
-			"path": "html-aria/presentation-role/527.html",
-			"category": "aria",
-			"ruleIds": [
-				"require-owned-elements"
+				"require-accessible-name"
 			]
 		},
 		{
@@ -2231,13 +2174,6 @@
 			]
 		},
 		{
-			"path": "html-math/annotation-xml-isvalid.html",
-			"category": "uncategorized",
-			"ruleIds": [
-				"permitted-contents"
-			]
-		},
-		{
 			"path": "html-math/maction-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
@@ -3579,6 +3515,13 @@
 		},
 		{
 			"path": "html-rdfa/0331-isvalid.html",
+			"category": "uncategorized",
+			"ruleIds": [
+				"no-unknown-attr"
+			]
+		},
+		{
+			"path": "html-rdfa/prefix-spaces-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
 				"no-unknown-attr"
@@ -5248,6 +5191,14 @@
 				"no-obsolete-attr",
 				"no-obsolete-element",
 				"no-unknown-attr",
+				"permitted-contents"
+			]
+		},
+		{
+			"path": "html-svg/definition-src-isvalid.html",
+			"category": "uncategorized",
+			"ruleIds": [
+				"no-obsolete-element",
 				"permitted-contents"
 			]
 		},
@@ -7914,16 +7865,24 @@
 			"path": "html-svg/struct-dom-02-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"parse-error"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-03-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"no-stray-head-or-body-tag",
-				"permitted-contents",
-				"require-attr"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -7931,16 +7890,23 @@
 			"category": "uncategorized",
 			"ruleIds": [
 				"no-deprecated-attr",
-				"no-stray-head-or-body-tag",
-				"permitted-contents",
-				"require-attr"
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
 			"path": "html-svg/struct-dom-05-b-isvalid.html",
 			"category": "uncategorized",
 			"ruleIds": [
-				"parse-error"
+				"no-deprecated-attr",
+				"no-invalid-attr-value",
+				"no-obsolete-attr",
+				"no-obsolete-element",
+				"no-unknown-attr",
+				"permitted-contents"
 			]
 		},
 		{
@@ -9636,9 +9602,10 @@
 			]
 		},
 		{
-			"path": "html/datatypes/datetime-time-valid-isvalid.html",
-			"category": "data-types",
+			"path": "html/attributes/rel/rel-xfn-isvalid.html",
+			"category": "global-attr",
 			"ruleIds": [
+				"link-types",
 				"no-invalid-attr-value"
 			]
 		},
@@ -9757,14 +9724,6 @@
 			]
 		},
 		{
-			"path": "html/elements/custom/colon-name-isvalid.html",
-			"category": "attribute-errors",
-			"ruleIds": [
-				"permitted-contents",
-				"require-owned-elements"
-			]
-		},
-		{
 			"path": "html/elements/div/model-isvalid.html",
 			"category": "content-model",
 			"ruleIds": [
@@ -9783,6 +9742,13 @@
 			"category": "attribute-errors",
 			"ruleIds": [
 				"require-accessible-name"
+			]
+		},
+		{
+			"path": "html/elements/h1/role-presentation-with-aria-describedby-haswarn.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"role-supports-aria-prop"
 			]
 		},
 		{
@@ -9906,6 +9872,27 @@
 			]
 		},
 		{
+			"path": "html/elements/nav/role-none-with-aria-hidden-isvalid.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"role-supports-aria-prop"
+			]
+		},
+		{
+			"path": "html/elements/nav/role-none-with-aria-label-haswarn.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"role-supports-aria-prop"
+			]
+		},
+		{
+			"path": "html/elements/nav/role-presentation-with-tabindex-and-aria-label-haswarn.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"role-supports-aria-prop"
+			]
+		},
+		{
 			"path": "html/elements/ol/model-isvalid.html",
 			"category": "content-model",
 			"ruleIds": [
@@ -9916,8 +9903,6 @@
 			"path": "html/elements/optgroup/div-child-isvalid.html",
 			"category": "attribute-errors",
 			"ruleIds": [
-				"no-orphaned-end-tag",
-				"permitted-contents",
 				"require-accessible-name"
 			]
 		},
@@ -9946,10 +9931,17 @@
 			]
 		},
 		{
+			"path": "html/elements/option/aria-selected-not-first-haswarn.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"element-supports-aria-prop",
+				"require-accessible-name"
+			]
+		},
+		{
 			"path": "html/elements/option/div-child-isvalid.html",
 			"category": "attribute-errors",
 			"ruleIds": [
-				"no-orphaned-end-tag",
 				"require-accessible-name"
 			]
 		},
@@ -9985,7 +9977,6 @@
 			"path": "html/elements/option/phrasing-content-isvalid.html",
 			"category": "attribute-errors",
 			"ruleIds": [
-				"no-orphaned-end-tag",
 				"require-accessible-name"
 			]
 		},
@@ -10087,13 +10078,18 @@
 			"path": "html/elements/select/div-child-isvalid.html",
 			"category": "attribute-errors",
 			"ruleIds": [
-				"no-orphaned-end-tag",
-				"permitted-contents",
 				"require-accessible-name"
 			]
 		},
 		{
 			"path": "html/elements/select/hr-child-isvalid.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"require-accessible-name"
+			]
+		},
+		{
+			"path": "html/elements/select/required-placeholder-option-in-div-isvalid.html",
 			"category": "attribute-errors",
 			"ruleIds": [
 				"require-accessible-name"
@@ -10114,10 +10110,24 @@
 			]
 		},
 		{
+			"path": "html/elements/svg/role-none-with-aria-hidden-isvalid.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"role-supports-aria-prop"
+			]
+		},
+		{
+			"path": "html/elements/svg/role-none-with-aria-label-haswarn.html",
+			"category": "attribute-errors",
+			"ruleIds": [
+				"role-supports-aria-prop"
+			]
+		},
+		{
 			"path": "html/elements/table/role-presentation-with-aria-label-haswarn.html",
 			"category": "attribute-errors",
 			"ruleIds": [
-				"require-owned-elements"
+				"role-supports-aria-prop"
 			]
 		},
 		{

@@ -74,15 +74,6 @@
 			"addedBy": "hirao"
 		},
 		{
-			"id": "nv-c5efac320bbb",
-			"path": "html/elements/style/css-property-error-novalid.html",
-			"nuMessage": "CSS: “colr”: Property “colr” doesn't exist.",
-			"reason": "deferred-CSS (#3946). markuplint's tracked spec scope per `.claude/skills/bench-triage/SKILL.md` is HTML Living Standard + WAI-ARIA + URL Living Standard. CSS syntax and the property registry are governed by CSS specifications (CSS Syntax Level 3, CSS Values and Units, and the individual property specifications hosted by W3C CSSWG), not by HTML LS. `colr` is not a registered CSS property (see the CSS property registry at https://www.w3.org/Style/CSS/all-properties.en.html — the closest tokens are `color` and the color-adjacent family, none of which spell `colr`), so nu-validator is spec-correct. markuplint currently does not validate CSS content inside `<style>` or `[style]`.",
-			"specUrl": "https://www.w3.org/TR/css-syntax-3/",
-			"addedAt": "2026-07-06",
-			"addedBy": "hirao"
-		},
-		{
 			"id": "nv-170769f884fb",
 			"path": "html/datatypes/color-wrong-length-novalid.html",
 			"nuMessage": "Bad value “#fff” for attribute “value” on element “input”: Incorrect length for color string.",
@@ -108,6 +99,42 @@
 			"specUrl": "https://html.spec.whatwg.org/multipage/input.html#color-state-(type=color)",
 			"addedAt": "2026-11-14",
 			"addedBy": "hirao"
+		},
+		{
+			"id": "nv-547e9e34b6eb",
+			"path": "html-aria/misc/img-role-no-alt-novalid.html",
+			"nuMessage": "An “img” element with a “role” attribute must also have an accessible name (e.g., an “alt” attribute).",
+			"reason": "ARIA in HTML §4, the row of `img`: 'If the img has no alt attribute or no accessible name: No role other than the role=none or presentation roles.' The fixture is `<img role='none' src='1234.png'>`, which has the one kind of role that the row permits. nu-validator reports every role on an img with no name. That the img has no alt is a matter of HTML LS, not of the role.",
+			"specUrl": "https://w3c.github.io/html-aria/#el-img",
+			"addedAt": "2027-01-01",
+			"addedBy": "hirao"
+		},
+		{
+			"id": "nv-9d681c4f531c",
+			"path": "html-aria/presentation-role/503-novalid.html",
+			"nuMessage": "An “img” element with a “role” attribute must not have an “alt” attribute whose value is the empty string.",
+			"reason": "ARIA in HTML §4, the row of `img` with an empty alt and no accessible name: 'No role other than the role=none or presentation roles, which are NOT RECOMMENDED.' and 'No aria-* attributes except aria-hidden=\"true\".' The fixture is `<img alt=\"\" role=\"presentation\" aria-hidden=\"true\">`, whose role and aria-hidden are both permitted; NOT RECOMMENDED does not make a document non-conforming. nu-validator reports every role on such an img.",
+			"specUrl": "https://w3c.github.io/html-aria/#el-img-no-name",
+			"addedAt": "2027-01-01",
+			"addedBy": "hirao"
+		},
+		{
+			"id": "nv-098750e8f688",
+			"path": "html-aria/misc/menubar-child-button-novalid.html",
+			"nuMessage": "An element that is a child of an element with “role=menu” or “role=menubar” must have “role=group”, “role=menuitem”, “role=menuitemcheckbox”, “role=menuitemradio”, or “role=separator”.",
+			"reason": "deferred-allowed-child-roles (#5708). nu-validator is right: WAI-ARIA 1.3, Allowed Accessibility Child Roles, says 'If the list is not empty, authors MUST only add accessibility children with allowed roles.' No rule of markuplint says that it checks this: `require-owned-elements` reports an element that owns no allowed child at all, and this one owns a menuitem beside the button.",
+			"specUrl": "https://w3c.github.io/aria/#mustContain",
+			"addedAt": "2027-01-01",
+			"addedBy": "hirao"
+		},
+		{
+			"id": "nv-e4cca9f804fb",
+			"path": "html-aria/misc/menu-owns-button-novalid.html",
+			"nuMessage": "An element that is a child of an element with “role=menu” or “role=menubar” must have “role=group”, “role=menuitem”, “role=menuitemcheckbox”, “role=menuitemradio”, or “role=separator”.",
+			"reason": "deferred-allowed-child-roles (#5708). nu-validator is right: WAI-ARIA 1.3, Allowed Accessibility Child Roles, says 'If the list is not empty, authors MUST only add accessibility children with allowed roles.' No rule of markuplint says that it checks this. The menu owns the button through `aria-owns`, beside a menuitem.",
+			"specUrl": "https://w3c.github.io/aria/#mustContain",
+			"addedAt": "2027-01-01",
+			"addedBy": "hirao"
 		}
 	],
 	"patterns": [
@@ -123,6 +150,20 @@
 			"reason": "nu-validator reports an element whose role is listed as Flow content in ARIA in HTML §5 'Allowed descendants of ARIA roles' as a non-conforming h1–h6 descendant. That section opens with 'This section is non-normative.', and §6 adds 'As well as sections marked as non-normative, all authoring guidelines, diagrams, examples, and notes in this specification are non-normative.' The normative constraint on a document is §6.1: 'A conforming document MUST NOT contain any elements with author defined role or aria-* attributes with values other than those which, per this specification, authors MAY use on each HTML element in 4. Document conformance requirements for use of ARIA attributes in HTML.' §4 gives `span` 'Any role, though generic SHOULD NOT be used.', and HTML LS §4.3.6 gives h1–h6 the content model 'Phrasing content.', which `span` is; no normative text lets the role attribute change an element's HTML content categories. `<h1><span role=alert>…</span></h1>` and its siblings are therefore conformant. Expected effect: 15 fixtures (`html-aria/misc/role-*-inside-h1-novalid.html`); 14 are nu-over, and role-feed is ml-only because markuplint's require-owned-elements also reports it. The substring is the end of the message only, as the role sits in the middle: in the corpus it matches these 15 role messages and nothing else, and a new message that ends the same way must be checked against this reason. Withdraws the coverage claim of #4028.",
 			"specUrl": "https://www.w3.org/TR/html-aria/#allowed-descendants",
 			"addedAt": "2026-11-14",
+			"addedBy": "hirao"
+		},
+		{
+			"messageContains": "CSS: ",
+			"reason": "deferred-CSS (#3946). HTML LS §4.2.6: 'The child text content of a style element must be that of a conformant style sheet.' What is conformant is for the CSS specifications to say (CSS Syntax Level 3 and the modules that define each property, selector and at-rule), and no rule of markuplint reads the content of `<style>` or `style=\"\"`. Whether nu-validator is right on each message is not judged here. Every message of its CSS checker starts with 'CSS: ', and no other message of the corpus has it. Expected effect: 34 fixtures of `html/elements/style/` are nu-over, two of them together with the pattern on `@scope`; two more fixtures with such messages stay match-error for other messages.",
+			"specUrl": "https://www.w3.org/TR/css-syntax-3/",
+			"addedAt": "2027-01-01",
+			"addedBy": "hirao"
+		},
+		{
+			"messageContains": "in a “style” element in “body”.",
+			"reason": "deferred-style-in-body (#5707). nu-validator is right: HTML LS §4.2.6 says 'If a style element is a descendant of a body element, then the style sheet given by its child text content must not contain any @import rules, and each style rule and each @scope rule with a <scope-start> in it, other than those inside an @mixin or @supports-condition rule, must be inside an @scope rule without a <scope-start>'. No rule of markuplint reads the content of `<style>`. Expected effect: 11 fixtures (`html/elements/style/in-body-*-novalid.html`) are nu-over, two of them together with the pattern on 'CSS: '; `scoped-removed-novalid.html` stays match-error for another message.",
+			"specUrl": "https://html.spec.whatwg.org/multipage/semantics.html#the-style-element",
+			"addedAt": "2027-01-01",
 			"addedBy": "hirao"
 		}
 	]

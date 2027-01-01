@@ -1,6 +1,27 @@
 {
 	"entries": [
 		{
+			"path": "html-aria/misc/img-role-no-alt-novalid.html",
+			"category": "aria",
+			"nuMessageIds": [
+				"nv-547e9e34b6eb"
+			]
+		},
+		{
+			"path": "html-aria/misc/menu-owns-button-novalid.html",
+			"category": "aria",
+			"nuMessageIds": [
+				"nv-e4cca9f804fb"
+			]
+		},
+		{
+			"path": "html-aria/misc/menubar-child-button-novalid.html",
+			"category": "aria",
+			"nuMessageIds": [
+				"nv-098750e8f688"
+			]
+		},
+		{
 			"path": "html-aria/misc/role-alert-inside-h1-novalid.html",
 			"category": "aria",
 			"nuMessageIds": [
@@ -96,6 +117,13 @@
 			"category": "aria",
 			"nuMessageIds": [
 				"nv-f26a6be4abf9"
+			]
+		},
+		{
+			"path": "html-aria/presentation-role/503-novalid.html",
+			"category": "aria",
+			"nuMessageIds": [
+				"nv-9d681c4f531c"
 			]
 		},
 		{
@@ -274,10 +302,307 @@
 			]
 		},
 		{
+			"path": "html/elements/style/css-anchor-center-in-align-items-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-dbc9e3b39d59"
+			]
+		},
+		{
+			"path": "html/elements/style/css-anchor-function-bad-fallback-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-803a08b979e3"
+			]
+		},
+		{
+			"path": "html/elements/style/css-anchor-function-without-side-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-01239e6d6ae5"
+			]
+		},
+		{
+			"path": "html/elements/style/css-anchor-name-not-dashed-ident-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-605fcbf4ea2b"
+			]
+		},
+		{
+			"path": "html/elements/style/css-anchor-scope-all-in-list-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-42172bc68c6d"
+			]
+		},
+		{
+			"path": "html/elements/style/css-anchor-size-function-with-side-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-346d4c17e708"
+			]
+		},
+		{
+			"path": "html/elements/style/css-highlight-default-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-6c8c4f6c5473"
+			]
+		},
+		{
+			"path": "html/elements/style/css-highlight-two-idents-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-e008e23d8f7c"
+			]
+		},
+		{
+			"path": "html/elements/style/css-part-without-ident-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-4566e093d8f2"
+			]
+		},
+		{
+			"path": "html/elements/style/css-picker-not-select-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-798736e0b5c7"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-anchor-list-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-60cd4fa42926"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-area-mixed-forms-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-590d9683a20a"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-area-same-axis-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-9eaa947e1936"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-try-disallowed-property-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-cd032003a6ca"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-try-fallbacks-area-and-tactic-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-a18229a1148e"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-try-fallbacks-repeated-tactic-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-f56ae3f65c7e"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-try-without-dashed-ident-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-c3ee9a9684e6"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-try-without-fallbacks-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-c1f00cf6a788"
+			]
+		},
+		{
+			"path": "html/elements/style/css-position-visibility-always-and-condition-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-db78fd7d38c2"
+			]
+		},
+		{
 			"path": "html/elements/style/css-property-error-novalid.html",
 			"category": "attribute-errors",
 			"nuMessageIds": [
 				"nv-c5efac320bbb"
+			]
+		},
+		{
+			"path": "html/elements/style/css-scroll-button-bad-direction-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-d772d4082e0e"
+			]
+		},
+		{
+			"path": "html/elements/style/css-unknown-functional-pseudo-element-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-5b2abc67b361"
+			]
+		},
+		{
+			"path": "html/elements/style/css-view-transition-group-space-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-a260300255d6"
+			]
+		},
+		{
+			"path": "html/elements/style/font-face-nested-media-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-107195fa2090",
+				"nv-107195fa2090-1"
+			]
+		},
+		{
+			"path": "html/elements/style/font-face-nested-rule-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-90d77f8d9d33"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-bare-block-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-3fd89022aa68"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-charset-not-first-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-59f1a29543f8"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-group-style-rule-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-aeebdfee846d"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-import-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-af413fd990b1"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-noscript-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-8200fb249003"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-scope-start-in-media-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-7fe3f8fb36da"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-scope-start-in-when-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-eac96f888cfa",
+				"nv-12c6285f2660"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-scope-start-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-670cc7ce6ea0"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-scope-start-parent-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-28102a972f62"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-style-rule-deep-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-05bff7c3df4c"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-style-rule-in-media-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-0eced57a4bc5"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-style-rule-in-when-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-6d970741db92",
+				"nv-0a82f197b276"
+			]
+		},
+		{
+			"path": "html/elements/style/in-body-style-rule-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-a8d87a3f6891"
+			]
+		},
+		{
+			"path": "html/elements/style/keyframes-nested-rule-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-7cf264840b61"
+			]
+		},
+		{
+			"path": "html/elements/style/missing-semicolon-after-important-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-5f097f4a99c8"
+			]
+		},
+		{
+			"path": "html/elements/style/nesting-property-error-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-4a1c8f3c22a9"
+			]
+		},
+		{
+			"path": "html/elements/style/page-nested-rule-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-0dfe6d8bd05c"
+			]
+		},
+		{
+			"path": "html/elements/style/scope-property-error-novalid.html",
+			"category": "attribute-errors",
+			"nuMessageIds": [
+				"nv-256ca32ba080"
 			]
 		},
 		{
