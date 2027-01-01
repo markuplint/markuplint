@@ -2759,7 +2759,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@markuplint/shared@workspace:packages/@markuplint/shared"
   dependencies:
-    html-entities: "npm:^2.6.1"
+    html-entities: "npm:^2.6.2"
   languageName: unknown
   linkType: soft
 
@@ -9752,10 +9752,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"html-entities@npm:^2.6.1":
-  version: 2.6.1
-  resolution: "html-entities@npm:2.6.1"
-  checksum: 10c0/390512fc7ce59bb744b7432d0cc5ad845aa72d9e395604e159bdb18cf3e457ecffc2d9c0c5fba6bf48363e9bd1c19f00482039a58679899a4962766fad474e4c
+"html-entities@npm:^2.6.2":
+  version: 2.6.2
+  resolution: "html-entities@npm:2.6.2"
+  checksum: 10c0/0401514efc7e18e2df75474ef76844148ffb103e31b72eba6e1f7965fcc56ee4a0a2dae1bf6789689a3580f3ad79769dedb32b06d2285424c2e012bf5394fc08
   languageName: node
   linkType: hard
 
