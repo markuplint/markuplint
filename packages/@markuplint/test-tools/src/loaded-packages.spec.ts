@@ -3,7 +3,9 @@ import { createRequire, isBuiltin } from 'node:module';
 import path from 'node:path';
 
 import { globSync } from 'glob';
-import ts from 'typescript';
+import type { Node, SourceFile } from 'typescript/ast';
+import { API } from 'typescript/sync';
+import { isStringLiteralLikeNode, isTemplateHead } from 'typescript/ast';
 import { describe, expect, test } from 'vitest';
 
 import { isInternal, readWorkspaceManifests } from './workspace-manifests.js';
@@ -88,11 +90,27 @@ function isDeclared(name: string, declared: ReadonlySet<string>) {
 	return names.length > 0 && names.every(pkg => declared.has(pkg));
 }
 
+const compiler = new API();
+
+/** TypeScript 7 parses in a process of its own. The tree is read on this side. */
+function parse(fileName: string, code: string): SourceFile {
+	const lease = compiler.createSourceFile(fileName, code);
+	lease.dispose();
+	return lease.sourceFile;
+}
+
+/** The modules that a file imports or requires: in a declaration file, those of its types too. */
+function importsOf(fileName: string, code: string): readonly string[] {
+	return parse(fileName, code)
+		.imports.filter(isStringLiteralLikeNode)
+		.map(node => node.text);
+}
+
 /** The packages of the scope of this repository that a string of the code is the name of, or the start of the name. */
 function namedIn(fileName: string, code: string): readonly string[] {
 	const names: string[] = [];
-	const visit = (node: ts.Node) => {
-		if ((ts.isStringLiteralLike(node) || ts.isTemplateHead(node)) && /^[\w@./-]+$/.test(node.text)) {
+	const visit = (node: Node) => {
+		if ((isStringLiteralLikeNode(node) || isTemplateHead(node)) && /^[\w@./-]+$/.test(node.text)) {
 			const name = packageOf(node.text);
 			if (name !== null && scoped.has(name)) {
 				names.push(name);
@@ -100,9 +118,9 @@ function namedIn(fileName: string, code: string): readonly string[] {
 				names.push(`${node.text}*`);
 			}
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	};
-	visit(ts.createSourceFile(fileName, code, ts.ScriptTarget.Latest));
+	visit(parse(fileName, code));
 	return names;
 }
 
@@ -118,7 +136,7 @@ function codeOf(name: string): readonly string[] {
 function packagesIn(name: string): readonly string[] {
 	const packages = codeOf(name).flatMap(file => {
 		const code = readFileSync(file, 'utf8');
-		const imported = ts.preProcessFile(code, true, true).importedFiles.map(({ fileName }) => packageOf(fileName));
+		const imported = importsOf(file, code).map(packageOf);
 		return [...imported, ...namedIn(file, code)];
 	});
 	return [...new Set(packages.filter(pkg => pkg !== null))].toSorted();
@@ -130,9 +148,7 @@ function packagesInTypes(name: string): readonly string[] {
 		cwd: path.join(packagesDir, name),
 		absolute: true,
 	});
-	const packages = files.flatMap(file =>
-		ts.preProcessFile(readFileSync(file, 'utf8')).importedFiles.map(({ fileName }) => packageOf(fileName)),
-	);
+	const packages = files.flatMap(file => importsOf(file, readFileSync(file, 'utf8')).map(packageOf));
 	return [...new Set(packages.filter(pkg => pkg !== null))].toSorted();
 }
 

@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { globSync } from 'glob';
-import ts from 'typescript';
+import { isStringLiteralLikeNode } from 'typescript/ast';
+import { API } from 'typescript/sync';
 import { describe, test, expect } from 'vitest';
 
 import { isInternal, readWorkspaceManifests } from './workspace-manifests.js';
@@ -56,12 +57,16 @@ function nextMinorOf(version: string) {
 	return [major, minor + 1, 0];
 }
 
+const compiler = new API();
+
 /** The modules that the declaration files of a package import, whichever of them. */
 function importedByDeclarations(name: string): readonly string[] {
 	const files = globSync('lib/**/*.d.ts', { cwd: path.join(packagesDir, name), absolute: true });
-	return files.flatMap(file =>
-		ts.preProcessFile(readFileSync(file, 'utf8')).importedFiles.map(({ fileName }) => fileName),
-	);
+	return files.flatMap(file => {
+		const lease = compiler.createSourceFile(file, readFileSync(file, 'utf8'));
+		lease.dispose();
+		return lease.sourceFile.imports.filter(isStringLiteralLikeNode).map(node => node.text);
+	});
 }
 
 const packagesDir = path.resolve(import.meta.dirname, '../../..');

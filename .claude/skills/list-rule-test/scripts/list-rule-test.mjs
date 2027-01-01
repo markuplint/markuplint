@@ -32,12 +32,15 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import ts from 'typescript';
+import { SyntaxKind, isBinaryExpression, isCallExpression, isFunctionLike, isIdentifier, isImportDeclaration, isNamedImports, isParenthesizedExpression, isPropertyAccessExpression, isStringLiteralLikeNode, isTaggedTemplateExpression, isTemplateExpression } from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 // The script is at `.claude/skills/list-rule-test/scripts/`: four levels below the root of the repository.
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const RULES_DIR = join(ROOT, 'packages/@markuplint/rules/src');
 const TESTING_API = new Set(['mlRuleTest', 'mlTest', 'mlTestFile']);
+
+const compiler = new API();
 
 function toPosix(path) {
 	return path.split(sep).join('/');
@@ -64,44 +67,46 @@ function registeredRules() {
 
 /** The text that a name starts with, as far as the source tells. */
 function leadingText(node) {
-	if (ts.isStringLiteralLike(node)) return node.text;
-	if (ts.isTemplateExpression(node)) return node.head.text;
-	if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) return leadingText(node.left);
-	if (ts.isParenthesizedExpression(node)) return leadingText(node.expression);
+	if (isStringLiteralLikeNode(node)) return node.text;
+	if (isTemplateExpression(node)) return node.head.text;
+	if (isBinaryExpression(node) && node.operatorToken.kind === SyntaxKind.PlusToken) return leadingText(node.left);
+	if (isParenthesizedExpression(node)) return leadingText(node.expression);
 	return undefined;
 }
 
 /** `test`, `it` and their members; whether the call is `.todo(...)`, which has no callback. */
 function testCall(call) {
 	let expression = call.expression;
-	while (ts.isCallExpression(expression) || ts.isTaggedTemplateExpression(expression)) {
-		expression = ts.isCallExpression(expression) ? expression.expression : expression.tag;
+	while (isCallExpression(expression) || isTaggedTemplateExpression(expression)) {
+		expression = isCallExpression(expression) ? expression.expression : expression.tag;
 	}
 	let todo = false;
-	while (ts.isPropertyAccessExpression(expression)) {
+	while (isPropertyAccessExpression(expression)) {
 		todo ||= expression.name.text === 'todo';
 		expression = expression.expression;
 	}
-	return ts.isIdentifier(expression) && (expression.text === 'test' || expression.text === 'it') ? { todo } : undefined;
+	return isIdentifier(expression) && (expression.text === 'test' || expression.text === 'it') ? { todo } : undefined;
 }
 
 /** The tests of a behavior spec, or none for any other spec. */
 function parseBehaviorTests(filePath, rules) {
 	const [rule, ...rest] = toPosix(relative(RULES_DIR, filePath)).split('/');
 	if (rest.length === 0 || !rules.has(rule)) return [];
-	const sourceFile = ts.createSourceFile(filePath, readFileSync(filePath, 'utf8'), ts.ScriptTarget.Latest, true);
+	const lease = compiler.createSourceFile(filePath, readFileSync(filePath, 'utf8'));
+	lease.dispose();
+	const { sourceFile } = lease;
 	const idPattern = new RegExp(`^\\[(${escapeRegExp(rule)}-\\d{3,})\\]\\s*(.*)`, 's');
 	let usesTestingApi = false;
 	const results = [];
 	const visit = node => {
-		if (ts.isImportDeclaration(node)) {
+		if (isImportDeclaration(node)) {
 			const bindings = node.importClause?.namedBindings;
-			if (bindings && ts.isNamedImports(bindings)) {
+			if (bindings && isNamedImports(bindings)) {
 				usesTestingApi ||= bindings.elements.some(element => TESTING_API.has((element.propertyName ?? element.name).text));
 			}
 		}
-		const kind = ts.isCallExpression(node) ? testCall(node) : undefined;
-		if (kind && node.arguments[0] && (kind.todo || node.arguments.some(a => ts.isFunctionLike(a)))) {
+		const kind = isCallExpression(node) ? testCall(node) : undefined;
+		if (kind && node.arguments[0] && (kind.todo || node.arguments.some(a => isFunctionLike(a)))) {
 			const fullName = leadingText(node.arguments[0]) ?? '';
 			const idMatch = fullName.match(idPattern);
 			results.push({
@@ -112,7 +117,7 @@ function parseBehaviorTests(filePath, rules) {
 				name: idMatch ? idMatch[2] : fullName,
 			});
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	};
 	visit(sourceFile);
 	return usesTestingApi ? results : [];

@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import ts from 'typescript';
+import type {
+	Expression,
+	ExpressionStatement,
+	Node,
+	ObjectLiteralElementLike,
+	PropertyAssignment,
+} from 'typescript/ast';
+import { isObjectLiteralExpression, isPropertyAssignment, isStringLiteral } from 'typescript/ast';
 import { describe, expect, test } from 'vitest';
 
 import type { Citation } from './types.ts';
@@ -10,6 +17,7 @@ import type { Citation } from './types.ts';
 import { parseSpecUrl } from './collect.ts';
 import { definitionCitations, elementSourcePath } from './definition.ts';
 import { collectAll, collectFiles, listCitingFiles } from './discover.ts';
+import { parseSource } from './extract-source.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const files = listCitingFiles(root);
@@ -182,17 +190,18 @@ type AttributeKey = {
  * object throws, so that the guard cannot pass by reading nothing.
  */
 function attributeKeys(path: string, text: string): AttributeKey[] {
-	const source = ts.parseJsonText(path, text);
-	const top = source.statements[0]?.expression;
-	if (top === undefined || !ts.isObjectLiteralExpression(top)) {
+	// The sources are JSON with comments, and the parser reads them as JSON by the name
+	const source = parseSource('source.json', text);
+	const top = (source.statements[0] as ExpressionStatement | undefined)?.expression;
+	if (top === undefined || !isObjectLiteralExpression(top)) {
 		throw new Error(`${path} is not a JSON object`);
 	}
-	const lineOf = (node: ts.Node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-	const keyName = (property: ts.ObjectLiteralElementLike) =>
-		ts.isPropertyAssignment(property) && ts.isStringLiteral(property.name) ? property.name.text : null;
-	const membersOf = (object: ts.Expression) =>
-		ts.isObjectLiteralExpression(object)
-			? object.properties.filter((p): p is ts.PropertyAssignment => keyName(p) !== null)
+	const lineOf = (node: Node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+	const keyName = (property: ObjectLiteralElementLike) =>
+		isPropertyAssignment(property) && isStringLiteral(property.name) ? property.name.text : null;
+	const membersOf = (object: Expression) =>
+		isObjectLiteralExpression(object)
+			? object.properties.filter((p): p is PropertyAssignment => keyName(p) !== null)
 			: [];
 	const groups = path.endsWith('/spec-common.attributes.jsonc')
 		? membersOf(top).map(category => category.initializer)
@@ -201,7 +210,7 @@ function attributeKeys(path: string, text: string): AttributeKey[] {
 				.map(p => p.initializer);
 	return groups.flatMap(group =>
 		membersOf(group).map(attribute => {
-			const first = ts.isObjectLiteralExpression(attribute.initializer)
+			const first = isObjectLiteralExpression(attribute.initializer)
 				? attribute.initializer.properties[0]
 				: undefined;
 			return {

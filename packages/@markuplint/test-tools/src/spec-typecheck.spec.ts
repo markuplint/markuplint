@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { globSync } from 'glob';
-import ts from 'typescript';
+import { API } from 'typescript/sync';
 import { describe, test, expect } from 'vitest';
 
 import config from '../../../../vitest.config.ts';
@@ -15,9 +16,9 @@ const rootDir = path.resolve(import.meta.dirname, '../../../..');
 const NOT_TYPE_CHECKED = ['packages/@markuplint/create-rule/scaffold/'];
 
 function typeCheckedFiles() {
-	const configPath = path.join(rootDir, 'tsconfig.spec.json');
-	const read = ts.readConfigFile(configPath, ts.sys.readFile);
-	const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, rootDir);
+	const compiler = new API();
+	const parsed = compiler.parseConfigFile(path.join(rootDir, 'tsconfig.spec.json'));
+	compiler.close();
 	return new Set(parsed.fileNames.map(file => path.relative(rootDir, file).split(path.sep).join('/')));
 }
 
@@ -64,8 +65,9 @@ describe('spec files are type-checked', () => {
 	});
 
 	test('yarn test runs the type check before the specs', () => {
-		const scripts = ts.readJsonConfigFile(path.join(rootDir, 'package.json'), ts.sys.readFile);
-		const manifest = ts.convertToObject(scripts, []) as { scripts: Record<string, string> };
+		const manifest = JSON.parse(readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as {
+			scripts: Record<string, string>;
+		};
 		const script = manifest.scripts['test'] ?? '';
 		expect(script).toContain('test:types');
 		expect(script.indexOf('test:types')).toBeLessThan(script.indexOf('test:run'));

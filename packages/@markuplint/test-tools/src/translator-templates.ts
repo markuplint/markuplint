@@ -5,7 +5,23 @@
  * of the package entry point: it loads the TypeScript compiler, which the specs that only need
  * `createJSDOMElement` should not pay for.
  */
-import ts from 'typescript';
+import type { Expression, Node, SourceFile } from 'typescript/ast';
+import { API } from 'typescript/sync';
+import {
+	NodeFlags,
+	isAsExpression,
+	isCallExpression,
+	isConditionalExpression,
+	isIdentifier,
+	isNoSubstitutionTemplateLiteral,
+	isParenthesizedExpression,
+	isSatisfiesExpression,
+	isSourceFile,
+	isStringLiteral,
+	isTemplateExpression,
+	isVariableDeclaration,
+	isVariableDeclarationList,
+} from 'typescript/ast';
 
 /** What a source file knows by name: a constant and the strings it can be. */
 export type StringConstants = ReadonlyMap<string, readonly string[]>;
@@ -44,17 +60,17 @@ export function extractStringConstants(source: string): StringConstants {
  * inside a function counts too, and one name declared twice holds the strings of both: the rules
  * declare `const ms = severity === 'error' ? 'must' : 'should'` in each of their callbacks.
  */
-function collectConstants(file: ts.SourceFile, known: StringConstants, nested: boolean): StringConstants {
+function collectConstants(file: SourceFile, known: StringConstants, nested: boolean): StringConstants {
 	const constants = new Map(known);
 	const declared = new Set<string>();
-	const visit = (node: ts.Node) => {
+	const visit = (node: Node) => {
 		if (
-			ts.isVariableDeclaration(node) &&
-			ts.isIdentifier(node.name) &&
+			isVariableDeclaration(node) &&
+			isIdentifier(node.name) &&
 			node.initializer &&
-			ts.isVariableDeclarationList(node.parent) &&
-			node.parent.flags & ts.NodeFlags.Const &&
-			(nested || ts.isSourceFile(node.parent.parent.parent))
+			isVariableDeclarationList(node.parent) &&
+			node.parent.flags & NodeFlags.Const &&
+			(nested || isSourceFile(node.parent.parent.parent))
 		) {
 			const values = expand(node.initializer, constants);
 			if (values.length > 0) {
@@ -63,7 +79,7 @@ function collectConstants(file: ts.SourceFile, known: StringConstants, nested: b
 				constants.set(node.name.text, [...new Set([...same, ...values])]);
 			}
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	};
 	visit(file);
 	return constants;
@@ -99,8 +115,8 @@ export function extractTranslatorTemplates(
 	const known = collectConstants(file, constants, true);
 	const found: TranslatorTemplate[] = [];
 
-	const visit = (node: ts.Node) => {
-		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 't') {
+	const visit = (node: Node) => {
+		if (isCallExpression(node) && isIdentifier(node.expression) && node.expression.text === 't') {
 			const first = node.arguments[0];
 			if (first) {
 				const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
@@ -112,7 +128,7 @@ export function extractTranslatorTemplates(
 				}
 			}
 		}
-		ts.forEachChild(node, visit);
+		node.forEachChild(visit);
 	};
 	visit(file);
 
@@ -203,27 +219,34 @@ export function findUntranslatedMessages(
 	return findings;
 }
 
-function parse(source: string) {
-	return ts.createSourceFile('source.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+let compiler: API | undefined;
+
+/** TypeScript 7 parses in a process of its own, which starts with the first file. The tree is read on this side. */
+function parse(source: string): SourceFile {
+	compiler ??= new API();
+	const lease = compiler.createSourceFile('source.ts', source);
+	// The process has nothing to keep: the tree is here
+	lease.dispose();
+	return lease.sourceFile;
 }
 
-function expand(node: ts.Expression, constants: StringConstants): readonly string[] {
-	if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) {
+function expand(node: Expression, constants: StringConstants): readonly string[] {
+	if (isParenthesizedExpression(node) || isAsExpression(node) || isSatisfiesExpression(node)) {
 		return expand(node.expression, constants);
 	}
-	if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+	if (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node)) {
 		return [node.text];
 	}
-	if (ts.isIdentifier(node)) {
+	if (isIdentifier(node)) {
 		return constants.get(node.text) ?? [];
 	}
-	if (ts.isConditionalExpression(node)) {
+	if (isConditionalExpression(node)) {
 		return [...expand(node.whenTrue, constants), ...expand(node.whenFalse, constants)];
 	}
-	if (ts.isTemplateExpression(node)) {
+	if (isTemplateExpression(node)) {
 		let results: readonly string[] = [node.head.text];
 		for (const span of node.templateSpans) {
-			const values = ts.isIdentifier(span.expression) ? (constants.get(span.expression.text) ?? []) : [];
+			const values = isIdentifier(span.expression) ? (constants.get(span.expression.text) ?? []) : [];
 			if (values.length === 0) {
 				return [];
 			}

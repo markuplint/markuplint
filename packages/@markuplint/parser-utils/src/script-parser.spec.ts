@@ -1,4 +1,4 @@
-import { parse as tsParse } from '@typescript-eslint/typescript-estree';
+import { parseSync } from 'oxc-parser';
 import { test, expect, describe } from 'vitest';
 
 import { safeScriptParser, scriptParser } from './script-parser.js';
@@ -199,33 +199,10 @@ describe('Issues', () => {
 
 		expect(
 			safeScriptParser('(e) => { setValue(e.target.value as Value); } }>', script => {
-				try {
-					tsParse(script, {
-						comment: true,
-						errorOnUnknownASTType: false,
-						jsx: true,
-						loc: true,
-						range: true,
-						tokens: false,
-						useJSXTextNode: true,
-					});
-				} catch (error) {
-					if (
-						error instanceof Error &&
-						'location' in error &&
-						error.location instanceof Object &&
-						'start' in error.location &&
-						error.location.start instanceof Object &&
-						'offset' in error.location.start &&
-						typeof error.location.start.offset === 'number'
-					) {
-						const newError = new SyntaxError(error.message);
-						// @ts-ignore
-						newError.index = error.location.start.offset;
-						throw newError;
-					} else {
-						throw error;
-					}
+				const [error] = parseSync('script.tsx', script).errors;
+				if (error) {
+					// `safeScriptParser` reads where the script stops being one from `index`
+					throw Object.assign(new SyntaxError(error.message), { index: error.labels[0]?.start });
 				}
 			}),
 		).toStrictEqual({
