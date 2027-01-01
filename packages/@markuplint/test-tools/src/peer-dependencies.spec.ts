@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { globSync } from 'glob';
 import { isStringLiteralLikeNode } from 'typescript/ast';
-import { API } from 'typescript/sync';
+import { API } from 'typescript/async';
 import { describe, test, expect } from 'vitest';
 
 import { isInternal, readWorkspaceManifests } from './workspace-manifests.js';
@@ -60,13 +60,14 @@ function nextMinorOf(version: string) {
 const compiler = new API();
 
 /** The modules that the declaration files of a package import, whichever of them. */
-function importedByDeclarations(name: string): readonly string[] {
+async function importedByDeclarations(name: string): Promise<readonly string[]> {
 	const files = globSync('lib/**/*.d.ts', { cwd: path.join(packagesDir, name), absolute: true });
-	return files.flatMap(file => {
-		const lease = compiler.createSourceFile(file, readFileSync(file, 'utf8'));
-		lease.dispose();
+	const imports = files.map(async file => {
+		const lease = await compiler.createSourceFile(file, readFileSync(file, 'utf8'));
+		await lease.dispose();
 		return lease.sourceFile.imports.filter(isStringLiteralLikeNode).map(node => node.text);
 	});
+	return (await Promise.all(imports)).flat();
 }
 
 const packagesDir = path.resolve(import.meta.dirname, '../../..');
@@ -117,8 +118,8 @@ describe('peerDependencies on a package of this repository', () => {
 		expect(pkg.peerDependenciesMeta?.[dep]?.optional).toBe(true);
 	});
 
-	test.each(peers)('$pkg.name: the types do not need $dep', ({ pkg, dep }) => {
-		const imported = importedByDeclarations(pkg.name);
+	test.each(peers)('$pkg.name: the types do not need $dep', async ({ pkg, dep }) => {
+		const imported = await importedByDeclarations(pkg.name);
 		expect(imported).not.toStrictEqual([]);
 		expect(imported.filter(name => name === dep || name.startsWith(`${dep}/`))).toStrictEqual([]);
 	});
