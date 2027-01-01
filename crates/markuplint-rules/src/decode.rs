@@ -193,8 +193,7 @@ const LEGACY_NAMES: &[&str] = &[
 /// characters, and leaves a match that names no reference as it is.
 ///
 /// What a reference stands for is what the tokenizer makes of it, by the WHATWG table that the HTML
-/// parser uses. `html-entities` differs from it in three: it maps `&lang;` and `&rang;` to U+2329 and
-/// U+232A (the table: U+27E8, U+27E9), and `&#x10FFFF;` to U+FFFD.
+/// parser uses.
 ///
 /// @see <https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state>
 #[must_use]
@@ -360,8 +359,7 @@ mod tests {
         markuplint_core::attr_value::decode_attr_value(raw, AttrValueDecoding::Html)
     }
 
-    /// Expected values from `decodeEntities` of `@markuplint/shared`, but for `&lang;`, `&rang;` and `&#1114111;`, which
-    /// are what the tokenizer makes of them.
+    /// Expected values from `decodeEntities` of `@markuplint/shared`.
     #[test]
     fn v6_decode_entities_001() {
         let cases: &[(&str, &str)] = &[
@@ -472,15 +470,9 @@ mod tests {
     }
 
     /// The values of `decodeEntities` and `decodeHref` of `@markuplint/shared`, as
-    /// `packages/@markuplint/shared/src/decode-port.spec.ts` writes them (it says how to update the file), but for the
-    /// references that `html-entities` reads otherwise than the tokenizer.
+    /// `packages/@markuplint/shared/src/decode-port.spec.ts` writes them (it says how to update the file).
     #[test]
     fn v6_decode_values_of_ts_001() {
-        let of_the_tokenizer = [
-            ("&lang;", "\u{27E8}"),
-            ("&rang;", "\u{27E9}"),
-            ("&#1114111;", "\u{10FFFF}"),
-        ];
         let cases: Vec<Case> = include_str!("decode/expected.ndjson")
             .lines()
             .map(|line| serde_json::from_str(line).unwrap())
@@ -491,12 +483,7 @@ mod tests {
                 assert_eq!(decode_href(&raw), value, "{raw}");
                 continue;
             }
-            let expected = of_the_tokenizer.iter().find(|(name, _)| *name == raw);
-            assert_eq!(
-                decode_entities(&raw),
-                expected.map_or(value.as_str(), |(_, value)| value),
-                "{raw}"
-            );
+            assert_eq!(decode_entities(&raw), value, "{raw}");
         }
     }
 }

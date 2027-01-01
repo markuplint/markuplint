@@ -12,14 +12,6 @@ struct Case {
     offsets: Vec<usize>,
 }
 
-/// What the tokenizer (and `parse-entities` of MDX, which has the same names) makes of the references that TS reads
-/// otherwise, with `html-entities`: the brackets of HTML 4, and U+FFFD for the last code point.
-const OF_THE_TOKENIZER: [(&str, &str); 3] = [
-    ("&lang;", "\u{27E8}"),
-    ("&rang;", "\u{27E9}"),
-    ("&#1114111;", "\u{10FFFF}"),
-];
-
 /// The offsets in UTF-16 code units, as TS has them, of the characters of the value.
 fn utf16_offsets(raw: &str, decoded: &DecodedAttrValue) -> Vec<usize> {
     let in_utf16 = |offset: &usize| raw[..*offset].encode_utf16().count();
@@ -48,15 +40,8 @@ fn v6_attr_value_001_the_values_are_those_of_decode_attr_value() {
         .into_iter()
         .filter_map(|case| {
             let decoded = decode_attr_value(&case.raw, case.decoding);
-            let of_html = matches!(case.decoding, AttrValueDecoding::Html | AttrValueDecoding::Mdx);
-            let of_the_tokenizer = OF_THE_TOKENIZER.iter().find(|(raw, _)| of_html && *raw == case.raw);
-            let expected = match of_the_tokenizer {
-                Some((raw, value)) => ((*value).to_owned(), vec![0, raw.len()]),
-                None => {
-                    let offsets = offsets_of_characters(&case.value, &case.offsets);
-                    (case.value, offsets)
-                }
-            };
+            let offsets = offsets_of_characters(&case.value, &case.offsets);
+            let expected = (case.value, offsets);
             let actual = (decoded.value.clone(), utf16_offsets(&case.raw, &decoded));
             (actual != expected).then_some((case.decoding, case.raw, actual, expected))
         })

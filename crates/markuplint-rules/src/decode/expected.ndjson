@@ -8,8 +8,8 @@
 {"function":"decodeEntities","raw":"&notit;","value":"¬it;"}
 {"function":"decodeEntities","raw":"&not x","value":"¬ x"}
 {"function":"decodeEntities","raw":"&notin;","value":"∉"}
-{"function":"decodeEntities","raw":"&lang;","value":"〈"}
-{"function":"decodeEntities","raw":"&rang;","value":"〉"}
+{"function":"decodeEntities","raw":"&lang;","value":"⟨"}
+{"function":"decodeEntities","raw":"&rang;","value":"⟩"}
 {"function":"decodeEntities","raw":"&#38;","value":"&"}
 {"function":"decodeEntities","raw":"&#32","value":" "}
 {"function":"decodeEntities","raw":"&#x26;","value":"&"}
@@ -23,7 +23,7 @@
 {"function":"decodeEntities","raw":"&#xFFFF;","value":"￿"}
 {"function":"decodeEntities","raw":"&#65536;","value":"𐀀"}
 {"function":"decodeEntities","raw":"&#1114110;","value":"􏿾"}
-{"function":"decodeEntities","raw":"&#1114111;","value":"�"}
+{"function":"decodeEntities","raw":"&#1114111;","value":"􏿿"}
 {"function":"decodeEntities","raw":"&#x110000;","value":"�"}
 {"function":"decodeEntities","raw":"&#99999999999999999999;","value":"�"}
 {"function":"decodeEntities","raw":"&#x1F600;","value":"😀"}
