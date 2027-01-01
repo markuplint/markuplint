@@ -21,9 +21,9 @@ import { parseSource } from './extract-source.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const files = listCitingFiles(root);
-const { citations } = collectFiles(root, files);
+const { citations } = await collectFiles(root, files);
 const definitions = definitionCitations(citations);
-const cited = new Set(collectAll(root).citations.map(c => `${c.page}#${c.fragment}`));
+const cited = new Set((await collectAll(root)).citations.map(c => `${c.page}#${c.fragment}`));
 
 type Element = { readonly name: string; readonly cite?: string };
 const { specs } = JSON.parse(readFileSync(join(root, 'packages/@markuplint/html-spec/index.json'), 'utf8')) as {
@@ -189,9 +189,9 @@ type AttributeKey = {
  * is not an attribute (a condition under `aria`, `type`) is never taken for one. A source that does not parse as an
  * object throws, so that the guard cannot pass by reading nothing.
  */
-function attributeKeys(path: string, text: string): AttributeKey[] {
+async function attributeKeys(path: string, text: string): Promise<AttributeKey[]> {
 	// The sources are JSON with comments, and the parser reads them as JSON by the name
-	const source = parseSource('source.json', text);
+	const source = await parseSource('source.json', text);
 	const top = (source.statements[0] as ExpressionStatement | undefined)?.expression;
 	if (top === undefined || !isObjectLiteralExpression(top)) {
 		throw new Error(`${path} is not a JSON object`);
@@ -257,16 +257,17 @@ const ATTRIBUTE_SOURCES = files
 	.filter(path => /^packages\/@markuplint\/html-spec\/src\/spec[.-][^/]*\.jsonc$/.test(path));
 
 /** Every attribute of the sources with the attribute-definition citations that document it. */
-const attributeDefinitionCitations = ATTRIBUTE_SOURCES.flatMap(path => {
+const attributeDefinitionReads = ATTRIBUTE_SOURCES.map(async path => {
 	const text = readFileSync(join(root, path), 'utf8');
 	const lines = text.split('\n');
 	const inFile = citations.filter(c => c.file === path);
-	return attributeKeys(path, text).flatMap(key =>
+	return (await attributeKeys(path, text)).flatMap(key =>
 		attributeCitations(key, lines, inFile)
 			.filter(c => c.fragment !== null && ATTRIBUTE_DFN.test(c.fragment))
 			.map(c => ({ path, key, citation: c })),
 	);
 });
+const attributeDefinitionCitations = (await Promise.all(attributeDefinitionReads)).flat();
 
 describe('every attribute cites the definition of that attribute', () => {
 	/**
@@ -316,7 +317,7 @@ describe('every attribute cites the definition of that attribute', () => {
 		expect(commentRunStart(1, lines)).toBe(1);
 	});
 
-	test('[coverage-008] an attribute without a citation above it is documented by the comments at the start of its object, and only those', () => {
+	test('[coverage-008] an attribute without a citation above it is documented by the comments at the start of its object, and only those', async () => {
 		const text = [
 			'{',
 			'\t"attributes": {',
@@ -336,7 +337,7 @@ describe('every attribute cites the definition of that attribute', () => {
 			const url = text.split('\n')[line - 1]!.trim().slice(3);
 			return { line, url, fragment: url.slice(url.indexOf('#') + 1) };
 		});
-		const keys = attributeKeys('packages/@markuplint/html-spec/src/spec.x.jsonc', text);
+		const keys = await attributeKeys('packages/@markuplint/html-spec/src/spec.x.jsonc', text);
 		expect(keys.map(k => k.name)).toStrictEqual(['alpha', 'beta', 'aria']);
 		expect(keys.map(key => attributeCitations(key, text.split('\n'), inFile).map(c => c.fragment))).toStrictEqual([
 			['attr-x-alpha'],

@@ -137,19 +137,19 @@ describe('grepKeys', () => {
 describe('findCitations', () => {
 	const root = fileURLToPath(new URL('../../', import.meta.url));
 
-	test('[lock-changes-011] finds the citation that #4558 lost, in a file that the monitor reads', () => {
+	test('[lock-changes-011] finds the citation that #4558 lost, in a file that the monitor reads', async () => {
 		const key =
 			'https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-non-negative-integers';
-		const found = findCitations(root, [key]).get(key) ?? [];
+		const found = (await findCitations(root, [key])).get(key) ?? [];
 		const place = 'packages/@markuplint/ml-spec/src/algorithm/html/select-display-size.ts:';
 		expect(found.some(p => p.startsWith(place))).toBe(true);
 	});
 
-	test('[lock-changes-012] finds a URL that only a file the monitor does not read holds, and nothing for a URL nobody cites', () => {
+	test('[lock-changes-012] finds a URL that only a file the monitor does not read holds, and nothing for a URL nobody cites', async () => {
 		const inReadme = 'https://html.spec.whatwg.org/multipage/input.html#color-state-(type=color)';
 		// Built from parts: a literal would be a citation of the URL that this very file holds.
 		const nobody = ['https://example.test', 'nobody-cites-this#section'].join('/');
-		const found = findCitations(root, [inReadme, nobody]);
+		const found = await findCitations(root, [inReadme, nobody]);
 		expect(found.get(inReadme)?.some(p => p.startsWith('packages/@markuplint/types/README.md:'))).toBe(true);
 		expect(found.get(nobody)).toStrictEqual([]);
 	});

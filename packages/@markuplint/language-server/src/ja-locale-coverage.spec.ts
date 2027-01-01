@@ -24,7 +24,7 @@ describe('locale ja covers every message of the language server', () => {
 
 	test('no template or word is missing from ja.json', async () => {
 		const ja = JSON.parse(readFileSync(new URL('../locales/ja.json', import.meta.url), 'utf8')) as TranslatorLocale;
-		const constants = extractStringConstants(readFileSync(path.join(srcDir, 'const.ts'), 'utf8'));
+		const constants = await extractStringConstants(readFileSync(path.join(srcDir, 'const.ts'), 'utf8'));
 		const files = await glob('**/*.ts', {
 			cwd: srcDir,
 			posix: true,
@@ -35,8 +35,8 @@ describe('locale ja covers every message of the language server', () => {
 		const findings: string[] = [];
 		for (const file of files.toSorted()) {
 			const source = readFileSync(path.join(srcDir, file), 'utf8');
-			calls += extractTranslatorTemplates(source, constants).length;
-			for (const finding of findUntranslatedMessages(source, ja, constants)) {
+			calls += (await extractTranslatorTemplates(source, constants)).length;
+			for (const finding of await findUntranslatedMessages(source, ja, constants)) {
 				findings.push(`${file}:${finding}`);
 			}
 		}

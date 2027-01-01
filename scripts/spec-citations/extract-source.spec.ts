@@ -13,7 +13,7 @@ describe('isSourcePage', () => {
 });
 
 describe('extractDeclaration', () => {
-	test('[extract-source-002] returns the text of a function declaration without the comment above it', () => {
+	test('[extract-source-002] returns the text of a function declaration without the comment above it', async () => {
 		const source = [
 			'// renders an attribute',
 			'function addAttribute(value, key) {',
@@ -22,7 +22,7 @@ describe('extractDeclaration', () => {
 			'',
 			'function other() {}',
 		].join('\n');
-		expect(extractDeclaration(source, 'addAttribute')).toStrictEqual({
+		expect(await extractDeclaration(source, 'addAttribute')).toStrictEqual({
 			status: 'found',
 			unit: 'function addAttribute(value, key) {\n\treturn `${key}="${value}"`;\n}',
 			scope: 'function addAttribute(value, key) {\n\treturn `${key}="${value}"`;\n}',
@@ -30,16 +30,16 @@ describe('extractDeclaration', () => {
 		});
 	});
 
-	test('[extract-source-003] returns the whole statement of a variable by the name of its declarator', () => {
+	test('[extract-source-003] returns the whole statement of a variable by the name of its declarator', async () => {
 		const source =
 			"const A = 1;\nexport const htmlBooleanAttributes = new Set([\n\t'disabled',\n\t'hidden',\n]);\n";
-		expect(extractDeclaration(source, 'htmlBooleanAttributes')).toMatchObject({
+		expect(await extractDeclaration(source, 'htmlBooleanAttributes')).toMatchObject({
 			status: 'found',
 			unit: "export const htmlBooleanAttributes = new Set([\n\t'disabled',\n\t'hidden',\n]);",
 		});
 	});
 
-	test('[extract-source-004] finds a class, an enum, a type and a default-exported function by name', () => {
+	test('[extract-source-004] finds a class, an enum, a type and a default-exported function by name', async () => {
 		const source = [
 			'export class Renderer {}',
 			'enum Mode { A, B }',
@@ -48,25 +48,25 @@ describe('extractDeclaration', () => {
 			'export default function render() {}',
 		].join('\n');
 		for (const name of ['Renderer', 'Mode', 'Chunk', 'Props', 'render']) {
-			expect(extractDeclaration(source, name).status, name).toBe('found');
+			expect((await extractDeclaration(source, name)).status, name).toBe('found');
 		}
 	});
 
-	test('[extract-source-005] is missing for a name that is not declared at the top level', () => {
+	test('[extract-source-005] is missing for a name that is not declared at the top level', async () => {
 		const source = 'function outer() {\n\tfunction inner() {}\n\tconst local = 1;\n}\nconst o = { member() {} };\n';
-		expect(extractDeclaration(source, 'inner')).toStrictEqual({ status: 'missing' });
-		expect(extractDeclaration(source, 'local')).toStrictEqual({ status: 'missing' });
-		expect(extractDeclaration(source, 'member')).toStrictEqual({ status: 'missing' });
-		expect(extractDeclaration(source, 'absent')).toStrictEqual({ status: 'missing' });
+		expect(await extractDeclaration(source, 'inner')).toStrictEqual({ status: 'missing' });
+		expect(await extractDeclaration(source, 'local')).toStrictEqual({ status: 'missing' });
+		expect(await extractDeclaration(source, 'member')).toStrictEqual({ status: 'missing' });
+		expect(await extractDeclaration(source, 'absent')).toStrictEqual({ status: 'missing' });
 	});
 
-	test('[extract-source-006] does not let trailing whitespace or the line ending change the text', () => {
+	test('[extract-source-006] does not let trailing whitespace or the line ending change the text', async () => {
 		const unix = 'function f() {\n\treturn 1;\n}\n';
 		const windows = 'function f() {  \r\n\treturn 1;\t\r\n}\r\n';
-		expect(extractDeclaration(windows, 'f')).toStrictEqual(extractDeclaration(unix, 'f'));
+		expect(await extractDeclaration(windows, 'f')).toStrictEqual(await extractDeclaration(unix, 'f'));
 	});
 
-	test('[extract-source-007] finds a function that a CommonJS file assigns to exports', () => {
+	test('[extract-source-007] finds a function that a CommonJS file assigns to exports', async () => {
 		const source = [
 			"'use strict';",
 			'exports.attr = function pug_attr(key, val) {',
@@ -76,26 +76,26 @@ describe('extractDeclaration', () => {
 			'\treturn a + b;',
 			'};',
 		].join('\n');
-		expect(extractDeclaration(source, 'attr')).toMatchObject({
+		expect(await extractDeclaration(source, 'attr')).toMatchObject({
 			status: 'found',
 			unit: 'exports.attr = function pug_attr(key, val) {\n\treturn key + val;\n};',
 		});
-		expect(extractDeclaration(source, 'merge')).toMatchObject({
+		expect(await extractDeclaration(source, 'merge')).toMatchObject({
 			status: 'found',
 			unit: 'module.exports.merge = function (a, b) {\n\treturn a + b;\n};',
 		});
-		expect(extractDeclaration(source, 'other')).toStrictEqual({ status: 'missing' });
+		expect(await extractDeclaration(source, 'other')).toStrictEqual({ status: 'missing' });
 	});
 
-	test('[extract-source-008] finds the names that a destructuring declaration binds', () => {
+	test('[extract-source-008] finds the names that a destructuring declaration binds', async () => {
 		const source = 'const { first, second: renamed, ...rest } = table;\nconst [head] = list;\n';
 		for (const name of ['first', 'renamed', 'rest', 'head']) {
-			expect(extractDeclaration(source, name).status, name).toBe('found');
+			expect((await extractDeclaration(source, name)).status, name).toBe('found');
 		}
-		expect(extractDeclaration(source, 'second')).toStrictEqual({ status: 'missing' });
+		expect(await extractDeclaration(source, 'second')).toStrictEqual({ status: 'missing' });
 	});
 
-	test('[extract-source-009] takes the implementation with the overload signatures that precede it', () => {
+	test('[extract-source-009] takes the implementation with the overload signatures that precede it', async () => {
 		const source = [
 			'function f(a: string): void;',
 			'function f(a: number): void;',
@@ -103,15 +103,15 @@ describe('extractDeclaration', () => {
 			'\treturn a;',
 			'}',
 		].join('\n');
-		expect(extractDeclaration(source, 'f')).toMatchObject({
+		expect(await extractDeclaration(source, 'f')).toMatchObject({
 			status: 'found',
 			unit: source,
 		});
 		const changed = source.replace('return a;', 'return String(a);');
-		expect(extractDeclaration(changed, 'f')).not.toStrictEqual(extractDeclaration(source, 'f'));
+		expect(await extractDeclaration(changed, 'f')).not.toStrictEqual(await extractDeclaration(source, 'f'));
 	});
 
-	test('[extract-source-010] does not take an export list, an exported object or an anonymous default as a declaration', () => {
+	test('[extract-source-010] does not take an export list, an exported object or an anonymous default as a declaration', async () => {
 		const source = [
 			'function x() {}',
 			'export { x as y };',
@@ -119,28 +119,32 @@ describe('extractDeclaration', () => {
 			'export default function () {}',
 		].join('\n');
 		for (const name of ['y', 'z', 'default']) {
-			expect(extractDeclaration(source, name), name).toStrictEqual({ status: 'missing' });
+			expect(await extractDeclaration(source, name), name).toStrictEqual({ status: 'missing' });
 		}
-		expect(extractDeclaration(source, 'x').status).toBe('found');
+		expect((await extractDeclaration(source, 'x')).status).toBe('found');
 	});
 
-	test('[extract-source-011] finds a function written as an arrow, an async function and a generator', () => {
+	test('[extract-source-011] finds a function written as an arrow, an async function and a generator', async () => {
 		const source = [
 			'export const arrow = async (a) => a;',
 			'async function* generate() {}',
 			'export async function load() {}',
 		].join('\n');
-		expect(extractDeclaration(source, 'arrow')).toMatchObject({ unit: 'export const arrow = async (a) => a;' });
-		expect(extractDeclaration(source, 'generate')).toMatchObject({ unit: 'async function* generate() {}' });
-		expect(extractDeclaration(source, 'load')).toMatchObject({ unit: 'export async function load() {}' });
+		expect(await extractDeclaration(source, 'arrow')).toMatchObject({
+			unit: 'export const arrow = async (a) => a;',
+		});
+		expect(await extractDeclaration(source, 'generate')).toMatchObject({ unit: 'async function* generate() {}' });
+		expect(await extractDeclaration(source, 'load')).toMatchObject({ unit: 'export async function load() {}' });
 	});
 
-	test('[extract-source-012] joins the declarations of a type and of a value that share a name', () => {
+	test('[extract-source-012] joins the declarations of a type and of a value that share a name', async () => {
 		const source = 'type Chunk = string;\nconst Chunk = 1;\n';
-		expect(extractDeclaration(source, 'Chunk')).toMatchObject({ unit: 'type Chunk = string;\nconst Chunk = 1;' });
+		expect(await extractDeclaration(source, 'Chunk')).toMatchObject({
+			unit: 'type Chunk = string;\nconst Chunk = 1;',
+		});
 	});
 
-	test('[extract-source-013] keeps a comment inside a declaration, and leaves out the one above it', () => {
+	test('[extract-source-013] keeps a comment inside a declaration, and leaves out the one above it', async () => {
 		const source = [
 			'// above the function',
 			'function f() {',
@@ -148,13 +152,13 @@ describe('extractDeclaration', () => {
 			'\treturn 1;',
 			'}',
 		].join('\n');
-		const section = extractDeclaration(source, 'f');
+		const section = await extractDeclaration(source, 'f');
 		expect(section).toMatchObject({ status: 'found' });
 		expect(section.status === 'found' ? section.unit : '').toContain('// Global opt out of hoisting');
 		expect(section.status === 'found' ? section.unit : '').not.toContain('above the function');
 	});
 
-	test('[extract-source-014] still locates a declaration in a file with Flow type annotations', () => {
+	test('[extract-source-014] still locates a declaration in a file with Flow type annotations', async () => {
 		const source = [
 			'// @flow',
 			"import type {Chunk} from './types';",
@@ -167,7 +171,7 @@ describe('extractDeclaration', () => {
 			'}',
 			'function after(x: ?string): void {}',
 		].join('\n');
-		expect(extractDeclaration(source, 'pushAttribute')).toMatchObject({ status: 'found' });
-		expect(extractDeclaration(source, 'after')).toMatchObject({ status: 'found' });
+		expect(await extractDeclaration(source, 'pushAttribute')).toMatchObject({ status: 'found' });
+		expect(await extractDeclaration(source, 'after')).toMatchObject({ status: 'found' });
 	});
 });

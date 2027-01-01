@@ -200,7 +200,7 @@ describe('collectFromMarkdown', () => {
 });
 
 describe('collectFromSource', () => {
-	test('[collect-019] collects @see, the > quote and the § beside it from a JSDoc block', () => {
+	test('[collect-019] collects @see, the > quote and the § beside it from a JSDoc block', async () => {
 		const text = [
 			'/**',
 			' * Per HTML LS §4.8.13:',
@@ -211,7 +211,7 @@ describe('collectFromSource', () => {
 			' */',
 			'export default {};',
 		].join('\n');
-		const { citations } = collectFromSource(text, 'r/index.ts');
+		const { citations } = await collectFromSource(text, 'r/index.ts');
 		expect(citations).toHaveLength(1);
 		expect(citations[0]).toMatchObject({ line: 6, fragment: 'the-map-element', secno: '4.8.13' });
 		expect(citations[0]?.quotes.map(q => q.text)).toStrictEqual([
@@ -219,7 +219,7 @@ describe('collectFromSource', () => {
 		]);
 	});
 
-	test('[collect-020] shares one quote group between the URLs of a block', () => {
+	test('[collect-020] shares one quote group between the URLs of a block', async () => {
 		const text = [
 			'/**',
 			` * @see ${WHATWG}/a.html#one`,
@@ -228,7 +228,7 @@ describe('collectFromSource', () => {
 			' */',
 			'x;',
 		].join('\n');
-		const { citations } = collectFromSource(text, 'r/index.ts');
+		const { citations } = await collectFromSource(text, 'r/index.ts');
 		expect(citations.map(c => c.quotes[0]?.group)).toStrictEqual([
 			citations[0]?.quotes[0]?.group,
 			citations[0]?.quotes[0]?.group,
@@ -236,15 +236,15 @@ describe('collectFromSource', () => {
 		expect(citations[0]?.quotes[0]?.group).toBeTruthy();
 	});
 
-	test('[collect-021] reads a quote from a run of line comments', () => {
+	test('[collect-021] reads a quote from a run of line comments', async () => {
 		const text = [`// ${WHATWG}/a.html#x`, '// > quoted text', 'x;'].join('\n');
-		expect(collectFromSource(text, 'r/index.ts').citations[0]?.quotes.map(q => q.text)).toStrictEqual([
+		expect((await collectFromSource(text, 'r/index.ts')).citations[0]?.quotes.map(q => q.text)).toStrictEqual([
 			'quoted text',
 		]);
 	});
 
-	test('[collect-022] ignores a comment without a spec URL', () => {
-		const { citations, inlineQuotes } = collectFromSource(
+	test('[collect-022] ignores a comment without a spec URL', async () => {
+		const { citations, inlineQuotes } = await collectFromSource(
 			'// > has a required attribute specified\nx;\n',
 			'r/index.ts',
 		);
@@ -252,19 +252,21 @@ describe('collectFromSource', () => {
 		expect(inlineQuotes).toHaveLength(0);
 	});
 
-	test('[collect-023] collects a URL held in a string literal', () => {
+	test('[collect-023] collects a URL held in a string literal', async () => {
 		const text = `export default { specConformance: { cites: ['https://w3c.github.io/html-aria/#att-hidden'] } };\n`;
-		expect(collectFromSource(text, 'r/meta.ts').citations.map(c => c.fragment)).toStrictEqual(['att-hidden']);
+		expect((await collectFromSource(text, 'r/meta.ts')).citations.map(c => c.fragment)).toStrictEqual([
+			'att-hidden',
+		]);
 	});
 
-	test('[collect-024] does not mistake the // of a URL string for a comment', () => {
+	test('[collect-024] does not mistake the // of a URL string for a comment', async () => {
 		const text = `const a = '${WHATWG}/a.html#x'; // trailing > not a quote\n`;
-		const { citations } = collectFromSource(text, 'r/index.ts');
+		const { citations } = await collectFromSource(text, 'r/index.ts');
 		expect(citations).toHaveLength(1);
 		expect(citations[0]?.quotes).toHaveLength(0);
 	});
 
-	test('[collect-025] reports a double-quoted spec sentence as an inline quote', () => {
+	test('[collect-025] reports a double-quoted spec sentence as an inline quote', async () => {
 		const text = [
 			'/**',
 			' * Per HTML LS §4.8.13: "If the id attribute is also specified, both',
@@ -273,14 +275,14 @@ describe('collectFromSource', () => {
 			' */',
 			'x;',
 		].join('\n');
-		const { citations, inlineQuotes } = collectFromSource(text, 'r/index.ts');
+		const { citations, inlineQuotes } = await collectFromSource(text, 'r/index.ts');
 		expect(citations[0]?.quotes).toHaveLength(0);
 		expect(inlineQuotes.map(q => q.text)).toStrictEqual([
 			'If the id attribute is also specified, both attributes must have the same value.',
 		]);
 	});
 
-	test('[collect-026] does not report a short quoted token as an inline quote', () => {
+	test('[collect-026] does not report a short quoted token as an inline quote', async () => {
 		const text = [
 			'/**',
 			' * The "value" attribute must be omitted.',
@@ -288,12 +290,12 @@ describe('collectFromSource', () => {
 			' */',
 			'x;',
 		].join('\n');
-		expect(collectFromSource(text, 'r/index.ts').inlineQuotes).toHaveLength(0);
+		expect((await collectFromSource(text, 'r/index.ts')).inlineQuotes).toHaveLength(0);
 	});
 });
 
 describe('list markers in a quote', () => {
-	test('[collect-028] drops the Markdown list marker of a quoted list item', () => {
+	test('[collect-028] drops the Markdown list marker of a quoted list item', async () => {
 		const md = [
 			'> Elements that fire an event, including:',
 			'> - Elements that are focused.',
@@ -312,21 +314,21 @@ describe('list markers in a quote', () => {
 			' */',
 			'x;',
 		].join('\n');
-		expect(collectFromSource(ts, 'r/index.ts').citations[0]?.quotes[0]?.text).toBe(
+		expect((await collectFromSource(ts, 'r/index.ts')).citations[0]?.quotes[0]?.text).toBe(
 			'including: Elements that are focused.',
 		);
 	});
 });
 
 describe('line endings', () => {
-	test('[collect-030] reads a file with CRLF line endings as it reads one with LF', () => {
+	test('[collect-030] reads a file with CRLF line endings as it reads one with LF', async () => {
 		const markdown = ['> A quote.', '', `Cite: [x](${WHATWG}/a.html#x)`, ''].join('\n');
 		expect(collectFromMarkdown(markdown.replaceAll('\n', '\r\n'), 'r/README.md')).toStrictEqual(
 			collectFromMarkdown(markdown, 'r/README.md'),
 		);
 		const source = ['/**', ` * @see ${WHATWG}/a.html#x`, ' * > a quote', ' */', 'x;', ''].join('\n');
-		expect(collectFromSource(source.replaceAll('\n', '\r\n'), 'r/index.ts')).toStrictEqual(
-			collectFromSource(source, 'r/index.ts'),
+		expect(await collectFromSource(source.replaceAll('\n', '\r\n'), 'r/index.ts')).toStrictEqual(
+			await collectFromSource(source, 'r/index.ts'),
 		);
 	});
 });
@@ -385,7 +387,7 @@ describe('the documentation and the sources of the frameworks', () => {
 		expect(parseSpecUrl(`https://github.com/withastro/astro/blob/main/${ASTRO_UTIL}`)?.fragment).toBeNull();
 	});
 
-	test('[collect-035] collects the citation of a source file from the comment of a declaration file', () => {
+	test('[collect-035] collects the citation of a source file from the comment of a declaration file', async () => {
 		const source = [
 			'/**',
 			' * How Astro renders a literal.',
@@ -394,7 +396,7 @@ describe('the documentation and the sources of the frameworks', () => {
 			'export const TABLE = {};',
 			'',
 		].join('\n');
-		expect(collectFromSource(source, 'p/literal-values.ts').citations).toMatchObject([
+		expect((await collectFromSource(source, 'p/literal-values.ts')).citations).toMatchObject([
 			{
 				file: 'p/literal-values.ts',
 				line: 3,
@@ -422,7 +424,7 @@ describe('the documentation and the sources of the frameworks', () => {
 		]);
 	});
 
-	test('[collect-037] does not read double quotes inside code spans as a quoted sentence', () => {
+	test('[collect-037] does not read double quotes inside code spans as a quoted sentence', async () => {
 		const inCodeSpans = [
 			'/**',
 			' * It is written as `a"b` in a table that lists six words in between and `c"d` here.',
@@ -431,16 +433,16 @@ describe('the documentation and the sources of the frameworks', () => {
 			'export const TABLE = {};',
 			'',
 		].join('\n');
-		expect(collectFromSource(inCodeSpans, 'p/literal-values.ts').inlineQuotes).toStrictEqual([]);
+		expect((await collectFromSource(inCodeSpans, 'p/literal-values.ts')).inlineQuotes).toStrictEqual([]);
 
 		const quoted = inCodeSpans.replace(
 			'It is',
 			'The docs say "Boolean attributes are mirrored by Pug as they are" and it is',
 		);
-		expect(collectFromSource(quoted, 'p/literal-values.ts').inlineQuotes).toHaveLength(1);
+		expect((await collectFromSource(quoted, 'p/literal-values.ts')).inlineQuotes).toHaveLength(1);
 	});
 
-	test('[collect-040] counts the words of a code span inside a quoted sentence', () => {
+	test('[collect-040] counts the words of a code span inside a quoted sentence', async () => {
 		const source = [
 			'/**',
 			' * The docs say "the `foo` attribute is always output" in a table.',
@@ -449,7 +451,7 @@ describe('the documentation and the sources of the frameworks', () => {
 			'export const TABLE = {};',
 			'',
 		].join('\n');
-		expect(collectFromSource(source, 'p/literal-values.ts').inlineQuotes).toHaveLength(1);
+		expect((await collectFromSource(source, 'p/literal-values.ts')).inlineQuotes).toHaveLength(1);
 	});
 
 	test('[collect-041] reads the repository of a source link regardless of case, and needs a file in it', () => {
@@ -475,7 +477,7 @@ describe('the documentation and the sources of the frameworks', () => {
 		expect(parseSpecUrl(`${base}#Lines`)?.fragment).toBe('Lines');
 	});
 
-	test('[collect-039] does not let a stray backtick hide a quoted sentence in another paragraph', () => {
+	test('[collect-039] does not let a stray backtick hide a quoted sentence in another paragraph', async () => {
 		const source = [
 			'/**',
 			' * A stray backtick opens a code span that is never closed: `value.',
@@ -486,7 +488,7 @@ describe('the documentation and the sources of the frameworks', () => {
 			'export const TABLE = {};',
 			'',
 		].join('\n');
-		expect(collectFromSource(source, 'p/literal-values.ts').inlineQuotes).toHaveLength(1);
+		expect((await collectFromSource(source, 'p/literal-values.ts')).inlineQuotes).toHaveLength(1);
 	});
 });
 
@@ -546,7 +548,7 @@ describe('the other standards that markuplint cites', () => {
 });
 
 describe('which link a section number belongs to', () => {
-	test('[collect-046] a § after a URL on the same line belongs to that URL, and is not carried to the next one', () => {
+	test('[collect-046] a § after a URL on the same line belongs to that URL, and is not carried to the next one', async () => {
 		const text = [
 			'/**',
 			' * @see https://w3c.github.io/accname/#computation-steps — AccName 1.2 §4.3.2',
@@ -554,14 +556,14 @@ describe('which link a section number belongs to', () => {
 			' */',
 			'export default {};',
 		].join('\n');
-		const { citations } = collectFromSource(text, 'm/index.ts');
+		const { citations } = await collectFromSource(text, 'm/index.ts');
 		expect(citations.map(c => [c.fragment, c.secno])).toStrictEqual([
 			['computation-steps', '4.3.2'],
 			['el-input-text', null],
 		]);
 	});
 
-	test('[collect-047] a § before the URL still belongs to the next URL, and the first § of a URL is the one that is checked', () => {
+	test('[collect-047] a § before the URL still belongs to the next URL, and the first § of a URL is the one that is checked', async () => {
 		const text = [
 			'/**',
 			' * Per HTML LS §4.8.13',
@@ -569,7 +571,7 @@ describe('which link a section number belongs to', () => {
 			' */',
 			'export default {};',
 		].join('\n');
-		const { citations } = collectFromSource(text, 'm/index.ts');
+		const { citations } = await collectFromSource(text, 'm/index.ts');
 		expect(citations.map(c => [c.fragment, c.secno])).toStrictEqual([['the-map-element', '4.8.13']]);
 	});
 });
@@ -615,22 +617,22 @@ describe('the csstree syntax reference', () => {
 		).toBeNull();
 	});
 
-	test('[collect-050] leaves out a URL that a template expression completes, in code and in a data file', () => {
+	test('[collect-050] leaves out a URL that a template expression completes, in code and in a data file', async () => {
 		const source = [
 			'const ref = `https://csstree.github.io/docs/syntax/#${kind}:${name}`;',
 			'const fixed = `https://csstree.github.io/docs/syntax/#Type:length`;',
 			'',
 		].join('\n');
-		expect(collectFromSource(source, 'p/src/a.ts').citations.map(c => c.url)).toStrictEqual([
+		expect((await collectFromSource(source, 'p/src/a.ts')).citations.map(c => c.url)).toStrictEqual([
 			'https://csstree.github.io/docs/syntax/#Type:length',
 		]);
 		const data = '{ "ref": "https://csstree.github.io/docs/syntax/#${name}" }\n';
 		expect(collectFromText(data, 'r/schema.json').citations).toStrictEqual([]);
 	});
 
-	test('[collect-051] still collects a URL that a JSDoc link closes with a brace', () => {
+	test('[collect-051] still collects a URL that a JSDoc link closes with a brace', async () => {
 		const source = '/** {@link https://csstree.github.io/docs/syntax/#Type:length} */\nexport const a = 1;\n';
-		expect(collectFromSource(source, 'p/src/a.ts').citations.map(c => c.url)).toStrictEqual([
+		expect((await collectFromSource(source, 'p/src/a.ts')).citations.map(c => c.url)).toStrictEqual([
 			'https://csstree.github.io/docs/syntax/#Type:length',
 		]);
 	});
@@ -642,9 +644,9 @@ describe('the csstree syntax reference', () => {
 		]);
 	});
 
-	test('[collect-054] leaves out a URL that a template expression completes in a comment and in prose', () => {
+	test('[collect-054] leaves out a URL that a template expression completes in a comment and in prose', async () => {
 		const source = '/** The ref is `https://csstree.github.io/docs/syntax/#${name}`. */\nexport const a = 1;\n';
-		expect(collectFromSource(source, 'p/src/a.ts').citations).toStrictEqual([]);
+		expect((await collectFromSource(source, 'p/src/a.ts')).citations).toStrictEqual([]);
 		const markdown = 'The ref is https://csstree.github.io/docs/syntax/#${name} for each type.\n';
 		expect(collectFromMarkdown(markdown, 'website/docs/a.md', { orphanQuotes: false }).citations).toStrictEqual([]);
 	});

@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { globSync } from 'glob';
 import type { Node, SourceFile } from 'typescript/ast';
-import { API } from 'typescript/sync';
+import { API } from 'typescript/async';
 import { isStringLiteralLikeNode, isTemplateHead } from 'typescript/ast';
 import { describe, expect, test } from 'vitest';
 
@@ -93,21 +93,19 @@ function isDeclared(name: string, declared: ReadonlySet<string>) {
 const compiler = new API();
 
 /** TypeScript 7 parses in a process of its own. The tree is read on this side. */
-function parse(fileName: string, code: string): SourceFile {
-	const lease = compiler.createSourceFile(fileName, code);
-	lease.dispose();
+async function parse(fileName: string, code: string): Promise<SourceFile> {
+	const lease = await compiler.createSourceFile(fileName, code);
+	await lease.dispose();
 	return lease.sourceFile;
 }
 
 /** The modules that a file imports or requires: in a declaration file, those of its types too. */
-function importsOf(fileName: string, code: string): readonly string[] {
-	return parse(fileName, code)
-		.imports.filter(isStringLiteralLikeNode)
-		.map(node => node.text);
+async function importsOf(fileName: string, code: string): Promise<readonly string[]> {
+	return (await parse(fileName, code)).imports.filter(isStringLiteralLikeNode).map(node => node.text);
 }
 
 /** The packages of the scope of this repository that a string of the code is the name of, or the start of the name. */
-function namedIn(fileName: string, code: string): readonly string[] {
+async function namedIn(fileName: string, code: string): Promise<readonly string[]> {
 	const names: string[] = [];
 	const visit = (node: Node) => {
 		if ((isStringLiteralLikeNode(node) || isTemplateHead(node)) && /^[\w@./-]+$/.test(node.text)) {
@@ -120,7 +118,7 @@ function namedIn(fileName: string, code: string): readonly string[] {
 		}
 		node.forEachChild(visit);
 	};
-	visit(parse(fileName, code));
+	visit(await parse(fileName, code));
 	return names;
 }
 
@@ -133,22 +131,24 @@ function codeOf(name: string): readonly string[] {
 }
 
 /** The packages that the code of a package imports, requires or names, each once. */
-function packagesIn(name: string): readonly string[] {
-	const packages = codeOf(name).flatMap(file => {
+async function packagesIn(name: string): Promise<readonly string[]> {
+	const found = codeOf(name).map(async file => {
 		const code = readFileSync(file, 'utf8');
-		const imported = importsOf(file, code).map(packageOf);
-		return [...imported, ...namedIn(file, code)];
+		const imported = (await importsOf(file, code)).map(packageOf);
+		return [...imported, ...(await namedIn(file, code))];
 	});
+	const packages = (await Promise.all(found)).flat();
 	return [...new Set(packages.filter(pkg => pkg !== null))].toSorted();
 }
 
 /** The packages that the declaration files of a package import, each once. */
-function packagesInTypes(name: string): readonly string[] {
+async function packagesInTypes(name: string): Promise<readonly string[]> {
 	const files = globSync(['index.d.ts', '{cjs,esm,lib}/**/*.d.{cts,mts,ts}'], {
 		cwd: path.join(packagesDir, name),
 		absolute: true,
 	});
-	const packages = files.flatMap(file => importsOf(file, readFileSync(file, 'utf8')).map(packageOf));
+	const imports = files.map(async file => (await importsOf(file, readFileSync(file, 'utf8'))).map(packageOf));
+	const packages = (await Promise.all(imports)).flat();
 	return [...new Set(packages.filter(pkg => pkg !== null))].toSorted();
 }
 
@@ -157,18 +157,20 @@ function typesOf(name: string) {
 	return `@types/${name.replace(/^@/, '').replace('/', '__')}`;
 }
 
-const published = manifests
-	.filter(pkg => pkg.private !== true)
-	.map(pkg => ({
-		name: pkg.name,
-		main: pkg.main,
-		packages: packagesIn(pkg.name),
-		packagesInTypes: packagesInTypes(pkg.name),
-		declared: new Set([
-			pkg.name,
-			...Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies, ...pkg.peerDependencies }),
-		]),
-	}));
+const published = await Promise.all(
+	manifests
+		.filter(pkg => pkg.private !== true)
+		.map(async pkg => ({
+			name: pkg.name,
+			main: pkg.main,
+			packages: await packagesIn(pkg.name),
+			packagesInTypes: await packagesInTypes(pkg.name),
+			declared: new Set([
+				pkg.name,
+				...Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies, ...pkg.peerDependencies }),
+			]),
+		})),
+);
 
 /** The peers that the dependencies of a package require, each once, those of the packages of this repository left out. */
 function requiredPeersOf({ name, dependencies, optionalDependencies }: (typeof manifests)[number]): readonly string[] {

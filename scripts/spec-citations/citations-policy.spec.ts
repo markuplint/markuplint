@@ -15,7 +15,7 @@ import { collectFiles, listCitingFiles } from './discover.ts';
  */
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const files = listCitingFiles(root);
-const { citations, orphanQuotes, inlineQuotes } = collectFiles(root, files);
+const { citations, orphanQuotes, inlineQuotes } = await collectFiles(root, files);
 
 const WHATWG = 'https://html.spec.whatwg.org/multipage/';
 const MOMDO = 'https://momdo.github.io/html/';

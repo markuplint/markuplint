@@ -185,7 +185,7 @@ function secnoMatches(cited: string, actual: string): boolean {
  * last time a maintainer looked", and says nothing about whether the
  * citation was ever right.
  */
-export function check(input: CheckInput): CheckResult {
+export async function check(input: CheckInput): Promise<CheckResult> {
 	const { citations, pages, lock, now } = input;
 	const problems: Problem[] = [];
 	const loaded = new Map<string, Loaded | null>();
@@ -274,7 +274,7 @@ export function check(input: CheckInput): CheckResult {
 				? extractSection(target.page, citation.fragment)
 				: target.kind === 'csstree'
 					? extractCsstreeSection(target.syntax, citation.fragment)
-					: extractDeclaration(target.text, citation.fragment);
+					: await extractDeclaration(target.text, citation.fragment);
 		if (section.status === 'missing') {
 			leaveQuotesUnjudged(citation);
 			problems.push({

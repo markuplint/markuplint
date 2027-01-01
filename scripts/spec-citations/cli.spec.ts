@@ -50,7 +50,7 @@ const harness = (
 	const fetched: string[][] = [];
 	const fetchedUpstream: string[][] = [];
 	const deps: CliDeps = {
-		collect: () => ({ citations: [], orphanQuotes: [], inlineQuotes: [], ...collected }),
+		collect: () => Promise.resolve({ citations: [], orphanQuotes: [], inlineQuotes: [], ...collected }),
 		fetchPages: urls => {
 			const list = [...urls];
 			fetched.push(list);
@@ -328,9 +328,9 @@ describe('command line', () => {
 		expect(out).toContain('Usage');
 	});
 
-	test('[cli-015] collects what the files cite and the sections of ARIA that the generated data defines', () => {
+	test('[cli-015] collects what the files cite and the sections of ARIA that the generated data defines', async () => {
 		const root = fileURLToPath(new URL('../../', import.meta.url));
-		const { citations } = realDeps.collect(root);
+		const { citations } = await realDeps.collect(root);
 		expect(citations.map(c => c.url)).toContain('https://w3c.github.io/aria/#button');
 		expect(citations.some(c => c.file.startsWith('packages/@markuplint/rules/src/'))).toBe(true);
 	});
@@ -453,7 +453,10 @@ describe('what the run compares besides the citations', () => {
 			},
 		});
 		const h = harness({ citations: [cite()] }, { [PAGE]: { status: 'ok', html: HTML } }, { [lockPath]: lock });
-		const deps = { ...h.deps, findCitations: () => new Map([['https://example.com/old#gone', ['docs/x.md:3']]]) };
+		const deps = {
+			...h.deps,
+			findCitations: () => Promise.resolve(new Map([['https://example.com/old#gone', ['docs/x.md:3']]])),
+		};
 		await expect(run(options({ checkLock: true }), deps)).resolves.toBe(1);
 		const out = h.out.join('\n');
 		expect(out).toContain(`[lock-section-missing] ${PAGE}#sec is cited`);

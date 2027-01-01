@@ -6,7 +6,7 @@
  * `createJSDOMElement` should not pay for.
  */
 import type { Expression, Node, SourceFile } from 'typescript/ast';
-import { API } from 'typescript/sync';
+import { API } from 'typescript/async';
 import {
 	NodeFlags,
 	isAsExpression,
@@ -50,8 +50,8 @@ export interface TranslatorTemplate {
  * @param source - The text of a TypeScript file
  * @returns The strings each constant can be, by its name
  */
-export function extractStringConstants(source: string): StringConstants {
-	return collectConstants(parse(source), new Map(), false);
+export async function extractStringConstants(source: string): Promise<StringConstants> {
+	return collectConstants(await parse(source), new Map(), false);
 }
 
 /**
@@ -107,11 +107,11 @@ function collectConstants(file: SourceFile, known: StringConstants, nested: bool
  * @param constants - Constants of other files that the source imports
  * @returns The templates, in source order
  */
-export function extractTranslatorTemplates(
+export async function extractTranslatorTemplates(
 	source: string,
 	constants: StringConstants = new Map(),
-): readonly TranslatorTemplate[] {
-	const file = parse(source);
+): Promise<readonly TranslatorTemplate[]> {
+	const file = await parse(source);
 	const known = collectConstants(file, constants, true);
 	const found: TranslatorTemplate[] = [];
 
@@ -170,16 +170,16 @@ const NAME_LIKE = /(?:^|\.)(?:localName|rawName|nodeName|attrName|elName|name)$/
  * @param constants - Constants of other files that the source imports
  * @returns One line per finding: the line of the call, the template, and what is missing
  */
-export function findUntranslatedMessages(
+export async function findUntranslatedMessages(
 	source: string,
 	locale: Readonly<TranslatorLocale>,
 	constants: StringConstants = new Map(),
-): readonly string[] {
+): Promise<readonly string[]> {
 	const sentences = new Set(Object.keys(locale.sentences ?? {}).map(key => key.toLowerCase()));
 	const keywords = new Set(Object.keys(locale.keywords ?? {}).map(key => key.toLowerCase()));
 	const findings: string[] = [];
 
-	for (const { template, line, args, argTexts } of extractTranslatorTemplates(source, constants)) {
+	for (const { template, line, args, argTexts } of await extractTranslatorTemplates(source, constants)) {
 		const key = template.replaceAll(/(?<=\{\d+)\*(?=\})/g, '').toLowerCase();
 		const hasPlaceholder = /\{\d+/.test(key);
 		if (!sentences.has(key) && (hasPlaceholder || !keywords.has(key))) {
@@ -221,12 +221,15 @@ export function findUntranslatedMessages(
 
 let compiler: API | undefined;
 
-/** TypeScript 7 parses in a process of its own, which starts with the first file. The tree is read on this side. */
-function parse(source: string): SourceFile {
+/**
+ * TypeScript 7 parses in a process of its own, which starts with the first file. The tree is read on this side. The
+ * asynchronous API, as the synchronous one does not work on Bun and Deno.
+ */
+async function parse(source: string): Promise<SourceFile> {
 	compiler ??= new API();
-	const lease = compiler.createSourceFile('source.ts', source);
+	const lease = await compiler.createSourceFile('source.ts', source);
 	// The process has nothing to keep: the tree is here
-	lease.dispose();
+	await lease.dispose();
 	return lease.sourceFile;
 }
 

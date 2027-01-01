@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { globSync } from 'glob';
-import { API } from 'typescript/sync';
+import { API } from 'typescript/async';
 import { describe, test, expect } from 'vitest';
 
 import config from '../../../../vitest.config.ts';
@@ -15,10 +15,10 @@ const rootDir = path.resolve(import.meta.dirname, '../../../..');
  */
 const NOT_TYPE_CHECKED = ['packages/@markuplint/create-rule/scaffold/'];
 
-function typeCheckedFiles() {
+async function typeCheckedFiles() {
 	const compiler = new API();
-	const parsed = compiler.parseConfigFile(path.join(rootDir, 'tsconfig.spec.json'));
-	compiler.close();
+	const parsed = await compiler.parseConfigFile(path.join(rootDir, 'tsconfig.spec.json'));
+	await compiler.close();
 	return new Set(parsed.fileNames.map(file => path.relative(rootDir, file).split(path.sep).join('/')));
 }
 
@@ -36,8 +36,8 @@ function typeCheckedFiles() {
  * JavaScript and have nothing to check. A too-broad `exclude` is caught only
  * for files that `test.include` matches, which is the set that matters here.
  */
-describe('spec files are type-checked', () => {
-	const checked = typeCheckedFiles();
+describe('spec files are type-checked', async () => {
+	const checked = await typeCheckedFiles();
 	const patterns = config.test?.include ?? [];
 	const specs = patterns
 		.flatMap(pattern => globSync(pattern, { cwd: rootDir, ignore: ['**/node_modules/**', '**/lib/**'] }))

@@ -124,12 +124,12 @@ describe('a citation that moves between packages stays watched', () => {
 		expect(classify('packages/@markuplint/types/package.json')).toBeNull();
 	});
 
-	test('[discover-016] lists a source of ml-spec and collects the citation that #4558 lost', () => {
+	test('[discover-016] lists a source of ml-spec and collects the citation that #4558 lost', async () => {
 		const root = fileURLToPath(new URL('../../', import.meta.url));
 		const path = 'packages/@markuplint/ml-spec/src/algorithm/html/select-display-size.ts';
 		const found = listCitingFiles(root).find(f => f.path === path);
 		expect(found?.kind).toBe('source');
-		const { citations } = collectFiles(root, [{ path, kind: 'source' }]);
+		const { citations } = await collectFiles(root, [{ path, kind: 'source' }]);
 		expect(citations.map(c => `${c.page}#${c.fragment}`)).toContain(
 			'https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#rules-for-parsing-non-negative-integers',
 		);
@@ -137,9 +137,9 @@ describe('a citation that moves between packages stays watched', () => {
 });
 
 describe('collectFiles', () => {
-	test('[discover-005] skips a tracked file that has been deleted from the working tree', () => {
+	test('[discover-005] skips a tracked file that has been deleted from the working tree', async () => {
 		const root = fileURLToPath(new URL('../../', import.meta.url));
-		const result = collectFiles(root, [
+		const result = await collectFiles(root, [
 			{ path: 'packages/@markuplint/rules/src/deleted-rule/README.md', kind: 'readme' },
 		]);
 		expect(result).toStrictEqual({ citations: [], orphanQuotes: [], inlineQuotes: [] });
@@ -149,33 +149,33 @@ describe('collectFiles', () => {
 describe('collectAll', () => {
 	const root = fileURLToPath(new URL('../../', import.meta.url));
 
-	test('[discover-017] adds the sections of ARIA that the generated data defines to the citations of the files', () => {
-		const all = collectAll(root);
-		const files = collectFiles(root, listCitingFiles(root));
+	test('[discover-017] adds the sections of ARIA that the generated data defines to the citations of the files', async () => {
+		const all = await collectAll(root);
+		const files = await collectFiles(root, listCitingFiles(root));
 		const derived = all.citations.filter(c => c.file === 'packages/@markuplint/html-spec/index.json');
 		expect(derived.length).toBeGreaterThan(0);
 		expect(derived.map(c => c.url)).toContain('https://w3c.github.io/aria/#button');
 		expect(all.citations).toHaveLength(files.citations.length + derived.length + INDEX_SECTIONS.length);
 	});
 
-	test('[discover-018] leaves the quotes of the files as they are', () => {
-		const all = collectAll(root);
-		const files = collectFiles(root, listCitingFiles(root));
+	test('[discover-018] leaves the quotes of the files as they are', async () => {
+		const all = await collectAll(root);
+		const files = await collectFiles(root, listCitingFiles(root));
 		expect(all.orphanQuotes).toStrictEqual(files.orphanQuotes);
 		expect(all.inlineQuotes).toStrictEqual(files.inlineQuotes);
 	});
 
-	test('[discover-019] fails for a tree without the generated data, rather than watching less without saying so', () => {
-		expect(() => collectAll(join(root, 'scripts'))).toThrow(/index\.json/);
+	test('[discover-019] fails for a tree without the generated data, rather than watching less without saying so', async () => {
+		await expect(collectAll(join(root, 'scripts'))).rejects.toThrow(/index\.json/);
 	});
 
-	test('[discover-020] reads the cite of the source file of each element, obsolete ones included', () => {
-		const urls = collectAll(root).citations.map(c => c.url);
+	test('[discover-020] reads the cite of the source file of each element, obsolete ones included', async () => {
+		const urls = (await collectAll(root)).citations.map(c => c.url);
 		expect(urls).toContain('https://html.spec.whatwg.org/multipage/obsolete.html#non-conforming-features');
 	});
 
-	test('[discover-021] cites every section of the index of the HTML Standard from the module that lists them', () => {
-		const index = collectAll(root).citations.filter(c => c.file === INDEX_SOURCE);
+	test('[discover-021] cites every section of the index of the HTML Standard from the module that lists them', async () => {
+		const index = (await collectAll(root)).citations.filter(c => c.file === INDEX_SOURCE);
 		expect(index.map(c => c.fragment)).toStrictEqual([...INDEX_SECTIONS]);
 		expect(new Set(index.map(c => c.page))).toStrictEqual(
 			new Set(['https://html.spec.whatwg.org/multipage/indices.html']),

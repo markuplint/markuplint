@@ -33,13 +33,14 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { SyntaxKind, isBinaryExpression, isCallExpression, isFunctionLike, isIdentifier, isImportDeclaration, isNamedImports, isParenthesizedExpression, isPropertyAccessExpression, isStringLiteralLikeNode, isTaggedTemplateExpression, isTemplateExpression } from 'typescript/ast';
-import { API } from 'typescript/sync';
+import { API } from 'typescript/async';
 
 // The script is at `.claude/skills/list-rule-test/scripts/`: four levels below the root of the repository.
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const RULES_DIR = join(ROOT, 'packages/@markuplint/rules/src');
 const TESTING_API = new Set(['mlRuleTest', 'mlTest', 'mlTestFile']);
 
+// The asynchronous API, as the synchronous one does not work on Bun and Deno
 const compiler = new API();
 
 function toPosix(path) {
@@ -89,11 +90,11 @@ function testCall(call) {
 }
 
 /** The tests of a behavior spec, or none for any other spec. */
-function parseBehaviorTests(filePath, rules) {
+async function parseBehaviorTests(filePath, rules) {
 	const [rule, ...rest] = toPosix(relative(RULES_DIR, filePath)).split('/');
 	if (rest.length === 0 || !rules.has(rule)) return [];
-	const lease = compiler.createSourceFile(filePath, readFileSync(filePath, 'utf8'));
-	lease.dispose();
+	const lease = await compiler.createSourceFile(filePath, readFileSync(filePath, 'utf8'));
+	await lease.dispose();
 	const { sourceFile } = lease;
 	const idPattern = new RegExp(`^\\[(${escapeRegExp(rule)}-\\d{3,})\\]\\s*(.*)`, 's');
 	let usesTestingApi = false;
@@ -143,7 +144,9 @@ try {
 
 // Collect
 const rules = registeredRules();
-let allTests = findSpecFiles(RULES_DIR).flatMap(file => parseBehaviorTests(file, rules));
+let allTests = (await Promise.all(findSpecFiles(RULES_DIR).map(file => parseBehaviorTests(file, rules)))).flat();
+// The process of TypeScript would keep this one from exiting
+await compiler.close();
 
 if (values.next !== undefined) {
 	const nextRule = values.next;
