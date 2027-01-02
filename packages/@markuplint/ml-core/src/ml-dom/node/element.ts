@@ -6140,7 +6140,7 @@ export class MLElement<T extends RuleConfigValue, O extends PlainData = undefine
 	 *
 	 * @unsupported
 	 * @implements DOM API: `Element`
-	 * @see https://wicg.github.io/sanitizer-api/#dom-element-sethtml
+	 * @see https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#dom-element-sethtml
 	 */
 	setHTML(html: string, options?: unknown): void {
 		throw new UnexpectedCallError('Not supported "setHTML" method');

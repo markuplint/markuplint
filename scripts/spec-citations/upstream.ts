@@ -143,6 +143,9 @@ export const UPSTREAM_TRACKING: readonly UpstreamEntry[] = [
 	{ kind: 'proposal', url: 'https://github.com/w3c/webappsec-cspee/issues/45', issue: 5219 },
 	// HTML-AAM's mapping of h1–h6.
 	{ kind: 'section', section: 'https://w3c.github.io/html-aam/#el-h1-h6', issue: 5014 },
+	// The Astro compiler dropping what follows an end tag that no element is open for, as the second `</div>` of
+	// `<div is:raw><div>a</div></div>` is to it (`@markuplint/astro-parser`).
+	{ kind: 'proposal', url: 'https://github.com/withastro/compiler-rs/issues/270', issue: 5673 },
 ];
 
 const OWN_REPOSITORY = 'markuplint/markuplint';

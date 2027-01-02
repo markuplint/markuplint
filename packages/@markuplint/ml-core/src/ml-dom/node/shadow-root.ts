@@ -189,7 +189,7 @@ export class MLShadowRoot<T extends RuleConfigValue, O extends PlainData = undef
 	 *
 	 * @unsupported
 	 * @implements DOM API: `ShadowRoot`
-	 * @see https://wicg.github.io/sanitizer-api/#dom-element-sethtml
+	 * @see https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#dom-shadowroot-sethtml
 	 */
 	setHTML(html: string, options?: unknown): void {
 		throw new UnexpectedCallError('Not supported "setHTML" method');
