@@ -11,7 +11,15 @@ import type { Likelihood, Names, Naming, Reached, Results, Step } from './combin
 import type { ReadonlyDeep } from 'type-fest';
 
 import { getPossibleHeadingLevels } from '@markuplint/ml-spec';
-import { asciiLowerCase, getKnownTokens, mayBeSameText, splitOnAsciiWhitespace, vuePropKey } from '@markuplint/shared';
+import {
+	asciiLowerCase,
+	getKnownTokens,
+	hasText,
+	isFatalError,
+	mayBeSameText,
+	splitOnAsciiWhitespace,
+	vuePropKey,
+} from '@markuplint/shared';
 import debug from 'debug';
 import parser from 'postcss-selector-parser';
 
@@ -1109,6 +1117,20 @@ class SelectorTarget {
 	}
 }
 
+/** Whether the value of an attribute of an element is the one that is asked for */
+type ValueMatcher = (attrOfEl: SelectorAttr) => boolean | 'unknown';
+
+/**
+ * `:ml-blank-attr()` asks it of the attribute that it names: whether the value holds nothing but ASCII white space.
+ * Of a value of which only a part is known, a character in that part decides it.
+ */
+function isBlankValue(attrOfEl: SelectorAttr): boolean | 'unknown' {
+	if (attrOfEl.dynamicValue) {
+		return attrOfEl.knownTexts?.some(text => hasText(text)) ? false : 'unknown';
+	}
+	return !hasText(attrOfEl.value);
+}
+
 /**
  * Whether the element has the attribute that a selector names, with the value that it gives.
  *
@@ -1121,12 +1143,18 @@ class SelectorTarget {
  *
  * @param attr - The attribute selector
  * @param el - The element
+ * @param matchValue - What is asked of the value of the attribute that is named; `null` when it is enough that it is
+ *   there
  * @returns `true` if it holds, `false` if it fails, `'unknown'` if the markup does not decide
  */
 function attrMatch(
 	attr: ReadonlyDeep<parser.Attribute>,
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	el: SelectorElement,
+	matchValue: ValueMatcher | null = attr.value == null
+		? null
+		: attrOfEl =>
+				attrOfEl.dynamicValue ? dynamicAttrValueMatch(attr, attrOfEl, el) : attrValueMatch(attr, attrOfEl, el),
 ): boolean | 'unknown' {
 	let dynamic = false;
 	for (const attrOfEl of el.attributes) {
@@ -1135,13 +1163,11 @@ function attrMatch(
 		if (attrOfEl.absent || attrOfEl.overridden || !isNamedBy(attr, attrOfEl, el)) {
 			continue;
 		}
-		if (attr.value == null) {
+		if (!matchValue) {
 			// The attribute is there, whatever its value is
 			return true;
 		}
-		const matches = attrOfEl.dynamicValue
-			? dynamicAttrValueMatch(attr, attrOfEl, el)
-			: attrValueMatch(attr, attrOfEl, el);
+		const matches = matchValue(attrOfEl);
 		if (matches === 'unknown') {
 			dynamic = true;
 		} else if (matches) {
@@ -2017,6 +2043,17 @@ function compilePseudo(
 			);
 		}
 		/**
+		 * `:ml-blank-attr(name)` matches an element whose attribute is there and holds nothing but ASCII white space,
+		 * which an attribute selector cannot say. It is markuplint's own: HTML-AAM takes an `img` whose `alt` is empty
+		 * once trimmed for one with an empty `alt`.
+		 *
+		 * @see https://w3c.github.io/html-aam/#el-img-empty-alt
+		 */
+		case ':ml-blank-attr': {
+			const attribute = readAttributeName(pseudo, selector);
+			return pseudoClass(el => simpleResult(el, attrMatch(attribute, el, isBlankValue)));
+		}
+		/**
 		 * `:allowed-in-body` matches a `link` that the HTML Standard allows in the body ({@link isAllowedInBody}). It is
 		 * markuplint's own, and the content models read it.
 		 */
@@ -2103,6 +2140,37 @@ function simpleResult(
 	return matched
 		? { specificity: PSEUDO_CLASS, matched: true, nodes: [el], has: [] }
 		: { specificity: PSEUDO_CLASS, matched: false };
+}
+
+/**
+ * The attribute that the argument of `:ml-blank-attr()` names, as the attribute selector that names it, so that the
+ * two name the same attributes (`isNamedBy`).
+ *
+ * @param pseudo - The pseudo-class node
+ * @param selector - The selector the pseudo-class belongs to
+ * @returns The attribute selector
+ * @throws {InvalidSelectorError} When the argument is not one attribute name
+ */
+function readAttributeName(pseudo: ReadonlyDeep<parser.Pseudo>, selector: string): ReadonlyDeep<parser.Attribute> {
+	const argument = pseudo.nodes.map(node => readArgument(node)).join(',');
+	let nodes: readonly parser.Node[] = [];
+	try {
+		nodes = parser().astSync(`[${argument}]`).first.nodes;
+	} catch (error: unknown) {
+		if (isFatalError(error)) {
+			throw error;
+		}
+	}
+	const [attribute] = nodes;
+	// The parser drops what follows the name (`a b`, `alt i`) without a word, so the white space is looked for
+	const isOneWord = !/\s/.test(argument.trim());
+	if (!isOneWord || nodes.length !== 1 || attribute?.type !== 'attribute' || attribute.operator) {
+		throw new InvalidSelectorError(
+			pseudo.toString(),
+			`Invalid selector: "${selector}" (${pseudo.value} takes one attribute name)`,
+		);
+	}
+	return attribute;
 }
 
 /**
