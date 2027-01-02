@@ -133,8 +133,8 @@
 			"enabled": false
 		},
 		{
-			"description": "The digest update of the image that js-native.yml names, which is raised when its tag is built again, would wait forever for the same reason as that of the rule above. The next release of Rust brings its digest",
-			"matchManagers": ["custom.regex"],
+			"description": "The digest update of the image that js-native.yml or the Dockerfile names, which is raised when its tag is built again, would wait forever for the same reason as that of the rule above. Both name an exact version, and the next release of Rust brings its digest",
+			"matchManagers": ["custom.regex", "dockerfile"],
 			"matchDatasources": ["docker"],
 			"matchUpdateTypes": ["digest"],
 			"enabled": false
