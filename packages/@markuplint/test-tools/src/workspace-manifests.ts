@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**
@@ -18,9 +18,12 @@ export interface WorkspaceManifest {
 	readonly devDependencies?: Readonly<Record<string, string>>;
 	readonly peerDependencies?: Readonly<Record<string, string>>;
 	readonly peerDependenciesMeta?: Readonly<Record<string, { readonly optional?: boolean }>>;
+	readonly publishConfig?: Readonly<Record<string, unknown>>;
+	readonly repository?: string | { readonly url?: string };
 }
 
 const packagesDir = path.resolve(import.meta.dirname, '../../..');
+const rootDir = path.dirname(packagesDir);
 
 /**
  * Whether a package name is one of this repository's own packages.
@@ -47,6 +50,24 @@ export function readWorkspaceManifests(): readonly WorkspaceManifest[] {
 	]
 		.filter(p => existsSync(p))
 		.map(p => JSON.parse(readFileSync(p, 'utf8')) as WorkspaceManifest);
+}
+
+/**
+ * Reads the `package.json` of every package that Lerna publishes: those of the `packages` of `lerna.json` that are not
+ * private. Unlike {@link readWorkspaceManifests}, it has the packages outside `packages/@markuplint` too.
+ *
+ * @returns The manifests
+ */
+export function readPublishedManifests(): readonly WorkspaceManifest[] {
+	const { packages } = JSON.parse(readFileSync(path.join(rootDir, 'lerna.json'), 'utf8')) as {
+		readonly packages: readonly string[];
+	};
+	return globSync(
+		packages.map(pattern => `${pattern}/package.json`),
+		{ cwd: rootDir },
+	)
+		.map(file => JSON.parse(readFileSync(path.join(rootDir, file), 'utf8')) as WorkspaceManifest)
+		.filter(manifest => manifest.private !== true);
 }
 
 /**

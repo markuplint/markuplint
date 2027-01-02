@@ -5,7 +5,7 @@ import { builtFiles } from './targets.ts';
 
 /**
  * Fails for a package without its code: npm publishes it all the same, and a version cannot be published again. Lerna runs
- * it before it publishes anything, by whoever and from wherever, as `prepublishOnly` of the root.
+ * it before it publishes anything, as `prepublishOnly` of the root.
  *
  * @param root - The root of the repository
  * @throws {Error} When a file is missing

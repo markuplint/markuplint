@@ -13,7 +13,8 @@
 		"node": ">=24"
 	},
 	"publishConfig": {
-		"access": "public"
+		"access": "public",
+		"provenance": true
 	},
 	"scripts": {
 		"build": "node build.mjs"

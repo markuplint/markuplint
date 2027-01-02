@@ -86,5 +86,9 @@
 		"@markuplint/vue-parser": {
 			"optional": true
 		}
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
 	}
 }
