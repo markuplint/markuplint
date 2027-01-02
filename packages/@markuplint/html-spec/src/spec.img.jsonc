@@ -159,13 +159,29 @@
 			// https://www.w3.org/TR/html-aria/#el-img-no-name
 			// > No role other than the role=none or presentation roles, which are NOT RECOMMENDED.
 			// > No aria-* attributes except aria-hidden="true".
-			// An `alt` of one space is an empty one too (a selector cannot tell every value of white space alone), and
-			// another attribute may name the image.
+			// An `alt` that holds white space alone is an empty one too, and another attribute may name the image.
 			// https://w3c.github.io/html-aam/#el-img-empty-alt
+			// > alt attribute value, when trimmed of whitespace, is the empty string
+			//
 			// > If an img has an empty alt, but has been provided an accessible name via another valid naming mechanism
 			// > per the naming steps of this specification, user agents will expose the element with its implicit image
 			// > role.
+			// `:ml-blank-attr()` is not known to the `matches()` of a DOM `Element`, which passes over a condition that has
+			// it: so `alt=""` and `alt=" "` are written apart for such a caller, which takes no other white space for empty.
+			// The two blocks must stay the same.
 			":is([alt=\"\"], [alt=\" \"]):not([aria-label], [aria-labelledby])": {
+				"implicitRole": "presentation",
+				"permittedRoles": ["none", "presentation"],
+				"properties": {
+					"only": [
+						{
+							"name": "aria-hidden",
+							"value": "true"
+						}
+					]
+				}
+			},
+			":ml-blank-attr(alt):not([aria-label], [aria-labelledby])": {
 				"implicitRole": "presentation",
 				"permittedRoles": ["none", "presentation"],
 				"properties": {
@@ -179,7 +195,7 @@
 			},
 			// The same where one of the attributes is there and names nothing. It is a condition of its own because `:aria()` is
 			// not known to the `matches()` of a DOM `Element`, which passes over a condition that has it.
-			"[aria-labelledby]:is([alt=\"\"], [alt=\" \"]):not(:aria(has name), [hidden], [aria-hidden=\"true\"], [style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]), [aria-label]:is([alt=\"\"], [alt=\" \"]):not([aria-labelledby], :aria(has name), [hidden]:not([aria-label=\"\"]), [aria-hidden=\"true\"]:not([aria-label=\"\"]), [style]:not([aria-label=\"\"]):is([style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]))": {
+			"[aria-labelledby]:ml-blank-attr(alt):not(:aria(has name), [hidden], [aria-hidden=\"true\"], [style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]), [aria-label]:ml-blank-attr(alt):not([aria-labelledby], :aria(has name), [hidden]:not([aria-label=\"\"]), [aria-hidden=\"true\"]:not([aria-label=\"\"]), [style]:not([aria-label=\"\"]):is([style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]))": {
 				"implicitRole": "presentation",
 				"permittedRoles": ["none", "presentation"],
 				"properties": {

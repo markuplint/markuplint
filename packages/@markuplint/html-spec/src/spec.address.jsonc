@@ -22,7 +22,6 @@
 	"aria": {
 		"implicitRole": "group",
 		"permittedRoles": true,
-		"namingProhibited": true,
 		"1.1": {
 			"implicitRole": false
 		}

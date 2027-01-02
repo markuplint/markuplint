@@ -16,6 +16,7 @@
 	"attributes": {},
 	"aria": {
 		"implicitRole": false,
-		"permittedRoles": true
+		"permittedRoles": true,
+		"namingProhibited": true
 	}
 }
