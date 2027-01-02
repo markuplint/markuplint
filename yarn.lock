@@ -2281,7 +2281,7 @@ __metadata:
     "@markuplint/test-tools": "npm:5.12.0"
     "@types/fs-extra": "npm:11.0.4"
     fs-extra: "npm:11.4.1"
-    glob: "npm:^15.0.10"
+    glob: "npm:^15.0.14"
     prettier: "npm:^3.10.3"
     typescript: "npm:~7.1.2"
   bin:
@@ -2327,7 +2327,7 @@ __metadata:
     "@types/node": "npm:26.6.12"
     cosmiconfig: "npm:^10.0.1"
     debug: "npm:^4.4.3"
-    glob: "npm:^15.0.10"
+    glob: "npm:^15.0.14"
     ignore: "npm:^7.0.18"
     import-meta-resolve: "npm:^4.2.0"
     jsonc: "npm:^3.0.0"
@@ -2667,7 +2667,7 @@ __metadata:
     "@markuplint/svelte-parser": "npm:5.12.0"
     "@markuplint/test-tools": "npm:5.12.0"
     "@markuplint/vue-parser": "npm:5.12.0"
-    glob: "npm:^15.0.10"
+    glob: "npm:^15.0.14"
     meow: "npm:^14.1.0"
   peerDependencies:
     "@markuplint/astro-parser": ^5.4.0
@@ -9373,7 +9373,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:15.0.14, glob@npm:^15.0.10":
+"glob@npm:15.0.14, glob@npm:^15.0.14":
   version: 15.0.14
   resolution: "glob@npm:15.0.14"
   dependencies:
