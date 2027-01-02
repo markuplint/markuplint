@@ -601,7 +601,7 @@ describeCases(
 /**
  * The boolean attributes that Remote Playback, Picture-in-Picture and the Entries API define, which the spec types as
  * `Boolean`. Whether each framework knows the name as a boolean is read from its source: React (`pushAttribute`), Vue
- * (`isBooleanAttr`) and Astro (`htmlBooleanAttributes`) know the first two, Svelte (`DOM_BOOLEAN_ATTRIBUTES`) knows all
+ * (`isBooleanAttr`) and Astro (`htmlBooleanAttributes`) know the first two, Svelte (`DOM_BOOLEAN_PROPERTIES`) knows all
  * three, and Alpine (`booleanAttributes`) knows none of them.
  */
 describeCases(
