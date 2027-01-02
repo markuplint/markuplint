@@ -21,11 +21,9 @@
 	"internalChecksFilter": "strict",
 	"osvVulnerabilityAlerts": true,
 	"vulnerabilityAlerts": {
+		"description": "A vulnerability fix waits like any other update. Yarn refuses a younger release (npmMinimalAgeGate in .yarnrc.yml) and Renovate passes it no exception, so a pull request raised at once failed to update yarn.lock and was not retried (#5741). The wait is the same for every ecosystem: Renovate builds the rule of a GitHub alert from this object alone",
 		"enabled": true,
-		"minimumReleaseAge": null
-	},
-	"toolSettings": {
-		"minimumReleaseAgeExcludeSecurityUpdates": true
+		"minimumReleaseAge": "7 days"
 	},
 	"autoApprove": true,
 	"labels": ["Dependencies", "Renovate"],

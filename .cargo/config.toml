@@ -3,6 +3,7 @@
 
 # The equivalent of `npmMinimalAgeGate` in `.yarnrc.yml`. The `minimumReleaseAge` of Renovate covers only the crate that a
 # manifest names, not the ones that an update of it brings into `Cargo.lock`. Cargo before 1.100 ignores the key.
-# A vulnerability fix of Renovate does not wait (`toolSettings` in `.github/renovate.json`).
+# A vulnerability fix of Renovate is raised only once it is as old (`vulnerabilityAlerts` in
+# `.github/renovate.json`), so it needs no exception from this.
 [registry]
 global-min-publish-age = "7 days"
