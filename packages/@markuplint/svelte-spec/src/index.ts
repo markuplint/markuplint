@@ -32,7 +32,7 @@ const spec: ExtendedSpec = {
 	acceptedAttrNames: 'both',
 	/**
 	 * How Svelte renders a literal in `{…}` on the server (`attr` of `svelte/internal/shared/attributes.js`
-	 * and `DOM_BOOLEAN_ATTRIBUTES` of `svelte/utils.js`), where it differs from the default of
+	 * and `is_boolean_attribute` of `svelte/utils.js`), where it differs from the default of
 	 * `@markuplint/ml-core`. Names are in lower case.
 	 *
 	 * The docs of Svelte say which attributes are included:
@@ -55,7 +55,8 @@ const spec: ExtendedSpec = {
 	 *
 	 * @see https://svelte.dev/docs/svelte/basic-markup#Element-attributes
 	 * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/internal/shared/attributes.js#attr
-	 * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/utils.js#DOM_BOOLEAN_ATTRIBUTES
+	 * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/utils.js#DOM_BOOLEAN_PROPERTIES
+	 * @see https://github.com/sveltejs/svelte/blob/main/packages/svelte/src/utils.js#is_non_reflected_boolean_attribute
 	 */
 	literalValues: {
 		booleanAttrs: { '""': '' },
