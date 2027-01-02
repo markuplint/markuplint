@@ -8918,3 +8918,256 @@ test.each([
 	const { violations } = await mlRuleTest(rule, code, JSX);
 	expect(violations).toStrictEqual([]);
 });
+
+// > MultiScriptExpression = (MathExpression|none),(MathExpression|none)
+// @see https://github.com/w3c/mathml-schema/blob/main/mathml4/rnc/mathml4-core.rnc
+test.each([
+	'<math><mmultiscripts><mi>x</mi><mn>1</mn></mmultiscripts></math>',
+	'<math><mmultiscripts><mi>x</mi><mn>1</mn><mn>2</mn><mn>3</mn></mmultiscripts></math>',
+	'<math><mmultiscripts><mi>x</mi><mprescripts></mprescripts><mn>1</mn></mmultiscripts></math>',
+	'<math><mmultiscripts><mi>x</mi><mn>1</mn><mprescripts></mprescripts><mn>2</mn><mn>3</mn></mmultiscripts></math>',
+])('[permitted-contents-589] mmultiscripts: a script without its partner: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 7,
+			message:
+				'Require an element. (Need "mml|none, mml|semantics, :model(MathMLContent), :model(MathMLPresentation)")',
+			raw: '<mmultiscripts>',
+		},
+	]);
+});
+
+test.each([
+	'<math><mmultiscripts><mi>x</mi><mn>1</mn><mn>2</mn></mmultiscripts></math>',
+	'<math><mmultiscripts><mi>x</mi><mprescripts></mprescripts></mmultiscripts></math>',
+	'<math><mmultiscripts><mi>x</mi><mn>1</mn><mn>2</mn><mprescripts></mprescripts><mn>3</mn><mn>4</mn></mmultiscripts></math>',
+])('[permitted-contents-590] mmultiscripts: scripts in pairs: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	'<math><mmultiscripts><mi>x</mi>{a.map(n => <mn key={n}>{n}</mn>)}</mmultiscripts></math>',
+	'<math><mmultiscripts><mi>x</mi><mn>1</mn>{a.map(n => <mn key={n}>{n}</mn>)}</mmultiscripts></math>',
+	'<math><mmultiscripts><mi>x</mi>{a.map(n => <><mn>{n}</mn><mn>{n}</mn></>)}</mmultiscripts></math>',
+	'<math><mmultiscripts><mi>x</mi><mprescripts />{a.map(n => <mn key={n}>{n}</mn>)}</mmultiscripts></math>',
+	'<math><mmultiscripts><mi>x</mi>{a.map(n => <mn key={n}>{n}</mn>)}<mprescripts />{b.map(n => <mn key={n}>{n}</mn>)}</mmultiscripts></math>',
+])('[permitted-contents-591] JSX: a loop may render the scripts of mmultiscripts in pairs: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code, JSX);
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	[
+		'<math><mmultiscripts><mi>x</mi><mn>1</mn>{a.map(n => <><mn>{n}</mn><mn>{n}</mn></>)}</mmultiscripts></math>',
+		'Require an element. (Need "mml|none, mml|semantics, :model(MathMLContent), :model(MathMLPresentation)")',
+		7,
+		'<mmultiscripts>',
+	],
+	[
+		'<math><mmultiscripts>{a.map(n => <mprescripts key={n} />)}</mmultiscripts></math>',
+		'Require an element. (Need "mml|semantics, :model(MathMLContent), :model(MathMLPresentation)")',
+		7,
+		'<mmultiscripts>',
+	],
+	[
+		'<math><mmultiscripts><mi>x</mi>{a.map(n => <button key={n} />)}</mmultiscripts></math>',
+		'The "button" element is not allowed in the "mmultiscripts" element in this context',
+		44,
+		'<button key={n} />',
+	],
+])('[permitted-contents-592] JSX: what no number of repetitions makes right: %s', async (code, message, col, raw) => {
+	const { violations } = await mlRuleTest(rule, code, JSX);
+	expect(violations).toStrictEqual([{ severity: 'error', line: 1, col, message, raw }]);
+});
+
+test.each([
+	[
+		'@markuplint/vue-parser',
+		'<template><math><mmultiscripts><mi>x</mi><mn v-for="n in a">{{ n }}</mn></mmultiscripts></math></template>',
+	],
+	[
+		'@markuplint/svelte-parser',
+		'<math><mmultiscripts><mi>x</mi>{#each a as n}<mn>{n}</mn>{/each}</mmultiscripts></math>',
+	],
+])('[permitted-contents-593] %s: a loop may render the scripts of mmultiscripts in pairs', async (parser, code) => {
+	const { violations } = await mlRuleTest(rule, code, { parser: { '.*': parser } });
+	expect(violations).toStrictEqual([]);
+});
+
+test.each([
+	['<math><mmultiscripts><mi>x</mi><button></button></mmultiscripts></math>', 32, '<button>', 'button'],
+	['<math><mmultiscripts><mi>x</mi><mn>1</mn><mn>2</mn><mtd></mtd></mmultiscripts></math>', 52, '<mtd>', 'mtd'],
+	[
+		'<math><mmultiscripts><mi>x</mi><mprescripts></mprescripts><mn>1</mn><mn>2</mn><button></button></mmultiscripts></math>',
+		79,
+		'<button>',
+		'button',
+	],
+])(
+	'[permitted-contents-594] mmultiscripts: what has no place is told of, not a missing script: %s',
+	async (code, col, raw, name) => {
+		const { violations } = await mlRuleTest(rule, code);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: `The "${name}" element is not allowed in the "mmultiscripts" element in this context`,
+				raw,
+			},
+		]);
+	},
+);
+
+test('[permitted-contents-595] JSX: the node that no number of repetitions gives a place is told of', async () => {
+	const code =
+		'<math><mmultiscripts><mi>x</mi>{a.map(n => <mn key={n} />)}<mprescripts /><button /></mmultiscripts></math>';
+	const { violations } = await mlRuleTest(rule, code, JSX);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 75,
+			message: 'The "button" element is not allowed in the "mmultiscripts" element in this context',
+			raw: '<button />',
+		},
+	]);
+});
+
+// One element is told of for each branch, the first that has no place, as by every content model
+test('[permitted-contents-596] JSX: what has no place in mmultiscripts is told of in another branch too', async () => {
+	const code = '<math><mmultiscripts><mi>x</mi><button />{a ? <mtd /> : <mtr />}</mmultiscripts></math>';
+	const { violations } = await mlRuleTest(rule, code, JSX);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 32,
+			message: 'The "button" element is not allowed in the "mmultiscripts" element in this context',
+			raw: '<button />',
+		},
+		{
+			severity: 'error',
+			line: 1,
+			col: 57,
+			message: 'The "mtr" element is not allowed in the "mmultiscripts" element in this context',
+			raw: '<mtr />',
+		},
+	]);
+});
+
+test('[permitted-contents-597] JSX: a loop counts as repeated in a content model with a transparent entry too', async () => {
+	const options = {
+		...JSX,
+		rule: [
+			{
+				tag: 'x-list',
+				contents: [
+					{ oneOrMore: [{ require: 'x-term' }, { require: 'x-term' }] },
+					{ transparent: ':not(x-no)' },
+				],
+			},
+		],
+	};
+	expect(
+		(await mlRuleTest(rule, '<x-list>{a.map(n => <x-term key={n} />)}</x-list>', options)).violations,
+	).toStrictEqual([]);
+	// Without the loop, the group lacks its second element
+	expect((await mlRuleTest(rule, '<x-list><x-term /></x-list>', options)).violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'Require an element. (Need "x-term")', raw: '<x-list>' },
+	]);
+});
+
+const EJS = { parser: { '.*': '@markuplint/ejs-parser' } };
+
+test('[permitted-contents-598] EJS: a loop renders its content one or more times', async () => {
+	const pair = '<math><mmultiscripts><mi>x</mi><% for (const n of a) { %><mn>1</mn><% } %></mmultiscripts></math>';
+	expect((await mlRuleTest(rule, pair, EJS)).violations).toStrictEqual([]);
+	const odd =
+		'<math><mmultiscripts><mi>x</mi><mn>0</mn><% for (const n of a) { %><mn>1</mn><mn>2</mn><% } %></mmultiscripts></math>';
+	expect((await mlRuleTest(rule, odd, EJS)).violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 7,
+			message:
+				'Require an element. (Need "mml|none, mml|semantics, :model(MathMLContent), :model(MathMLPresentation)")',
+			raw: '<mmultiscripts>',
+		},
+	]);
+});
+
+test('[permitted-contents-599] mmultiscripts: a comment between scripts is not a script', async () => {
+	const { violations } = await mlRuleTest(
+		rule,
+		'<math><mmultiscripts><mi>x</mi><mn>1</mn><!-- d --></mmultiscripts></math>',
+	);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 7,
+			message:
+				'Require an element. (Need "mml|none, mml|semantics, :model(MathMLContent), :model(MathMLPresentation)")',
+			raw: '<mmultiscripts>',
+		},
+	]);
+});
+
+const VUE = { parser: { '.*': '@markuplint/vue-parser' } };
+const SVELTE = { parser: { '.*': '@markuplint/svelte-parser' } };
+const scripts = (inner: string) => `<math><mmultiscripts><mi>x</mi>${inner}</mmultiscripts></math>`;
+const inTemplate = (inner: string) => `<template>${scripts(inner)}</template>`;
+
+test.each([
+	[scripts('{c && <mn />}'), JSX],
+	[scripts('{c ? <mn /> : null}'), JSX],
+	[scripts('{c ? <><mn /><mn /></> : <mn />}'), JSX],
+	[scripts('<mn />{c && <mn />}'), JSX],
+	['<math><mmultiscripts>{a.map(k => <>{c ? <none /> : <><mn /><mn /></>}</>)}</mmultiscripts></math>', JSX],
+	[inTemplate('<mn v-if="c">1</mn>'), VUE],
+	[inTemplate('<mn v-if="c">1</mn><mn v-else-if="d">2</mn>'), VUE],
+	[scripts('{#if c}<mn>1</mn>{/if}'), SVELTE],
+])(
+	'[permitted-contents-600] mmultiscripts: a script is not missing when a render has its partner: %s',
+	async (code, options) => {
+		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
+	},
+);
+
+const NEED_SCRIPT =
+	'Require an element. (Need "mml|none, mml|semantics, :model(MathMLContent), :model(MathMLPresentation)")';
+
+test.each([
+	[scripts('{c ? <mn /> : <mn />}'), JSX, 7],
+	[scripts('<mn />{c && <><mn /><mn /></>}'), JSX, 7],
+	// The loop is in one side of the choice: the two sides are never rendered together
+	[scripts('<none />{c ? <mn /> : <><none />{a.map(k => <><mn /><mn /></>)}</>}<mn />'), JSX, 7],
+	[inTemplate('<mn v-if="c">1</mn><mn v-else>2</mn>'), VUE, 17],
+])(
+	'[permitted-contents-601] mmultiscripts: a script that every render leaves without a partner: %s',
+	async (code, options, col) => {
+		const { violations } = await mlRuleTest(rule, code, options);
+		expect(violations).toStrictEqual([
+			{ severity: 'error', line: 1, col, message: NEED_SCRIPT, raw: '<mmultiscripts>' },
+		]);
+	},
+);
+
+test('[permitted-contents-602] JSX: a render without it does not hide what has no place', async () => {
+	const code = scripts('<mn /><mn />{c && <button />}');
+	const { violations } = await mlRuleTest(rule, code, JSX);
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 50,
+			message: 'The "button" element is not allowed in the "mmultiscripts" element in this context',
+			raw: '<button />',
+		},
+	]);
+});

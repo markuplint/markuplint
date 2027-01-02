@@ -637,6 +637,7 @@
 				}
 			},
 			"[type='datetime-local' i]": {
+				"implicitRole": false,
 				"permittedRoles": false,
 				"properties": {
 					"global": true,
@@ -968,6 +969,7 @@
 					}
 				},
 				"[type='datetime-local' i]": {
+					"implicitRole": false,
 					"permittedRoles": false,
 					"properties": {
 						"global": true,

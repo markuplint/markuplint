@@ -6,6 +6,12 @@ import { acceptsText, matchesSelector } from './matches-selector.js';
 import { isChoice, isModel, isTransparent, normalizeModel } from './utils.js';
 
 /**
+ * Where a render may have the nodes more times than they are written: each loop as the positions of its first node and
+ * of what follows its last, as it renders them one or more times. A position is the number of nodes that have been read.
+ */
+export type Repetitions = readonly (readonly [start: number, end: number])[];
+
+/**
  * Whether the nodes fit a content model, with others that are not told before, between and after them: whether they are
  * a subsequence of a sequence that the model takes.
  *
@@ -35,7 +41,14 @@ export function fits(
 	return readSequence(contents, new Set([0])).has(nodes.length);
 }
 
-/** Reads the entries of a content model for the nodes, in the way that {@link fits} says. The parameters are those of it */
+/**
+ * Reads the entries of a content model for the nodes, in the way that {@link fits} says.
+ *
+ * @param repetitions - The loops of the nodes, which are read as many times as the entries take them
+ * @returns `readSequence` and `readEntry`, which give the positions that may be reached after entries from those
+ *   before them, and `reach`, which adds to positions those that a loop leads back to: the start of a reading goes
+ *   through it. The other parameters are those of {@link fits}
+ */
 export function createEntryReader(
 	// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
 	nodes: readonly ChildNode[],
@@ -43,10 +56,25 @@ export function createEntryReader(
 	mode: Mode,
 	ignoresUnresolvedComponents: boolean,
 	unknown: Unknown,
+	repetitions: Repetitions = [],
 ) {
 	const taking = new Map<string, Map<number, boolean>>();
+	// The starts of the loops by where they end, as a position is asked for each node
+	const startsByEnd = Map.groupBy(repetitions, ([, end]) => end);
 
-	return { readSequence, readEntry };
+	return { readSequence, readEntry, reach };
+
+	/** The positions that are reached from these without reading an entry: back to the start of a loop */
+	function reach(positions: Iterable<number>): ReadonlySet<number> {
+		const reached = new Set(positions);
+		// A set gives what is added to it while it is read
+		for (const position of reached) {
+			for (const [start] of startsByEnd.get(position) ?? []) {
+				reached.add(start);
+			}
+		}
+		return reached;
+	}
 
 	/** How many of the nodes may have been taken after the entries, from how many may have been before them */
 	function readSequence(
@@ -100,11 +128,13 @@ export function createEntryReader(
 		return unknown === 'any' || (unknown === 'text' && [model].flat().some(query => acceptsText(query, specs)));
 	}
 
-	function readOne(model: ReadonlyDeep<Model>, from: ReadonlySet<number>): readonly number[] {
+	function readOne(model: ReadonlyDeep<Model>, from: ReadonlySet<number>): ReadonlySet<number> {
 		const queries = typeof model === 'string' ? [model] : model;
-		return [...from].flatMap(index => {
-			return index < nodes.length && queries.some(query => takes(query, index)) ? [index + 1] : [];
-		});
+		return reach(
+			[...from].flatMap(index => {
+				return index < nodes.length && queries.some(query => takes(query, index)) ? [index + 1] : [];
+			}),
+		);
 	}
 
 	/** An entry after a transparent one is asked for a node from each place that the transparent one may end at */

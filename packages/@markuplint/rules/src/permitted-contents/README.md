@@ -340,6 +340,8 @@ With the option off, a child in a branch of a block or in a `<template v-if>` th
 
 In the same way, a missing required child is reported only when it is missing whichever branch is rendered. (When the branches can be rendered in more than 64 ways, it is reported only when no branch has it.) With the option on, it is reported when it is missing in at least one of the ways that the branches can be rendered. A loop may render a different branch in each iteration, so a child in any of its branches is not treated as missing: `{xs.map(x => (x.a ? <dt /> : <dd />))}` has both.
 
+A loop renders its content one or more times. A number of elements that the content model doesn't take as written is not reported when some number of iterations gives one that it takes: in `<mmultiscripts>`, which takes scripts in pairs, `<mi>x</mi>{xs.map(x => <mn>{x}</mn>)}` is not reported, and `<mi>x</mi><mn>1</mn>{xs.map(x => (<><mn>{x}</mn><mn>{x}</mn></>))}` is.
+
 What a template language outputs in an element that allows only text (`title`, `textarea`) is text. It is combined with the text next to it: `<title>{page} - Site</title>` has one piece of content.
 
 Only one of the values of an expression is rendered, so `{a ? <img /> : <img />}` in JSX and Astro is not two images. The items of an array (`{[<img />, <img />]}`) are rendered together.

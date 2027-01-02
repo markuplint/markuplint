@@ -712,3 +712,23 @@ test.each([
 	});
 	expect(violations).toStrictEqual(expected);
 });
+
+test.each([
+	['alt="  "', 27],
+	['alt="\t"', 26],
+])(
+	'[element-supports-aria-prop-060] an img whose alt is white space alone takes no ARIA property but aria-hidden="true": %s',
+	async (attrs, col) => {
+		const { violations } = await mlRuleTest(rule, `<img src="a.png" ${attrs} aria-live="off">`);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col,
+				message: 'The "aria-live" ARIA property is disallowed on the "img" element',
+				raw: 'aria-live="off"',
+			},
+		]);
+		expect((await mlRuleTest(rule, `<img src="a.png" ${attrs} aria-hidden="true">`)).violations).toStrictEqual([]);
+	},
+);

@@ -3,7 +3,8 @@
  * parsed, the grammar of Selectors does not allow it (`.a,`, `p >`, `div*`), it uses syntax the selector engine
  * does not support (a nesting selector, the column combinator, a namespace prefix or a pseudo-class it
  * does not know), or an extended pseudo-class
- * (`:model()`, `:aria()`, `:role()`, `:display-size()`, `:allowed-in-body`) has an argument it does not accept.
+ * (`:model()`, `:aria()`, `:role()`, `:display-size()`, `:allowed-in-body`,
+ * `:ml-blank-attr()`) has an argument it does not accept.
  *
  * It is thrown when the selector is created, not when it meets an element.
  */

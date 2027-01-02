@@ -58,10 +58,16 @@
 {"col":29,"line":35,"message":"It includes unexpected characters (https://html.spec.whatwg.org/multipage/input.html#url-state-(type=url))","raw":"not a url","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":4,"line":36,"message":"Require accessible name","raw":"<input type=\"tel\" pattern=\"[0-9]+\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":22,"line":36,"message":"\"pattern\" should be before \"type\"","raw":"pattern","ruleId":"attr-order","severity":"warning"}
+{"col":4,"line":37,"message":"Require accessible name","raw":"<input type=\"date\" min=\"2026-01-01\" max=\"2025-01-01\" value=\"2026-13-01\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":40,"line":37,"message":"\"max\" should be before \"type\"","raw":"max","ruleId":"attr-order","severity":"warning"}
 {"col":69,"line":37,"message":"The month part of the \"value\" attribute expects integer greater than or equal to one less than or equal to 12 (https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#dates)","raw":"13","ruleId":"no-invalid-attr-value","severity":"error"}
+{"col":4,"line":38,"message":"Require accessible name","raw":"<input type=\"time\" step=\"1\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":23,"line":38,"message":"\"step\" should be before \"type\"","raw":"step","ruleId":"attr-order","severity":"warning"}
 {"col":4,"line":39,"message":"Require accessible name","raw":"<input type=\"datetime-local\" value=\"2026-01-01T10:00\" />","ruleId":"require-accessible-name","severity":"error"}
+{"col":4,"line":40,"message":"Require accessible name","raw":"<input type=\"month\" value=\"2026-01\" />","ruleId":"require-accessible-name","severity":"error"}
+{"col":4,"line":41,"message":"Require accessible name","raw":"<input type=\"week\" value=\"2026-W01\" />","ruleId":"require-accessible-name","severity":"error"}
+{"col":4,"line":42,"message":"Require accessible name","raw":"<input type=\"color\" value=\"#ff0000\" />","ruleId":"require-accessible-name","severity":"error"}
+{"col":4,"line":43,"message":"Require accessible name","raw":"<input type=\"color\" value=\"red\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":4,"line":44,"message":"Require accessible name","raw":"<input type=\"checkbox\" checked value=\"v\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":27,"line":44,"message":"\"checked\" should be before \"type\"","raw":"checked","ruleId":"attr-order","severity":"warning"}
 {"col":4,"line":45,"message":"Require accessible name","raw":"<input type=\"checkbox\" min=\"1\" size=\"3\" />","ruleId":"require-accessible-name","severity":"error"}
@@ -72,10 +78,14 @@
 {"col":33,"line":46,"message":"\"checked\" should be before \"type\"","raw":"checked","ruleId":"attr-order","severity":"warning"}
 {"col":4,"line":47,"message":"Require accessible name","raw":"<input type=\"radio\" name=\"r\" checked />","ruleId":"require-accessible-name","severity":"error"}
 {"col":33,"line":47,"message":"\"checked\" should be before \"type\"","raw":"checked","ruleId":"attr-order","severity":"warning"}
+{"col":4,"line":48,"message":"Require accessible name","raw":"<input type=\"file\" accept=\"image/*\" multiple />","ruleId":"require-accessible-name","severity":"error"}
 {"col":23,"line":48,"message":"\"accept\" should be before \"type\"","raw":"accept","ruleId":"attr-order","severity":"warning"}
+{"col":4,"line":49,"message":"Require accessible name","raw":"<input type=\"file\" value=\"not allowed\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":23,"line":49,"message":"The \"value\" attribute is disallowed","raw":"value","ruleId":"no-disallowed-attr","severity":"error"}
 {"col":30,"line":49,"message":"The \"value\" attribute on a \"input\" element with \"type=file\" must be the empty string","raw":"not allowed","ruleId":"no-input-file-value","severity":"error"}
+{"col":4,"line":50,"message":"Require accessible name","raw":"<input type=\"password\" autocomplete=\"current-password\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":27,"line":50,"message":"\"autocomplete\" should be before \"type\"","raw":"autocomplete","ruleId":"attr-order","severity":"warning"}
+{"col":4,"line":51,"message":"Require accessible name","raw":"<input type=\"password\" autocomplete=\"bogus\" />","ruleId":"require-accessible-name","severity":"error"}
 {"col":27,"line":51,"message":"\"autocomplete\" should be before \"type\"","raw":"autocomplete","ruleId":"attr-order","severity":"warning"}
 {"col":41,"line":51,"message":"It includes unexpected characters. The \"autocomplete\" attribute expects either \"autofill named group\", \"autofill field name\" (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-field)","raw":"bogus","ruleId":"no-invalid-attr-value","severity":"error"}
 {"col":4,"line":52,"message":"Require accessible name","raw":"<input type=\"search\" name=\"q\" dirname=\"q.dir\" />","ruleId":"require-accessible-name","severity":"error"}

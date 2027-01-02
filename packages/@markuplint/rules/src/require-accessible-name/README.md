@@ -5,7 +5,9 @@ description: Warn if the element has no accessible name.
 
 # `require-accessible-name`
 
-Warn if the element has no accessible name. Whether a name is required depends on the ARIA role.
+Warn if the element has no accessible name. For an element with an ARIA role, whether a name is required depends on the role.
+
+No ARIA role corresponds to an `input` of the types `color`, `date`, `datetime-local`, `file`, `month`, `password`, `time` and `week`. These need a name too, as every form control does ([WCAG 4.1.2](https://www.w3.org/TR/WCAG/#name-role-value)).
 
 A `label` names only its [labeled control](https://html.spec.whatwg.org/multipage/forms.html#labeled-control): the first element in tree order that has the ID in its `for`, or, without `for`, the first labelable element in the `label`. A second control in a `label`, and a control in a `label` whose `for` refers to another element, are reported when nothing else names them. When it can't be determined from the source which control the `label` names, the control is treated as named. This is the case when the value of a `for` or an `id` is known only when it is rendered, or when a component comes before the control.
 

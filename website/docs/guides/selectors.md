@@ -216,16 +216,17 @@ The ancestors outside the file are unknown, so `:heading(2)` may match nothing. 
 
 ## Extended selectors
 
-Markuplint adds these pseudo-classes for matching by the meaning of an element in HTML and ARIA. You can combine them with CSS selectors.
+Markuplint adds these pseudo-classes, most of which match by the meaning of an element in HTML and ARIA. You can combine them with CSS selectors.
 
-| Selector                                           | Matches                                                |
-| -------------------------------------------------- | ------------------------------------------------------ |
-| [`:aria(has name)`](#ex-selector-aria)             | Elements that have an accessible name                  |
-| [`:role(button)`](#ex-selector-role)               | Elements that have the ARIA role                       |
-| [`:model(interactive)`](#ex-selector-model)        | Elements that belong to the content category           |
-| [`:display-size(> 1)`](#ex-selector-display-size)  | `<select>` elements by their display size              |
-| [`:allowed-in-body`](#ex-selector-allowed-in-body) | `<link>` elements that may be in the body              |
-| [`:closest(nav)`](#ex-selector-closest)            | **Deprecated.** Elements that have a matching ancestor |
+| Selector                                            | Matches                                                |
+| --------------------------------------------------- | ------------------------------------------------------ |
+| [`:aria(has name)`](#ex-selector-aria)              | Elements that have an accessible name                  |
+| [`:role(button)`](#ex-selector-role)                | Elements that have the ARIA role                       |
+| [`:model(interactive)`](#ex-selector-model)         | Elements that belong to the content category           |
+| [`:display-size(> 1)`](#ex-selector-display-size)   | `<select>` elements by their display size              |
+| [`:allowed-in-body`](#ex-selector-allowed-in-body)  | `<link>` elements that may be in the body              |
+| [`:ml-blank-attr(alt)`](#ex-selector-ml-blank-attr) | Elements whose attribute is empty or white space alone |
+| [`:closest(nav)`](#ex-selector-closest)             | **Deprecated.** Elements that have a matching ancestor |
 
 :::caution[Experimental]
 
@@ -321,6 +322,22 @@ It takes no argument. It matches a `<link>` element in the HTML namespace that t
 :::caution[Values known only at render time]
 
 An `itemprop` attribute that is written makes `:allowed-in-body` match, and so does a written `rel` of body-ok keywords that no spread attribute can override. Otherwise, it is [undetermined](#selectors-that-the-markup-does-not-decide) when a spread attribute may set `rel` or `itemprop`, or when the value of `rel` is known only at render time (`rel={r}`, `:rel="r"`) and no written keyword rules it out.
+
+:::
+
+### `:ml-blank-attr` {#ex-selector-ml-blank-attr}
+
+**Blank Attribute pseudo-class**
+
+```
+:ml-blank-attr(attribute-name)
+```
+
+Matches an element that has the attribute with a value that is empty or holds [ASCII white space](https://infra.spec.whatwg.org/#ascii-whitespace) alone. An attribute selector cannot say this: `[alt=""]` does not match `alt="  "`. A value with a no-break space (`alt="&nbsp;"`) is not blank, and an element without the attribute does not match. The attribute name is compared as that of an attribute selector is.
+
+:::caution[Values known only at render time]
+
+`:ml-blank-attr()` is [undetermined](#selectors-that-the-markup-does-not-decide) when the value of the attribute is known only at render time (`alt={x}`, `:alt="x"`) and no written part of it holds a character, or when a spread attribute may set the attribute.
 
 :::
 

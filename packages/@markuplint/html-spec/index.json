@@ -48226,7 +48226,6 @@
 			"aria": {
 				"implicitRole": "group",
 				"permittedRoles": true,
-				"namingProhibited": true,
 				"1.1": {
 					"implicitRole": false
 				}
@@ -50473,9 +50472,8 @@
 				]
 			},
 			"aria": {
-				"implicitRole": "generic",
+				"implicitRole": "group",
 				"permittedRoles": true,
-				"namingProhibited": true,
 				"1.1": {
 					"implicitRole": false
 				}
@@ -50762,7 +50760,19 @@
 							]
 						}
 					},
-					"[aria-labelledby]:is([alt=\"\"], [alt=\" \"]):not(:aria(has name), [hidden], [aria-hidden=\"true\"], [style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]), [aria-label]:is([alt=\"\"], [alt=\" \"]):not([aria-labelledby], :aria(has name), [hidden]:not([aria-label=\"\"]), [aria-hidden=\"true\"]:not([aria-label=\"\"]), [style]:not([aria-label=\"\"]):is([style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]))": {
+					":ml-blank-attr(alt):not([aria-label], [aria-labelledby])": {
+						"implicitRole": "presentation",
+						"permittedRoles": ["none", "presentation"],
+						"properties": {
+							"only": [
+								{
+									"name": "aria-hidden",
+									"value": "true"
+								}
+							]
+						}
+					},
+					"[aria-labelledby]:ml-blank-attr(alt):not(:aria(has name), [hidden], [aria-hidden=\"true\"], [style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]), [aria-label]:ml-blank-attr(alt):not([aria-labelledby], :aria(has name), [hidden]:not([aria-label=\"\"]), [aria-hidden=\"true\"]:not([aria-label=\"\"]), [style]:not([aria-label=\"\"]):is([style*=\"display:none\" i], [style*=\"display: none\" i], [style*=\"visibility:hidden\" i], [style*=\"visibility: hidden\" i], [style*=\"visibility:collapse\" i], [style*=\"visibility: collapse\" i]))": {
 						"implicitRole": "presentation",
 						"permittedRoles": ["none", "presentation"],
 						"properties": {
@@ -50972,6 +50982,7 @@
 						}
 					},
 					"[type='datetime-local' i]": {
+						"implicitRole": false,
 						"permittedRoles": false,
 						"properties": {
 							"global": true,
@@ -51281,6 +51292,7 @@
 							}
 						},
 						"[type='datetime-local' i]": {
+							"implicitRole": false,
 							"permittedRoles": false,
 							"properties": {
 								"global": true,
@@ -53846,7 +53858,8 @@
 			},
 			"aria": {
 				"implicitRole": false,
-				"permittedRoles": true
+				"permittedRoles": true,
+				"namingProhibited": true
 			},
 			"globalAttrs": {
 				"#ARIAAttrs": true,
@@ -56169,10 +56182,22 @@
 					},
 					{
 						"zeroOrMore": [
-							"mml|none",
-							"mml|semantics",
-							":model(MathMLContent)",
-							":model(MathMLPresentation)"
+							{
+								"require": [
+									"mml|none",
+									"mml|semantics",
+									":model(MathMLContent)",
+									":model(MathMLPresentation)"
+								]
+							},
+							{
+								"require": [
+									"mml|none",
+									"mml|semantics",
+									":model(MathMLContent)",
+									":model(MathMLPresentation)"
+								]
+							}
 						]
 					},
 					{
@@ -56180,10 +56205,22 @@
 					},
 					{
 						"zeroOrMore": [
-							"mml|none",
-							"mml|semantics",
-							":model(MathMLContent)",
-							":model(MathMLPresentation)"
+							{
+								"require": [
+									"mml|none",
+									"mml|semantics",
+									":model(MathMLContent)",
+									":model(MathMLPresentation)"
+								]
+							},
+							{
+								"require": [
+									"mml|none",
+									"mml|semantics",
+									":model(MathMLContent)",
+									":model(MathMLPresentation)"
+								]
+							}
 						]
 					}
 				]

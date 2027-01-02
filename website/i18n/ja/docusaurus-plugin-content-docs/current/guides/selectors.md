@@ -220,16 +220,17 @@ CSSでは、`:is()`と`:where()`の無効な項目は無視されます。Markup
 
 ## 拡張セレクタ {#extended-selectors}
 
-HTMLやARIAでの意味によって要素を選ぶための、Markuplint独自の擬似クラスです。CSSセレクタと組み合わせて使えます。
+Markuplint独自の擬似クラスです。多くは、HTMLやARIAでの意味によって要素を選びます。CSSセレクタと組み合わせて使えます。
 
-| セレクタ                                           | 一致する要素                           |
-| -------------------------------------------------- | -------------------------------------- |
-| [`:aria(has name)`](#ex-selector-aria)             | アクセシブルな名前をもつ要素           |
-| [`:role(button)`](#ex-selector-role)               | そのARIAロールをもつ要素               |
-| [`:model(interactive)`](#ex-selector-model)        | そのコンテンツカテゴリに属する要素     |
-| [`:display-size(> 1)`](#ex-selector-display-size)  | 表示サイズが条件を満たす`<select>`要素 |
-| [`:allowed-in-body`](#ex-selector-allowed-in-body) | `body`内に置ける`<link>`要素           |
-| [`:closest(nav)`](#ex-selector-closest)            | **非推奨。** 一致する祖先をもつ要素    |
+| セレクタ                                            | 一致する要素                           |
+| --------------------------------------------------- | -------------------------------------- |
+| [`:aria(has name)`](#ex-selector-aria)              | アクセシブルな名前をもつ要素           |
+| [`:role(button)`](#ex-selector-role)                | そのARIAロールをもつ要素               |
+| [`:model(interactive)`](#ex-selector-model)         | そのコンテンツカテゴリに属する要素     |
+| [`:display-size(> 1)`](#ex-selector-display-size)   | 表示サイズが条件を満たす`<select>`要素 |
+| [`:allowed-in-body`](#ex-selector-allowed-in-body)  | `body`内に置ける`<link>`要素           |
+| [`:ml-blank-attr(alt)`](#ex-selector-ml-blank-attr) | 属性値が空か空白文字だけの要素         |
+| [`:closest(nav)`](#ex-selector-closest)             | **非推奨。** 一致する祖先をもつ要素    |
 
 :::caution[実験的機能]
 
@@ -325,6 +326,22 @@ HTML名前空間の`<select>`要素にだけ一致し、その[表示サイズ�
 :::caution[レンダリング時に決まる値]
 
 `itemprop`属性が書かれていれば、`:allowed-in-body`は一致します。スプレッド属性に上書きされない`rel`がbody-okのキーワードだけで書かれている場合も一致します。それ以外で、スプレッド属性が`rel`や`itemprop`を設定する可能性がある場合や、`rel`の値がレンダリング時に決まり（`rel={r}`、`:rel="r"`）、書かれているキーワードだけでは条件を満たさないと言えない場合は、[判定できません](#selectors-that-the-markup-does-not-decide)。
+
+:::
+
+### `:ml-blank-attr` {#ex-selector-ml-blank-attr}
+
+**空白属性擬似クラス**
+
+```
+:ml-blank-attr(属性名)
+```
+
+指定した属性をもち、その値が空か[ASCII空白文字](https://infra.spec.whatwg.org/#ascii-whitespace)だけの要素に一致します。これは属性セレクタでは書けません。`[alt=""]`は`alt="  "`に一致しないためです。ノーブレークスペースを含む値（`alt="&nbsp;"`）は空とみなさず、属性のない要素には一致しません。属性名は属性セレクタと同じ方法で比較します。
+
+:::caution[レンダリング時に決まる値]
+
+属性の値がレンダリング時に決まり（`alt={x}`、`:alt="x"`）、書かれている部分に文字がない場合や、スプレッド属性がその属性を設定する可能性がある場合、`:ml-blank-attr()`は[判定できません](#selectors-that-the-markup-does-not-decide)。
 
 :::
 

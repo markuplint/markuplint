@@ -1,4 +1,9 @@
-import type { Element as _Element, ChildNode as _ChildNode, Document as _Document } from '@markuplint/ml-core';
+import type {
+	Element as _Element,
+	ChildNode as _ChildNode,
+	Document as _Document,
+	RenderedPart as _RenderedPart,
+} from '@markuplint/ml-core';
 import type { ContentModel, MLMLSpec } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
@@ -16,6 +21,8 @@ export type Document = _Document<TagRule[], Options>;
  * A child node parameterized with the permitted-contents rule's TagRule and Options.
  */
 export type ChildNode = _ChildNode<TagRule[], Options>;
+
+export type RenderedPart = _RenderedPart<TagRule[], Options>;
 
 /** The entries of a content model definition that is not `true` or `false` */
 export type Contents = Exclude<ReadonlyDeep<ContentModel['contents']>, boolean>;

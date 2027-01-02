@@ -12,7 +12,7 @@ import type {
 import type { ContentModel } from '@markuplint/ml-spec';
 import type { ReadonlyDeep } from 'type-fest';
 
-import { isUnknownWrapper } from '@markuplint/ml-core';
+import { getRenderedParts, isUnknownWrapper } from '@markuplint/ml-core';
 
 import {
 	contentIsReplacedByAttr,
@@ -33,10 +33,11 @@ import {
 
 import { chooseContents, isTakenByAnyModel } from './choose-contents.js';
 import { findTagRule, getModeOfChild, resolveContentModelsOfChild } from './content-model.js';
-import { fits } from './fits.js';
+import { createEntryReader, fits } from './fits.js';
 import { acceptsText, isExcluded, matchesSelector } from './matches-selector.js';
 import { order } from './order.js';
 import { readTransparentModel } from './read-transparent-model.js';
+import { getRenders, getRepetitions } from './repetitions.js';
 import { mayBeTransparent, representTransparentNodes, withoutTransparentMode } from './represent-transparent-nodes.js';
 import { expandChildren, getContentOwner, getSlotContent } from './slot-content.js';
 import {
@@ -597,6 +598,48 @@ export function start(
 		});
 	}
 
+	/**
+	 * Whether another render of the element than the one that is written has what the content model takes. The one `mn`
+	 * that a `map` renders in `mmultiscripts` is a pair of scripts, and the one of `{a && <mn />}` may not be there.
+	 *
+	 * The conditions are read only for a child that is missing from a model that repeats a group: elsewhere a child that
+	 * is not there lacks nothing more. One that is left over is told when one way has it, and with
+	 * `evaluateConditionalChildNodes` one that is missing as well, so only the loops count for those.
+	 */
+	function isTakenByAnotherRender(
+		model: Contents,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		nodes: readonly ChildNode[],
+		result: ContentModelResult,
+		options: EvaluationOptions,
+	): boolean {
+		const readsConditions =
+			!options.evaluateConditionalChildNodes && isMissing(result) && model.some(entry => isRepeatedGroup(entry));
+		if (!readsConditions && !getRepetitions(nodes, el)) {
+			return false;
+		}
+		const renders = readsConditions ? getRenders(getRenderedParts(el), el) : [nodes];
+		// The ways that are too many to read may have one that is right
+		if (!renders) {
+			return true;
+		}
+		return renders.some(render => {
+			const written = (render === nodes ? nodes : getEvaluatedNodes(model, render, options)).filter(
+				node => !isBlankText(node),
+			);
+			const repetitions = getRepetitions(written, el) ?? [];
+			const { readSequence, reach } = createEntryReader(
+				written,
+				specs,
+				mode,
+				ignoresComponents,
+				'none',
+				repetitions,
+			);
+			return readSequence(model, reach([0])).has(written.length);
+		});
+	}
+
 	/** Whether a loop has the missing child in a branch that the pattern does not have */
 	function mayBeInAnotherRepetition(
 		result: ContentModelResult,
@@ -668,11 +711,16 @@ export function start(
 
 		return patterns.map(nodes => {
 			const found = evaluateModel(model, nodes, options);
-			const result = isMerged ? keepWhatMergedNodesTell(model, nodes, found) : found;
+			const result = isMerged
+				? keepWhatMergedNodesTell(model, nodes, found)
+				: tellWhatHasNoPlace(model, nodes, found);
 			if (
 				!isMatched(result) &&
 				typeof contents !== 'boolean' &&
 				(isTakenByAnotherBranch(model, nodes) ||
+					// What a transparent entry disallows is about what a child holds, which no repetition changes
+					(result.type !== 'TRANSPARENT_MODEL_DISALLOWS' &&
+						isTakenByAnotherRender(model, nodes, result, options)) ||
 					isTakenByAnyModel(contents, el, expanded, nodes, rules, specs, options, mode))
 			) {
 				return { type: 'MATCHED', scope: el, query: result.query, hint: {} };
@@ -722,6 +770,37 @@ export function start(
 		return isMatched(result) ? result : { type: 'MATCHED', scope: el, query: result.query, hint: {} };
 	}
 
+	/**
+	 * What `order` says of a model that repeats a group (a pair of scripts), when a node has no place in it: it says that
+	 * the group lacks a node, for a `button` as for a script without its partner, as it tries to read the group from
+	 * there. The node that the model cannot take, whatever else is rendered, is the one to tell of.
+	 */
+	function tellWhatHasNoPlace(
+		model: Contents,
+		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
+		nodes: readonly ChildNode[],
+		result: ContentModelResult,
+	): ContentModelResult {
+		if (!isMissing(result) || !model.some(entry => isRepeatedGroup(entry))) {
+			return result;
+		}
+		const written = nodes.filter(node => !isBlankText(node));
+		// Once the nodes up to one do not fit, no longer run of them does, so it is looked for by halves: each try reads
+		// the nodes anew
+		let fitting = 0;
+		let end = written.length + 1;
+		while (fitting + 1 < end) {
+			const middle = Math.floor((fitting + end) / 2);
+			if (fits(model, written.slice(0, middle), specs, mode, ignoresComponents)) {
+				fitting = middle;
+			} else {
+				end = middle;
+			}
+		}
+		const extra = written[fitting];
+		return extra ? { type: 'UNEXPECTED_EXTRA_NODE', scope: extra, query: result.query, hint: {} } : result;
+	}
+
 	function evaluateModel(
 		model: Contents,
 		// eslint-disable-next-line @typescript-eslint/prefer-readonly-parameter-types
@@ -766,7 +845,7 @@ export function start(
 				left.add(node);
 			}
 		}
-		const result = evaluateModel(model, [...left], options);
+		const result = tellWhatHasNoPlace(model, [...left], evaluateModel(model, [...left], options));
 		return isExtra(result) && !nodesOfOthers.has(result.scope) ? result : null;
 	}
 
@@ -786,6 +865,15 @@ export function start(
 		}
 		return taken;
 	}
+}
+
+/** Whether the entry repeats a group of nodes that are all required in it */
+function isRepeatedGroup(entry: Contents[number]): boolean {
+	return (
+		'zeroOrMore' in entry &&
+		Array.isArray(entry.zeroOrMore) &&
+		entry.zeroOrMore.every(part => typeof part === 'object' && 'require' in part)
+	);
 }
 
 /** What is read of a content model, and of the children by it */

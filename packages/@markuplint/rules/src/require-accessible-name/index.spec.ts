@@ -3796,3 +3796,106 @@ describe('elements that are named by the listbox that holds them', () => {
 		]);
 	});
 });
+
+test.each(['alt="  "', 'alt="\t"', 'alt="\n"', 'alt="\f\r "'])(
+	'[require-accessible-name-251] an img whose alt is white space alone is decoration: %s',
+	async attrs => {
+		expect((await mlRuleTest(rule, `<img src="a.png" ${attrs}>`)).violations).toStrictEqual([]);
+	},
+);
+
+const CONTROLS_WITHOUT_ROLE = ['color', 'date', 'datetime-local', 'file', 'month', 'password', 'time', 'week'];
+
+test.each(CONTROLS_WITHOUT_ROLE)(
+	'[require-accessible-name-252] a form control that ARIA gives no role to needs a name: %s',
+	async type => {
+		const { violations } = await mlRuleTest(rule, `<input type="${type}">`);
+		expect(violations).toStrictEqual([
+			{
+				severity: 'error',
+				line: 1,
+				col: 1,
+				message: 'Require accessible name',
+				raw: `<input type="${type}">`,
+			},
+		]);
+	},
+);
+
+test.each(
+	CONTROLS_WITHOUT_ROLE.flatMap(type => [
+		`<label>L <input type="${type}"></label>`,
+		`<label for="x">L</label><input id="x" type="${type}">`,
+		`<input type="${type}" aria-label="L">`,
+		`<p id="l">L</p><input type="${type}" aria-labelledby="l">`,
+		`<input type="${type}" title="L">`,
+	]),
+)(
+	'[require-accessible-name-253] a form control that ARIA gives no role to is named as any control is: %s',
+	async code => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	},
+);
+
+test.each(['<input type="DATE">', '<input type="date" placeholder="L">', '<input type="date" value="2026-01-01">'])(
+	'[require-accessible-name-254] what does not name a form control without a role: %s',
+	async code => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: code },
+		]);
+	},
+);
+
+const REACT = {
+	parser: { '.*': '@markuplint/jsx-parser' },
+	specs: { '.*': '@markuplint/react-spec' },
+};
+
+test.each(['<input type="date" value={value} />', '<input type="file" onChange={onChange} />'])(
+	'[require-accessible-name-255] JSX: a form control without a role and without a name: %s',
+	async code => {
+		expect((await mlRuleTest(rule, code, REACT)).violations).toStrictEqual([
+			{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: code },
+		]);
+	},
+);
+
+test.each([
+	'<input type="password" placeholder="L">',
+	'<input type="date" hidden>',
+	'<input type="date" aria-hidden="true">',
+	'<input type="hidden">',
+])('[require-accessible-name-256] a form control without a role that is named or not exposed: %s', async code => {
+	expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+});
+
+test.each([
+	'<input type="date" {...props} />',
+	'<input type="date" aria-label={label} />',
+	'<><label htmlFor="x">L</label><input id="x" type="date" /></>',
+])('[require-accessible-name-257] JSX: a form control without a role that may be named: %s', async code => {
+	expect((await mlRuleTest(rule, code, REACT)).violations).toStrictEqual([]);
+});
+
+// > If an element is focusable,
+// > user agents MUST ignore the none/presentation role
+// @see https://w3c.github.io/aria/#conflict_resolution_presentation_none
+test.each([
+	'<button role="none"></button>',
+	'<button role="presentation"></button>',
+	'<a href="a.html" role="none"></a>',
+	'<input type="text" role="none">',
+	'<input type="date" role="none">',
+])('[require-accessible-name-258] a focusable element needs a name with a presentational role too: %s', async code => {
+	const { violations } = await mlRuleTest(rule, code);
+	expect(violations).toStrictEqual([
+		{ severity: 'error', line: 1, col: 1, message: 'Require accessible name', raw: code.split('</')[0] },
+	]);
+});
+
+test.each(['<button role="none" disabled></button>', '<img src="a.png" role="none">'])(
+	'[require-accessible-name-259] an element whose presentational role holds needs no name: %s',
+	async code => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	},
+);

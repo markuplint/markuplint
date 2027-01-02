@@ -300,3 +300,27 @@ test.each([
 		expect((await mlRuleTest(rule, code, options)).violations).toStrictEqual([]);
 	},
 );
+
+// > role=group
+// @see https://www.w3.org/TR/html-aria/#el-hgroup
+test.each(['<hgroup aria-label="x"><h1>t</h1></hgroup>', '<address aria-label="x">t</address>'])(
+	'[no-prohibited-naming-025] an element that maps to the group role takes a name: %s',
+	async code => {
+		expect((await mlRuleTest(rule, code)).violations).toStrictEqual([]);
+	},
+);
+
+// > Naming Prohibited
+// @see https://www.w3.org/TR/html-aria/#el-rp
+test('[no-prohibited-naming-026] rp does not take a name', async () => {
+	const { violations } = await mlRuleTest(rule, '<ruby>a<rp aria-label="x">(</rp><rt>b</rt><rp>)</rp></ruby>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'error',
+			line: 1,
+			col: 12,
+			message: 'The "aria-label" ARIA property is prohibited on the "rp" element',
+			raw: 'aria-label="x"',
+		},
+	]);
+});

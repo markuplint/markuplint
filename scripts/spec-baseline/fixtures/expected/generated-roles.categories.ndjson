@@ -120,7 +120,7 @@
 {"line":117,"col":1,"raw":"<header role=\"group\">","categories":["#flow","#palpable"]}
 {"line":118,"col":1,"raw":"<header role=\"presentation\">","categories":["#flow","#palpable"]}
 {"line":119,"col":1,"raw":"<header role=\"none\">","categories":["#flow","#palpable"]}
-{"line":120,"col":1,"raw":"<hgroup role=\"generic\">","categories":["#flow","#palpable"]}
+{"line":120,"col":1,"raw":"<hgroup role=\"group\">","categories":["#flow","#palpable"]}
 {"line":121,"col":1,"raw":"<hr role=\"separator\">","categories":["#flow"]}
 {"line":122,"col":1,"raw":"<hr role=\"presentation\">","categories":["#flow"]}
 {"line":123,"col":1,"raw":"<hr role=\"none\">","categories":["#flow"]}
