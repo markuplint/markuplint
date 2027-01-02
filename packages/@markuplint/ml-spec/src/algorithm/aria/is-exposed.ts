@@ -1,4 +1,4 @@
-import type { ARIAVersion, MLMLSpec } from '../../types/index.js';
+import type { ARIAVersion, ComputedRole, MLMLSpec } from '../../types/index.js';
 
 import { asciiLowerCase, splitOnAsciiWhitespace } from '@markuplint/shared';
 
@@ -18,6 +18,13 @@ import { isAriaTrue } from './is-aria-true.js';
  * have `isAbsent`, which is `true` for an attribute that the host does not output.
  */
 type AttrOfMLDOM = Attr & { readonly isAbsent?: true };
+
+/** What `getComputedRole` tells of an element whose `none` or `presentation` role it has set aside */
+const IGNORED_PRESENTATIONAL_ROLE: ReadonlySet<ComputedRole['errorType']> = new Set([
+	'INTERACTIVE_ELEMENT_MUST_NOT_BE_PRESENTATIONAL',
+	'GLOBAL_PROP_MUST_NOT_BE_PRESENTATIONAL',
+	'REQUIRED_OWNED_ELEMENT_MUST_NOT_BE_PRESENTATIONAL',
+]);
 
 /**
  * Detects whether an element is included in (exposed to) the Accessibility Tree.
@@ -115,8 +122,19 @@ function isExcluding(
 	 *   the element's descendants and text content are generally included.
 	 *   These exceptions and conditions are documented in the presentation (role)
 	 *   section.
+	 *
+	 * The condition is the Presentational Roles Conflict Resolution: the role is ignored where the element is focusable,
+	 * has a global property or is a required owned element.
+	 *
+	 * > If an element is focusable,
+	 * > user agents MUST ignore the none/presentation role
+	 *
+	 * @see https://w3c.github.io/aria/#conflict_resolution_presentation_none
 	 */
-	if (isPresentational(splitOnAsciiWhitespace(asciiLowerCase(el.getAttribute('role') ?? ''))[0])) {
+	if (
+		isPresentational(splitOnAsciiWhitespace(asciiLowerCase(el.getAttribute('role') ?? ''))[0]) &&
+		!IGNORED_PRESENTATIONAL_ROLE.has(getComputedRole(specs, el, version).errorType)
+	) {
 		return true;
 	}
 

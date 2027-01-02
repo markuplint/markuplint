@@ -184,3 +184,23 @@ test.each([
 ])('what the page does not show is not exposed: %s: %s', (html, expected) => {
 	expect(x(html, 'button')).toBe(expected);
 });
+
+/**
+ * > If an element is focusable,
+ * > user agents MUST ignore the none/presentation role
+ *
+ * @see https://w3c.github.io/aria/#conflict_resolution_presentation_none
+ */
+test.each([
+	['<button role="none"></button>', 'button', true],
+	['<button role="presentation"></button>', 'button', true],
+	['<input type="date" role="none">', 'input', true],
+	['<div role="none" tabindex="0"></div>', 'div', true],
+	['<h1 role="none" aria-label="a"></h1>', 'h1', true],
+	['<button role="none" disabled></button>', 'button', false],
+	['<div role="none"></div>', 'div', false],
+	['<h1 role="none"></h1>', 'h1', false],
+	['<img src="a.png" alt="a" role="none">', 'img', false],
+])('a presentational role that has to be ignored does not take the element away: %s', (html, selector, expected) => {
+	expect(x(html, selector)).toBe(expected);
+});
