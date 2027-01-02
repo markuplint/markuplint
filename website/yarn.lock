@@ -7871,13 +7871,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:15.0.14":
-  version: 15.0.14
-  resolution: "glob@npm:15.0.14"
+"glob@npm:15.0.15":
+  version: 15.0.15
+  resolution: "glob@npm:15.0.15"
   dependencies:
-    minimatch: "npm:^11.0.26"
-    path-scurry: "npm:^4.1.5"
-  checksum: 10c0/e13db6b4cd736b4cdff7357fc4374a000723c172df8478e05e6916993dccf07899c308fe5bff03e4a35e0e3f100cf1791301c26dddde194973ab5481dcbb8bbf
+    minimatch: "npm:^11.0.27"
+    path-scurry: "npm:^4.1.6"
+  checksum: 10c0/bd0bb6547cc42d27ea3f111ca45b9016dfb1abe4e2eed4962cea334056389e97acdf02d62970d5d63fa1346df9df0bb7451f3b640e4ee0251488ed7e6f4d50ec
   languageName: node
   linkType: hard
 
@@ -9489,7 +9489,7 @@ __metadata:
     dotenv: "npm:18.0.10"
     eslint-plugin-react: "npm:7.37.5"
     eslint-plugin-react-hooks: "npm:7.1.1"
-    glob: "npm:15.0.14"
+    glob: "npm:15.0.15"
     gray-matter: "npm:4.0.3"
     oxfmt: "npm:0.84.0"
     prism-react-renderer: "npm:2.4.1"
@@ -10489,13 +10489,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.26":
-  version: 11.0.26
-  resolution: "minimatch@npm:11.0.26"
+"minimatch@npm:^11.0.27":
+  version: 11.0.27
+  resolution: "minimatch@npm:11.0.27"
   dependencies:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.13"
     brace-expansion: "npm:^5.1.6"
-  checksum: 10c0/86b28e1816af859ec1bbef02111eb23b05df36719ddfb8938cd488fe24a66b5be4fc2f92e4ef80430961971a25eca6ed48fbf82bb53c05b5ad9577cc9bbfd211
+  checksum: 10c0/91314bc21e5fe08565c1def06e0067018859c50eee7d512ba7c0c8cf97bb40f455fdc6279fddb26466b52577196b82693dc292a6214a180985bff11422ad5e66
   languageName: node
   linkType: hard
 
@@ -11167,10 +11167,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"path-scurry@npm:^4.1.5":
-  version: 4.1.5
-  resolution: "path-scurry@npm:4.1.5"
-  checksum: 10c0/9542def7e309b8422f7eecbf0d531ba714da5ae425859d67ce12ab698dfb431402d247e0f05d9ae28df6dae4dd6db9a0a3712e8e73ea6453eef20630359b1c90
+"path-scurry@npm:^4.1.6":
+  version: 4.1.6
+  resolution: "path-scurry@npm:4.1.6"
+  checksum: 10c0/c782104b00c255bce5eb5438a50235429afbb8229efad683b30d769de9766004b5106144e126ea7cd7c81a7114433739c53ac56925795efe31c3da98ed8c65f0
   languageName: node
   linkType: hard
 
