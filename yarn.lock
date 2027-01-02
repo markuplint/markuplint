@@ -2603,7 +2603,7 @@ __metadata:
     "@markuplint/test-tools": "npm:5.12.0"
     "@markuplint/types": "npm:5.12.0"
     is-plain-object: "npm:^5.1.0"
-    json-schema-to-typescript: "npm:17.0.0"
+    json-schema-to-typescript: "npm:17.0.1"
     type-fest: "npm:^6.0.3"
   languageName: unknown
   linkType: soft
@@ -10858,9 +10858,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"json-schema-to-typescript@npm:17.0.0":
-  version: 17.0.0
-  resolution: "json-schema-to-typescript@npm:17.0.0"
+"json-schema-to-typescript@npm:17.0.1":
+  version: 17.0.1
+  resolution: "json-schema-to-typescript@npm:17.0.1"
   dependencies:
     "@apidevtools/json-schema-ref-parser": "npm:^16.0.2"
     "@types/json-schema": "npm:^7.0.15"
@@ -10872,7 +10872,7 @@ __metadata:
     tinyglobby: "npm:^0.2.17"
   bin:
     json2ts: dist/src/cli.js
-  checksum: 10c0/8e3a8498e6e0371a68398e2ef78a90503851318d708836d15ab3a638d2500a26f989fdaaa4860fc29d6f60a79df168b0ff110d9d48ab7fd62a61694c84b85b45
+  checksum: 10c0/d518df648ffc933e1496a3a6b79ed239ec3bd982fc134908de32b6b791ca2ba155497d941c492e5ce8f7707b03e211db620aee6ab878ce2d02e85d68736b347e
   languageName: node
   linkType: hard
 
