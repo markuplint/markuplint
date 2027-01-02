@@ -14,9 +14,10 @@ RUN npm install --global corepack@${COREPACK_VERSION} \
     && corepack enable
 
 # For the native code of `@markuplint/js-native`, which `yarn run build` does not build. The linker
-# comes with the `node` image.
-COPY --from=rust:1 /usr/local/rustup /usr/local/rustup
-COPY --from=rust:1 /usr/local/cargo /usr/local/cargo
+# comes with the `node` image. The tag is an exact version: a release of Rust then raises it together
+# with its digest, as an update of the digest alone is off (`.github/renovate.json`).
+COPY --from=rust:1.101.0@sha256:5acc77a1b13f4770295cabb9bec92ad15fea1f773af2e468a26af954b2fb31be /usr/local/rustup /usr/local/rustup
+COPY --from=rust:1.101.0@sha256:5acc77a1b13f4770295cabb9bec92ad15fea1f773af2e468a26af954b2fb31be /usr/local/cargo /usr/local/cargo
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     PATH=/usr/local/cargo/bin:$PATH
