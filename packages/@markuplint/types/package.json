@@ -40,6 +40,6 @@
 		"language-subtag-registry": "^0.4.2",
 		"leven": "^4.1.0",
 		"type-fest": "^6.0.3",
-		"whatwg-mimetype": "^6.0.0"
+		"whatwg-mimetype": "^7.0.0"
 	}
 }
