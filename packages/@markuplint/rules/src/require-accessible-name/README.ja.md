@@ -4,7 +4,9 @@ description: 要素にアクセシブルな名前がなければ警告します�
 
 # `require-accessible-name`
 
-要素にアクセシブルな名前がなければ警告します。名前が必要かどうかはARIAロールによって異なります。
+要素にアクセシブルな名前がなければ警告します。ARIAロールをもつ要素は、名前が必要かどうかがロールによって異なります。
+
+`type`が`color`、`date`、`datetime-local`、`file`、`month`、`password`、`time`、`week`の`input`には、対応するARIAロールがありません。これらもフォーム部品なので名前が必要です（[WCAG 4.1.2](https://waic.jp/translations/WCAG22/#name-role-value)）。
 
 `label`が名前を付けるのは、その[labeled control](https://momdo.github.io/html/forms.html#labeled-control)だけです。`for`がある場合は、そのIDを持つ、ツリー順で最初の要素です。`for`がない場合は、`label`の中にある最初のラベル付け可能な要素です。`label`の中の2つ目のコントロールと、`for`が別の要素を参照する`label`の中のコントロールは、ほかに名前がなければ報告します。`label`がどのコントロールに名前を付けるかをソースコードから判別できない場合は、名前があるものとして扱います。`for`や`id`の値がレンダリングされるまで確定しない場合や、コントロールの前にコンポーネントがある場合が該当します。
 
