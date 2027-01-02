@@ -202,3 +202,34 @@ test('[no-redundant-role-015] JSX: the role of an img whose alt is not known is 
 		(await mlRuleTest(rule, '<img src="a.png" alt="a" role="img" />', { parser })).violations.map(v => v.raw),
 	).toStrictEqual(['img']);
 });
+
+// > role=group
+// @see https://www.w3.org/TR/html-aria/#el-hgroup
+test('[no-redundant-role-016] the implicit role of hgroup is group', async () => {
+	const { violations } = await mlRuleTest(rule, '<hgroup role="group"><h1>t</h1></hgroup>');
+	expect(violations).toStrictEqual([
+		{
+			severity: 'warning',
+			line: 1,
+			col: 15,
+			message: 'The "group" role is the implicit role of the "hgroup" element',
+			raw: 'group',
+		},
+	]);
+});
+
+// > No corresponding role
+// @see https://www.w3.org/TR/html-aria/#el-input-datetime-local
+test('[no-redundant-role-017] input[type=datetime-local] has no implicit role', async () => {
+	const { violations } = await mlRuleTest(rule, '<input type="datetime-local" role="textbox" />');
+	expect(violations).toStrictEqual([]);
+});
+
+// > No corresponding role
+// @see https://www.w3.org/TR/html-aria/#el-input-datetime-local
+test('[no-redundant-role-018] input[type=datetime-local] has no implicit role in WAI-ARIA 1.1', async () => {
+	const { violations } = await mlRuleTest(rule, '<input type="datetime-local" role="textbox" />', {
+		ruleCommonSettings: { ariaVersion: '1.1' },
+	});
+	expect(violations).toStrictEqual([]);
+});

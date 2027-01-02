@@ -505,3 +505,48 @@ test('[permitted-roles-043] an a without href takes any role in ARIA 1.1', async
 	});
 	expect(violations).toStrictEqual([]);
 });
+
+// > alt attribute value, when trimmed of whitespace, is the empty string
+// @see https://w3c.github.io/html-aam/#el-img-empty-alt
+test.each([
+	['alt="  "', 1, 33],
+	['alt="\t"', 1, 32],
+	['alt="\n"', 2, 9],
+	['alt=" \r\n\f"', 2, 10],
+	['alt="  " hidden', 1, 40],
+	['alt="  " aria-hidden="true"', 1, 52],
+])(
+	'[permitted-roles-044] an img whose alt is white space alone takes no role but none and presentation: %s',
+	async (attrs, line, col) => {
+		expect((await mlRuleTest(rule, `<img src="a.png" ${attrs} role="button">`)).violations).toStrictEqual([
+			{
+				severity: 'error',
+				line,
+				col,
+				message:
+					'Cannot overwrite the "button" role to the "img" element according to ARIA in HTML specification',
+				raw: 'button',
+			},
+		]);
+		expect((await mlRuleTest(rule, `<img src="a.png" ${attrs} role="none">`)).violations).toStrictEqual([]);
+	},
+);
+
+test.each(['alt="\u00A0"', 'alt="\u3000"', 'alt=" a "', 'alt="  " aria-label="a"'])(
+	'[permitted-roles-045] an img whose alt holds a character or that another attribute names takes the role button: %s',
+	async attrs => {
+		expect((await mlRuleTest(rule, `<img src="a.png" ${attrs} role="button">`)).violations).toStrictEqual([]);
+	},
+);
+
+test('[permitted-roles-046] JSX: an alt that code gives is not taken for white space', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	const { violations } = await mlRuleTest(rule, '<img src="a.png" alt={x} role="button" />', { parser });
+	expect(violations).toStrictEqual([]);
+});
+
+test('[permitted-roles-047] JSX: an img whose alt a spread attribute may replace is not taken for decoration', async () => {
+	const parser = { '.*': '@markuplint/jsx-parser' };
+	const { violations } = await mlRuleTest(rule, '<img src="a.png" alt="  " {...props} role="button" />', { parser });
+	expect(violations).toStrictEqual([]);
+});
