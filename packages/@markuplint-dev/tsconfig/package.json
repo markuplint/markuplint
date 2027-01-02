@@ -7,6 +7,7 @@
 	"license": "MIT",
 	"type": "commonjs",
 	"publishConfig": {
-		"access": "public"
+		"access": "public",
+		"provenance": true
 	}
 }

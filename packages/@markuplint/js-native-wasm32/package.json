@@ -18,6 +18,7 @@
 		"THIRD-PARTY-NOTICES"
 	],
 	"publishConfig": {
-		"access": "public"
+		"access": "public",
+		"provenance": true
 	}
 }

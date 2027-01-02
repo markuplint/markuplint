@@ -22,7 +22,8 @@
 		"./json": "./index.json"
 	},
 	"publishConfig": {
-		"access": "public"
+		"access": "public",
+		"provenance": true
 	},
 	"scripts": {
 		"gen": "npm-run-all --continue-on-error gen:build gen:format",

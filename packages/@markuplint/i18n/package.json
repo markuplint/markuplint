@@ -32,7 +32,8 @@
 		}
 	},
 	"publishConfig": {
-		"access": "public"
+		"access": "public",
+		"provenance": true
 	},
 	"scripts": {
 		"build": "yarn build:esm && yarn build:cjs && node ./esm.mjs",

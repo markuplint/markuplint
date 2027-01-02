@@ -30,6 +30,7 @@
 		"up:schema": "lerna run schema",
 		"release": "node --experimental-strip-types scripts/release/index.ts",
 		"release:check-peers": "node --experimental-strip-types scripts/release/check-peers.ts",
+		"release:check-provenance": "node --experimental-strip-types scripts/release/check-provenance.ts",
 		"release:alpha": "lerna version --exact --force-publish --conventional-commits --conventional-prerelease --preid alpha --no-push",
 		"release:beta": "lerna version --exact --force-publish --conventional-commits --conventional-prerelease --preid beta --no-push",
 		"release:rc": "lerna version --exact --force-publish --conventional-commits --conventional-prerelease --preid rc --no-push",

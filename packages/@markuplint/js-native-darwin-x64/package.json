@@ -24,6 +24,7 @@
 		"x64"
 	],
 	"publishConfig": {
-		"access": "public"
+		"access": "public",
+		"provenance": true
 	}
 }

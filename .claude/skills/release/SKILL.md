@@ -257,19 +257,29 @@ npm view @markuplint/rules dist-tags
 ```
 
 - Version must match step 5; dist-tag must match the release channel (`latest` / `rc` / `beta` / `alpha`, or `v<major>` for a maintenance release). For a maintenance release also confirm `latest` still points at the current line.
-- Fixed mode can still partially publish. Spot-check core packages; if ANY mismatch is found, enumerate every public package (`npx lerna list --json`) and check each.
-- When the release has `@markuplint/js-native`, all of the packages of its `optionalDependencies` and `@markuplint/js-native-wasm32` have to be there in the same version: `npm view @markuplint/js-native-<platform>@<version> version` for each. Without one, the parsers of JSX and of tagged template literals and the scan of components fail on that platform alone, which no check on this machine shows. Then lint JSX in the [playground](https://playground.markuplint.dev/): it is the only place of ours that downloads the package of WebAssembly.
-- Confirm provenance attestations are present (`npm view markuplint --json` → `dist.attestations`).
+- Every published package has to be on the registry with its provenance attestation (fixed mode can still publish only a part). For a release that is not one of `v4`:
+
+  ```bash
+  git switch <release-branch>
+  yarn release:check-provenance
+  ```
+
+  Run it on the tree that was released, and switch back afterwards: `dev` and `v6` can have packages that the release does not. It asks for every published package at the version of its `package.json`, and names each version that is not on the registry, has no attestation, or could not be checked (run it again for those).
+
+  A `v4` checkout has no such script: there, without switching branches, run `npm view <name>@<version> dist.attestations` in the released tree for each package of `npx lerna list --json`. It prints nothing for a version without one.
+
+  A published version cannot be changed: report one without an attestation to the user, as only a later release gives the package an attested one.
+- When the release has `@markuplint/js-native`, lint JSX in the [playground](https://playground.markuplint.dev/): it is the only place of ours that downloads the package of WebAssembly and runs it, which the command above does not.
 
 **Do not report the release as done before this step passes.**
 
 ## 10. Failure handling
 
 - **Workflow failed before anything published**: fix the cause, then run the workflow again (see below). A job of `js-native.yml` that got no runner (the annotations of `gh run view <run-id>` say so) has no cause to fix: `gh run rerun <run-id> --failed`, until it has run.
-- **Partial publish**: published versions are immutable. The publish step runs `lerna publish from-package`, which publishes only the packages whose version is not on the registry, so running the workflow again continues where it stopped. Ask the user before each run:
+- **Partial publish**: published versions are immutable. The publish step runs `lerna publish from-package`, which publishes only the packages whose version is not on the registry, so running the workflow again continues where it stopped. The `publish.yml` of `v4` runs `from-git`, not `from-package`, so what is said here of `from-package` does not hold there. Ask the user before each run:
   - `gh run rerun <run-id>` runs the workflow file of the tagged commit. A fix to `publish.yml` made after the tag is not in it.
   - `gh workflow run publish.yml --ref main` runs the workflow file of `main`. The `publish` job runs only for a tag or `main`, and the dist-tag comes from `lerna.json`. A maintenance release on `v4` cannot use it: use `gh run rerun`.
-  - A local `npx lerna publish from-package` publishes the same set, but needs npm auth, which OIDC does not provide, and publishes without provenance. It takes the native code from the checkout, which has that of your machine at most: get what the run has built for every platform first, `gh run download <run-id> --pattern 'js-native-*' --dir <new directory>`, and put it into the packages with `yarn build:js-native --from <new directory>`. The artifacts of a run are kept for 7 days: after that, run the workflow again. The directory is one outside the checkout: whatever else came with the code would be published with your token. `prepublishOnly` of the root stops it when a package has no code, but does not see that the code is of another commit.
+  - Do not publish a release from a local machine. Where the packages have `publishConfig.provenance` (`publish-config.spec.ts` in `@markuplint/test-tools` holds them to it), only CI can make the attestation: outside it, `lerna publish` fails with `EUSAGE Automatic provenance generation not supported`. `v4` does not have the setting, so a local publish from it succeeds without provenance.
   - `TLOG_CREATE_ENTRY_ERROR ... (409) an equivalent entry already exists in the transparency log` comes from the provenance signing step and fails the package it hits; that package is not on the registry afterwards. Run the workflow again: it gives that package another attempt and skips the published ones. `--concurrency 1` on the publish step does not prevent it. A package Lerna reported as `success published` shows up in `npm view <pkg>@<version>` only minutes later, and a run started before that tries to publish it again and can fail with this 409, so wait until every reported package resolves.
 - **Wrong version published**: unpublish is generally impossible. Propose `npm deprecate <package>@<version> "<reason>"` plus a corrected follow-up release — only with the user's explicit approval.
 
