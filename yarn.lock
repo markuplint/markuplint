@@ -2909,7 +2909,7 @@ __metadata:
     language-subtag-registry: "npm:^0.4.2"
     leven: "npm:^4.1.0"
     type-fest: "npm:^6.0.3"
-    whatwg-mimetype: "npm:^6.0.0"
+    whatwg-mimetype: "npm:^7.0.0"
   languageName: unknown
   linkType: soft
 
@@ -17891,10 +17891,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"whatwg-mimetype@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "whatwg-mimetype@npm:6.0.0"
-  checksum: 10c0/5ee955bf2cfa4dcfeb28f3235d55482dc2f9c54a1b7c922fb2e4e36afd7ff89eeac69c85e77cd8335f5dd6d63db7bf20b498cb73d7fc31bac0885de883f9ca97
+"whatwg-mimetype@npm:^7.0.0":
+  version: 7.0.0
+  resolution: "whatwg-mimetype@npm:7.0.0"
+  checksum: 10c0/eaf069f08f6e16a1cac2a7bfe12f21a57dd4e773f95d4192a85f3bf264a77ed15fde37326ba8a3cbf1805282ffbbd2515569ca0b590431c17af9b8c882ff3bee
   languageName: node
   linkType: hard
 
